@@ -396,3 +396,87 @@ The run also found a limit in `--out`. If the spec folder is its own checkout, t
 ### Recommendation
 
 The previous session's recommendation stands, with version 2 of the script in place of version 1. An enrolled branch runs `1062-measure.py <branch> --out <file>` at pre-open, in a turn of its own, and copies the file into its spec folder as `measurement.md`. #1038 decides how the six documents in finding 2 are corrected, and the script can recompute #1101's rows when it does. #1125 keeps the skill bundle's hash across reinstalls. Until #1125 lands, the summary reports that hash as unknown whenever a reinstall falls inside the interval.
+
+## Session 2026-12-23, measurement gaps
+
+- Verdict: inconclusive
+- Scope: what wfctl measures today, which evidence is being lost, and the smallest changes that close the gaps. It covers the merged PRs since 2026-12-04, their stored measurements on `specs-trunk`, the local Claude Code and Codex logs, and #1370 as the active case.
+- Ran against: `main` at `b57892d5`, read on 2026-12-23 between 15:29Z and 15:33Z. No other worktree was changed, and no review or paid run was started.
+- Detail: the evidence behind the private figures stays in local logs. This section holds counts only.
+
+The verdict is `inconclusive` because we can measure what a delivery cost, but we can't yet say which methodology change caused a difference. Each claim below is marked observed, agent judgment, maintainer correction, or unknown.
+
+### Coverage
+
+| Row | What is checked | Status |
+| --- | --- | --- |
+| A | What is measured today | Resolved (finding 1) |
+| B | What evidence is being lost | Resolved (findings 2 - 5) |
+| C | Whether #1370 can serve as the prospective case | Resolved, with a limit (finding 6) |
+| D | The smallest changes that close the gaps | Outstanding: proposed below, and the maintainer decides |
+| E | Which methodology changes speed up delivery | Outstanding: needs comparable deliveries |
+
+### Findings
+
+#### 1. wfctl already records most of the cost and review facts
+
+Observed. `wfctl measure` records tokens by model and stage, agent time, waiting time, restarts, review rounds, findings and their dispositions, sign-offs, and the hash of each installed skill bundle. 35 of the 84 non-release PRs merged since 2026-12-04 have a stored measurement. Another 43 have none, but their transcripts are still on this machine. The other 6 have neither under their branch name.
+
+No second mechanism is needed. Worktree removal now measures a branch before it stores the specs, so future deliveries are covered without a label.
+
+#### 2. Claude Code deletes the transcripts after 30 days
+
+Observed. `cleanupPeriodDays` isn't set, and Claude Code's documentation gives a default of 30 days. The oldest transcripts date from 2026-12-04, so the first ones become eligible for deletion around 2027-01-03.
+
+This matters most for judgment and communication. A stored measurement keeps the time of each prompt but not its text, so nobody can tell a correction from an approval once the transcript is gone.
+
+#### 3. The prompt count overstates maintainer effort
+
+Observed. The `prompts` figure includes hooks, task notifications, and the session commands that a restart types into the pane. A script sorted the prompts that Claude Code marks as human by their opening text:
+
+| Branch | `prompts` in the summary | Typed, pasted, or relayed messages |
+| --- | ---: | ---: |
+| 1298-finding-judgment | 180 | 64 |
+| 1038-delivery-measurements | 186 | 80 |
+| 1181-decision-communication | 134 | 76 |
+| 1304-history-selection | 119 | 45 |
+
+The right-hand column still mixes approvals, corrections, and clarification requests. The maintainer's active time is unknown, since no log records it.
+
+#### 4. Regressions caused by corrections are known for a third of the reviews
+
+Observed. 179 of the 567 review entries in the stored measurements say how many findings an earlier fix caused. The rest read `unavailable`, which includes first reviews, where no earlier fix exists. Where a count exists, the reviewer or the author assigned it, so it is an agent judgment.
+
+Codex usage is also missing from the summaries, although 401 of the 562 local Codex logs hold token totals. How long Codex keeps those logs is unknown.
+
+#### 5. Personal settings can change with no record
+
+Observed. wfctl records its own skill bundle but not the user's personal skills, hooks, or model settings. #1181's observation window depends on a change to the personal reply settings made at 2026-12-23T01:25Z. The files were rewritten at 14:37Z the same day, after a machine restart, and they now match the copies saved before that change. The removed reply-length hook ran again at 15:00Z.
+
+As a result, the window's new settings ended by 14:37Z. What rewrote the files is unknown.
+
+#### 6. #1370 is no longer an unprompted case
+
+Observed. At 15:13Z, the maintainer directed #1370's agent to separate material corrections from optional ones and to keep the fixes small. At 15:28Z, the maintainer told it which behaviors were being evaluated. Its independent judgment can be assessed only from what it recommended before 15:13Z.
+
+In that period, the agent recommended fixing all 11 plan review findings, four of them minor, and didn't say what would make a further review unnecessary. After the maintainer's direction, it advised against a third review. The agent has since recorded this comparison itself. That record is its own judgment and needs an independent check.
+
+#1370 is still useful for cost, review yield, and regressions caused by corrections.
+
+### Recommendation
+
+These changes add no gate, review round, or wfctl code:
+
+1. **Keep transcripts for 90 days.** Set `cleanupPeriodDays` to 90 in the user's Claude Code settings. The logs grew to 9.1 GB in 19 days, so 90 days needs about 43 GB, and the disk has 147 GB free.
+2. **Read decisions at feature completion.** This workstream reads each pilot delivery's transcript once, after it merges. It records the agent's recommendation before each intervention, sorts the maintainer's messages, and adds Codex usage. The quotes stay local.
+3. **Record personal settings beside each case.** At the same time, note the hash of the personal reply skill, its hooks, and the settings file. This shows when a comparison spans a change.
+4. **Don't tell the agents being evaluated.** An agent that knows the criteria can't show independent judgment.
+
+The proposed pilot has four parts:
+
+1. #1370, for cost and review yield, with its judgment evidence limited to the period before 15:13Z.
+2. #1181's next worktree, for communication, because it opens after this method is set.
+3. #1371, compared with #1304, since it tries a different way to correct the same report.
+4. One active feature delivery in a private repository, because feature delivery is the business priority. Its evidence stays private.
+
+The 43 unmeasured deliveries don't need to be measured now. With the transcripts kept, one can be measured when a comparison needs it. A change to how wfctl counts prompts or reads Codex logs waits until the pilot shows that the manual reading is worth automating.
