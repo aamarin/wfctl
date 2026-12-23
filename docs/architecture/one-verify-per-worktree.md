@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: evidence-and-derivation, session-continuity
 ---
@@ -104,3 +104,4 @@ last session started, and the handoff was written before they finished.
 ## Log
 
 - 2026-12-23  proposed    — #1370, brainstorm level 2
+- 2026-12-23  accepted    — approved at the permission prompt · drawing drawings/one-verify-per-worktree-data-flow.svg sha256:9647a04e5cdd
