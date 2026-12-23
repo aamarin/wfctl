@@ -544,7 +544,7 @@ The maintainer asked for this before the pilot continues. The pilot is paused un
 | Question | Collected now | Recoverable from kept records | Not available |
 | --- | --- | --- | --- |
 | Human intervention | Who sent each prompt: a person, a hook, or a background task | Why the person stepped in, by reading the transcript | Active minutes |
-| Independent judgment | The questions the agent asked (545 on 17 branches since 2026-12-16) | What it recommended before any direction, rated by someone other than its author | Whether an unasked question was considered |
+| Independent judgment | The questions the agent asked (580 events on 18 branches since 2026-12-16, some of them repeats) | What it recommended before any direction, rated by someone other than its author | Whether an unasked question was considered |
 | Unnecessary iterations | Review runs for nearly every merged PR | Whether a run changed the outcome, by reading its findings | What would have happened without the run |
 | Defects caused by corrections | A count on 179 of 567 review entries, and no finding yet with an origin | Attribution of a sample, using #1088's procedure | Attribution where the round's findings were never recorded |
 | Delivery effort | Tokens, agent time, waiting time, and restarts for 35 of 84 deliveries | The same for 43 more while their transcripts last | The maintainer's effort |
@@ -571,7 +571,7 @@ Observed, for the 84 non-release PRs merged since 2026-12-04:
 | Oct 24 - Nov 30 | 56 | 3 | 3 (14 PRs) |
 | Dec 1 - 13 | 48 | 5 | 8 (18 PRs) |
 | Dec 14 - 18 | 25 | 4 | 5 (11 PRs) |
-| Dec 19 - 23 | 13 | 4 | 10 (6 PRs) |
+| Dec 19 - 23 | 13 | 4 | 9 (6 PRs) |
 
 Agent judgment. Large changes don't show fewer review runs after the enhancements. The last row is six PRs, and the round limits and reviewer rules changed in the same period, so this isn't evidence of harm either.
 
@@ -582,8 +582,8 @@ Agent judgment. Large changes don't show fewer review runs after the enhancement
 | Enhancement | Problem | Improvement we should see | Baseline and its reliability | Still needed | Protect | Keep, revise, or remove |
 | --- | --- | --- | --- | --- | --- | --- |
 | Shared correction method and finding judgment (#1167, #1298) | Fixes cause new defects, and one rule gets patched repeatedly | Fewer material defects caused by corrections in each delivery | Weak. #1088's 17 attributed findings, plus self-reported counts on a third of reviews. #1298 merged yesterday | The `origin` field filled in on normal deliveries | Material defects found after merge | Keep if attributed regressions fall on comparable changes. Revise if agents leave `origin` empty or repeat a failed reassessment. Remove steps that no agent's decision depended on |
-| Acceptance-driven scope (#1183) | Agents fix findings the agreed work doesn't need | More findings deferred or rejected with a sound reason, and fewer runs | Weak. Of 337 recorded decisions, 325 were "applied", 9 "rejected", and 3 "deferred" | A rating of a sample of applied findings: needed or not | Missed acceptance criteria | Keep if rated samples show less unneeded work. Revise if nearly everything is still applied, which is what we see today |
-| Plan review convergence and targeted re-review (#1039, #696) | Reviews repeat without settling | Fewer plan and code runs for each size of change | Good for run counts, weak for what each run contributed | Findings first raised in each later run, from kept reports | Material defects first found in a late run | Keep if later runs still find new material defects. Shorten if they mostly repeat |
+| Acceptance-driven scope (#1183) | Agents fix findings the agreed work doesn't need | More findings deferred or rejected with a sound reason, and fewer runs | Fair for code and security reviews, as the challenge below shows. The 337 plan and testing decisions are 325 "applied", 9 "rejected", and 3 "deferred" | A rating of a sample of applied findings: needed or not | Missed acceptance criteria | Leans toward revise, since fewer code findings were deferred after it merged. Rate a sample of applied findings before changing it |
+| Plan review convergence and targeted re-review (#1039, #696) | Reviews repeat without settling | Fewer plan and code runs for each size of change | Good for run counts, weak for what each run contributed | Nothing for code and security, since the finding records already show it | Material defects first found in a late run | Keep if later runs still find new material defects. Shorten if they mostly repeat |
 | Decision communication (#1181, #1267) | The maintainer has to ask what a request means | Fewer clarifying replies for each decision request | Fair. #1181's windows A and B, broken by the settings reversal | Window C, rated as #1181 describes | Risks and unreviewed work still stated | #1181 owns this decision |
 | Rounds counted per delivery, and maintainer sign-off (#1207, #1232) | Limits reset, and agents could accept unreviewed commits | No unreviewed commit accepted without a person | Good. The event log and review notes record each one | Nothing | Authority itself | Keep. This is a safety rule, so speed doesn't decide it. Revise only if rounds are spent without finding anything |
 | Session briefing, restarts, and selective context (#434, #1104, #1078) | Restarts lose context and cost the maintainer time | Fewer messages that restore context after a restart | Fair. Restarts are logged, and 31% of person prompts are the restart itself | A sample of first messages after a restart | Unfinished work and open questions carried over | Keep if few of those messages repeat known facts. Revise the ones that do |
@@ -606,11 +606,52 @@ This baseline preserves the evidence and doesn't rate it. A rater who doesn't kn
 Recommended:
 
 1. **Use what's already stored.** For the pilot, derive the person, automatic, and restart counts from the kept records. If wfctl should print them, that belongs in #1340 or #1168, not a new issue.
-2. **Watch `origin` before changing anything.** #1298 added it, #1340 plans to report it, and no finding carries it yet, since the only delivery measured after the merge is still in planning. If the next two finished deliveries leave it empty, that's a guidance problem for #1298.
-3. **Judge the December enhancements as one release,** except where a row above has its own evidence. Splitting their effects would need paid controlled runs, which aren't approved.
+2. **Watch `origin` before changing anything.** #1298 added it, #1340 plans to report it, and no finding carries it yet, since the only delivery measured after the merge is still in planning. An empty field is correct when no finding sits on corrected code. It's a guidance problem for #1298 only if a delivery's reviews report defects caused by fixes and still leave it empty.
+3. **Group deliveries by the skills they had installed.** The December enhancements arrived through two releases and several unreleased installs, so they can't be judged as one release. Every measurement already records its installed bundle. Splitting the effects within a bundle would need paid controlled runs, which aren't approved.
 4. **Compare product deliveries.** This matters more than any wfctl figure, and it needs the maintainer's permission to read past deliveries in a private project.
-5. **Check post-merge defects in late January,** once the December changes have had at least 30 days, by extending #871's catalog.
+5. **Check post-merge defects in late January,** once the December changes have had at least 30 days, by extending #871's catalog. #871 found that 30 days of defects can show only a halving or a doubling, so this check can catch a serious problem and can't confirm that quality held.
 
 Not recommended: more telemetry, a new score, required fields, or measuring the other 38 historical deliveries.
 
-This assessment was made by one agent. Nobody has challenged it independently yet.
+#### The independent challenge
+
+A separate agent challenged this assessment on 2026-12-23. It started with no context from this work, read only, and recomputed the numbers from the raw records. The main conclusion held: the evidence can't show that an enhancement made delivery faster, and no new telemetry is needed. The rows above now carry its corrections. We recomputed the first two findings below ourselves.
+
+1. **Fewer findings were deferred after #1183, not more.** The first version of this section counted only plan and testing decisions. In code reviews, deferred findings went from 79 of 348 (23%) to 14 of 174 (8%), and rejected ones from 6% to 10%. #1183 aimed for more of both. The split is by date rather than by installed version, and nobody has rated whether the applied fixes were needed.
+2. **Late security reviews rarely find anything.** Since 2026-12-14, 3 of 58 security runs from the fifth onward led to a material fix, against 11 of 46 code runs. 12 of those security runs have no finding record, so the true figure could be higher.
+3. **A run count often shows where someone stopped.** In 96 of 142 PRs, a sign-off came after the last code run. A lower count can mean faster convergence or an earlier sign-off.
+4. **The model changed too.** Nearly every measured December delivery ran on Opus 5.5, while #1304 and #1370 ran on Opus 5.6. A pilot delivery on 5.6 can't be compared with those baselines without naming that.
+5. **#1371 against #1304 is two cases, not a comparison.** #1371 starts from the defects #1304 found, so it should do better whatever the method.
+
+What stays in disagreement: the challenger holds that the pilot fails as a comparison of effect and works only as a test of the reading method. We agree, and the pilot's results will be reported that way.
+
+#### What the pilot can and can't decide
+
+| It can decide | It can't decide |
+| --- | --- |
+| Which kinds of intervention recur, and which guidance to fix first | Whether an enhancement made delivery faster |
+| Whether reading a transcript at completion is worth repeating | Whether quality held |
+| Whether a method visibly failed in a case | Whether results carry over to product work, from one delivery |
+
+The product comparison ran against rules written before any outcome was read. Its evidence and findings stay in private local storage.
+
+#### Judging decisions and communication
+
+The records answer some of the maintainer's questions directly. The rest take a reader, and two can't be settled.
+
+| Question | Evidence |
+| --- | --- |
+| Was the conclusion sound, and was continuing justified? | A reader, from the transcript up to that moment. The outcome is recorded separately |
+| Was an interruption necessary, or an escalation missed? | A reader. A missed escalation shows only when its consequence does |
+| Did the agent recognize diminishing returns, or change a failing approach? | Correction counts from the finding records, then a reader for the recommendation |
+| Did it continue unrelated work and respect its authority? | The event log and transcript |
+| Did the fix hold, and did it cause another defect? | Finding records and git, as #1088 does it |
+| Were obligations missed or repeated? | Review and verify records |
+| Could the maintainer act on the first message? | Only when they ask again, correct it, or act wrongly. Silence is recorded as unknown |
+| How much effort did it take the maintainer? | Not available |
+
+#### #1346 isn't installed anywhere yet
+
+At 2026-12-23T19:15Z, its plan had 3 blockers open and the branch had no commits. No pilot delivery can exercise it, so every current case belongs to the baseline. The baseline holds #1304's six correction cycles and what #1370 recommended before 15:13Z, and #1370's later behavior is marked as prompted.
+
+The smallest further observation is the first normal delivery that starts with #1346 installed and has a correction fail after a reassessment. #1371 could be that case only if it starts after #1346 merges, and we won't hold it back for that.
