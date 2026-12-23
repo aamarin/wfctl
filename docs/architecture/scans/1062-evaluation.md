@@ -535,7 +535,7 @@ The maintainer asked for this before the pilot continues. The pilot is paused un
 
 **Answer.** The evidence is enough to spot an enhancement that isn't working, and to choose what to look at next. It isn't enough to say that any one enhancement made delivery faster. Three things prevent that, and more telemetry fixes none of them:
 
-1. The enhancements reached the branches together. Eight of them merged between 2026-12-14 and 2026-12-22, often several a day.
+1. The enhancements reached the branches together. Work on 14 of the issues in the table below merged between 2026-12-14 and 2026-12-22, often several a day.
 2. Almost every measured delivery is from after that point, so the "before" side is nearly empty.
 3. Almost all of the evidence is about wfctl's own changes, and the goal is product delivery.
 
