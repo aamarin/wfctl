@@ -1,0 +1,82 @@
+---
+status: accepted
+diagram: data-flow
+governs: design-method, session-continuity
+---
+
+# The state folder keeps scenario results, and specs get a summary
+
+## Decision
+
+The live scenario runner saves each attempt in full, transcript included, in one folder in the project's state folder, shared by every branch. It also writes a short summary to the tested branch's spec folder, with no transcript text in it. The runner works out every result and comparison from the saved evidence, and the maintainer's verdict on a reply can't clear a failure the runner found.
+
+## Boundary
+
+![The state folder keeps the full results, and the public spec folder gets only a summary.](drawings/scenario-results-kept-with-state-data-flow.svg)
+
+A solid arrow is a write, and a dotted arrow is a file read later. The red edge is what the runner refuses.
+
+## Context
+
+The runner in #1245 shows whether agents follow wfctl's instructions before and after a change. The two runs can be days apart and come from different branches, so the results have to outlive the worktree that made them. Each run costs money, so losing the results means paying again.
+
+wfctl's repository and its spec store are both public, and a transcript can hold local paths and text from the user's own Claude settings. Claude Code also deletes its transcripts after a set number of days, so a path to its copy stops working.
+
+The maintainer's state repository is private, and it already holds each branch's session state.
+
+## Direct baseline
+
+Keep saving results in each branch's own state folder, as #1190 did. This needs no new location. However, comparing two branches means finding the other branch's folder, and a reader of the spec sees no result.
+
+## Owns truth
+
+The runner owns "did the agent follow the rule, and can these two results be compared?" The agent under test shouldn't answer, since it would be grading its own work. The maintainer can't answer the second part from a pass or a fail, because a changed model or setup doesn't show there.
+
+The maintainer owns "was this reply good enough?" when a check needs judgment. The runner can't answer, because no file or command settles it.
+
+## Where the results go
+
+1. The full results go in `.live-scenarios` in the project's state folder, beside `.issues`. The name starts with a dot because wfctl reads any other folder there as a branch.
+2. Each attempt has its own folder. The runner never overwrites or deletes one.
+3. The test repository an attempt leaves behind is saved as one archive file. Git saves a nested repository as a link with no contents, so a plain copy would lose its files. `wfctl store state` also leaves out anything under a `reviews` folder, which some scenarios create.
+4. The summary goes in `live-scenarios.md` in the spec folder. It holds the wfctl commit, the model, and each scenario's counts and cost. If the tested branch has no spec folder, the runner writes no summary and says so.
+
+The runner publishes nothing. The full results reach the private repository when the state folder is next pushed, and the summary is published when the branch's specs are stored.
+
+## What each attempt saves
+
+1. The wfctl commit and the hash of its installed instructions.
+2. The scenario, and the hash of its starting repository and prompt.
+3. The model and settings requested, the model the transcript shows, and the Claude Code version.
+4. The attempt's number, and how many attempts were planned.
+5. The transcript, the starting state, and the archive of changed files.
+6. The result of each check, the hash of the checks that produced it, and the cost.
+
+An attempt that stops early still leaves its folder, and it reads as not run.
+
+## When two results can be compared
+
+1. The starting repository, the prompt, the model the transcript shows, and the settings must match. Otherwise, the runner says which one differs and doesn't compare them.
+2. If the checks changed between the runs, the runner checks both sets of saved evidence again with the current checks. This starts no agent session, and the earlier result stays visible beside the new one.
+3. If only the Claude Code version differs, the runner compares them and prints a warning. Claude Code updates often, so refusing would rule out most comparisons made on different days.
+4. The comparison shows counts for each scenario, such as 0 of 3 and 3 of 3. It never turns a mixed result into a pass.
+
+## Considered
+
+- **A folder outside the state folder, on one machine only.** This keeps every transcript local. We didn't choose this because the results would have no backup, and losing the machine would mean paying for the runs again.
+- **Everything in the spec folder, beside the measurements.** Measurements hold only facts, such as token counts and times. We didn't choose this because wfctl's spec store is public and the full results include transcripts.
+- **Only the summary.** It's safe to publish. We didn't choose this because a summary can't be checked again when a check turns out to be wrong, so fixing a check would mean paying for the runs again.
+- **A database.** We didn't choose this because eleven scenarios with a few attempts each fit in plain files that a person can open.
+
+## Consequences
+
+1. A transcript that's been pushed stays in the state repository's history, even if its folder is deleted later.
+2. A user whose state folder isn't a Git repository has the full results on one machine only.
+3. The archive can hold review reports, which `review-reports-stay-local.md` keeps on the machine. The scenarios' reports describe made-up defects in test repositories, so pushing them reveals nothing about a real one. The runner archives only the repositories it built, never a real project's reports.
+4. Nothing deletes old attempts. #1190's seven saved transcripts take 5.3 MB, so growth is slow.
+5. The files aren't protected from an agent that sets out to edit them, like the rest of wfctl's state.
+
+## Log
+
+- 2026-12-23  proposed    — #1245: the maintainer chose the state folder for full results and the spec folder for a summary
+- 2026-12-23  accepted    — approved at the permission prompt · drawing drawings/scenario-results-kept-with-state-data-flow.svg sha256:09deff5fbc30
