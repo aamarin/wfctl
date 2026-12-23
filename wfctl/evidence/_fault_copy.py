@@ -444,7 +444,12 @@ class RunLock:
             except BlockingIOError:
                 if time.monotonic() >= deadline:
                     os.close(fd)
-                    content = parse_content(self.path.read_bytes())
+                    try:
+                        content = parse_content(self.path.read_bytes())
+                    except OSError:
+                        # Raised as it is, a caller would take it for a lock
+                        # that can't be used, and run beside the holder.
+                        content = None
                     raise Busy(content if isinstance(content, dict) else None) from None
                 time.sleep(_LOCK_POLL_SECONDS)
 
@@ -462,8 +467,12 @@ class RunLock:
         os.pwrite(self.fd, data, 0)
         os.ftruncate(self.fd, len(data))
 
-    def release(self) -> None:
+    def release(self, *, unlock: bool = False) -> None:
+        """Close the lock. A process that inherited the descriptor keeps
+        holding it, unless `unlock` frees it for every process at once."""
         if self.fd is not None:
+            if unlock:
+                fcntl.flock(self.fd, fcntl.LOCK_UN)
             os.close(self.fd)
             self.fd = None
 
