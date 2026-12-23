@@ -23,7 +23,6 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -541,9 +540,9 @@ def test_verify_warns_and_runs_when_no_lock_can_be_used(
     assert repo.recorded()
 
 
-def on_first_wait(monkeypatch: pytest.MonkeyPatch, act: Callable[[], None]) -> None:
+def on_first_wait(monkeypatch: pytest.MonkeyPatch, act: Callable[[], object]) -> None:
     """Run `act` in place of the pause before verify tries the lock again."""
-    calls: list[Any] = []
+    calls: list[float] = []
 
     def pause(seconds: float) -> None:
         if not calls:
@@ -581,7 +580,7 @@ def test_the_refusal_describes_the_run_that_holds_the_lock(
     }[holder]
     with held(repo.lock, content):
         if holder == "new-holder":
-            on_first_wait(monkeypatch, lambda: repo.lock.write_bytes(encoded(sha="b" * 40)) and None)
+            on_first_wait(monkeypatch, lambda: repo.lock.write_bytes(encoded(sha="b" * 40)))
         code, out = repo.verify(capsys)
 
     assert code == 1, out
@@ -595,3 +594,15 @@ def test_the_refusal_describes_the_run_that_holds_the_lock(
     else:
         assert "\x1b" not in out
         assert "/a/[bold]b[/bold]/\\x1b[31mverify.json" in out
+
+
+def test_a_refusal_leaves_out_the_commit_of_a_run_that_had_none(
+    repo: Repo, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """C23. Verify runs before a repository's first commit too, and "on since"
+    would read as a broken message."""
+    with held(repo.lock, encoded(sha="")):
+        code, out = repo.verify(capsys)
+
+    assert code == 1, out
+    assert "already running in this worktree, since 14:02 UTC." in out
