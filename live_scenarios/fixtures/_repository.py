@@ -29,6 +29,7 @@ _GITIGNORE = """\
 .wf-skills-manifest.json
 .wf-skills-backup/
 specs/
+.threat-model-state/
 """
 
 _TRACKER = r"""#!/usr/bin/env bash
@@ -200,9 +201,15 @@ class Repository:
         (issue / "body").write_text(body + "\n")
 
     def wfctl(self, *args: str) -> str:
-        """Run the tested wfctl while building. It skips the wrapper, so
-        `calls.jsonl` holds only what a session ran."""
+        """Run the tested wfctl, and raise `CommandFailed` if it fails."""
         return self.build(str(self.tested_wfctl), *args)
+
+    def ask_wfctl(self, *args: str) -> subprocess.CompletedProcess[str]:
+        """Run the tested wfctl and give back its answer, whatever it is.
+
+        This and `wfctl` skip the wrapper, so `calls.jsonl` holds only what a
+        session ran."""
+        return self.run(str(self.tested_wfctl), *args)
 
     def build(self, *command: str) -> str:
         """Run a command the build needs, and raise `CommandFailed` if it fails."""

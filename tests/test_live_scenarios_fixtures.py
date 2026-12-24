@@ -342,6 +342,7 @@ def test_a_scenario_starts_from_the_condition_it_tests(
     for variant in scenario(start.number).variants:
         repository = copy_of(built(start.number, variant), tmp_path / variant.name)
         assert variant.expected(repository) == []
+        assert repository.build("git", "status", "--short") == ""
         start.holds(repository)
 
 
