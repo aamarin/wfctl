@@ -190,6 +190,20 @@ Coverage: the only Python the branch changes is `wfctl corrections` (`wfctl/evid
 
 The table under C37 shows which test holds each new sentence of the guidance.
 
+### Walkthroughs rerun after step 4 changed
+
+The author reran these on 2026-12-24 at e13f6a74, after the merge of `main`. The text had changed since 59a9b8b9, when they last ran. The results below replace the earlier ones where they differ. No agent ran.
+
+| Case | Result |
+| --- | --- |
+| C10 | The installed folder matches the source. Step 4 now sends a failed correction to the convergence page, and that page returns to "Reassess the delivery" or stops. One difference is open: step 4 has the agent reassess the delivery "if you can't tell", and the page asks for that only when history is missing or incomplete. #1390 tracks it, along with the reference to "item 2 of step 4", which matches two lists |
+| C17 | 58 of the 59 quoted passages are still in the installed text. The other one, "don't make a third correction yet", now reads "don't make a third correction until you've done what `references/reassessment.md` says", with the same answer. Two situations now match in part, along with N6 and N22. For N21, a defect with no known origin can lead to one unneeded reassessment (#1390). For N8d, step 4 now sends code to a reassessment when the count across the delivery reaches two again, and the agent asks only if one of the five conditions is true. FR-041 made that change after `expected.md` was written |
+| C24 | `wfctl.json` now has two Claude reviewers for each review group and no Codex command. That's fewer reviewers than before. The diff adds no review stage, checklist, pipeline step, or model call |
+| C36 | The `Log` of `findings-resolved-by-shared-method` shows the amendment accepted on 2026-12-24, committed in b3dc03c4 |
+| C37 | 112 of 117 removals fail at least one test. This run counts a bold label as its own sentence, so its total isn't comparable with the earlier 88. Of the five others, three only describe something: what `wfctl corrections` prints, what the page covers, and that there are two places to look. "They can be in one rule or several" repeats the point of the sentence that ends item 2. "Do the same if you can't tell" is an instruction with no test, and #1390 rewords and tests it |
+
+C8, C9, C22, C27, and C36 ran at 344682b4, after the full verify passed there. That commit only deletes one line of `tests/test_plan_corrections.py`, which none of the other walkthroughs reads.
+
 ### Differences from the plan
 
 `plan.md` stays as the maintainer accepted it. It says the change has no wfctl code and allows `git log` on two callers. After the first code review, the maintainer approved removing that permission on 2026-12-24 and asked for the trunk to come from wfctl, with no other plan review. `spec.md` (FR-035, FR-037, and FR-038) and `design.md` hold the change.
@@ -232,12 +246,15 @@ The contract stays as it was reviewed, so it still says to read all of the code.
 | C1 to C4, C11 to C16, C18 to C21, C25, C26, C38 | `tests/test_delivery_convergence.py` | failed for the missing text at 2aba02f9, pass at 503f69a1 |
 | C28 to C35 | `tests/test_resolving_findings_skill.py` | failed for the missing text at 2aba02f9, pass at 503f69a1. C35's `/speckit.implement` parameters and its route list passed before, since that command already allowed all three |
 | C5, C6, C7, C23 | both files | passed at b57892d5 or 2aba02f9, and at 503f69a1 |
-| C8 | walkthrough | ran at 59a9b8b9, reading the baseline with `git show b57892d5:<path>`. Result below |
-| C10 | walkthrough | ran at 59a9b8b9. Result below |
-| C17 | walkthrough | ran at 59a9b8b9. Result below. N22 matches only in part, and N6 does too |
-| C22 | walkthrough | ran at 59a9b8b9. The lists of facts are the same as at 503f69a1, so both messages below still hold. The new facts go in the handoff note, not in the message |
-| C24 | walkthrough | ran at 59a9b8b9. The diff changes six guidance files, and five Python files for `wfctl corrections` and two shared calls it uses. `wfctl.json` is unchanged. It adds no review stage, checklist, pipeline step, or model call |
-| C37 | walkthrough | ran at 59a9b8b9. Result below |
+| C8 | walkthrough | ran at 344682b4, reading the baseline with `git show b57892d5:<path>`. The recount gave the same 30 PRs, 238 rules, and 88 fixed more than once (37.0%). The finding IDs used as rule names and the 134 baseline tests weren't counted again. Result below |
+| C9 | walkthrough | ran at 344682b4, on the drafted PR body. Item 2 of its limitations leaves validation in a normal delivery open, and says what would lead us to adopt the change more widely, revise it, or remove the new section |
+| C10 | walkthrough | ran at e13f6a74. The result is in "Walkthroughs rerun after step 4 changed" |
+| C17 | walkthrough | ran at e13f6a74. N6, N8d, N21, and N22 match only in part. The result is in "Walkthroughs rerun after step 4 changed" |
+| C22 | walkthrough | ran at 344682b4. Both messages below were read against the installed text, and they still carry every fact it lists |
+| C24 | walkthrough | ran at e13f6a74. The result is in "Walkthroughs rerun after step 4 changed" |
+| C27 | walkthrough | ran at 344682b4, on the drafted PR body, the drafted title "feat(findings): read findings together before fixing them", and every commit message on the branch. None has a closing keyword for #1346, and the body says the issue stays open |
+| C36 | walkthrough | ran at 344682b4. `wfctl arch check-accept` says the record is already accepted. Its sixth item is the reading before the first fix, and its `Log` shows the amendment accepted on 2026-12-24 |
+| C37 | walkthrough | ran at e13f6a74. The result is in "Walkthroughs rerun after step 4 changed" |
 | C43, C45 | `tests/test_resolving_findings_skill.py` | failed at 9039a48c and 4f05d78d, pass at 59a9b8b9 |
 | C44 | `tests/test_corrections.py` | failed at 4f05d78d, passes at 3d2e2f60 and 59a9b8b9 |
 | C41, C42 | `tests/test_delivery_convergence.py` | failed for the missing text at 8fb64d19, pass at 278f01b0 |
@@ -431,4 +448,4 @@ Both messages carry every listed fact, and the brief has the guide's six require
 | The walkthroughs show what the text says, not what an agent does | C10, C17, C22 | Wait on the same paid runs |
 | N6 and N22 match only in part | No sentence checks that an objective reached the agent under test, or compares a handoff's option with the records | #1245 now owns the check for N6. N22 waits on #1181 |
 | C41 to C45 had no testing review | They came after the last one | The last code review round reads them |
-| C9, C27, and C36 haven't run | the PR body and the record's acceptance | Run before the PR opens |
+| C9 and C27 ran on the drafted PR body and title | the PR body | Read both again if the draft changes before the PR opens |

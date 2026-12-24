@@ -131,7 +131,7 @@ The text for this story is "When you ask" and the progress update, which T017 ad
 - [X] T031 [O31] Do the C24 walkthrough: read `git diff "$(git merge-base origin/main HEAD)" -- wfctl/ wfctl.json` for a new review stage, checklist, pipeline step, or model call, and record the result in `test-plan.md`
 - [X] T032 Run `uv run ruff check wfctl/ tests/`, `uv run mypy`, `uv run wfctl doctor`, and `uv run wfctl verify --light` — merge gate
 - [ ] T033 [O14, O35] Draft the PR body in the state folder from `.github/pull_request_template.md`, then do the C9 and C27 walkthroughs on it: AC6's validation stays open with its conditions, and nothing closes #1346. It carries the reasons in `exceptions/`, the plan sign-off, and the unrun cases
-- [ ] T034 [O48] Do the C36 walkthrough: ask the maintainer to accept the amended record, and once they have, confirm the `Log` in `docs/architecture/findings-resolved-by-shared-method.md` shows it. This waits on a person and comes after the reviews
+- [X] T034 [O48] Do the C36 walkthrough: ask the maintainer to accept the amended record, and once they have, confirm the `Log` in `docs/architecture/findings-resolved-by-shared-method.md` shows it. This waits on a person and comes after the reviews
 
 ---
 
