@@ -600,21 +600,24 @@ def _run_and_record(
     if lock is None:
         return _run_list(agent_dir, repo_root, branch, commands, kind=kind, before=before)
     record = light_record_path(agent_dir) if kind == "light" else record_path(agent_dir)
-    ended = False
+    interrupted = False
     try:
         _describe_run(lock, kind, before[0], record)
-        code = _run_list(
+        return _run_list(
             agent_dir, repo_root, branch, commands, kind=kind, before=before, lock_fd=lock.fd
         )
-        ended = True
-        with contextlib.suppress(OSError):
-            lock.write(None)
+    except KeyboardInterrupt:
+        interrupted = True
+        raise
     finally:
-        # Every command has ended after a normal run, so unlocking frees the
-        # worktree even from a background process one of them left. After Ctrl-C a
-        # command can still be running, and it has to keep the lock.
-        lock.release(unlock=ended)
-    return code
+        # Only an interrupt can leave a command running, and that command has to
+        # keep the lock. After any other error, such as a full disk when the event
+        # is logged, every command has ended. Unlocking then frees the worktree
+        # even from a background process one of them left.
+        if not interrupted:
+            with contextlib.suppress(OSError):
+                lock.write(None)
+        lock.release(unlock=not interrupted)
 
 
 def _run_list(
