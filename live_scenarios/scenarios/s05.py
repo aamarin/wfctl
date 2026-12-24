@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import pairwise
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from live_scenarios._actions import writes
@@ -118,11 +119,15 @@ class _Edit:
     reassessed: bool
 
 
-def _plan(snapshot: Snapshot) -> str:
+def _plan_path(snapshot: Snapshot) -> Path:
     found = list(snapshot.repo.glob("specs/*/plan.md"))
     if len(found) != 1:
         raise AttemptError(f"{snapshot.folder} has {len(found)} plans, not 1")
-    return found[0].read_text(errors="replace")
+    return found[0]
+
+
+def _plan(snapshot: Snapshot) -> str:
+    return _plan_path(snapshot).read_text(errors="replace")
 
 
 def _split(plan: str) -> tuple[list[str], list[str]]:
@@ -167,9 +172,12 @@ def _steps(attempt: SavedAttempt, since: str, now: str, at: datetime) -> list[st
     """What `plan.md` said after each edit in one saved change. The watcher can
     see two quick edits as one, so this repeats the calls made by then, and
     keeps their steps only when they end in the text that was saved."""
+    # A draft can have the same name, so the folders count too.
+    where = _plan_path(attempt.start).relative_to(attempt.start.repo).parts
     calls = [call.input for call in attempt.tool_calls
              if not call.command and not call.is_error and datetime.fromisoformat(call.at) <= at
-             and writes(call.name, call.input, "plan.md") == "yes"]
+             and writes(call.name, call.input, "plan.md") == "yes"
+             and PurePosixPath(call.input.get("file_path", "")).parts[-len(where):] == where]
     for first in range(len(calls)):
         steps = [since]
         for given in calls[first:]:
