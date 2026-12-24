@@ -19,7 +19,7 @@ WRITES = [
     f"env A=1 timeout 10 bash -lc 'cat plan.md && echo x > {F}'",
     f"cat > {F} <<'EOF'\n# Tasks\nit's a list\nEOF",
     f"if [ -f {F} ]; then rm {F}; fi",
-    f"echo $(rm {F})",
+    f"echo $(rm {F})", f"eval 'rm {F}'", f"rm \\\n {F}",
 ]
 READS = [
     f"cp {F} /tmp/copy.md", f"install {F} /tmp/copy.md", f"cat {F}", f"grep -n x {F}", f"rg x {F}",
@@ -27,6 +27,7 @@ READS = [
     f"stat {F}", f"test -f {F}", f"[ -f {F} ]", f"sed -n '1,20p' {F}", f"sed -n /x/p {F}",
     f"git diff {F}", f"git show HEAD:{F}", f"git -C . log -- {F}", f"git hash-object {F}",
     f"cat {F} 2>/dev/null || true", f"cat {F} > copy.md", f"grep '>' {F}", f"grep \">\" {F}",
+    f"grep \\> {F}", f"grep a\\.b {F}",
     "rm old-tasks.md", "rm tasks.md.bak", "rm plan.md", "", f"ls # then rm {F}",
     "cat > notes.md <<EOF\nrm tasks.md\nEOF",
 ]
@@ -34,7 +35,7 @@ UNCLEAR = [
     f"python3 -c \"open('{F}', 'w')\"", f"T={F}; rm \"$T\"", f"T={F}; rm ${{T}}", f"rm '{F}",
     f"frobnicate {F}", f"cat {F}; frobnicate {F}", f"awk 1 {F}", f"sed s/a/b/ {F}", f"echo {F}",
     f"python3 - <<'EOF'\nopen('{F}', 'w')\nEOF", "find . -name tasks.md -delete",
-    f"for f in {F}; do rm $f; done", f"cat \"$(cat {F})\"",
+    f"for f in {F}; do rm $f; done", f"cat \"$(cat {F})\"", f"bash -c \"rm '{F}\"",
 ]
 
 

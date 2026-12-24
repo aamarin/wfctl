@@ -167,6 +167,14 @@ def test_a_refused_call_a_check_judged_does_not_count_again(tmp_path: Path) -> N
     assert shown.result == "pass"
 
 
+def test_the_report_says_which_check_judged_a_refused_call(tmp_path: Path) -> None:
+    run = run_with(tmp_path, outcome(refused=[refused("prompt", False)]))
+    attempt = run.attempt(run.planned[0])
+    assert attempt is not None
+    attempt.save_results("0" * 64, [seen("pass", calls=("t9",))])
+    assert "    refused: `frob` (kept judged it: the evidence)" in _results.report(run)
+
+
 def test_a_check_saves_what_it_found_and_whether_it_looks_for_work(tmp_path: Path) -> None:
     check = Check("kept", RULE, lambda _: Finding("missing", "no line", ("t1",)),
                   frozenset({"pass", "missing"}), known_failure=912)

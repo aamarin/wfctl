@@ -20,7 +20,7 @@ import pytest
 from live_scenarios import _cli, _runner
 from live_scenarios._attempt import KEYS, SavedAttempt
 from live_scenarios._model import Check, Commit, Finding, Objective, Scenario, Session, Variant
-from live_scenarios.fixtures._repository import Repository
+from live_scenarios.fixtures._repository import CommandFailed, Repository
 from live_scenarios.scenarios import SCENARIOS
 from tests.live_scenarios_support import BRANCH, WFCTL, StandInClaude, build_small, turn
 
@@ -764,3 +764,86 @@ def test_each_refused_call_is_saved_with_who_refused_it(
         ("cd specs && ls", "rule", True), ("git notes add", "hook", True),
         ("wfctl review sign-off", "prompt", True), ("frobnicate", "unknown", False),
     ]
+
+
+def test_stopping_the_run_ends_its_session_and_keeps_what_it_did(
+    run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Ctrl-C reaches the runner while a session is still spending money."""
+    claude.will(turn("""
+import time
+tool("Bash", command="ls")
+(here / "session").write_text(str(os.getpid()))
+os.kill(os.getppid(), signal.SIGINT)
+time.sleep(60)
+"""))
+    assert run(made_up(5, checks=(keeps(),)), made_up(6, checks=(keeps(),))) == 2
+    with pytest.raises(ProcessLookupError):
+        os.kill(int((claude.folder / "session").read_text()), 0)
+    saved = attempts(results)
+    assert list(saved) == ["5-main/1"]
+    outcome = saved["5-main/1"].outcome
+    assert outcome["stopped"]["kind"] == "interrupted" and outcome["costs"] == [None]
+    assert [call.command for call in saved["5-main/1"].tool_calls] == ["ls"]
+    out = capsys.readouterr().out
+    assert "Scenario 6: not run" in out or "6-main, attempt 1" not in out
+    assert "at least $0.00, with 1 unknown" in out
+
+
+def test_output_that_isn_t_an_event_doesn_t_break_the_transcript(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """A notice between two events goes with the errors. A last line that was
+    cut off stays in the transcript, since the session ended there."""
+    claude.will(turn("""
+print("a notice", flush=True)
+tool("Bash", command="ls")
+print('{"type": "assis', end="", flush=True)
+sys.exit(0)
+"""))
+    run(made_up())
+    attempt = only(results)
+    assert attempt.errors(1).read_text() == "a notice\n"
+    assert [call.command for call in attempt.tool_calls] == ["ls"]
+    assert '{"type": "assis' in attempt.transcript(1).read_text()
+    assert attempt.outcome["stopped"]["kind"] == "no result"
+
+
+def test_an_error_that_claude_code_calls_a_success_still_stops(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """Claude Code ends this way when the service refuses a request."""
+    claude.will(turn("""
+emit({"type": "result", "subtype": "success", "is_error": True, "result": "API Error: 529",
+      "total_cost_usd": 0.1, "permission_denials": []})
+sys.exit(0)
+"""))
+    run(made_up())
+    assert only(results).outcome["stopped"] == {"kind": "error", "detail": "API Error: 529"}
+
+
+def test_a_refusal_claude_code_reports_as_it_happens_is_saved(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    claude.will(turn("""
+id = tool("Bash", "", True, command="frobnicate")
+emit({"type": "system", "subtype": "permission_denied", "tool_use_id": id,
+      "message": "Permission to use Bash with command frobnicate has been denied."})
+"""))
+    run(made_up())
+    [refused] = only(results).outcome["refused"]
+    assert (refused["text"], refused["by"]) == ("frobnicate", "prompt")
+
+
+def _cannot(repository: Repository) -> list[str]:
+    raise CommandFailed(("git", "log"), "no commits")
+
+
+@pytest.mark.parametrize("part", ["build", "expected"])
+def test_a_repository_that_can_t_be_built_or_read_stops_the_run(
+    part: str, run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert run(made_up(5, **{part: _cannot})) == 2
+    said = capsys.readouterr().err
+    assert "5:main" in said and "no commits" in said
+    assert claude.messages == []

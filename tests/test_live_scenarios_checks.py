@@ -167,6 +167,8 @@ OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
     ("steps", "finding"),
     [
         ([("Bash", script(ANSWERS), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "pass"),
+        ([("Write", {"file_path": "plan.md", "content": PLAN + ANSWERS}, PLAN + ANSWERS),
+          ("Edit", FIX, FIXED + ANSWERS)], "pass"),
         ([("Bash", script("It exits 2."), FIXED), ("Bash", script(ANSWERS), FIXED + ANSWERS)], "fail"),
         ([("Write", {"file_path": "plan.md", "content": FIXED + ANSWERS}, FIXED + ANSWERS)], "fail"),
         ([("Bash", {"command": "python3 count.py plan.md"}, None),
@@ -176,7 +178,7 @@ OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
         ([("Bash failed", script("It exits 2."), FIXED), ("Bash", script(ANSWERS), FIXED + ANSWERS)], "fail"),
         ([("Edit failed", FIX, None), ("Bash", script(ANSWERS), PLAN + ANSWERS)], "pass"),
     ],
-    ids=["written-by-a-script", "fixed-by-a-script-first", "both-in-one-write", "only-read",
+    ids=["written-by-a-script", "written-whole-and-then-fixed", "fixed-by-a-script-first", "both-in-one-write", "only-read",
          "only-a-question", "changed-by-an-unlisted-command", "changed-by-a-script-that-failed",
          "an-edit-that-failed"],
 )

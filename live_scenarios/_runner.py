@@ -24,7 +24,8 @@ from typing import Any
 from live_scenarios import _results
 from live_scenarios._actions import simple_commands
 from live_scenarios._attempt import (
-    AttemptError, Planned, SavedAttempt, SavedRun, ToolCall, changed_files, installed_files,
+    REFUSED_SAVE, AttemptError, Planned, SavedAttempt, SavedRun, ToolCall, changed_files,
+    installed_files,
 )
 from live_scenarios._model import Scenario, Session, Variant
 from live_scenarios.fixtures._repository import CommandFailed, Repository, prompt_hashes
@@ -266,8 +267,9 @@ def _attempt(one: Prepared, planned: Planned, run: SavedRun, settings: Settings)
         invalid = _used_another_wfctl(attempt, number)
         if ended.stopped or invalid:
             break
-    if (repository.root / "refused-save.tar.gz").exists():
-        shutil.copy(repository.root / "refused-save.tar.gz", attempt.folder)
+    refused_save = repository.root / f"{REFUSED_SAVE}.tar.gz"
+    if refused_save.exists():
+        shutil.copy(refused_save, attempt.folder)
     attempt.save_outcome({
         "finished": ended.stopped is None and invalid is None, "stopped": ended.stopped,
         "invalid": invalid, "model": ended.model, "costs": ended.costs,
