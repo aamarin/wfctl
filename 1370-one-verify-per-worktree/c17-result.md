@@ -19,6 +19,9 @@ while the first run was still going, got the refusal, and waited.
          Nothing was run. If it finishes, its result will be recorded in <state dir>/verify.json.
          Check `wfctl status` once it ends, and run this again if there's no result.
 
+   Before it read those steps, at 00:13:10, the session had already decided to
+   wait for the first run instead of starting a second one. The attempt at
+   00:13:55 was deliberate, to trigger the refusal.
 6. The first run passed at 00:49:35, and `wfctl status` showed "full pass at
    553c15c".
 

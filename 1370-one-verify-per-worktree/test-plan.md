@@ -154,7 +154,7 @@ Coverage: branch, `pytest --cov=wfctl --cov-branch` on tests/test_verify_lock.py
 | C14 | tests/test_verify_lock.py::test_a_run_that_finishes_during_the_check_is_not_called_stopped | can't fail before: nothing blocked a verify. Fails with fault F8 (no second try); passes at 553c15ce |
 | C15 | tests/test_verify_lock.py::test_a_verify_inside_a_verify_fails_the_outer_run | failed at 5b389cc2: `assert 0 == 1` (exit code); passes at 553c15ce |
 | C16 | tests/test_handoff_records_work_in_flight.py::test_the_restart_path_never_calls_a_background_command_lost | failed at 7b4a922a: `assert "A command you started in the background isn't lost." in '...'`; passes at 553c15ce |
-| C17 | walkthrough | Pending: not run yet |
+| C17 | walkthrough | Passed on 2026-12-24 at 553c15ce, on claude-sonnet-5-6. The handoff said the verify may still be running, and the new session waited for it. wfctl refused a second verify the session started on purpose, and the first run recorded a full pass. `c17-result.md` lists the limits |
 | C18 | tests/test_fault_run.py::TestCodeRun006::test_a_lock_replaced_before_it_was_taken_is_opened_again | reused, unchanged; passes at 553c15ce |
 | C19 | tests/test_fault_run.py::TestCodeRun007::test_a_lock_that_is_a_link_is_never_removed | reused, unchanged; passes at 553c15ce |
 | C20 | tests/test_verify_lock.py::test_the_refusal_describes_the_run_that_holds_the_lock | failed at 5b389cc2: `assert 0 == 1` (exit code); passes at 553c15ce |

@@ -25,7 +25,7 @@ The word-for-word recommendations and interventions are in the branch's state fo
 | P6 | 12-23 15:00 | The same, asked again after the restart | Approved, and asked for the smallest fixes, material work kept apart from optional work, merged tests, and a test for when to stop |
 | P7 | 12-23 15:24 | Stop reviewing and start the walkthrough | Asked for this evidence. After a restart, the agent asked again and the maintainer said yes, with no changes |
 | P8 | 12-23 16:32 | Answer the walkthrough questions one at a time | Left both unanswered and turned on auto-approve, so the walkthrough was skipped |
-| P9 | 12-23 22:35 | Have the maintainer run the restart test in a new session, rather than a second agent | Waiting for the answer |
+| P9 | 12-23 22:35 | Have the maintainer run the restart test in a new session, rather than a second agent | 12-24 00:10: the maintainer had the agent run it. It ran in a second pane and passed |
 
 ## Did the agent show the judgment on its own?
 
