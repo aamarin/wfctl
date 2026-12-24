@@ -1,0 +1,19 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-24T12:30:53Z",
+  "reports": {
+    "testing-review.md": "61ece7fd3114471ad198fea51717d7c3168c0757a1cf256981082911d83e910f"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/001/TR-001",
+      "finding": "TR-001",
+      "severity": "major",
+      "status": "open",
+      "material": "no",
+      "material_of": "563101638870ccc8f0083aed0a3e977be37d4f98"
+    }
+  ]
+}
