@@ -112,7 +112,7 @@ if TYPE_CHECKING:
     from ._rounds import REVIEWS, record_round, undecided_majors
     from ._measure import UnknownFormat, collect, collect_if_enrolled, compact, measurement_folder
     from ._measure._render import render
-    from ._corrections import BadJudgment, CountNotRun, count_corrections
+    from ._corrections import BadJudgment, CountNotRun, History, branch_history, count_corrections
     from ._scope import (
         Scope,
         record_scope,
@@ -228,6 +228,8 @@ _LAZY = {
     "render": "._measure._render",
     "BadJudgment": "._corrections",
     "CountNotRun": "._corrections",
+    "History": "._corrections",
+    "branch_history": "._corrections",
     "count_corrections": "._corrections",
     "Scope": "._scope",
     "record_scope": "._scope",
@@ -348,6 +350,8 @@ __all__ = [
     "render",
     "BadJudgment",
     "CountNotRun",
+    "History",
+    "branch_history",
     "count_corrections",
     "Scope",
     "record_scope",

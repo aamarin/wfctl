@@ -131,6 +131,16 @@ class Count:
         return [f"Counted: {name} {sha}" for name in self.names for sha in shas]
 
 
+@dataclass(frozen=True)
+class History:
+    """The commits the branch has that its trunk doesn't, newest first, and the
+    trunk they were compared against. Merge commits are left out, since the
+    count takes no fix from one either."""
+
+    trunk: str
+    commits: tuple[Commit, ...]
+
+
 def _git(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     # Replace refs and grafts can rewrite what history reads as, so the count
     # reads the history the commits record, as the trunk checks do.
@@ -141,7 +151,7 @@ def _git(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def _values(raw: str) -> tuple[str, ...]:
-    return tuple(v.strip() for v in raw.split(_VALUE) if v.strip())
+    return tuple(line for v in raw.split(_VALUE) if (line := _untrusted_line(v)))
 
 
 def _read(repo_root: Path, *revs: str) -> list[Commit]:
@@ -162,10 +172,20 @@ def _read(repo_root: Path, *revs: str) -> list[Commit]:
 
 
 def _trunk_refs(repo_root: Path) -> list[str]:
-    from wfctl import _review
+    """The trunk reviews measure against, refused where it's uncertain.
 
+    A review warns and goes on when the branch and the default branch name
+    different trunks, or when the default branch's `wfctl.json` can't be read.
+    The count can't, since measuring from the wrong trunk gives the branch
+    another branch's fixes. Naming the branch refuses the trunk itself, where
+    every commit is left out and the count would read zero.
+    """
+    from wfctl import _review, core
+
+    branch = core.resolve_branch(repo_root)
     try:
-        return _review.trunk_refs(repo_root)
+        refs = _review.trunk_refs(repo_root, branch=branch)
+        warnings = _review.review_trunk(repo_root, branch=branch).warnings
     except _review.ReviewError as e:
         # A stale `origin/HEAD` names its fix at the end of the message. It
         # moves to the remedy, so the agent runs a command wfctl wrote on its
@@ -175,6 +195,9 @@ def _trunk_refs(repo_root: Path) -> list[str]:
         if message.endswith(_SET_HEAD_HINT):
             message, remedy = message.removesuffix(_SET_HEAD_HINT), _SET_HEAD
         raise CountNotRun(f"wfctl can't find the trunk: {message}", remedy) from e
+    if warnings:
+        raise CountNotRun(f"wfctl can't tell which trunk to use: {'; '.join(warnings)}")
+    return refs
 
 
 def _refuse_unrelated(repo_root: Path, refs: Sequence[str]) -> None:
@@ -217,6 +240,26 @@ def _resolve(repo_root: Path, ref: str, among: dict[str, Commit]) -> Commit | No
     return among.get(found.stdout.strip()) if found.returncode == 0 else None
 
 
+def _branch_commits(repo_root: Path) -> tuple[list[str], list[Commit]]:
+    """The trunk's refs and every commit the branch adds to them, or
+    `CountNotRun` when git can't show them all."""
+    _refuse_shallow(repo_root)
+    refs = _trunk_refs(repo_root)
+    _refuse_unrelated(repo_root, refs)
+    return refs, _read(repo_root, "HEAD", "--not", *refs)
+
+
+def branch_history(repo_root: Path) -> History:
+    """Every commit the branch adds, whatever rule it corrected.
+
+    The count reads one rule, so a pattern spread over several rule names
+    doesn't show in it. The findings skill reads this list before the first fix.
+    """
+    refs, commits = _branch_commits(repo_root)
+    trunk = refs[0].removeprefix("refs/remotes/").removeprefix("refs/heads/")
+    return History(_untrusted_line(trunk), tuple(c for c in commits if len(c.parents) < 2))
+
+
 def count_corrections(
     repo_root: Path,
     rule: str,
@@ -230,10 +273,7 @@ def count_corrections(
     adopted the trailers partway reports those commits as pending.
     """
     names = tuple(dict.fromkeys((rule, *aliases)))
-    _refuse_shallow(repo_root)
-    refs = _trunk_refs(repo_root)
-    _refuse_unrelated(repo_root, refs)
-    branch = _read(repo_root, "HEAD", "--not", *refs)
+    refs, branch = _branch_commits(repo_root)
     result = Count(names)
 
     result.reassessed_at = next(

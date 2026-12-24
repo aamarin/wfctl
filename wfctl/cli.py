@@ -59,6 +59,7 @@ if TYPE_CHECKING:
     from wfctl._review import CapPlace as _CapPlace
     from wfctl._review import RoundLedger as _RoundLedger
     from wfctl._review_config import Group as _ReviewGroup
+    from wfctl.evidence import History as _History
     from wfctl.evidence import Issue as _Issue
     from wfctl._review_notes import Rerun as _ReviewRerun
     from wfctl.evidence import Request as _Request
@@ -2965,9 +2966,23 @@ def _plan_corrections_or_exit(finding: str) -> None:
         _say(f"  the reassessment carries: {found.round_line}")
 
 
+def _print_branch_history(found: _History) -> None:
+    """Every commit the branch adds, for the findings skill's reading before a
+    fix. A commit with no trailer is listed too, since it can hold a fix."""
+    noun = "commit" if len(found.commits) == 1 else "commits"
+    _say(f"✓ {len(found.commits)} {noun} on this branch that {found.trunk} doesn't have")
+    for c in found.commits:
+        rules = ", ".join(_one_line(rule) for rule in c.corrects)
+        note = f"corrects {rules}" if rules else "no `Corrects` trailer"
+        _say(f"  {c.short} {c.subject} ({note})")
+    if found.commits:
+        _say("  read each fix with `git log -1 -p <sha>`")
+
+
 @app.command("corrections")
 def corrections_cmd(
-    rule: str = typer.Argument(None, help="The rule the next fix changes, as `<component>/<rule>`."),
+    rule: str = typer.Argument(None, help="The rule the next fix changes, as `<component>/<rule>`. "
+                                         "Leave it out to list every fix on the branch."),
     plan: str = typer.Option(
         None, "--plan", help="Count a plan review finding's rule instead, such as `PR-003`.",
     ),
@@ -2987,10 +3002,14 @@ def corrections_cmd(
     mean the approach is reassessed before a third
     (`resolving-engineering-findings` step 4).
 
+    With no rule, it lists each commit the branch has that the trunk doesn't,
+    with the rules each one corrected. It exits 0 with the list, or 1 when the
+    branch's history is unknown.
+
     Exits 0 with the count, 1 when there is no count, and 3 when commits
     still wait on your judgment. There is no count when git can't show the
-    whole history, or when the command refuses a rule name or a `--counted`
-    answer, and the `✗` line says which. The commits that wait are every
+    whole history or wfctl can't tell which trunk the branch is on, or when the
+    command refuses a rule name or a `--counted` answer, and the `✗` line says which. The commits that wait are every
     commit with no `Corrects` trailer, merged in or not, so a fix from before
     the branch adopted the trailers, or one that left its trailer off, is
     read once. Then run the command again with `--counted`. Exit 2 is a
@@ -3003,8 +3022,8 @@ def corrections_cmd(
     from wfctl import evidence
 
     problem = None
-    if plan is None and rule is None:
-        problem = "name a rule, or give --plan and a plan review finding such as PR-003"
+    if plan is None and rule is None and (name or counted):
+        problem = f"{'--name' if name else '--counted'} needs a rule, such as `guard/notes-write`"
     elif plan is not None and rule is not None:
         problem = "give a rule or --plan, not both"
     elif plan is not None and (name or counted):
@@ -3021,13 +3040,16 @@ def corrections_cmd(
     _, repo_root, _, _ = _resolve_context()
     # A `Counted` line is read back as two words, the name and the commit, so
     # a name with a space in it is a judgment no later count can find.
-    if any(not n or any(ch.isspace() for ch in n) for n in (rule, *name)):
+    if rule is not None and any(not n or any(ch.isspace() for ch in n) for n in (rule, *name)):
         print("✗ a rule name has no spaces, such as `guard/notes-write`")
         raise typer.Exit(1)
     if counted and ("none" in counted and len(counted) > 1):
         print("✗ --counted takes commits or `none`, not both")
         raise typer.Exit(1)
     try:
+        if rule is None:
+            _print_branch_history(evidence.branch_history(repo_root))
+            return
         found = evidence.count_corrections(repo_root, rule, name, counted or None)
     except evidence.CountNotRun as e:
         print(f"✗ the count has not run: {e.reason}. Don't read it as zero.")
