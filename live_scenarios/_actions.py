@@ -291,7 +291,12 @@ def _split(text: str) -> tuple[list[_Command], str]:
     return [c for c in commands if c.words or c.writes or c.reads], bodies
 
 
-_BODY = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_]\w*)\1")
+# What comes before the last part only keeps it from matching inside a `<<<` or
+# a quoted string. A string that holds `$(` can start a here-document.
+_BODY = re.compile(
+    r"""<<<|\\.|'[^']*'|"(?:[^"`$\\]|\\.|\$(?!\())*"|"""
+    r"""<<-?[ \t]*(?:(['"])(.+?)\1|(\\?)([^\s'"\\();<>|&`$]+))"""
+)
 
 
 def _without_bodies(text: str, expanded: bool = False) -> tuple[str, str]:
@@ -300,7 +305,8 @@ def _without_bodies(text: str, expanded: bool = False) -> tuple[str, str]:
     kept: list[str] = []
     bodies: list[str] = []
     waiting: list[tuple[str, str]] = []
-    for line in text.split("\n"):
+    lines = text.split("\n")
+    for number, line in enumerate(lines, 1):
         if waiting:
             quote, marker = waiting[0]
             if line.strip() == marker:
@@ -308,8 +314,11 @@ def _without_bodies(text: str, expanded: bool = False) -> tuple[str, str]:
             elif not (expanded and quote):
                 bodies.append(line)
             continue
-        waiting = [(match[1], match[2]) for match in _BODY.finditer(line)]
-        kept.append(_BODY.sub(" ", line))
+        waiting = [(m[1] or m[3], m[2] or m[4]) for m in _BODY.finditer(line) if m[2] or m[4]]
+        # With no line that ends it, what follows could be commands.
+        if any(marker not in map(str.strip, lines[number:]) for _, marker in waiting):
+            waiting = []
+        kept.append(_BODY.sub(lambda m: " " if m[2] or m[4] else m[0], line) if waiting else line)
     return "\n".join(kept), "\n".join(bodies)
 
 
