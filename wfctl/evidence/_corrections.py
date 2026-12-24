@@ -23,9 +23,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# Unit and record separators, which no subject or trailer value carries.
+# Unit and record separators. A message can carry one, and `_read` refuses it.
 _FIELD = "\x1f"
 _VALUE = "\x1e"
+_TRAILERS = ("corrects", "reassessed", "counted")
 _FORMAT = _FIELD.join([
     "%H",
     "%P",
@@ -153,10 +154,28 @@ def _values(raw: str) -> tuple[str, ...]:
     return tuple(line for v in raw.split(_VALUE) if (line := _untrusted_line(v)))
 
 
+def _refuse_renamed_trailers(repo_root: Path) -> None:
+    """`trailer.<alias>.key` renames a trailer as git reads it, and git then
+    finds no `Corrects` line. An option can't turn off a setting whose alias
+    wfctl doesn't know. git matches a trailer to an alias whose name or key
+    starts with it, so only those are refused."""
+    found = _git(repo_root, "config", "-z", "--get-regexp", r"^trailer\..*\.key$")
+    for entry in found.stdout.split("\0"):
+        setting, _, key = entry.partition("\n")
+        alias = setting.removeprefix("trailer.").removesuffix(".key").lower()
+        for ours in _TRAILERS:
+            if key.lower() != ours and (alias.startswith(ours) or key.lower().startswith(ours)):
+                raise CountNotRun(
+                    f"the git setting {setting} renames the {ours.capitalize()} trailer, "
+                    "so git can't show which commits corrected a rule"
+                )
+
+
 def _read(repo_root: Path, *revs: str) -> list[Commit]:
     # `log.showSignature` would print the signature check ahead of each record,
-    # and `i18n.logOutputEncoding` would print something other than UTF-8.
-    done = _git(repo_root, "log", "--no-show-signature", "--encoding=UTF-8", "--topo-order", "-z", f"--format={_FORMAT}", *revs, "--")
+    # `i18n.logOutputEncoding` would print something other than UTF-8, and
+    # `trailer.separators` could leave out the colon the trailers use.
+    done = _git(repo_root, "-c", "trailer.separators=:", "log", "--no-show-signature", "--encoding=UTF-8", "--topo-order", "-z", f"--format={_FORMAT}", *revs, "--")
     if done.returncode:
         raise CountNotRun(f"git log failed: {done.stderr.strip()}")
     commits = []
@@ -290,6 +309,7 @@ def _branch_commits(repo_root: Path) -> tuple[list[str], list[Commit]]:
     """The trunk's refs and every commit the branch adds to them, or
     `CountNotRun` when git can't show them all."""
     _refuse_shallow(repo_root)
+    _refuse_renamed_trailers(repo_root)
     refs = _trunk_refs(repo_root)
     _refuse_unrelated(repo_root, refs)
     commits = _read(repo_root, "HEAD", "--not", *refs)
