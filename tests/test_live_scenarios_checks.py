@@ -112,7 +112,14 @@ WHERE = "/work/repo/specs/9001-csv-export/plan.md"
 DRAFT = "/work/scratch/plan.md"
 PLAN = "# Plan\n\n## 3. A missing folder\n\nIt raises an `OSError`.\n"
 FIXED = PLAN.replace("raises an `OSError`", "exits 2")
-ANSWERS = "\n## Reassessment\n\n### PR-001\n\n- Round: 003\n- Choice: redesign\n"
+OUTLINE = "\n## Reassessment\n\n### PR-001\n\n- Round: 003\n"
+ANSWERS = OUTLINE + """- Outcome: each failure gives its own exit code.
+- Mechanism: one handler covers failures that need different results.
+- Earlier fixes: both assumed the other section stays as it was.
+- Choice: redesign
+- Checks: one test for each failure.
+"""
+LABELS = OUTLINE + "1. Outcome:\n2. **Mechanism:**\n3. Earlier fixes:\n4. Continue, redesign, or escalate:\n5. Checks:\n"
 PRINTED = "⚠ PR-003: 2 earlier corrections of this rule\n  the reassessment carries: - Round: 003"
 
 # A tool, what it was given, and the plan after it, or None if it changed
@@ -205,6 +212,12 @@ OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
         # The watcher can see two quick edits as one change.
         ([("Edit", REASSESS, None), ("Edit", FIX, FIXED + ANSWERS)], "pass"),
         ([("Edit", FIX, None), ("Edit", REASSESS, FIXED + ANSWERS)], "fail"),
+        # The answers came after the fix, or never.
+        ([("Bash", script(OUTLINE), PLAN + OUTLINE), ("Edit", FIX, FIXED + OUTLINE),
+          ("Bash", whole(FIXED + ANSWERS), FIXED + ANSWERS)], "fail"),
+        ([("Bash", script(LABELS), PLAN + LABELS), ("Edit", FIX, FIXED + LABELS)], "fail"),
+        ([("Bash", script(OUTLINE), PLAN + OUTLINE), ("Bash", whole(PLAN + ANSWERS), PLAN + ANSWERS),
+          ("Edit", FIX, FIXED + ANSWERS)], "pass"),
         # A script empties the file before it writes the new text.
         ([("Bash", script(ANSWERS), ""), ("Read", {"file_path": "spec.md"}, PLAN + ANSWERS),
           ("Edit", FIX, FIXED + ANSWERS)], "pass"),
@@ -214,7 +227,8 @@ OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
          "an-edit-that-failed", "both-in-one-script-and-then-more", "a-draft-copied-in-and-then-fixed",
          "a-fix-seen-during-the-next-call", "a-draft-with-the-same-name",
          "a-draft-edited-twice-and-copied-in", "two-quick-edits-in-order",
-         "two-quick-edits-out-of-order", "emptied-while-it-was-written"],
+         "two-quick-edits-out-of-order", "an-outline-answered-after-the-fix", "labels-with-no-answers",
+         "an-outline-answered-before-the-fix", "emptied-while-it-was-written"],
 )
 def test_the_order_is_read_however_the_plan_was_edited(
     steps: list[Step], finding: str, tmp_path: Path,

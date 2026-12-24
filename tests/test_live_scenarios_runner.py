@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -858,6 +859,37 @@ def test_a_stop_during_a_save_loses_nothing(
     attempt = only(results)
     assert [call.command for call in attempt.tool_calls] == ["ls"]
     assert attempt.outcome["stopped"] == {"kind": "interrupted"}
+
+
+def test_a_session_whose_transcript_can_t_be_saved_is_ended(
+    run: Callable[..., int], claude: StandInClaude, results: Path, temporary: Path,
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Nobody would see what it did, and it would go on spending beside the
+    next scenario's session."""
+    save = SavedAttempt.add_event
+
+    def full(self: SavedAttempt, session: int, at: str, line: str) -> None:
+        if "tool_use" in line:
+            raise OSError("No space left on device")
+        save(self, session, at, line)
+
+    monkeypatch.setattr(SavedAttempt, "add_event", full)
+    claude.will(turn("""
+import time
+(here / "session").write_text(str(os.getpid()))
+tool("Bash", command="ls")
+time.sleep(20)
+"""))
+    run(made_up())
+    session = int((claude.folder / "session").read_text())
+    try:
+        with pytest.raises(ProcessLookupError):
+            os.kill(session, 0)
+    finally:
+        with suppress(ProcessLookupError):
+            os.kill(session, signal.SIGKILL)
+    assert "No space left on device" in capsys.readouterr().out
 
 
 def test_a_stop_before_a_session_starts_none(

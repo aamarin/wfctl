@@ -254,3 +254,37 @@ def test_a_wrong_starting_state_exits_2(
     monkeypatch.setattr(_cli, "SCENARIOS", (replace(scenario, variants=(wrong,)),))
     assert _cli.main(["run", "5", *options]) == 2
     assert claude.messages == []
+
+
+@pytest.mark.parametrize("branch", ["1392-one-scenario", "feature/1392-one-scenario"])
+def test_every_branch_saves_its_runs_in_one_folder(
+    branch: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A run saved from one branch is compared with a run from another. wfctl
+    nests the state folder of a branch with a slash in its name."""
+    repository = tmp_path / "project"
+    subprocess.run(["git", "init", "-q", "-b", branch, str(repository)], check=True)
+    monkeypatch.chdir(repository)
+    asked = subprocess.run([Path(sys.executable).parent / "wfctl", "state-dir"],
+                           capture_output=True, text=True, check=True)
+    project = Path(asked.stdout.strip().removesuffix(f"/{branch}"))
+    assert _cli.results_root() == project / ".live-scenarios"
+
+
+@pytest.mark.parametrize("command", [["report", "a-run"], ["run", "5"]], ids=["report", "run"])
+@pytest.mark.parametrize("program", ["#!/bin/sh\necho 'no state folder' >&2\nexit 1\n", None],
+                         ids=["fails", "missing"])
+def test_a_state_folder_nobody_can_name_exits_2(
+    program: str | None, command: list[str], claude: StandInClaude, scenarios: None, installed: None,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A traceback exits 1, which reads as an agent that broke a rule."""
+    wfctl = tmp_path / "bin/wfctl"
+    wfctl.parent.mkdir()
+    if program:
+        wfctl.write_text(program)
+        wfctl.chmod(0o755)
+    monkeypatch.setattr(_cli, "WFCTL", wfctl, raising=False)
+    assert _cli.main(command) == 2
+    said = capsys.readouterr().err
+    assert "state folder" in said and (program is None or "no state folder" in said)
