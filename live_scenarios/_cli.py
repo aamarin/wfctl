@@ -17,6 +17,7 @@ from live_scenarios.scenarios import SCENARIOS
 
 DEFAULT_MODEL = "claude-sonnet-5-6"
 DEFAULT_EFFORT = "high"
+WFCTL = Path(sys.executable).parent / "wfctl"
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -45,8 +46,14 @@ def _parser() -> argparse.ArgumentParser:
 def results_root() -> Path:
     """Where runs are saved. The checkout's own wfctl says where the project's
     state is, since that depends on settings only wfctl reads."""
-    wfctl = Path(sys.executable).parent / "wfctl"
-    asked = subprocess.run([wfctl, "state-dir"], capture_output=True, text=True, check=True)
+    # The folder of a branch such as `feature/x` is two levels down, so this asks
+    # for one that's always directly in the project's folder.
+    try:
+        asked = subprocess.run([WFCTL, "state-dir", "--branch", "main"], capture_output=True, text=True)
+    except OSError as error:
+        raise RunStopped(f"wfctl can't name the state folder: {error}") from error
+    if asked.returncode != 0:
+        raise RunStopped(f"wfctl can't name the state folder: {(asked.stderr or asked.stdout).strip()}")
     return Path(asked.stdout.strip()).parent / ".live-scenarios"
 
 
