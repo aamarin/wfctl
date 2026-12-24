@@ -499,6 +499,18 @@ def test_code_review_lets_a_pure_preference_be_rejected() -> None:
 # --- the maintainer's review of #1174 ---------------------------------------------
 
 
+@pytest.mark.parametrize("part", [
+    "If the count says `at least`, it left out merges with no `Corrects` trailer",
+    "Read what a person changed in each one with the command it prints",
+    "add any that corrected this rule before you compare the count with two",
+    "say the count is incomplete, and don't use it as the reason to go on with another correction",
+])
+def test_a_count_with_something_left_out_isnt_taken_as_final(part: str) -> None:
+    """The count prints a number either way, so an agent that skips the caveat
+    makes a third correction on a count of one."""
+    _says(_CORE, part)
+
+
 def test_squashing_two_corrections_is_ruled_out() -> None:
     """The count reads one line per commit, so two corrections folded into one
     commit read as one (maintainer review of #1174, gap 1)."""
@@ -1240,6 +1252,7 @@ def test_a_route_with_no_write_grant_has_no_git_log_grant(route: str) -> None:
         "Do what step 4 says for exit 1",
         "If the list holds another branch's work",
         "say the history is unknown",
+        "For a merge, use the command the list prints for merges",
     ],
 )
 def test_the_reading_takes_the_earlier_fixes_from_wfctl(part: str) -> None:

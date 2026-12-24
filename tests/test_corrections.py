@@ -17,6 +17,7 @@ import uuid
 from pathlib import Path
 
 import pytest
+from click.testing import Result
 from typer.testing import CliRunner
 
 from wfctl import evidence
@@ -834,7 +835,7 @@ def test_a_merge_commit_is_listed_with_the_rule_it_corrected(
     monkeypatch.chdir(branch)
     result = runner.invoke(app, ["corrections"], env={**os.environ, "NO_COLOR": "1"})
     assert any(merge[:8] in ln and f"merge, corrects {_RULE}" in ln for ln in result.output.splitlines())
-    assert "git log -1 -p --cc <sha>" in result.output
+    assert "git log -1 -p --remerge-diff <sha>" in result.output
 
 
 def _raw_commit(repo: Path, message: bytes) -> str:
@@ -916,24 +917,134 @@ def test_a_trailer_setting_that_renames_none_of_ours_still_counts(
     assert count_corrections(branch, _RULE).total == 1
 
 
-def test_a_merge_someone_edited_waits_on_a_judgment(
-    branch: Path, remote: Path, tmp_path: Path,
-) -> None:
-    """A fix made while resolving a conflict, with no trailer, was on the list
-    and missing from the count, which never asked about it (code run 003, c3). A
-    merge git makes on its own holds no fix, so it isn't asked about."""
-    _fix(branch, _RULE)
+def _merge_trunk(branch: Path, remote: Path, tmp_path: Path, message: str = "merge main") -> str:
+    """Merge a trunk that moved, then add a file by hand, as a conflict
+    resolution would."""
     _push_to_trunk(remote, tmp_path, "trunk moves")
     _git(branch, "fetch", "-q")
-    _git(branch, "merge", "-q", "--no-edit", "origin/main")
-    assert count_corrections(branch, _RULE).pending == []
-
-    (branch / "by-hand").write_text("x")
-    _git(branch, "add", "by-hand")
+    _git(branch, "merge", "-q", "origin/main", "-m", message)
+    (branch / f"by-hand{uuid.uuid4().hex}").write_text("x")
+    _git(branch, "add", "-A")
     _git(branch, "commit", "-q", "--amend", "--no-edit")
-    edited = _git(branch, "rev-parse", "HEAD")
-    assert [c.sha for c in count_corrections(branch, _RULE).pending] == [edited]
-    assert count_corrections(branch, _RULE, answer=[edited]).total == 2
+    return _git(branch, "rev-parse", "HEAD")
+
+
+def _corrections(branch: Path, monkeypatch: pytest.MonkeyPatch, *args: str) -> Result:
+    monkeypatch.chdir(branch)
+    return runner.invoke(app, ["corrections", *args], env={**os.environ, "NO_COLOR": "1"})
+
+
+def test_a_merge_with_no_trailer_is_named_beside_the_count_and_never_in_it(
+    branch: Path, remote: Path, tmp_path: Path,
+) -> None:
+    """A merge can hold a fix, and wfctl can't tell which rule it corrected. The
+    count asked the agent to judge it, which put a guess in the number. It's now
+    a possible correction the reader checks, and no answer can count it."""
+    _fix(branch, _RULE)
+    merge = _merge_trunk(branch, remote, tmp_path)
+    found = count_corrections(branch, _RULE)
+    assert (found.total, found.pending) == (1, [])
+    assert [c.sha for c in found.unlabeled_merges] == [merge]
+    with pytest.raises(BadJudgment):
+        count_corrections(branch, _RULE, answer=[merge])
+
+
+@pytest.mark.parametrize(("fixes", "line"), [
+    (0, f"… {_RULE}: at least 0 earlier corrections"),
+    (1, f"… {_RULE}: at least 1 earlier correction"),
+    (2, f"⚠ {_RULE}: at least 2 earlier corrections"),
+])
+def test_a_count_that_left_out_a_merge_says_at_least(
+    branch: Path, remote: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    fixes: int, line: str,
+) -> None:
+    """A plain number read as final, so a third correction could go ahead on a
+    count of one while a merge held the second."""
+    for _ in range(fixes):
+        _fix(branch, _RULE)
+    merge = _merge_trunk(branch, remote, tmp_path)
+    result = _corrections(branch, monkeypatch, _RULE)
+    assert result.exit_code == 0
+    lines = result.output.splitlines()
+    assert lines[0] == line
+    assert any(merge[:8] in ln for ln in lines)
+    assert "git log -1 -p --remerge-diff <sha>" in result.output
+
+
+@pytest.mark.parametrize("label", [None, _RULE, "other/rule"])
+def test_a_count_with_no_unlabeled_merge_is_a_plain_number(
+    branch: Path, remote: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    label: str | None,
+) -> None:
+    """The other outcome: with no merge, or one whose trailer names what it
+    corrected, nothing is missing, and the warning would teach the agent to
+    skip it."""
+    _fix(branch, _RULE)
+    if label:
+        _merge_trunk(branch, remote, tmp_path, f"merge main\n\nCorrects: {label}")
+    result = _corrections(branch, monkeypatch, _RULE)
+    assert result.exit_code == 0
+    assert "at least" not in result.output
+    assert "remerge-diff" not in result.output
+
+
+def test_a_merge_an_earlier_commit_judged_still_counts(
+    branch: Path, remote: Path, tmp_path: Path,
+) -> None:
+    """A `Counted` line already on the branch is a recorded judgment, so
+    dropping it would lower a count someone relied on."""
+    merge = _merge_trunk(branch, remote, tmp_path)
+    _fix(branch, _RULE, extra=f"Counted: {_RULE} {merge[:8]}")
+    found = count_corrections(branch, _RULE)
+    assert found.total == 2
+    assert found.unlabeled_merges == []
+
+
+def test_a_merge_before_the_reassessment_is_not_named(
+    branch: Path, remote: Path, tmp_path: Path,
+) -> None:
+    """The reassessment restarts the count, so only later merges can hold a
+    correction it leaves out."""
+    _merge_trunk(branch, remote, tmp_path)
+    _fix(branch, _RULE, reassessed=_RULE)
+    assert count_corrections(branch, _RULE).unlabeled_merges == []
+    later = _merge_trunk(branch, remote, tmp_path)
+    assert [c.sha for c in count_corrections(branch, _RULE).unlabeled_merges] == [later]
+
+
+@pytest.mark.parametrize("args", [[], [_RULE]])
+def test_a_merge_of_three_branches_gets_a_command_that_shows_it(
+    branch: Path, monkeypatch: pytest.MonkeyPatch, args: list[str],
+) -> None:
+    """git skips `--remerge-diff` for a merge with more than two parents and
+    exits 0, so the edit would read as no change."""
+    for side in ("a", "b"):
+        _git(branch, "checkout", "-q", "-b", side, "origin/main")
+        _commit(branch, side)
+    _git(branch, "checkout", "-q", "work")
+    _commit(branch, "work moves")
+    _git(branch, "merge", "-q", "--no-edit", "a", "b")
+    result = _corrections(branch, monkeypatch, *args)
+    assert "git log -1 -p --cc <sha>" in result.output
+
+
+def test_the_command_for_a_merge_shows_a_side_kept_whole(
+    branch: Path, remote: Path, tmp_path: Path,
+) -> None:
+    """Runs the printed command. `--cc` prints nothing for a conflict settled
+    by keeping one side, so the reader would answer that it held no fix."""
+    other = _clone(remote, tmp_path / "conflict")
+    _git(other, "checkout", "-q", "main")
+    (other / "same").write_text("theirs\n")
+    _git(other, "add", "same")
+    _git(other, "commit", "-q", "-m", "theirs")
+    _git(other, "push", "-q", "origin", "main")
+    (branch / "same").write_text("ours\n")
+    _git(branch, "add", "same")
+    _git(branch, "commit", "-q", "-m", "ours")
+    _git(branch, "fetch", "-q")
+    _git(branch, "merge", "-q", "-X", "ours", "--no-edit", "origin/main")
+    assert "theirs" in _git(branch, "log", "-1", "-p", "--remerge-diff", "--format=%s")
 
 
 def test_a_local_trunk_that_holds_the_branchs_commits_is_unknown_history(branch: Path) -> None:
