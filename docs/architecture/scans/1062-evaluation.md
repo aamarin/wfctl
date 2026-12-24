@@ -401,7 +401,7 @@ The previous session's recommendation stands, with version 2 of the script in pl
 
 - Verdict: inconclusive
 - Scope: what wfctl measures today, which evidence is being lost, and the smallest changes that close the gaps. It covers the merged PRs since 2026-12-04, their stored measurements on `specs-trunk`, the local Claude Code and Codex logs, and #1370 as the active case. Later the same day, it grew to cover whether that evidence can judge #1155's enhancements, an independent challenge, and a rated sample of applied fixes.
-- Ran against: `main` at `b57892d5`, read on 2026-12-23. The numbered findings were read between 15:29Z and 15:33Z, and the later parts after that, up to 22:20Z. Some counts were corrected on 2026-12-24 during this branch's review. No other worktree was changed, and no review or paid run was started.
+- Ran against: `main` at `b57892d5`, read on 2026-12-23. The numbered findings were read between 15:29Z and 15:33Z, and the later parts after that, up to 22:20Z. Some counts were corrected on 2026-12-24 during this branch's review. No other worktree was changed, and no other branch's review or paid controlled run was started. The later parts used one agent as a challenger and two as raters.
 - Detail: the evidence behind the private figures stays in local logs. This section holds counts, conclusions, and short paraphrases, with no quoted messages.
 
 The verdict is `inconclusive` because we can measure what a delivery cost, but we can't yet say which methodology change caused a difference. Each numbered finding says whether it was observed or is an agent's judgment, and names what is unknown.
@@ -419,7 +419,7 @@ The verdict is `inconclusive` because we can measure what a delivery cost, but w
 | G | An independent challenge of that assessment | Resolved: its corrections are in the text |
 | H | Whether the fixes agents applied were needed | Resolved, with a limit: 36 findings, rated by two agents on one model |
 | I | A baseline for #1346 before its guidance changes | Resolved: frozen at 16:32Z |
-| J | No change to review caps, approval authority, or private evidence exposure | Clear: this session changes this file and adds a release note. It read private deliveries with the maintainer's permission, and names none of them |
+| J | No change to review caps, approval authority, or private evidence exposure | Clear: in the repository, this session changes only this file and adds a release note. It read private deliveries with the maintainer's permission, and names none of them |
 
 Rows A to E were written at the start. Rows F to J were added as the session grew.
 
