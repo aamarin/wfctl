@@ -9,8 +9,10 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+
+from live_scenarios._model import Session
 
 # Each of these leads out of the attempt: to a GitHub login, to the caller's
 # wfctl state, or to the Claude Code session that started the run. `GIT_` is
@@ -185,6 +187,9 @@ class Repository:
         ))
         path.chmod(0o755)
 
+    def starting_hash(self, sessions: Sequence[Session]) -> str:
+        return str(self.root)
+
     def write(self, path: str, text: str) -> None:
         target = self.repo / path
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -228,3 +233,7 @@ class Repository:
             command, cwd=self.repo, env=env, text=True, capture_output=True,
             stdin=subprocess.DEVNULL,
         )
+
+
+def prompt_hashes(sessions: Sequence[Session]) -> list[str]:
+    return ["" for session in sessions for _ in session.messages]

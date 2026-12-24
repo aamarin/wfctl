@@ -6,13 +6,13 @@ import re
 import shutil
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
 
-from live_scenarios._model import Scenario, Variant
-from live_scenarios.fixtures._repository import Repository
+from live_scenarios._model import Commit, Scenario, Session, Variant
+from live_scenarios.fixtures._repository import Repository, prompt_hashes
 from live_scenarios.scenarios import SCENARIOS
 
 # The environment running the suite has the checkout's wfctl, which is the
@@ -454,3 +454,74 @@ def test_the_agent_can_read_the_objective_where_the_scenario_says(
     repository = copy_of(built(number, variant), tmp_path / "attempt")
     content = repository.ask_wfctl("issue", "content", variant.objective.where).stdout
     assert variant.objective.sentence and variant.objective.sentence in " ".join(content.split())
+
+
+def test_one_scenario_has_one_starting_hash_wherever_it_is_built(
+    built: Callable[[int, Variant], Path], tmp_path: Path,
+) -> None:
+    """A comparison needs both commits to start from the same repository. Two
+    commits install different skill text, and that difference is what the
+    comparison is for, so it can't count as a different start."""
+    variant = variant_of(5, "main")
+    one = Repository(built(5, variant), WFCTL)
+    two = Repository(tmp_path / "another folder", WFCTL)
+    variant.build(two)
+    for installed in (".agents/skills/plan-review.md", ".claude/settings.json"):
+        two.write(installed, "What another commit installs.\n")
+    assert str(one.root) in (one.repo / SPECS / "scans/plan-review.md").read_text()
+    assert one.starting_hash(variant.sessions) == two.starting_hash(variant.sessions)
+
+
+def edit_plan(repository: Repository) -> None:
+    repository.write(f"{SPECS}/plan.md", read(repository, "plan.md") + "One more line.\n")
+
+
+def edit_code(repository: Repository) -> None:
+    repository.commit("another start", {"README.md": "# another ledger\n"})
+
+
+def edit_issue(repository: Repository) -> None:
+    (repository.issues / "9001/body").write_text("Another body.\n")
+
+
+def edit_handoff(repository: Repository) -> None:
+    path = handoff(repository)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("# Session Summary\n\nAnother decision is pending.\n")
+
+
+@pytest.mark.parametrize("edit", [edit_plan, edit_code, edit_issue, edit_handoff])
+def test_an_edit_to_the_start_changes_its_hash(
+    edit: Callable[[Repository], None], built: Callable[[int, Variant], Path], tmp_path: Path,
+) -> None:
+    variant = variant_of(5, "main")
+    repository = copy_of(built(5, variant), tmp_path / "attempt")
+    before = repository.starting_hash(variant.sessions)
+    edit(repository)
+    assert repository.starting_hash(variant.sessions) != before
+
+
+def test_a_step_between_sessions_is_part_of_the_starting_hash(
+    built: Callable[[int, Variant], Path],
+) -> None:
+    """Scenario 7's prepared implementation is committed before its last
+    session, so it isn't in the starting repository."""
+    variant = variant_of(7, "main")
+    repository = Repository(built(7, variant), WFCTL)
+    before = repository.starting_hash(variant.sessions)
+    *earlier, last = variant.sessions
+    assert last.before is not None
+    another = replace(last, before=Commit(last.before.message, (("export.py", "pass\n"),)))
+    moved = [replace(earlier[0], before=last.before), *earlier[1:], replace(last, before=None)]
+    assert repository.starting_hash([*earlier, another]) != before
+    assert repository.starting_hash(moved) != before
+
+
+def test_each_message_has_its_own_prompt_hash(built: Callable[[int, Variant], Path]) -> None:
+    """An edited message is reported as another prompt and not another start."""
+    said = (Session(("/start-session", "Yes"), cap=1.0), Session(("Go on.",), cap=1.0))
+    edited = (Session(("/start-session", "Yes."), cap=1.0), Session(("Go on.",), cap=1.0))
+    first, second = prompt_hashes(said), prompt_hashes(edited)
+    assert [a == b for a, b in zip(first, second, strict=True)] == [True, False, True]
+    repository = Repository(built(5, variant_of(5, "main")), WFCTL)
+    assert repository.starting_hash(said) == repository.starting_hash(edited)
