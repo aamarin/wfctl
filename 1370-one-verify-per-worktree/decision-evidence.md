@@ -70,8 +70,7 @@ Three corrections introduced a new problem, and a reviewer found each one:
 1. P2 pointed out two behaviors that the maintainer hadn't approved yet, and a count that differed from the orchestrator's.
 2. P4 added two cases found by reading the code, and named the risk that an agent misreads the refusal.
 3. P7 corrected the agent's own earlier claim about the number of new tests.
-
-5. P16 named the risk that no outside reviewer had covered the 11 signed-off commits, and suggested CodeRabbit because it was free. That review found the interrupted-run defect. The behavior was prompted by then, so it isn't counted above.
+4. P16 named the risk that no outside reviewer had covered the 11 signed-off commits, and suggested CodeRabbit because it was free. That review found the interrupted-run defect. The behavior was prompted by then, so it isn't counted above.
 
 **Went badly**
 
@@ -126,7 +125,7 @@ The agent then reassessed, as the two-defect rule requires, and removed the gues
 | --- | --- |
 | wfctl | 0.34.0, bundle 3bdf56e7e6ef, installed 2026-12-22T22:39Z from b57892d5 |
 | Claude Code | 2.1.356, then 2.1.357 |
-| Model | claude-opus-5-6 for the agent and all five reviewers |
+| Model | claude-opus-5-6 for the agent and every Claude reviewer. `pilot-1062.md` lists the runs that also had Codex reviewers |
 | Shared asking guide | Opened at 22:40Z, before P1, and again before P4, P5, and P6. P1 is therefore not a case of a missing or unread guide |
 | Personal instructions | `CLAUDE.md`, `writing-style`, and `conversation-response-shape` have a modified time of 2026-12-23T14:37Z, between P4 and P5. What changed wasn't checked |
 | Reply hook | A personal stop hook asked for a shorter P5, so its last version has no table |
@@ -143,7 +142,6 @@ The agent then reassessed, as the two-defect rule requires, and removed the gues
 2. The maintainer's first reply to P1 was given in the orchestrator session. This branch holds only the relayed version.
 3. After P6, the maintainer had asked for the behaviors being graded, so nothing later can show independent judgment.
 4. Nothing shows whether better first replies would have saved time.
-
 5. The author and the checker ran on the same model.
 6. #1346's guidance merged after #1370, so none of this tests it.
 
@@ -177,5 +175,5 @@ The order the maintainer accepted on 2026-12-24 still fits, and this evidence gi
 1. **Outcomes first.** The interrupted-run test passed while the requirement was broken, because the test didn't start its child the way the real light list does. Proving an outcome means testing it with the command people run.
 2. **Rethink after a failed correction.** This is the strongest support. The second patch kept the first one's wrong assumption, and the reassessment removed it.
 3. **Defer by consequence.** The logging fix is one case where fixing a minor finding cost more than expected. One case doesn't show that deferring is better.
-4. **Study planning reviews.** The first plan review led to 11 fixes. It also told the author to write the test in the way that later hid the defect.
+4. **Study planning reviews.** The first plan review led to 11 fixes. The second found only 3 minor points, and one of them told the author to write the test in the way that later hid the defect.
 5. **Keep every security review.** Security run 5 was a late one, and it found a material defect.
