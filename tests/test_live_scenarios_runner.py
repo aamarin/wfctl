@@ -489,7 +489,7 @@ bash("echo more >> README.md && git commit -qam 'The agent changed the README'")
 """))
     names = iter(["one", "two", "two"])
     monkeypatch.setattr(_runner, "run_name", lambda commit: next(names))
-    assert run(made_up()) == run(made_up()) == 0
+    assert run(made_up(checks=(keeps(),))) == run(made_up(checks=(keeps(),))) == 0
     assert sorted(path.name for path in results.iterdir()) == ["one", "two"]
     before = {p: p.read_bytes() for p in (results / "two").rglob("*") if p.is_file()}
     capsys.readouterr()
