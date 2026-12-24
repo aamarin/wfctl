@@ -774,13 +774,94 @@ def test_a_detached_checkout_of_the_trunk_has_unknown_history(branch: Path) -> N
             read()
 
 
-def test_a_detached_checkout_of_the_branch_still_lists_its_work(branch: Path) -> None:
-    """The other outcome: a rebase or a CI checkout detaches `HEAD` on the
-    branch's own commits, and those are still the branch's."""
-    mine = _fix(branch, _RULE)
-    _git(branch, "checkout", "-q", "--detach")
-    assert [c.sha for c in evidence.branch_history(branch).commits] == [mine]
+def test_a_rebase_that_stopped_partway_has_unknown_history(
+    branch: Path, remote: Path, tmp_path: Path,
+) -> None:
+    """A stopped rebase leaves `HEAD` on the commits replayed so far, so the rest
+    were missing and the count still printed `✓` (code run 002, c2 and c3). An
+    earlier version of this test said a detached checkout still lists the
+    branch's work, and only tried one where nothing was missing."""
+    _fix(branch, _RULE)
+    (branch / "same").write_text("mine")
+    _git(branch, "add", "same")
+    _git(branch, "commit", "-q", "-m", f"fix: two\n\nCorrects: {_RULE}")
+    other = _clone(remote, tmp_path / "conflict")
+    _git(other, "checkout", "-q", "main")
+    (other / "same").write_text("theirs")
+    _git(other, "add", "same")
+    _git(other, "commit", "-q", "-m", "trunk: the same file")
+    _git(other, "push", "-q", "origin", "main")
+    assert count_corrections(branch, _RULE).total == 2
+
+    _git(branch, "fetch", "-q")
+    stopped = subprocess.run(["git", "rebase", "origin/main"], cwd=branch, capture_output=True)
+    assert stopped.returncode != 0, "the rebase has to stop on the conflict"
+    for read in (lambda: evidence.branch_history(branch), lambda: count_corrections(branch, _RULE)):
+        with pytest.raises(CountNotRun, match="no branch is checked out"):
+            read()
+
+    _git(branch, "rebase", "--abort")
+    assert count_corrections(branch, _RULE).total == 2
+
+
+@pytest.mark.parametrize("checkout", [["main"], ["--detach", "origin/main"]])
+def test_a_branch_named_in_the_environment_doesnt_hide_the_trunk(
+    branch: Path, monkeypatch: pytest.MonkeyPatch, checkout: list[str],
+) -> None:
+    """The commits come from `HEAD`, and `WFCTL_BRANCH` doesn't move it. The
+    refusal read the override, so the trunk showed zero fixes (code run 002,
+    c1 - c3)."""
+    _git(branch, "checkout", "-q", *checkout)
+    monkeypatch.setenv("WFCTL_BRANCH", "12-x")
+    for read in (lambda: evidence.branch_history(branch), lambda: count_corrections(branch, _RULE)):
+        with pytest.raises(CountNotRun):
+            read()
+
+
+def test_a_merge_commit_is_listed_with_the_rule_it_corrected(
+    branch: Path, remote: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A conflict resolution can carry a fix. The count included one with a
+    trailer, and the list dropped it without saying so (code run 002, c1 - c3)."""
+    mine = _fix(branch, "guard/other")
+    _push_to_trunk(remote, tmp_path, "trunk moves")
+    _git(branch, "fetch", "-q")
+    _git(branch, "merge", "-q", "origin/main", "-m", f"merge main\n\nCorrects: {_RULE}")
+    merge = _git(branch, "rev-parse", "HEAD")
+    assert [c.sha for c in evidence.branch_history(branch).commits] == [merge, mine]
+    assert [c.sha for c in count_corrections(branch, _RULE).tagged] == [merge]
+    monkeypatch.chdir(branch)
+    result = runner.invoke(app, ["corrections"], env={**os.environ, "NO_COLOR": "1"})
+    assert any(merge[:8] in ln and f"merge, corrects {_RULE}" in ln for ln in result.output.splitlines())
+
+
+def test_a_message_that_isnt_utf_8_is_still_read(branch: Path) -> None:
+    """`git commit` rewrites a Latin-1 message as UTF-8, so strict decoding reads
+    it. Two reviewers expected a crash here (code run 002, c2 and c3)."""
+    message = f"fix: caf\xe9\n\nCorrects: {_RULE}\n".encode("latin-1")
+    (branch / "latin").write_text("x")
+    _git(branch, "add", "latin")
+    subprocess.run(["git", "commit", "-q", "-F", "-"], cwd=branch, input=message, check=True,
+                   capture_output=True)
     assert count_corrections(branch, _RULE).total == 1
+    assert len(evidence.branch_history(branch).commits) == 1
+
+
+def test_a_signature_shown_by_git_config_doesnt_change_the_commit_id(
+    branch: Path, tmp_path: Path,
+) -> None:
+    """`log.showSignature` prints the signature check ahead of the record, so it
+    became part of the commit's id (code run 002, c1)."""
+    key = tmp_path / "key"
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True)
+    allowed = tmp_path / "allowed"
+    allowed.write_text(f"t@example.com {key.with_suffix('.pub').read_text()}")
+    for name, value in (("gpg.format", "ssh"), ("user.signingkey", str(key)),
+                        ("gpg.ssh.allowedSignersFile", str(allowed)),
+                        ("commit.gpgsign", "true"), ("log.showSignature", "true")):
+        _git(branch, "config", name, value)
+    mine = _fix(branch, _RULE)
+    assert [c.sha for c in evidence.branch_history(branch).commits] == [mine]
 
 
 def test_a_commit_wfctl_cant_parse_is_unknown_history_and_not_a_crash(

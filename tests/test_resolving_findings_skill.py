@@ -1253,3 +1253,14 @@ def test_the_reading_names_no_trunk_of_its_own() -> None:
     """wfctl already resolves the trunk, and a second answer here would drift
     from it."""
     assert "origin/" not in _core_section(_TOGETHER)
+
+
+def test_the_restructuring_study_is_cited_with_its_limits() -> None:
+    """The page gave the 79% alone. The study covers infrastructure resources,
+    and its stricter measure found regressions in about 3.3% of scenarios. A file
+    agents read never qualifies for the policy's exemption (code run 002, c1)."""
+    _says(
+        _CORE_DIR / "references" / "sources.md",
+        "restructuring infrastructure resources caused 79%",
+        "about 3.3% of scenarios",
+    )
