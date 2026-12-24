@@ -14,12 +14,12 @@ import subprocess
 import tarfile
 import threading
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from types import TracebackType
-from typing import Any
+from typing import Any, TextIO
 
 from live_scenarios import _results
 from live_scenarios._actions import simple_commands
@@ -385,7 +385,7 @@ def _message(
     attempt: SavedAttempt, number: int, repository: Repository, id: str, command: list[str],
 ) -> _Sent:
     """Send one message, and save each line of the stream as it comes."""
-    interrupted, result, model, unread = False, None, None, ""
+    interrupted = False
     with attempt.errors(number).open("a") as errors:
         try:
             agent = subprocess.Popen(
@@ -396,40 +396,53 @@ def _message(
         except FileNotFoundError:
             return _Sent({"kind": "no agent"})
         assert agent.stdout is not None
+        stream = _Stream(attempt, number, errors)
         try:
-            for line in agent.stdout:
-                if unread:
-                    # Something other than an event, since more lines followed.
-                    errors.write(unread)
-                    unread = ""
-                try:
-                    event = json.loads(line)
-                except ValueError:
-                    unread = line
-                    continue
-                attempt.add_event(number, _now(), line)
-                if event.get("type") == "result":
-                    result = event
-                elif event.get("subtype") == "init":
-                    model = event.get("model")
+            stream.read(agent.stdout)
             agent.wait()
         except KeyboardInterrupt:
             interrupted = True
-            _stop(agent)
-    if unread:
-        attempt.add_event(number, _now(), unread)
-    cost = result.get("total_cost_usd") if result else None
-    return _Sent(_why_stopped(agent.returncode, result, interrupted), cost, model)
+            agent.send_signal(signal.SIGINT)
+            # It can still have something to say, such as its cost.
+            too_long = threading.Timer(10, agent.kill)
+            too_long.start()
+            stream.read(agent.stdout)
+            agent.wait()
+            too_long.cancel()
+        stream.end()
+    cost = stream.result.get("total_cost_usd") if stream.result else None
+    return _Sent(_why_stopped(agent.returncode, stream.result, interrupted), cost, stream.model)
 
 
-def _stop(agent: subprocess.Popen[str]) -> None:
-    """End a session this run started, which may already be ending."""
-    agent.send_signal(signal.SIGINT)
-    try:
-        agent.wait(timeout=10)
-    except subprocess.TimeoutExpired:
-        agent.kill()
-        agent.wait()
+class _Stream:
+    """What Claude Code prints for one message, saved line by line."""
+
+    def __init__(self, attempt: SavedAttempt, number: int, errors: TextIO) -> None:
+        self._attempt, self._number, self._errors = attempt, number, errors
+        self._not_an_event = ""
+        self.result: dict[str, Any] | None = None
+        self.model: str | None = None
+
+    def read(self, lines: Iterable[str]) -> None:
+        for line in lines:
+            # Only the last line can be an event that was cut off, so one with
+            # more after it was something else.
+            self._errors.write(self._not_an_event)
+            self._not_an_event = ""
+            try:
+                event = json.loads(line)
+            except ValueError:
+                self._not_an_event = line
+                continue
+            self._attempt.add_event(self._number, _now(), line)
+            if event.get("type") == "result":
+                self.result = event
+            elif event.get("subtype") == "init":
+                self.model = event.get("model")
+
+    def end(self) -> None:
+        if self._not_an_event:
+            self._attempt.add_event(self._number, _now(), self._not_an_event)
 
 
 def _why_stopped(
