@@ -45,7 +45,8 @@ This exercise has two limits:
          Nothing was run. If it finishes, its result will be recorded in <state dir>/verify.json.
          Check `wfctl status` once it ends, and run this again if there's no result.
 
-4. The first run was still going when this was written.
+4. The first run passed at 04:37:11, and the same session read the result in
+   `verify.json`.
 
 Limits: the session had read the handoff's two messages and this file's first
 run before the refusal, and it ran the command directly, not through
