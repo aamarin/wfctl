@@ -427,9 +427,11 @@ Rows A to E were written at the start. Rows F to J were added as the session gre
 
 #### 1. wfctl already records most of the cost and review facts
 
-Observed. `wfctl measure` records tokens by model and stage, agent time, waiting time, restarts, review rounds, findings and their dispositions, sign-offs, and the hash of each installed skill bundle. 37 of the 84 non-release PRs merged since 2026-12-04 have a stored measurement, two of them (#1143 and #1154) in an older format. Another 43 have none, but their transcripts are still on this machine. The other 4 have neither under their branch name.
+Observed. `wfctl measure` records tokens by model and stage, agent time, waiting time, restarts, review rounds, findings and their dispositions, sign-offs, and the hash of each installed skill bundle. 35 of the 84 non-release PRs merged since 2026-12-04 have a stored measurement in wfctl's current format. The other 49 don't, and for 43 of those the transcripts are still on this machine.
 
-Totals taken from the stored measurements, such as prompts, review entries, and decisions, cover 36 branches: the 35 merged ones in the current format, and #1370, which hasn't merged.
+This section counts only the current format, so every count can be rerun from the same kind of file. A few of the 49, such as #1134, #1143, and #1154, have a summary that an earlier script wrote.
+
+Totals taken from the stored measurements, such as prompts, review entries, and decisions, cover 36 branches: the 35 merged ones, and #1370, which hasn't merged.
 
 No second mechanism is needed. Worktree removal now measures a branch before it stores the specs, so future deliveries are covered without a label.
 
@@ -556,7 +558,7 @@ The maintainer paused the pilot and asked for this first. They read it and resum
 | Independent judgment | The questions the agent asked (580 events on 18 branches since 2026-12-16, some of them repeats) | What it recommended before any direction, rated by someone other than its author | Whether an unasked question was considered |
 | Unnecessary iterations | Review runs for nearly every merged PR | Whether a run changed the outcome, by reading its findings | What would have happened without the run |
 | Defects caused by corrections | A count on 179 of 567 review entries, and no finding yet with an origin | Attribution of a sample, using #1088's procedure | Attribution where the round's findings were never recorded |
-| Delivery effort | Tokens, agent time, waiting time, and restarts for 37 of 84 deliveries | The same for 43 more while their transcripts last | The maintainer's effort |
+| Delivery effort | Tokens, agent time, waiting time, and restarts for 35 of 84 deliveries | The same for 43 more while their transcripts last | The maintainer's effort |
 | Engineering quality | Findings by severity and disposition | Defects found after merge, using #871's catalog method | Defects nobody has found yet |
 
 #### Sender attribution already separates people from automation
@@ -571,9 +573,9 @@ What remains is still an upper bound. A message relayed from another session is 
 
 Observed, for the 84 non-release PRs merged since 2026-12-04:
 
-1. **The gap follows the date.** Since 2026-12-15, 30 of 34 deliveries are measured. Before that, 7 of 50 are. The enhancements arrived at the same time as the measurement, so a before-and-after comparison of the measured set compares almost nothing with everything.
-2. **The measured deliveries are larger,** with a median of 2,229 added lines against 660. An uncorrected comparison would make recent work look more expensive.
-3. **Review runs don't have this gap.** The state folders keep them for 142 of the 156 PRs merged since 2026-10-24, including 44 of the 47 unmeasured ones since 2026-12-04. This is the one long baseline we have.
+1. **The gap follows the date.** Since 2026-12-15, 30 of 34 deliveries are measured. Before that, 5 of 50 are. The enhancements arrived at the same time as the measurement, so a before-and-after comparison of the measured set compares almost nothing with everything.
+2. **The measured deliveries are larger,** with a median of 1,962 added lines against 677. An uncorrected comparison would make recent work look more expensive.
+3. **Review runs don't have this gap.** The state folders keep them for 142 of the 156 PRs merged since 2026-10-24, including 46 of the 49 unmeasured ones since 2026-12-04. This is the one long baseline we have.
 
 | Merged | PRs with code runs | Median code runs | Same, for PRs of 2,000 lines or more |
 | --- | ---: | ---: | ---: |
@@ -627,7 +629,7 @@ Not recommended: more telemetry, a new score, required fields, or measuring the 
 A separate agent challenged this assessment on 2026-12-23. It started with no context from this work, read only, and recomputed the numbers from the raw records. The main conclusion held: the evidence can't show that an enhancement made delivery faster, and no new telemetry is needed. The rows above now carry its corrections. We recomputed the first two findings below ourselves.
 
 1. **Fewer findings were deferred after #1183, not more.** The first version of this section counted only plan and testing decisions. In code reviews, deferred findings went from 79 of 348 (23%) to 14 of 174 (8%), and rejected ones from 6% to 10%. #1183 aimed for more of both. The split is by date rather than by installed version. The sample below rates whether the applied fixes were needed.
-2. **Late security reviews rarely lead to a material fix.** Since 2026-12-14, 3 of 58 security runs from the fifth onward led to one, against 11 of 46 code runs. They do still find things: 28 of the 58 recorded at least one finding, and 18 led to a fix of some kind. 12 of the security runs and 11 of the code runs have no finding record, so both figures could be higher.
+2. **Late security reviews rarely lead to a material fix.** Since 2026-12-14, 4 of 58 security runs from the fifth onward led to one, against 11 of 46 code runs. They do still find things: 28 of the 58 recorded at least one finding, and 18 led to a fix of some kind. 12 of the security runs and 11 of the code runs have no finding record, so both figures could be higher.
 3. **A run count often shows where someone stopped.** In 96 of 142 PRs, a sign-off came after the last code run. A lower count can mean faster convergence or an earlier sign-off.
 4. **The model changed too.** Nearly every measured December delivery ran on Opus 5.5, while #1304 and #1370 ran on Opus 5.6. A pilot delivery on 5.6 can't be compared with those baselines without naming that.
 5. **#1371 against #1304 is two cases, not a comparison.** #1371 starts from the defects #1304 found, so it should do better whatever the method.
