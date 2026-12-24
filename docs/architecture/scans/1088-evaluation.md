@@ -2,7 +2,7 @@
 
 This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It runs the first retrospective of #1088 as a dry run on evidence that already exists: a rubric, a reproducible extraction and accounting, a checkpoint, and an attributed sample with an independent challenge. The coverage rows below were committed in `b364f626`, before the sample was attributed. They split the first deliverable in #1088's "First retrospective and coordination" section and its acceptance criteria into the questions they ask.
 
-Nothing here changes a skill, a command, `wfctl.json`, a review cap, an approval rule, or a retention policy. The review reports, ledgers, packets, and attributions stay in the state repository. This file, the script, and the checkpoint carry counts, finding IDs, and commits, and findings 2, 3, 6, and 7 add a one-line description of some sampled code findings. Every one of those findings was fixed before its PR merged, F85 in the skill's text with a code check tracked in #1059, and none comes from a security group.
+Nothing here changes a skill, a command, `wfctl.json`, a review cap, an approval rule, or a retention policy. The review reports, ledgers, packets, and attributions stay in the state repository. This file, the script, and the checkpoint carry counts, finding IDs, and commits, and findings 2, 3, 6, and 7 add a one-line description of some sampled code findings. Every one of those findings was fixed before its PR merged, F85 in the skill's text with a code check tracked in #1059, and none comes from a security group. The second write-up, R2, also describes two security findings, S-024 and S-033. Both are recorded as fixed.
 
 ## Session 2026-12-09
 
