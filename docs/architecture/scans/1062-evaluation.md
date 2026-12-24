@@ -429,7 +429,7 @@ Rows A to E were written at the start. Rows F to J were added as the session gre
 
 Observed. `wfctl measure` records tokens by model and stage, agent time, waiting time, restarts, review rounds, findings and their dispositions, sign-offs, and the hash of each installed skill bundle. 35 of the 84 non-release PRs merged since 2026-12-04 have a stored measurement in wfctl's current format. The other 49 don't, and for 43 of those the transcripts are still on this machine.
 
-This section counts only the current format, so every count can be rerun from the same kind of file. A few of the 49, such as #1134, #1143, and #1154, have a summary that an earlier script wrote.
+This section counts only the current format, so its counts of measured deliveries can be rerun from one kind of file. Each file is matched to its PR by the branch it records, since two PRs can share a spec folder. A few of the 49, such as PRs #1134, #1164, and #1165, have a summary that an earlier script wrote.
 
 Totals taken from the stored measurements, such as prompts, review entries, and decisions, cover 36 branches: the 35 merged ones, and #1370, which hasn't merged.
 
@@ -573,8 +573,8 @@ What remains is still an upper bound. A message relayed from another session is 
 
 Observed, for the 84 non-release PRs merged since 2026-12-04:
 
-1. **The gap follows the date.** Since 2026-12-15, 30 of 34 deliveries are measured. Before that, 5 of 50 are. The enhancements arrived at the same time as the measurement, so a before-and-after comparison of the measured set compares almost nothing with everything.
-2. **The measured deliveries are larger,** with a median of 1,962 added lines against 677. An uncorrected comparison would make recent work look more expensive.
+1. **The gap follows the date.** Since 2026-12-15, 31 of 34 deliveries are measured. Before that, 4 of 50 are. The enhancements arrived at the same time as the measurement, so a before-and-after comparison of the measured set compares almost nothing with everything.
+2. **The measured deliveries are larger,** with a median of 1,921 added lines against 677. An uncorrected comparison would make recent work look more expensive.
 3. **Review runs don't have this gap.** The state folders keep them for 142 of the 156 PRs merged since 2026-10-24, including 46 of the 49 unmeasured ones since 2026-12-04. This is the one long baseline we have.
 
 | Merged | PRs with code runs | Median code runs | Same, for PRs of 2,000 lines or more |
