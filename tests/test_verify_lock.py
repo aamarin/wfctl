@@ -351,7 +351,7 @@ def test_a_process_left_by_a_finished_verify_does_not_block_the_next(wt: Worktre
 
 
 def test_an_interrupted_light_verify_stays_locked_while_its_tests_run(wt: Worktree) -> None:
-    """C26. `changed_tests.py` starts pytest without the lock's descriptor, as any
+    """C27. `changed_tests.py` starts pytest without the lock's descriptor, as any
     Python script does by default. Python killed the script when wfctl was
     interrupted, so nothing held the lock, and a second run started beside the
     tests. C13 missed it because its child inherits the lock."""
@@ -375,7 +375,7 @@ def test_an_interrupted_light_verify_stays_locked_while_its_tests_run(wt: Worktr
 
 
 def test_ctrl_c_stops_the_tests_and_frees_the_worktree(wt: Worktree) -> None:
-    """C27. A terminal sends Ctrl-C to every process in the group, so the tests
+    """C28. A terminal sends Ctrl-C to every process in the group, so the tests
     stop by themselves. Nothing may be left running or locked after it."""
     wt.declare_light_wrapper()
     first = wt.start("light")
@@ -389,7 +389,7 @@ def test_ctrl_c_stops_the_tests_and_frees_the_worktree(wt: Worktree) -> None:
 
 
 def test_a_run_whose_event_cannot_be_logged_still_frees_the_worktree(wt: Worktree) -> None:
-    """C28. The commands have ended by the time the event is written. A process
+    """C29. The commands have ended by the time the event is written. A process
     one of them left behind held the lock after that write failed, so every later
     verify was refused until the process exited."""
     wt.declare("leaves")
