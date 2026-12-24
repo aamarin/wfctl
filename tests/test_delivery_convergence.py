@@ -240,7 +240,7 @@ def test_step_four_points_to_the_count_across_the_delivery() -> None:
 _ORDER = [
     "**Ask the maintainer** if a fix made after a reassessment caused another material defect",
     "**Reassess the delivery** if earlier fixes on this branch caused two material defects",
-    "**Reassess the rule** if the count reaches two",
+    "**Reassess the rule.** If the count reaches two",
     "**Otherwise, fix it**",
 ]
 

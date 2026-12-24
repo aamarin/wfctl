@@ -94,8 +94,9 @@ Read the options reviewers gave outside their findings too, since a simpler
 design often appears there first. Ask the maintainer before you narrow anything
 a requirement names, and keep every security requirement.
 
-The count restarts after a reassessment. The next time it reaches two, ask the
-maintainer instead of reassessing again.
+The count restarts after a reassessment. For a plan, the next time it reaches
+two, ask the maintainer instead of reassessing again. For code, step 4 of
+`SKILL.md` says when to ask.
 
 ### Record the reassessment
 

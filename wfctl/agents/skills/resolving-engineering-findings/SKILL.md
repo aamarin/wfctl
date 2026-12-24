@@ -271,15 +271,25 @@ The count reads one line per commit, so make each correction of a rule its
 own commit, and don't squash or amend two corrections of one rule into one
 commit.
 
-If the count reaches two, don't make a third correction yet. Read
-`references/reassessment.md` and do what it says first.
+Before each fix, check these in this order, and take the first one that applies:
 
-This count covers one rule. Before the fix, also count the material defects
-that earlier corrections on this branch caused, across every rule. If that
-count reaches two, or you can't tell, read "When corrections have caused two
-material defects" in `references/delivery-convergence.md` and do what it says
-first. A count of one for each rule doesn't mean the count across the delivery
-is below two.
+1. **Ask the maintainer** if a fix made after a reassessment caused another
+   material defect. Read "When a correction fails after a reassessment" in
+   `references/delivery-convergence.md` first. It says which fixes a
+   reassessment covers, and what to do when one failed without causing a defect.
+2. **Reassess the delivery** if earlier fixes on this branch caused two material
+   defects, in one rule or several, or you can't tell. Read "When corrections
+   have caused two material defects" in the same file. A count of one for each
+   rule doesn't mean the count across the delivery is below two.
+3. **Reassess the rule.** If the count reaches two, don't make a third correction
+   until you've done what `references/reassessment.md` says.
+4. **Otherwise, fix it**, or do the one rework "Before the first fix" describes.
+   A rework doesn't skip items 1 - 3.
+
+To find an earlier reassessment, look in two places. `wfctl corrections` with no
+rule shows which rules were reassessed, and at which commit. "Record the
+reassessment" in `references/delivery-convergence.md` says where to look for one
+of the delivery.
 
 When a fix covers the reported example and another path still breaks the same
 promise, read "Which assumption failed" in `references/reassessment.md` before

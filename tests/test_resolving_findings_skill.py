@@ -56,7 +56,7 @@ def _says(path: Path, *phrases: str) -> None:
             id="M1",
         ),
         pytest.param(
-            "**reassess the rule** if the count reaches two. don't make a third correction",
+            "if the count reaches two, don't make a third correction",
             id="M2",
         ),
         pytest.param(
