@@ -2972,7 +2972,7 @@ def _print_branch_history(found: _History) -> None:
     noun = "commit" if len(found.commits) == 1 else "commits"
     _say(f"✓ {len(found.commits)} {noun} on this branch that {found.trunk} doesn't have")
     for c in found.commits:
-        rules = ", ".join(_one_line(rule) for rule in c.corrects)
+        rules = ", ".join(c.corrects)
         note = f"corrects {rules}" if rules else "no `Corrects` trailer"
         if len(c.parents) > 1:
             note = f"merge, {note}"
@@ -3017,8 +3017,9 @@ def corrections_cmd(
     when the command refuses a rule name or a `--counted` answer, and the `✗`
     line says which. The commits that wait are every commit with no
     `Corrects` trailer, merged in or not, so a fix from before the branch
-    adopted the trailers, or one that left its trailer off, is read once. Then run the command again with `--counted`. Exit 2 is a
-    mistyped option, as for every command.
+    adopted the trailers, or one that left its trailer off, is read once. A
+    merge waits only when someone edited it. Then run the command again with
+    `--counted`. Exit 2 is a mistyped option, as for every command.
 
     With `--plan`, it counts the earlier fixes of a plan review finding's rule
     from the rounds `wfctl review findings` saved. It exits 0 with the count,

@@ -1117,7 +1117,7 @@ def commit_range(
     commits = []
     for line in listed:
         sha, *parents = line.split()
-        if len(parents) < 2 or _has_own_edits(repo_root, sha, parents, timeout):
+        if len(parents) < 2 or has_own_edits(repo_root, sha, parents, timeout):
             commits.append(sha)
     return Range(base, tuple(commits))
 
@@ -1197,7 +1197,7 @@ def _refuse_rewritten_history(repo_root: Path, timeout: float | None) -> None:
         )
 
 
-def _has_own_edits(
+def has_own_edits(
     repo_root: Path, merge: str, parents: list[str], timeout: float | None,
 ) -> bool:
     """Whether a merge differs from the one git makes from its parents unaided.

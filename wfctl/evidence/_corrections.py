@@ -317,6 +317,19 @@ def _branch_commits(repo_root: Path) -> tuple[list[str], list[Commit]]:
     return refs, commits
 
 
+def _can_hold_a_fix(repo_root: Path, commit: Commit) -> bool:
+    """False for a merge git would have made on its own. A merge someone edited,
+    such as to resolve a conflict, can hold a fix, and reviews read it too."""
+    from wfctl import _review
+
+    if len(commit.parents) < 2:
+        return True
+    try:
+        return _review.has_own_edits(repo_root, commit.sha, list(commit.parents), None)
+    except _review.ReviewError as e:
+        raise CountNotRun(f"git can't show what merge {commit.short} changed: {e}") from e
+
+
 def branch_history(repo_root: Path) -> History:
     """Every commit the branch adds, whatever rule it corrected.
 
@@ -363,13 +376,12 @@ def count_corrections(
 
     # Every commit in the window with no trailer at all, merged in or not,
     # since a fix made on a side branch can join the branch after a judgment
-    # was made. A merge commit carries no fix of its own, and the reassessing
-    # commit already counts. The two reads of history give different objects
+    # was made. The reassessing commit already counts. The two reads of history give different objects
     # for one commit, so commits are matched by id.
     reassessed = result.reassessed_at.sha if result.reassessed_at else None
     candidates = [
         c for c in window
-        if not c.corrects and len(c.parents) < 2 and c.sha != reassessed
+        if not c.corrects and c.sha != reassessed
     ]
     waiting = candidates
     # Each judgment restates every earlier one, so the newest is the whole
@@ -395,6 +407,8 @@ def count_corrections(
             # front of it.
             covered = {c.sha for c in _read(repo_root, judge.sha, "--not", *behind)}
             waiting = [c for c in candidates if c.sha not in covered]
+
+    waiting = [c for c in waiting if _can_hold_a_fix(repo_root, c)]
 
     if answer is None:
         result.pending = waiting
