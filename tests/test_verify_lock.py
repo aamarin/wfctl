@@ -390,12 +390,21 @@ def held(lock: Path, content: bytes) -> Iterator[int]:
         os.close(fd)
 
 
+def pid_namespace() -> str | None:
+    """Only Linux has PID namespaces, so there's no link to read elsewhere."""
+    try:
+        return os.readlink("/proc/self/ns/pid")
+    except OSError:
+        return None
+
+
 def details(**over: object) -> dict[str, object]:
     """What a live full run writes. This process stands in for its wfctl."""
     return {
         "kind": "full", "sha": "216fa91" + "0" * 33, "started": "2026-12-23T14:02:11Z",
         "record": "/state/verify.json", "pid": os.getpid(),
-        "pid_started": _fault_copy.leader_started(os.getpid()), **over,
+        "pid_started": _fault_copy.leader_started(os.getpid()),
+        "pid_namespace": pid_namespace(), **over,
     }
 
 
@@ -552,12 +561,15 @@ def on_first_wait(monkeypatch: pytest.MonkeyPatch, act: Callable[[], object]) ->
     monkeypatch.setattr(time, "sleep", pause)
 
 
+@pytest.mark.parametrize("left", ["details", "nothing"])
 def test_a_run_that_finishes_during_the_check_is_not_called_stopped(
-    repo: Repo, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch,
+    repo: Repo, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, left: str,
 ) -> None:
     """C14. The first run's process can end between the failed lock and the look
-    at its process ID. It would then read as stopped with its tests running."""
-    with held(repo.lock, encoded(**gone())) as fd:
+    at its process ID. It would then read as stopped with its tests running. A
+    normal end also empties the file before it unlocks, and a check that lands
+    between the two was refused by a lock that was already free."""
+    with held(repo.lock, encoded(**gone()) if left == "details" else b"") as fd:
         on_first_wait(monkeypatch, lambda: fcntl.flock(fd, fcntl.LOCK_UN))
         code, out = repo.verify(capsys)
 
@@ -594,6 +606,27 @@ def test_the_refusal_describes_the_run_that_holds_the_lock(
     else:
         assert "\x1b" not in out
         assert "/a/[bold]b[/bold]/\\x1b[31mverify.json" in out
+
+
+@pytest.mark.parametrize("why", ["start-time-unreadable", "other-namespace"])
+def test_a_run_wfctl_cannot_look_up_is_not_called_stopped(
+    repo: Repo, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, why: str,
+) -> None:
+    """C24. A sandbox can block `ps`, and a container numbers its own processes.
+    Either one made a healthy run read as stopped, and the message told the
+    reader to stop its tests."""
+    if why == "start-time-unreadable":
+        content = encoded()
+        monkeypatch.setattr(_fault_copy, "leader_started", lambda pid: None)
+    else:
+        content = encoded(**gone(), pid_namespace="pid:[1]")
+    with held(repo.lock, content):
+        code, out = repo.verify(capsys)
+
+    assert code == 1, out
+    assert not repo.ran.exists()
+    assert "A full verify is already running in this worktree, on 216fa91 since 14:02 UTC." in out
+    assert "stopped" not in out
 
 
 def test_a_refusal_leaves_out_the_commit_of_a_run_that_had_none(
