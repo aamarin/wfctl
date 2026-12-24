@@ -3008,11 +3008,11 @@ def corrections_cmd(
 
     Exits 0 with the count, 1 when there is no count, and 3 when commits
     still wait on your judgment. There is no count when git can't show the
-    whole history or wfctl can't tell which trunk the branch is on, or when the
-    command refuses a rule name or a `--counted` answer, and the `✗` line says which. The commits that wait are every
-    commit with no `Corrects` trailer, merged in or not, so a fix from before
-    the branch adopted the trailers, or one that left its trailer off, is
-    read once. Then run the command again with `--counted`. Exit 2 is a
+    whole history, when wfctl can't tell which commits are the branch's, or
+    when the command refuses a rule name or a `--counted` answer, and the `✗`
+    line says which. The commits that wait are every commit with no
+    `Corrects` trailer, merged in or not, so a fix from before the branch
+    adopted the trailers, or one that left its trailer off, is read once. Then run the command again with `--counted`. Exit 2 is a
     mistyped option, as for every command.
 
     With `--plan`, it counts the earlier fixes of a plan review finding's rule

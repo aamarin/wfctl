@@ -176,6 +176,29 @@ def _read(repo_root: Path, *revs: str) -> list[Commit]:
     return commits
 
 
+def _checked_out_branch(repo_root: Path) -> str:
+    """The branch `HEAD` is on, when it's also the branch wfctl is working on.
+
+    The commits are read from `HEAD`, so this asks git which branch that is.
+    `core.resolve_branch` answers with `WFCTL_BRANCH` first, and that doesn't
+    move `HEAD`. With no branch checked out, `HEAD` can hold part of a branch,
+    such as during a rebase, and nothing in the history shows what's missing.
+    """
+    from wfctl import core
+
+    head = _git(repo_root, "symbolic-ref", "--quiet", "HEAD")
+    if head.returncode:
+        raise CountNotRun(
+            "no branch is checked out, such as during a rebase, "
+            "so wfctl can't tell whether these are all of the branch's commits"
+        )
+    branch = head.stdout.strip().removeprefix("refs/heads/")
+    named = core.resolve_branch(repo_root)
+    if named != branch:
+        raise CountNotRun(f"wfctl is working on {named}, but {branch} is checked out")
+    return branch
+
+
 def _trunk_refs(repo_root: Path) -> list[str]:
     """The trunk reviews measure against, refused where it's uncertain.
 
@@ -185,9 +208,9 @@ def _trunk_refs(repo_root: Path) -> list[str]:
     another branch's fixes. Naming the branch refuses the trunk itself, where
     every commit is left out and the count would read zero.
     """
-    from wfctl import _review, core
+    from wfctl import _review
 
-    branch = core.resolve_branch(repo_root)
+    branch = _checked_out_branch(repo_root)
     try:
         refs = _review.trunk_refs(repo_root, branch=branch)
         warnings = _review.review_trunk(repo_root, branch=branch).warnings
@@ -200,13 +223,6 @@ def _trunk_refs(repo_root: Path) -> list[str]:
         if message.endswith(_SET_HEAD_HINT):
             message, remedy = message.removesuffix(_SET_HEAD_HINT), _SET_HEAD
         raise CountNotRun(f"wfctl can't find the trunk: {message}", remedy) from e
-    if core.is_detached(repo_root) and any(
-        _git(repo_root, "merge-base", "--is-ancestor", "HEAD", ref).returncode == 0 for ref in refs
-    ):
-        raise CountNotRun(
-            "no branch is checked out and this commit is already on the trunk, "
-            "so wfctl can't tell which branch's work to read"
-        )
     if warnings:
         raise CountNotRun(f"wfctl can't tell which trunk to use: {'; '.join(warnings)}")
     return refs
