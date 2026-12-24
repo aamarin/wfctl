@@ -707,7 +707,7 @@ def test_a_decision_to_continue_covers_one_correction(part: str) -> None:
         "Once the maintainer has answered, follow their answer, and don't ask again about the same failure",
         "If you didn't have to ask, the failure is handled once you've told them",
         "go on to item 2 of step 4 in `SKILL.md`",
-        "It applies again when a later correction fails",
+        "This section applies again when a later correction fails",
     ],
 )
 def test_the_section_says_when_it_stops_applying(part: str) -> None:

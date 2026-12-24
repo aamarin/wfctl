@@ -95,8 +95,8 @@ design often appears there first. Ask the maintainer before you narrow anything
 a requirement names, and keep every security requirement.
 
 The count restarts after a reassessment. For a plan, the next time it reaches
-two, ask the maintainer instead of reassessing again. For code, step 4 of
-`SKILL.md` says when to ask.
+two, ask the maintainer instead of reassessing again. For code, "When a
+correction fails after a reassessment" below says when to ask.
 
 ### Record the reassessment
 
@@ -139,6 +139,12 @@ you'll run, and that no decision is needed. Otherwise, ask. This section adds no
 extra attempt. The counts for one rule and for the delivery still decide when
 you reassess and when you ask, and required reviews, security checks, and
 approvals still apply.
+
+This section handles each failure once. Once the maintainer has answered, follow
+their answer, and don't ask again about the same failure. If you didn't have to
+ask, the failure is handled once you've told them. When you can go on, go on to
+item 2 of step 4 in `SKILL.md`. This section applies again when a later
+correction fails.
 
 Make routine choices yourself, such as which test to extend.
 
