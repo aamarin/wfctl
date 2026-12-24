@@ -1,0 +1,10 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 2,
+  "recorded_at": "2026-12-24T12:03:25Z",
+  "reports": {
+    "testing-review.md": "58c1f81981a0e8ff2a48407f391bf70c91feff1e5f0ba16057fef597864569b6"
+  },
+  "entries": []
+}

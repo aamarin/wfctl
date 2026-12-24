@@ -1,4 +1,4 @@
-# Test plan: Assess whether our evidence can judge the methodology enhancements
+# Test plan: Publish the first retrospective
 
 Route: no-spec
 Depth: exemption claim
@@ -7,12 +7,12 @@ Depth: exemption claim
 
 | Input | Identity |
 | --- | --- |
-| agreed-scope.md | 27122a570544888d31b9365777659f6c6876ce09 |
+| agreed-scope.md | f5de6f52cd52c2cfee5e34fcb175bb6c485988f1 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 
 ## Policy
 
-`docs/architecture/testing-policy.md` applies. The change claims its exemption for a change with no runtime or agent-facing effect: it edits `docs/architecture/scans/1062-evaluation.md` and a release note, and nothing under `wfctl/agents/`.
+`docs/architecture/testing-policy.md` applies. The change claims its exemption for a change with no runtime or agent-facing effect: it edits `docs/architecture/scans/1062-evaluation.md` and `docs/architecture/scans/1088-evaluation.md`, removes `docs/architecture/scans/1088-checkpoint.json`, and adds release notes. It changes nothing under `wfctl/`, and wfctl never reads the removed file. `1088-extraction.py` reads it, stays unchanged, and takes its new path through `--checkpoint`.
 
 These checks still run:
 
@@ -31,6 +31,7 @@ Each criterion in #1062 is about evidence or a person's decision, so no test on 
 | O4 | AC4 | The retrospective reruns from frozen evidence | walkthrough | exemption claimed | none: this change has no behavior to test |
 | O5 | AC5 | A second retrospective is independently challenged | walkthrough | exemption claimed | none: this change has no behavior to test |
 | O6 | AC6 | No change to review caps, approval authority, or private evidence exposure | walkthrough | exemption claimed | none: this change has no behavior to test |
+| O7 | `agreed-scope.md`, Decision objective | A reader of the first retrospective can say what to change, why, and how sure we are, and the recommendations are ranked and name the issue that owns each one | walkthrough | exemption claimed | none: this change has no behavior to test. A fresh reader answers those questions from the finished section |
 
 ## Cases
 
@@ -58,7 +59,8 @@ None.
 
 ## Assumptions
 
-- The diff touches only the scan and the release note. Any other file voids the claim.
+- The diff touches only the two evaluation documents, the removed checkpoint, and release notes. Any other file voids the claim.
+- `1088-extraction.py` still runs on the moved checkpoint. The author runs it twice and compares the digests, and `1088-evaluation.md` records the result.
 
 ## Completion criteria
 
@@ -70,7 +72,7 @@ None.
 
 Verdict: adequate
 
-Reviewed: test-plan.md (planned part) 83fc5b33fce96271f8008ef84b00a7b4fbfe52bc on 2026-12-24T01:14Z
+Reviewed: test-plan.md (planned part) f02d3e4e0fbbe5400b1ee84f8fb3758f0cff4d8e on 2026-12-24T12:02Z
 
 ## Open clarifications
 
@@ -82,7 +84,11 @@ Coverage: none: the change edits a document, so there is no changed code to read
 
 ### Case evidence
 
-None. The change claims the testing policy's exemption, stated in commit a6c4be86.
+None. The change claims the testing policy's exemption, stated in commit 10cd536f and in the commit that adds the retrospective.
+
+One walkthrough covers O7. A fresh agent read only the retrospective's opening on 2026-12-24 and correctly said what to change, why, how sure we are, and what to keep and stop.
+
+`1088-extraction.py` ran twice on the moved checkpoint and printed the same digest, `7a89e6f0…`.
 
 ### Gaps
 

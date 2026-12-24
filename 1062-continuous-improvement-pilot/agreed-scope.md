@@ -4,6 +4,25 @@ Pilot continuous improvement during active development
 
 We collect enough evidence during normal development to evaluate changes to our engineering method. Start with plan review and extend the pilot to code review, without waiting for the entire methodology research program or changing the approval requirements for active work.
 
+## Decision objective (2026-12-24)
+
+The maintainer set the question this pilot must answer:
+
+> Based on the evidence we already possess, what should we change about how we develop software today to accelerate product delivery while preserving engineering quality and reducing maintainer involvement?
+
+We judge every methodology recommendation against one business objective: deliver production-ready product features faster, with less unnecessary engineering effort, maintainer intervention, and rework, and without compromising engineering quality or security. Collecting measurements doesn't meet this objective by itself.
+
+**The first retrospective answers the question.** It ranks its recommendations by expected business value, engineering effort, confidence, and risk. It says what to retain, revise, simplify, discontinue, or investigate, and which issue owns each one. It separates observed problems from demonstrated improvements, and wfctl's evidence from the consuming repository's. It doesn't wait for the second retrospective, due 2027-01-09, which tests, challenges, or revises those recommendations.
+
+**Priorities:**
+
+1. Agree on business outcomes and acceptance expectations before technical planning, then verify them before calling a delivery complete (#1377, #1255, #1147).
+2. Defer findings that don't materially affect the agreed outcome, correctness, security, or maintainability. Weigh each correction's benefit against the work it causes later (#1346, #1298, #873).
+3. After a failed correction, reassess the approach. Retry within a limit only when the cause is understood and the evidence supports it. Otherwise, reconsider the approach, or escalate when the decision is the maintainer's. Independent work continues (#1346).
+4. Keep the existing security review requirements. Investigate whether repeat reviews bring diminishing returns, and change no safeguard without sufficient evidence and the maintainer's explicit approval (#873, #1045).
+
+The recommendations go in the delivery after PR #1382. This section adds no gate, review, or paid run, and product development doesn't wait for it.
+
 ## Context
 
 [#1055](https://github.com/aamarin/wfctl/issues/1055) and [PR #1060](https://github.com/aamarin/wfctl/pull/1060) establish a proposed retrospective method and a lifecycle feedback and artifact-ownership matrix. The evaluation at [b075199](https://github.com/aamarin/wfctl/blob/b075199e64243f3558eb28655e7ddb75a2e7c57d/docs/architecture/scans/1055-evaluation.md#L197-L233) proposes four small additions: method identity, run trigger, reviewer context per run, and direct citations to originating discussions. The historical analysis demonstrates why these matter. The report is overwritten each review, so prior reviewer context is lost. Of 109 runs following a satisfied review, 99 reviewed an edited plan, 7 followed a change to another input, and 3 lacked adequate historical input identity. The trigger and initiator remain unknown.
@@ -103,3 +122,6 @@ Implement the accepted shared correction methodology (#1167) first. Record the i
 ## Changes since filing
 
 2026-12-13: Prioritize the shared correction methodology and consolidate the measurement follow-up ([decision](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7678648356)).
+
+2026-12-24: Added the decision objective and priorities for the first retrospective, as the maintainer directed.
+
