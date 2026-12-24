@@ -2,7 +2,7 @@
 
 This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It runs the bounded pilot #1062 describes: participating branches record method identity, run trigger, and reviewer composition at review steps they were going to run anyway, and two retrospectives decide whether each field is worth keeping. The convention they follow is [`1062-convention.md`](1062-convention.md), and its fields come from finding 9 of [`1055-evaluation.md`](1055-evaluation.md). The coverage rows below were written at setup, before any branch recorded a note, and updated as this branch's own review produced findings. They split the six acceptance criteria in #1062 and the three the maintainer added into the questions they ask.
 
-Nothing here changes a skill, a command, a gate, a review cap, an approval rule, or a retention policy. The pilot's proposals go to #1039 and #1057 once both retrospectives are done, and the maintainer accepts or rejects them there.
+Nothing here changes a skill, a command, a gate, a review cap, an approval rule, or wfctl's retention policy. With the maintainer's approval, the 2026-12-23 session changed two of their personal settings: how long Claude Code keeps transcripts, and the reply settings, which were restored. The pilot's proposals go to #1039 and #1057 once both retrospectives are done, and the maintainer accepts or rejects them there.
 
 ## Session 2026-12-08
 
@@ -400,11 +400,11 @@ The previous session's recommendation stands, with version 2 of the script in pl
 ## Session 2026-12-23, measurement gaps
 
 - Verdict: inconclusive
-- Scope: what wfctl measures today, which evidence is being lost, and the smallest changes that close the gaps. It covers the merged PRs since 2026-12-04, their stored measurements on `specs-trunk`, the local Claude Code and Codex logs, and #1370 as the active case.
-- Ran against: `main` at `b57892d5`, read on 2026-12-23 between 15:29Z and 15:33Z. No other worktree was changed, and no review or paid run was started.
-- Detail: the evidence behind the private figures stays in local logs. This section holds counts only.
+- Scope: what wfctl measures today, which evidence is being lost, and the smallest changes that close the gaps. It covers the merged PRs since 2026-12-04, their stored measurements on `specs-trunk`, the local Claude Code and Codex logs, and #1370 as the active case. Later the same day, it grew to cover whether that evidence can judge #1155's enhancements, an independent challenge, and a rated sample of applied fixes.
+- Ran against: `main` at `b57892d5`, read on 2026-12-23. The numbered findings were read between 15:29Z and 15:33Z, and the later parts after that, up to 22:20Z. Some counts were corrected on 2026-12-24 during this branch's review. No other worktree was changed, and no review or paid run was started.
+- Detail: the evidence behind the private figures stays in local logs. This section holds counts, conclusions, and short paraphrases, with no quoted messages.
 
-The verdict is `inconclusive` because we can measure what a delivery cost, but we can't yet say which methodology change caused a difference. Each claim below is marked observed, agent judgment, maintainer correction, or unknown.
+The verdict is `inconclusive` because we can measure what a delivery cost, but we can't yet say which methodology change caused a difference. Each numbered finding says whether it was observed or is an agent's judgment, and names what is unknown.
 
 ### Coverage
 
@@ -415,6 +415,13 @@ The verdict is `inconclusive` because we can measure what a delivery cost, but w
 | C | Whether #1370 can serve as the prospective case | Resolved, with a limit (finding 6) |
 | D | The smallest changes that close the gaps | Resolved: the maintainer approved them on 2026-12-23, as recorded under "Decision and method" |
 | E | Which methodology changes speed up delivery | Outstanding: needs comparable deliveries |
+| F | Whether the evidence can judge each of #1155's enhancements | Resolved, with a limit: it can show one that isn't working, not one that made delivery faster |
+| G | An independent challenge of that assessment | Resolved: its corrections are in the text |
+| H | Whether the fixes agents applied were needed | Resolved, with a limit: 36 findings, rated by two agents on one model |
+| I | A baseline for #1346 before its guidance changes | Resolved: frozen at 16:32Z |
+| J | No change to review caps, approval authority, or private evidence exposure | Clear: this session changes this file and adds a release note. It read private deliveries with the maintainer's permission, and names none of them |
+
+Rows A to E were written at the start. Rows F to J were added as the session grew.
 
 ### Findings
 
@@ -455,7 +462,7 @@ Codex usage is also missing from the summaries, although 401 of the 562 local Co
 
 Observed. wfctl records its own skill bundle but not the user's personal skills, hooks, or model settings. #1181's observation window depends on a change to the personal reply settings made at 2026-12-23T01:25Z. The files were rewritten at 14:37Z the same day, after a machine restart, and they now match the copies saved before that change. The removed reply-length hook ran again at 15:00Z.
 
-As a result, the window's new settings ended by 14:37Z. What rewrote the files is unknown.
+As a result, the window's new settings ended by 14:37Z. What rewrote the files wasn't known at this point. "Decision and method" below gives the cause.
 
 #### 6. #1370 is no longer an unprompted case
 
@@ -485,7 +492,7 @@ The 43 unmeasured deliveries don't need to be measured now. With the transcripts
 
 ### Decision and method, 2026-12-23
 
-The maintainer approved the three proposals on 2026-12-23. The transcripts stay on this machine, and the private delivery's evidence and findings stay private. The four deliveries validate the measurement method. They can't show that the methodology caused a speedup.
+On 2026-12-23, the maintainer approved three things: keeping transcripts for 90 days, restoring the reply settings, and the four-delivery pilot. The transcripts stay on this machine, and the private delivery's evidence and findings stay private. The four deliveries validate the measurement method. They can't show that the methodology caused a speedup.
 
 **Settings.** Transcript retention is set to 90 days, and no project setting overrides it. The intended reply settings were restored at 16:25Z from the log of the original edit, and the result matches that log exactly. Finding 5's cause is now known: the machine's boot script reruns a personal installer that copies older versions over them. It will happen again at the next boot unless the installer's copy changes.
 
