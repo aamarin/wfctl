@@ -168,9 +168,12 @@ maintainer decides whether to accept a defect. An unfixed security finding stays
 open.
 
 Write the original problem, what was tried and how it failed, your
-recommendation, and the open question under `## In Flight` in the handoff. Leave
-the details of an unfixed security finding out of that note and out of the `wfctl
-ask` question, since both can be pushed, as step 6 of `SKILL.md` says.
+recommendation, and the open question under `## In Flight` in the handoff. Also
+write the commit you judged, what can go on and what waits, and what would change
+your recommendation. After a restart, check what changed since that commit before
+you rely on the note. Leave the details of an unfixed security finding out of that
+note and out of the `wfctl ask` question, since both can be pushed, as step 6 of
+`SKILL.md` says.
 
 While you wait, hold only the failed approach and the work that depends on it.
 Continue independent work that's already authorized, including a security fix
