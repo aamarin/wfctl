@@ -3,12 +3,12 @@
   "calls": {
    "inferred": 432,
    "recorded": 0,
-   "unattributed": 39
+   "unattributed": 70
   },
   "output": {
    "inferred": 408199,
    "recorded": 0,
-   "unattributed": 18216
+   "unattributed": 34624
   },
   "usage": "measured"
  },
@@ -26,30 +26,30 @@
   "measuring": {},
   "model": {
    "claude-opus-5-6": {
-    "cache_read": 67540368,
-    "cache_write": 4314612,
-    "calls": 471,
-    "input": 958,
-    "output": 426415,
-    "seconds": 7978
+    "cache_read": 71807548,
+    "cache_write": 4483116,
+    "calls": 502,
+    "input": 1022,
+    "output": 442823,
+    "seconds": 8167
    }
   },
   "position": {
    "implementation": {
-    "cache_read": 32048104,
-    "cache_write": 1964779,
-    "calls": 188,
-    "input": 388,
-    "output": 213467,
-    "seconds": 2370
+    "cache_read": 33855555,
+    "cache_write": 2042902,
+    "calls": 206,
+    "input": 426,
+    "output": 222119,
+    "seconds": 2463
    },
    "review": {
-    "cache_read": 35427410,
-    "cache_write": 2306214,
-    "calls": 281,
-    "input": 566,
-    "output": 211959,
-    "seconds": 5599
+    "cache_read": 37887139,
+    "cache_write": 2396595,
+    "calls": 294,
+    "input": 592,
+    "output": 219715,
+    "seconds": 5695
    },
    "unknown": {
     "cache_read": 64854,
@@ -62,12 +62,12 @@
   },
   "role": {
    "coordinator": {
-    "cache_read": 51192996,
-    "cache_write": 2003855,
-    "calls": 251,
-    "input": 516,
-    "output": 236540,
-    "seconds": 6017
+    "cache_read": 55460176,
+    "cache_write": 2172359,
+    "calls": 282,
+    "input": 580,
+    "output": 252948,
+    "seconds": 6206
    },
    "subagent": {
     "cache_read": 16347372,
@@ -122,15 +122,15 @@
     "seconds": 2678
    },
    "unattributed": {
-    "cache_read": 5984324,
-    "cache_write": 345539,
-    "calls": 39,
-    "input": 78,
-    "output": 18216,
+    "cache_read": 10251504,
+    "cache_write": 514043,
+    "calls": 70,
+    "input": 142,
+    "output": 34624,
     "reasons": {
      "no-evidence-after-review": {
-      "calls": 10,
-      "output": 3281
+      "calls": 41,
+      "output": 19689
      },
      "no-step-event": {
       "calls": 2,
@@ -141,11 +141,11 @@
       "output": 13946
      }
     },
-    "seconds": 525
+    "seconds": 714
    }
   }
  },
- "digest": "c48b0f4c037082dadd28fb59a189dc13e1fbc4a1f9ad76c4efa2df2c58b397ac",
+ "digest": "76861c06741e6094fb746eaec2c951eecff617d386bc3c049be8b85ee3e48e84",
  "extractor": "wfctl 0.34.0",
  "findings": {
   "effort": [
@@ -514,7 +514,7 @@
   "models": {
    "changes": [],
    "observed": {
-    "claude-opus-5-6": 471
+    "claude-opus-5-6": 502
    },
    "requested": {
     "claude-opus-5-6": 190,
@@ -544,15 +544,15 @@
  "intervals": [
   {
    "calls": 0,
-   "cutoff": "2026-12-24T04:16:34Z",
+   "cutoff": "2026-12-24T05:15:55Z",
    "end": "2026-12-10T02:28:07Z",
    "source": "label",
    "start": "2026-12-10T01:31:55Z"
   },
   {
-   "calls": 471,
-   "cutoff": "2026-12-24T04:16:34Z",
-   "end": "2026-12-24T04:16:00Z",
+   "calls": 502,
+   "cutoff": "2026-12-24T05:15:55Z",
+   "end": "2026-12-24T05:15:52Z",
    "source": "recovery",
    "start": "2026-12-23T15:28:51Z"
   }
@@ -568,8 +568,8 @@
    }
   ],
   "pr": {
-   "availability": "unavailable",
-   "value": null
+   "availability": "measured",
+   "value": 1382
   },
   "sign_offs": [
    {
@@ -854,7 +854,7 @@
  "records": {
   "file": "measurement-records.jsonl",
   "format": "measure-records 2",
-  "sha256": "0acd0128aa8df053ddf1eaeaeed85d44d0439fe5b284fa8c8d92c359d866d50b"
+  "sha256": "5a444fe934f3f37f5019aecd5b19504a6b91fe47d5c63884903e5ab7100300bd"
  },
  "reviews": [
   {
@@ -1984,10 +1984,6 @@
  "schema": 2,
  "unavailable": [
   {
-   "name": "pr_opened",
-   "reason": "no-open-pr-found"
-  },
-  {
    "name": "context_split",
    "reason": "not-attributable"
   },
@@ -2012,21 +2008,21 @@
    "reason": "subagent-time-uncertain",
    "source": "agent",
    "unit": "seconds",
-   "value": 8209
+   "value": 8413
   },
   "agent_time": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "seconds",
-   "value": 6148
+   "value": 6352
   },
   "calls": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "agent",
    "unit": "calls",
-   "value": 471
+   "value": 502
   },
   "compactions": {
    "attribution": "recorded",
@@ -2052,25 +2048,24 @@
   },
   "pr_opened": {
    "attribution": "recorded",
-   "availability": "unavailable",
-   "reason": "no-open-pr-found",
+   "availability": "measured",
    "source": "tracker",
    "unit": "pr",
-   "value": null
+   "value": 1382
   },
   "prompts": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "agent",
    "unit": "prompts",
-   "value": 27
+   "value": 35
   },
   "restarts": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "wfctl",
    "unit": "restarts",
-   "value": 2
+   "value": 3
   },
   "review_time": {
    "attribution": "recorded",
@@ -2084,7 +2079,7 @@
    "availability": "measured",
    "source": "wfctl",
    "unit": "time",
-   "value": "2026-12-24T00:13:41Z"
+   "value": "2026-12-24T04:17:25Z"
   },
   "session_start": {
    "attribution": "recorded",
@@ -2098,28 +2093,28 @@
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 67540368
+   "value": 71807548
   },
   "tokens.cache_write": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 4314612
+   "value": 4483116
   },
   "tokens.input": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 958
+   "value": 1022
   },
   "tokens.output": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 426415
+   "value": 442823
   },
   "uncertain_effort": {
    "attribution": "inferred",
@@ -2133,7 +2128,7 @@
    "availability": "measured",
    "source": "agent",
    "unit": "seconds",
-   "value": 37830
+   "value": 39409
   }
  }
 }
