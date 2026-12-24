@@ -82,17 +82,17 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 2,346 | measured |
-| tokens.cache_write | 12,108,407 | measured |
-| tokens.cache_read | 184,540,852 | measured |
-| tokens.output | 1,389,583 | measured |
-| calls | 1,142 | measured |
-| agent_time | 16,822 | measured |
-| agent_effort | 21,684 | partial |
+| tokens.input | 2,440 | measured |
+| tokens.cache_write | 12,198,727 | measured |
+| tokens.cache_read | 194,182,080 | measured |
+| tokens.output | 1,409,840 | measured |
+| calls | 1,189 | measured |
+| agent_time | 17,335 | measured |
+| agent_effort | 22,198 | partial |
 | uncertain_effort | 347 | measured |
 | measuring_time | 0 | measured |
-| waiting_time | 62,604 | measured |
-| prompts | 130 | measured |
+| waiting_time | 64,651 | measured |
+| prompts | 138 | measured |
 | compactions | 10 | measured |
 | review_time | 660 | partial |
 | restarts | 9 | measured |
@@ -101,21 +101,21 @@
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 367 | 424792 | — | — | 10475 |
+| unattributed | 414 | 445049 | — | — | 10968 |
 | planning | 111 | 157363 | 0 | 157363 | 1324 |
 | review | 443 | 544741 | 0 | 544741 | 5242 |
 | correction | 194 | 214968 | 0 | 214968 | 2697 |
 | implementation | 27 | 47719 | 0 | 47719 | 1399 |
 
-- Attributed: 69% of output tokens (0% recorded, 69% inferred)
-- Unattributed: no-evidence-after-review 327,594, no-step-event 646, run-never-completed 96,552
+- Attributed: 68% of output tokens (0% recorded, 68% inferred)
+- Unattributed: no-evidence-after-review 347,851, no-step-event 646, run-never-completed 96,552
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 2 | 646 | 6 |
 | planning | 437 | 602659 | 6709 |
-| implementation | 574 | 683107 | 10733 |
+| implementation | 621 | 703364 | 11226 |
 | review | 129 | 103171 | 3689 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
