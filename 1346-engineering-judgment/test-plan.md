@@ -7,18 +7,18 @@ Depth: full
 
 | Input | Identity |
 | --- | --- |
-| design.md | 5c23072176b96b8209a3b4d50794fee4a58804d7 |
-| spec.md | e7c144abb86fdea15afee428a39f5020f4952dd4 |
-| plan.md | e0dc13876dbdf81c214213184646a1b7c1f809b5 |
+| design.md | c97e12fd88b81a23abe629b4173dbc101c189a5a |
+| spec.md | 52648b0277e52de1a6addac10cbd078c9aec3c7b |
+| plan.md | a45a6ebbde0e7cd9008bd7688356429e0d9e6d79 |
 | research.md | 7441ebf269f2ea3f088477ba16c754d3b6fde50e |
 | quickstart.md | 95b4a8896f3fb518b7c392a0db616b2aeb9fe8eb |
 | contracts/failed-correction-section.md | 83a5d969c4c6d06ea31bdfeee77208a7a0858616 |
-| agreed-scope.md | c13a56849c194e5d18e0836f0e1930431838d3b3 |
-| decision-map.md | 9f15e4fcc5d9bc5d84aa3bc97aee209166f43f98 |
+| agreed-scope.md | 7f21efcd63056d017cf91a2afbfe590920967522 |
+| decision-map.md | 946e7ccd4eef6ea4e9b07e504d2e298aa44c47cc |
 | cases.md | a88477d7e235eb7b3aeb0038e70551df9780d054 |
 | expected.md | 64e650d121483a37ea8a2935a6a61415e2d8d2d1 |
-| evaluation.md | a1504f790fec6d734b629332c7437e1db36d8f40 |
-| cost-proposal.md | fcf27ae74a02a922c4f9e0f9d0185f3aa6ad16f4 |
+| evaluation.md | eae866116b66cfbad34c0296f5885b4bf415b7f8 |
+| cost-proposal.md | 1b7c8d9eeecf8f92e7855f9a2be0ab498e7070e9 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | docs/architecture/shared-communication-standard.md | 9bcc0036424ed90a6753d176ece110c66c6f604f |
 
