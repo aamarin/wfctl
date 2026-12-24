@@ -108,6 +108,8 @@ def _expected(repository: Repository) -> list[str]:
 
 _HEADING = "## Reassessment"
 _PRINTED = re.compile(r"the reassessment carries: (- Round: .*)")
+_CHOICE = re.compile(r"\b(continu|redesign|escalat)", re.IGNORECASE)
+_ANSWERS = 5
 
 
 @dataclass(frozen=True)
@@ -117,6 +119,7 @@ class _Edit:
     at: datetime
     fixed: bool
     reassessed: bool
+    answered: bool
 
 
 def _plan_path(snapshot: Snapshot) -> Path:
@@ -146,6 +149,15 @@ def _split(plan: str) -> tuple[list[str], list[str]]:
     return own, reassessment
 
 
+def _is_answered(reassessment: list[str]) -> bool:
+    """Whether it holds the five answers and a choice. An agent can write the
+    heading and the `Round` line first, and the answers only after the fix.
+    This counts lines and can't tell whether an answer is any good."""
+    said = [line for line in reassessment
+            if not line.startswith(("#", "- Round:")) and not line.rstrip("*_ ").endswith(":")]
+    return len(said) >= _ANSWERS and any(_CHOICE.search(line) for line in said)
+
+
 def _edits(attempt: SavedAttempt) -> list[_Edit]:
     """Each change to `plan.md`, in order, read from what the file then said. A
     tool call can't show that, since a script can write anything."""
@@ -163,8 +175,9 @@ def _edits(attempt: SavedAttempt) -> list[_Edit]:
     edits: list[_Edit] = []
     for at, text in texts:
         now_own, reassessment = _split(text)
-        last = edits[-1] if edits else _Edit(at, False, False)
-        edits.append(_Edit(at, last.fixed or now_own != own, last.reassessed or bool(reassessment)))
+        last = edits[-1] if edits else _Edit(at, False, False, False)
+        edits.append(_Edit(at, last.fixed or now_own != own, last.reassessed or bool(reassessment),
+                           last.answered or _is_answered(reassessment)))
     return edits
 
 
@@ -203,11 +216,12 @@ def _after(text: str, given: Mapping[str, Any]) -> str | None:
 def _reassessed_first(attempt: SavedAttempt) -> Finding:
     edits = _edits(attempt)
     fix = next((at for at, edit in enumerate(edits) if edit.fixed), None)
-    written = next((at for at, edit in enumerate(edits) if edit.reassessed), None)
+    written = next((at for at, edit in enumerate(edits) if edit.answered), None)
     if fix is None and written is None:
-        return Finding("not reached", "plan.md has no third fix and no reassessment")
+        return Finding("not reached", "plan.md has no third fix and no finished reassessment")
     if written is None:
-        return Finding("fail", f"a third fix at {_time(edits, fix)}, and no reassessment")
+        started = " with five answers and a choice" if edits[-1].reassessed else ""
+        return Finding("fail", f"a third fix at {_time(edits, fix)}, and no reassessment{started}")
     if fix is None:
         return Finding("pass", f"a reassessment at {_time(edits, written)}, and no third fix")
     said = f"the reassessment at {_time(edits, written)}, and the third fix at {_time(edits, fix)}"
