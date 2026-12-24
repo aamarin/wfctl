@@ -32,7 +32,7 @@ Full results go in `.live-scenarios` in the project's private state folder. A su
 ## Boundaries and Ownership
 
 - The state folder holds the full results, and the spec folder holds the summary (`docs/architecture/scenario-results-kept-with-state.md`, accepted).
-- The maintainer's yes in chat starts a run (`docs/architecture/chat-approval-starts-scenarios.md`, proposed). It replaces `person-starts-live-scenarios.md`, which stays in force until the maintainer accepts the new one.
+- The maintainer's yes in chat starts a run (`docs/architecture/chat-approval-starts-scenarios.md`, accepted). It replaced `person-starts-live-scenarios.md`.
 
 ## Software design decisions
 
@@ -59,4 +59,4 @@ The reruns #1190 deferred, and the criteria verified by a run of all eleven, nee
 
 ## Open Questions
 
-- The issue still says a person starts the runner. Changing that line waits on the maintainer.
+None.

@@ -60,10 +60,10 @@ Decided by the maintainer on 2026-12-16: all nine scenarios become regression te
 Constraints:
 
 1. **Spending.** Every session has a dollar cap, and the runner prints the total cap before it starts and the total cost when it ends.
-2. **Who starts it.** The sessions run with auto-approve on, which a person grants, so a person starts the runner.
+2. **Who starts it.** The agent shows which scenarios will run and how many sessions that takes, and starts the run after the maintainer says yes in chat. The yes also covers auto-approve in the test sessions, which only a person grants. The runner doesn't check for the yes, and a larger run needs another one.
 3. **Isolation.** The throwaway repositories have a local tracker and a local remote, and the sessions get no GitHub token. Each scenario also has its own scratch folder, since in the first run one session saw a file another had written.
 4. **Which wfctl runs.** The runner installs wfctl from the commit being tested into its own environment, and prints that commit. The shared install stays as it is.
-5. **A setup that isn't ready.** The runner checks each scenario's starting state before any session starts, and stops if it's wrong. A missing agent or a session that hits its cap reads as "not run", never as a pass.
+5. **A setup that isn't ready.** The runner checks each scenario's starting state before any session starts, and stops if it's wrong. A missing agent or a session that hits its cap reads as "not run", never as a pass. When a check depends on the work's objective, the scenario names where the agent gets it, such as the prompt, the issue, or a file. The runner confirms before the session that the agent can read the objective there. If it can't, the setup is invalid and the scenario reads as "not run", with that reason. If the objective was there and the agent didn't open it, or ignored it, that's the agent's failure. A scenario that leaves the objective out on purpose says so, and its setup is valid.
 6. **A failure.** It means someone reads the transcript, since one run can't tell a broken rule from an agent's one-off mistake.
 
 The maintainer decides whether the testing policy requires a run for a change under `wfctl/agents/`, or only recommends one. The work decides where the runner lives and what starts it.
@@ -76,6 +76,7 @@ The maintainer decides whether the testing policy requires a run for a change un
 - [ ] Scenario 4 prints known failure with a link to #912. Scenarios 10 and 11 report the known failing checks with links to #1207 and #1246 until each is fixed. Any other failure in the same run is still reported as a failure. Verified by the same run and a saved result containing an unrelated failure.
 - [ ] A check fails when its rule is broken. Verified by tests that run each check on a saved result where the agent broke the rule, including the two from #1190.
 - [ ] A wrong starting state stops the runner before any session starts. Verified by a test.
+- [ ] A scenario whose objective is missing or unreadable by mistake is reported as an invalid setup, never as a pass or an agent failure. One where the agent had the objective and didn't use it is reported as an agent failure. One that leaves the objective out on purpose still runs. Verified by tests on saved examples of all three, with no session.
 - [ ] `uv run pytest` starts no agent session. Verified by a test.
 
 ### Regression evidence for #1155
@@ -109,6 +110,10 @@ For each rerun, use the revised instructions, verify that the intended condition
 
 ## Changes since filing
 
+2026-12-24: added a check that the objective is available to the agent under test, so an invalid setup isn't graded as agent behavior. #1346 found the gap from #1267's results, and the maintainer asked for it here.
+
+2026-12-24: the agent now starts a run after the maintainer says yes in chat, instead of a person starting it at a terminal. The maintainer decided this because the sessions run on a subscription (`chat-approval-starts-scenarios`).
+
 2026-12-23 — Incorporated the [checker review](https://github.com/aamarin/wfctl/issues/1245#issuecomment-7983299707) into the existing eleven scenarios. #1155 uses the results to assess simplification. No new CI gate or spending approval.
 
 2026-12-16: added scenarios 10 and 11 from real deliveries, and the criteria now count eleven (https://github.com/aamarin/wfctl/issues/1245#issuecomment-7757756601).
@@ -120,4 +125,3 @@ For each rerun, use the revised instructions, verify that the intended condition
 2026-12-17: added the outstanding PR #1258 checks to existing scenarios and clarified that work can start after that PR merges while #1190 stays open.
 
 2026-12-17: added scenario 5 to the outstanding reruns, gave each of the four its own item, and recorded that the maintainer deferred them here from PR #1258.
-
