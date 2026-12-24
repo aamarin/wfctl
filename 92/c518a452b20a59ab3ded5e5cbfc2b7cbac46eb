@@ -4,3 +4,4 @@ issue 1062 authorization 2 by a person: delivery 3, opened
 issue 1062 authorization 3 by a person: delivery 3, 1 more rounds
 issue 1062 authorization 4 by a person: delivery 4, opened
 signed off by a person
+issue 1062 sign-off follows authorization 4
