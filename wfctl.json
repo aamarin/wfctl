@@ -1,14 +1,14 @@
 {
   "verify": [
     ["uv", "run", "--frozen", "--extra", "dev", "pytest", "-q"],
-    ["uv", "run", "--frozen", "--extra", "dev", "ruff", "check", "wfctl/", "tests/"],
+    ["uv", "run", "--frozen", "--extra", "dev", "ruff", "check", "wfctl/", "tests/", "live_scenarios/"],
     ["uv", "run", "--frozen", "--extra", "dev", "mypy"],
     ["uv", "run", "--frozen", "--extra", "dev", "python", ".github/scripts/check_release_note.py"],
     ["uv", "run", "--frozen", "--extra", "dev", "python", ".github/scripts/check_imports.py"]
   ],
   "verify_light": [
     ["uv", "run", "--frozen", "--extra", "dev", "python", ".github/scripts/changed_tests.py"],
-    ["uv", "run", "--frozen", "--extra", "dev", "ruff", "check", "wfctl/", "tests/"],
+    ["uv", "run", "--frozen", "--extra", "dev", "ruff", "check", "wfctl/", "tests/", "live_scenarios/"],
     ["uv", "run", "--frozen", "--extra", "dev", "mypy"],
     ["uv", "run", "--frozen", "--extra", "dev", "python", ".github/scripts/check_release_note.py"],
     ["uv", "run", "--frozen", "--extra", "dev", "python", ".github/scripts/check_imports.py"]

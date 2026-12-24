@@ -14,7 +14,11 @@ files by name (`docs/architecture/design/935-light-list-matches-test-names.md`):
    `tests/test_<name>.py` and `tests/test_<name>_*.py`.
 4. A change to `tests/conftest.py`, `pyproject.toml`, or `uv.lock` runs the
    whole suite, since it can change any test.
-5. Any other file selects no tests.
+5. Anything under `live_scenarios/`, a saved example under
+   `tests/live_scenarios_examples/`, or the helper those tests share runs
+   `tests/test_live_scenarios_*.py`. Each check is tested on its examples, and
+   neither one has a test file named for it.
+6. Any other file selects no tests.
 
 It measures from where the branch left `main`, not from the last light run, so
 it keeps no state between runs. A test it skips is caught by the full run
@@ -33,6 +37,8 @@ _WHOLE_SUITE_FILES = {"tests/conftest.py", "pyproject.toml", "uv.lock"}
 _AGENTS = "wfctl/agents/"
 _SKILLS = "wfctl/agents/skills/"
 _CROSS_REFERENCES = "tests/test_skill_cross_references.py"
+_SCENARIOS = ("live_scenarios/", "tests/live_scenarios_examples/", "tests/live_scenarios_support.py")
+_SCENARIO_TESTS = "tests/test_live_scenarios_*.py"
 
 
 def changed_paths(base: str) -> list[str] | None:
@@ -59,6 +65,8 @@ def patterns_for(path: str) -> list[str] | None:
     """The test-file globs one changed path selects, or None for the whole suite."""
     if path in _WHOLE_SUITE_FILES:
         return None
+    if path.startswith(_SCENARIOS):
+        return [_SCENARIO_TESTS]
     p = Path(path)
     if p.parts[:1] == ("tests",):
         return [path] if p.name.startswith("test_") and p.suffix == ".py" else []
