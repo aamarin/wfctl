@@ -423,7 +423,21 @@ def _describe_run(lock: RunLock, kind: str, sha: str, record: Path) -> None:
         })
 
 
-def _run_command(argv: list[str], repo_root: Path, lock_fd: int | None) -> int:
+class _Held:
+    """The worktree's lock, as the commands inherit it.
+
+    `command_running` decides whether wfctl may unlock when it stops. It's set
+    before a command starts and cleared only once that command has ended, so no
+    error in between, such as a warning that can't print, unlocks the worktree
+    under a command that's still running.
+    """
+
+    def __init__(self, fd: int | None) -> None:
+        self.fd = fd
+        self.command_running = False
+
+
+def _run_command(argv: list[str], repo_root: Path, held: _Held | None) -> int:
     """Run one command and return its exit code. An interrupt never kills it.
 
     `subprocess.run` would kill it. A command that is a script, such as a Python
@@ -431,27 +445,40 @@ def _run_command(argv: list[str], repo_root: Path, lock_fd: int | None) -> int:
     Python closes the descriptor in every child it starts. Left alone, the
     command holds the lock until its tests end.
     """
-    proc = subprocess.Popen(argv, cwd=repo_root, pass_fds=() if lock_fd is None else (lock_fd,))
+    if held is None:
+        held = _Held(None)
+    held.command_running = True
     try:
-        return proc.wait()
+        proc = subprocess.Popen(argv, cwd=repo_root, pass_fds=() if held.fd is None else (held.fd,))
+    except OSError:
+        held.command_running = False
+        raise
+    try:
+        code = proc.wait()
     except KeyboardInterrupt:
         try:
             proc.wait(_INTERRUPT_SECONDS)
+            held.command_running = False
         except subprocess.TimeoutExpired:
-            console.print(
-                f"[yellow]⚠[/yellow] Interrupted, but {escape(argv[0])} (process {proc.pid}) "
-                "is still running. This run won't record a result.",
-                soft_wrap=True,
-            )
+            # rich exits on a closed pipe, and a closed terminal is an OSError.
+            # Neither may replace the interrupt.
+            with contextlib.suppress(OSError, SystemExit):
+                console.print(
+                    f"[yellow]⚠[/yellow] Interrupted, but {escape(argv[0])} (process {proc.pid}) "
+                    "is still running. This run won't record a result.",
+                    soft_wrap=True,
+                )
         raise
+    held.command_running = False
+    return code
 
 
 def run_verification(
-    repo_root: Path, commands: list[list[str]], lock_fd: int | None = None,
+    repo_root: Path, commands: list[list[str]], held: _Held | None = None,
 ) -> list[CommandResult]:
     """Run every command in order and return one result for each.
 
-    Each command inherits `lock_fd`, the worktree's lock. If wfctl is killed or
+    Each command inherits `held`, the worktree's lock. If wfctl is killed or
     interrupted, the lock then stays held until the command ends, since the
     command is what a second run would compete with.
 
@@ -477,7 +504,7 @@ def run_verification(
         console.print(f"[dim]→[/dim] {escape(shlex.join(argv))}")
         started = time.monotonic()
         try:
-            code = _run_command(argv, repo_root, lock_fd)
+            code = _run_command(argv, repo_root, held)
         except (FileNotFoundError, NotADirectoryError):
             console.print(f"[red]✗ {escape(argv[0])}: no such executable[/red]")
             code = 127
@@ -600,29 +627,25 @@ def _run_and_record(
     if lock is None:
         return _run_list(agent_dir, repo_root, branch, commands, kind=kind, before=before)
     record = light_record_path(agent_dir) if kind == "light" else record_path(agent_dir)
-    interrupted = False
+    held = _Held(lock.fd)
     try:
         _describe_run(lock, kind, before[0], record)
         return _run_list(
-            agent_dir, repo_root, branch, commands, kind=kind, before=before, lock_fd=lock.fd
+            agent_dir, repo_root, branch, commands, kind=kind, before=before, held=held
         )
-    except KeyboardInterrupt:
-        interrupted = True
-        raise
     finally:
-        # Only an interrupt can leave a command running, and that command has to
-        # keep the lock. After any other error, such as a full disk when the event
-        # is logged, every command has ended. Unlocking then frees the worktree
-        # even from a background process one of them left.
-        if not interrupted:
+        # A command that outlives an interrupt has to keep the lock. Once every
+        # command has ended, unlocking frees the worktree even from a background
+        # process one of them left, and even if saving the result failed.
+        if not held.command_running:
             with contextlib.suppress(OSError):
                 lock.write(None)
-        lock.release(unlock=not interrupted)
+        lock.release(unlock=not held.command_running)
 
 
 def _run_list(
     agent_dir: Path, repo_root: Path, branch: str, commands: list[list[str]],
-    *, kind: str, before: tuple[str, bool], lock_fd: int | None = None,
+    *, kind: str, before: tuple[str, bool], held: _Held | None = None,
 ) -> int:
     """Run one list, write its record and event, and print the verdict.
 
@@ -649,7 +672,7 @@ def _run_list(
     """
     run_started = time.monotonic()
     sha_before, dirty_before = before
-    results = run_verification(repo_root, commands, lock_fd)
+    results = run_verification(repo_root, commands, held)
     sha_after, dirty_after = code_identity(repo_root)
     total_seconds = time.monotonic() - run_started
     failed = [r.argv for r in results if r.exit != 0]

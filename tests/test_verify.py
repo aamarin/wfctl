@@ -439,11 +439,11 @@ def test_interruption_writes_nothing_and_preserves_the_previous_record(
     calls = {"n": 0}
     real = _verify._run_command
 
-    def interrupt_on_second(argv: list[str], root: Path, lock_fd: int | None) -> int:
+    def interrupt_on_second(argv: list[str], root: Path, held: _verify._Held | None) -> int:
         calls["n"] += 1
         if calls["n"] == 2:
             raise KeyboardInterrupt
-        return real(argv, root, lock_fd)
+        return real(argv, root, held)
 
     monkeypatch.setattr(_verify, "_run_command", interrupt_on_second)
     with pytest.raises(KeyboardInterrupt):
