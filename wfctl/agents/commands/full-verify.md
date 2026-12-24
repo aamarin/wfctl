@@ -29,8 +29,9 @@ next. Go to section 4.
 
 ## 3. When it fails or is inconclusive
 
-If wfctl says a verify is already running, nothing failed. Wait for it to end,
-check `wfctl status`, and run this again only if there's no result.
+If wfctl says a verify is already running, or that a stopped one's tests are
+still running, nothing failed. Wait for them to end, check `wfctl status`, and
+run this again only if there's no result.
 
 A failed full run is a problem the light runs missed. Fix it by
 `.agents/skills/resolving-engineering-findings/SKILL.md` and commit the fix.

@@ -241,6 +241,10 @@ A light pass at HEAD finishes `implement`. The full run happens once, after
 every review group has reviewed HEAD, when the pipeline names `/full-verify`.
 Running the full list here would repeat it after every review fix.
 
+If wfctl says a verify is already running, or that a stopped one's tests are
+still running, nothing failed. Wait for them to end, check `wfctl status`, and
+run this again only if there's no result.
+
 If `wfctl verify --light` refuses because the repository declares no
 `verify_light`, it exits 1 without running anything and prints a notice
 naming the two choices. Run `wfctl verify` then, the way step 9c says. A
