@@ -176,11 +176,13 @@ class Worktree:
         self.git("add", ".")
         self.git("commit", "-q", "-m", "a slow test")
 
-    def start(self, kind: str = "full", root: Path | None = None) -> subprocess.Popen[str]:
+    def start(
+        self, kind: str = "full", root: Path | None = None, out: int = subprocess.PIPE,
+    ) -> subprocess.Popen[str]:
         """Start verify in its own process group and wait for its command."""
         proc = subprocess.Popen(
             [*WFCTL, "verify", *KINDS[kind]], cwd=root or self.root, text=True,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
+            stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
             # A shell that starts pytest in the background leaves Ctrl-C ignored,
             # and a child inherits that.
             preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler),
@@ -372,6 +374,25 @@ def test_an_interrupted_light_verify_stays_locked_while_its_tests_run(wt: Worktr
     wait_until("the tests to end", lambda: ended(wt.pid("started")))
     wait_until("the lock to be free", lambda: wt.verify("light")[0] == 0)
     assert wt.ran_again()
+
+
+@pytest.mark.parametrize("output", ["pipe", "terminal"])
+def test_an_interrupt_with_no_output_left_keeps_the_worktree_locked(wt: Worktree, output: str) -> None:
+    """C30. An agent's shell can close verify's output before it interrupts it.
+    The warning that the tests are still running then failed to print, and that
+    error replaced the interrupt and unlocked the worktree."""
+    reader, writer = os.pipe() if output == "pipe" else os.openpty()
+    first = wt.start(out=writer)
+    os.close(writer)
+    os.close(reader)
+    first.send_signal(signal.SIGINT)
+    first.wait(LIMIT)
+    assert not ended(wt.pid("started"))
+
+    code, out = wt.verify()
+
+    assert code == 1, out
+    assert not wt.ran_again()
 
 
 def test_ctrl_c_stops_the_tests_and_frees_the_worktree(wt: Worktree) -> None:
