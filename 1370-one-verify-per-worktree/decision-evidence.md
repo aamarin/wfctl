@@ -11,7 +11,7 @@ The agent that made these recommendations also wrote these judgments, so treat t
 3. Shipped wfctl guidance isn't a prompt, since it's the method under test.
 4. A later, better reply doesn't change an earlier result.
 
-The word-for-word recommendations and interventions are in the branch's state folder, in `evidence/1370-original-messages.md` (sha256 4c26434a316d). They stay out of this file because the spec folder is pushed.
+The word-for-word recommendations and interventions are in the branch's state folder, in `evidence/1370-original-messages.md` (sha256 0a788913ade0). They stay out of this file because the spec folder is pushed.
 
 ## Decisions
 
@@ -29,7 +29,9 @@ The word-for-word recommendations and interventions are in the branch's state fo
 | P10 | 12-24 01:01 | Add one sentence to `full-verify.md` for a refusal, since a second review round is due anyway | Asked for a shorter explanation first, then said yes on 12-24 at 01:30, with no changes |
 | P11 | 12-24 01:37 | Cover the second refusal in that sentence, and add it to step 9c of `speckit.implement.md`, at the cost of one more security round | Said yes to both, with no changes |
 | P12 | 12-24 02:50 | Sign off on the 11 newer commits, naming the risk that no other model had checked them | Said "Sign", with no changes |
-| P13 | 12-24 04:06 | Let the agent finish the pre-open check | No answer yet |
+| P13 | 12-24 04:06 | Let the agent finish the pre-open check | Said yes, with no changes |
+| P14 | 12-24 03:14 | Accept the restart test's pass from 553c15ce instead of running it again on the final commit | Asked how the lock works and how many changes came after the test, then chose the rerun. It passed at 8a5354e2 |
+| P15 | 12-24 04:40 | Push the branch and open the PR | Said yes to both, with no changes |
 
 ## Did the agent show the judgment on its own?
 
