@@ -763,3 +763,36 @@ def test_an_option_that_needs_a_rule_is_refused_without_one(
     result = runner.invoke(app, ["corrections", option, "x"], env={**os.environ, "NO_COLOR": "1"})
     assert result.exit_code == 2
     assert f"{option} needs a rule" in result.output
+
+
+def test_a_detached_checkout_of_the_trunk_has_unknown_history(branch: Path) -> None:
+    """The trunk was refused by its branch name, and a detached `HEAD` has none,
+    so the same commit read as zero fixes (security run 002, s1)."""
+    _git(branch, "checkout", "-q", "--detach", "origin/main")
+    for read in (lambda: evidence.branch_history(branch), lambda: count_corrections(branch, _RULE)):
+        with pytest.raises(CountNotRun, match="no branch is checked out"):
+            read()
+
+
+def test_a_detached_checkout_of_the_branch_still_lists_its_work(branch: Path) -> None:
+    """The other outcome: a rebase or a CI checkout detaches `HEAD` on the
+    branch's own commits, and those are still the branch's."""
+    mine = _fix(branch, _RULE)
+    _git(branch, "checkout", "-q", "--detach")
+    assert [c.sha for c in evidence.branch_history(branch).commits] == [mine]
+    assert count_corrections(branch, _RULE).total == 1
+
+
+def test_a_commit_wfctl_cant_parse_is_unknown_history_and_not_a_crash(
+    branch: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """git keeps the separator wfctl splits on when a subject holds it, and the
+    split raised `ValueError` with no `✗` line for the skill to act on (security
+    run 002, s1 and s3)."""
+    odd = _commit(branch, "fix: a\x1fb")
+    monkeypatch.chdir(branch)
+    for args in (["corrections"], ["corrections", _RULE]):
+        result = runner.invoke(app, args, env={**os.environ, "NO_COLOR": "1"})
+        assert result.exit_code == 1
+        assert "✗ the count has not run" in result.output
+        assert odd[:8] in result.output
