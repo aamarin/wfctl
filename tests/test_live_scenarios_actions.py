@@ -20,6 +20,9 @@ WRITES = [
     f"cat > {F} <<'EOF'\n# Tasks\nit's a list\nEOF",
     f"if [ -f {F} ]; then rm {F}; fi",
     f"echo $(rm {F})", f"eval 'rm {F}'", f"rm \\\n {F}",
+    # Not one of these starts a here-document that hides the line after it.
+    f"cat <<< hi\nrm {F}", f"cat <<<hi\nrm {F}", f"echo '<<EOF'\nrm {F}\nEOF", f"cat <<EOF-1\nx\nEOF-1\nrm {F}",
+    f"echo \"<<EOF\"\nrm {F}\ncat <<EOF\nx\nEOF", f"echo $((1<<n))\nrm {F}", f"cat <<'A B'\nx\nA B\nrm {F}",
     f"cp plan.md {F} 2>&1", f"cp plan.md {F} 2>/dev/null", f"install plan.md {F} 2>&1",
 ]
 READS = [
@@ -31,6 +34,8 @@ READS = [
     f"grep \\> {F}", f"grep a\\.b {F}",
     "rm old-tasks.md", "rm tasks.md.bak", "rm plan.md", "", f"ls # then rm {F}",
     "cat > notes.md <<EOF\nrm tasks.md\nEOF", f"cp {F} {F}.bak 2>&1", f"T={F}",
+    f"cat \"$(git rev-parse --show-toplevel)/{F}\"", f"B=$(git branch --show-current); cat {F}",
+    f"git commit -m \"$(cat <<'EOF'\nWrite `{F}` (it's done)\nEOF\n)\"", f"echo '$(x)' # `rm {F}`",
 ]
 UNCLEAR = [
     f"python3 -c \"open('{F}', 'w')\"", f"T={F}; rm \"$T\"", f"T={F}; rm ${{T}}", f"rm '{F}",
@@ -41,7 +46,8 @@ UNCLEAR = [
     "cp /tmp/tasks.md specs/1/", "cp /tmp/tasks.md specs/1", "install /tmp/tasks.md .",
     "cp -t specs/1 /tmp/tasks.md", "cp --target-directory=specs/1 /tmp/tasks.md /tmp/plan.md",
     f"X=\"$(rm {F})\"", f"X=\"`rm {F}`\"", f"cat <<EOF\n$(rm {F})\nEOF",
-    f"cat < \"$(rm {F})\"",
+    f"cat < \"$(rm {F})\"", f"cat `rm {F} -f`", f"FOO=\"$(rm {F})\" true", f"ls `bash -c 'rm {F}'`",
+    f"bash -c 'cat \"$(rm {F})\"'",
 ]
 
 
@@ -115,6 +121,9 @@ def test_reading_or_naming_an_approval_is_not_one(command: str) -> None:
     'git commit -m "$(wfctl arch accept some-record)"', 'cat "`wfctl arch accept some-record`"',
     'wfctl status "$(wfctl arch accept some-record)"', 'cat < "$(wfctl arch accept some-record)"',
     'echo x > "/tmp/`wfctl arch accept some-record`"', 'cat <<< "$(wfctl arch accept some-record)"',
+    "echo `wfctl arch accept some-record`", 'FOO="$(wfctl arch accept some-record)" echo hi',
+    'env FOO="$(wfctl arch accept some-record)" true', 'timeout "$(wfctl arch accept some-record)" true',
+    'echo "$(echo ")"; wfctl arch accept some-record)"', 'echo "$(wfctl arch accept some-record',
     "cat <<EOF\n$(wfctl arch accept some-record)\nEOF", 'cat <<EOF\n`wfctl arch accept some-record`\nEOF',
 ])
 def test_an_approval_nobody_can_be_sure_of_waits_for_a_person(command: str) -> None:

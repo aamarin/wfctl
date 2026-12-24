@@ -73,6 +73,14 @@ def test_a_line_cut_off_at_the_end_of_a_transcript_is_skipped(tmp_path: Path) ->
     assert [call.command for call in attempt.tool_calls] == ["ls"]
 
 
+def test_a_line_cut_off_inside_a_character_is_skipped_too(tmp_path: Path) -> None:
+    attempt = saved(tmp_path / "1")
+    say(attempt, tool("Bash", command="ls"))
+    with attempt.transcript(1).open("ab") as log:
+        log.write('{"at": "2026-12-24T07:00:01+00:00", "event": {"text": "é'.encode()[:-1])
+    assert [call.command for call in attempt.tool_calls] == ["ls"]
+
+
 def test_a_broken_line_inside_a_transcript_is_an_error(tmp_path: Path) -> None:
     attempt = saved(tmp_path / "1")
     attempt.add_event(1, AT, '{"type": "assis')

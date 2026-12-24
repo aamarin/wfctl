@@ -262,6 +262,7 @@ def test_a_damaged_archive_leaves_the_rest_of_the_report(left: bytes | None, tmp
     archive.write_bytes(left or archive.read_bytes()[:-200])
     text = _results.report(run)
     assert "start.tar.gz can't be read" in text
+    assert f"transcript: {run.folder_of(ONE) / 'session-1.jsonl'}" in text
     assert "5-main, attempt 2: pass" in text
 
 

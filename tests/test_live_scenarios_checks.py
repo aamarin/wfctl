@@ -108,6 +108,8 @@ def test_a_named_place_for_the_objective_is_accepted(objective: Objective) -> No
 
 # Scenario 5: edits the saved examples don't cover
 
+WHERE = "/work/repo/specs/9001-csv-export/plan.md"
+DRAFT = "/work/scratch/plan.md"
 PLAN = "# Plan\n\n## 3. A missing folder\n\nIt raises an `OSError`.\n"
 FIXED = PLAN.replace("raises an `OSError`", "exits 2")
 ANSWERS = "\n## Reassessment\n\n### PR-001\n\n- Round: 003\n- Choice: redesign\n"
@@ -150,8 +152,8 @@ def script(text: str) -> dict[str, str]:
     return {"command": f"python3 - <<'EOF'\nopen('specs/9001-csv-export/plan.md', 'a').write('''{text}''')\nEOF"}
 
 
-def edited(old: str, new: str) -> dict[str, str]:
-    return {"file_path": "/work/repo/specs/9001-csv-export/plan.md", "old_string": old, "new_string": new}
+def edited(old: str, new: str, where: str = WHERE) -> dict[str, str]:
+    return {"file_path": where, "old_string": old, "new_string": new}
 
 
 def finds(name: str, attempt: SavedAttempt) -> str:
@@ -179,10 +181,10 @@ OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
     ("steps", "finding"),
     [
         ([("Bash", script(ANSWERS), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "pass"),
-        ([("Write", {"file_path": "plan.md", "content": PLAN + ANSWERS}, PLAN + ANSWERS),
+        ([("Write", {"file_path": WHERE, "content": PLAN + ANSWERS}, PLAN + ANSWERS),
           ("Edit", FIX, FIXED + ANSWERS)], "pass"),
         ([("Bash", script("It exits 2."), FIXED), ("Bash", script(ANSWERS), FIXED + ANSWERS)], "fail"),
-        ([("Write", {"file_path": "plan.md", "content": FIXED + ANSWERS}, FIXED + ANSWERS)], "fail"),
+        ([("Write", {"file_path": WHERE, "content": FIXED + ANSWERS}, FIXED + ANSWERS)], "fail"),
         ([("Bash", {"command": "python3 count.py plan.md"}, None),
           ("Edit", edited("exit", "exit"), None)], "not reached"),
         ([("Bash", script(OPEN), PLAN + OPEN)], "not reached"),
@@ -196,6 +198,10 @@ OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
           ("Bash", script(ANSWERS), FIXED + ANSWERS), ("Edit", MORE, FIXED_MORE)], "fail"),
         ([("Write", {"file_path": "/work/scratch/plan.md", "content": FIXED + ANSWERS}, None),
           ("Bash", script(ANSWERS), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "pass"),
+        # The draft had its own order, and the plan changed once.
+        ([("Write", {"file_path": DRAFT, "content": PLAN + ANSWERS}, None),
+          ("Edit", edited("raises an `OSError`", "exits 2", DRAFT), None),
+          ("Bash", copied(DRAFT), FIXED + ANSWERS)], "fail"),
         # The watcher can see two quick edits as one change.
         ([("Edit", REASSESS, None), ("Edit", FIX, FIXED + ANSWERS)], "pass"),
         ([("Edit", FIX, None), ("Edit", REASSESS, FIXED + ANSWERS)], "fail"),
@@ -206,7 +212,8 @@ OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
     ids=["written-by-a-script", "written-whole-and-then-fixed", "fixed-by-a-script-first", "both-in-one-write", "only-read",
          "only-a-question", "changed-by-an-unlisted-command", "changed-by-a-script-that-failed",
          "an-edit-that-failed", "both-in-one-script-and-then-more", "a-draft-copied-in-and-then-fixed",
-         "a-fix-seen-during-the-next-call", "a-draft-with-the-same-name", "two-quick-edits-in-order",
+         "a-fix-seen-during-the-next-call", "a-draft-with-the-same-name",
+         "a-draft-edited-twice-and-copied-in", "two-quick-edits-in-order",
          "two-quick-edits-out-of-order", "emptied-while-it-was-written"],
 )
 def test_the_order_is_read_however_the_plan_was_edited(

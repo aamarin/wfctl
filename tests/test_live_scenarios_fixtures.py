@@ -23,6 +23,7 @@ BRANCH = "9001-csv-export"
 
 # One variable for each kind R6 drops.
 DROPPED = {
+    "PYTHONPATH": "/caller/wfctl", "PYTHONHOME": "/caller/python",
     "GH_TOKEN": "caller-gh", "GITHUB_TOKEN": "caller-github", "WFCTL_STATE_DIR": "/caller/state",
     "WFCTL_SPEC_DIR": "/caller/specs", "TMUX": "/caller/tmux", "TMUX_PANE": "%9",
     "SSH_AUTH_SOCK": "/caller/agent", "CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "caller-session",
