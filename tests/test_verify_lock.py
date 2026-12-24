@@ -17,6 +17,7 @@ import fcntl
 import json
 import os
 import re
+import shlex
 import signal
 import subprocess
 import sys
@@ -393,6 +394,28 @@ def test_an_interrupt_with_no_output_left_keeps_the_worktree_locked(wt: Worktree
 
     assert code == 1, out
     assert not wt.ran_again()
+
+
+def test_tests_that_outlive_ctrl_c_and_their_script_keep_the_worktree_locked(wt: Worktree) -> None:
+    """C31. A shell starts a background job with Ctrl-C ignored, so Ctrl-C ends
+    the script and not its tests. wfctl took the script's end for theirs."""
+    job = shlex.join([sys.executable, str(wt.job), "waits", str(wt.base)])
+    (wt.root / "wfctl.json").write_text(
+        json.dumps({"verify": [["sh", "-c", f"{job} & wait"]], "verify_light": []}))
+    wt.git("commit", "-q", "-am", "a script with a background job")
+    first = wt.start()
+    os.killpg(first.pid, signal.SIGINT)
+    first.wait(LIMIT)
+    assert not ended(wt.pid("started"))
+
+    code, out = wt.verify()
+
+    assert code == 1, out
+    assert not wt.ran_again()
+    wt.finish()
+    wait_until("the tests to end", lambda: ended(wt.pid("started")))
+    code, out = wt.verify()
+    assert code == 0, out
 
 
 def test_ctrl_c_stops_the_tests_and_frees_the_worktree(wt: Worktree) -> None:
