@@ -177,6 +177,14 @@ def test_the_core_keeps_a_left_open_security_or_material_case_open() -> None:
     )
 
 
+def test_the_core_keeps_a_security_case_out_of_a_saved_question() -> None:
+    """The warning about `wfctl ask` was only in the failed-correction section,
+    and step 3 sends any security finding the agent can't fix to the maintainer
+    with no such warning. The question is saved in the state folder, which can be
+    pushed."""
+    _says(_CORE, "the handoff, a `wfctl ask` question, and every file you push")
+
+
 def test_the_core_keeps_the_practices_taken_from_the_copied_skill() -> None:
     """The core replaced `receiving-code-review`, and a practice it didn't
     carry over is one no caller teaches any more (#595)."""
@@ -468,7 +476,7 @@ def test_the_sources_pin_every_evaluated_upstream() -> None:
     sources = _prose(_CORE_DIR / "references" / "sources.md")
     for pin in ("5abf5c3", "950e1bf", "1ae374f", "097dce04", "57d90c8b"):
         assert pin in sources, pin
-    assert "version 1.3" in sources
+    assert "version 1.4" in sources
 
 
 def test_the_core_and_its_callers_agree_on_a_defect_already_in_the_base() -> None:
@@ -489,6 +497,18 @@ def test_code_review_lets_a_pure_preference_be_rejected() -> None:
 
 
 # --- the maintainer's review of #1174 ---------------------------------------------
+
+
+@pytest.mark.parametrize("part", [
+    "If the count says `at least`, it left out merges with no `Corrects` trailer",
+    "Read what a person changed in each one with the command it prints",
+    "add any that corrected this rule before you compare the count with two",
+    "say the count is incomplete, and don't use it as the reason to go on with another correction",
+])
+def test_a_count_with_something_left_out_isnt_taken_as_final(part: str) -> None:
+    """The count prints a number either way, so an agent that skips the caveat
+    makes a third correction on a count of one."""
+    _says(_CORE, part)
 
 
 def test_squashing_two_corrections_is_ruled_out() -> None:
@@ -1007,3 +1027,278 @@ def test_the_report_names_each_fact_its_source_and_what_can_go_on() -> None:
     assert "names one step and doesn't show that other work is blocked" in part
     assert "whether the maintainer has answered" in part
     assert part.count("as your own") >= 3, "each fact the agent supplies isn't labeled as its own"
+
+
+# --- reading a set of findings together (#1346) ------------------------------------
+
+_TOGETHER = "Before the first fix: read the findings together"
+
+
+def _core_section(heading: str) -> str:
+    """One unwrapped section, so a phrase elsewhere in the skill can't pass."""
+    text = _CORE.read_text()
+    marker = f"\n## {heading}\n"
+    assert marker in text, f"{_CORE.name} has no section {heading!r}"
+    start = text.index(marker)
+    end = text.find("\n## ", start + 1)
+    return text[start : end if end != -1 else len(text)]
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _response(number: int) -> str:
+    """One of the section's responses, read from its own list item. A condition
+    under the wrong response would tell the agent to do the wrong thing."""
+    block = next(
+        (p for p in _core_section(_TOGETHER).split("\n\n") if p.startswith("1. ")), ""
+    )
+    items = [_flat(i) for i in re.split(r"(?m)^\d+\. ", block)[1:]]
+    assert len(items) == 3, f"expected three responses, found {len(items)}"
+    return items[number - 1]
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "Do this each time a set of findings about code arrives",
+        "after steps 1 to 3 have settled what happens to each one",
+        "before you fix any",
+        "Put the findings you'll fix beside the branch's earlier fixes, in any file",
+        "Work out what caused each finding, and not only where it shows",
+        "Read the code that produces the behavior",
+        "including code from before the branch, and not only the lines the findings name",
+    ],
+)
+def test_the_findings_are_read_together_before_the_first_fix(part: str) -> None:
+    """On #1375, five commits each patched the placeholder forms the last review
+    named. The agent read each finding against the code, and never beside the
+    fixes it had already made."""
+    assert part in _flat(_core_section(_TOGETHER))
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "Read each fix that could bear on these findings",
+        "such as one to the same code, the same behavior, or a related rule",
+        "Match how far you read to the behavior at risk, how complex the code is, and what a wrong fix would cost",
+        "Stop when more reading couldn't change what the set needs",
+    ],
+)
+def test_the_reading_is_scaled_to_the_risk(part: str) -> None:
+    """The text sent the agent through every fix on the branch and all of the
+    code the findings touch, whatever the risk. On a branch with 30 commits,
+    that is most of the reading for no change in the answer (#1155)."""
+    assert part in _flat(_core_section(_TOGETHER))
+
+
+def test_the_reading_doesnt_ask_for_everything() -> None:
+    text = _flat(_core_section(_TOGETHER))
+    assert "all of the code" not in text
+    assert "Read each fix with" not in text
+
+
+def test_the_earlier_fixes_arent_limited_to_the_same_files() -> None:
+    """A related fix in another file is part of the pattern. Plan review found
+    the proposed wording read only the files the findings touch (PR-032)."""
+    text = _flat(_core_section(_TOGETHER))
+    assert "same file" not in text
+    assert "those files" not in text
+
+
+@pytest.mark.parametrize(
+    ("number", "part"),
+    [
+        (1, "**Separate fixes.** The findings share no cause"),
+        (1, "Fix each one on its own"),
+        (2, "**One rework.** The design is right, but the findings share a cause in the code"),
+        (2, "Rework that code once"),
+        (2, "so it covers every case of the kind and not only the ones reported"),
+        (2, "Code from before the branch counts too if an agreed criterion needs it changed"),
+        (2, "If none does, track it as step 2 says"),
+        (3, "**A redesign or a question.** Each fix reveals a new problem in a different place"),
+        (3, "or the code can't see what the rule needs"),
+        (3, "Change the design, or ask the maintainer"),
+    ],
+)
+def test_each_response_says_when_it_fits(number: int, part: str) -> None:
+    """Covering every case of the kind is what separates a rework from another
+    patch, and a test of the response's name alone would let it go (PR-048)."""
+    assert part in _response(number)
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "Then decide what the set needs, and say what showed it",
+        "One set can need more than one of these",
+    ],
+)
+def test_the_agent_says_what_showed_the_response(part: str) -> None:
+    """Without what showed it, the reason is a label a reviewer can't check."""
+    assert part in _flat(_core_section(_TOGETHER))
+
+
+@pytest.mark.parametrize(
+    "limit",
+    [
+        "A rework or a redesign keeps the existing tests passing",
+        "adds a test for each finding it settles",
+        "Ask the maintainer before one that changes scope, architecture, authorization, "
+        "or accepted risk",
+    ],
+)
+def test_a_rework_or_a_redesign_has_limits(limit: str) -> None:
+    """In a study of repeated infrastructure code repairs, restructuring resources
+    caused 79% of the security regressions, so a broader fix needs more care than
+    a small one."""
+    assert limit in _flat(_core_section(_TOGETHER))
+
+
+def test_a_rule_name_neither_separates_findings_nor_repeats_an_id() -> None:
+    """#1375 named 27 fixes by finding ID, so `wfctl corrections` counted each
+    one as a new rule and the count never reached two."""
+    assert "Different rule names don't show that findings are separate" in _flat(
+        _core_section(_TOGETHER)
+    )
+    step = _flat(_core_section("4. Count the rule before you fix it (M2)"))
+    assert "Name what the code does, never the finding's ID" in step
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "If you can't tell, say so, fix them one at a time, and look again when the next "
+        "set arrives",
+        "Skip it for one simple finding in code this branch hasn't fixed before",
+        "Findings on a plan follow `/plan-review` instead",
+        "Put your reason in the report and in the body of the fix commit",
+        "A sentence or two is enough",
+        "Leave out an unfixed security case, as step 6 says",
+    ],
+)
+def test_the_reading_says_when_it_doesnt_apply_and_where_the_reason_goes(part: str) -> None:
+    """A commit body is public, and a step that's owed for every small fix is one
+    agents learn to skip."""
+    assert part in _flat(_core_section(_TOGETHER))
+
+
+def test_the_reading_sits_between_steps_three_and_four() -> None:
+    """Other files cite the steps by number, so a numbered section here would
+    send each of them to the wrong step."""
+    headings = re.findall(r"(?m)^## (.+)$", _CORE.read_text())
+    assert _TOGETHER in headings
+    at = headings.index(_TOGETHER)
+    assert headings[at - 1].startswith("3. ")
+    assert headings[at + 1].startswith("4. ")
+    numbered = [h.split(".")[0] for h in headings if re.match(r"\d+\. ", h)]
+    assert numbered == [str(n) for n in range(1, 10)]
+
+
+def test_the_existing_steps_come_before_the_reading() -> None:
+    """An earlier draft started a reassessment below a count of two, where the
+    reassessment page says to write none (PR-031)."""
+    assert (
+        "Steps 1 and 4 still decide when to count, reassess, and ask, and what they say "
+        "comes first"
+    ) in _flat(_core_section(_TOGETHER))
+
+
+# Each caller here fixes findings about code, so its unattended run needs the
+# commands the method tells it to use.
+_CODE_ROUTES = {
+    "commands/speckit.implement.md",
+    "commands/pre-open.md",
+    "skills/design-passes/SKILL.md",
+}
+# These two reach the method and fix no code finding.
+_OTHER_ROUTES = {
+    "commands/plan-review.md": "fixes a plan, which the new text doesn't cover",
+    "commands/end-session.md": "carries open findings to the next session",
+}
+
+
+def _limited_routes() -> set[str]:
+    """Every command or skill that lists its allowed commands and points to the
+    method, itself or through the skill a command wraps. A pointer to one of the
+    reference pages, such as `agreed-scope.md`, isn't a route."""
+    points = re.compile(r"resolving-engineering-findings(?!/references/)")
+    found = set()
+    for path in [*_AGENTS.glob("commands/*.md"), *_SKILLS.glob("*/SKILL.md")]:
+        text = path.read_text()
+        if path == _CORE or "allowed-tools" not in _arch._frontmatter(text):
+            continue
+        wrapped = _SKILLS / path.stem.replace(".", "-") / "SKILL.md"
+        if path.parent.name == "commands" and wrapped.exists():
+            text += wrapped.read_text()
+        if points.search(text):
+            found.add(str(path.relative_to(_AGENTS)))
+    return found
+
+
+def test_every_limited_route_into_the_method_is_accounted_for() -> None:
+    """A new caller that lists its commands would otherwise stop an unattended
+    run at the first one it leaves out, and nothing would say so."""
+    assert _limited_routes() == _CODE_ROUTES | set(_OTHER_ROUTES)
+
+
+@pytest.mark.parametrize("command", ["wfctl corrections", "wfctl ask"])
+@pytest.mark.parametrize("route", sorted(_CODE_ROUTES))
+def test_each_code_route_grants_what_the_method_runs(route: str, command: str) -> None:
+    """`/pre-open` and the design passes send the agent here to fix code, and
+    neither could count the earlier fixes (PR-033, PR-051)."""
+    grants = _arch._frontmatter((_AGENTS / route).read_text()).get("allowed-tools", "")
+    assert f"Bash({command}*)" in grants
+
+
+@pytest.mark.parametrize("route", ["commands/pre-open.md", "skills/design-passes/SKILL.md"])
+def test_a_route_with_no_write_grant_has_no_git_log_grant(route: str) -> None:
+    """Both routes read issue text anyone can write, and neither grants a file
+    write. `Bash(git log*)` also allows `git log --output=<path>`, which writes
+    any file with no prompt, and an exact grant named the wrong trunk for a
+    repository that integrates through another branch. Claude Code runs a
+    read-only git command with no grant."""
+    grants = _arch._frontmatter((_AGENTS / route).read_text()).get("allowed-tools", "")
+    assert "git log" not in grants
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "Run `wfctl corrections` with no rule to list them",
+        "or a related rule, with `git log -1 -p <sha>`",
+        "A commit with no `Corrects` trailer can be a fix too",
+        "judge it by its subject, and open it if that doesn't settle it",
+        "Don't choose a commit range yourself",
+        "If it prints a `✗` line, the earlier fixes are unknown, not none",
+        "so don't skip this reading",
+        "Do what step 4 says for exit 1",
+        "If the list holds another branch's work",
+        "say the history is unknown",
+        "For a merge, use the command the list prints for merges",
+    ],
+)
+def test_the_reading_takes_the_earlier_fixes_from_wfctl(part: str) -> None:
+    """The skill named `git log -p origin/HEAD..HEAD`. In a repository whose
+    trunk isn't its default branch, that lists other people's fixes as the
+    branch's, and with no `origin/HEAD` it fails (code run 001, c1 - c3)."""
+    assert part in _flat(_core_section(_TOGETHER))
+
+
+def test_the_reading_names_no_trunk_of_its_own() -> None:
+    """wfctl already resolves the trunk, and a second answer here would drift
+    from it."""
+    assert "origin/" not in _core_section(_TOGETHER)
+
+
+def test_the_restructuring_study_is_cited_with_its_limits() -> None:
+    """The page gave the 79% alone. The study covers infrastructure resources,
+    and its stricter measure found regressions in about 3.3% of scenarios. A file
+    agents read never qualifies for the policy's exemption (code run 002, c1)."""
+    _says(
+        _CORE_DIR / "references" / "sources.md",
+        "restructuring infrastructure resources caused 79%",
+        "about 3.3% of scenarios",
+    )

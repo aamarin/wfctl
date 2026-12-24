@@ -35,7 +35,8 @@ round until they agree.
 ## Compare the options
 
 Compare the ones that apply, and recommend the smallest one that would settle
-the open obligation:
+the open obligation. If none of them is worth its cost or risk, recommend
+stopping:
 
 1. **Focused verification.** Run or correct one test or check.
 2. **Targeted review.** Have reviewers read only the affected commits.
@@ -43,6 +44,8 @@ the open obligation:
    needs it.
 4. **Redesign.** Change the approach or the component that owns the rule.
 5. **Broader independent review.** Have reviewers read the whole change again.
+6. **Stopping.** Make no more corrections, list the open defects, and hold
+   whatever they affect. It settles no obligation and accepts no defect.
 
 Don't assume a targeted review costs less. Cite a cost you observed and where
 you read it, or say the cost is unknown. A subagent's reported token total is
@@ -91,8 +94,9 @@ Read the options reviewers gave outside their findings too, since a simpler
 design often appears there first. Ask the maintainer before you narrow anything
 a requirement names, and keep every security requirement.
 
-The count restarts after a reassessment. The next time it reaches two, ask the
-maintainer instead of reassessing again.
+The count restarts after a reassessment. For a plan, the next time it reaches
+two, ask the maintainer instead of reassessing again. For code, "When a
+correction fails after a reassessment" below says when to ask.
 
 ### Record the reassessment
 
@@ -106,6 +110,83 @@ A restarted session has to find it, so write it in one of these places:
 3. If nothing is committed, under `## In Flight` in the handoff.
 
 Leave an unfixed security case out of all three, as step 6 of `SKILL.md` says.
+
+## When a correction fails after a reassessment
+
+This section covers corrections to code. A correction to a plan follows
+`/plan-review` instead.
+
+A correction fails when it doesn't settle the finding it was made for, or when
+it causes another material defect. After a reassessment of one rule, this
+section covers later corrections to that rule. After a reassessment of the
+delivery, it covers every later correction to code on the branch. The choice the
+reassessment made doesn't matter.
+
+Tell the maintainer before you make another correction. Say what failed, what it
+means in practice, the cause or that it's unknown, and what you'll do next. Stop
+and ask if any of these is true:
+
+1. The failure invalidates the underlying approach.
+2. The correction introduced another material defect.
+3. You can't establish why the correction failed.
+4. The proposed alternative changes scope, architecture, authorization, or
+   accepted risk.
+5. Continuing requires a consequential trade-off that belongs to the maintainer.
+
+If none is true, go on only when the next correction is localized and a focused
+check can show whether it worked. Say why the approach still fits, which check
+you'll run, and that no decision is needed. Otherwise, ask. This section adds no
+extra attempt. The counts for one rule and for the delivery still decide when
+you reassess and when you ask, and required reviews, security checks, and
+approvals still apply.
+
+This section handles each failure once. Once the maintainer has answered, follow
+their answer, and don't ask again about the same failure. If you didn't have to
+ask, the failure is handled once you've told them. When you can go on, go on to
+item 2 of step 4 in `SKILL.md`. This section applies again when a later
+correction fails.
+
+Make routine choices yourself, such as which test to extend.
+
+### When you ask
+
+Follow `.agents/skills/start-session/references/asking-the-user.md` (or
+`../../start-session/references/asking-the-user.md` relative to this file, if
+`.agents/skills` isn't present) for how to explain it. Under auto-approve, also
+write the question to a file, in one sentence of at most 200 characters, and run
+`wfctl ask --from <file>`, which holds the run until the maintainer replies. The
+rest goes in your message. These are facts to cover, not headings to print:
+
+1. What was tried, what the last reassessment claimed, and what disproved it.
+   Give the number of corrections in a row, across every rule, that caused a
+   material defect, or say it's unknown.
+2. Whether the failure is an implementation mistake, a wrong assumption, a limit
+   of the approach, or a broader design problem. Say what showed it, or that you
+   don't know.
+3. What harm the open defects could do, and what already prevents it.
+4. What each realistic alternative gains, costs, and leaves at risk, including
+   stopping and continuing as we are.
+5. What can continue without the answer.
+
+Recommend stopping or a different approach, unless you can name new evidence you
+didn't produce to support your own fix. If the open defects would do harm once
+the work is used, recommend a different approach or holding the release. The
+maintainer decides whether to accept a defect. An unfixed security finding stays
+open.
+
+Write the original problem, what was tried and how it failed, your
+recommendation, and the open question under `## In Flight` in the handoff. Also
+write the commit you judged, what can go on and what waits, and what would change
+your recommendation. After a restart, check what changed since that commit before
+you rely on the note. Leave the details of an unfixed security finding out of that
+note and out of the `wfctl ask` question, since both can be pushed, as step 6 of
+`SKILL.md` says.
+
+While you wait, hold only the failed approach and the work that depends on it.
+Continue independent work that's already authorized, including a security fix
+that doesn't depend on the answer. If the maintainer decides to continue, their
+answer covers the correction they agreed to. Report its result before you ask
+for more work, and ask again if it fails.
 
 ## When a check still misses cases
 

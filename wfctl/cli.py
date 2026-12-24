@@ -59,6 +59,7 @@ if TYPE_CHECKING:
     from wfctl._review import CapPlace as _CapPlace
     from wfctl._review import RoundLedger as _RoundLedger
     from wfctl._review_config import Group as _ReviewGroup
+    from wfctl.evidence import History as _History
     from wfctl.evidence import Issue as _Issue
     from wfctl._review_notes import Rerun as _ReviewRerun
     from wfctl.evidence import Request as _Request
@@ -2965,9 +2966,48 @@ def _plan_corrections_or_exit(finding: str) -> None:
         _say(f"  the reassessment carries: {found.round_line}")
 
 
+def _print_branch_history(found: _History) -> None:
+    """Every commit the branch adds, for the findings skill's reading before a
+    fix. A commit with no trailer is listed too, since it can hold a fix."""
+    noun = "commit" if len(found.commits) == 1 else "commits"
+    _say(f"✓ {len(found.commits)} {noun} on this branch that {found.trunk} doesn't have")
+    for c in found.commits:
+        rules = ", ".join(c.corrects)
+        note = f"corrects {rules}" if rules else "no `Corrects` trailer"
+        if c.reassessed:
+            note = f"reassessed {', '.join(c.reassessed)}, {note}"
+        if len(c.parents) > 1:
+            note = f"merge, {note}"
+        _say(f"  {c.short} {c.subject} ({note})")
+    if found.commits:
+        _say("  read each fix with `git log -1 -p <sha>`")
+    for command in _merge_commands([len(c.parents) for c in found.commits]):
+        _say(f"  {command}")
+    totals = found.fixes_by_rule()
+    if totals:
+        _say("Labeled fixes for each rule, on the whole branch:")
+    for rule, fixes, reassessing in totals:
+        at = f" (reassessed at {', '.join(c.short for c in reassessing)})" if reassessing else ""
+        _say(f"  {fixes}  {rule}{at}")
+
+
+def _merge_commands(parent_counts: list[int]) -> list[str]:
+    """How to read what a person changed in the merges listed. git prints no
+    diff for a merge unless it's asked for one. `--cc` prints nothing for a
+    conflict settled by keeping one side, and `--remerge-diff` skips a merge
+    with more than two parents."""
+    commands = []
+    if 2 in parent_counts:
+        commands.append("read what a person changed in a merge with `git log -1 -p --remerge-diff <sha>`")
+    if any(n > 2 for n in parent_counts):
+        commands.append("read a merge of three or more branches with `git log -1 -p --cc <sha>`")
+    return commands
+
+
 @app.command("corrections")
 def corrections_cmd(
-    rule: str = typer.Argument(None, help="The rule the next fix changes, as `<component>/<rule>`."),
+    rule: str = typer.Argument(None, help="The rule the next fix changes, as `<component>/<rule>`. "
+                                         "Leave it out to list every fix on the branch."),
     plan: str = typer.Option(
         None, "--plan", help="Count a plan review finding's rule instead, such as `PR-003`.",
     ),
@@ -2983,18 +3023,26 @@ def corrections_cmd(
     """Count this branch's earlier corrections of one rule, before you fix it.
 
     Reads the `Corrects`, `Reassessed`, and `Counted` trailers git parses
-    from each commit the branch adds to the trunk. Two earlier corrections
-    mean the approach is reassessed before a third
-    (`resolving-engineering-findings` step 4).
+    from each commit the branch adds to the trunk. Step 4 of the
+    `resolving-engineering-findings` skill says what to do with the count.
+
+    With no rule, it lists each commit the branch has that the trunk doesn't,
+    with the rules each one corrected. It exits 0 with the list, or 1 when the
+    branch's history is unknown.
 
     Exits 0 with the count, 1 when there is no count, and 3 when commits
     still wait on your judgment. There is no count when git can't show the
-    whole history, or when the command refuses a rule name or a `--counted`
-    answer, and the `✗` line says which. The commits that wait are every
-    commit with no `Corrects` trailer, merged in or not, so a fix from before
-    the branch adopted the trailers, or one that left its trailer off, is
-    read once. Then run the command again with `--counted`. Exit 2 is a
-    mistyped option, as for every command.
+    whole history, when wfctl can't tell which commits are the branch's, or
+    when the command refuses a rule name or a `--counted` answer, and the `✗`
+    line says which. The commits that wait are every commit with no
+    `Corrects` trailer, merged in or not, so a fix from before the branch
+    adopted the trailers, or one that left its trailer off, is read once. Then
+    run the command again with `--counted`. Exit 2 is a mistyped option, as for
+    every command.
+
+    A merge with no `Corrects` trailer could hold a correction too, and wfctl
+    can't tell which rule it changed. The count leaves it out, says "at least",
+    and lists it, so the number isn't read as final.
 
     With `--plan`, it counts the earlier fixes of a plan review finding's rule
     from the rounds `wfctl review findings` saved. It exits 0 with the count,
@@ -3003,8 +3051,8 @@ def corrections_cmd(
     from wfctl import evidence
 
     problem = None
-    if plan is None and rule is None:
-        problem = "name a rule, or give --plan and a plan review finding such as PR-003"
+    if plan is None and rule is None and (name or counted):
+        problem = f"{'--name' if name else '--counted'} needs a rule, such as `guard/notes-write`"
     elif plan is not None and rule is not None:
         problem = "give a rule or --plan, not both"
     elif plan is not None and (name or counted):
@@ -3019,15 +3067,24 @@ def corrections_cmd(
         return
 
     _, repo_root, _, _ = _resolve_context()
+    # Only the name the next fix will carry has to fit the form. `--name` takes
+    # any name an earlier commit already has, since that commit can't change.
+    if rule is not None and not evidence.RULE_NAME.fullmatch(rule):
+        print("✗ name a rule as `<component>/<rule>`, in lowercase letters, digits, and hyphens, "
+              "such as `guard/notes-write`. Pass a name an earlier commit used with --name.")
+        raise typer.Exit(1)
     # A `Counted` line is read back as two words, the name and the commit, so
     # a name with a space in it is a judgment no later count can find.
-    if any(not n or any(ch.isspace() for ch in n) for n in (rule, *name)):
-        print("✗ a rule name has no spaces, such as `guard/notes-write`")
+    if any(not n or any(ch.isspace() for ch in n) for n in name):
+        print("✗ an earlier name has no spaces, such as `guard/notes-write`")
         raise typer.Exit(1)
     if counted and ("none" in counted and len(counted) > 1):
         print("✗ --counted takes commits or `none`, not both")
         raise typer.Exit(1)
     try:
+        if rule is None:
+            _print_branch_history(evidence.branch_history(repo_root))
+            return
         found = evidence.count_corrections(repo_root, rule, name, counted or None)
     except evidence.CountNotRun as e:
         print(f"✗ the count has not run: {e.reason}. Don't read it as zero.")
@@ -3059,17 +3116,24 @@ def corrections_cmd(
 
     since = f" since {found.reassessed_at.short} reassessed it" if found.reassessed_at else ""
     noun = "correction" if found.total == 1 else "corrections"
-    mark = "⚠" if found.due else "✓"
-    print(f"{mark} {names}: {found.total} earlier {noun}{since}")
+    merges = found.unlabeled_merges
+    mark = "⚠" if found.due else "…" if merges else "✓"
+    print(f"{mark} {names}: {'at least ' if merges else ''}{found.total} earlier {noun}{since}")
     for c in found.tagged:
         print(f"  {c.short} {c.subject}")
     for c in found.judged:
         judge = found.judged_by.get(c.sha)
         where = f", judged in {judge.short}" if judge else ""
         print(f"  {c.short} {c.subject} (no trailer{where})")
+    if merges:
+        left_out = "1 merge" if len(merges) == 1 else f"{len(merges)} merges"
+        print(f"  {left_out} with no `Corrects` trailer could hold another, so this count isn't final:")
+        for c in merges:
+            print(f"    {c.short} {c.subject}")
+        for command in _merge_commands([len(c.parents) for c in merges]):
+            print(f"  {command}")
     if found.due:
-        print("  reassess before the next correction: references/reassessment.md in "
-              "resolving-engineering-findings")
+        print("  before the next fix, follow the order in step 4 of resolving-engineering-findings")
     trailers = [f"Corrects: {n}" for n in found.names] + found.counted_trailers()
     print("  the fix commit carries:")
     for line in trailers:

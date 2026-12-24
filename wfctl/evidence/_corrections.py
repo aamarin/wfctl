@@ -18,14 +18,17 @@ agent does with it.
 """
 from __future__ import annotations
 
+import re
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# Unit and record separators, which no subject or trailer value carries.
+# Unit and record separators. A message can carry either one, and `_read` refuses
+# only the unit separator, since it would shift the fields.
 _FIELD = "\x1f"
 _VALUE = "\x1e"
+_TRAILERS = ("corrects", "reassessed", "counted")
 _FORMAT = _FIELD.join([
     "%H",
     "%P",
@@ -34,6 +37,9 @@ _FORMAT = _FIELD.join([
     "%(trailers:key=Reassessed,valueonly,unfold,separator=%x1e)",
     "%(trailers:key=Counted,valueonly,unfold,separator=%x1e)",
 ])
+# One component and one rule. `code/003/c1/1` is a finding ID, which gives every
+# fix a new name, so no count of it reaches two.
+RULE_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*")
 _NONE = "none"
 _SET_HEAD = "git remote set-head origin --auto"
 _SET_HEAD_HINT = f"; run {_SET_HEAD}"
@@ -97,6 +103,8 @@ class Count:
     `judged_by` maps each one to the commit whose trailer named it, or to
     nothing when this run's answer did. `pending` lists the commits still
     waiting on that judgment, and the count isn't final while it has any.
+    `unlabeled_merges` are merges with no trailer. Each one could hold a
+    correction, so while there are any, `total` is the lowest the count can be.
     `stale` is a commit whose `Counted` judgment names a commit the branch no
     longer has, such as after a rebase, so the judgment is asked for again.
     `answered` holds this run's judgment, which the fix commit records.
@@ -108,6 +116,7 @@ class Count:
     judged: list[Commit] = field(default_factory=list)
     judged_by: dict[str, Commit | None] = field(default_factory=dict)
     pending: list[Commit] = field(default_factory=list)
+    unlabeled_merges: list[Commit] = field(default_factory=list)
     stale: Commit | None = None
     answered: list[Commit] | None = None
 
@@ -131,21 +140,69 @@ class Count:
         return [f"Counted: {name} {sha}" for name in self.names for sha in shas]
 
 
+@dataclass(frozen=True)
+class History:
+    """The commits the branch has that its trunk doesn't, newest first, and the
+    trunk they were compared against. Merge commits are included, since a
+    conflict resolution can hold a fix and carry its trailer."""
+
+    trunk: str
+    commits: tuple[Commit, ...]
+
+    def fixes_by_rule(self) -> list[tuple[str, int, list[Commit]]]:
+        """Each rule a trailer names, how many commits name it, and the commits
+        that reassessed it, with the most fixed rule first.
+
+        This covers the whole branch and starts nothing again at a
+        reassessment. `count_corrections` gives the number that decides the
+        next step, since it also handles commits with no trailer and merges.
+        A reassessing commit is a fix here because it is one there.
+        """
+        fixes: dict[str, int] = {}
+        reassessing: dict[str, list[Commit]] = {}
+        for c in self.commits:
+            for rule in {*c.corrects, *c.reassessed}:
+                fixes[rule] = fixes.get(rule, 0) + 1
+            for rule in set(c.reassessed):
+                reassessing.setdefault(rule, []).append(c)
+        order = sorted(fixes, key=lambda rule: (-fixes[rule], rule))
+        return [(rule, fixes[rule], reassessing.get(rule, [])) for rule in order]
+
+
 def _git(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     # Replace refs and grafts can rewrite what history reads as, so the count
-    # reads the history the commits record, as the trunk checks do.
-    return subprocess.run(
-        ["git", "--no-replace-objects", *args],
-        cwd=repo_root, capture_output=True, text=True,
-    )
+    # reads the history the commits record, through the call the trunk checks use.
+    from wfctl import core
+
+    return core.git_trusted(repo_root, *args)
 
 
 def _values(raw: str) -> tuple[str, ...]:
-    return tuple(v.strip() for v in raw.split(_VALUE) if v.strip())
+    return tuple(line for v in raw.split(_VALUE) if (line := _untrusted_line(v)))
+
+
+def _refuse_renamed_trailers(repo_root: Path) -> None:
+    """`trailer.<alias>.key` renames a trailer as git reads it, and git then
+    finds no `Corrects` line. An option can't turn off a setting whose alias
+    wfctl doesn't know. git matches a trailer to an alias whose name or key
+    starts with it, so only those are refused."""
+    found = _git(repo_root, "config", "-z", "--get-regexp", r"^trailer\..*\.key$")
+    for entry in found.stdout.split("\0"):
+        setting, _, key = entry.partition("\n")
+        alias = setting.removeprefix("trailer.").removesuffix(".key").lower()
+        for ours in _TRAILERS:
+            if key.lower() != ours and (alias.startswith(ours) or key.lower().startswith(ours)):
+                raise CountNotRun(
+                    f"the git setting {setting} renames the {ours.capitalize()} trailer, "
+                    "so git can't show which commits corrected a rule"
+                )
 
 
 def _read(repo_root: Path, *revs: str) -> list[Commit]:
-    done = _git(repo_root, "log", "--topo-order", "-z", f"--format={_FORMAT}", *revs, "--")
+    # `log.showSignature` would print the signature check ahead of each record,
+    # `i18n.logOutputEncoding` would print something other than UTF-8, and
+    # `trailer.separators` could leave out the colon the trailers use.
+    done = _git(repo_root, "-c", "trailer.separators=:", "log", "--no-show-signature", "--encoding=UTF-8", "--topo-order", "-z", f"--format={_FORMAT}", *revs, "--")
     if done.returncode:
         raise CountNotRun(f"git log failed: {done.stderr.strip()}")
     commits = []
@@ -153,7 +210,12 @@ def _read(repo_root: Path, *revs: str) -> list[Commit]:
         record = record.strip("\n")
         if not record:
             continue
-        sha, parents, subject, corrects, reassessed, counted = record.split(_FIELD)
+        fields = record.split(_FIELD)
+        if len(fields) != _FORMAT.count(_FIELD) + 1:
+            # git keeps the separator when a message holds it, and a guess at
+            # which field it's in could drop a correction.
+            raise CountNotRun(f"wfctl can't read commit {fields[0][:8]}, whose message holds a control character")
+        sha, parents, subject, corrects, reassessed, counted = fields
         commits.append(Commit(
             sha, _untrusted_line(subject), tuple(parents.split()),
             _values(corrects), _values(reassessed), _values(counted),
@@ -161,11 +223,44 @@ def _read(repo_root: Path, *revs: str) -> list[Commit]:
     return commits
 
 
+def _checked_out_branch(repo_root: Path) -> str:
+    """The branch `HEAD` is on, when it's also the branch wfctl is working on.
+
+    The commits are read from `HEAD`, so this asks git which branch that is.
+    `core.resolve_branch` answers with `WFCTL_BRANCH` first, and that doesn't
+    move `HEAD`. With no branch checked out, `HEAD` can hold part of a branch,
+    such as during a rebase, and nothing in the history shows what's missing.
+    """
+    from wfctl import core
+
+    head = _git(repo_root, "symbolic-ref", "--quiet", "HEAD")
+    if head.returncode:
+        raise CountNotRun(
+            "no branch is checked out, such as during a rebase, "
+            "so wfctl can't tell whether these are all of the branch's commits"
+        )
+    branch = head.stdout.strip().removeprefix("refs/heads/")
+    named = core.resolve_branch(repo_root)
+    if named != branch:
+        raise CountNotRun(f"wfctl is working on {named}, but {branch} is checked out")
+    return branch
+
+
 def _trunk_refs(repo_root: Path) -> list[str]:
+    """The trunk reviews measure against, refused where it's uncertain.
+
+    A review warns and goes on when the branch and the default branch name
+    different trunks, or when the default branch's `wfctl.json` can't be read.
+    The count can't, since measuring from the wrong trunk gives the branch
+    another branch's fixes. Naming the branch refuses the trunk itself, where
+    every commit is left out and the count would read zero.
+    """
     from wfctl import _review
 
+    branch = _checked_out_branch(repo_root)
     try:
-        return _review.trunk_refs(repo_root)
+        refs = _review.trunk_refs(repo_root, branch=branch)
+        warnings = _review.review_trunk(repo_root, branch=branch).warnings
     except _review.ReviewError as e:
         # A stale `origin/HEAD` names its fix at the end of the message. It
         # moves to the remedy, so the agent runs a command wfctl wrote on its
@@ -175,6 +270,9 @@ def _trunk_refs(repo_root: Path) -> list[str]:
         if message.endswith(_SET_HEAD_HINT):
             message, remedy = message.removesuffix(_SET_HEAD_HINT), _SET_HEAD
         raise CountNotRun(f"wfctl can't find the trunk: {message}", remedy) from e
+    if warnings:
+        raise CountNotRun(f"wfctl can't tell which trunk to use: {'; '.join(warnings)}")
+    return refs
 
 
 def _refuse_unrelated(repo_root: Path, refs: Sequence[str]) -> None:
@@ -190,6 +288,23 @@ def _refuse_unrelated(repo_root: Path, refs: Sequence[str]) -> None:
         f"the branch shares no commit with the trunk ({', '.join(refs)}), "
         "so wfctl can't tell the branch's work from the trunk's",
     )
+
+
+def _refuse_unpushed_trunk(repo_root: Path, refs: Sequence[str], commits: Sequence[Commit]) -> None:
+    """The range leaves out what the local trunk holds as well as `origin`'s. A
+    fix committed on a local `main` before the branch was cut is on no pushed
+    trunk, and leaving it out would read as no earlier fix."""
+    if len(refs) < 2:
+        return
+    held = len(_read(repo_root, "HEAD", "--not", refs[0])) - len(commits)
+    if held:
+        local = refs[1].removeprefix("refs/heads/")
+        pushed = refs[0].removeprefix("refs/remotes/")
+        noun = "commit" if held == 1 else "commits"
+        raise CountNotRun(
+            f"local {local} holds {held} {noun} in this branch that {pushed} doesn't have, "
+            "so wfctl can't tell whose work they are"
+        )
 
 
 def _refuse_shallow(repo_root: Path) -> None:
@@ -217,6 +332,29 @@ def _resolve(repo_root: Path, ref: str, among: dict[str, Commit]) -> Commit | No
     return among.get(found.stdout.strip()) if found.returncode == 0 else None
 
 
+def _branch_commits(repo_root: Path) -> tuple[list[str], list[Commit]]:
+    """The trunk's refs and every commit the branch adds to them, or
+    `CountNotRun` when git can't show them all."""
+    _refuse_shallow(repo_root)
+    _refuse_renamed_trailers(repo_root)
+    refs = _trunk_refs(repo_root)
+    _refuse_unrelated(repo_root, refs)
+    commits = _read(repo_root, "HEAD", "--not", *refs)
+    _refuse_unpushed_trunk(repo_root, refs, commits)
+    return refs, commits
+
+
+def branch_history(repo_root: Path) -> History:
+    """Every commit the branch adds, whatever rule it corrected.
+
+    The count reads one rule, so a pattern spread over several rule names
+    doesn't show in it. The findings skill reads this list before the first fix.
+    """
+    refs, commits = _branch_commits(repo_root)
+    trunk = refs[0].removeprefix("refs/remotes/").removeprefix("refs/heads/")
+    return History(_untrusted_line(trunk), tuple(commits))
+
+
 def count_corrections(
     repo_root: Path,
     rule: str,
@@ -230,10 +368,7 @@ def count_corrections(
     adopted the trailers partway reports those commits as pending.
     """
     names = tuple(dict.fromkeys((rule, *aliases)))
-    _refuse_shallow(repo_root)
-    refs = _trunk_refs(repo_root)
-    _refuse_unrelated(repo_root, refs)
-    branch = _read(repo_root, "HEAD", "--not", *refs)
+    refs, branch = _branch_commits(repo_root)
     result = Count(names)
 
     result.reassessed_at = next(
@@ -255,9 +390,11 @@ def count_corrections(
 
     # Every commit in the window with no trailer at all, merged in or not,
     # since a fix made on a side branch can join the branch after a judgment
-    # was made. A merge commit carries no fix of its own, and the reassessing
-    # commit already counts. The two reads of history give different objects
-    # for one commit, so commits are matched by id.
+    # was made. A merge doesn't wait, since its change mixes two branches' work
+    # and an answer about it would be a guess in the number. It's reported
+    # beside the count instead. The reassessing commit already counts. The two
+    # reads of history give different objects for one commit, so commits are
+    # matched by id.
     reassessed = result.reassessed_at.sha if result.reassessed_at else None
     candidates = [
         c for c in window
@@ -287,6 +424,15 @@ def count_corrections(
             # front of it.
             covered = {c.sha for c in _read(repo_root, judge.sha, "--not", *behind)}
             waiting = [c for c in candidates if c.sha not in covered]
+
+    # Every merge with no trailer, edited or not. Working out which ones git
+    # made on its own can fail, and the command the count prints shows nothing
+    # for those anyway.
+    result.unlabeled_merges = [
+        c for c in window
+        if not c.corrects and len(c.parents) > 1
+        and c.sha != reassessed and c.sha not in result.judged_by
+    ]
 
     if answer is None:
         result.pending = waiting
