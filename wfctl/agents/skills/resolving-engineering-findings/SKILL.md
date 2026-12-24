@@ -174,9 +174,9 @@ finding in code this branch hasn't fixed before. Findings on a plan follow
 `/plan-review` instead.
 
 Put the findings you'll fix beside the branch's earlier fixes, in any file (using
-`git log -p`). Read all of the code they touch, including code from before the
-branch, and not only the lines they name. Then decide what the set needs, and say
-what showed it:
+`git log -p origin/HEAD..HEAD`). Read all of the code they touch, including code
+from before the branch, and not only the lines they name. Then decide what the
+set needs, and say what showed it:
 
 1. **Separate fixes.** The findings share no cause. Fix each one on its own.
 2. **One rework.** The design is right, but the findings share a cause in the
