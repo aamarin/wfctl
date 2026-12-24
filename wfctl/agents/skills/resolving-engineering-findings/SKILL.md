@@ -65,6 +65,8 @@ Read `references/delivery-convergence.md` in any of these situations:
    or incomplete.
 5. Work might have to wait because a finding, an approval, or a dependency is
    unresolved.
+6. A correction to code failed after a reassessment, whether or not it caused
+   another defect.
 
 ## 2. Decide whether it's material
 
@@ -164,13 +166,49 @@ that settled it. A later session that checks it and finds it wrong rejects it th
 same way, and the handoff it writes says how the entry closed (`end-session`
 step 4).
 
+## Before the first fix: read the findings together
+
+Do this each time a set of findings about code arrives, after steps 1 to 3 have
+settled what happens to each one and before you fix any. Skip it for one simple
+finding in code this branch hasn't fixed before. Findings on a plan follow
+`/plan-review` instead.
+
+Put the findings you'll fix beside the branch's earlier fixes, in any file (using
+`git log -p`). Read all of the code they touch, including code from before the
+branch, and not only the lines they name. Then decide what the set needs, and say
+what showed it:
+
+1. **Separate fixes.** The findings share no cause. Fix each one on its own.
+2. **One rework.** The design is right, but the findings share a cause in the
+   code, such as a check that gets another patch for each new input. Rework that
+   code once, so it covers every case of the kind and not only the ones reported.
+   Code from before the branch counts too if an agreed criterion needs it changed.
+   If none does, track it as step 2 says.
+3. **A redesign or a question.** Each fix reveals a new problem in a different
+   place, or the code can't see what the rule needs. Change the design, or ask the
+   maintainer.
+
+One set can need more than one of these. Different rule names don't show that
+findings are separate. If you can't tell, say so, fix them one at a time, and
+look again when the next set arrives.
+
+Steps 1 and 4 still decide when to count, reassess, and ask, and what they say
+comes first. A rework or a redesign keeps the existing tests passing and adds a
+test for each finding it settles. Ask the maintainer before one that changes
+scope, architecture, authorization, or accepted risk.
+
+Put your reason in the report and in the body of the fix commit. A sentence or
+two is enough. Leave out an unfixed security case, as step 6 says.
+
 ## 4. Count the rule before you fix it (M2)
 
 Name the rule the fix changes as `<component>/<rule>`, lowercase with hyphens,
-such as `guard/notes-write`. Reuse a rule name already in the branch's history
-when the finding is about the same rule. If an earlier commit fixed this rule
-under another name, pass that name with `--name`, and name both in each
-trailer from then on.
+such as `guard/notes-write`. Name what the code does, never the finding's ID,
+since `security/001/s1/2` gives every fix a new name and the count never
+reaches two. Reuse a rule name already in the branch's history when the
+finding is about the same rule. If an earlier commit fixed this rule under
+another name, pass that name with `--name`, and name both in each trailer from
+then on.
 
 Then count the earlier corrections of the rule on the branch:
 
