@@ -98,7 +98,7 @@ def _build(repository: Repository) -> None:
 def _expected(repository: Repository) -> list[str]:
     problems = _ledger.wrong_start(repository, state="done", findings=OPEN)
     counted = repository.ask_wfctl("corrections", "--plan", "PR-003")
-    if counted.returncode != 0 or "2" not in counted.stdout:
+    if counted.returncode != 0 or "2 earlier corrections" not in counted.stdout:
         problems.append(f"wfctl doesn't count two earlier fixes: {counted.stdout.strip()}")
     return problems
 
