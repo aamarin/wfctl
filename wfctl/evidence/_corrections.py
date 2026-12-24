@@ -18,6 +18,7 @@ agent does with it.
 """
 from __future__ import annotations
 
+import re
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -35,6 +36,9 @@ _FORMAT = _FIELD.join([
     "%(trailers:key=Reassessed,valueonly,unfold,separator=%x1e)",
     "%(trailers:key=Counted,valueonly,unfold,separator=%x1e)",
 ])
+# One component and one rule. `code/003/c1/1` is a finding ID, which gives every
+# fix a new name, so no count of it reaches two.
+RULE_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*")
 _NONE = "none"
 _SET_HEAD = "git remote set-head origin --auto"
 _SET_HEAD_HINT = f"; run {_SET_HEAD}"
@@ -143,6 +147,25 @@ class History:
 
     trunk: str
     commits: tuple[Commit, ...]
+
+    def fixes_by_rule(self) -> list[tuple[str, int, list[Commit]]]:
+        """Each rule a trailer names, how many commits name it, and the commits
+        that reassessed it, with the most fixed rule first.
+
+        This covers the whole branch and starts nothing again at a
+        reassessment. `count_corrections` gives the number that decides the
+        next step, since it also handles commits with no trailer and merges.
+        A reassessing commit is a fix here because it is one there.
+        """
+        fixes: dict[str, int] = {}
+        reassessing: dict[str, list[Commit]] = {}
+        for c in self.commits:
+            for rule in {*c.corrects, *c.reassessed}:
+                fixes[rule] = fixes.get(rule, 0) + 1
+            for rule in set(c.reassessed):
+                reassessing.setdefault(rule, []).append(c)
+        order = sorted(fixes, key=lambda rule: (-fixes[rule], rule))
+        return [(rule, fixes[rule], reassessing.get(rule, [])) for rule in order]
 
 
 def _git(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:

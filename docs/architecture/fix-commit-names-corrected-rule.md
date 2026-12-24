@@ -35,8 +35,20 @@ carries a `Reassessed` trailer, and the count restarts from it, with that
 commit as the first correction after it.
 
 With no rule, the command lists every commit the branch adds, with the rules
-each one corrected. The agent reads that list before it fixes a set of findings,
-since a pattern can spread over several rule names.
+each one corrected or reassessed. The agent reads that list before it fixes a
+set of findings, since a pattern can spread over several rule names. Below the
+list, wfctl prints how many commits name each rule and which ones reassessed it.
+Those totals cover the whole branch and leave out commits with no trailer, so
+the agent compares only the count for one rule with two.
+
+A rule name has the form `<component>/<rule>`, in lowercase letters, digits, and
+hyphens. The command refuses any other form for the rule the next fix corrects.
+It still accepts an earlier name in another form, since the commit that carries
+it can't change.
+
+The command reports facts and doesn't say when to reassess or ask. That order
+belongs to `resolving-engineering-findings`
+(`findings-resolved-by-shared-method.md`).
 
 If wfctl can't tell which commits are the branch's, or can't read them all, the
 command exits 1 and prints no count and no list, and the agent doesn't treat it
@@ -239,4 +251,4 @@ it can arrive at a different count than the session that made the fix.
 - 2026-12-14  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-14  amended     — each set of `Counted` lines restates every earlier judgment, so a later `none` can't cover a commit a stale judgment counted (code review run 011 on PR #1174)
 - 2026-12-14  accepted    — by the agent under auto-approve, with no person asked
-- 2026-12-24  amended     — #1346: the command lists every commit when no rule is given, reads the history only from a branch it can be sure of, and says "at least" when it leaves out a merge with no trailer
+- 2026-12-24  amended     — #1346: the command lists every commit when no rule is given, reads the history only from a branch it can be sure of, says "at least" when it leaves out a merge with no trailer, shows each rule's total and reassessments, and refuses a rule name that isn't `<component>/<rule>`

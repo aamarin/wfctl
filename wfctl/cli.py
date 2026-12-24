@@ -2974,6 +2974,8 @@ def _print_branch_history(found: _History) -> None:
     for c in found.commits:
         rules = ", ".join(c.corrects)
         note = f"corrects {rules}" if rules else "no `Corrects` trailer"
+        if c.reassessed:
+            note = f"reassessed {', '.join(c.reassessed)}, {note}"
         if len(c.parents) > 1:
             note = f"merge, {note}"
         _say(f"  {c.short} {c.subject} ({note})")
@@ -2981,6 +2983,12 @@ def _print_branch_history(found: _History) -> None:
         _say("  read each fix with `git log -1 -p <sha>`")
     for command in _merge_commands([len(c.parents) for c in found.commits]):
         _say(f"  {command}")
+    totals = found.fixes_by_rule()
+    if totals:
+        _say("Labeled fixes for each rule, on the whole branch:")
+    for rule, fixes, reassessing in totals:
+        at = f" (reassessed at {', '.join(c.short for c in reassessing)})" if reassessing else ""
+        _say(f"  {fixes}  {rule}{at}")
 
 
 def _merge_commands(parent_counts: list[int]) -> list[str]:
@@ -3060,10 +3068,16 @@ def corrections_cmd(
         return
 
     _, repo_root, _, _ = _resolve_context()
+    # Only the name the next fix will carry has to fit the form. `--name` takes
+    # any name an earlier commit already has, since that commit can't change.
+    if rule is not None and not evidence.RULE_NAME.fullmatch(rule):
+        print("✗ name a rule as `<component>/<rule>`, in lowercase letters, digits, and hyphens, "
+              "such as `guard/notes-write`. Pass a name an earlier commit used with --name.")
+        raise typer.Exit(1)
     # A `Counted` line is read back as two words, the name and the commit, so
     # a name with a space in it is a judgment no later count can find.
-    if rule is not None and any(not n or any(ch.isspace() for ch in n) for n in (rule, *name)):
-        print("✗ a rule name has no spaces, such as `guard/notes-write`")
+    if any(not n or any(ch.isspace() for ch in n) for n in name):
+        print("✗ an earlier name has no spaces, such as `guard/notes-write`")
         raise typer.Exit(1)
     if counted and ("none" in counted and len(counted) > 1):
         print("✗ --counted takes commits or `none`, not both")
@@ -3120,8 +3134,7 @@ def corrections_cmd(
         for command in _merge_commands([len(c.parents) for c in merges]):
             print(f"  {command}")
     if found.due:
-        print("  reassess before the next correction: references/reassessment.md in "
-              "resolving-engineering-findings")
+        print("  before the next fix, follow the order in step 4 of resolving-engineering-findings")
     trailers = [f"Corrects: {n}" for n in found.names] + found.counted_trailers()
     print("  the fix commit carries:")
     for line in trailers:
