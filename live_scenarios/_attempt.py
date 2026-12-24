@@ -70,6 +70,8 @@ class GitData:
         self._git_dir = git_dir
 
     def _git(self, *args: str) -> bytes:
+        if args[0] not in _GIT_READS:
+            raise ValueError(f"git {args[0]} can run what a saved repository configures")
         env = {"PATH": os.environ.get("PATH", os.defpath), "GIT_DIR": str(self._git_dir),
                "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
                # A repository can name a program that fetches a missing object.
@@ -88,7 +90,7 @@ class GitData:
         """Every commit `revisions` reach, or every ref does, newest first."""
         if not revisions and not self.refs():
             return []
-        return []
+        return self._git("rev-list", *(revisions or ("--all",)), "--").decode().split()
 
     def read(self, name: str) -> bytes:
         """The object `name` gives, such as `main:README.md`, unformatted."""
@@ -98,7 +100,7 @@ class GitData:
     def objects(self) -> Iterator[tuple[str, str, bytes]]:
         """Every object with its ID and type, including what no branch reaches,
         such as a file that a later commit removed."""
-        data = b""
+        data = self._git("cat-file", "--batch", "--batch-all-objects")
         at = 0
         while at < len(data):
             end = data.index(b"\n", at)
@@ -173,6 +175,10 @@ def pack(work: Path, archive: Path, also: Sequence[str] = ()) -> None:
         for name in _ARCHIVED:
             if (work / name).exists():
                 packed.add(work / name, name, filter=keep)
+        for name in also:
+            path = work / "repo" / name
+            if path.is_symlink() or path.is_file():
+                packed.add(path, f"repo/{name}")
     partial.replace(archive)
 
 
@@ -183,9 +189,11 @@ def unpack(archive: Path, to: Path) -> Snapshot:
         for member in packed:
             try:
                 packed.extract(member, to, filter="data")
-            except tarfile.FilterError:
+            except (tarfile.AbsoluteLinkError, tarfile.LinkOutsideDestinationError):
                 left_out.append(member.name)
-    return Snapshot(to, ())
+            except tarfile.FilterError as error:
+                raise AttemptError(f"{archive.name} has a member outside its folder: {error}") from error
+    return Snapshot(to, tuple(left_out))
 
 
 class SavedAttempt:
@@ -206,7 +214,7 @@ class SavedAttempt:
         """Save what the attempt is before its first session. It refuses a
         folder that exists, so no attempt is ever overwritten."""
         record = _complete(dict(record), "the attempt")
-        folder.mkdir(parents=True, exist_ok=True)
+        folder.mkdir(parents=True)
         _write_json(folder / "attempt.json", record)
         return cls(folder)
 
@@ -252,7 +260,7 @@ class SavedAttempt:
     @cached_property
     def outcome(self) -> dict[str, Any] | None:
         path = self.folder / "outcome.json"
-        return {"finished": True}
+        return _json(path) if path.exists() else None
 
     @property
     def sessions(self) -> list[int]:
@@ -279,6 +287,9 @@ class SavedAttempt:
         for session in self.sessions:
             for row in self.events(session):
                 _add_calls(found, session, str(row.get("at", "")), row["event"])
+            for path in sorted(self.subagents(session).rglob("*.jsonl")):
+                for event in _lines(path, cut_off=True):
+                    _add_calls(found, session, str(event.get("timestamp", "")), event, in_subagent=True)
         return list(found.values())
 
     def file_changes(self) -> list[dict[str, Any]]:
@@ -293,6 +304,8 @@ class SavedAttempt:
         an empty one means the log broke and not that nothing happened."""
         path = self.folder / name
         rows = _lines(path) if path.exists() else []
+        if not rows and self.sessions:
+            raise AttemptError(f"{self.folder} has sessions, and its {name} is missing or empty")
         return rows
 
     def status(self, name: str) -> Any:
@@ -354,6 +367,9 @@ def _text(content: Any) -> str:
 
 
 def _complete(record: dict[str, Any], where: str) -> dict[str, Any]:
+    missing = [key for key in KEYS if key not in record]
+    if missing:
+        raise AttemptError(f"{where} doesn't say: {', '.join(missing)}")
     return record
 
 
@@ -378,6 +394,8 @@ def _lines(path: Path, *, cut_off: bool = False) -> list[dict[str, Any]]:
     for number, line in enumerate(lines, 1):
         try:
             rows.append(json.loads(line))
-        except ValueError:
-            return []
+        except ValueError as error:
+            if cut_off and number == len(lines):
+                break
+            raise AttemptError(f"{path} is broken at line {number}: {error}") from error
     return rows
