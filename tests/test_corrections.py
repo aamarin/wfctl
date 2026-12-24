@@ -837,16 +837,65 @@ def test_a_merge_commit_is_listed_with_the_rule_it_corrected(
     assert "git log -1 -p --cc <sha>" in result.output
 
 
-def test_a_message_that_isnt_utf_8_is_still_read(branch: Path) -> None:
-    """`git commit` rewrites a Latin-1 message as UTF-8, so strict decoding reads
-    it. Two reviewers expected a crash here (code run 002, c2 and c3)."""
-    message = f"fix: caf\xe9\n\nCorrects: {_RULE}\n".encode("latin-1")
-    (branch / "latin").write_text("x")
-    _git(branch, "add", "latin")
-    subprocess.run(["git", "commit", "-q", "-F", "-"], cwd=branch, input=message, check=True,
-                   capture_output=True)
+def _raw_commit(repo: Path, message: bytes) -> str:
+    """A commit holding `message` as given. `git commit` would rewrite it."""
+    head = _git(repo, "rev-parse", "HEAD")
+    who = b"t <t@example.com> 1700000000 +0000"
+    body = (f"tree {_git(repo, 'rev-parse', 'HEAD^{tree}')}\nparent {head}\n".encode()
+            + b"author " + who + b"\ncommitter " + who + b"\n\n" + message)
+    made = subprocess.run(["git", "hash-object", "-t", "commit", "-w", "--stdin"], cwd=repo,
+                          input=body, check=True, capture_output=True).stdout.decode().strip()
+    _git(repo, "reset", "-q", "--hard", made)
+    return made
+
+
+def test_a_message_with_bytes_that_arent_utf_8_is_still_read(branch: Path) -> None:
+    """Strict decoding ended in a traceback with no `✗` line. An earlier test
+    used `git commit`, which rewrites the message as UTF-8, so it passed and the
+    finding was rejected (code run 002, security run 003)."""
+    odd = _raw_commit(branch, f"fix: caf\xe9\n\nCorrects: {_RULE}\n".encode("latin-1"))
+    assert [c.sha for c in evidence.branch_history(branch).commits] == [odd]
     assert count_corrections(branch, _RULE).total == 1
-    assert len(evidence.branch_history(branch).commits) == 1
+
+
+def test_gits_output_encoding_setting_doesnt_stop_the_read(branch: Path) -> None:
+    """`i18n.logOutputEncoding` makes git print another encoding, which raised on
+    an ordinary accented subject (security run 003, s1 - s3)."""
+    _git(branch, "config", "i18n.logOutputEncoding", "ISO-8859-1")
+    _commit(branch, f"fix: café\n\nCorrects: {_RULE}")
+    [found] = evidence.branch_history(branch).commits
+    assert found.subject == "fix: café"
+    assert count_corrections(branch, _RULE).total == 1
+
+
+def test_a_grafts_file_doesnt_hide_an_earlier_fix(branch: Path) -> None:
+    """A line in `.git/info/grafts` gives a commit another parent, and
+    `--no-replace-objects` doesn't turn it off, so the count read one where it
+    was two (security run 003, s3)."""
+    _fix(branch, _RULE)
+    last = _fix(branch, _RULE)
+    grafts = Path(_git(branch, "rev-parse", "--path-format=absolute", "--git-path", "info/grafts"))
+    grafts.parent.mkdir(exist_ok=True)
+    grafts.write_text(f"{last} {_git(branch, 'rev-parse', 'origin/main')}\n")
+    assert count_corrections(branch, _RULE).total == 2
+    assert len(evidence.branch_history(branch).commits) == 2
+
+
+def test_a_local_trunk_that_holds_the_branchs_commits_is_unknown_history(branch: Path) -> None:
+    """The range leaves out what the local trunk holds too, so a branch cut from
+    a local `main` with unpushed fixes read as zero, in a line that named only
+    `origin/main` (security run 003, s2)."""
+    _git(branch, "checkout", "-q", "main")
+    _fix(branch, _RULE)
+    _git(branch, "checkout", "-q", "-b", "7-x")
+    _fix(branch, _RULE)
+    for read in (lambda: evidence.branch_history(branch), lambda: count_corrections(branch, _RULE)):
+        with pytest.raises(CountNotRun, match="local main holds 1 commit"):
+            read()
+
+    # Pushed, they're the trunk's.
+    _git(branch, "push", "-q", "origin", "main")
+    assert count_corrections(branch, _RULE).total == 1
 
 
 def test_a_signature_shown_by_git_config_doesnt_change_the_commit_id(
