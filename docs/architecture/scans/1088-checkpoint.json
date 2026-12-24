@@ -1,7 +1,7 @@
 {
   "about": "Checkpoint of the #1088 retrospective procedure (draft, rubric v1). Read only by docs/architecture/scans/1088-extraction.py. Holds identities and counts, never finding text.",
-  "cycle": "R1 (dry run)",
-  "rubric_version": 1,
+  "cycle": "R1 (dry run) and R2 (correction cycles)",
+  "rubric_version": 2,
   "procedure": "docs/architecture/scans/1088-evaluation.md, section 'Procedure'",
   "status": "in-progress",
   "started": "2026-12-09",
@@ -9,8 +9,8 @@
   "next_due": "2027-01-09",
   "next_due_basis": "#1062 budget: two monthly retrospectives; this dry run is the first",
   "state_repo": "~/.local/state/wfctl",
-  "state_commit": "0c11e39521adcc63fd8740f02ecbb0578ad19b39",
-  "attributions": "wfctl/1088-retrospective-dry-run/retrospective/attributions.json",
+  "state_commit": "f8781e9800072ff26325e99630933495f4577dd6",
+  "attributions": "wfctl/1088-correction-cycle-retro/retrospective/attributions.json",
   "cases": [
     {
       "id": "R1-A",
@@ -168,11 +168,122 @@
           "path": "wfctl/1088-retrospective-dry-run/retrospective/r1c-ledger.json"
         }
       ]
+    },
+    {
+      "id": "R2-A",
+      "pr": 1146,
+      "issue": 1109,
+      "branch": "1109-pr-value-evidence",
+      "pr_head": "a2a9b95d724e65c0b10f342d717f36f6a555e5a0",
+      "merge": null,
+      "specs_trunk": "e6992f42",
+      "processed": {
+        "code": [
+          1,
+          12
+        ],
+        "security": [
+          1,
+          12
+        ]
+      },
+      "ledgers": [
+        {
+          "group": "code",
+          "format": "ledger-json",
+          "path": "wfctl/1088-correction-cycle-retro/retrospective/r2a-ledger.json",
+          "sample": [
+            {
+              "name": "r2a-code-above-nit",
+              "severity": [
+                "BLOCKER",
+                "WARNING"
+              ],
+              "earlier": null,
+              "n": 3
+            }
+          ]
+        },
+        {
+          "group": "security",
+          "format": "ledger-json",
+          "path": "wfctl/1088-correction-cycle-retro/retrospective/r2a-ledger.json",
+          "sample": [
+            {
+              "name": "r2a-security-above-note",
+              "severity": [
+                "High",
+                "Medium",
+                "Low"
+              ],
+              "earlier": null,
+              "n": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R2-B",
+      "pr": 997,
+      "issue": 937,
+      "branch": "937-guard-substitution-false-refusals",
+      "pr_head": "45ea327ae3d04e20e55eff5a6419c1bebfbd951d",
+      "merge": "b45e6e98356f3776b8fa16f35a265b72c1516fca",
+      "specs_trunk": "a2aac240",
+      "processed": {
+        "code": [
+          1,
+          8
+        ],
+        "security": [
+          1,
+          19
+        ]
+      },
+      "ledgers": [
+        {
+          "group": "code",
+          "format": "ledger-json",
+          "path": "wfctl/1088-correction-cycle-retro/retrospective/r2b-ledger.json",
+          "sample": [
+            {
+              "name": "r2b-code-above-nit",
+              "severity": [
+                "BLOCKER",
+                "WARNING"
+              ],
+              "earlier": null,
+              "n": 3
+            }
+          ]
+        },
+        {
+          "group": "security",
+          "format": "ledger-json",
+          "path": "wfctl/1088-correction-cycle-retro/retrospective/r2b-ledger.json",
+          "sample": [
+            {
+              "name": "r2b-security-above-note",
+              "severity": [
+                "High",
+                "Medium",
+                "Low"
+              ],
+              "earlier": null,
+              "n": 3
+            }
+          ]
+        }
+      ]
     }
   ],
   "outstanding": [
     "R1-A code runs 23-27 and security runs 1-29 have no ledger, so their findings are unprocessed",
     "R1-A F23: attribution unresolved (origin disputed)",
-    "Maintainer disposition of the rubric questions and the recommendation in 1088-evaluation.md"
+    "Maintainer disposition of the rubric questions and the recommendation in 1088-evaluation.md",
+    "R2-B C-009: attribution unresolved (origin disputed)",
+    "R2-A and R2-B: the findings outside the 12 sampled have no attribution",
+    "R2-A was frozen while PR #1146 was open, so runs added later are unprocessed"
   ]
 }
