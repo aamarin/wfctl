@@ -177,6 +177,14 @@ def test_the_core_keeps_a_left_open_security_or_material_case_open() -> None:
     )
 
 
+def test_the_core_keeps_a_security_case_out_of_a_saved_question() -> None:
+    """The warning about `wfctl ask` was only in the failed-correction section,
+    and step 3 sends any security finding the agent can't fix to the maintainer
+    with no such warning. The question is saved in the state folder, which can be
+    pushed."""
+    _says(_CORE, "the handoff, a `wfctl ask` question, and every file you push")
+
+
 def test_the_core_keeps_the_practices_taken_from_the_copied_skill() -> None:
     """The core replaced `receiving-code-review`, and a practice it didn't
     carry over is one no caller teaches any more (#595)."""

@@ -541,7 +541,9 @@ def test_a_decision_request_covers_each_fact(number: int, fact: str) -> None:
         "Follow `.agents/skills/start-session/references/asking-the-user.md`",
         "`../../start-session/references/asking-the-user.md` relative to this file, if "
         "`.agents/skills` isn't present) for how to explain it",
-        "Under auto-approve, also run `wfctl ask`",
+        "Under auto-approve, also write the question to a file, in one sentence of at most "
+        "200 characters, and run `wfctl ask --from <file>`",
+        "The rest goes in your message",
         "which holds the run until the maintainer replies",
         "These are facts to cover, not headings to print",
     ],
