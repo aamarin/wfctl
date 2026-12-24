@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from live_scenarios import _results, _runner
-from live_scenarios._attempt import SavedRun
+from live_scenarios._attempt import AttemptError, SavedRun
 from live_scenarios._model import validate
 from live_scenarios._runner import Prepared, RunStopped, Target
 from live_scenarios.scenarios import SCENARIOS
@@ -184,10 +184,8 @@ def _count(number: int, what: str) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    if args.command == "report":
-        return _report(args.run)
     try:
-        return _run(args)
-    except RunStopped as stopped:
+        return _report(args.run) if args.command == "report" else _run(args)
+    except (RunStopped, AttemptError) as stopped:
         print(stopped, file=sys.stderr)
         return 2

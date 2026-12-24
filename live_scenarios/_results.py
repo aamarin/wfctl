@@ -236,11 +236,12 @@ def matching_attempts(root: Path, wanted: Mapping[str, Any]) -> int:
     for path in root.glob("*/*/*/attempt.json"):
         try:
             attempt = SavedAttempt(path.parent)
+            outcome = attempt.outcome
         except AttemptError:
             continue
         # The model the transcript shows, since a name can move to a new one.
-        shown = {**attempt.record, "model": (attempt.outcome or {}).get("model")}
-        ended = bool(attempt.outcome and attempt.outcome["finished"] and not attempt.outcome["invalid"])
+        shown = {**attempt.record, "model": (outcome or {}).get("model")}
+        ended = bool(outcome and outcome["finished"] and not outcome["invalid"])
         found += ended and all(shown.get(key) == value for key, value in wanted.items())
     return found
 
@@ -275,9 +276,11 @@ def _report_attempt(run: SavedRun, result: AttemptResult) -> list[str]:
         attempt = SavedAttempt(folder)
         lines += [f"    {line}" for line in _notes(attempt)]
         lines += [f"    transcript: {attempt.transcript(n)}" for n in attempt.sessions]
-    except AttemptError:
-        # The attempt's own line already gives this error.
-        pass
+    except AttemptError as error:
+        # The attempt's own line may already give this error.
+        reason = f"its files can't be read: {error}"
+        if reason not in result.reasons:
+            lines.append(f"    {reason}")
     return [*lines, f"    folder: {folder}"]
 
 

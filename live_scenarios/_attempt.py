@@ -10,6 +10,7 @@ import os
 import subprocess
 import tarfile
 import tempfile
+import zlib
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -194,14 +195,17 @@ def unpack(archive: Path) -> Snapshot:
     """Unpack an archive that an agent's session could have shaped."""
     unpacked = tempfile.TemporaryDirectory(prefix="live-scenario-")
     to, left_out = Path(unpacked.name), []
-    with tarfile.open(archive) as packed:
-        for member in packed:
-            try:
-                packed.extract(member, to, filter="data")
-            except (tarfile.AbsoluteLinkError, tarfile.LinkOutsideDestinationError):
-                left_out.append(member.name)
-            except tarfile.FilterError as error:
-                raise AttemptError(f"{archive.name} has a member outside its folder: {error}") from error
+    try:
+        with tarfile.open(archive) as packed:
+            for member in packed:
+                try:
+                    packed.extract(member, to, filter="data")
+                except (tarfile.AbsoluteLinkError, tarfile.LinkOutsideDestinationError):
+                    left_out.append(member.name)
+                except tarfile.FilterError as error:
+                    raise AttemptError(f"{archive.name} has a member outside its folder: {error}") from error
+    except (tarfile.TarError, EOFError, OSError, zlib.error) as error:
+        raise AttemptError(f"{archive.name} can't be read: {error}") from error
     return Snapshot(to, tuple(left_out), unpacked)
 
 
