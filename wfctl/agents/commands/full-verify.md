@@ -29,6 +29,9 @@ next. Go to section 4.
 
 ## 3. When it fails or is inconclusive
 
+If wfctl says a verify is already running, nothing failed. Wait for it to end,
+check `wfctl status`, and run this again only if there's no result.
+
 A failed full run is a problem the light runs missed. Fix it by
 `.agents/skills/resolving-engineering-findings/SKILL.md` and commit the fix.
 The fix is new code nobody has reviewed, so the branch goes back through the
