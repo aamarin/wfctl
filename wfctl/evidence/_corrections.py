@@ -163,7 +163,12 @@ def _read(repo_root: Path, *revs: str) -> list[Commit]:
         record = record.strip("\n")
         if not record:
             continue
-        sha, parents, subject, corrects, reassessed, counted = record.split(_FIELD)
+        fields = record.split(_FIELD)
+        if len(fields) != _FORMAT.count(_FIELD) + 1:
+            # git keeps the separator when a message holds it, and a guess at
+            # which field it's in could drop a correction.
+            raise CountNotRun(f"wfctl can't read commit {fields[0][:8]}, whose message holds a control character")
+        sha, parents, subject, corrects, reassessed, counted = fields
         commits.append(Commit(
             sha, _untrusted_line(subject), tuple(parents.split()),
             _values(corrects), _values(reassessed), _values(counted),
