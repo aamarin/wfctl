@@ -420,7 +420,9 @@ The verdict is `inconclusive` because we can measure what a delivery cost, but w
 
 #### 1. wfctl already records most of the cost and review facts
 
-Observed. `wfctl measure` records tokens by model and stage, agent time, waiting time, restarts, review rounds, findings and their dispositions, sign-offs, and the hash of each installed skill bundle. 35 of the 84 non-release PRs merged since 2026-12-04 have a stored measurement. Another 43 have none, but their transcripts are still on this machine. The other 6 have neither under their branch name.
+Observed. `wfctl measure` records tokens by model and stage, agent time, waiting time, restarts, review rounds, findings and their dispositions, sign-offs, and the hash of each installed skill bundle. 37 of the 84 non-release PRs merged since 2026-12-04 have a stored measurement, two of them (#1143 and #1154) in an older format. Another 43 have none, but their transcripts are still on this machine. The other 4 have neither under their branch name.
+
+Totals taken from the stored measurements, such as prompts, review entries, and decisions, cover 36 branches: the 35 merged ones in the current format, and #1370, which hasn't merged.
 
 No second mechanism is needed. Worktree removal now measures a branch before it stores the specs, so future deliveries are covered without a label.
 
@@ -547,12 +549,12 @@ The maintainer paused the pilot and asked for this first. They read it and resum
 | Independent judgment | The questions the agent asked (580 events on 18 branches since 2026-12-16, some of them repeats) | What it recommended before any direction, rated by someone other than its author | Whether an unasked question was considered |
 | Unnecessary iterations | Review runs for nearly every merged PR | Whether a run changed the outcome, by reading its findings | What would have happened without the run |
 | Defects caused by corrections | A count on 179 of 567 review entries, and no finding yet with an origin | Attribution of a sample, using #1088's procedure | Attribution where the round's findings were never recorded |
-| Delivery effort | Tokens, agent time, waiting time, and restarts for 35 of 84 deliveries | The same for 43 more while their transcripts last | The maintainer's effort |
+| Delivery effort | Tokens, agent time, waiting time, and restarts for 37 of 84 deliveries | The same for 43 more while their transcripts last | The maintainer's effort |
 | Engineering quality | Findings by severity and disposition | Defects found after merge, using #871's catalog method | Defects nobody has found yet |
 
 #### Sender attribution already separates people from automation
 
-Observed. Every stored prompt already carries its sender. Across the 38 measured branches, 2,498 of 3,493 prompts are marked as a person's, 321 as a hook's, and 674 as a background task's. `wfctl measure` reports only the total.
+Observed. Every stored prompt already carries its sender. Across the 36 branches, 2,496 of 3,491 prompts are marked as a person's, 321 as a hook's, and 674 as a background task's. `wfctl measure` reports only the total.
 
 The person group still includes the commands wfctl types into the pane when it restarts a session. Across 82 branches' transcripts, 1,408 of 4,500 person prompts (31%) fall within two minutes of a logged restart, nearly all of them `/end-session restart`, `/clear`, or `/start-session`, and typically within a second. The event log keeps the exact text it sent, so these can be removed without new instrumentation. The waiting time figure already removes them.
 
@@ -562,11 +564,11 @@ What remains is still an upper bound. A message relayed from another session is 
 
 Observed, for the 84 non-release PRs merged since 2026-12-04:
 
-1. **The gap follows the date.** Since 2026-12-15, 30 of 34 deliveries are measured. Before that, 5 of 50 are. The enhancements arrived at the same time as the measurement, so a before-and-after comparison of the measured set compares almost nothing with everything.
-2. **The measured deliveries are larger,** with a median of 1,962 added lines against 677. An uncorrected comparison would make recent work look more expensive.
-3. **Review runs don't have this gap.** The state folders keep them for 142 of the 156 PRs merged since 2026-10-24, including 46 of the 49 unmeasured ones since 2026-12-04. This is the one long baseline we have.
+1. **The gap follows the date.** Since 2026-12-15, 30 of 34 deliveries are measured. Before that, 7 of 50 are. The enhancements arrived at the same time as the measurement, so a before-and-after comparison of the measured set compares almost nothing with everything.
+2. **The measured deliveries are larger,** with a median of 2,229 added lines against 660. An uncorrected comparison would make recent work look more expensive.
+3. **Review runs don't have this gap.** The state folders keep them for 142 of the 156 PRs merged since 2026-10-24, including 44 of the 47 unmeasured ones since 2026-12-04. This is the one long baseline we have.
 
-| Merged | PRs with code runs | Median code runs | Same, for PRs over 2,000 lines |
+| Merged | PRs with code runs | Median code runs | Same, for PRs of 2,000 lines or more |
 | --- | ---: | ---: | ---: |
 | Oct 24 - Nov 30 | 56 | 3 | 3 (14 PRs) |
 | Dec 1 - 13 | 48 | 5 | 8 (18 PRs) |
