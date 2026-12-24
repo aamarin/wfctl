@@ -67,22 +67,22 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 1,806 | measured |
-| tokens.cache_write | 8,300,647 | measured |
-| tokens.cache_read | 114,802,288 | measured |
-| tokens.output | 825,440 | measured |
-| calls | 877 | measured |
-| agent_time | 14,942 | measured |
-| agent_effort | 22,779 | partial |
+| tokens.input | 1,912 | measured |
+| tokens.cache_write | 9,096,661 | measured |
+| tokens.cache_read | 124,834,825 | measured |
+| tokens.output | 873,442 | measured |
+| calls | 930 | measured |
+| agent_time | 15,280 | measured |
+| agent_effort | 23,304 | partial |
 | uncertain_effort | 26 | measured |
 | measuring_time | 0 | measured |
-| waiting_time | 122,390 | measured |
-| prompts | 97 | measured |
+| waiting_time | 144,355 | measured |
+| prompts | 110 | measured |
 | compactions | 6 | measured |
 | review_time | 1,290 | partial |
-| restarts | 7 | measured |
+| restarts | 8 | measured |
 | session_start | 2026-12-22T22:40:07Z | measured |
-| session_end | 2026-12-24T11:56:14Z | measured |
+| session_end | 2026-12-24T20:28:11Z | measured |
 | pr_opened | 1,383 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
@@ -90,10 +90,10 @@
 | unattributed | 228 | 175182 | — | — | 9768 |
 | planning | 58 | 80445 | 0 | 80445 | 708 |
 | review | 367 | 355448 | 0 | 355448 | 4919 |
-| correction | 162 | 147439 | 0 | 147439 | 1933 |
+| correction | 215 | 195441 | 0 | 195441 | 2433 |
 | implementation | 62 | 66926 | 0 | 66926 | 5032 |
 
-- Attributed: 79% of output tokens (0% recorded, 79% inferred)
+- Attributed: 80% of output tokens (0% recorded, 80% inferred)
 - Unattributed: concurrent-sessions 8,816, no-evidence-after-review 105,686, no-step-event 786, run-never-completed 59,894
 - Usage collection: measured
 
@@ -101,7 +101,7 @@
 | --- | --- | --- | --- |
 | unknown | 2 | 786 | 7 |
 | planning | 187 | 234169 | 2061 |
-| implementation | 373 | 301094 | 14238 |
+| implementation | 426 | 349096 | 14738 |
 | review | 95 | 78925 | 1298 |
 | pre-open | 68 | 50361 | 847 |
 | complete | 152 | 160105 | 3909 |
