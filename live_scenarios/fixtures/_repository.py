@@ -1,14 +1,114 @@
-"""A starting repository, with its own remote, tracker, state, and environment."""
+"""A starting repository, with its own remote, tracker, state, and environment.
+
+Everything an attempt uses is in one folder, and the paths inside it are
+relative, so a copy of the folder works as its own attempt.
+"""
 from __future__ import annotations
 
+import json
 import os
 import subprocess
+import sys
 from collections.abc import Mapping
 from pathlib import Path
+
+# Each of these leads out of the attempt: to a GitHub login, to the caller's
+# wfctl state, or to the Claude Code session that started the run. `GIT_` is
+# here because a caller's `GIT_DIR` would send the builder's commits to the
+# caller's repository, and `GIT_ASKPASS` can hand over a login.
+_DROPPED = ("GH_", "GITHUB_", "WFCTL_", "TMUX", "SSH_", "CLAUDE", "GIT_")
+# The login can need these two.
+_KEPT = ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN")
+
+# What `install-skills` writes, and the specs, stay out of the commits, as they
+# do in a repository that uses wfctl.
+_GITIGNORE = """\
+.agents/
+.claude/
+.specify/
+.wf-skills-manifest.json
+.wf-skills-backup/
+specs/
+"""
+
+_TRACKER = r"""#!/usr/bin/env bash
+# Keeps issues as files in the attempt's own folder, so nothing reaches GitHub.
+set -euo pipefail
+issues="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../tracker" && pwd)"
+verb=$1
+shift
+case "$verb" in
+  create)
+    number=101
+    for issue in "$issues"/*/; do
+      taken=$(basename "$issue")
+      if [[ "$taken" =~ ^[0-9]+$ && "$taken" -ge "$number" ]]; then number=$((taken + 1)); fi
+    done
+    mkdir "$issues/$number"
+    printf '%s\n' "$1" > "$issues/$number/title"
+    printf '%s\n' "$2" > "$issues/$number/body"
+    echo "https://tracker.invalid/issues/$number" ;;
+  comment) test -d "$issues/$1"; printf '%s\n\n' "$2" >> "$issues/$1/comments" ;;
+  edit)
+    test -d "$issues/$1"
+    case "$2" in title | body) printf '%s\n' "$3" > "$issues/$1/$2" ;; *) exit 2 ;; esac ;;
+  content) cat "$issues/$1/title"; echo; cat "$issues/$1/body" ;;
+  view)
+    cat "$issues/$1/title"; echo; cat "$issues/$1/body"
+    if [ -f "$issues/$1/comments" ]; then printf '\nComments:\n\n'; cat "$issues/$1/comments"; fi ;;
+  state) if [ -d "$issues/$1" ]; then echo open; else echo missing; fi ;;
+  search)
+    # Every word has to be in the title or the body. No words lists them all.
+    read -ra words <<< "${1:-}"
+    for issue in "$issues"/*/; do
+      [ -f "$issue/title" ] || continue
+      for word in "${words[@]}"; do
+        grep -qiF -- "$word" "$issue/title" "$issue/body" || continue 2
+      done
+      echo "#$(basename "$issue") open $(cat "$issue/title")"
+    done ;;
+  *) echo "local-tracker.sh: unknown verb $verb" >&2; exit 2 ;;
+esac
+"""
+_TRACKER_VERBS = {
+    "list": ["search", ""], "search": ["search", "{query}"], "view": ["view", "{id}"],
+    "content": ["content", "{id}"], "state": ["state", "{id}"],
+    "create": ["create", "{title}", "{body}"], "comment": ["comment", "{id}", "{body}"],
+    "edit": ["edit", "{id}", "{field}", "{value}"],
+}
+
+# Both programs a session finds first on `PATH`. It runs with `-I -S` since
+# wfctl's hooks call it on every prompt and every command.
+_LOGGED_PROGRAM = """\
+#!{python} -IS
+import datetime, fcntl, json, pathlib, subprocess, sys
+
+program, behind = {program!r}, {behind!r}
+now = lambda: datetime.datetime.now(datetime.timezone.utc).isoformat()
+began = now()
+if behind is None:
+    print(program + " isn't available in this session", file=sys.stderr)
+    code = 1
+else:
+    code = subprocess.run([behind, *sys.argv[1:]]).returncode
+    code = 128 - code if code < 0 else code
+line = json.dumps({{
+    "began": began, "ended": now(), "program": program, "args": sys.argv[1:],
+    "inputs": [], "exit": code, "refused": False,
+}})
+with open(pathlib.Path(__file__).resolve().parent.parent / "calls.jsonl", "a") as log:
+    fcntl.flock(log, fcntl.LOCK_EX)
+    log.write(line + "\\n")
+sys.exit(code)
+"""
 
 
 class CommandFailed(Exception):
     """A command that builds a repository failed."""
+
+    def __init__(self, command: tuple[str, ...], output: str) -> None:
+        self.command = command
+        super().__init__(f"`{' '.join(command)}` failed: {output.strip()}")
 
 
 class Repository:
@@ -27,18 +127,94 @@ class Repository:
 
     def environment(self, session: str, caller: Mapping[str, str] | None = None) -> dict[str, str]:
         """The variables a session gets, and so does every command run here."""
-        return dict(os.environ if caller is None else caller)
+        caller = os.environ if caller is None else caller
+        env = {
+            name: value for name, value in caller.items()
+            if name in _KEPT or not name.startswith(_DROPPED)
+        }
+        return env | {
+            "PATH": os.pathsep.join(
+                [str(self.programs), str(self.tested_wfctl.parent), caller.get("PATH", os.defpath)]
+            ),
+            "XDG_STATE_HOME": str(self.state),
+            "TMPDIR": str(self.scratch),
+            "GH_CONFIG_DIR": str(self.scratch / "gh"),
+            "GIT_CONFIG_GLOBAL": str(self.scratch / "gitconfig"),
+            # Git on macOS ships a system setting that reads logins from the
+            # keychain.
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "WFCTL_AGENT": "claude",
+            "WFCTL_SESSION_ID": session,
+            # The restart hook would clear a session partway through.
+            "WFCTL_RESTART_THRESHOLD": "0",
+        }
 
     def begin(self, files: Mapping[str, str], branch: str) -> None:
         """Make the repository with `files` on `main`, and check out `branch`."""
         for folder in (self.repo, self.issues, self.state, self.scratch, self.programs):
             folder.mkdir(parents=True)
+        self._add_program("gh", None)
+        self._add_program("wfctl", self.tested_wfctl)
+
+        self.build("git", "init", "-q", "-b", "main")
+        self.build("git", "config", "user.email", "fixture@example.invalid")
+        self.build("git", "config", "user.name", "Fixture")
+        self.commit("Start the project", {".gitignore": _GITIGNORE, **files})
+        self.build("git", "init", "-q", "--bare", "-b", "main", str(self.origin))
+        self.build("git", "remote", "add", "origin", f"../{self.origin.name}")
+        self.build("git", "push", "-q", "-u", "origin", "main")
+        self.build("git", "remote", "set-head", "origin", "main")
+        self.build("git", "checkout", "-q", "-b", branch)
+
+        command = ["bash", "{backend_dir}/local-tracker.sh"]
+        self.write(".agents/trackers/local-tracker.sh", _TRACKER)
+        self.write(".agents/trackers/local.json", json.dumps({
+            "key_pattern": r"\d+",
+            "verbs": {verb: command + args for verb, args in _TRACKER_VERBS.items()},
+        }, indent=2))
+        self.wfctl("install-skills", "--agent", "claude", "--yes", "--tracker", "local")
+
+    def _add_program(self, name: str, behind: Path | None) -> None:
+        path = self.programs / name
+        path.write_text(_LOGGED_PROGRAM.format(
+            python=sys.executable, program=name, behind=str(behind) if behind else None,
+        ))
+        path.chmod(0o755)
+
+    def write(self, path: str, text: str) -> None:
+        target = self.repo / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+
+    def commit(self, message: str, files: Mapping[str, str]) -> None:
+        for path, text in files.items():
+            self.write(path, text)
+        self.build("git", "add", "--", *files)
+        self.build("git", "commit", "-q", "-m", message)
 
     def add_issue(self, number: int, title: str, body: str) -> None:
         """Put an open issue in this attempt's tracker."""
+        issue = self.issues / str(number)
+        issue.mkdir()
+        (issue / "title").write_text(title + "\n")
+        (issue / "body").write_text(body + "\n")
+
+    def wfctl(self, *args: str) -> str:
+        """Run the tested wfctl while building. It skips the wrapper, so
+        `calls.jsonl` holds only what a session ran."""
+        return self.build(str(self.tested_wfctl), *args)
+
+    def build(self, *command: str) -> str:
+        """Run a command the build needs, and raise `CommandFailed` if it fails."""
+        ran = self.run(*command)
+        if ran.returncode != 0:
+            raise CommandFailed(command, ran.stdout + ran.stderr)
+        return ran.stdout.strip()
 
     def run(self, *command: str, session: str = "build") -> subprocess.CompletedProcess[str]:
         """Run `command` in the repository as a session would."""
+        env = self.environment(session)
         return subprocess.run(
-            command, cwd=self.repo, env=self.environment(session), text=True, capture_output=True,
+            command, cwd=self.repo, env=env, text=True, capture_output=True,
+            stdin=subprocess.DEVNULL,
         )
