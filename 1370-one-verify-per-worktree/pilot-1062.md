@@ -41,3 +41,14 @@
 - Record: 8 findings, 6 applied and 2 rejected. Two of the 6 repeat another reviewer's finding [tool]
 - Feedback: the maintainer approved one change to a file the spec had left out of scope [agent]
 - Note cost: unknown (not timed). Written after the run, from records
+
+## 2026-12-24T02:20Z security runs 2 to 4 and code runs 2 and 3
+
+- Method: wfctl 0.34.0 [tool]
+- Model: three Claude reviewers in each run. Codex had no credits and Copilot was over its quota, so one Claude stood in for a Codex reviewer and the other place stayed empty [agent]
+- Trigger: corrections since the last completed run [tool]
+- Time: 2026-12-24T01:33Z to 2026-12-24T02:20Z, including about 30 minutes waiting for the maintainer [tool]
+- Record: none of the five runs completed, so their findings aren't in wfctl's records. All 15 reports approved [agent]
+- Corrections: security run 2 found a gap in the wording the maintainer had just approved. Code run 2 found a killed run reported as running, and that nobody had exercised the command edits. Security runs 3 and 4 found nothing, and code run 3 found nothing material [agent]
+- Feedback: the maintainer approved both wording changes with no edits [agent]
+- Note cost: unknown (not timed). Written after the run, from records

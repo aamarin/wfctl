@@ -18,6 +18,8 @@ A JSON object, written after the lock is taken and cleared when the run ends nor
 | `pid_started` | string or null | That process's start time from `leader_started`, or null if it can't be read |
 | `pid_namespace` | string or null | The Linux process namespace `pid` belongs to, or null on a system without them |
 
+On Linux, a process that was killed but never reaped counts as ended, although it keeps its ID and start time.
+
 Every field is checked before it's printed, except `pid_namespace`, which is only compared. A missing or wrongly typed field that's checked gives the message without details. Text from the file is escaped before it reaches the terminal.
 
 ## States
