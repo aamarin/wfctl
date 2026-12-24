@@ -178,18 +178,24 @@ finding in code this branch hasn't fixed before. Findings on a plan follow
 
 Put the findings you'll fix beside the branch's earlier fixes, in any file. Run
 `wfctl corrections` with no rule to list them. It prints each commit the branch
-has that its trunk doesn't, and the rules that commit corrected. Read each fix
-with `git log -1 -p <sha>`, including one with no `Corrects` trailer. For a
-merge, use the command the list prints for merges. Don't choose a commit range
-yourself, since a repository's trunk isn't always its default branch.
+has that its trunk doesn't, and the rules that commit corrected. Read each
+fix that could bear on these findings, such as one to the same code, the same
+behavior, or a related rule, with `git log -1 -p <sha>`. For a merge, use the
+command the list prints for merges. A commit with no `Corrects` trailer can be a
+fix too, so judge it by its subject, and open it if that doesn't settle it. Don't
+choose a commit range yourself, since a repository's trunk isn't always its
+default branch.
 
 If it prints a `✗` line, the earlier fixes are unknown, not none, so don't skip
 this reading. Do what step 4 says for exit 1. If the list holds another branch's
 work, such as when a hotfix was cut from a production branch, say the history is
 unknown.
 
-Read all of the code the findings touch, including code from before the branch,
-and not only the lines they name. Then decide what the set needs, and say what
+Work out what caused each finding, and not only where it shows. Read the code that
+produces the behavior, including code from before the branch, and not only the
+lines the findings name. Match how far you read to the behavior at risk, how
+complex the code is, and what a wrong fix would cost. Stop when more reading
+couldn't change what the set needs. Then decide what the set needs, and say what
 showed it:
 
 1. **Separate fixes.** The findings share no cause. Fix each one on its own.
