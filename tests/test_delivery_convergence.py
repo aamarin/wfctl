@@ -238,8 +238,8 @@ def test_step_four_points_to_the_count_across_the_delivery() -> None:
 
 
 _ORDER = [
-    "**Ask the maintainer** if a fix made after a reassessment caused another material defect",
-    "**Reassess the delivery** if earlier fixes on this branch caused two material defects",
+    "**If a correction failed after a reassessment**",
+    "**Reassess the delivery** if earlier fixes on this branch have caused two material defects",
     "**Reassess the rule.** If the count reaches two",
     "**Otherwise, fix it**",
 ]
@@ -249,10 +249,27 @@ def test_step_four_gives_one_order_for_asking_reassessing_and_fixing() -> None:
     """Three pages each gave a limit, and none said which came first. In the paid
     replay of #1304, the agent took the older limit as a reason to go on."""
     step = _step(4)
-    assert "in this order, and take the first one that applies" in step
+    assert "Before each fix to code, check these in this order" in step
+    assert "take the first one that applies" in step
     places = [step.index(item) for item in _ORDER]
     assert places == sorted(places)
     assert "A rework doesn't skip items 1 - 3" in step
+
+
+def test_step_four_sends_a_failed_correction_to_the_page_and_repeats_none_of_it() -> None:
+    """Item 1 named one of the page's five reasons to ask. An agent that found
+    that one false could go on to fix when another one said to ask."""
+    step = _step(4)
+    item = step[step.index(_ORDER[0]) : step.index(_ORDER[1])]
+    assert f'read "{_FAILED}" in `references/delivery-convergence.md` and follow it' in item
+    assert "Go on to item 2 only when that section lets you" in item
+    assert "material defect" not in item
+
+
+def test_the_delivery_count_in_step_four_restarts_after_a_reassessment() -> None:
+    """The page restarts this count, and step 4 left that out, so two old
+    defects would send every later fix to another reassessment."""
+    assert "since the last reassessment of the delivery, if there was one" in _step(4)
 
 
 @pytest.mark.parametrize(
@@ -645,7 +662,7 @@ def test_the_agent_makes_routine_choices_itself() -> None:
     [
         "At two, reassess the delivery before another correction",
         "For a plan, the next time it reaches two, ask the maintainer instead of reassessing again",
-        "For code, step 4 of `SKILL.md` says when to ask",
+        f'For code, "{_FAILED}" below says when to ask',
     ],
 )
 def test_the_stop_at_two_material_defects_covers_plans_and_defers_for_code(rule: str) -> None:
@@ -680,6 +697,22 @@ def test_the_section_says_which_corrections_it_covers(scope: str) -> None:
 )
 def test_a_decision_to_continue_covers_one_correction(part: str) -> None:
     """One yes would otherwise cover every fix that followed it."""
+    assert part in _failed()
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "This section handles each failure once",
+        "Once the maintainer has answered, follow their answer, and don't ask again about the same failure",
+        "If you didn't have to ask, the failure is handled once you've told them",
+        "go on to item 2 of step 4 in `SKILL.md`",
+        "It applies again when a later correction fails",
+    ],
+)
+def test_the_section_says_when_it_stops_applying(part: str) -> None:
+    """Step 4 checks this section before every fix. With no end, an agent would
+    ask again after the maintainer had already answered."""
     assert part in _failed()
 
 

@@ -1173,3 +1173,13 @@ def test_an_old_name_in_another_form_still_counts_through_name(
     result = _corrections(branch, monkeypatch, "check-body/closes-placeholder", "--name", "closes-placeholder")
     assert result.exit_code == 0
     assert "1 earlier correction" in result.output
+
+
+def test_the_help_leaves_what_to_do_with_the_count_to_the_skill() -> None:
+    """The help gave one of step 4's rules, so an agent that read only the help
+    would reassess where step 4 first sends it to ask."""
+    from wfctl.cli import corrections_cmd
+
+    text = " ".join((corrections_cmd.__doc__ or "").split())
+    assert "Step 4 of the `resolving-engineering-findings` skill says what to do with the count" in text
+    assert "before a third" not in text
