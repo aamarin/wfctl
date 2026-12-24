@@ -1054,7 +1054,7 @@ def _response(number: int) -> str:
         "after steps 1 to 3 have settled what happens to each one",
         "before you fix any",
         "Put the findings you'll fix beside the branch's earlier fixes, in any file",
-        "Read all of the code they touch",
+        "Read all of the code the findings touch",
         "including code from before the branch, and not only the lines they name",
     ],
 )

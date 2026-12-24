@@ -173,10 +173,21 @@ settled what happens to each one and before you fix any. Skip it for one simple
 finding in code this branch hasn't fixed before. Findings on a plan follow
 `/plan-review` instead.
 
-Put the findings you'll fix beside the branch's earlier fixes, in any file (using
-`git log -p origin/HEAD..HEAD`). Read all of the code they touch, including code
-from before the branch, and not only the lines they name. Then decide what the
-set needs, and say what showed it:
+Put the findings you'll fix beside the branch's earlier fixes, in any file. Run
+`wfctl corrections` with no rule to list them. It prints each commit the branch
+has that its trunk doesn't, and the rules that commit corrected. Read each fix
+with `git log -1 -p <sha>`, including one with no `Corrects` trailer. Don't choose
+a commit range yourself, since a repository's trunk isn't always its default
+branch.
+
+If it prints a `✗` line, the earlier fixes are unknown, not none, so don't skip
+this reading. Do what step 4 says for exit 1. If the list holds another branch's
+work, such as when a hotfix was cut from a production branch, say the history is
+unknown.
+
+Read all of the code the findings touch, including code from before the branch,
+and not only the lines they name. Then decide what the set needs, and say what
+showed it:
 
 1. **Separate fixes.** The findings share no cause. Fix each one on its own.
 2. **One rework.** The design is right, but the findings share a cause in the
