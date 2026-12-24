@@ -1116,8 +1116,9 @@ def test_the_agent_says_what_showed_the_response(part: str) -> None:
     ],
 )
 def test_a_rework_or_a_redesign_has_limits(limit: str) -> None:
-    """In a study of repeated repairs, restructuring caused 79% of the security
-    regressions, so a broader fix needs more care than a small one."""
+    """In a study of repeated infrastructure code repairs, restructuring resources
+    caused 79% of the security regressions, so a broader fix needs more care than
+    a small one."""
     assert limit in _flat(_core_section(_TOGETHER))
 
 
