@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from live_scenarios import _results
+from live_scenarios._attempt import SavedRun
 
 DEFAULT_MODEL = "claude-sonnet-5-6"
 DEFAULT_EFFORT = "high"
@@ -43,7 +45,15 @@ def results_root() -> Path:
 
 
 def _report(name: str) -> int:
-    return 0
+    root = results_root()
+    folder = root / name
+    if not (folder / "run.json").exists():
+        saved = sorted(path.parent.name for path in root.glob("*/run.json"))
+        print(f"no run is called {name}. The saved runs are: {', '.join(saved) or 'none'}", file=sys.stderr)
+        return 2
+    run = SavedRun(folder)
+    print(_results.report(run))
+    return _results.exit_code(_results.judge_run(run))
 
 
 def main(argv: list[str] | None = None) -> int:

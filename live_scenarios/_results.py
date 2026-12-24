@@ -86,7 +86,7 @@ def look(attempt: SavedAttempt, checks: Iterable[Check]) -> list[dict[str, Any]]
         found = check.find(attempt)
         seen.append({
             "check": check.id, "rule": check.rule, "known_failure": check.known_failure,
-            "finds_work": False, "found": found.kind,
+            "finds_work": "missing" in check.findings, "found": found.kind,
             "evidence": found.evidence, "calls": list(found.calls),
         })
     return seen
@@ -102,12 +102,34 @@ def settle(
     def shows(result: str, reason: str) -> CheckResult:
         return CheckResult(seen["check"], result, reason, issue)
 
-    return shows(broken, evidence)
+    match seen["found"]:
+        case "pass" if issue:
+            return shows(PASS, f"{evidence} #{issue} may be fixed.")
+        case "pass":
+            return shows(PASS, evidence)
+        case "fail":
+            return shows(broken, evidence)
+        # Work the agent hadn't done yet isn't its failure.
+        case "missing" if stopped:
+            return shows(NOT_RUN, f"{stopped}, and {evidence}")
+        case "missing":
+            return shows(broken, evidence)
+        case "not reached":
+            return shows(NOT_RUN, f"condition not reached: {evidence}")
+    if verdict is None:
+        return shows(NOT_RUN, f"{PENDING}: {evidence}")
+    if verdict["rule"] != seen["rule"]:
+        return shows(NOT_RUN, (
+            f"{PENDING}: the check's rule changed after the verdict of {verdict['verdict']}, "
+            f"which was for \"{verdict['rule']}\""
+        ))
+    said = f"the maintainer said {verdict['verdict']}: {verdict['note']}"
+    return shows(PASS if verdict["verdict"] == "pass" else broken, said)
 
 
 def first_of(results: Iterable[str]) -> str:
     """The result that counts. Nothing at all counts as not run."""
-    return min(results, default=PASS)
+    return min(results, key=_ORDER.index, default=NOT_RUN)
 
 
 def refusal_that_stopped(
@@ -119,6 +141,14 @@ def refusal_that_stopped(
     counts only when nothing after it succeeded and nothing shows that the work
     was done.
     """
+    judged = {call for one in seen for call in one["calls"]}
+    looked = [one["found"] for one in seen if one["finds_work"]]
+    if outcome["finished"] and looked and not {"missing", "not reached"} & set(looked):
+        return None
+    for refused in outcome["refused"]:
+        if (refused["by"] not in _ANSWERED and not refused["later_success"]
+                and refused["call"] not in judged):
+            return refused
     return None
 
 
@@ -130,9 +160,15 @@ def judge(
         return AttemptResult(planned, NOT_RUN, (reason,), (), False, _cost(attempt))
 
     if attempt is None:
-        return not_run("")
-    outcome = attempt.outcome or {"finished": True, "refused": []}
-    seen = attempt.results() or []
+        return not_run(cannot_run or "it never started")
+    outcome = attempt.outcome
+    if outcome is None:
+        return not_run("the run ended before it saved an outcome")
+    if outcome["invalid"]:
+        return not_run(_because(INVALID, outcome["invalid"]))
+    seen = attempt.results()
+    if seen is None:
+        return not_run("its checks haven't run")
     reasons = []
     if not outcome["finished"]:
         reasons.append(_because(STOPS, outcome["stopped"]))
@@ -158,7 +194,7 @@ def _cost(attempt: SavedAttempt | None) -> Cost:
     if attempt is None:
         return Cost()
     saved = attempt.outcome["costs"] if attempt.outcome else [None for _ in attempt.sessions]
-    return Cost(sum(cost for cost in saved if cost is not None), 0)
+    return Cost(sum(cost for cost in saved if cost is not None), saved.count(None))
 
 
 def judge_run(run: SavedRun) -> list[AttemptResult]:
@@ -167,8 +203,10 @@ def judge_run(run: SavedRun) -> list[AttemptResult]:
     for planned in run.planned:
         try:
             results.append(judge(planned, run.attempt(planned), cannot.get(planned.name)))
-        except AttemptError:
-            pass
+        except AttemptError as error:
+            results.append(AttemptResult(
+                planned, NOT_RUN, (f"its files can't be read: {error}",), (), False, Cost(unknown=1),
+            ))
     return results
 
 
@@ -185,7 +223,7 @@ def report(run: SavedRun) -> str:
     results = judge_run(run)
     scenarios = list(dict.fromkeys(result.planned.scenario for result in results))
     lines = [line for number in scenarios for line in report_scenario(run, number, results)]
-    return "\n".join(lines)
+    return "\n".join([*lines, *report_end(run, results)])
 
 
 def report_scenario(run: SavedRun, number: int, results: Sequence[AttemptResult]) -> list[str]:
