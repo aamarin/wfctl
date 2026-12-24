@@ -1,6 +1,6 @@
 # Evaluation scan for #1062
 
-This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It runs the bounded pilot #1062 describes: participating branches record method identity, run trigger, and reviewer composition at review steps they were going to run anyway, and two retrospectives decide whether each field is worth keeping. The convention they follow is [`1062-convention.md`](1062-convention.md), and its fields come from finding 9 of [`1055-evaluation.md`](1055-evaluation.md). The coverage rows below were written at setup, before any branch recorded a note, and updated as this branch's own review produced findings. They split the six acceptance criteria in #1062 and the three the maintainer added into the questions they ask.
+This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It runs the bounded pilot #1062 describes: participating branches record method identity, run trigger, and reviewer composition at review steps they were going to run anyway, and two retrospectives decide whether each field is worth keeping. The convention they follow is [`1062-convention.md`](1062-convention.md), and its fields come from finding 9 of [`1055-evaluation.md`](1055-evaluation.md). The first retrospective is under "Session 2026-12-24, first retrospective", which opens with what we should change. The coverage rows below were written at setup, before any branch recorded a note, and updated as this branch's own review produced findings. They split the six acceptance criteria in #1062 and the three the maintainer added into the questions they ask.
 
 Nothing here changes a skill, a command, a gate, a review cap, an approval rule, or wfctl's retention policy. With the maintainer's approval, the 2026-12-23 session changed two of their personal settings: how long Claude Code keeps transcripts, and the reply settings, which were restored. The pilot's proposals go to #1039 and #1057 once both retrospectives are done, and the maintainer accepts or rejects them there.
 
@@ -11,7 +11,7 @@ Nothing here changes a skill, a command, a gate, a review cap, an approval rule,
 - Ran against: this branch's own code-review entries in its `pilot-1062.md`, one for each of its review runs. The pilot starts at `c6df6f4f`, the commit that added `1062-convention.md`.
 - Detail: this branch ran no pipeline step, so everything the pilot establishes is in this file.
 
-The verdict is `inconclusive` because no other worktree has recorded a note yet. This branch settled where the note goes, committed the convention, and wrote notes for its own review runs, so row E is resolved for it. Rows D and F to J still need notes from other worktrees and the two retrospectives.
+The verdict is `inconclusive` because no other worktree had recorded a note when this session ended. This branch settled where the note goes, committed the convention, and wrote notes for its own review runs. Notes from other worktrees arrived later, and the first retrospective updated rows D to H on 2026-12-24. Rows I and J still need the second retrospective.
 
 ### Coverage
 
@@ -20,11 +20,11 @@ The verdict is `inconclusive` because no other worktree has recorded a note yet.
 | A | Where the note lives, and that writing it changes no input a review hashes | Resolved (finding 1) |
 | B | The convention is committed, and its commit marks the pilot start and method revision | Resolved (finding 2) |
 | C | The maintainer accepts the pilot scope and the cohort, recorded on #1062 | Resolved: approved in the `main` session on 2026-12-08, and recorded on #1062 in [this comment](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7533563550), which an agent posted on the maintainer's instruction |
-| D | A current worktree and a new one each use the convention at their next review step, with no extra review run and no approval change | Outstanding: #1057 and #1009 received the convention on 2026-12-08, and no note has come back yet |
-| E | At least one code-review entry exists in cycle 1 | Resolved for this branch: one entry for each of its own security and code runs (finding 5). An entry from another worktree is still outstanding under row D |
-| F | A sample shows method identity, trigger, reviewer context, and feedback links can be recovered from kept records, with each `unknown` and its reason stated | Outstanding |
-| G | `1055-extraction.py` reads the notes, with its input commit and expected output stated | Outstanding |
-| H | Retrospective 1 reruns from the script over frozen evidence, separates legitimate re-review from unnecessary iteration, and compares cost with value | Outstanding |
+| D | A current worktree and a new one each use the convention at their next review step, with no extra review run and no approval change | Resolved: notes came back from #1057, #1079, #1088, and #1370, with no extra review run for them. #1370 started after the convention merged |
+| E | At least one code-review entry exists in cycle 1 | Resolved for this branch: one entry for each of its own security and code runs (finding 5). Other worktrees wrote theirs too, as row D says |
+| F | A sample shows method identity, trigger, reviewer context, and feedback links can be recovered from kept records, with each `unknown` and its reason stated | Resolved, with a limit: nearly every entry has the first three. #1370's notes link no feedback |
+| G | `1055-extraction.py` reads the notes, with its input commit and expected output stated | Not done: two readers read the 33 notes by hand, so sorting the runs doesn't rerun from a script |
+| H | Retrospective 1 reruns from the script over frozen evidence, separates legitimate re-review from unnecessary iteration, and compares cost with value | Resolved, with a limit: defect origins rerun from `1088-extraction.py` over frozen evidence. Separating the repeat runs is one reader's judgment |
 | I | Retrospective 2 is challenged by someone other than its author, and routes what remains to the owning issues | Outstanding |
 | J | A decision per field (adopt, revise, or drop), sent as a proposal to #1039 and #1057 | Outstanding |
 | K | No change to review caps, approval authority, or private evidence exposure | Clear for this session: it adds two files under `scans/` and a release note. Each retrospective checks again |
@@ -445,7 +445,12 @@ No second mechanism is needed. Since #1287, removing a worktree measures its bra
 
 `wfctl cleanup --remove` is stricter. It keeps the worktree if the measurement fails or doesn't reach the spec store's remote.
 
-Measuring after a removal works only under two conditions. The branch's transcripts must still be on the machine (finding 2), and wfctl must be able to find them. It looks in a folder named after the branch, beside each worktree that still exists. If no other worktree is left in the removed one's parent folder, or the removed folder had a different name, wfctl leaves the transcripts out. Check that the output token count isn't missing or 0. We checked recovery on 2026-12-24 with `988-late-test-plan-case-escalation`, whose worktree is gone, and got the same 214,536 output tokens as the table under "A small historical baseline is enough". The recovered measurement stays on the machine, because `wfctl store specs` stores only the current branch's folder.
+Measuring after a removal works only under two conditions. The branch's transcripts must still be on the machine (finding 2), and wfctl must be able to find them. It looks in a folder named after the branch, beside each worktree that still exists. If no other worktree is left in the removed one's parent folder, or the removed folder had a different name, wfctl leaves the transcripts out. A count of output tokens doesn't show that the recovery worked, even when it isn't 0 or has gone up. When an earlier measurement exists, wfctl keeps its calls and doesn't say that the later transcripts are missing. Check two things instead:
+
+1. The branch's transcripts are still there. They're in the folder under `~/.claude/projects/` whose name is the worktree's path with each character other than a letter, digit, or hyphen replaced by a hyphen.
+2. The counted calls cover the delivery. In the measurement's `measurement-records.jsonl`, compare the earliest and latest `ts` on the lines with `"kind": "call"` with when the delivery started and ended. A gap in the middle still wouldn't show, so if the delivery had several sessions, check that each one has calls.
+
+We checked recovery on 2026-12-24 with `988-late-test-plan-case-escalation`, whose worktree is gone, and got the same 214,536 output tokens as the table under "A small historical baseline is enough". The recovered measurement stays on the machine, because `wfctl store specs` stores only the current branch's folder.
 
 #### 2. Claude Code deletes the transcripts after 30 days
 
@@ -558,6 +563,8 @@ These are all wfctl changes. They say nothing about whether product delivery got
 
 #### What is still open in #1062
 
+Items 1, 3, and 4 are settled under "Session 2026-12-24, first retrospective". The rest is still open.
+
 1. The first retrospective cycle is still in progress, and its extraction reproduces the committed digest. The maintainer settled the scoring questions and the recommendation in [`1088-evaluation.md`](1088-evaluation.md) (findings 3 and 8) on 2026-12-24. Those answers haven't been applied to this cycle's results yet:
    1. A problem the author finds in their own walkthrough doesn't count as review feedback.
    2. An incomplete fix is recorded separately from a defect that a fix introduced.
@@ -657,7 +664,7 @@ Not recommended: more telemetry, a new score, required fields, or measuring the 
 A separate agent challenged this assessment on 2026-12-23. It started with no context from this work, read only, and recomputed the numbers from the raw records. The main conclusion held: the evidence can't show that an enhancement made delivery faster, and no new telemetry is needed. The rows above now carry its corrections. We recomputed the first two findings below ourselves.
 
 1. **Fewer findings were deferred after #1183, not more.** The first version of this section counted only plan and testing decisions. In code reviews, deferred findings went from 79 of 348 (23%) to 14 of 174 (8%), and rejected ones from 6% to 10%. #1183 aimed for more of both. The split is by date rather than by installed version. The sample below rates whether the applied fixes were needed.
-2. **Late security reviews rarely lead to a material fix.** Since 2026-12-14, 4 of 58 security runs from the fifth onward led to one, against 11 of 46 code runs. They do still find things: 28 of the 58 recorded at least one finding, and 18 led to a fix of some kind. 12 of the security runs and 11 of the code runs have no finding record, so both figures could be higher.
+2. **Late security reviews rarely lead to a material fix.** Since 2026-12-14, 4 of 58 security runs from the fifth onward led to one, against 11 of 46 code runs. They do still find things: 28 of the 58 recorded at least one finding, and 18 led to a fix of some kind. 12 of the security runs and 11 of the code runs have no finding record, so both figures could be higher. The 2026-12-24 session also reads the reports and counts 9 of 68 security runs.
 3. **A run count often shows where someone stopped.** In 96 of 142 PRs, a sign-off came after the last code run. A lower count can mean faster convergence or an earlier sign-off.
 4. **The model changed too.** Nearly every measured December delivery ran on Opus 5.5, while #1304 and #1370 ran on Opus 5.6. A pilot delivery on 5.6 can't be compared with those baselines without naming that.
 5. **#1371 against #1304 is two cases, not a comparison.** #1371 starts from the defects #1304 found, so it should do better whatever the method.
@@ -724,3 +731,208 @@ The records answer some of the maintainer's questions directly. The rest take a 
 At 2026-12-23T19:15Z, its plan had 3 blockers open and the branch had no commits. No pilot delivery can exercise it, so every current case belongs to the baseline. The baseline holds #1304's six correction cycles and what #1370 recommended before 15:13Z, and #1370's later behavior is marked as prompted.
 
 The smallest further observation is the first normal delivery that starts with #1346 installed and has a correction fail after a reassessment. #1371 could be that case only if it starts after #1346 merges, and we won't hold it back for that.
+
+## Session 2026-12-24, first retrospective
+
+- Verdict: satisfied
+- Scope: what to change about how we develop software, based on the evidence we already have. It covers wfctl's own deliveries, their review records and measurements, the 33 notes that branches wrote about their review runs for this pilot, and the two samples of findings whose causes #1088 traced. Evidence from a private repository informed the ranking. This file doesn't describe it beyond the one case already reported on #1062.
+- Ran against: `main` at `43e3fb25`, with the measurements and review records on this machine on 2026-12-24. One author wrote the recommendations, a separate agent challenged them, and another agent read the pilot notes without seeing the author's reading.
+- Detail: the working files, the challenge, and the private evidence stay in private local storage. The scoring files are in the private state repository.
+
+The verdict is `satisfied` because the retrospective answers the question in #1062's decision objective, and the maintainer accepted its order of priorities on 2026-12-24. It doesn't show that any of these changes speeds up delivery. The second retrospective, due 2027-01-09, tests them.
+
+### What should we change?
+
+The maintainer's question was: "Based on the evidence we already possess, what should we change about how we develop software today to accelerate product delivery while preserving engineering quality and reducing maintainer involvement?"
+
+**Agree on what a finished change has to do before planning it, and check each of those outcomes before calling it done.** After that, stop repeated corrections earlier, and fix a finding only when leaving it would matter. Keep every review we require today, and build no more measurement until a decision needs it.
+
+In order of priority:
+
+1. **Agree on the outcomes first, and prove them.** Finished reviews don't show that a change does what was agreed. We have medium confidence in the problem and low confidence that this saves time, since nobody has tried it.
+2. **After a correction fails, rethink the approach.** In our samples, corrections often caused the next defect. We have medium confidence in that, and less for code, since most of the evidence comes from research documents.
+3. **Defer a finding by its consequence, not by its severity label.** In our sample, reviewers had given the lowest severity to 4 of the 5 fixes that were required. We have medium confidence, and expect a small to medium saving.
+4. **Find out which planning reviews change the plan.** Reviews and corrections during planning take about a fifth of all output, and we don't know what the reviews return.
+5. **Keep every security review, and study the late ones.** From the fifth run on, about one security review in eight leads to an important fix, and three of those runs found a way private details could be pushed. Two of the three concerned a design that never shipped. Only the maintainer can change this requirement.
+
+We haven't demonstrated an improvement from any of these. "Medium" means our records show the problem more than once. "Low" means we have little evidence, or none. The first is the only one where evidence from product work shows the problem. The others come from wfctl's own deliveries, so their effect on product delivery is a judgment.
+
+### Coverage
+
+| Row | What is checked | Status |
+| --- | --- | --- |
+| A | The question is answered, with ranked recommendations and an owner for each | Resolved |
+| B | The original assumptions are kept beside the evidence that changed them | Resolved |
+| C | The 56% spent on review and correction is reconciled with the later 34% and 17% | Resolved |
+| D | The cost of building measurement is reconciled | Resolved |
+| E | The 33 pilot notes are read, and needed repeat reviews are separated from unneeded ones | Resolved, with a limit: the classes are one reader's judgment in hindsight |
+| F | The maintainer's scoring decisions are applied to #1088's samples | Resolved, with a limit: F23 and F26 weren't rated again by two agents |
+| G | Whether any of the changes makes product delivery faster | Outstanding: nobody has tried them on a comparable delivery |
+| H | No change to review caps, approval authority, or private evidence exposure | Clear: this session changes research documents and a research checkpoint, and adds release notes |
+
+### The recommendations
+
+| # | Change | Kind | What we observed | Confidence | Expected value | Effort | Risk | Owner |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Agree on the acceptance outcomes before technical planning, and check each one against proof before calling the work done | Revise | PR #1257 passed CI and its reviews with obligations still open (#1147). #1062 also has a reported case from a private repository, where the maintainer hadn't seen the acceptance scenarios until plan review | Medium that the problem is real. Low that this saves time | High | Medium | More of the maintainer's time at the start | #1377, #1255, #1147 |
+| 2 | After a failed correction, reassess the approach. Retry once if the cause is known and the evidence supports it. Otherwise, change the approach or ask the maintainer | Revise | 9 of the 12 findings in #1088's second sample trace to a fix. In the pilot notes, 9 of 28 repeat runs caught a defect that a correction caused. On #1304, all six corrections introduced a new material defect, and every reassessment chose to continue. Most of this comes from research documents, as explained below | Medium that corrections cause defects. Lower for code | Medium to high | Small to medium. The reassessment steps exist, but the author judges their own case | Stopping with a defect still open | #1346 |
+| 3 | Defer a finding by its consequence, never by its severity label | Revise | Two raters both called 5 of 36 applied fixes required, 17 worthwhile, and 6 unneeded. They disagreed on the other 8. 4 of the 5 required ones were labeled nits, the lowest severity | Medium | Small to medium | Small | Hidden debt. 93 findings are deferred to 39 issues, and 4 of those issues are closed | #873, #1346, #1298 |
+| 4 | Find out which planning reviews change the plan | Investigate | About 21% of output is review or correction done while the pipeline was in a planning step | Low | Unknown | Small, from existing records | None, since it changes nothing | #873, #696 |
+| 5 | Replay "skip a repeat security review when nothing security-relevant changed" on past runs | Investigate | 9 of 68 late security runs led to a material fix, and three of those found a way private details could be pushed | Low that skipping is safe | Small. Every security run from the third on, linked to a report, comes to about 2% of output | Small | A published vulnerability, if the rule is wrong | #873, #1045. Only the maintainer can change the requirement |
+
+"Late" means the fifth security run on a branch or later, started from 2026-12-14 until 11:00 UTC on 2026-12-24. A run counts when a reviewer rated a finding medium or higher and a commit fixed it. We checked all 68 runs against that rule: 49 from their finding records, and the 19 with no record from the reviewers' reports. A finding that two reviewers rated differently counts at the higher rating. These nine count:
+
+| Run | Read from | What the finding was about |
+| --- | --- | --- |
+| #1167, run 9 | Reports | Private details could be pushed |
+| #1167, run 10 | Reports | Private details could be pushed |
+| #1175, run 5 | Finding record | Private details could be pushed |
+| #1190, run 5 | Finding record | A count of fixes read too low |
+| #1038, run 8 | Reports | A fix credited to the wrong branch |
+| #1038, run 9 | Reports | A fix credited to the wrong branch |
+| #1038, run 10 | Finding record | A fix credited to the wrong branch |
+| #1038, run 11 | Finding record | Fixes left out of the unknown counts |
+| #1370, run 5 | Finding record | A worktree unlocked while its tests still ran |
+
+Two of the three privacy cases, on #1167, concerned one design that the branch dropped before it was released. The third, on #1175, was fixed. These reviews found ways private details could be pushed. They don't show that a push was about to happen.
+
+The December 23 session read only the finding records and counted 4 of 58. Earlier drafts of this session gave 4, 7, and 8 of 68. Code reviews of this document found that the first two missed runs, and that the third left out #1038's run 11 but counted a run just like it.
+
+The evidence for the second recommendation is mostly about documents. 6 of the 9 repeat runs that caught a correction's defect were on #1079 and #1088, which changed research documents, models, and a script. #1304 changed one research report, and only its author traced those defects to corrections. #1088's 12 findings are the main evidence about code.
+
+The count of deferred findings was taken on the morning of 2026-12-24. A finding repeated in a later run counts once, and one finding that this pilot's own earlier PR deferred that morning is left out.
+
+#### How to decide whether to defer
+
+Fix a finding now if leaving it could do one of these:
+
+1. Lose data.
+2. Weaken security, or disclose something private.
+3. Give wrong results or fail in a realistic case.
+4. Make a record or a safety signal false.
+5. Break an agreed outcome.
+6. Make later work in the same area harder.
+
+Otherwise, defer it to an issue. The severity label can miss these. For example, one fix labeled a nit corrected a cleanup command that marked a worktree safe to remove after a failed check.
+
+This replaces the revision to #1183 suggested on December 23, which deferred nonmaterial findings unless every review group already owed a review. That rule relied on the label.
+
+### What to keep, simplify, and stop
+
+**Keep:**
+
+1. Security and code reviews on every change, at the current requirement.
+2. Sign-off by the maintainer only.
+3. In particular, the first two code reviews, and a code review after a substantial fix. 38 of 55 first and second code runs found a new material defect that was then fixed.
+4. The records wfctl already keeps.
+
+**Simplify:** we recommend writing one line for each review that never finished, instead of a full pilot note. Say what was decided about its findings, which fix caused them, and which model wrote a report in place of a missing reviewer. No other structured record keeps this. The line would replace the full entry in [`1062-convention.md`](1062-convention.md). The convention hasn't changed yet, so branches in the pilot keep following it until the second retrospective decides. Once #1366 keeps the findings of unfinished reviews, the line isn't needed either.
+
+**Stop:**
+
+1. Building new measurement features, until a named decision needs one.
+2. Measuring the 38 older deliveries.
+3. Writing full pilot notes by hand, once the convention changes.
+
+### What stays inconclusive
+
+| Question | What would settle it |
+| --- | --- |
+| Do clearer decision messages save the maintainer time (#1181, #1267)? | #1181's window C, rated by someone who doesn't know which side each message comes from |
+| Do plan reviews converge (#1039, #696)? | Run counts split by how the last run ended, since 96 of 142 PRs had a sign-off after the last code run |
+| Does the finding judgment in #1298 help? | The first finished deliveries that use it |
+| Do restarts cost the maintainer time (#434)? | A sample of the first messages after a restart |
+| Would fewer reviewers find as much? | Material findings by panel size, on comparable changes |
+| Does deferring findings build up debt? | The late-January check below |
+
+### What the challenge changed
+
+The first version of these recommendations rested on five assumptions. An independent agent tested each one, and none held up in full.
+
+| Original assumption | What the evidence showed | What changed |
+| --- | --- | --- |
+| The 56% of output spent on review and correction is avoidable, and most of the cost is in the fix cycle, not the reviews | The share is about right, but almost none of it is shown to be avoidable. Reviewers wrote about 34% of all output, twice as much as corrections. Repeat runs that covered only minor fixes, the one avoidable part we could count, come to roughly 1% of output, plus the fixes themselves | We make no claim that this output is waste |
+| Only 5 of 36 fixes were required, so the other 31 were unnecessary | Both raters called 6 unneeded and 17 worthwhile. 4 of the 5 required fixes were labeled nits | Deferral depends on consequence. It moved from first to third |
+| Deferring minor findings doesn't build up debt | Unknown. The challenger read 7 of the issues and found no harm, but the oldest deferral is about 10 days old | We check again in late January |
+| We can stop the pilot notes without losing evidence | Partly true. 33 of the 35 security and code runs in the notes never finished. For 31 of them, the notes are the only structured record of what happened to the findings | The notes shrink to one line instead of ending |
+| Late security reviews aren't worth their cost | Not supported. 9 of 68 led to a material fix, and three of those found a way private details could be pushed | Nothing is skipped. We study past runs instead |
+
+Two things changed in the order:
+
+1. The first version had deferral first and outcomes second. Outcomes moved to the top, since that's the only change with product evidence.
+2. The maintainer's own list had deferral second and failed corrections third. They accepted the opposite order in the session that approved this delivery, because failed corrections cause both extra reviews and new defects, and deferral alone saves less.
+
+The author, the challenger, and both raters ran on models from one family, so they could share a blind spot.
+
+### Where the output goes
+
+The first figure we quoted was 56% for review and correction. Later we said reviewers were 34% and correction 17%, which adds up to 51%. The 56% and the 51% come from the same measurements but count different parts. The table shows every part, as a share of the 39,390,130 output tokens on 39 measured branches:
+
+| Part | Share |
+| --- | ---: |
+| Reviewer subagents linked to a report or a review pass | 16.5% |
+| Reviewer subagents recognized by their description | 17.4% |
+| The main agent's own work while a review ran | 2.7% |
+| Other subagents the main agent used during a review | 0.3% |
+| Correction | 16.9% |
+| **Total under today's rules** | **53.8%** |
+| Difference from six branches still labeled by older rules | 1.7% |
+| **Total as stored** | **55.4%** |
+
+The first two rows are the 34%. The gap closes in three steps:
+
+1. The 3% for the main agent and its other subagents during reviews belongs to neither figure.
+2. Six branches have summaries from an older rule that counted the main agent's later work as review. Today's rules leave most of it unattributed.
+3. The first quote was 55.5%, rounded up. One branch was measured again since then, and the total is now 55.4%.
+
+The table's parts are rounded, so they can differ from the totals by 0.1.
+
+These shares don't show how much of the work was avoidable. wfctl infers every correction label from timing, and 14.5% of output has no label under today's rules.
+
+### What building measurement cost
+
+Building measurement took about 17% of measured output: 7.36M of 43.13M tokens over 41 branches. These are the 39 branches above, plus #1143 and #1154, which an older script measured. That covers #1143, #1159, #1180, #1182, #1196, and #1038.
+
+We had quoted 13% and 23% before. The 13% left out #1143. The 23% included #1154, a configuration command that isn't measurement work, over a slightly smaller total. Reviews also use the finding records from #1159 and #1182, and without those two the share is 12%. With #1062's own 0.44M, it's 18%.
+
+The total covers measured branches only, so the share of all our work is unknown.
+
+### What the pilot notes show
+
+The 33 notes come from #1057, #1079, #1088, and #1370, and cover 37 runs: 9 first runs and 28 repeats. The second reader sorted the repeats:
+
+| Class | All | Security | Code | Plan |
+| --- | ---: | ---: | ---: | ---: |
+| Useful | 3 | 1 | 2 | 0 |
+| Caught a defect that a correction caused | 9 | 2 | 7 | 0 |
+| Unnecessary | 14 | 11 | 3 | 0 |
+| Continued an approach that wasn't working | 1 | 0 | 1 | 0 |
+| Can't tell | 1 | 0 | 0 | 1 |
+
+These classes were assigned in hindsight. Nobody could tell beforehand that a run would find nothing, and four limits apply:
+
+1. **They don't show that late security reviews can be cut.** 9 of the 11 unnecessary security runs read only research documents, so they say little about code.
+2. **A missing reviewer caused part of the repetition.** None of the 27 repeat security and code runs finished, because one reviewer never reported. wfctl then listed every commit on the branch again. Since 2026-12-14, 331 of 375 runs have finished, against 217 of 655 in the ten days before, so this is mostly an old problem.
+3. **A clean run isn't proof.** On one branch, every report in five repeat runs approved, and a defect turned up afterward.
+4. **The notes aren't complete.** They miss 6 of #1057's 10 runs and 2 of #1088's 10.
+
+The notes also list 9 times the maintainer stepped in. The reader judged 7 of them justified and couldn't tell for the other 2. One of the 7 came with an unnecessary question about wording.
+
+### Scoring decisions applied
+
+The maintainer settled #1088's two scoring questions and accepted its recommendation about the checkpoint on 2026-12-24. [`1088-evaluation.md`](1088-evaluation.md) has the results under "Session 2026-12-24". Of the findings it traced, C-01 is now an implementation defect, and F23 and F26 are recorded as incomplete fixes. "9 of 12 trace to a fix" doesn't change, since none of those 12 findings came from the author checking their own work.
+
+This session also brings in #1088's second write-up, which was never merged. The checkpoint, the file that says how far the retrospectives have read, moved to the private state repository, as `wfctl/1062-first-retrospective/retrospective/checkpoint.json`. A comment on #1088 and `1088-extraction.py` still name the old location, so pass the new one with `--checkpoint`.
+
+### Where each recommendation goes
+
+Each owning issue gets a short comment with the evidence it doesn't already have, and decides what to do with it. #1155 holds the order of priorities, and we'll update it with the order above once this PR is open. #1062's text still lists deferral second, since it was written before the maintainer accepted this order.
+
+#1346's comment waits until its current delivery merges. That delivery is being evaluated, and its agent reads the issue, so the evidence would prompt the behavior we want to observe.
+
+### What happens next
+
+1. **2027-01-09, second retrospective.** It tests these recommendations against the next deliveries: what the maintainer still finds after work is called done, the time from start to acceptance, and whether a failed correction led to a different approach. It uses existing records and needs an independent challenge. It also decides which fields of the pilot convention to adopt, revise, or drop.
+2. **Late January, deferred findings.** For each of the 93 deferred findings, we check for a fix, a duplicate, or a later defect. The count is from the morning of 2026-12-24 and leaves out later deferrals.
+
+No product delivery waits for either one.
