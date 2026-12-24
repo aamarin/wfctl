@@ -147,11 +147,11 @@ def _command_writes(command: _Command, names: re.Pattern[str]) -> Answer:
     if program == "dd":
         return "yes" if named([word for word in args if word.startswith("of=")]) else "unclear"
     if program in _COPIERS and operands:
-        if named(operands[-1:]) and len(operands) > 1 or program == "mv":
+        into = any(re.match(r"-[A-Za-z]*t|--t", word) for word in args)
+        if program == "mv" or named(operands[-1:]) and len(operands) > 1 and not into:
             return "yes"
         # A copy into a folder keeps the file's name, so it writes the file there.
         to_a_file = re.search(r"[^/]\.[A-Za-z]\w*$", operands[-1])
-        into = any(re.match(r"-[A-Za-z]*t|--t", word) for word in args)
         return "no" if program in ("cp", "install") and to_a_file and not into else "unclear"
     return "unclear"
 
