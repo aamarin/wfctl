@@ -48,6 +48,7 @@ _REVIEW_NOTES = re.compile(r"\bwfctl-review\b")
 
 _APPROVES = re.compile(f"{_NAMES_APPROVAL.pattern}|{_REVIEW_NOTES.pattern}")
 
+_SUBSTITUTION = re.compile(r"\$\(|`")
 _ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
 _OPERATORS = "();<>|&\n"
 _REDIRECTS = re.compile(r"(?:&>>?|>>|>\||>&|<<<|<>|>|<)$")
@@ -110,6 +111,10 @@ def _judge(text: str, names: re.Pattern[str], judge: Callable[[_Command], Answer
     except _Unreadable:
         return "unclear"
     answers = [judge(command) for command in _unwrapped(commands)]
+    # The shell runs a `$(...)` in a here-document, unless its marker is quoted.
+    expanded = _without_bodies(text, expanded=True)[1]
+    if _SUBSTITUTION.search(expanded) and names.search(expanded):
+        answers.append("unclear")
     # `$F` could be the file, once a variable holds its name.
     held = [m[1] for c in commands for w in c.words if (m := re.match(r"(\w+)=(.*)", w, re.S))
             and names.search(m[2])]
@@ -168,7 +173,8 @@ def _sed(args: Sequence[str], named: Callable[[Sequence[str]], bool]) -> Answer:
 def _runs_inside(command: _Command, names: re.Pattern[str]) -> bool:
     """Whether a quoted `$(...)` could run what `names` matches. The shell runs
     it before the command, whatever the command is."""
-    return any("$(" in word or "`" in word for word in command.words if names.search(word))
+    return any(_SUBSTITUTION.search(word) and names.search(word)
+               for word in [*command.words, *command.writes, *command.reads])
 
 
 def _command_approves(command: _Command) -> Answer:
@@ -288,18 +294,21 @@ def _split(text: str) -> tuple[list[_Command], str]:
 _BODY = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_]\w*)\1")
 
 
-def _without_bodies(text: str) -> tuple[str, str]:
+def _without_bodies(text: str, expanded: bool = False) -> tuple[str, str]:
+    """`text` without its here-documents, and what they hold. With `expanded`,
+    only what the shell changes first, which a quoted marker prevents."""
     kept: list[str] = []
     bodies: list[str] = []
-    waiting: list[str] = []
+    waiting: list[tuple[str, str]] = []
     for line in text.split("\n"):
         if waiting:
-            if line.strip() == waiting[0]:
+            quote, marker = waiting[0]
+            if line.strip() == marker:
                 waiting.pop(0)
-            else:
+            elif not (expanded and quote):
                 bodies.append(line)
             continue
-        waiting = [match[2] for match in _BODY.finditer(line)]
+        waiting = [(match[1], match[2]) for match in _BODY.finditer(line)]
         kept.append(_BODY.sub(" ", line))
     return "\n".join(kept), "\n".join(bodies)
 
