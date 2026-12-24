@@ -629,6 +629,31 @@ def test_a_run_wfctl_cannot_look_up_is_not_called_stopped(
     assert "stopped" not in out
 
 
+@pytest.mark.skipif(not Path("/proc/self/stat").exists(), reason="only /proc shows the state")
+def test_a_killed_run_nobody_reaped_is_called_stopped(
+    repo: Repo, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """C26. A container's first process may never reap a killed verify. The
+    process then stays listed with its start time, so the refusal said the run
+    was still going and might record a result."""
+    killed = subprocess.Popen(["sleep", "60"])
+    try:
+        pid_started = _fault_copy.leader_started(killed.pid)
+        killed.kill()
+        # WNOWAIT leaves the process unreaped.
+        os.waitid(os.P_PID, killed.pid, os.WEXITED | os.WNOWAIT)
+        assert pid_started and _fault_copy.leader_started(killed.pid) == pid_started
+        with held(repo.lock, encoded(pid=killed.pid, pid_started=pid_started)):
+            code, out = repo.verify(capsys)
+    finally:
+        killed.wait()
+
+    assert code == 1, out
+    assert not repo.ran.exists()
+    assert "A verify on 216fa91 was stopped" in out
+    assert "already running" not in out
+
+
 def test_a_refusal_leaves_out_the_commit_of_a_run_that_had_none(
     repo: Repo, capsys: pytest.CaptureFixture[str],
 ) -> None:
