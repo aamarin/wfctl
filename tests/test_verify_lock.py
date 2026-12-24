@@ -11,6 +11,7 @@ obligation IDs are the ones in the feature's test plan.
 """
 from __future__ import annotations
 
+import contextlib
 import errno
 import fcntl
 import json
@@ -34,6 +35,7 @@ from wfctl.evidence import _fault_copy
 LOCK_NAME = "wfctl-verify.lock"
 WFCTL = [sys.executable, "-c", "from wfctl._entry import main; main()"]
 KINDS = {"full": [], "light": ["--light"]}
+CHANGED_TESTS = Path(__file__).parents[1] / ".github" / "scripts" / "changed_tests.py"
 RECORDS = {"full": "verify.json", "light": "verify-light.json"}
 # Generous, since the suite can share the machine with another run.
 LIMIT = 60.0
@@ -82,6 +84,27 @@ else:
     write_pid("started")
     if mode != "leaves":
         wait_for("finish")
+'''
+
+
+# The test the light wrapper picks. It follows `JOB`: the first start waits, and
+# a later one leaves a line in `again`.
+SLOW_TEST = '''
+import os, time
+from pathlib import Path
+
+here = Path({here!r})
+
+def test_slow():
+    if (here / "started").exists():
+        with (here / "again").open("a") as f:
+            f.write("started again\\n")
+        return
+    (here / "tmp").write_text(str(os.getpid()))
+    os.replace(here / "tmp", here / "started")
+    end = time.monotonic() + 60
+    while not (here / "finish").exists() and time.monotonic() < end:
+        time.sleep(0.02)
 '''
 
 
@@ -138,6 +161,20 @@ class Worktree:
 
     def ran_again(self) -> bool:
         return (self.files() / "again").exists()
+
+    def declare_light_wrapper(self) -> None:
+        """Declare this repository's own light test step, with one slow test for
+        it to pick. The step is a Python script that starts pytest with
+        `subprocess.run`, which closes every descriptor it wasn't told to pass."""
+        self.files().mkdir(parents=True, exist_ok=True)
+        (self.root / "tests").mkdir()
+        (self.root / "tests" / "test_slow.py").write_text(SLOW_TEST.format(here=str(self.files())))
+        (self.root / ".gitignore").write_text("__pycache__/\n.pytest_cache/\n")
+        command = [sys.executable, str(CHANGED_TESTS), "--base", "7-first~1"]
+        (self.root / "wfctl.json").write_text(
+            json.dumps({"verify": [command], "verify_light": [command]}))
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "a slow test")
 
     def start(self, kind: str = "full", root: Path | None = None) -> subprocess.Popen[str]:
         """Start verify in its own process group and wait for its command."""
@@ -313,13 +350,70 @@ def test_a_process_left_by_a_finished_verify_does_not_block_the_next(wt: Worktre
     assert wt.ran_again()
 
 
+def test_an_interrupted_light_verify_stays_locked_while_its_tests_run(wt: Worktree) -> None:
+    """C26. `changed_tests.py` starts pytest without the lock's descriptor, as any
+    Python script does by default. Python killed the script when wfctl was
+    interrupted, so nothing held the lock, and a second run started beside the
+    tests. C13 missed it because its child inherits the lock."""
+    old = old_record(wt.state())
+    wt.declare_light_wrapper()
+    first = wt.start("light")
+    first.send_signal(signal.SIGINT)
+    first.wait(LIMIT)
+    assert not ended(wt.pid("started"))
+
+    code, out = wt.verify("light")
+
+    assert code == 1, out
+    assert not wt.ran_again()
+    assert "was stopped, but the tests it started are still running" in out
+    assert (wt.state() / "verify-light.json").read_bytes() == old
+    wt.finish()
+    wait_until("the tests to end", lambda: ended(wt.pid("started")))
+    wait_until("the lock to be free", lambda: wt.verify("light")[0] == 0)
+    assert wt.ran_again()
+
+
+def test_ctrl_c_stops_the_tests_and_frees_the_worktree(wt: Worktree) -> None:
+    """C27. A terminal sends Ctrl-C to every process in the group, so the tests
+    stop by themselves. Nothing may be left running or locked after it."""
+    wt.declare_light_wrapper()
+    first = wt.start("light")
+    os.killpg(first.pid, signal.SIGINT)
+    out, _ = first.communicate(timeout=LIMIT)
+
+    assert ended(wt.pid("started"))
+    assert "still running" not in out
+    code, out = wt.verify("light")
+    assert code == 0, out
+
+
+def test_a_run_whose_event_cannot_be_logged_still_frees_the_worktree(wt: Worktree) -> None:
+    """C28. The commands have ended by the time the event is written. A process
+    one of them left behind held the lock after that write failed, so every later
+    verify was refused until the process exited."""
+    wt.declare("leaves")
+    log = wt.state() / "events.jsonl"
+    log.mkdir(parents=True)
+    code, out = wt.verify()
+    assert code != 0, out
+    assert not ended(wt.pid("survivor"))
+    log.rmdir()
+
+    code, out = wt.verify()
+
+    assert code == 0, out
+
+
 def test_an_interrupted_verify_stays_locked_while_a_child_survives(wt: Worktree) -> None:
-    """C13. On Ctrl-C, Python kills the command wfctl started, but not what that
-    command started. Unlocking on the way out would free the worktree under it."""
+    """C13. A command can be killed and leave behind a child that inherited the
+    lock. Unlocking after an interrupt would free the worktree under it."""
     wt.declare("parent")
     first = wt.start()
     first.send_signal(signal.SIGINT)
     first.wait(LIMIT)
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(wt.pid("started"), signal.SIGKILL)
     wait_until("the command to end", lambda: ended(wt.pid("started")))
     assert not ended(wt.pid("survivor"))
 
