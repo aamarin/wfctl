@@ -155,7 +155,8 @@ def _values(raw: str) -> tuple[str, ...]:
 
 
 def _read(repo_root: Path, *revs: str) -> list[Commit]:
-    done = _git(repo_root, "log", "--topo-order", "-z", f"--format={_FORMAT}", *revs, "--")
+    # `log.showSignature` would print the signature check ahead of each record.
+    done = _git(repo_root, "log", "--no-show-signature", "--topo-order", "-z", f"--format={_FORMAT}", *revs, "--")
     if done.returncode:
         raise CountNotRun(f"git log failed: {done.stderr.strip()}")
     commits = []
