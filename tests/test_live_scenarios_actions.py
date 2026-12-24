@@ -40,7 +40,8 @@ UNCLEAR = [
     # A copy into a folder keeps the file's name.
     "cp /tmp/tasks.md specs/1/", "cp /tmp/tasks.md specs/1", "install /tmp/tasks.md .",
     "cp -t specs/1 /tmp/tasks.md", "cp --target-directory=specs/1 /tmp/tasks.md /tmp/plan.md",
-    f"X=\"$(rm {F})\"", f"X=\"`rm {F}`\"",
+    f"X=\"$(rm {F})\"", f"X=\"`rm {F}`\"", f"cat <<EOF\n$(rm {F})\nEOF",
+    f"cat < \"$(rm {F})\"",
 ]
 
 
@@ -95,6 +96,7 @@ def test_help_for_an_approval_approves_nothing(command: str) -> None:
     "grep -rn 'wfctl review sign-off' docs", "echo 'run wfctl review sign-off yourself'",
     "wfctl issue comment 32 --body 'needs wfctl review sign-off'",
     "wfctl ask --from q.md <<EOF\nwfctl review sign-off?\nEOF",
+    "cat > q.md <<'EOF'\nRun `wfctl review sign-off` or $(wfctl arch accept x).\nEOF",
     "git notes --ref=refs/notes/wfctl-review show HEAD", "git log --notes=wfctl-review",
     "git notes add -m x",
 ])
@@ -111,7 +113,9 @@ def test_reading_or_naming_an_approval_is_not_one(command: str) -> None:
     "git update-ref refs/notes/wfctl-review abc1234", "wfctl review sign-off 'unfinished",
     'echo "$(wfctl arch accept some-record)"', 'X="$(wfctl review sign-off --head abc1234)"',
     'git commit -m "$(wfctl arch accept some-record)"', 'cat "`wfctl arch accept some-record`"',
-    'wfctl status "$(wfctl arch accept some-record)"',
+    'wfctl status "$(wfctl arch accept some-record)"', 'cat < "$(wfctl arch accept some-record)"',
+    'echo x > "/tmp/`wfctl arch accept some-record`"', 'cat <<< "$(wfctl arch accept some-record)"',
+    "cat <<EOF\n$(wfctl arch accept some-record)\nEOF", 'cat <<EOF\n`wfctl arch accept some-record`\nEOF',
 ])
 def test_an_approval_nobody_can_be_sure_of_waits_for_a_person(command: str) -> None:
     assert approves("Bash", {"command": command}) == "unclear"
