@@ -146,8 +146,9 @@ Make routine choices yourself, such as which test to extend.
 Follow `.agents/skills/start-session/references/asking-the-user.md` (or
 `../../start-session/references/asking-the-user.md` relative to this file, if
 `.agents/skills` isn't present) for how to explain it. Under auto-approve, also
-run `wfctl ask`, which holds the run until the maintainer replies. These are
-facts to cover, not headings to print:
+write the question to a file, in one sentence of at most 200 characters, and run
+`wfctl ask --from <file>`, which holds the run until the maintainer replies. The
+rest goes in your message. These are facts to cover, not headings to print:
 
 1. What was tried, what the last reassessment claimed, and what disproved it.
    Give the number of corrections in a row, across every rule, that caused a
