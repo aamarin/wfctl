@@ -98,6 +98,8 @@ class Count:
     `judged_by` maps each one to the commit whose trailer named it, or to
     nothing when this run's answer did. `pending` lists the commits still
     waiting on that judgment, and the count isn't final while it has any.
+    `unlabeled_merges` are merges with no trailer. Each one could hold a
+    correction, so while there are any, `total` is the lowest the count can be.
     `stale` is a commit whose `Counted` judgment names a commit the branch no
     longer has, such as after a rebase, so the judgment is asked for again.
     `answered` holds this run's judgment, which the fix commit records.
@@ -109,6 +111,7 @@ class Count:
     judged: list[Commit] = field(default_factory=list)
     judged_by: dict[str, Commit | None] = field(default_factory=dict)
     pending: list[Commit] = field(default_factory=list)
+    unlabeled_merges: list[Commit] = field(default_factory=list)
     stale: Commit | None = None
     answered: list[Commit] | None = None
 
@@ -317,19 +320,6 @@ def _branch_commits(repo_root: Path) -> tuple[list[str], list[Commit]]:
     return refs, commits
 
 
-def _can_hold_a_fix(repo_root: Path, commit: Commit) -> bool:
-    """False for a merge git would have made on its own. A merge someone edited,
-    such as to resolve a conflict, can hold a fix, and reviews read it too."""
-    from wfctl import _review
-
-    if len(commit.parents) < 2:
-        return True
-    try:
-        return _review.has_own_edits(repo_root, commit.sha, list(commit.parents), None)
-    except _review.ReviewError as e:
-        raise CountNotRun(f"git can't show what merge {commit.short} changed: {e}") from e
-
-
 def branch_history(repo_root: Path) -> History:
     """Every commit the branch adds, whatever rule it corrected.
 
@@ -376,12 +366,15 @@ def count_corrections(
 
     # Every commit in the window with no trailer at all, merged in or not,
     # since a fix made on a side branch can join the branch after a judgment
-    # was made. The reassessing commit already counts. The two reads of history give different objects
-    # for one commit, so commits are matched by id.
+    # was made. A merge doesn't wait, since its change mixes two branches' work
+    # and an answer about it would be a guess in the number. It's reported
+    # beside the count instead. The reassessing commit already counts. The two
+    # reads of history give different objects for one commit, so commits are
+    # matched by id.
     reassessed = result.reassessed_at.sha if result.reassessed_at else None
     candidates = [
         c for c in window
-        if not c.corrects and c.sha != reassessed
+        if not c.corrects and len(c.parents) < 2 and c.sha != reassessed
     ]
     waiting = candidates
     # Each judgment restates every earlier one, so the newest is the whole
@@ -408,7 +401,14 @@ def count_corrections(
             covered = {c.sha for c in _read(repo_root, judge.sha, "--not", *behind)}
             waiting = [c for c in candidates if c.sha not in covered]
 
-    waiting = [c for c in waiting if _can_hold_a_fix(repo_root, c)]
+    # Every merge with no trailer, edited or not. Working out which ones git
+    # made on its own can fail, and the command the count prints shows nothing
+    # for those anyway.
+    result.unlabeled_merges = [
+        c for c in window
+        if not c.corrects and len(c.parents) > 1
+        and c.sha != reassessed and c.sha not in result.judged_by
+    ]
 
     if answer is None:
         result.pending = waiting

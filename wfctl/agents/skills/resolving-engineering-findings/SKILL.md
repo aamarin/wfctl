@@ -179,9 +179,9 @@ finding in code this branch hasn't fixed before. Findings on a plan follow
 Put the findings you'll fix beside the branch's earlier fixes, in any file. Run
 `wfctl corrections` with no rule to list them. It prints each commit the branch
 has that its trunk doesn't, and the rules that commit corrected. Read each fix
-with `git log -1 -p <sha>`, including one with no `Corrects` trailer. Don't choose
-a commit range yourself, since a repository's trunk isn't always its default
-branch.
+with `git log -1 -p <sha>`, including one with no `Corrects` trailer. For a
+merge, use the command the list prints for merges. Don't choose a commit range
+yourself, since a repository's trunk isn't always its default branch.
 
 If it prints a `✗` line, the earlier fixes are unknown, not none, so don't skip
 this reading. Do what step 4 says for exit 1. If the list holds another branch's
@@ -237,6 +237,11 @@ exits:
 
 1. Exit 0 prints the count and the trailers the fix commit carries. A
    reassessment restarts the count, and the reassessing commit counts as one.
+   If the count says `at least`, it left out merges with no `Corrects` trailer.
+   Read what a person changed in each one with the command it prints, and add
+   any that corrected this rule before you compare the count with two. If you
+   can't read one, say the count is incomplete, and don't use it as the reason
+   to go on with another correction.
 2. Exit 1 with a `✗` line that says the count has not run means there is no
    count, such as in a shallow clone, a clone with no trunk, or a trunk that
    shares no commit with the branch. Don't read it as zero. If the line under

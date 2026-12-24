@@ -57,7 +57,7 @@ every review group, because each of them reads the same branch history.
 
 A branch that adopted the method partway has fix commits with no `Corrects`
 trailer. The command lists every commit with no trailer, including one merged
-in from a side branch and a merge someone edited, and exits 3. The agent reads each one, and runs the
+in from a side branch, and exits 3. The agent reads each one, and runs the
 command again with `--counted` naming each commit that corrected the rule, or
 `none`. The fix commit carries the `Counted` lines the command prints, and a
 later count reads them instead of judging the same commits again. Those lines
@@ -71,6 +71,18 @@ it. A trunk that shares no commit with the branch gives no count, the same as
 a shallow clone. Nothing new
 stores them, since the commits and their messages are already in the branch
 history.
+
+A merge can hold a correction too, such as one made while resolving a conflict.
+If it has no `Corrects` trailer, wfctl can't tell which rule it changed, so the
+count leaves it out, says "at least", and lists the merge. The agent reads what
+a person changed in it before relying on the number. The output keeps three
+things apart:
+
+1. **Confirmed corrections.** A trailer names the rule, or a recorded judgment
+   names the commit. Only these are in the number.
+2. **Possible corrections.** These are commits waiting on a judgment, and merges
+   with no trailer.
+3. **Unknown history.** The command exits 1 with no number.
 
 ## Boundary
 
@@ -227,4 +239,4 @@ it can arrive at a different count than the session that made the fix.
 - 2026-12-14  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-14  amended     — each set of `Counted` lines restates every earlier judgment, so a later `none` can't cover a commit a stale judgment counted (code review run 011 on PR #1174)
 - 2026-12-14  accepted    — by the agent under auto-approve, with no person asked
-- 2026-12-24  amended     — #1346: the command lists every commit when no rule is given, reads the history only from a branch it can be sure of, and asks about a merge someone edited
+- 2026-12-24  amended     — #1346: the command lists every commit when no rule is given, reads the history only from a branch it can be sure of, and says "at least" when it leaves out a merge with no trailer

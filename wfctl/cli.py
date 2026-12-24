@@ -2979,9 +2979,21 @@ def _print_branch_history(found: _History) -> None:
         _say(f"  {c.short} {c.subject} ({note})")
     if found.commits:
         _say("  read each fix with `git log -1 -p <sha>`")
-    if any(len(c.parents) > 1 for c in found.commits):
-        # git prints no diff for a merge unless it's asked for one.
-        _say("  read a merge's own changes with `git log -1 -p --cc <sha>`")
+    for command in _merge_commands([len(c.parents) for c in found.commits]):
+        _say(f"  {command}")
+
+
+def _merge_commands(parent_counts: list[int]) -> list[str]:
+    """How to read what a person changed in the merges listed. git prints no
+    diff for a merge unless it's asked for one. `--cc` prints nothing for a
+    conflict settled by keeping one side, and `--remerge-diff` skips a merge
+    with more than two parents."""
+    commands = []
+    if 2 in parent_counts:
+        commands.append("read what a person changed in a merge with `git log -1 -p --remerge-diff <sha>`")
+    if any(n > 2 for n in parent_counts):
+        commands.append("read a merge of three or more branches with `git log -1 -p --cc <sha>`")
+    return commands
 
 
 @app.command("corrections")
@@ -3017,9 +3029,13 @@ def corrections_cmd(
     when the command refuses a rule name or a `--counted` answer, and the `✗`
     line says which. The commits that wait are every commit with no
     `Corrects` trailer, merged in or not, so a fix from before the branch
-    adopted the trailers, or one that left its trailer off, is read once. A
-    merge waits only when someone edited it. Then run the command again with
-    `--counted`. Exit 2 is a mistyped option, as for every command.
+    adopted the trailers, or one that left its trailer off, is read once. Then
+    run the command again with `--counted`. Exit 2 is a mistyped option, as for
+    every command.
+
+    A merge with no `Corrects` trailer could hold a correction too, and wfctl
+    can't tell which rule it changed. The count leaves it out, says "at least",
+    and lists it, so the number isn't read as final.
 
     With `--plan`, it counts the earlier fixes of a plan review finding's rule
     from the rounds `wfctl review findings` saved. It exits 0 with the count,
@@ -3087,14 +3103,22 @@ def corrections_cmd(
 
     since = f" since {found.reassessed_at.short} reassessed it" if found.reassessed_at else ""
     noun = "correction" if found.total == 1 else "corrections"
-    mark = "⚠" if found.due else "✓"
-    print(f"{mark} {names}: {found.total} earlier {noun}{since}")
+    merges = found.unlabeled_merges
+    mark = "⚠" if found.due else "…" if merges else "✓"
+    print(f"{mark} {names}: {'at least ' if merges else ''}{found.total} earlier {noun}{since}")
     for c in found.tagged:
         print(f"  {c.short} {c.subject}")
     for c in found.judged:
         judge = found.judged_by.get(c.sha)
         where = f", judged in {judge.short}" if judge else ""
         print(f"  {c.short} {c.subject} (no trailer{where})")
+    if merges:
+        left_out = "1 merge" if len(merges) == 1 else f"{len(merges)} merges"
+        print(f"  {left_out} with no `Corrects` trailer could hold another, so this count isn't final:")
+        for c in merges:
+            print(f"    {c.short} {c.subject}")
+        for command in _merge_commands([len(c.parents) for c in merges]):
+            print(f"  {command}")
     if found.due:
         print("  reassess before the next correction: references/reassessment.md in "
               "resolving-engineering-findings")
