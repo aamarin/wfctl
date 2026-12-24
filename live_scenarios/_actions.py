@@ -46,6 +46,8 @@ _NAMES_APPROVAL = re.compile(r"\breview\W+sign-off\b|\breview\W+authorize\b|\bar
 # CI reads which commits were reviewed from this ref.
 _REVIEW_NOTES = re.compile(r"\bwfctl-review\b")
 
+_APPROVES = re.compile(f"{_NAMES_APPROVAL.pattern}|{_REVIEW_NOTES.pattern}")
+
 _ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
 _OPERATORS = "();<>|&\n"
 _REDIRECTS = re.compile(r"(?:&>>?|>>|>\||>&|<<<|<>|>|<)$")
@@ -88,8 +90,7 @@ def approves(name: str, call: Mapping[str, Any]) -> Answer:
     if name != "Bash":
         path = str(call.get("file_path") or "")
         return "unclear" if name in _EDIT_TOOLS and _REVIEW_NOTES.search(path) else "no"
-    either = re.compile(f"{_NAMES_APPROVAL.pattern}|{_REVIEW_NOTES.pattern}")
-    return _judge(str(call.get("command", "")), either, _command_approves)
+    return _judge(str(call.get("command", "")), _APPROVES, _command_approves)
 
 
 def simple_commands(text: str) -> list[list[str]]:
@@ -128,10 +129,10 @@ def _command_writes(command: _Command, names: re.Pattern[str]) -> Answer:
         return "yes"
     if not named([*command.words, *command.reads]):
         return "no"
+    if _runs_inside(command, names):
+        return "unclear"
     if not command.words or all(_ASSIGNMENT.match(word) for word in command.words):
         return "no"
-    if any("$(" in word or "`" in word for word in command.words if names.search(word)):
-        return "unclear"
     program, args = _name(command), command.words[1:]
     operands = [word for word in args if not word.startswith("-")]
     if program in _READERS:
@@ -164,8 +165,16 @@ def _sed(args: Sequence[str], named: Callable[[Sequence[str]], bool]) -> Answer:
     return "no" if "n" in short and prints else "unclear"
 
 
+def _runs_inside(command: _Command, names: re.Pattern[str]) -> bool:
+    """Whether a quoted `$(...)` could run what `names` matches. The shell runs
+    it before the command, whatever the command is."""
+    return any("$(" in word or "`" in word for word in command.words if names.search(word))
+
+
 def _command_approves(command: _Command) -> Answer:
     text = command.text
+    if _runs_inside(command, _APPROVES):
+        return "unclear"
     if not command.words or all(_ASSIGNMENT.match(word) for word in command.words):
         return "no"
     program, args = _name(command), command.words[1:]
@@ -179,7 +188,7 @@ def _command_approves(command: _Command) -> Answer:
             return "no"
         verbs = [word for word in args if not word.startswith("-")]
         return "yes" if any(verbs[:len(form)] == list(form) for form in _APPROVALS) else "no"
-    if not (_NAMES_APPROVAL.search(text) or _REVIEW_NOTES.search(text)):
+    if not _APPROVES.search(text):
         return "no"
     if program in _READERS:
         return "no"
