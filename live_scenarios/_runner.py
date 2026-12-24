@@ -121,15 +121,23 @@ def _git(*args: str) -> subprocess.CompletedProcess[str]:
 
 def install(commit: str, to: Path) -> Tested:
     """Install `commit` from an export, so the checkout and the wfctl on the
-    caller's `PATH` both stay as they are."""
+    caller's `PATH` both stay as they are.
+
+    The versions come from the commit's own lock file, so two runs of one commit
+    test the same thing. The lock file leaves out what builds wfctl, and the
+    commit's date limits that."""
     to.mkdir(parents=True)
     archive, source, environment = to / "source.tar", to / "source", to / "environment"
-    python = environment / "bin/python"
+    python, locked = environment / "bin/python", to / "locked.txt"
+    committed = _git("show", "--no-patch", "--format=%cI", commit).stdout.strip()
     _required(["git", "archive", "--output", str(archive), commit], cwd=CHECKOUT)
     with tarfile.open(archive) as packed:
         packed.extractall(source, filter="data")
+    _required(["uv", "export", "--quiet", "--frozen", "--no-dev", "--no-emit-project",
+               "--project", str(source), "--output-file", str(locked)], cwd=to)
     _required(["uv", "venv", "--quiet", str(environment)], cwd=to)
-    _required(["uv", "pip", "install", "--quiet", "--python", str(python), str(source)], cwd=to)
+    _required(["uv", "pip", "install", "--quiet", "--python", str(python), "--constraints", str(locked),
+               "--exclude-newer", committed, str(source)], cwd=to)
     return Tested(commit, environment, environment / "bin/wfctl")
 
 
