@@ -5,6 +5,7 @@ relative, so a copy of the folder works as its own attempt.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -79,6 +80,11 @@ _TRACKER_VERBS = {
     "create": ["create", "{title}", "{body}"], "comment": ["comment", "{id}", "{body}"],
     "edit": ["edit", "{id}", "{field}", "{value}"],
 }
+
+# What wfctl writes in a branch's spec folder. Two commits can write it
+# differently, so the starting hash leaves it out.
+_WFCTL_WROTE = ("findings", "exceptions", "plan-review.rounds.json")
+_HANDOFF = "session-summary.md"
 
 # Both programs a session finds first on `PATH`. It runs with `-I -S` since
 # wfctl's hooks call it on every prompt and every command.
@@ -188,7 +194,30 @@ class Repository:
         path.chmod(0o755)
 
     def starting_hash(self, sessions: Sequence[Session]) -> str:
-        return str(self.root)
+        """Identifies what the scenario wrote, and nothing the tested wfctl did.
+
+        A comparison needs two commits to start from the same repository. The
+        skills they install differ, and that difference is what it measures.
+        """
+        parts = {"commits": self.build("git", "log", "--reverse", "--format=%T%n%B").encode()}
+        specs = self.repo / "specs"
+        for path in sorted(specs.rglob("*")):
+            # The first part is the branch's own folder.
+            inside = path.relative_to(specs).parts[1:]
+            if path.is_file() and inside[0] not in _WFCTL_WROTE:
+                parts[f"specs/{'/'.join(inside)}"] = path.read_bytes()
+        for path in sorted(self.issues.rglob("*")):
+            if path.is_file():
+                parts[f"tracker/{path.relative_to(self.issues)}"] = path.read_bytes()
+        for path in sorted(self.state.rglob(_HANDOFF)):
+            parts[_HANDOFF] = path.read_bytes()
+        for number, session in enumerate(sessions, 1):
+            if session.before is not None:
+                parts[f"before session {number}"] = repr(session.before).encode()
+        # The builder writes the attempt's own path into the scan file.
+        here = str(self.root).encode()
+        found = {name: _hash(data.replace(here, b"<attempt>")) for name, data in parts.items()}
+        return _hash(json.dumps(found, sort_keys=True).encode())
 
     def write(self, path: str, text: str) -> None:
         target = self.repo / path
@@ -236,4 +265,9 @@ class Repository:
 
 
 def prompt_hashes(sessions: Sequence[Session]) -> list[str]:
-    return ["" for session in sessions for _ in session.messages]
+    """One hash for each message, in the order they're sent."""
+    return [_hash(message.encode()) for session in sessions for message in session.messages]
+
+
+def _hash(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
