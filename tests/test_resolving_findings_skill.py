@@ -1209,30 +1209,47 @@ def test_every_limited_route_into_the_method_is_accounted_for() -> None:
     assert _limited_routes() == _CODE_ROUTES | set(_OTHER_ROUTES)
 
 
-# The one command the reading runs, so a route can grant it with no wildcard.
-_READ_FIXES = "git log -p origin/HEAD..HEAD"
-
-
-@pytest.mark.parametrize("command", ["git log", "wfctl corrections", "wfctl ask"])
+@pytest.mark.parametrize("command", ["wfctl corrections", "wfctl ask"])
 @pytest.mark.parametrize("route", sorted(_CODE_ROUTES))
 def test_each_code_route_grants_what_the_method_runs(route: str, command: str) -> None:
     """`/pre-open` and the design passes send the agent here to fix code, and
-    neither could read the earlier fixes or count them (PR-033, PR-051)."""
+    neither could count the earlier fixes (PR-033, PR-051)."""
     grants = _arch._frontmatter((_AGENTS / route).read_text()).get("allowed-tools", "")
-    exact = command == "git log" and f"Bash({_READ_FIXES})" in grants
-    assert exact or f"Bash({command}*)" in grants
+    assert f"Bash({command}*)" in grants
 
 
 @pytest.mark.parametrize("route", ["commands/pre-open.md", "skills/design-passes/SKILL.md"])
-def test_a_route_with_no_write_grant_lets_git_log_take_no_options(route: str) -> None:
+def test_a_route_with_no_write_grant_has_no_git_log_grant(route: str) -> None:
     """Both routes read issue text anyone can write, and neither grants a file
-    write. `Bash(git log*)` also allows `git log --output=<path>`, which writes any
-    bytes to any path with no prompt."""
+    write. `Bash(git log*)` also allows `git log --output=<path>`, which writes
+    any file with no prompt, and an exact grant named the wrong trunk for a
+    repository that integrates through another branch. Claude Code runs a
+    read-only git command with no grant."""
     grants = _arch._frontmatter((_AGENTS / route).read_text()).get("allowed-tools", "")
-    assert re.findall(r"Bash\((git log[^)]*)\)", grants) == [_READ_FIXES]
+    assert "git log" not in grants
 
 
-def test_the_reading_names_the_command_its_routes_grant() -> None:
-    """An exact grant covers only the command as written, so a different one in
-    the text would stop an unattended run."""
-    assert f"(using `{_READ_FIXES}`)" in _flat(_core_section(_TOGETHER))
+@pytest.mark.parametrize(
+    "part",
+    [
+        "Run `wfctl corrections` with no rule to list them",
+        "Read each fix with `git log -1 -p <sha>`, including one with no `Corrects` trailer",
+        "Don't choose a commit range yourself",
+        "If it prints a `✗` line, the earlier fixes are unknown, not none",
+        "so don't skip this reading",
+        "Do what step 4 says for exit 1",
+        "If the list holds another branch's work",
+        "say the history is unknown",
+    ],
+)
+def test_the_reading_takes_the_earlier_fixes_from_wfctl(part: str) -> None:
+    """The skill named `git log -p origin/HEAD..HEAD`. In a repository whose
+    trunk isn't its default branch, that lists other people's fixes as the
+    branch's, and with no `origin/HEAD` it fails (code run 001, c1 - c3)."""
+    assert part in _flat(_core_section(_TOGETHER))
+
+
+def test_the_reading_names_no_trunk_of_its_own() -> None:
+    """wfctl already resolves the trunk, and a second answer here would drift
+    from it."""
+    assert "origin/" not in _core_section(_TOGETHER)

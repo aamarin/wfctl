@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from wfctl import evidence
 from wfctl.cli import app
 from wfctl.evidence import BadJudgment, CountNotRun, count_corrections
 
@@ -627,3 +628,138 @@ def test_a_newline_in_the_trunk_s_declaration_cant_print_a_run_line(
     lines = result.output.splitlines()
     assert lines[0].startswith("✗ the count has not run")
     assert not any(ln.lstrip().startswith("run:") for ln in lines), result.output
+
+
+# Which commits are the branch's (#1346) ----------------------------------------
+#
+# An agent reads its set of findings beside every earlier fix on the branch. The
+# count shows one rule's fixes, so a pattern spread over several names stayed
+# hidden, and a `git log` range written into the skill named the wrong trunk.
+
+
+def _use_dev(remote: Path, tmp_path: Path, *, default: str) -> Path:
+    """A clone of a repository that integrates through `dev`, with one fix on
+    `dev` that `main` doesn't have. `default` is the remote's default branch.
+    When that's `main`, `main` declares `dev` as the trunk."""
+    seeder = _clone(remote, tmp_path / "seeder")
+    _git(seeder, "checkout", "-q", "main")
+    if default == "main":
+        (seeder / "wfctl.json").write_text(json.dumps({"trunk": "dev"}))
+        _git(seeder, "add", "wfctl.json")
+        _git(seeder, "commit", "-q", "-m", "chore: declare the trunk")
+        _git(seeder, "push", "-q", "origin", "main")
+    _git(seeder, "checkout", "-q", "-b", "dev")
+    _fix(seeder, _RULE)
+    _git(seeder, "push", "-q", "origin", "dev")
+    _git(remote, "symbolic-ref", "HEAD", f"refs/heads/{default}")
+    work = _clone(remote, tmp_path / "dev-work")
+    _git(work, "reset", "-q", "--hard", "origin/dev")
+    return work
+
+
+def test_the_history_lists_every_fix_whatever_its_rule_and_names_the_trunk(
+    branch: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1375 fixed 16 differently named rules, and a count of one name showed
+    none of the others."""
+    plain = _commit(branch, "feat: the change")
+    first = _fix(branch, _RULE)
+    second = _fix(branch, "guard/push-refspec", "guard/mirror")
+    found = evidence.branch_history(branch)
+    assert found.trunk == "origin/main"
+    assert [c.sha for c in found.commits] == [second, first, plain]
+
+    monkeypatch.chdir(branch)
+    result = runner.invoke(app, ["corrections"], env={**os.environ, "NO_COLOR": "1"})
+    assert result.exit_code == 0, result.output
+    assert "3 commits on this branch that origin/main doesn't have" in result.output
+    lines = result.output.splitlines()
+    assert any(second[:8] in ln and "guard/push-refspec, guard/mirror" in ln for ln in lines)
+    assert any(first[:8] in ln and _RULE in ln for ln in lines)
+    assert any(plain[:8] in ln and "no `Corrects` trailer" in ln for ln in lines)
+
+
+@pytest.mark.parametrize("default", ["dev", "main"])
+def test_a_dev_based_repository_leaves_out_what_dev_already_has(
+    remote: Path, tmp_path: Path, default: str,
+) -> None:
+    """`git log origin/HEAD..HEAD` listed `dev`'s own fixes as the branch's when
+    the default branch was `main`. The trunk comes from the lookup reviews use,
+    so both ways of setting up a `dev` workflow give the branch's work alone."""
+    work = _use_dev(remote, tmp_path, default=default)
+    mine = _fix(work, _RULE)
+    found = evidence.branch_history(work)
+    assert found.trunk == "origin/dev"
+    assert [c.sha for c in found.commits] == [mine]
+    assert count_corrections(work, _RULE).total == 1
+
+
+def test_commits_merged_in_from_the_trunk_are_not_in_the_history(
+    branch: Path, remote: Path, tmp_path: Path,
+) -> None:
+    mine = _fix(branch, _RULE)
+    _push_to_trunk(remote, tmp_path, f"fix: theirs\n\nCorrects: {_RULE}")
+    _git(branch, "fetch", "-q")
+    _git(branch, "merge", "-q", "--no-edit", "origin/main")
+    assert [c.sha for c in evidence.branch_history(branch).commits] == [mine]
+
+
+def test_a_branch_that_names_a_different_trunk_has_unknown_history(
+    remote: Path, tmp_path: Path,
+) -> None:
+    """The branch says `dev` and the default branch hasn't declared it yet, so
+    the lookup falls back to `main` with a warning. The count dropped that
+    warning and gave `dev`'s fixes to the branch."""
+    work = _use_dev(remote, tmp_path, default="dev")
+    _git(remote, "symbolic-ref", "HEAD", "refs/heads/main")
+    _git(work, "remote", "set-head", "origin", "--auto")
+    (work / "wfctl.json").write_text(json.dumps({"trunk": "dev"}))
+    for read in (lambda: evidence.branch_history(work), lambda: count_corrections(work, _RULE)):
+        with pytest.raises(CountNotRun, match="this branch sets trunk to dev"):
+            read()
+
+
+def test_the_trunk_itself_has_unknown_history_and_not_zero_fixes(branch: Path) -> None:
+    """On the trunk, every commit is left out of the range, so a rule fixed
+    there twice read as never fixed."""
+    _git(branch, "checkout", "-q", "main")
+    for read in (lambda: evidence.branch_history(branch), lambda: count_corrections(branch, _RULE)):
+        with pytest.raises(CountNotRun, match="the trunk branch is main"):
+            read()
+
+
+def test_a_branch_with_no_commits_says_so(
+    branch: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The other outcome: history git can show in full, with nothing in it, is
+    an answer and not a refusal."""
+    monkeypatch.chdir(branch)
+    result = runner.invoke(app, ["corrections"], env={**os.environ, "NO_COLOR": "1"})
+    assert result.exit_code == 0, result.output
+    assert "0 commits on this branch that origin/main doesn't have" in result.output
+
+
+def test_unreadable_history_gives_no_list_and_the_same_remedy_as_a_count(
+    remote: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shallow = _clone(remote, tmp_path / "shallow", "--depth", "1")
+    _fix(shallow, _RULE)
+    monkeypatch.chdir(shallow)
+    result = runner.invoke(app, ["corrections"], env={**os.environ, "NO_COLOR": "1"})
+    assert result.exit_code == 1
+    assert "✗ the count has not run" in result.output
+    assert "Don't read it as zero" in result.output
+    assert "run: git fetch --unshallow, then count again" in result.output
+    assert "commits on this branch" not in result.output
+
+
+@pytest.mark.parametrize("option", ["--name", "--counted"])
+def test_an_option_that_needs_a_rule_is_refused_without_one(
+    branch: Path, monkeypatch: pytest.MonkeyPatch, option: str,
+) -> None:
+    """A dropped rule argument would otherwise print the list with exit 0, and
+    the agent's judgment would be lost without a word."""
+    monkeypatch.chdir(branch)
+    result = runner.invoke(app, ["corrections", option, "x"], env={**os.environ, "NO_COLOR": "1"})
+    assert result.exit_code == 2
+    assert f"{option} needs a rule" in result.output
