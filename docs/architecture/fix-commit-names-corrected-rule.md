@@ -254,3 +254,4 @@ it can arrive at a different count than the session that made the fix.
 - 2026-12-14  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-24  amended     — #1346: the command lists every commit when no rule is given, reads the history only from a branch it can be sure of, says "at least" when it leaves out a merge with no trailer, shows each rule's total and reassessments, and refuses a rule name that isn't `<component>/<rule>`
 - 2026-12-24  amended     — #1346: only the count for commits leaves out when to reassess, since `wfctl corrections --plan` still prints it (code review run 005)
+- 2026-12-24  accepted    — approved at the permission prompt

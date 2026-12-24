@@ -148,3 +148,4 @@ upstream pull undoing the edit.
 - 2026-12-13  proposed    — #1167, delivering #595 with the shared correction method
 - 2026-12-13  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-24  amended     — #1346: adds the sixth thing the skill covers, reading a set of code findings together before the first fix
+- 2026-12-24  accepted    — approved at the permission prompt
