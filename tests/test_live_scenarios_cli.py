@@ -10,15 +10,18 @@ import os
 import subprocess
 import sys
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from live_scenarios import _cli, _runner
 from live_scenarios._attempt import Planned, SavedRun
-from live_scenarios._model import Scenario, Session, Variant
+from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures._repository import Repository, prompt_hashes
-from tests.live_scenarios_support import RECORD, StandInClaude, build_small, outcome, saved
+from tests.live_scenarios_support import (
+    RECORD, StandInClaude, build_small, outcome, saved, turn,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -199,3 +202,50 @@ def test_an_unknown_scenario_prints_the_names_that_exist(
     for name in ("5:main", "5:other", "6:main", "all"):
         assert name in said.err
     assert said.out == "" and claude.messages == []
+
+
+def shows(number: int, kind: str, issue: int | None = None) -> Scenario:
+    """A made-up scenario whose one check always finds the same thing."""
+    scenario = made_up(number)
+    check = Check("made-up", "A made-up rule.", lambda _: Finding(kind, "made-up evidence"),
+                  frozenset({"pass", "fail", "not reached"}), known_failure=issue)
+    return replace(scenario, variants=(replace(scenario.variants[0], checks=(check,)),))
+
+
+@pytest.mark.parametrize(
+    ("scenarios", "options", "code", "sessions"),
+    [
+        ((shows(5, "fail"),), [], 0, 0),
+        ((shows(5, "pass"), shows(6, "pass")), ["--start"], 0, 2),
+        ((shows(5, "pass"), shows(6, "fail", 912)), ["--start"], 0, 2),
+        ((shows(5, "not reached"), shows(6, "fail")), ["--start"], 1, 2),
+        ((shows(5, "not reached"), shows(6, "pass")), ["--start"], 2, 2),
+        ((shows(5, "pass"),), ["--start", "--repeat", "0"], 2, 0),
+        ((shows(5, "pass"),), ["--start", "--rev", "no-such-commit"], 2, 0),
+    ],
+    ids=["plan", "all-pass", "known-failure", "failure-beside-not-run", "only-not-run",
+         "no-attempts", "unknown-commit"],
+)
+def test_the_exit_code_says_how_the_run_went(
+    scenarios: tuple[Scenario, ...], options: list[str], code: int, sessions: int,
+    claude: StandInClaude, results: Path, installed: None, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The agent that runs this in the background reads the code first. A run
+    where nothing was shown has to look different from one where all passed."""
+    monkeypatch.setattr(_cli, "SCENARIOS", scenarios)
+    monkeypatch.setattr(_runner, "refuse_start", lambda selected, repeat: None)
+    claude.will(turn())
+    assert _cli.main(["run", "all", *options]) == code
+    assert len(claude.messages) == sessions
+
+
+@pytest.mark.parametrize("options", [[], ["--start"]], ids=["plan", "start"])
+def test_a_wrong_starting_state_exits_2(
+    options: list[str], claude: StandInClaude, results: Path, installed: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    scenario = made_up(5)
+    wrong = replace(scenario.variants[0], expected=lambda repository: ["the plan has no finding"])
+    monkeypatch.setattr(_cli, "SCENARIOS", (replace(scenario, variants=(wrong,)),))
+    assert _cli.main(["run", "5", *options]) == 2
+    assert claude.messages == []
