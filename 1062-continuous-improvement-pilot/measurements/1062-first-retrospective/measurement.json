@@ -161,8 +161,8 @@
    }
   }
  },
- "digest": "7309166fa678918f9f1a004712ffb0eef0464832f27d2b7d19350d50e35bbe5f",
- "extractor": "wfctl 0.34.0",
+ "digest": "370c25014d1ad312ddffc7209906ea2afc7e98b75083d0fbcfe71f71ae00ef70",
+ "extractor": "wfctl 0.35.0",
  "findings": {
   "effort": [
    {
@@ -420,7 +420,7 @@
   "agents": [
    "2.1.358"
   ],
-  "extractor": "wfctl 0.34.0",
+  "extractor": "wfctl 0.35.0",
   "installs": [
    {
     "hash": "3bdf56e7e6efb8beeabb1ffe4e42ca2e288bbe88b3a05b7f530654b9f9887b7f",
@@ -485,14 +485,14 @@
  "intervals": [
   {
    "calls": 0,
-   "cutoff": "2026-12-24T13:53:15Z",
+   "cutoff": "2026-12-24T16:03:12Z",
    "end": "2026-12-10T02:28:07Z",
    "source": "label",
    "start": "2026-12-10T01:31:55Z"
   },
   {
    "calls": 322,
-   "cutoff": "2026-12-24T13:53:15Z",
+   "cutoff": "2026-12-24T16:03:12Z",
    "end": "2026-12-24T13:53:13Z",
    "source": "recovery",
    "start": "2026-12-24T11:56:22Z"
@@ -695,7 +695,7 @@
  "records": {
   "file": "measurement-records.jsonl",
   "format": "measure-records 2",
-  "sha256": "a54cf8b58a12352d303997e4167fd9cc7b6aa082ee7323ddf2a426b262e491ea"
+  "sha256": "c45f7e3fe62c4e3f3bfcff56d63eb0d794c2386fbb2dea08ee9eb8008fe8d715"
  },
  "reviews": [
   {
