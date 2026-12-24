@@ -21,3 +21,23 @@
 - Record: `scans/plan-review.md`, Review 2026-12-23T15:23Z; 3 MINOR, none caused by the fixes [tool]
 - Feedback: none linked. The maintainer answered in the session [agent]
 - Note cost: unknown (not timed). Written after the run, from records
+
+## 2026-12-24T00:53Z security review run 1
+
+- Method: wfctl 0.34.0, bundle 1b5c33f53996 [tool]
+- Model: two Claude and two Codex reviewers [tool]
+- Trigger: first run of the group on the branch [tool]
+- Time: 2026-12-24T00:50Z to 2026-12-24T00:53Z [tool]
+- Record: no findings [tool]
+- Feedback: none linked [agent]
+- Note cost: unknown (not timed). Written after the run, from records
+
+## 2026-12-24T00:57Z code review run 1
+
+- Method: wfctl 0.34.0, bundle 1b5c33f53996 [tool]
+- Model: two Claude and two Codex reviewers [tool]
+- Trigger: first run of the group on the branch [tool]
+- Time: 2026-12-24T00:54Z to 2026-12-24T00:57Z [tool]
+- Record: 8 findings, 6 applied and 2 rejected. Two of the 6 repeat another reviewer's finding [tool]
+- Feedback: the maintainer approved one change to a file the spec had left out of scope [agent]
+- Note cost: unknown (not timed). Written after the run, from records

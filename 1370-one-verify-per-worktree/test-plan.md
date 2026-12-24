@@ -151,7 +151,7 @@ Coverage: branch, `pytest --cov=wfctl --cov-branch` on tests/test_verify_lock.py
 | C11 | tests/test_verify_lock.py::test_verify_warns_and_runs_when_no_lock_can_be_used | failed at 5b389cc2: `assert None` (no warning printed); passes at 553c15ce |
 | C12 | tests/test_verify_lock.py::test_a_process_left_by_a_finished_verify_does_not_block_the_next | can't fail before: nothing blocked a verify. Fails with fault F7 (closed without unlocking); passes at 553c15ce |
 | C13 | tests/test_verify_lock.py::test_an_interrupted_verify_stays_locked_while_a_child_survives | failed at 5b389cc2: `assert 0 == 1` (exit code); passes at 553c15ce |
-| C14 | tests/test_verify_lock.py::test_a_run_that_finishes_during_the_check_is_not_called_stopped | can't fail before: nothing blocked a verify. Fails with fault F8 (no second try); passes at 553c15ce |
+| C14 | tests/test_verify_lock.py::test_a_run_that_finishes_during_the_check_is_not_called_stopped | can't fail before: nothing blocked a verify. Fails with fault F8 (no second try); passes at 553c15ce. The code review added a parameter for a run that has already emptied its details, which failed at 7872305a and passes at 8dbc95a3 |
 | C15 | tests/test_verify_lock.py::test_a_verify_inside_a_verify_fails_the_outer_run | failed at 5b389cc2: `assert 0 == 1` (exit code); passes at 553c15ce |
 | C16 | tests/test_handoff_records_work_in_flight.py::test_the_restart_path_never_calls_a_background_command_lost | failed at 7b4a922a: `assert "A command you started in the background isn't lost." in '...'`; passes at 553c15ce |
 | C17 | walkthrough | Passed on 2026-12-24 at 553c15ce, on claude-sonnet-5-6. The handoff said the verify may still be running, and the new session waited for it. wfctl refused a second verify the session started on purpose, and the first run recorded a full pass. `c17-result.md` lists the limits |
@@ -161,6 +161,8 @@ Coverage: branch, `pytest --cov=wfctl --cov-branch` on tests/test_verify_lock.py
 | C21 | tests/test_fault_run.py::TestUs2Interruption::test_a_held_lock_refuses_after_two_seconds_and_names_the_holder | reused, unchanged; passes at 553c15ce |
 | C22 | tests/test_fault_run.py::TestCodeRabbitFindings::test_a_patch_that_cant_be_kept_refuses_and_frees_the_lock | reused, unchanged; passes at 553c15ce |
 | C23 | tests/test_verify_lock.py::test_a_refusal_leaves_out_the_commit_of_a_run_that_had_none, for O3 | can't fail before: the gap analysis added it after the code was committed; passes at 553c15ce |
+| C24 | tests/test_verify_lock.py::test_a_run_wfctl_cannot_look_up_is_not_called_stopped, for O20 | from the code review: failed at 7872305a on the message, with both parameters (a start time that can't be read, and another process namespace); passes at 86ec69d0 |
+| C25 | tests/test_full_verify_pass.py::test_the_command_never_treats_a_refusal_as_a_failure, for O18 | from the code review: failed at 644c9c64 on `assert refusal in failure`; passes at ff07b881 |
 
 ### Gaps
 

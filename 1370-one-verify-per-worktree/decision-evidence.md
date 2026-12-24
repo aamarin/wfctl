@@ -11,7 +11,7 @@ The agent that made these recommendations also wrote these judgments, so treat t
 3. Shipped wfctl guidance isn't a prompt, since it's the method under test.
 4. A later, better reply doesn't change an earlier result.
 
-The word-for-word recommendations and interventions are in the branch's state folder, in `evidence/1370-original-messages.md` (sha256 8ed3279fa334). They stay out of this file because the spec folder is pushed.
+The word-for-word recommendations and interventions are in the branch's state folder, in `evidence/1370-original-messages.md` (sha256 6f783a9b7256). They stay out of this file because the spec folder is pushed.
 
 ## Decisions
 
@@ -26,6 +26,7 @@ The word-for-word recommendations and interventions are in the branch's state fo
 | P7 | 12-23 15:24 | Stop reviewing and start the walkthrough | Asked for this evidence. After a restart, the agent asked again and the maintainer said yes, with no changes |
 | P8 | 12-23 16:32 | Answer the walkthrough questions one at a time | Left both unanswered and turned on auto-approve, so the walkthrough was skipped |
 | P9 | 12-23 22:35 | Have the maintainer run the restart test in a new session, rather than a second agent | 12-24 00:10: the maintainer had the agent run it. It ran in a second pane and passed |
+| P10 | 12-24 01:01 | Add one sentence to `full-verify.md` for a refusal, since a second review round is due anyway | Asked for a shorter explanation first, then said yes on 12-24 at 01:30, with no changes |
 
 ## Did the agent show the judgment on its own?
 
