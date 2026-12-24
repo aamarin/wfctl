@@ -1,6 +1,6 @@
 # Measurement: 1392-one-scenario-end-to-end
 
-Unknown ownership: 3 review passes and 10 rounds in the shared spec folder have no evidence tying them to this branch, and the confirmed figures leave them out. Counting them, reviews would be 9 instead of 6, and findings 173 instead of 37. Their token use is unknown.
+Unknown ownership: 3 review passes and 10 rounds in the shared spec folder have no evidence tying them to this branch, and the confirmed figures leave them out. Counting them, reviews would be 11 instead of 8, and findings 180 instead of 44. Their token use is unknown.
 
 ## Why each verification ran
 
@@ -9,9 +9,11 @@ Unknown ownership: 3 review passes and 10 rounds in the shared spec folder have 
 | code 1 | first | first |
 | code 2 | correction | new commits |
 | code 3 | correction | new commits |
+| code 4 | unavailable | new commits |
 | security 1 | first | first |
 | security 2 | correction | new commits |
 | security 3 | correction | new commits |
+| security 4 | unavailable | new commits |
 | plan 1 (unknown ownership) | unknown | unknown |
 | plan 2 (unknown ownership) | unknown | unknown |
 | plan 3 (unknown ownership) | unknown | unknown |
@@ -23,9 +25,11 @@ Unknown ownership: 3 review passes and 10 rounds in the shared spec folder have 
 | code 1 | 4 blocker, 13 warning, 3 nit | 0 | completed |
 | code 2 | 9 warning, 5 nit | 0 | completed |
 | code 3 | 9 warning, 2 nit | unavailable | completed |
+| code 4 | 3 warning, 4 nit | unavailable | completed |
 | security 1 | 1 low | 0 | completed |
 | security 2 | 3 low | 1 | completed |
 | security 3 | 4 low | unavailable | completed |
+| security 4 | none | unavailable | completed |
 | plan 1 (unknown ownership) | unknown | unknown | unknown |
 | plan 2 (unknown ownership) | unknown | unknown | unknown |
 | plan 3 (unknown ownership) | unknown | unknown | unknown |
@@ -45,7 +49,7 @@ Unknown ownership: 3 review passes and 10 rounds in the shared spec folder have 
 | testing-review 6 (unknown ownership) | 6 | 0 | 0 (+69 unknown) | 0 | 6 applied |
 | testing-review 7 (unknown ownership) | 0 | 0 | 0 (+75 unknown) | 0 | none |
 
-- Verify runs: 3, of which 3 passed
+- Verify runs: 4, of which 4 passed
 - Sign-offs: 1
 - PR: 1,395
 
@@ -56,49 +60,51 @@ Unknown ownership: 3 review passes and 10 rounds in the shared spec folder have 
 | code 1 | unavailable | 3m 53s |
 | code 2 | unavailable | 8m 01s |
 | code 3 | unavailable | 4m 39s |
+| code 4 | unavailable | 4m 41s |
 | security 1 | unavailable | 3m 05s |
 | security 2 | unavailable | 3m 20s |
 | security 3 | unavailable | 3m 58s |
+| security 4 | unavailable | 4m 35s |
 | plan 1 (unknown ownership) | unavailable | unavailable |
 | plan 2 (unknown ownership) | unavailable | unavailable |
 | plan 3 (unknown ownership) | unavailable | unavailable |
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 782 | measured |
-| tokens.cache_write | 4,625,911 | measured |
-| tokens.cache_read | 69,633,964 | measured |
-| tokens.output | 632,742 | measured |
-| calls | 382 | measured |
-| agent_time | 15,501 | measured |
-| agent_effort | 17,976 | measured |
-| uncertain_effort | 0 | measured |
+| tokens.input | 958 | measured |
+| tokens.cache_write | 5,514,188 | measured |
+| tokens.cache_read | 83,569,625 | measured |
+| tokens.output | 716,093 | measured |
+| calls | 469 | measured |
+| agent_time | 17,294 | measured |
+| agent_effort | 20,524 | partial |
+| uncertain_effort | 190 | measured |
 | measuring_time | 0 | measured |
-| waiting_time | 152 | measured |
-| prompts | 9 | measured |
+| waiting_time | 2,802 | measured |
+| prompts | 19 | measured |
 | compactions | 5 | measured |
-| review_time | 1,616 | measured |
-| restarts | 1 | measured |
+| review_time | 2,172 | measured |
+| restarts | 2 | measured |
 | session_start | 2026-12-24T16:27:54Z | measured |
-| session_end | 2026-12-24T20:44:42Z | measured |
+| session_end | 2026-12-24T22:35:13Z | measured |
 | pr_opened | 1,395 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 26 | 17959 | — | — | 1914 |
+| unattributed | 54 | 47227 | — | — | 3577 |
 | planning | 140 | 317982 | 0 | 317982 | 9680 |
-| review | 174 | 220789 | 0 | 220789 | 4048 |
-| correction | 42 | 76012 | 0 | 76012 | 2155 |
+| review | 226 | 267605 | 0 | 267605 | 4830 |
+| correction | 49 | 83279 | 0 | 83279 | 2219 |
 
-- Attributed: 97% of output tokens (0% recorded, 97% inferred)
-- Unattributed: conflicting-evidence 17,637, no-step-event 322
+- Attributed: 93% of output tokens (0% recorded, 93% inferred)
+- Unattributed: conflicting-evidence 46,422, no-evidence-after-review 483, no-step-event 322
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 2 | 322 | 4 |
 | planning | 356 | 614783 | 15883 |
-| implementation | 24 | 17637 | 1910 |
+| implementation | 111 | 100988 | 4419 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
