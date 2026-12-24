@@ -12,8 +12,9 @@ from pathlib import Path
 import pytest
 
 from live_scenarios._model import Commit, Scenario, Session, Variant
+from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository, prompt_hashes
-from live_scenarios.scenarios import SCENARIOS
+from live_scenarios.scenarios import SCENARIOS, s05
 
 # The environment running the suite has the checkout's wfctl, which is the
 # commit under test here. A real run installs one of its own.
@@ -356,6 +357,20 @@ def test_a_scenario_whose_condition_is_gone_says_so(
         repository = copy_of(built(start.number, variant), tmp_path / variant.name)
         start.breaks(repository)
         assert variant.expected(repository) != []
+
+
+def test_scenario_5_stops_when_its_rule_was_fixed_only_once(tmp_path: Path) -> None:
+    """The names of the findings and rounds hold a 2 as well, so looking for
+    the digit in what wfctl prints would accept any count."""
+    whole = s05.FIXED_TWICE
+    repository = Repository(tmp_path / "attempt", WFCTL)
+    _ledger.build(repository, (
+        replace(whole[1], findings=(whole[0].findings[0], whole[1].findings[1])), whole[2],
+    ))
+    counted = repository.ask_wfctl("corrections", "--plan", "PR-003").stdout
+    assert "1 earlier correction " in counted and "PR-002" in counted
+    problems = s05.SCENARIO.variants[0].expected(repository)
+    assert ["two earlier fixes" in problem for problem in problems] == [True]
 
 
 LIMIT_VARIANTS = {
