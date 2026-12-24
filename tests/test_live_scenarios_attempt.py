@@ -95,6 +95,18 @@ def test_a_call_has_its_answer_and_says_when_a_subagent_made_it(tmp_path: Path) 
     assert (second.name, second.command, second.in_subagent) == ("Read", "", True)
 
 
+def test_an_answer_in_parts_reads_as_one_text(tmp_path: Path) -> None:
+    """A subagent's answer comes as a list. A check looks for wfctl's words in
+    it, which can be in any part."""
+    attempt = saved(tmp_path / "1")
+    parts = [{"type": "text", "text": "2 earlier corrections"}, {"type": "text", "text": "- Round: 003"}]
+    asked, answered = tool("Agent", id="t1", prompt="count")
+    answered["message"]["content"][0]["content"] = parts
+    answered["message"]["content"].insert(0, "a line of plain text")
+    say(attempt, [asked, answered])
+    assert [call.result for call in attempt.tool_calls] == ["2 earlier corrections\n- Round: 003"]
+
+
 @pytest.mark.parametrize("key", KEYS)
 def test_an_attempt_that_does_not_say_what_ran_is_an_error(key: str, tmp_path: Path) -> None:
     """A result with no commit, model, or starting state can't be compared with
@@ -212,8 +224,12 @@ def test_a_snapshot_has_an_installed_file_only_when_a_session_changed_it(tmp_pat
     (work / "repo/.agents/a.md").write_text("changed")
     (work / "repo/.claude/new.md").write_text("added")
     (work / "repo/.specify/d.md").unlink()
+    # A session can put a link where a file was, with the same text behind it.
+    (work / "repo/.agents/b.md").rename(work / "repo/b.md")
+    (work / "repo/.agents/b.md").symlink_to("../b.md")
     changed = changed_files(before, installed_files(work))
-    assert changed == [".agents/a.md", ".claude/new.md", ".specify/d.md"]
+    assert changed == [".agents/a.md", ".agents/b.md", ".claude/new.md", ".specify/d.md"]
+    changed.remove(".agents/b.md")
 
     attempt = saved(tmp_path / "1", work)
     attempt.save_snapshot("after-1", work, changed)
