@@ -343,9 +343,9 @@ whether the repository has opted in to filing security findings:
 
 Either way, keep the details out of everything that leaves the machine: a
 commit, a pull request, a comment, an issue the setting didn't allow, the
-handoff, and every file you push. That includes the spec folder, which `wfctl
-store specs` pushes to the spec store, so a scan file is out too, and so is any
-file in the worktree. The one exception is `plan.md` and `test-plan.md`, where
+handoff, a `wfctl ask` question, and every file you push. That includes the spec
+folder, which `wfctl store specs` pushes to the spec store, so a scan file is out
+too, and so is any file in the worktree. The one exception is `plan.md` and `test-plan.md`, where
 "What a security finding puts in the plan files" in the `/plan-review` command
 says its rule is off. `agreed-scope.md` and `judged-scope.md` copy the issue's
 text, so "Before you save the issue's text" in `references/agreed-scope.md` says
