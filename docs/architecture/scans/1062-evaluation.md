@@ -664,7 +664,7 @@ Not recommended: more telemetry, a new score, required fields, or measuring the 
 A separate agent challenged this assessment on 2026-12-23. It started with no context from this work, read only, and recomputed the numbers from the raw records. The main conclusion held: the evidence can't show that an enhancement made delivery faster, and no new telemetry is needed. The rows above now carry its corrections. We recomputed the first two findings below ourselves.
 
 1. **Fewer findings were deferred after #1183, not more.** The first version of this section counted only plan and testing decisions. In code reviews, deferred findings went from 79 of 348 (23%) to 14 of 174 (8%), and rejected ones from 6% to 10%. #1183 aimed for more of both. The split is by date rather than by installed version. The sample below rates whether the applied fixes were needed.
-2. **Late security reviews rarely lead to a material fix.** Since 2026-12-14, 4 of 58 security runs from the fifth onward led to one, against 11 of 46 code runs. They do still find things: 28 of the 58 recorded at least one finding, and 18 led to a fix of some kind. 12 of the security runs and 11 of the code runs have no finding record, so both figures could be higher. The 2026-12-24 session also reads the reports and counts 8 of 68 security runs.
+2. **Late security reviews rarely lead to a material fix.** Since 2026-12-14, 4 of 58 security runs from the fifth onward led to one, against 11 of 46 code runs. They do still find things: 28 of the 58 recorded at least one finding, and 18 led to a fix of some kind. 12 of the security runs and 11 of the code runs have no finding record, so both figures could be higher. The 2026-12-24 session also reads the reports and counts 9 of 68 security runs.
 3. **A run count often shows where someone stopped.** In 96 of 142 PRs, a sign-off came after the last code run. A lower count can mean faster convergence or an earlier sign-off.
 4. **The model changed too.** Nearly every measured December delivery ran on Opus 5.5, while #1304 and #1370 ran on Opus 5.6. A pilot delivery on 5.6 can't be compared with those baselines without naming that.
 5. **#1371 against #1304 is two cases, not a comparison.** #1371 starts from the defects #1304 found, so it should do better whatever the method.
@@ -753,7 +753,7 @@ In order of priority:
 2. **After a correction fails, rethink the approach.** In our samples, corrections often caused the next defect. We have medium confidence in that, and less for code, since most of the evidence comes from research documents.
 3. **Defer a finding by its consequence, not by its severity label.** In our sample, reviewers had given the lowest severity to 4 of the 5 fixes that were required. We have medium confidence, and expect a small to medium saving.
 4. **Find out which planning reviews change the plan.** Reviews and corrections during planning take about a fifth of all output, and we don't know what the reviews return.
-5. **Keep every security review, and study the late ones.** From the fifth run on, about one security review in eight leads to an important fix, and three of those runs stopped private details from being pushed. Only the maintainer can change this requirement.
+5. **Keep every security review, and study the late ones.** From the fifth run on, about one security review in eight leads to an important fix, and three of those runs found a way private details could be pushed. Two of the three concerned a design that never shipped. Only the maintainer can change this requirement.
 
 We haven't demonstrated an improvement from any of these. "Medium" means our records show the problem more than once. "Low" means we have little evidence, or none. The first is the only one where evidence from product work shows the problem. The others come from wfctl's own deliveries, so their effect on product delivery is a judgment.
 
@@ -778,9 +778,9 @@ We haven't demonstrated an improvement from any of these. "Medium" means our rec
 | 2 | After a failed correction, reassess the approach. Retry once if the cause is known and the evidence supports it. Otherwise, change the approach or ask the maintainer | Revise | 9 of the 12 findings in #1088's second sample trace to a fix. In the pilot notes, 9 of 28 repeat runs caught a defect that a correction caused. On #1304, all six corrections introduced a new material defect, and every reassessment chose to continue. Most of this comes from research documents, as explained below | Medium that corrections cause defects. Lower for code | Medium to high | Small to medium. The reassessment steps exist, but the author judges their own case | Stopping with a defect still open | #1346 |
 | 3 | Defer a finding by its consequence, never by its severity label | Revise | Two raters both called 5 of 36 applied fixes required, 17 worthwhile, and 6 unneeded. They disagreed on the other 8. 4 of the 5 required ones were labeled nits, the lowest severity | Medium | Small to medium | Small | Hidden debt. 93 findings are deferred to 39 issues, and 4 of those issues are closed | #873, #1346, #1298 |
 | 4 | Find out which planning reviews change the plan | Investigate | About 21% of output is review or correction done while the pipeline was in a planning step | Low | Unknown | Small, from existing records | None, since it changes nothing | #873, #696 |
-| 5 | Replay "skip a repeat security review when nothing security-relevant changed" on past runs | Investigate | 8 of 68 late security runs led to a material fix, and three of those stopped private details from being pushed | Low that skipping is safe | Small. Every security run from the third on, linked to a report, comes to about 2% of output | Small | A published vulnerability, if the rule is wrong | #873, #1045. Only the maintainer can change the requirement |
+| 5 | Replay "skip a repeat security review when nothing security-relevant changed" on past runs | Investigate | 9 of 68 late security runs led to a material fix, and three of those found a way private details could be pushed | Low that skipping is safe | Small. Every security run from the third on, linked to a report, comes to about 2% of output | Small | A published vulnerability, if the rule is wrong | #873, #1045. Only the maintainer can change the requirement |
 
-"Late" means the fifth security run on a branch or later, started between 2026-12-14 and the morning of 2026-12-24. A run counts when a reviewer rated a finding medium or higher and a commit fixed it. We checked all 68 runs against that rule: 49 from their finding records, and the 19 with no record from the reviewers' reports. These eight count:
+"Late" means the fifth security run on a branch or later, started from 2026-12-14 until 11:00 UTC on 2026-12-24. A run counts when a reviewer rated a finding medium or higher and a commit fixed it. We checked all 68 runs against that rule: 49 from their finding records, and the 19 with no record from the reviewers' reports. A finding that two reviewers rated differently counts at the higher rating. These nine count:
 
 | Run | Read from | What the finding was about |
 | --- | --- | --- |
@@ -791,9 +791,12 @@ We haven't demonstrated an improvement from any of these. "Medium" means our rec
 | #1038, run 8 | Reports | A fix credited to the wrong branch |
 | #1038, run 9 | Reports | A fix credited to the wrong branch |
 | #1038, run 10 | Finding record | A fix credited to the wrong branch |
+| #1038, run 11 | Finding record | Fixes left out of the unknown counts |
 | #1370, run 5 | Finding record | A worktree unlocked while its tests still ran |
 
-#1038's run 11 is left out, because its one medium finding repeated a low one from the same run. The December 23 session read only the finding records. It counted 4 of 58, which probably included that repeat. An earlier draft of this session said 4 of 68, and a code review of this document found the runs it had missed.
+Two of the three privacy cases, on #1167, concerned one design that the branch dropped before it was released. The third, on #1175, was fixed. These reviews found ways private details could be pushed. They don't show that a push was about to happen.
+
+The December 23 session read only the finding records and counted 4 of 58. Earlier drafts of this session gave 4, 7, and 8 of 68. Code reviews of this document found that the first two missed runs, and that the third left out #1038's run 11 but counted a run just like it.
 
 The evidence for the second recommendation is mostly about documents. 6 of the 9 repeat runs that caught a correction's defect were on #1079 and #1088, which changed research documents, models, and a script. #1304 changed one research report, and only its author traced those defects to corrections. #1088's 12 findings are the main evidence about code.
 
@@ -852,7 +855,7 @@ The first version of these recommendations rested on five assumptions. An indepe
 | Only 5 of 36 fixes were required, so the other 31 were unnecessary | Both raters called 6 unneeded and 17 worthwhile. 4 of the 5 required fixes were labeled nits | Deferral depends on consequence. It moved from first to third |
 | Deferring minor findings doesn't build up debt | Unknown. The challenger read 7 of the issues and found no harm, but the oldest deferral is about 10 days old | We check again in late January |
 | We can stop the pilot notes without losing evidence | Partly true. 33 of the 35 security and code runs in the notes never finished. For 31 of them, the notes are the only structured record of what happened to the findings | The notes shrink to one line instead of ending |
-| Late security reviews aren't worth their cost | Not supported. 8 of 68 led to a material fix, and three of those stopped a disclosure | Nothing is skipped. We study past runs instead |
+| Late security reviews aren't worth their cost | Not supported. 9 of 68 led to a material fix, and three of those found a way private details could be pushed | Nothing is skipped. We study past runs instead |
 
 Two things changed in the order:
 
