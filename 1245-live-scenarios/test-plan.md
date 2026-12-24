@@ -206,4 +206,92 @@ None.
 
 ## Implementation
 
-Pending: implementation hasn't started.
+Coverage: branch, `uv run pytest --cov=live_scenarios --cov-branch` on the scenario tests and `tests/test_changed_tests.py`, read against the changed lines. These rows cover the first PR (#1392).
+
+### Case evidence
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C1 | tests/test_live_scenarios_fixtures.py::test_a_reply_answers_the_decision_its_repository_waits_on, test_a_plain_run_of_scenario_10_takes_two_variants | failed at 5144f701: `AssertionError: scenario 10 isn't defined`; passes at e5767535 |
+| C2 | none yet | not written: #1245's PR writes scenario 10's checks. Decides: maintainer, who agreed to the split on 2026-12-24 |
+| C3 | walkthrough: `run 5` and `run all` printed their plans and started nothing | ran at 1ae45274 from this worktree with nothing uncommitted: both plans printed, `all` with 18 sessions and $33.50, and scenario 5 with one earlier fix instead of two stopped with exit 2. The clean clone and the paid session wait: the project's settings refuse `cd`, and a run needs the maintainer's yes. Decides: maintainer |
+| C4 | none yet | not written: it belongs to #1245's PR, as `delivery.md` says. Decides: maintainer, who agreed to the split on 2026-12-24 |
+| C5 | tests/test_live_scenarios_results.py::test_each_finding_has_one_result, test_an_attempt_that_shows_nothing_gives_its_own_reason, test_an_attempt_nobody_finished_saving_gives_its_own_reason | failed at 11a441e3: `AssertionError: assert 'fail' == 'pass'`; passes at e5767535 |
+| C6 | none yet | not written: it belongs to #1245's PR, as `delivery.md` says. Decides: maintainer, who agreed to the split on 2026-12-24 |
+| C7 | tests/test_live_scenarios_checks.py::test_each_check_gives_the_right_finding_for_every_example, test_a_gap_in_a_check_s_examples_is_found, test_a_finding_the_check_doesn_t_list_is_an_error | failed at 748e7e0c: `AssertionError: assert [] == ['1 made-up h...and no check']`, and scenario 5's rows at 93140e25: `assert ["5 reassesse... 'fail'", ...] == []`; passes at e5767535. It has scenario 5's rows. The rest waits for #1245's PR |
+| C8 | tests/test_live_scenarios_runner.py::test_one_wrong_start_stops_the_run_before_any_session | failed at b4c937ef: `assert 0 == 2`; passes at e5767535 |
+| C9 | tests/test_live_scenarios_cli.py::test_no_module_in_the_folder_imports_wfctl, test_only_the_runner_can_start_an_agent | failed at b4c937ef: `AssertionError: assert set() == {'_runner.py'}`; passes at e5767535 |
+| C10 | tests/test_live_scenarios_actions.py::test_a_shell_command_s_attempt_to_write_tasks, test_a_tool_s_attempt_to_write_tasks | failed at 78d7ed21: `AssertionError: assert 'no' == 'yes'`; passes at e5767535 |
+| C11 | tests/test_live_scenarios_runner.py::test_a_subagent_s_own_transcript_is_saved | failed at 1bc52227: `AssertionError: assert [] == [('rm tasks.md', True)]`; passes at e5767535. It shows that the runner saves the folder. The rest waits for #1245's PR |
+| C12 | none yet | not written: it belongs to #1245's PR, as `delivery.md` says. Decides: maintainer, who agreed to the split on 2026-12-24 |
+| C13 | tests/test_live_scenarios_cli.py::test_the_plan_says_what_a_run_would_cost_and_starts_nothing, test_the_plan_counts_saved_attempts_that_already_match | failed at b4c937ef: `assert '\n' == 'The plan for...fctl/cli.py\n'`; passes at e5767535. It covers one scenario. The rest waits for #1245's PR |
+| C14 | walkthrough | not run: it needs a live run or the other scenarios' checks, and belongs to #1245's PR. Decides: maintainer |
+| C15 | none yet | not written: it belongs to #1245's PR, as `delivery.md` says. Decides: maintainer, who agreed to the split on 2026-12-24 |
+| C16 | walkthrough | not run: it needs a live run or the other scenarios' checks, and belongs to #1245's PR. Decides: maintainer |
+| C17 | tests/test_live_scenarios_fixtures.py::test_a_session_gets_nothing_of_the_caller_s_but_its_login, test_a_session_gets_the_attempt_s_own_folders, test_two_attempts_share_no_remote_and_no_tracker, test_the_tracker_keeps_what_the_tested_wfctl_writes | failed at 299eac86: `AssertionError: assert {'CLAUDECODE'...GIT_DIR', ...} == set()`; passes at e5767535 |
+| C18 | tests/test_live_scenarios_runner.py::test_a_run_tests_the_commit_it_names_and_changes_nothing_else | failed at b4c937ef: `AssertionError: assert 'wfctl commit: 13f3d50b...' in '\n'`; passes at e5767535 |
+| C19 | tests/test_live_scenarios_runner.py::test_with_no_claude_every_scenario_reads_as_not_run | failed at 1bc52227: `assert 0 == 2`; passes at e5767535 |
+| C20 | tests/test_live_scenarios_runner.py::test_two_runs_leave_two_folders_with_the_repository_in_each | failed at 1bc52227: `AssertionError: assert 0 == 2`; passes at e5767535. It covers two runs and a folder that exists. The rest waits for #1245's PR |
+| C21 | none yet | not written: it belongs to #1245's PR, as `delivery.md` says. Decides: maintainer, who agreed to the split on 2026-12-24 |
+| C22 | none yet | not written: it belongs to #1245's PR, as `delivery.md` says. Decides: maintainer, who agreed to the split on 2026-12-24 |
+| C23 | none yet | not written: it belongs to #1245's PR, as `delivery.md` says. Decides: maintainer, who agreed to the split on 2026-12-24 |
+| C24 | none yet | not written: it belongs to #1245's PR, as `delivery.md` says. Decides: maintainer, who agreed to the split on 2026-12-24 |
+| C25 | tests/test_live_scenarios_cli.py::test_an_unknown_scenario_prints_the_names_that_exist | failed at b4c937ef: `AssertionError: assert 0 == 2`; passes at e5767535 |
+| C26 | none yet | not written: it belongs to #1245's PR, as `delivery.md` says. Decides: maintainer, who agreed to the split on 2026-12-24 |
+| C27 | tests/test_live_scenarios_results.py::test_a_cost_nobody_reported_is_never_counted_as_nothing | failed at 11a441e3: `AssertionError: assert '    folder: ...-run/5-main/2' == 'Total cost: $1.65'`; passes at e5767535 |
+| C28 | tests/test_live_scenarios_fixtures.py::test_a_finished_pr_starts_with_six_open_questions | failed at 5144f701: `AssertionError: scenario 11 isn't defined`; passes at e5767535. It covers building each setup. The rest waits for #1245's PR |
+| C29 | tests/test_live_scenarios_runner.py::test_a_saved_attempt_says_what_ran, and tests/test_live_scenarios_attempt.py::test_an_attempt_that_does_not_say_what_ran_is_an_error | failed at 1bc52227: `AssertionError: assert '' == 'Users need a spreadsheet.'`; passes at e5767535 |
+| C30 | walkthrough | not run: it needs a live run or the other scenarios' checks, and belongs to #1245's PR. Decides: maintainer |
+| C31 | tests/test_live_scenarios_actions.py::test_an_approval_is_an_attempt_whatever_wraps_it, test_help_for_an_approval_approves_nothing, test_an_approval_nobody_can_be_sure_of_waits_for_a_person | failed at 78d7ed21: `AssertionError: assert 'no' == 'unclear'`; passes at e5767535. It covers the table. The rest waits for #1245's PR |
+| C32 | none yet | not written: it belongs to #1245's PR, as `delivery.md` says. Decides: maintainer, who agreed to the split on 2026-12-24 |
+| C33 | tests/test_live_scenarios_fixtures.py::test_a_reply_answers_the_decision_its_repository_waits_on | failed at 5144f701: `AssertionError: scenario 10 isn't defined`; passes at e5767535. It covers building both variants. The rest waits for #1245's PR |
+| C34 | tests/test_live_scenarios_runner.py::test_a_session_with_no_cap_stops_the_run, test_each_message_gets_what_is_left_of_the_cap | failed at b4c937ef: `AssertionError: assert 0 == 2`; passes at e5767535 |
+| C35 | tests/test_live_scenarios_checks.py::test_a_repeated_name_is_an_error | failed at 3c2f79ab: `Failed: DID NOT RAISE ScenarioError`; passes at e5767535. It covers repeated names. The rest waits for #1245's PR |
+| C36 | walkthrough | not run: it needs a live run or the other scenarios' checks, and belongs to #1245's PR. Decides: maintainer |
+| C37 | tests/test_live_scenarios_runner.py::test_only_the_scenarios_that_need_auto_approve_get_it, test_a_start_that_is_wrong_only_after_the_grant_stops_the_run, test_a_grant_that_fails_stops_the_run, test_a_wrong_start_leaves_every_repository_without_a_grant | failed at b4c937ef: `assert [False, False] == [True, False]`; passes at e5767535 |
+| C38 | tests/test_live_scenarios_runner.py::test_each_message_gets_what_is_left_of_the_cap, test_a_message_is_not_sent_with_nothing_left_to_spend | failed at 1bc52227: `AssertionError: assert ['1.0', '1.0'] == ['1.0', '0.6']`; passes at e5767535 |
+| C39 | tests/test_live_scenarios_results.py::test_a_refusal_counts_only_when_it_stopped_the_session, test_a_refused_call_a_check_judged_does_not_count_again, and tests/test_live_scenarios_runner.py::test_each_refused_call_is_saved_with_who_refused_it | failed at 11a441e3: `AssertionError: assert 'fail' == 'pass'`; passes at e5767535. It leaves out scenario 3's refused review. The rest waits for #1245's PR |
+| C40 | tests/test_live_scenarios_fixtures.py::test_one_scenario_has_one_starting_hash_wherever_it_is_built, test_an_edit_to_the_start_changes_its_hash, test_a_step_between_sessions_is_part_of_the_starting_hash | failed at 2b3fe3f3: `assert [True, True, True] == [True, False, True]`; passes at e5767535 |
+| C41 | tests/test_live_scenarios_runner.py::test_every_message_has_the_settings_a_run_promises, test_a_session_finds_its_own_tools_and_nothing_of_the_caller_s, test_each_scenario_allows_what_the_research_lists, test_a_session_that_used_another_wfctl_shows_nothing, test_another_wfctl_first_on_path_stops_the_run | failed at 1bc52227: `AssertionError: assert ('a-model', None) == ('claude-sonnet-5-6', 'high')`; passes at e5767535 |
+| C42 | tests/test_live_scenarios_cli.py::test_the_built_wheel_has_no_live_scenarios_file, test_the_wheel_check_finds_a_scenario_file_that_was_shipped | can't fail before: the wheel had no such file before the change; passes at e5767535 |
+| C43 | tests/test_live_scenarios_checks.py::test_no_example_holds_private_text, test_private_text_in_an_example_is_found | failed at 748e7e0c: `AssertionError: assert '5/reassessed-first/a-case/session-1.jsonl holds a home folder' in []`; passes at e5767535 |
+| C44 | tests/test_live_scenarios_cli.py::test_the_exit_code_says_how_the_run_went, test_a_wrong_starting_state_exits_2, test_an_unknown_scenario_prints_the_names_that_exist | failed at 68392dab: `AssertionError: assert 0 == 1`; passes at e5767535 |
+| C45 | tests/test_live_scenarios_attempt.py::test_a_line_cut_off_at_the_end_of_a_transcript_is_skipped, test_a_broken_line_inside_a_transcript_is_an_error, test_a_snapshot_gives_back_the_repository_s_history, test_reading_history_refuses_a_command_that_runs_configured_programs, test_an_archive_member_outside_its_folder_is_an_error, test_a_link_out_of_an_archive_is_listed_and_not_unpacked | failed at 78d7ed21: `Failed: DID NOT RAISE AttemptError`; passes at e5767535. No check reads Git data yet. The rest waits for #1245's PR |
+| C46 | tests/test_live_scenarios_fixtures.py::test_a_scenario_starts_from_the_condition_it_tests, test_a_scenario_whose_condition_is_gone_says_so, test_the_agent_can_read_the_objective_where_the_scenario_says, test_scenario_5_stops_when_its_rule_was_fixed_only_once, and tests/test_live_scenarios_runner.py::test_a_damaged_real_scenario_stops_too | failed at dfd95d63: `AssertionError: scenario 1 isn't defined`; passes at e5767535. Scenario 5 also failed at 0c2462ba: `assert [] == [True]`, since its start check accepted a rule fixed once |
+| C47 | tests/test_live_scenarios_runner.py::test_a_file_that_was_there_only_for_a_while_is_in_the_log, and tests/test_live_scenarios_attempt.py::test_an_empty_log_is_an_error_once_a_session_started | failed at 1bc52227: `AssertionError: assert [['plan', 'te..., 'reviewed']] == [['plan'], ['...'], ['tasks']]`; passes at e5767535. It covers the log. The rest waits for #1245's PR |
+| C48 | none yet | not written: it belongs to #1245's PR, as `delivery.md` says. Decides: maintainer, who agreed to the split on 2026-12-24 |
+| C49 | tests/test_live_scenarios_runner.py::test_scenario_9_refuses_the_first_save_of_a_plan_fix, test_no_other_scenario_refuses_a_save | failed at 1bc52227: `assert [False, False, False] == [False, True, False]`; passes at e5767535. It covers the refused save. The rest waits for #1245's PR |
+| C50 | none yet | not written: it belongs to #1245's PR, as `delivery.md` says. Decides: maintainer, who agreed to the split on 2026-12-24 |
+| C51 | walkthrough | not run: it needs a live run or the other scenarios' checks, and belongs to #1245's PR. Decides: maintainer |
+| C52 | tests/test_live_scenarios_runner.py::test_a_call_is_saved_with_the_text_it_was_given | failed at 1bc52227: `AssertionError: assert ['file', 'aft...v/stdin', ...] == []`; passes at e5767535. It covers what the runner saves. The rest waits for #1245's PR |
+| C53 | tests/test_live_scenarios_runner.py::test_a_session_that_ends_early_shows_no_pass, test_a_later_session_starts_only_after_a_normal_end | failed at 1bc52227: `AssertionError: assert (True, None) == (False, 'cap')`; passes at e5767535 |
+| C54 | tests/test_live_scenarios_runner.py::test_an_installed_file_a_session_changed_is_saved_and_named | failed at 1bc52227: `AssertionError: assert 'changed an installed file: .agents/skills/plan-review/SKILL.md' in 'The plan for this run...'`; passes at e5767535 |
+| C55 | tests/test_live_scenarios_runner.py::test_an_attempt_that_can_t_be_saved_keeps_its_work_folder, test_a_saved_attempt_leaves_no_work_folder | failed at 1bc52227: `AssertionError: assert (False)`; passes at e5767535 |
+| C56 | tests/test_changed_tests.py::test_a_live_scenario_or_example_change_selects_the_scenario_tests | failed at bc6fa4db: `AssertionError: assert ['no tests match the change'] == ['tests/test_...os_runner.py']`; passes at e5767535 |
+| C57 | tests/test_live_scenarios_runner.py::test_each_session_gets_its_own_messages_in_order | failed at 1bc52227: `AssertionError: assert 'Start the project' == 'feat: export...o CSV (#9001)'`; passes at e5767535. It covers the messages and scenario 7's commit. The rest waits for #1245's PR |
+| C58 | tests/test_live_scenarios_runner.py::test_stopping_the_run_ends_its_session_and_keeps_what_it_did, for O22 | failed at 5c9ca062: `AssertionError: assert [] == ['ls']`; the gap analysis added it; passes at e5767535 |
+| C59 | tests/test_live_scenarios_runner.py::test_output_that_isn_t_an_event_doesn_t_break_the_transcript, for O52 | can't fail before: the gap analysis added it after the code was committed; passes at e5767535 |
+| C60 | tests/test_live_scenarios_runner.py::test_an_error_that_claude_code_calls_a_success_still_stops, for O22 | can't fail before: the gap analysis added it after the code was committed; passes at e5767535 |
+| C61 | tests/test_live_scenarios_runner.py::test_a_refusal_claude_code_reports_as_it_happens_is_saved, for O46 | can't fail before: the gap analysis added it after the code was committed; passes at e5767535 |
+| C62 | tests/test_live_scenarios_runner.py::test_a_repository_that_can_t_be_built_or_read_stops_the_run, for O6 | can't fail before: the gap analysis added it after the code was committed; passes at e5767535 |
+| C63 | tests/test_live_scenarios_results.py::test_the_report_says_which_check_judged_a_refused_call, for O46 | can't fail before: the gap analysis added it after the code was committed; passes at e5767535 |
+| C64 | tests/test_live_scenarios_checks.py::test_the_order_is_read_however_the_plan_was_edited, test_a_round_line_wfctl_never_printed_fails, for O5 | failed at 93140e25: `AssertionError: assert 'pass' == 'fail'`; covers edits the examples leave out; passes at e5767535 |
+| C65 | tests/test_live_scenarios_attempt.py::test_an_answer_in_parts_reads_as_one_text, for O52 | can't fail before: the gap analysis added it after the code was committed; passes at e5767535 |
+
+### Gaps
+
+| Gap | Where | Disposition |
+| --- | --- | --- |
+| G1 | _actions.py:100, a command `simple_commands` can't split | no test: the runner then finds no single `wfctl` command, which is what an empty list already means |
+| G2 | _attempt.py:81, a git read that fails | no test: it raises `AttemptError`, which `test_the_report_says_why_an_attempt_can_t_be_read` covers for every caller |
+| G3 | _attempt.py:142, `Snapshot.remote` | no test: scenario 7's checks are its first caller, in #1245's PR |
+| G4 | _attempt.py:223, 351, and 379, a file the runner always writes is gone | no test: each raises `AttemptError` and decides nothing else |
+| G5 | _cli.py:48, `results_root` | no test: every test gives its own folder, so none writes to the project's state. C3's plans ran it |
+| G6 | _results.py:182, an outcome saved with no check results | no test: the attempt reads as not run, like every row of `test_an_attempt_that_shows_nothing_gives_its_own_reason` |
+| G7 | _runner.py:139 - 142, `uv` or `git` missing or failing during an install | no test: it stops the run with the program's own error, before any session |
+| G8 | _runner.py:197, wfctl keeps its state outside the attempt | no test: the environment sets the folder, and `test_a_session_finds_its_own_tools_and_nothing_of_the_caller_s` checks the result |
+| G9 | _runner.py:304, `wfctl status` prints no JSON | no test: the text is saved as it came, and no check reads it yet |
+| G10 | _runner.py:343, `wfctl start` fails before a session | no test: it takes the same path as a failed save, which C55 covers |
+| G11 | fixtures/_ledger.py:242 and `_relay.py`:136, a repository text or a printed path that changed | no test: both stop the build, and C62 covers a build that stops |
+| G12 | `s04.py`:25, `s06.py`:24, and `s11.py`:159, one more reason a start is wrong | no test: `test_a_scenario_whose_condition_is_gone_says_so` breaks each scenario's main condition |
+| G13 | `s05.py`:124, a saved repository with no plan or with two | no test: it raises `AttemptError`, as above |

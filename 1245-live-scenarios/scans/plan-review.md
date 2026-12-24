@@ -214,3 +214,9 @@
 - Signed off: plan.md 92b732604ad335e856753260008a41e1189a5dbf
 - Reason: The maintainer signed off on the plan without a fourth full plan review. Three full reviews left no blocker open. Three changes came after the third one: when an attempt counts as finished, where the list of required examples is kept, and how each tracker and wfctl call is saved. An independent review covered the updated cases in the test plan. The maintainer also accepts that test sessions have a spending cap and no time limit.
 - Reviewed copy: compared
+
+## Sign-off 2026-12-24T19:01Z
+
+- Signed off: plan.md 92b732604ad335e856753260008a41e1189a5dbf
+- Reason: The maintainer signed off on the plan without a fourth full plan review. Three full reviews left no blocker open. Three changes came after the third one: when an attempt counts as finished, where the list of required examples is kept, and how each tracker and wfctl call is saved. An independent review covered the updated cases in the test plan. The maintainer also accepts that test sessions have a spending cap and no time limit.
+- Reviewed copy: compared
