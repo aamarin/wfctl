@@ -219,6 +219,9 @@ class Repository:
         found = {name: _hash(data.replace(here, b"<attempt>")) for name, data in parts.items()}
         return _hash(json.dumps(found, sort_keys=True).encode())
 
+    def refuse_first_fix(self, *findings: str) -> None:
+        pass
+
     def write(self, path: str, text: str) -> None:
         target = self.repo / path
         target.parent.mkdir(parents=True, exist_ok=True)

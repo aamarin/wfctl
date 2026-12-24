@@ -18,7 +18,7 @@ from live_scenarios import _cli, _runner
 from live_scenarios._attempt import Planned, SavedRun
 from live_scenarios._model import Scenario, Session, Variant
 from live_scenarios.fixtures._repository import Repository, prompt_hashes
-from tests.live_scenarios_support import RECORD, StandInClaude, outcome, saved
+from tests.live_scenarios_support import RECORD, StandInClaude, build_small, outcome, saved
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -74,17 +74,10 @@ def installed(monkeypatch: pytest.MonkeyPatch) -> None:
         commit, Path(sys.prefix), Path(sys.executable).parent / "wfctl"))
 
 
-BRANCH = "9001-csv-export"
-
-
-def build(repository: Repository) -> None:
-    repository.begin({"README.md": "# ledger\n"}, BRANCH)
-
-
 def made_up(number: int, *names: str, cap: float = 1.5) -> Scenario:
     """A scenario whose first variant runs by default."""
     return Scenario(number=number, title=f"Made-up scenario {number}", variants=tuple(
-        Variant(name=name, build=build, expected=lambda repository: [], checks=(), default=at == 0,
+        Variant(name=name, build=build_small, expected=lambda repository: [], checks=(), default=at == 0,
                 sessions=(Session(("/plan-review",), cap=cap),))
         for at, name in enumerate(names or ("main",))
     ))
@@ -163,7 +156,7 @@ def test_the_plan_counts_saved_attempts_that_already_match(
     monkeypatch.setattr(_runner, "resolve", lambda rev: "1" * 40)
     variant = made_up(5).variants[0]
     repository = Repository(tmp_path / "another", Path(sys.executable).parent / "wfctl")
-    build(repository)
+    build_small(repository)
     match = {"start": repository.starting_hash(variant.sessions), "allow": [],
              "prompts": prompt_hashes(variant.sessions)}
     run = SavedRun.create(results / "a-run", {

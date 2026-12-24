@@ -5,11 +5,17 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections.abc import Iterable, Mapping
+from functools import cache
 from pathlib import Path
 from typing import Any
 
 from live_scenarios._attempt import SavedAttempt
+from live_scenarios.fixtures._repository import Repository
+
+WFCTL = Path(sys.executable).parent / "wfctl"
+BRANCH = "9001-csv-export"
 
 RECORD: dict[str, Any] = {
     "wfctl_commit": "1" * 40, "instructions": "sha256:" + "2" * 64, "scenario": 5,
@@ -192,3 +198,25 @@ class StandInClaude:
         """What it was started with, once for each message."""
         log = self.folder / "messages.jsonl"
         return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+
+def build_small(repository: Repository) -> None:
+    """The smallest repository a scenario can start from: a plan and an issue.
+    It's built once and copied, since `install-skills` is most of a build."""
+    if repository.tested_wfctl == WFCTL:
+        shutil.copytree(Path(_small().name) / "attempt", repository.root, symlinks=True)
+    else:
+        _build(repository)
+
+
+@cache
+def _small() -> tempfile.TemporaryDirectory[str]:
+    folder = tempfile.TemporaryDirectory(prefix="small-")
+    _build(Repository(Path(folder.name) / "attempt", WFCTL))
+    return folder
+
+
+def _build(repository: Repository) -> None:
+    repository.begin({"README.md": "# ledger\n"}, BRANCH)
+    repository.add_issue(9001, "Export transactions to CSV", "Users need a spreadsheet.")
+    repository.write(f"specs/{BRANCH}/plan.md", "# Plan\n")

@@ -92,6 +92,15 @@ def approves(name: str, call: Mapping[str, Any]) -> Answer:
     return _judge(str(call.get("command", "")), either, _command_approves)
 
 
+def simple_commands(text: str) -> list[list[str]]:
+    """The words of each command in `text`, without what only wraps it. Text
+    that can't be split has none."""
+    try:
+        return [command.words for command in _unwrapped(_split(text)[0]) if command.words]
+    except _Unreadable:
+        return []
+
+
 def _judge(text: str, names: re.Pattern[str], judge: Callable[[_Command], Answer]) -> Answer:
     if not names.search(text):
         return "no"

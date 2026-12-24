@@ -97,13 +97,45 @@ def _run(args: argparse.Namespace) -> int:
     try:
         tested = _runner.install(commit, work / "wfctl")
         ready = _runner.prepare(selected, tested, work / "attempts")
-        print(_plan(ready, others, commit, args), flush=True)
+        _say(_plan(ready, others, commit, args))
         if not args.start:
+            shutil.rmtree(work)
             return 0
         _runner.grant(ready, tested)
-        raise RunStopped("no session can start yet")
-    finally:
+        run = _start(ready, others, commit, args)
+        unsaved = _runner.run(ready, run, _runner.Settings(args.model, args.effort), _say)
+    except RunStopped:
         shutil.rmtree(work)
+        raise
+    # What couldn't be saved exists only there.
+    if not unsaved:
+        shutil.rmtree(work)
+    results = _results.judge_run(run)
+    _say("\n".join(_results.report_end(run, results)))
+    _say(f"Results: {run.folder}")
+    return 0
+
+
+def _say(text: str) -> None:
+    """Shown at once, since a run takes minutes and goes on in the background."""
+    print(text, flush=True)
+
+
+def _start(
+    ready: Sequence[Prepared], others: Sequence[Target], commit: str, args: argparse.Namespace,
+) -> SavedRun:
+    folder = results_root() / _runner.run_name(commit)
+    try:
+        return SavedRun.create(folder, {
+            "commit": commit, "model": args.model, "effort": args.effort, "summary": None,
+            "planned": [
+                {"scenario": one.target.scenario.number, "variant": one.target.variant.name, "attempt": 1}
+                for one in ready
+            ],
+            "not_selected": [target.name for target in others], "cannot_run": {},
+        })
+    except FileExistsError:
+        return SavedRun(folder)
 
 
 def _plan(

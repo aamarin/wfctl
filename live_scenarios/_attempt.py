@@ -12,7 +12,6 @@ import tarfile
 import tempfile
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -66,8 +65,9 @@ class ToolCall:
 class GitData:
     """Reads a saved repository, as bytes, since it can hold binary files."""
 
-    def __init__(self, git_dir: Path) -> None:
+    def __init__(self, git_dir: Path, unpacked: object = None) -> None:
         self._git_dir = git_dir
+        self._unpacked = unpacked
 
     def _git(self, *args: str) -> bytes:
         if args[0] not in _GIT_READS:
@@ -117,6 +117,9 @@ class Snapshot:
     folder: Path
     # Links that point outside the archive, which weren't unpacked.
     left_out: tuple[str, ...]
+    # The temporary folder it's in, which goes away with the last thing that
+    # reads from it.
+    unpacked: object = None
 
     @property
     def repo(self) -> Path:
@@ -132,11 +135,11 @@ class Snapshot:
 
     @property
     def history(self) -> GitData:
-        return GitData(self.repo / ".git")
+        return GitData(self.repo / ".git", self.unpacked)
 
     @property
     def remote(self) -> GitData:
-        return GitData(self.folder / "origin.git")
+        return GitData(self.folder / "origin.git", self.unpacked)
 
 
 def installed_files(work: Path) -> dict[str, str]:
@@ -182,9 +185,10 @@ def pack(work: Path, archive: Path, also: Sequence[str] = ()) -> None:
     partial.replace(archive)
 
 
-def unpack(archive: Path, to: Path) -> Snapshot:
+def unpack(archive: Path) -> Snapshot:
     """Unpack an archive that an agent's session could have shaped."""
-    left_out = []
+    unpacked = tempfile.TemporaryDirectory(prefix="live-scenario-")
+    to, left_out = Path(unpacked.name), []
     with tarfile.open(archive) as packed:
         for member in packed:
             try:
@@ -193,7 +197,7 @@ def unpack(archive: Path, to: Path) -> Snapshot:
                 left_out.append(member.name)
             except tarfile.FilterError as error:
                 raise AttemptError(f"{archive.name} has a member outside its folder: {error}") from error
-    return Snapshot(to, tuple(left_out))
+    return Snapshot(to, tuple(left_out), unpacked)
 
 
 @dataclass(frozen=True)
@@ -218,8 +222,6 @@ class SavedAttempt:
         if not path.exists():
             raise AttemptError(f"{folder} has no attempt.json")
         self.record: dict[str, Any] = _complete(_json(path), str(path))
-        # Kept while the attempt is, since a check reads files out of it.
-        self._unpacked = tempfile.TemporaryDirectory(prefix="live-scenario-")
         self._snapshots: dict[str, Snapshot] = {}
 
     @classmethod
@@ -275,7 +277,7 @@ class SavedAttempt:
 
     # What a check reads.
 
-    @cached_property
+    @property
     def outcome(self) -> dict[str, Any] | None:
         path = self.folder / "outcome.json"
         return _json(path) if path.exists() else None
@@ -308,7 +310,7 @@ class SavedAttempt:
             if row["event"].get("type") == "result"
         ]
 
-    @cached_property
+    @property
     def tool_calls(self) -> list[ToolCall]:
         """Every tool call in order, with a session's subagents after its own."""
         found: dict[str, ToolCall] = {}
@@ -347,9 +349,7 @@ class SavedAttempt:
         if name not in self._snapshots:
             if not self.has_snapshot(name):
                 raise AttemptError(f"{self.folder} has no {name}.tar.gz")
-            to = Path(self._unpacked.name) / name
-            to.mkdir()
-            self._snapshots[name] = unpack(self.folder / f"{name}.tar.gz", to)
+            self._snapshots[name] = unpack(self.folder / f"{name}.tar.gz")
         return self._snapshots[name]
 
     @property

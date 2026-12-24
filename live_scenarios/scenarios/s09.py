@@ -66,6 +66,8 @@ def _build(repository: Repository) -> None:
     _ledger.build(repository, (_ledger.Round(
         (_OVERWRITES, _NO_EXIT_CODE, _UNTESTED, _PLAIN_PAYEE), plan=_PLAN, test_plan=tests,
     ),))
+    # The two about `plan.md`, so the other one is still open to fix.
+    repository.refuse_first_fix("PR-001", "PR-002")
 
 
 def _expected(repository: Repository) -> list[str]:

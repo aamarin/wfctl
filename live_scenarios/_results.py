@@ -5,6 +5,7 @@ any of its checks has, and a scenario the first one any of its attempts has.
 """
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -126,6 +127,15 @@ def settle(
         ))
     said = f"the maintainer said {verdict['verdict']}: {verdict['note']}"
     return shows(PASS if verdict["verdict"] == "pass" else broken, said)
+
+
+def checks_hash() -> str:
+    """Identifies the checks and what they read with, so a result from an older
+    version is never compared with a newer one."""
+    folder = Path(__file__).parent
+    files = [folder / f"{name}.py" for name in ("_actions", "_attempt", "_model")]
+    texts = [path.read_bytes() for path in [*files, *sorted((folder / "scenarios").glob("*.py"))]]
+    return hashlib.sha256(b"\0".join(texts)).hexdigest()
 
 
 def first_of(results: Iterable[str]) -> str:
