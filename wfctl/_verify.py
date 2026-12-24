@@ -43,6 +43,9 @@ LIGHT_RECORD_NAME = "verify-light.json"
 # and a branch switch would get past a lock kept there (`one-verify-per-worktree`).
 LOCK_NAME = "wfctl-verify.lock"
 _RECHECK_SECONDS = 0.1
+# Ctrl-C at a terminal reaches the command too, and a test runner needs a moment
+# to stop its tests and print what it has.
+_INTERRUPT_SECONDS = 3.0
 _TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
 # Every key a record must carry to be usable. A record missing any of them is
@@ -420,14 +423,37 @@ def _describe_run(lock: RunLock, kind: str, sha: str, record: Path) -> None:
         })
 
 
+def _run_command(argv: list[str], repo_root: Path, lock_fd: int | None) -> int:
+    """Run one command and return its exit code. An interrupt never kills it.
+
+    `subprocess.run` would kill it. A command that is a script, such as a Python
+    wrapper around pytest, then leaves its tests running without the lock, since
+    Python closes the descriptor in every child it starts. Left alone, the
+    command holds the lock until its tests end.
+    """
+    proc = subprocess.Popen(argv, cwd=repo_root, pass_fds=() if lock_fd is None else (lock_fd,))
+    try:
+        return proc.wait()
+    except KeyboardInterrupt:
+        try:
+            proc.wait(_INTERRUPT_SECONDS)
+        except subprocess.TimeoutExpired:
+            console.print(
+                f"[yellow]⚠[/yellow] Interrupted, but {escape(argv[0])} (process {proc.pid}) "
+                "is still running. This run won't record a result.",
+                soft_wrap=True,
+            )
+        raise
+
+
 def run_verification(
     repo_root: Path, commands: list[list[str]], lock_fd: int | None = None,
 ) -> list[CommandResult]:
     """Run every command in order and return one result for each.
 
-    Each command inherits `lock_fd`, the worktree's lock. If wfctl is killed, the
-    lock then stays held until the command ends, since the command is what a
-    second run would compete with.
+    Each command inherits `lock_fd`, the worktree's lock. If wfctl is killed or
+    interrupted, the lock then stays held until the command ends, since the
+    command is what a second run would compete with.
 
     Output is inherited, not captured: a suite that runs for minutes behind
     `capture_output=True` prints nothing until it finishes, which is
@@ -451,9 +477,7 @@ def run_verification(
         console.print(f"[dim]→[/dim] {escape(shlex.join(argv))}")
         started = time.monotonic()
         try:
-            code = subprocess.run(
-                argv, cwd=repo_root, pass_fds=() if lock_fd is None else (lock_fd,)
-            ).returncode
+            code = _run_command(argv, repo_root, lock_fd)
         except (FileNotFoundError, NotADirectoryError):
             console.print(f"[red]✗ {escape(argv[0])}: no such executable[/red]")
             code = 127

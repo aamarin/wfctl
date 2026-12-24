@@ -437,16 +437,15 @@ def test_interruption_writes_nothing_and_preserves_the_previous_record(
     _write_config(repo_root, json.dumps({"verify": [ok, ok, ok]}))
 
     calls = {"n": 0}
-    real = subprocess.run
+    real = _verify._run_command
 
-    def interrupt_on_second(*args: object, **kw: object):
-        if args and isinstance(args[0], list) and args[0] == ok:
-            calls["n"] += 1
-            if calls["n"] == 2:
-                raise KeyboardInterrupt
-        return real(*args, **kw)  # type: ignore[call-overload]
+    def interrupt_on_second(argv: list[str], root: Path, lock_fd: int | None) -> int:
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise KeyboardInterrupt
+        return real(argv, root, lock_fd)
 
-    monkeypatch.setattr(subprocess, "run", interrupt_on_second)
+    monkeypatch.setattr(_verify, "_run_command", interrupt_on_second)
     with pytest.raises(KeyboardInterrupt):
         _verify.perform(verify_repo, repo_root, "69-machine-checked-done")
 
