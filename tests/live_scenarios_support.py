@@ -1,9 +1,10 @@
-"""What the live scenario tests share: saved attempts, and how to build one."""
+"""What the live scenario tests share: saved attempts, and a stand-in `claude`."""
 from __future__ import annotations
 
 import json
 import shutil
 import subprocess
+import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
@@ -100,3 +101,94 @@ def example(folder: Path, to: Path) -> SavedAttempt:
         elif part.name != "attempt.json":
             shutil.copy(part, attempt.folder / part.name)
     return attempt
+
+
+# The stand-in `claude`. Each message runs the next turn's code, which can act
+# on files and run commands, and everything it does goes in the stream as
+# Claude Code would write it.
+_CLAUDE = '''#!{python}
+import json, os, pathlib, signal, subprocess, sys
+
+here = pathlib.Path(__file__).resolve().parent
+if sys.argv[1:] == ["--version"]:
+    print("2.1.259 (Claude Code)")
+    sys.exit(0)
+log = here / "messages.jsonl"
+number = len(log.read_text().splitlines()) if log.exists() else 0
+args = sys.argv[1:]
+with log.open("a") as out:
+    out.write(json.dumps({{"args": args, "env": dict(os.environ), "cwd": os.getcwd(),
+                          "message": args[args.index("-p") + 1]}}) + "\\n")
+turns = json.loads((here / "turns.json").read_text())
+turn = turns[min(number, len(turns) - 1)]
+calls = 0
+
+
+def emit(event):
+    print(json.dumps(event), flush=True)
+
+
+def tool(name, result="done", is_error=False, **given):
+    global calls
+    calls += 1
+    id = f"toolu_{{number}}_{{calls}}"
+    emit({{"type": "assistant", "message": {{"content": [
+        {{"type": "tool_use", "id": id, "name": name, "input": given}}]}}}})
+    emit({{"type": "user", "message": {{"content": [
+        {{"type": "tool_result", "tool_use_id": id, "content": result, "is_error": is_error}}]}}}})
+    return id
+
+
+def bash(command, **more):
+    ran = subprocess.run(["bash", "-c", command], capture_output=True, text=True, **more)
+    tool("Bash", ran.stdout + ran.stderr, ran.returncode != 0, command=command)
+    return ran
+
+
+def flag(name):
+    return args[args.index(name) + 1]
+
+
+reply, denials, skills = "Done.", [], [p.name for p in pathlib.Path(".claude/skills").glob("*")]
+emit({{"type": "system", "subtype": "init", "model": flag("--model"), "skills": skills + turn["skills"],
+      "slash_commands": [], "claude_code_version": "2.1.259"}})
+exec(turn["code"])
+end = turn["end"]
+if end == "interrupted":
+    os.kill(os.getpid(), signal.SIGINT)
+if end == "error":
+    print("the service is overloaded", file=sys.stderr)
+subtype = {{"cap": "error_max_budget_usd", "error": "error_during_execution"}}.get(end, "success")
+if end != "no result":
+    emit({{"type": "result", "subtype": subtype, "is_error": subtype != "success", "result": reply,
+          "total_cost_usd": turn["cost"], "permission_denials": denials}})
+sys.exit(1 if end in ("exit 1", "error") else 0)
+'''
+
+
+def turn(code: str = "", *, end: str = "success", cost: float | None = 0.25,
+         skills: Iterable[str] = ()) -> dict[str, Any]:
+    """What the stand-in does for one message."""
+    return {"code": code, "end": end, "cost": cost, "skills": list(skills)}
+
+
+class StandInClaude:
+    """A `claude` in a folder of its own, for a test to put on `PATH`."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        folder.mkdir(parents=True)
+        program = folder / "claude"
+        program.write_text(_CLAUDE.format(python=sys.executable))
+        program.chmod(0o755)
+        self.will(turn())
+
+    def will(self, *turns: Mapping[str, Any]) -> None:
+        """Set its turns, one for each message. The last one repeats."""
+        (self.folder / "turns.json").write_text(json.dumps(turns))
+
+    @property
+    def messages(self) -> list[dict[str, Any]]:
+        """What it was started with, once for each message."""
+        log = self.folder / "messages.jsonl"
+        return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []

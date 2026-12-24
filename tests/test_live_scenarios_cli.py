@@ -5,12 +5,20 @@ stand-in `claude` from `live_scenarios_support`.
 """
 from __future__ import annotations
 
+import ast
+import os
 import subprocess
 import sys
 import zipfile
 from pathlib import Path
 
 import pytest
+
+from live_scenarios import _cli, _runner
+from live_scenarios._attempt import Planned, SavedRun
+from live_scenarios._model import Scenario, Session, Variant
+from live_scenarios.fixtures._repository import Repository, prompt_hashes
+from tests.live_scenarios_support import RECORD, StandInClaude, outcome, saved
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -41,3 +49,160 @@ def test_the_wheel_check_finds_a_scenario_file_that_was_shipped() -> None:
     show that its check works."""
     names = ["wfctl/cli.py", "live_scenarios/_runner.py"]
     assert _shipped_scenario_files(names) == ["live_scenarios/_runner.py"]
+
+
+@pytest.fixture
+def claude(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> StandInClaude:
+    stand_in = StandInClaude(tmp_path / "stand-in")
+    monkeypatch.setenv("PATH", f"{stand_in.folder}{os.pathsep}{os.environ['PATH']}")
+    return stand_in
+
+
+@pytest.fixture
+def results(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Where the runs in a test are saved."""
+    root = tmp_path / "state/.live-scenarios"
+    monkeypatch.setattr(_cli, "results_root", lambda: root)
+    return root
+
+
+@pytest.fixture
+def installed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Use the suite's own wfctl, since installing a commit takes seconds. One
+    test in `test_live_scenarios_runner.py` installs a real one."""
+    monkeypatch.setattr(_runner, "install", lambda commit, to: _runner.Tested(
+        commit, Path(sys.prefix), Path(sys.executable).parent / "wfctl"))
+
+
+BRANCH = "9001-csv-export"
+
+
+def build(repository: Repository) -> None:
+    repository.begin({"README.md": "# ledger\n"}, BRANCH)
+
+
+def made_up(number: int, *names: str, cap: float = 1.5) -> Scenario:
+    """A scenario whose first variant runs by default."""
+    return Scenario(number=number, title=f"Made-up scenario {number}", variants=tuple(
+        Variant(name=name, build=build, expected=lambda repository: [], checks=(), default=at == 0,
+                sessions=(Session(("/plan-review",), cap=cap),))
+        for at, name in enumerate(names or ("main",))
+    ))
+
+
+@pytest.fixture
+def scenarios(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(_cli, "SCENARIOS", (made_up(5, "main", "other"), made_up(6, cap=0.75)))
+
+
+def sources() -> dict[str, str]:
+    folder = REPO_ROOT / "live_scenarios"
+    return {str(path.relative_to(folder)): path.read_text() for path in folder.rglob("*.py")}
+
+
+def test_no_module_in_the_folder_imports_wfctl() -> None:
+    """The runner tests whichever commit it's given, so the code it imports
+    can't come from the checkout."""
+    found = [
+        name for name, text in sources().items() for node in ast.walk(ast.parse(text))
+        if isinstance(node, ast.Import | ast.ImportFrom)
+        and "wfctl" in {(getattr(node, "module", "") or "").split(".")[0],
+                        *(alias.name.split(".")[0] for alias in node.names)}
+    ]
+    assert found == []
+
+
+def started_programs(text: str) -> set[object]:
+    """What each command line in a module starts, and each program it looks up."""
+    found: set[object] = set()
+    for node in ast.walk(ast.parse(text)):
+        items = node.elts if isinstance(node, ast.List | ast.Tuple) else getattr(node, "args", [])
+        if isinstance(items, list) and items and isinstance(items[0], ast.Constant):
+            found.add(items[0].value)
+    return found
+
+
+def test_only_the_runner_can_start_an_agent() -> None:
+    """One place starts sessions, so one place has to hold the cap."""
+    starting = {name for name, text in sources().items() if "claude" in started_programs(text)}
+    assert starting == {"_runner.py"}
+
+
+def test_the_plan_says_what_a_run_would_cost_and_starts_nothing(
+    claude: StandInClaude, results: Path, installed: None, scenarios: None, tmp_path: Path,
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The maintainer says yes to this text, so all of it is compared."""
+    monkeypatch.setattr(_runner, "resolve", lambda rev: "1" * 40)
+    monkeypatch.setattr(_runner, "uncommitted_edits", lambda: ["wfctl/cli.py"])
+    assert _cli.main(["run", "5", "--repeat", "3"]) == 0
+    assert capsys.readouterr().out == f"""\
+The plan for this run. Nothing starts without --start.
+
+wfctl commit: {"1" * 40}
+Model: claude-sonnet-5-6, high effort
+
+Scenario 5: Made-up scenario 5
+  main: 3 attempts, 1 session each, capped at $1.50
+
+Sessions: 3
+Total cap: $4.50, approximate, since a session can finish the request that crosses its cap
+Variants not selected: 5:other
+Warning: wfctl/ has uncommitted edits, and this run won't test them: wfctl/cli.py
+"""
+    assert claude.messages == []
+    assert not results.exists()
+
+
+def test_the_plan_counts_saved_attempts_that_already_match(
+    claude: StandInClaude, results: Path, installed: None, scenarios: None, tmp_path: Path,
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Three attempts can come from more than one day, so a run that would
+    repeat a saved one says so before anybody pays for it."""
+    monkeypatch.setattr(_runner, "resolve", lambda rev: "1" * 40)
+    variant = made_up(5).variants[0]
+    repository = Repository(tmp_path / "another", Path(sys.executable).parent / "wfctl")
+    build(repository)
+    match = {"start": repository.starting_hash(variant.sessions), "allow": [],
+             "prompts": prompt_hashes(variant.sessions)}
+    run = SavedRun.create(results / "a-run", {
+        "commit": "1" * 40, "model": RECORD["model"], "effort": "high", "summary": None,
+        "planned": [{"scenario": 5, "variant": "main", "attempt": n} for n in (1, 2, 3)],
+        "not_selected": [], "cannot_run": {},
+    })
+    for number, (changes, ended) in enumerate([
+        ({}, outcome()), ({"effort": "low"}, outcome()), ({}, outcome(finished=False)),
+    ], 1):
+        attempt = saved(run.folder_of(Planned(5, "main", number)), **{**match, **changes})
+        attempt.save_outcome(ended)
+    assert _cli.main(["run", "5"]) == 0
+    out = capsys.readouterr().out
+    assert "  main: 1 attempt, 1 session, capped at $1.50\n    1 saved attempt already matches" in out
+
+
+def test_a_plan_can_name_a_variant_or_all_of_them(
+    claude: StandInClaude, results: Path, installed: None, scenarios: None,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    for targets, lines in {
+        ("all",): ["Sessions: 2", "Total cap: $2.25", "Variants not selected: 5:other"],
+        ("5:other",): ["Sessions: 1", "Variants not selected: 5:main"],
+        ("5:all", "5"): ["Sessions: 2", "Variants not selected: none"],
+    }.items():
+        assert _cli.main(["run", *targets]) == 0
+        out = capsys.readouterr().out
+        assert [line for line in lines if line not in out] == [], out
+
+
+@pytest.mark.parametrize("target", ["7", "5:nobody", "five", "5:"])
+def test_an_unknown_scenario_prints_the_names_that_exist(
+    target: str, claude: StandInClaude, results: Path, installed: None, scenarios: None,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert _cli.main(["run", target, "--start"]) == 2
+    said = capsys.readouterr()
+    assert target in said.err
+    for name in ("5:main", "5:other", "6:main", "all"):
+        assert name in said.err
+    assert said.out == "" and claude.messages == []

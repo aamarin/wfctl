@@ -2,12 +2,18 @@
 from __future__ import annotations
 
 import argparse
+import shutil
 import subprocess
 import sys
+import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 
-from live_scenarios import _results
+from live_scenarios import _results, _runner
 from live_scenarios._attempt import SavedRun
+from live_scenarios._model import validate
+from live_scenarios._runner import Prepared, RunStopped, Target
+from live_scenarios.scenarios import SCENARIOS
 
 DEFAULT_MODEL = "claude-sonnet-5-6"
 DEFAULT_EFFORT = "high"
@@ -56,9 +62,62 @@ def _report(name: str) -> int:
     return _results.exit_code(_results.judge_run(run))
 
 
+def _targets(names: Sequence[str]) -> tuple[list[Target], list[Target]]:
+    """The variants to run, and the others of the same scenarios."""
+    every = [Target(scenario, variant) for scenario in SCENARIOS for variant in scenario.variants]
+    chosen: set[str] = set()
+    for name in names:
+        number, _, variant = name.partition(":")
+        found = [
+            target.name for target in every
+            if name == "all" and target.variant.default
+            or number == str(target.scenario.number) and (
+                variant in ("all", target.variant.name) if ":" in name else target.variant.default)
+        ]
+        chosen.update(found)
+    numbers = {target.scenario.number for target in every if target.name in chosen}
+    related = [target for target in every if target.scenario.number in numbers]
+    return ([target for target in related if target.name in chosen],
+            [target for target in related if target.name not in chosen])
+
+
+def _run(args: argparse.Namespace) -> int:
+    if args.repeat < 1:
+        raise RunStopped("--repeat needs 1 or more")
+    selected, others = _targets(args.targets)
+    if args.start:
+        _runner.refuse_start(selected, args.repeat)
+    validate(SCENARIOS)
+    _runner.check_caps(selected)
+    commit = _runner.resolve(args.rev)
+    work = Path(tempfile.mkdtemp(prefix="live-scenarios-"))
+    try:
+        tested = _runner.install(commit, work / "wfctl")
+        ready = _runner.prepare(selected, tested, work / "attempts")
+        print(_plan(ready, others, commit, args), flush=True)
+        _runner.grant(ready, tested)
+        return 0
+    finally:
+        shutil.rmtree(work)
+
+
+def _plan(
+    ready: Sequence[Prepared], others: Sequence[Target], commit: str, args: argparse.Namespace,
+) -> str:
+    """What the maintainer says yes to, so it names everything a run costs."""
+    return ""
+
+
+def _count(number: int, what: str) -> str:
+    return f"{number} {what}{'' if number == 1 else 's'}"
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "report":
         return _report(args.run)
-    print("no scenario is built yet", file=sys.stderr)
-    return 2
+    try:
+        return _run(args)
+    except RunStopped as stopped:
+        print(stopped, file=sys.stderr)
+        return 2

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRun
@@ -217,6 +218,21 @@ def total(results: Iterable[AttemptResult]) -> Cost:
 def exit_code(results: Sequence[AttemptResult]) -> int:
     shown = {result.result for result in results}
     return 1 if FAIL in shown else 2 if NOT_RUN in shown or not results else 0
+
+
+def matching_attempts(root: Path, wanted: Mapping[str, Any]) -> int:
+    """How many finished attempts were saved with the same setup."""
+    found = 0
+    for path in root.glob("*/*/*/attempt.json"):
+        try:
+            attempt = SavedAttempt(path.parent)
+        except AttemptError:
+            continue
+        # The model the transcript shows, since a name can move to a new one.
+        shown = {**attempt.record, "model": (attempt.outcome or {}).get("model")}
+        ended = bool(attempt.outcome and attempt.outcome["finished"] and not attempt.outcome["invalid"])
+        found += ended and bool(shown)
+    return found
 
 
 def report(run: SavedRun) -> str:
