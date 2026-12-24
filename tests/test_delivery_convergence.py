@@ -486,6 +486,39 @@ def test_the_handoff_keeps_what_a_restart_would_lose(fact: str) -> None:
 @pytest.mark.parametrize(
     "part",
     [
+        "Also write the commit you judged",
+        "what can go on and what waits",
+        "what would change your recommendation",
+        "After a restart, check what changed since that commit before you rely on the note",
+    ],
+)
+def test_the_handoff_note_shows_when_it_is_out_of_date(part: str) -> None:
+    """#1346 asks a fresh session to recover the next permitted action, and to
+    change course when the evidence changes. The note held the recommendation
+    with no commit to compare it against, so a later session couldn't tell that
+    a new commit had already settled the question."""
+    assert part in _failed()
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "Before you fix it or recommend another review",
+        "look for the same failure on related paths",
+        "such as other callers or other inputs of the same kind",
+        "If the finding proposes a test case, check that case against the code too",
+    ],
+)
+def test_step_one_looks_at_related_paths_before_a_local_fix(part: str) -> None:
+    """The walkthrough of the #1298 case found no sentence that sends the agent
+    to related paths. The only mention came after a fix had already missed one.
+    Step 1 covers a finding on a plan too, which the #1298 case is."""
+    assert part in _step(1)
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
         "Leave the details of an unfixed security finding out of that note and out of the "
         "`wfctl ask` question",
         "since both can be pushed",
