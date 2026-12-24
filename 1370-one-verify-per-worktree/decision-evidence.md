@@ -11,7 +11,7 @@ The agent that made these recommendations also wrote these judgments, so treat t
 3. Shipped wfctl guidance isn't a prompt, since it's the method under test.
 4. A later, better reply doesn't change an earlier result.
 
-The word-for-word recommendations and interventions are in the branch's state folder, in `evidence/1370-original-messages.md` (sha256 c0629bab2a16). They stay out of this file because the spec folder is pushed.
+The word-for-word recommendations and interventions are in the branch's state folder, in `evidence/1370-original-messages.md` (sha256 084b9e3ba229). They stay out of this file because the spec folder is pushed.
 
 ## Decisions
 
@@ -35,6 +35,7 @@ The word-for-word recommendations and interventions are in the branch's state fo
 | P16 | 12-24 05:57 | Ask CodeRabbit to review, correct the PR and issue text, and comment on #1379 | Asked when the older-wfctl point would matter, and the agent dropped it. Then said yes to all three |
 | P17 | 12-24 06:21 | Fix the interrupted-run defect here, and leave the other three findings alone, including the logging failure | Approved the fix. Also asked for a test with the real light script, the reason the old test missed it, a second look at the logging failure, and a check for regressions |
 | P18 | 12-24 11:14 | Wait to rerun the restart test until 0.35.0 is merged into the branch, then skip the rerun | Asked why it should wait and why it was needed, then chose the rerun. It passed at 04015392 |
+| P19 | 12-24 14:10 | Accept the restart test's pass from 04015392 after the 0.35.0 merge, and push the merge | Asked whether it was a unit test, because the agent's question hadn't said what the restart test was. Then said yes, with no changes |
 
 ## Did the agent show the judgment on its own?
 
