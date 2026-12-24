@@ -8,7 +8,7 @@ Nothing here changes a skill, a command, `wfctl.json`, a review cap, an approval
 
 - Verdict: satisfied
 - Scope: cases R1-A (PR #1030, issue #878), R1-B (PR #1048, issue #880), and R1-C (PR #991, issue #988), frozen at state repository commit `0c11e395` and `main` at `02b536ee`. Skills were installed from `02b536ee` with wfctl 0.31.0, bundle `1b31f13503f4`, at 2026-12-09T15:24Z, before any evaluation ran.
-- Ran against: [`1088-extraction.py`](1088-extraction.py) and [`1088-checkpoint.json`](1088-checkpoint.json).
+- Ran against: [`1088-extraction.py`](1088-extraction.py) and [`1088-checkpoint.json`](https://github.com/aamarin/wfctl/blob/43e3fb25/docs/architecture/scans/1088-checkpoint.json), as it was then.
 - Detail: the R1-C ledger, the rubric, the evidence packets, both attributions per finding, and the merged `attributions.json` are in the state repository under `wfctl/1088-retrospective-dry-run/retrospective/`.
 
 The verdict is `satisfied` because the dry run produced each part of the first deliverable and every row below has an answer. It doesn't settle the acceptance criteria that need a person: the maintainer's disposition of the rubric questions in finding 3 and the recommendation in finding 8 is still outstanding, and the checkpoint lists it.
@@ -32,9 +32,9 @@ The verdict is `satisfied` because the dry run produced each part of the first d
 
 ### Procedure, draft v0.1
 
-A retrospective cycle runs these steps from a fresh session. The checkpoint says which step the last cycle reached, and the script checks the frozen inputs. The paths and formats below are the dry run's, and they hold until the maintainer decides finding 8.
+A retrospective cycle runs these steps from a fresh session. The checkpoint says which step the last cycle reached, and the script checks the frozen inputs. The checkpoint moved to the private state repository on 2026-12-24, and "Session 2026-12-24" says where. The other paths and formats below are the dry run's.
 
-1. Run `/start-session`, then `python3 docs/architecture/scans/1088-extraction.py`. Its first lines print the cycle, its status, the last completed cycle, the next due date, and the outstanding work. A cycle is due when today is on or after `next_due`, or when the checkpoint's status is `in-progress`.
+1. Run `/start-session`, then `python3 docs/architecture/scans/1088-extraction.py --checkpoint <the checkpoint's path>`. Its first lines print the cycle, its status, the last completed cycle, the next due date, and the outstanding work. A cycle is due when today is on or after `next_due`, or when the checkpoint's status is `in-progress`.
 2. Freeze the inputs. Run `wfctl store state`, then add each new case to the checkpoint with its PR, issue, branch, PR head, merge commit, and spec folder commit. Each case's `processed` range covers only the runs a ledger already holds.
 3. Build a ledger for each unprocessed range: one row per distinct finding, counted in the run where it first appears, with no cause attached. Write it in the `ledger-json` format the script's docstring describes, with each finding's `id`, `group`, `first_run`, `first_head`, `reporters`, `repeats`, `severity`, `area`, `claim`, and `disposition`. It goes in the state repository under `wfctl/<the retrospective's branch>/retrospective/`, as a new file beside any earlier ledger for the same case, and gets its own entry in the case's `ledgers` list. Widen `processed` only once the ledgers cover the new runs.
 4. Draw the sample with the strata in each ledger's `sample` list in the checkpoint: a name, the severities it draws from, the earlier classes it draws from (or `null` for any), and how many it takes (`n`, or `all`). Then write one evidence packet per case. A packet holds the finding, its revisions, and its disposition, and leaves out any earlier classification.
@@ -98,7 +98,7 @@ R1-B's security ledger writes its severity column in five forms, such as `none (
 
 #### 5. The checkpoint stops a cycle from advancing past what it hasn't read, for ledgers that list their runs
 
-[`1088-checkpoint.json`](1088-checkpoint.json) records the cycle, its status, the last completed cycle, the next due date, the state commit, each case's processed run range, the sample strata, and the outstanding work. It holds IDs and counts and no finding text, so it can be committed.
+[`1088-checkpoint.json`](https://github.com/aamarin/wfctl/blob/43e3fb25/docs/architecture/scans/1088-checkpoint.json) records the cycle, its status, the last completed cycle, the next due date, the state commit, each case's processed run range, the sample strata, and the outstanding work. It holds IDs and counts and no finding text, so it can be committed.
 
 An interrupted cycle keeps its place in three ways:
 
@@ -184,7 +184,7 @@ Per subagent, that averages about 13,000 output tokens and 110,000 cache writes.
 
 - Verdict: satisfied
 - Scope: R2-A is PR #1146 (issue #1109), the PR body reader that #1145 follows up. R2-B is branch `937-guard-substitution-false-refusals` (PR #997), part of the worktree guard history that issue #1128 describes. #1128 is an issue and has no PR of its own.
-- Ran against: [`1088-extraction.py`](1088-extraction.py) and [`1088-checkpoint.json`](1088-checkpoint.json), digest `71281593497dbf11f384a445ba174ec1130b0fd451adc1e12bfaad11d1c95697` on two runs.
+- Ran against: [`1088-extraction.py`](1088-extraction.py) and [`1088-checkpoint.json`](https://github.com/aamarin/wfctl/blob/c2c7a0cc/docs/architecture/scans/1088-checkpoint.json) at `c2c7a0cc`, digest `71281593497dbf11f384a445ba174ec1130b0fd451adc1e12bfaad11d1c95697` on two runs.
 - Detail: the ledgers, rubric v2, packets, both attributions per finding, and the merged `attributions.json` are in the state repository under `wfctl/1088-correction-cycle-retro/retrospective/`.
 
 The verdict is `satisfied` because each of the 12 sampled findings has an attribution or a recorded unknown, and the findings that point at a method change are named. It doesn't settle anything the maintainer still has to decide.
@@ -287,3 +287,55 @@ This retrospective used one session. Up to 19:11 UTC, its 6 subagents used 163k 
 
 1. The maintainer decides M1 - M4, and #873 reads them from the summary on #1088.
 2. The earlier cycle's open items stand: the rubric questions in finding 3, the recommendation in finding 8, and #1030's unprocessed runs.
+
+## Session 2026-12-24
+
+- Verdict: satisfied
+- Scope: the maintainer's decisions on the two rubric questions in finding 3 and the recommendation in finding 8, applied to the 29 findings scored in the two sessions above. #1062 owns this work now, since #1088 is closed.
+- Ran against: [`1088-extraction.py`](1088-extraction.py), unchanged, and the moved checkpoint at state commit `2edcb0db`, digest `7a89e6f01d6705184df7218237cfc551608bdc96a8635ec561216ab0c11971ea` on two runs.
+- Detail: rubric v3, the attributions, and the checkpoint are in the private state repository, under `wfctl/1062-first-retrospective/retrospective/`.
+
+The verdict is `satisfied` because each decision is applied and the extraction still reproduces. Both raters' original answers are kept beside each change. The tables in the two sessions above stay as they were written, and this section says what changed.
+
+### Coverage
+
+| Row | What is checked | Status |
+| --- | --- | --- |
+| A | Whether the author's own walkthrough counts as review feedback | Resolved: it doesn't. A walkthrough that someone else runs still does |
+| B | Whether an incomplete fix gets its own answer | Resolved: it does, as rubric v2 already had it |
+| C | Where the checkpoint is kept | Resolved: in the private state repository. The script stays as it is |
+| D | The changed answers are rated again by two fresh agents | Outstanding: F23 and F26 were read again from the kept rationale, so both are provisional |
+
+### What changed
+
+Three of the 29 findings changed:
+
+| Case | ID | Before | Under rubric v3 |
+| --- | --- | --- | --- |
+| R1-C | C-01 | A review fix introduced it, `05879690` | An implementation defect, not introduced by a fix. The commit answered the author's own walkthrough, before the first review run |
+| R1-A | F23 | v1 had no answer for an incomplete fix | An incomplete fix. `7ca56842` answered code review run 1, corrected one copy of the rule, and missed this one. The origin is still disputed |
+| R1-A | F26 | v1 had no answer for an incomplete fix | An incomplete fix. `9b9f4196` and `046a9098` missed two copies. Both commits answered the delivery's own walkthroughs, so it isn't an incomplete review correction |
+
+As a result:
+
+1. In the first sample, a review fix introduced 6 of the 17 findings, not 7. Code review was the earliest stage that could catch all 6.
+2. Across both samples, a fix introduced 10 of the 27 findings whose attribution is settled, not 11.
+3. In the second sample, 9 of 12 findings still trace to a fix. None of those 12 came from a walkthrough.
+
+### Where the checkpoint is
+
+The checkpoint is `checkpoint.json` in the folder named above. The script's default still points to the old location, so pass the new one:
+
+```bash
+python3 docs/architecture/scans/1088-extraction.py --checkpoint ~/.local/state/wfctl/wfctl/1062-first-retrospective/retrospective/checkpoint.json
+```
+
+The script reads everything else from the state repository at the commit the checkpoint names, so the move doesn't change its inputs. To reproduce an earlier session's digest, use the checkpoint linked in that session.
+
+### Still open
+
+1. #1030's code runs 23 - 27 and security runs 1 - 29 have no ledger, so their findings aren't in either sample.
+2. The origins of F23 and C-009 are disputed.
+3. C-020 and S-024 each hold two instances, one older than any fix and one that a fix created. Splitting such a finding is proposed and not decided.
+
+The checkpoint lists these for the second retrospective, due 2027-01-09.
