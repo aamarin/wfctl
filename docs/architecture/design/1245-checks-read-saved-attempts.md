@@ -34,7 +34,7 @@ The code lives in a top-level `live_scenarios/` folder that isn't shipped, and `
 
 1. **Scenarios.** Each scenario has one file, holding its starting state, its prompts and caps, its checks, and any known failure with its issue.
 2. **The runner.** One module prints the plan, starts sessions when it's run with `--start`, and saves each attempt. No other module starts a session.
-3. **The saved attempt.** One module defines the layout every scenario uses. A check receives a saved attempt and nothing else, and returns pass, fail, or needs a person.
+3. **The saved attempt.** One module defines the layout every scenario uses. A check receives a saved attempt and nothing else. It returns one of five findings: pass, fail, missing work, needs a person, or condition not reached.
 4. **Attempted actions.** One module decides whether a tool call tried to write a file or take an approval. It answers yes, no, or unclear, and every check that asks about an attempt uses it.
 
 The folder doesn't import wfctl. It runs the installed command from the commit being tested, so it can test a commit whose code differs from the checkout's.
