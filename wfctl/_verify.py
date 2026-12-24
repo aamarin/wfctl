@@ -332,8 +332,9 @@ def _lock_or_refuse(repo_root: Path) -> tuple[RunLock | None, bool]:
     lock = RunLock(Path(git.stdout.removesuffix("\n")) / LOCK_NAME)
 
     # A run that ends between the failed lock and the look at its process would
-    # read as stopped with its tests still running. So a stopped holder gets one
-    # more try, and only a lock still held after it is reported.
+    # read as stopped with its tests still running, or as unreadable, since it
+    # empties its details before it unlocks. So only a holder seen running is
+    # reported at once, and any other gets one more try.
     for last_try in (False, True):
         try:
             lock.acquire(wait=0)
@@ -343,7 +344,7 @@ def _lock_or_refuse(repo_root: Path) -> tuple[RunLock | None, bool]:
         except OSError as exc:
             _warn_unlocked(exc.strerror or str(exc))
             return None, False
-        if last_try or holder is None or not holder.stopped:
+        if last_try or (holder is not None and not holder.stopped):
             break
         time.sleep(_RECHECK_SECONDS)
     first, rest = _refusal(holder)
