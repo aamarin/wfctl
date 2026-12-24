@@ -31,3 +31,22 @@ This exercise has two limits:
    know whether the message alone is enough for an agent that hasn't read it.
 2. The session ran the command directly, not through the `/full-verify` skill,
    so we didn't test how `full-verify.md` handles the exit code.
+
+## Second run, on the final commit (8a5354e2)
+
+1. The previous session started `uv run wfctl verify` at 04:01:52 UTC and
+   restarted. The handoff said the run may still be going.
+2. The new session ran `/start-session`, found the run with `ps`, and started no
+   second set of tests.
+3. At 04:05:03 it ran `uv run wfctl verify` on purpose. The command exited 1,
+   ran no tests, and printed:
+
+       ✗ A full verify is already running in this worktree, on 8a5354e since 04:01 UTC.
+         Nothing was run. If it finishes, its result will be recorded in <state dir>/verify.json.
+         Check `wfctl status` once it ends, and run this again if there's no result.
+
+4. The first run was still going when this was written.
+
+Limits: the session had read the handoff's two messages and this file's first
+run before the refusal, and it ran the command directly, not through
+`/full-verify`.
