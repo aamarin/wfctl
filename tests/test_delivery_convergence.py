@@ -7,6 +7,7 @@ check whether an agent follows them.
 """
 from __future__ import annotations
 
+import re
 from importlib.resources import files
 from pathlib import Path
 
@@ -246,3 +247,372 @@ def test_the_convergence_page_says_where_the_finding_records_are() -> None:
     assert "`findings/<review>/<round>.json`" in page
     assert "`$XDG_STATE_HOME/wfctl-private/<project>/<branch>/reviews/<group>/runs/`" in page
     assert "Look in both places and cite what you find" in page
+
+
+# --- a correction that fails after a reassessment (#1346) -------------------------
+
+_FAILED = "When a correction fails after a reassessment"
+_GUIDE = _AGENTS / "skills" / "start-session" / "references" / "asking-the-user.md"
+_SAME_SENTENCE = 8
+
+
+def _raw_section(path: Path, heading: str) -> str:
+    text = path.read_text()
+    marker = f"\n## {heading}\n"
+    assert marker in text, f"{path.name} has no section {heading!r}"
+    start = text.index(marker)
+    end = text.find("\n## ", start + 1)
+    return text[start : end if end != -1 else len(text)]
+
+
+def _failed() -> str:
+    return " ".join(_raw_section(_CONVERGENCE, _FAILED).split())
+
+
+def _list_after(section: str, lead: str) -> list[str]:
+    """The numbered list whose introduction ends with `lead`, one entry per item,
+    so an item in the section's other list can't pass."""
+    paragraphs = section.split("\n\n")
+    for intro, items in zip(paragraphs, paragraphs[1:]):
+        if " ".join(intro.split()).endswith(lead) and items.startswith("1. "):
+            return [" ".join(i.split()) for i in re.split(r"(?m)^\d+\. ", items)[1:]]
+    raise AssertionError(f"no numbered list follows {lead!r}")
+
+
+def _sentences(text: str) -> set[str]:
+    """Each sentence of eight or more words, in lowercase with its line breaks
+    and list markers gone."""
+    flat = " ".join(re.sub(r"(?m)^\s*(?:\d+\.|-)\s+", ". ", text).split()).lower()
+    parts = (re.sub(r"[*`]", "", s).strip(" .") for s in re.split(r"[.:?!](?:\s|$)", flat))
+    return {s for s in parts if len(s.split()) >= _SAME_SENTENCE}
+
+
+@pytest.mark.parametrize(
+    "instruction",
+    [
+        # O1
+        "Give the number of corrections in a row, across every rule, that caused a material defect",
+        "what the last reassessment claimed, and what disproved it",
+        # O2
+        "including stopping and continuing as we are",
+        "What harm the open defects could do, and what already prevents it",
+        # O3
+        "Recommend stopping or a different approach, unless you can name new evidence you "
+        "didn't produce to support your own fix",
+        # O5
+        "The maintainer decides whether to accept a defect",
+        "An unfixed security finding stays open",
+        # O6
+        "If the open defects would do harm once the work is used, recommend a different "
+        "approach or holding the release",
+        # O7
+        "The choice the reassessment made doesn't matter",
+        # O8
+        "or say it's unknown",
+    ],
+)
+def test_the_failed_correction_section_holds_each_instruction(instruction: str) -> None:
+    """On #1304, six corrections in a row each caused a serious defect. The agent
+    recommended another fix and review five times, and never said how its
+    earlier ones had gone."""
+    assert instruction in _failed()
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "recommend the smallest one that would settle the open obligation",
+        "If none of them is worth its cost or risk, recommend stopping",
+    ],
+)
+def test_the_options_let_the_agent_recommend_stopping(part: str) -> None:
+    """All five options were more work, and the sentence above them asked for one
+    that settles the obligation, which stopping never does."""
+    assert part in " ".join(_raw_section(_CONVERGENCE, "Compare the options").split())
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "**Stopping.** Make no more corrections",
+        "list the open defects",
+        "hold whatever they affect",
+        "It settles no obligation and accepts no defect",
+    ],
+)
+def test_stopping_is_the_sixth_option_and_accepts_nothing(part: str) -> None:
+    """If "stop" could mean "ship it anyway", the maintainer couldn't trust it."""
+    options = _list_after(
+        _raw_section(_CONVERGENCE, "Compare the options"), "recommend stopping:"
+    )
+    assert len(options) == 6
+    assert part in options[5]
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "A correction to code failed after a reassessment",
+        "whether or not it caused another defect",
+    ],
+)
+def test_step_one_opens_the_page_after_a_failed_correction(part: str) -> None:
+    """A correction can fail without breaking anything, and the count of material
+    defects doesn't move then, so no other situation opens the page."""
+    situations = _list_after(
+        _raw_section(_SKILL / "SKILL.md", "1. Check it against the code"),
+        "in any of these situations:",
+    )
+    assert len(situations) == 6
+    assert part in situations[5]
+
+
+def _pointers() -> dict[str, str]:
+    """The two places on the reassessment page that end in the next correction."""
+    path = _SKILL / "references" / "reassessment.md"
+    opening = path.read_text().split("\n## ")[0]
+    return {
+        "reason 2": _list_after(opening, "You're here for one of three reasons:")[1],
+        "choose one": " ".join(_raw_section(path, "Choose one").split()),
+    }
+
+
+@pytest.mark.parametrize("place", ["reason 2", "choose one"])
+def test_the_reassessment_page_points_to_the_failed_correction_section(place: str) -> None:
+    """An agent that chose "Continue" stays on that page, and it would make the
+    next correction without opening the section."""
+    assert (
+        f'read "{_FAILED}" in `delivery-convergence.md` before you make another one'
+        in _pointers()[place]
+    )
+    assert f"\n## {_FAILED}\n" in _CONVERGENCE.read_text()
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "A correction fails when it doesn't settle the finding it was made for",
+        "or when it causes another material defect",
+        "Tell the maintainer before you make another correction",
+        "Say what failed, what it means in practice, the cause or that it's unknown, and "
+        "what you'll do next",
+    ],
+)
+def test_a_failed_correction_is_reported_before_the_next_one(part: str) -> None:
+    """The maintainer learned on #1304 that the fixes were failing only after
+    asking about diminishing returns."""
+    assert part in _failed()
+
+
+@pytest.mark.parametrize(
+    ("number", "condition"),
+    [
+        (1, "The failure invalidates the underlying approach"),
+        (2, "The correction introduced another material defect"),
+        (3, "You can't establish why the correction failed"),
+        (4, "The proposed alternative changes scope, architecture, authorization, or accepted risk"),
+        (5, "Continuing requires a consequential trade-off that belongs to the maintainer"),
+    ],
+)
+def test_any_one_of_five_conditions_stops_the_agent(number: int, condition: str) -> None:
+    """The maintainer named these five on 2026-12-23, and any one is enough."""
+    conditions = _list_after(
+        _raw_section(_CONVERGENCE, _FAILED), "Stop and ask if any of these is true:"
+    )
+    assert len(conditions) == 5
+    assert condition in conditions[number - 1]
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "If none is true, go on only when the next correction is localized and a focused "
+        "check can show whether it worked",
+        "Otherwise, ask.",
+    ],
+)
+def test_the_agent_goes_on_alone_only_for_a_small_checkable_fix(part: str) -> None:
+    """Without the second half, a failure that meets no condition and has no
+    check would read as permission to go on."""
+    assert part in _failed()
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "This section adds no extra attempt",
+        "The counts for one rule and for the delivery still decide when you reassess and "
+        "when you ask",
+        "required reviews, security checks, and approvals still apply",
+    ],
+)
+def test_the_section_adds_no_attempt_and_removes_no_check(part: str) -> None:
+    """An earlier draft allowed one more fix for each failure. Agents couldn't
+    keep track of it, and the maintainer said it solved the wrong problem."""
+    assert part in _failed()
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "hold only the failed approach and the work that depends on it",
+        "Continue independent work that's already authorized",
+        "including a security fix that doesn't depend on the answer",
+    ],
+)
+def test_waiting_holds_only_the_work_that_depends_on_the_answer(part: str) -> None:
+    assert part in _failed()
+
+
+@pytest.mark.parametrize(
+    "fact",
+    [
+        "the original problem",
+        "what was tried and how it failed",
+        "your recommendation",
+        "the open question",
+    ],
+)
+def test_the_handoff_keeps_what_a_restart_would_lose(fact: str) -> None:
+    """A handoff kept the question alone, so a restarted session asked it with
+    no account of what had already failed."""
+    note = next(
+        (s for s in _failed().split(". ") if "under `## In Flight` in the handoff" in s), ""
+    )
+    assert fact in note
+
+
+def test_the_handoff_note_leaves_out_security_details() -> None:
+    """The handoff is stored with the state folder, which can be pushed."""
+    assert (
+        "Leave out the details of an unfixed security finding, as step 6 of `SKILL.md` says"
+        in _failed()
+    )
+
+
+@pytest.mark.parametrize(
+    "fact",
+    [
+        "Say why the approach still fits",
+        "which check you'll run",
+        "that no decision is needed",
+    ],
+)
+def test_a_progress_update_says_why_the_agent_can_go_on(fact: str) -> None:
+    """Without the last one, the maintainer has to work out whether they're
+    needed, with several worktrees to watch."""
+    assert fact in _failed()
+
+
+@pytest.mark.parametrize(
+    ("number", "fact"),
+    [
+        (1, "What was tried, what the last reassessment claimed, and what disproved it"),
+        (2, "an implementation mistake"),
+        (2, "a wrong assumption"),
+        (2, "a limit of the approach"),
+        (2, "a broader design problem"),
+        (2, "Say what showed it, or that you don't know"),
+        (3, "What harm the open defects could do, and what already prevents it"),
+        (4, "What each realistic alternative gains, costs, and leaves at risk"),
+        (4, "including stopping and continuing as we are"),
+        (5, "What can continue without the answer"),
+    ],
+)
+def test_a_decision_request_covers_each_fact(number: int, fact: str) -> None:
+    facts = _list_after(
+        _raw_section(_CONVERGENCE, _FAILED), "facts to cover, not headings to print:"
+    )
+    assert len(facts) == 5
+    assert fact in facts[number - 1]
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "Follow `.agents/skills/start-session/references/asking-the-user.md`",
+        "`../../start-session/references/asking-the-user.md` relative to this file",
+        "Under auto-approve, also run `wfctl ask`",
+        "which holds the run until the maintainer replies",
+        "These are facts to cover, not headings to print",
+    ],
+)
+def test_the_section_links_to_the_communication_guide(part: str) -> None:
+    """`shared-communication-standard` keeps how to explain a decision in one
+    file, so the section names only what this judgment adds."""
+    assert part in _failed()
+    assert (_CONVERGENCE.parent / "../../start-session/references/asking-the-user.md").is_file()
+
+
+def test_the_section_repeats_no_sentence_of_the_guide() -> None:
+    """Two copies drift apart, and #1181 edits only the guide."""
+    assert _sentences(_raw_section(_CONVERGENCE, _FAILED)) & _sentences(_GUIDE.read_text()) == set()
+
+
+def test_the_repeat_check_reports_a_copied_sentence() -> None:
+    """A comparison that never matches would pass on any text. The copy is
+    rewrapped, since a paste into the section would be."""
+    copied = max(_sentences(_GUIDE.read_text()), key=len)
+    words = copied.split()
+    pasted = " ".join(words[:5]) + "\n" + " ".join(words[5:])
+    section = _raw_section(_CONVERGENCE, _FAILED) + f"\n\n{pasted}.\n"
+    assert _sentences(section) & _sentences(_GUIDE.read_text()) == {copied}
+
+
+def test_the_agent_makes_routine_choices_itself() -> None:
+    """#1181's situation 13 has an agent asking which test file to extend."""
+    assert "Make routine choices yourself, such as which test to extend" in _failed()
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        "At two, reassess the delivery before another correction",
+        "The next time it reaches two, ask the maintainer instead of reassessing again",
+    ],
+)
+def test_the_stop_at_two_material_defects_is_unchanged(rule: str) -> None:
+    """The new section sits below this one and leaves its count alone."""
+    heading = "When corrections have caused two material defects"
+    assert rule in " ".join(_raw_section(_CONVERGENCE, heading).split())
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        "After a reassessment of one rule, this section covers later corrections to that rule",
+        "After a reassessment of the delivery, it covers every later correction to code on "
+        "the branch",
+        "The choice the reassessment made doesn't matter",
+    ],
+)
+def test_the_section_says_which_corrections_it_covers(scope: str) -> None:
+    """An agent that chose "Continue" could read its reassessment as settled and
+    skip the section."""
+    assert scope in _failed()
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "If the maintainer decides to continue, their answer covers the correction they agreed to",
+        "Report its result before you ask for more work",
+        "ask again if it fails",
+    ],
+)
+def test_a_decision_to_continue_covers_one_correction(part: str) -> None:
+    """One yes would otherwise cover every fix that followed it."""
+    assert part in _failed()
+
+
+@pytest.mark.parametrize("place", ["section", "step 1", "reason 2", "choose one"])
+def test_the_failed_correction_rule_covers_code_only(place: str) -> None:
+    """`/plan-review` reads the same skill, counts from its saved rounds, and
+    can't write the note this section asks for (PR-050)."""
+    if place == "section":
+        assert "This section covers corrections to code" in _failed()
+        assert "A correction to a plan follows `/plan-review` instead" in _failed()
+    elif place == "step 1":
+        assert "A correction to code failed after a reassessment" in _step(1)
+    else:
+        assert "If a correction to code fails after a reassessment" in _pointers()[place]
