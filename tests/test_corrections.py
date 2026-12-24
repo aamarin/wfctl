@@ -280,7 +280,8 @@ def test_the_command_exits_3_while_commits_wait_and_0_once_judged(
     judged = runner.invoke(app, ["corrections", _RULE, "--counted", early], env=env)
     assert judged.exit_code == 0
     assert "2 earlier corrections" in judged.output
-    assert "reassess before the next correction" in judged.output
+    assert "step 4 of resolving-engineering-findings" in judged.output
+    assert "reassess before" not in judged.output
     assert f"Counted: {_RULE} {early[:8]}" in judged.output
 
 
@@ -1094,3 +1095,81 @@ def test_a_commit_wfctl_cant_parse_is_unknown_history_and_not_a_crash(
         assert result.exit_code == 1
         assert "✗ the count has not run" in result.output
         assert odd[:8] in result.output
+
+
+# --- what the list says about each rule, and the form of a rule name (#1346) --------
+
+
+def test_the_list_shows_which_rules_were_already_reassessed(
+    branch: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """In the paid replay of #1304, the agent read the list, saw no sign that a
+    rule had been reassessed, and edited where the skill says to ask."""
+    _fix(branch, _RULE)
+    _fix(branch, _RULE)
+    reassessing = _fix(branch, _RULE, reassessed=_RULE)
+    _fix(branch, _RULE)
+    _fix(branch, "guard/push-refspec")
+
+    out = _corrections(branch, monkeypatch).output
+    assert f"  4  {_RULE} (reassessed at {reassessing[:8]})\n" in out
+    assert "  1  guard/push-refspec\n" in out
+    assert out.index(f"  4  {_RULE}") < out.index("  1  guard/push-refspec")
+    assert f"{reassessing[:8]} fix: something (reassessed {_RULE}, corrects {_RULE})" in out
+
+
+def test_a_rule_reassessed_with_no_corrects_line_is_in_the_totals(
+    branch: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The count for one rule takes a reassessing commit as a fix, so a total
+    that left it out would disagree with the count about the same commit."""
+    reassessing = _fix(branch, reassessed=_RULE)
+    assert count_corrections(branch, _RULE).total == 1
+    out = _corrections(branch, monkeypatch).output
+    assert f"  1  {_RULE} (reassessed at {reassessing[:8]})\n" in out
+
+
+def test_a_commit_that_names_a_rule_twice_adds_one_to_its_total(
+    branch: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The total is commits, as the count for one rule is."""
+    _fix(branch, _RULE, _RULE)
+    assert f"  1  {_RULE}\n" in _corrections(branch, monkeypatch).output
+
+
+def test_a_branch_with_no_labeled_fix_prints_no_totals(
+    branch: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An empty table would read as a count of zero, and a commit with no
+    trailer can still be a fix."""
+    _commit(branch, "fix: something with no trailer")
+    out = _corrections(branch, monkeypatch).output
+    assert "Labeled fixes" not in out
+    assert "(no `Corrects` trailer)" in out
+
+
+@pytest.mark.parametrize(
+    "rule",
+    ["code/003/c1/1", "closes-placeholder", "Guard/notes-write", "guard/notes_write",
+     "guard/", "/notes-write", "guard/-notes", "guard/notes-write\n"],
+)
+def test_a_rule_name_that_isnt_component_slash_rule_is_refused(
+    branch: Path, monkeypatch: pytest.MonkeyPatch, rule: str,
+) -> None:
+    """Three merged PRs named rules by finding ID, so every fix had a new name
+    and no count reached two."""
+    result = _corrections(branch, monkeypatch, rule)
+    assert result.exit_code == 1
+    assert "✗ name a rule as `<component>/<rule>`" in result.output
+    assert "Corrects:" not in result.output
+
+
+def test_an_old_name_in_another_form_still_counts_through_name(
+    branch: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A fix already committed under a name the form refuses can't be renamed,
+    and leaving it out would lower the count."""
+    _fix(branch, "closes-placeholder")
+    result = _corrections(branch, monkeypatch, "check-body/closes-placeholder", "--name", "closes-placeholder")
+    assert result.exit_code == 0
+    assert "1 earlier correction" in result.output

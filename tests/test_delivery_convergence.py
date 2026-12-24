@@ -237,6 +237,38 @@ def test_step_four_points_to_the_count_across_the_delivery() -> None:
     assert "A count of one for each rule doesn't mean the count across the delivery is below two" in step
 
 
+_ORDER = [
+    "**Ask the maintainer** if a fix made after a reassessment caused another material defect",
+    "**Reassess the delivery** if earlier fixes on this branch caused two material defects",
+    "**Reassess the rule** if the count reaches two",
+    "**Otherwise, fix it**",
+]
+
+
+def test_step_four_gives_one_order_for_asking_reassessing_and_fixing() -> None:
+    """Three pages each gave a limit, and none said which came first. In the paid
+    replay of #1304, the agent took the older limit as a reason to go on."""
+    step = _step(4)
+    assert "in this order, and take the first one that applies" in step
+    places = [step.index(item) for item in _ORDER]
+    assert places == sorted(places)
+    assert "A rework doesn't skip items 1 - 3" in step
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "`wfctl corrections` with no rule shows which rules were reassessed, and at which commit",
+        '"Record the reassessment" in `references/delivery-convergence.md` says where to look for '
+        "one of the delivery",
+    ],
+)
+def test_step_four_says_how_to_find_an_earlier_reassessment(source: str) -> None:
+    """The first item can't apply for an agent that doesn't know a reassessment
+    happened, which is what the replay of #1304 showed."""
+    assert source in _step(4)
+
+
 def test_the_convergence_page_says_where_the_finding_records_are() -> None:
     """C67's agent read that the finding records are a source for the count,
     never looked for them, and traced the causes from the commits instead. The
@@ -612,11 +644,13 @@ def test_the_agent_makes_routine_choices_itself() -> None:
     "rule",
     [
         "At two, reassess the delivery before another correction",
-        "The next time it reaches two, ask the maintainer instead of reassessing again",
+        "For a plan, the next time it reaches two, ask the maintainer instead of reassessing again",
+        "For code, step 4 of `SKILL.md` says when to ask",
     ],
 )
-def test_the_stop_at_two_material_defects_is_unchanged(rule: str) -> None:
-    """The new section sits below this one and leaves its count alone."""
+def test_the_stop_at_two_material_defects_covers_plans_and_defers_for_code(rule: str) -> None:
+    """`/plan-review` sends plan findings here, so its stop stays. For code it said
+    to ask after two more defects while the section below said one."""
     heading = "When corrections have caused two material defects"
     assert rule in " ".join(_raw_section(_CONVERGENCE, heading).split())
 
