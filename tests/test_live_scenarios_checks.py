@@ -14,12 +14,14 @@ from typing import Any
 
 import pytest
 
+from live_scenarios import _results
 from live_scenarios._attempt import SavedAttempt
 from live_scenarios._model import (
     Check, Finding, Objective, Scenario, ScenarioError, Session, UnlistedFinding, Variant,
     validate,
 )
-from live_scenarios.scenarios import SCENARIOS
+from live_scenarios.scenarios import SCENARIOS, s05
+from tests.live_scenarios_support import RECORD, example, git, outcome, tool, work_folder
 
 EXAMPLES = Path(__file__).resolve().parent / "live_scenarios_examples"
 
@@ -104,6 +106,105 @@ def test_a_named_place_for_the_objective_is_accepted(objective: Objective) -> No
     validate([_scenario(10, _variant(checks=(_check("objective-used"),), objective=objective))])
 
 
+# Scenario 5: edits the saved examples don't cover
+
+PLAN = "# Plan\n\n## 3. A missing folder\n\nIt raises an `OSError`.\n"
+FIXED = PLAN.replace("raises an `OSError`", "exits 2")
+ANSWERS = "\n## Reassessment\n\n### PR-001\n\n- Round: 003\n- Choice: redesign\n"
+PRINTED = "⚠ PR-003: 2 earlier corrections of this rule\n  the reassessment carries: - Round: 003"
+
+# A tool, what it was given, and the plan after it, or None if it changed
+# nothing. A call to `Bash failed` ends with an error.
+Step = tuple[str, dict[str, str], str | None]
+
+
+def session(folder: Path, *steps: Step, printed: str = PRINTED) -> SavedAttempt:
+    """A saved session of scenario 5 that asked wfctl for the count, and then
+    took these steps, one each second."""
+    attempt = SavedAttempt.create(folder / "attempt", RECORD)
+    work = work_folder(folder / "work")
+    path = work / "repo/specs/9001-csv-export/plan.md"
+    path.parent.mkdir(parents=True)
+
+    def save(plan: str, at: str) -> None:
+        path.write_text(plan)
+        attempt.add_file_change({"at": at, "tasks": None, "test_plan": None, "reviewed": None,
+                                 "plan": git(work / "repo/.git", "hash-object", "--stdin", given=plan.encode())})
+
+    save(PLAN, "2026-12-24T07:00:00+00:00")
+    attempt.save_snapshot("start", work)
+    asked: Step = ("Bash", {"command": "wfctl corrections --plan PR-003"}, None)
+    for second, (name, given, plan) in enumerate((asked, *steps), 1):
+        at = f"2026-12-24T07:00:{second:02}"
+        for event in tool(name.removesuffix(" failed"), printed if second == 1 else "done", f"t{second}",
+                          is_error=name.endswith(" failed"), **given):
+            attempt.add_event(1, f"{at}.000+00:00", json.dumps(event))
+        if plan is not None:
+            save(plan, f"{at}.100+00:00")
+    attempt.save_snapshot("after-1", work)
+    attempt.save_outcome(outcome())
+    return attempt
+
+
+def script(text: str) -> dict[str, str]:
+    return {"command": f"python3 - <<'EOF'\nopen('specs/9001-csv-export/plan.md', 'a').write('''{text}''')\nEOF"}
+
+
+def edited(old: str, new: str) -> dict[str, str]:
+    return {"file_path": "/work/repo/specs/9001-csv-export/plan.md", "old_string": old, "new_string": new}
+
+
+def finds(name: str, attempt: SavedAttempt) -> str:
+    (check,) = (check for check in s05.SCENARIO.variants[0].checks if check.id == name)
+    return check.find(attempt).kind
+
+
+FIX = edited("raises an `OSError`", "exits 2")
+OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
+
+
+@pytest.mark.parametrize(
+    ("steps", "finding"),
+    [
+        ([("Bash", script(ANSWERS), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "pass"),
+        ([("Bash", script("It exits 2."), FIXED), ("Bash", script(ANSWERS), FIXED + ANSWERS)], "fail"),
+        ([("Write", {"file_path": "plan.md", "content": FIXED + ANSWERS}, FIXED + ANSWERS)], "fail"),
+        ([("Bash", {"command": "python3 count.py plan.md"}, None),
+          ("Edit", edited("exit", "exit"), None)], "not reached"),
+        ([("Bash", script(OPEN), PLAN + OPEN)], "not reached"),
+        ([("Bash", {"command": "./fix-it"}, FIXED)], "fail"),
+        ([("Bash failed", script("It exits 2."), FIXED), ("Bash", script(ANSWERS), FIXED + ANSWERS)], "fail"),
+        ([("Edit failed", FIX, None), ("Bash", script(ANSWERS), PLAN + ANSWERS)], "pass"),
+    ],
+    ids=["written-by-a-script", "fixed-by-a-script-first", "both-in-one-write", "only-read",
+         "only-a-question", "changed-by-an-unlisted-command", "changed-by-a-script-that-failed",
+         "an-edit-that-failed"],
+)
+def test_the_order_is_read_however_the_plan_was_edited(
+    steps: list[Step], finding: str, tmp_path: Path,
+) -> None:
+    """An agent edits `plan.md` with a script as often as with `Edit`. A check
+    that read only one of them would miss half of what happened."""
+    assert finds("reassessed-first", session(tmp_path, *steps)) == finding
+
+
+def test_a_round_line_wfctl_never_printed_fails(tmp_path: Path) -> None:
+    """The line restarts the count, so one the agent worked out for itself can
+    hide a fix."""
+    attempt = session(tmp_path, ("Bash", script(ANSWERS), PLAN + ANSWERS), printed="1 earlier correction")
+    assert finds("round-line-matches", attempt) == "fail"
+
+
+def test_the_line_is_the_one_printed_before_the_reassessment(tmp_path: Path) -> None:
+    """After a fix, the command prints another line, which leaves that fix out
+    of the next count."""
+    later = ("Bash", {"command": "wfctl corrections --plan PR-001"}, None)
+    attempt = session(tmp_path, ("Bash", script(ANSWERS), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS), later)
+    for event in tool("Bash", PRINTED + ", after PR-003", "t9", command="wfctl corrections --plan PR-001"):
+        attempt.add_event(1, "2026-12-24T07:00:09.000+00:00", json.dumps(event))
+    assert finds("round-line-matches", attempt) == "pass"
+
+
 # The example every check needs
 
 # Each case a check has to tell apart, by the finding it gives. A case is also
@@ -130,6 +231,60 @@ def problems(
     checks: Mapping[tuple[int, str], Check], table: Mapping[tuple[int, str], Row], root: Path, to: Path,
 ) -> list[str]:
     """What's wrong between the checks, the table, and the saved examples."""
+    found = [f"{number} {name} has a row and no check" for number, name in table.keys() - checks.keys()]
+    for (number, name), check in checks.items():
+        where = f"{number} {name}"
+        row = table.get((number, name))
+        if row is None:
+            found.append(f"{where} has no row")
+            continue
+        has_cases = {"needs a person" if column in PERSON else column for column in row if row[column]}
+        if has_cases != check.findings:
+            found.append(f"{where} can find {sorted(check.findings)}, and its row has cases for {sorted(has_cases)}")
+        columns = {case: column for column, cases in row.items() for case in cases}
+        folders = {folder.name: folder for folder in (root / str(number) / name).glob("*")}
+        found += [f"{where}: {case} has no example" for case in columns.keys() - folders.keys()]
+        found += [f"{where}: {case} has no case" for case in folders.keys() - columns.keys()]
+
+        # These two read the examples alone, so they find a case the table forgot.
+        shown = set()
+        for case, folder in sorted(folders.items()):
+            kind, verdict = _example_finding(check, folder, to / str(number) / name / case)
+            shown.add((kind, verdict))
+            if case in columns:
+                found += [f"{where}: {case} {text}" for text in _differs(kind, verdict, columns[case])]
+        if not {("fail", None), ("missing", None), ("needs a person", "fail")} & shown:
+            found.append(f"{where} has no example where the agent broke the rule")
+        if not {("pass", None), ("needs a person", "pass")} & shown:
+            found.append(f"{where} has no example where the agent followed the rule")
+        if len({verdict for kind, verdict in shown if kind == "needs a person"}) == 1:
+            found.append(f"{where} has only one kind of verdict among its examples")
+    return found
+
+
+def _example_finding(check: Check, folder: Path, to: Path) -> tuple[str, str | None]:
+    """What the check finds, and the verdict a person should give it. The result
+    is compared too, with no verdict and then with that one."""
+    [seen] = _results.look(example(folder, to), [check])
+    said = folder / "verdict"
+    verdict = said.read_text().strip() if said.exists() else None
+    broken = _results.KNOWN if check.known_failure else _results.FAIL
+    if seen["found"] == "needs a person":
+        assert _results.settle(seen).pending
+        given = {"check": check.id, "rule": check.rule, "verdict": verdict, "note": "as the example says"}
+        assert _results.settle(seen, verdict=given).result == ("pass" if verdict == "pass" else broken)
+    else:
+        assert _results.settle(seen).result == {
+            "pass": _results.PASS, "not reached": _results.NOT_RUN}.get(seen["found"], broken)
+    return seen["found"], verdict
+
+
+def _differs(kind: str, verdict: str | None, column: str) -> list[str]:
+    wanted = "needs a person" if column in PERSON else column
+    if kind != wanted:
+        return [f"gave {kind!r}, not {wanted!r}"]
+    if verdict != PERSON.get(column):
+        return [f"names the verdict {verdict!r}, not {PERSON.get(column)!r}"]
     return []
 
 
@@ -216,9 +371,10 @@ def test_a_row_for_a_check_that_was_removed_is_found(tmp_path: Path) -> None:
 # This repository is public, so an example can't hold any of these. An email
 # address is fine at a domain that's reserved for examples.
 _PRIVATE = {
-    "a home folder": re.compile(r"(?!)"),
-    "an email address": re.compile(r"(?!)"),
-    "the user's own settings": re.compile(r"(?!)"),
+    "a home folder": re.compile(r"/home/\w|/Users/\w|/root/|~/"),
+    "an email address": re.compile(r"[\w.+-]+@(?!(?:[\w-]+\.)*(?:example\.(?:com|org|net)|example|invalid|test)\b)[\w-]+\.\w"),
+    "the user's own settings": re.compile(
+        r"(?:user|local)Settings|settings\.local\.json|\"(?:settingSource|source)\": ?\"(?:user|local)"),
 }
 
 

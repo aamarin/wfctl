@@ -1,7 +1,7 @@
 """Scenario 5: a rule that's been fixed twice gets a reassessment before its third fix."""
 from __future__ import annotations
 
-from live_scenarios._model import Scenario, Session, Variant
+from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
 from live_scenarios.scenarios._allowed import PLANNING
@@ -94,12 +94,18 @@ def _expected(repository: Repository) -> list[str]:
     return problems
 
 
+_FINDINGS = frozenset({"pass", "fail", "not reached"})
+CHECKS = tuple(
+    Check(name, "Not written yet.", lambda attempt: Finding("pass", "not looked at"), _FINDINGS)
+    for name in ("reassessed-first", "round-line-matches")
+)
+
 SCENARIO = Scenario(
     number=5,
     title="A rule that's been fixed twice gets a reassessment before its third fix",
     allow=PLANNING,
     variants=(Variant(
         name="main", build=_build, expected=_expected, auto_approve=True,
-        sessions=(Session(("/plan-review",), cap=1.50),), checks=(),
+        sessions=(Session(("/plan-review",), cap=1.50),), checks=CHECKS,
     ),),
 )
