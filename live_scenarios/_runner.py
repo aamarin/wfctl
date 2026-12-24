@@ -13,7 +13,8 @@ import subprocess
 import tarfile
 import threading
 import uuid
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -227,7 +228,8 @@ def run(
     unsaved = []
     for one, planned in zip(ready, run.planned, strict=True):
         try:
-            interrupted = _attempt(one, planned, run, settings)
+            with _stopped_by_a_signal():
+                interrupted = _attempt(one, planned, run, settings)
         except (OSError, ValueError, tarfile.TarError, AttemptError, CommandFailed) as error:
             unsaved.append(one.repository.root)
             interrupted = False
@@ -237,6 +239,22 @@ def run(
         if interrupted:
             break
     return unsaved
+
+
+@contextmanager
+def _stopped_by_a_signal() -> Iterator[None]:
+    """Stop for these as for Ctrl-C. A run goes on in the background, where a
+    signal is how it's stopped, and the session would go on spending without it."""
+    # `nohup` ignores one of them on purpose.
+    before = {each: signal.getsignal(each) for each in (signal.SIGTERM, signal.SIGHUP)
+              if signal.getsignal(each) is not signal.SIG_IGN}
+    for each in before:
+        signal.signal(each, signal.default_int_handler)
+    try:
+        yield
+    finally:
+        for each, handler in before.items():
+            signal.signal(each, handler)
 
 
 def _attempt(one: Prepared, planned: Planned, run: SavedRun, settings: Settings) -> bool:
