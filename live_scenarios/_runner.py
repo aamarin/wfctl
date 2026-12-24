@@ -268,13 +268,18 @@ class _Stop:
 
     @contextmanager
     def ending(self, agent: subprocess.Popen[str]) -> Iterator[None]:
-        """End `agent` when somebody asks, or now if they already did."""
+        """End `agent` when somebody asks, or now if they already did. It never
+        outlives this, since nothing would save what it does or stop it."""
         self._agent = agent
         if self.asked:
             self._end()
         try:
             yield
         finally:
+            # Still running here means that saving its output failed.
+            if agent.poll() is None:
+                agent.kill()
+                agent.wait()
             self._agent = None
             if self._too_long is not None:
                 self._too_long.cancel()
