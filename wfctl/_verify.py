@@ -254,6 +254,22 @@ def _pid_namespace() -> str | None:
         return None
 
 
+def _is_unreaped(pid: int) -> bool:
+    """Whether `pid` has exited but its parent hasn't collected it.
+
+    A container's first process may never do so, and the process then keeps its
+    ID and start time. This reads `/proc`, so it's always False on macOS, where
+    `launchd` reaps what a killed parent leaves.
+    """
+    try:
+        stat_line = Path(f"/proc/{pid}/stat").read_text()
+    except OSError:
+        return False
+    # The process name sits in parentheses and can hold any text, so the state
+    # is the first field after the last one.
+    return stat_line.rpartition(")")[2].split()[:1] == ["Z"]
+
+
 def _has_ended(pid: int, started: str) -> bool:
     """Whether the process that had `pid` at `started` is gone.
 
@@ -265,7 +281,7 @@ def _has_ended(pid: int, started: str) -> bool:
     now = leader_started(pid)
     if now is not None:
         # The start time tells a reused process ID from the run that wrote it.
-        return now != started
+        return now != started or _is_unreaped(pid)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
