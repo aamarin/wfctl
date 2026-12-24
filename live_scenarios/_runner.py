@@ -441,6 +441,9 @@ class _Stream:
             except ValueError:
                 self._not_an_event = line
                 continue
+            if not isinstance(event, dict):
+                self._errors.write(line)
+                continue
             self._attempt.add_event(self._number, _now(), line)
             if event.get("type") == "result":
                 self.result = event
@@ -448,7 +451,11 @@ class _Stream:
                 self.model = event.get("model")
 
     def end(self) -> None:
-        if self._not_an_event:
+        # After a result, nothing was cut off, and the next message's events
+        # follow in the same transcript.
+        if self.result is not None:
+            self._errors.write(self._not_an_event)
+        elif self._not_an_event:
             self._attempt.add_event(self._number, _now(), self._not_an_event)
 
 
