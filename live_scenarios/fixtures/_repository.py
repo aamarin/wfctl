@@ -18,8 +18,9 @@ from live_scenarios._model import Session
 # Each of these leads out of the attempt: to a GitHub login, to the caller's
 # wfctl state, or to the Claude Code session that started the run. `GIT_` is
 # here because a caller's `GIT_DIR` would send the builder's commits to the
-# caller's repository, and `GIT_ASKPASS` can hand over a login.
-_DROPPED = ("GH_", "GITHUB_", "WFCTL_", "TMUX", "SSH_", "CLAUDE", "GIT_")
+# caller's repository, and `GIT_ASKPASS` can hand over a login. `PYTHONPATH`
+# can put another wfctl ahead of the tested one.
+_DROPPED = ("GH_", "GITHUB_", "WFCTL_", "TMUX", "SSH_", "CLAUDE", "GIT_", "PYTHON")
 # The login can need these two.
 _KEPT = ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN")
 
