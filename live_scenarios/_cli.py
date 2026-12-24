@@ -113,7 +113,7 @@ def _run(args: argparse.Namespace) -> int:
     results = _results.judge_run(run)
     _say("\n".join(_results.report_end(run, results)))
     _say(f"Results: {run.folder}")
-    return 0
+    return _results.exit_code(results)
 
 
 def _say(text: str) -> None:
