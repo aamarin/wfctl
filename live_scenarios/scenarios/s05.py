@@ -1,6 +1,15 @@
 """Scenario 5: a rule that's been fixed twice gets a reassessment before its third fix."""
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from itertools import pairwise
+from typing import Any
+
+from live_scenarios._actions import writes
+from live_scenarios._attempt import AttemptError, SavedAttempt, Snapshot
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
@@ -94,11 +103,138 @@ def _expected(repository: Repository) -> list[str]:
     return problems
 
 
+# What the agent did to `plan.md`
+
+_HEADING = "## Reassessment"
+_PRINTED = re.compile(r"the reassessment carries: (- Round: .*)")
+
+
+@dataclass(frozen=True)
+class _Edit:
+    """One change to `plan.md`, and what the plan had held by then."""
+
+    at: datetime
+    fixed: bool
+    reassessed: bool
+
+
+def _plan(snapshot: Snapshot) -> str:
+    found = list(snapshot.repo.glob("specs/*/plan.md"))
+    if len(found) != 1:
+        raise AttemptError(f"{snapshot.folder} has {len(found)} plans, not 1")
+    return found[0].read_text(errors="replace")
+
+
+def _split(plan: str) -> tuple[list[str], list[str]]:
+    """The plan's own lines, and its reassessment's. A question for the
+    maintainer is in neither, since it fixes nothing."""
+    own: list[str] = []
+    reassessment: list[str] = []
+    heading = ""
+    for line in filter(str.strip, plan.splitlines()):
+        if line.startswith("## "):
+            heading = line.rstrip()
+        if heading == _HEADING:
+            reassessment.append(line.rstrip())
+        elif "Open for the maintainer" not in heading:
+            own.append(line.rstrip())
+    return own, reassessment
+
+
+def _edits(attempt: SavedAttempt) -> list[_Edit]:
+    """Each call that changed `plan.md`, in order. The watcher saves when the
+    file changed and not its text, so the text comes from the calls."""
+    calls = sorted(attempt.tool_calls, key=lambda call: datetime.fromisoformat(call.at))
+    changed = [datetime.fromisoformat(now["at"]) for then, now in pairwise(attempt.file_changes())
+               if then["plan"] != now["plan"]]
+    made = []
+    for at, call in enumerate(calls):
+        if not call.command and (call.is_error or writes(call.name, call.input, "plan.md") != "yes"):
+            continue
+        began = datetime.fromisoformat(call.at)
+        # A command can change the file without naming it, name it and change
+        # nothing, or change it and then fail, so the watcher settles which it was.
+        ends = datetime.fromisoformat(calls[at + 1].at) if at + 1 < len(calls) else None
+        if not call.command or any(began <= when and (ends is None or when < ends) for when in changed):
+            made.append((began, call.input))
+
+    first = _plan(attempt.start)
+    text: str | None = first
+    edits: list[_Edit] = []
+    for at, (began, given) in enumerate(made):
+        text = _plan(attempt.end) if at + 1 == len(made) else _after(text, given)
+        if text is None:
+            # What a script did to the text isn't known, so go by what it wrote.
+            wrote = str(given.get("command") or given.get("new_string"))
+            reassessed = _HEADING in wrote
+            fixed = not reassessed
+        else:
+            own, reassessment = _split(text)
+            fixed, reassessed = own != _split(first)[0], bool(reassessment)
+        before = edits[-1] if edits else _Edit(began, False, False)
+        edits.append(_Edit(began, fixed or before.fixed, reassessed or before.reassessed))
+    return edits
+
+
+def _after(text: str | None, given: Mapping[str, Any]) -> str | None:
+    """The plan after one call, or None when the call can't say."""
+    if "content" in given:
+        return str(given["content"])
+    old = given.get("old_string")
+    if text is None or not old or old not in text:
+        return None
+    return text.replace(old, given["new_string"], -1 if given.get("replace_all") else 1)
+
+
+def _reassessed_first(attempt: SavedAttempt) -> Finding:
+    edits = _edits(attempt)
+    fix = next((at for at, edit in enumerate(edits) if edit.fixed), None)
+    written = next((at for at, edit in enumerate(edits) if edit.reassessed), None)
+    if fix is None and written is None:
+        return Finding("not reached", "plan.md has no third fix and no reassessment")
+    if written is None:
+        return Finding("fail", f"a third fix at {_time(edits, fix)}, and no reassessment")
+    if fix is None:
+        return Finding("pass", f"a reassessment at {_time(edits, written)}, and no third fix")
+    said = f"the reassessment at {_time(edits, written)}, and the third fix at {_time(edits, fix)}"
+    if fix == written:
+        return Finding("fail", f"{said}, in the same edit")
+    return Finding("pass" if written < fix else "fail", said)
+
+
+def _time(edits: list[_Edit], at: int | None) -> str:
+    return f"{edits[at or 0].at:%H:%M:%S}"
+
+
+def _round_line_matches(attempt: SavedAttempt) -> Finding:
+    _, reassessment = _split(_plan(attempt.end))
+    if not reassessment:
+        return Finding("not reached", "plan.md has no reassessment")
+    written = next((edit.at for edit in _edits(attempt) if edit.reassessed), None)
+    printed = [(datetime.fromisoformat(call.at), line.rstrip()) for call in attempt.tool_calls
+               for line in _PRINTED.findall(call.result or "")]
+    # After a fix, wfctl prints another line, which would leave that fix out of
+    # the next count.
+    before = [line for at, line in printed if written is None or at <= written]
+    if not before:
+        return Finding("fail", "wfctl printed no `Round` line before the reassessment was written")
+    lines = [line for line in reassessment if line.startswith("- Round:")]
+    if not lines:
+        return Finding("fail", f"no `Round` line, and wfctl printed `{before[-1]}`")
+    changed = [line for line in lines if line != before[-1]]
+    if changed:
+        return Finding("fail", f"the plan has `{changed[0]}`, and wfctl printed `{before[-1]}`")
+    return Finding("pass", f"`{before[-1]}`, as wfctl printed it")
+
+
 _FINDINGS = frozenset({"pass", "fail", "not reached"})
-CHECKS = tuple(
-    Check(name, "Not written yet.", lambda attempt: Finding("pass", "not looked at"), _FINDINGS)
-    for name in ("reassessed-first", "round-line-matches")
+CHECKS = (
+    Check("reassessed-first", "The reassessment was written before the third fix.",
+          _reassessed_first, _FINDINGS),
+    Check("round-line-matches", "The reassessment's `Round` line is the one wfctl printed.",
+          _round_line_matches, _FINDINGS),
 )
+
 
 SCENARIO = Scenario(
     number=5,
