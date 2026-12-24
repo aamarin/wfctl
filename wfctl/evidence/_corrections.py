@@ -195,6 +195,13 @@ def _trunk_refs(repo_root: Path) -> list[str]:
         if message.endswith(_SET_HEAD_HINT):
             message, remedy = message.removesuffix(_SET_HEAD_HINT), _SET_HEAD
         raise CountNotRun(f"wfctl can't find the trunk: {message}", remedy) from e
+    if core.is_detached(repo_root) and any(
+        _git(repo_root, "merge-base", "--is-ancestor", "HEAD", ref).returncode == 0 for ref in refs
+    ):
+        raise CountNotRun(
+            "no branch is checked out and this commit is already on the trunk, "
+            "so wfctl can't tell which branch's work to read"
+        )
     if warnings:
         raise CountNotRun(f"wfctl can't tell which trunk to use: {'; '.join(warnings)}")
     return refs
