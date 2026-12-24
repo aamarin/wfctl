@@ -61,23 +61,28 @@ class Prepared:
 def refuse_start(selected: Sequence[Target], repeat: int) -> None:
     """Only scenario 5 has its checks so far, so a paid run of any other one
     would show nothing."""
+    if repeat != 1 or [target.scenario.number for target in selected] != [5]:
+        raise RunStopped("--start can only run one attempt at scenario 5 so far")
 
 
 def check_caps(selected: Sequence[Target]) -> None:
     for target in selected:
         for number, session in enumerate(target.variant.sessions, 1):
-            del number, session
+            if session.cap is None or not session.cap > 0:
+                raise RunStopped(f"{target.name} has no cap above $0 for session {number}")
 
 
 def resolve(rev: str) -> str:
     """The full commit `rev` names in the checkout."""
     found = _git("rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}")
-    return found.stdout.strip() or rev
+    if found.returncode != 0:
+        raise RunStopped(f"{rev} isn't a commit in {CHECKOUT}")
+    return found.stdout.strip()
 
 
 def uncommitted_edits() -> list[str]:
     """The files under `wfctl/` that differ from the last commit."""
-    return []
+    return [line[3:] for line in _git("status", "--porcelain", "--", "wfctl/").stdout.splitlines()]
 
 
 def _git(*args: str) -> subprocess.CompletedProcess[str]:
@@ -90,7 +95,7 @@ def install(commit: str, to: Path) -> Tested:
     to.mkdir(parents=True)
     archive, source, environment = to / "source.tar", to / "source", to / "environment"
     python = environment / "bin/python"
-    _required(["git", "archive", "--output", str(archive), "HEAD"], cwd=CHECKOUT)
+    _required(["git", "archive", "--output", str(archive), commit], cwd=CHECKOUT)
     with tarfile.open(archive) as packed:
         packed.extractall(source, filter="data")
     _required(["uv", "venv", "--quiet", str(environment)], cwd=to)
@@ -119,13 +124,23 @@ def prepare(selected: Sequence[Target], tested: Tested, work: Path) -> list[Prep
             raise RunStopped(f"{target.name} can't be built: {error}") from error
         wrong += _wrong(target, repository, tested)
         ready.append(Prepared(target, repository, repository.starting_hash(target.variant.sessions)))
+    if wrong:
+        raise RunStopped("\n".join(wrong))
     return ready
 
 
 def grant(ready: Sequence[Prepared], tested: Tested) -> None:
     """Turn auto-approve on where a scenario needs it. Only a started run calls
     this, after every starting state passed."""
-    return
+    for one in ready:
+        if one.target.variant.auto_approve:
+            try:
+                one.repository.wfctl("auto-approve", "on")
+            except CommandFailed as error:
+                raise RunStopped(f"{one.target.name} didn't get auto-approve: {error}") from error
+    wrong = [line for one in ready for line in _wrong(one.target, one.repository, tested)]
+    if wrong:
+        raise RunStopped("\n".join(wrong))
 
 
 def _wrong(target: Target, repository: Repository, tested: Tested) -> list[str]:

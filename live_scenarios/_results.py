@@ -231,7 +231,7 @@ def matching_attempts(root: Path, wanted: Mapping[str, Any]) -> int:
         # The model the transcript shows, since a name can move to a new one.
         shown = {**attempt.record, "model": (attempt.outcome or {}).get("model")}
         ended = bool(attempt.outcome and attempt.outcome["finished"] and not attempt.outcome["invalid"])
-        found += ended and bool(shown)
+        found += ended and all(shown.get(key) == value for key, value in wanted.items())
     return found
 
 

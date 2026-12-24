@@ -74,6 +74,9 @@ def _targets(names: Sequence[str]) -> tuple[list[Target], list[Target]]:
             or number == str(target.scenario.number) and (
                 variant in ("all", target.variant.name) if ":" in name else target.variant.default)
         ]
+        if not found:
+            valid = ", ".join(["all", *(target.name for target in every)])
+            raise RunStopped(f"no scenario is called {name}. The names are: {valid}")
         chosen.update(found)
     numbers = {target.scenario.number for target in every if target.name in chosen}
     related = [target for target in every if target.scenario.number in numbers]
@@ -95,8 +98,10 @@ def _run(args: argparse.Namespace) -> int:
         tested = _runner.install(commit, work / "wfctl")
         ready = _runner.prepare(selected, tested, work / "attempts")
         print(_plan(ready, others, commit, args), flush=True)
+        if not args.start:
+            return 0
         _runner.grant(ready, tested)
-        return 0
+        raise RunStopped("no session can start yet")
     finally:
         shutil.rmtree(work)
 
@@ -105,7 +110,40 @@ def _plan(
     ready: Sequence[Prepared], others: Sequence[Target], commit: str, args: argparse.Namespace,
 ) -> str:
     """What the maintainer says yes to, so it names everything a run costs."""
-    return ""
+    lines = [
+        "The plan for this run. Nothing starts without --start.", "",
+        f"wfctl commit: {commit}", f"Model: {args.model}, {args.effort} effort",
+    ]
+    sessions, cap, last = 0, 0.0, None
+    for one in ready:
+        scenario, variant = one.target.scenario, one.target.variant
+        if scenario.number != last:
+            lines += ["", f"Scenario {scenario.number}: {scenario.title}"]
+            last = scenario.number
+        caps = [session.cap or 0 for session in variant.sessions]
+        each = " each" if args.repeat > 1 else ""
+        lines.append(
+            f"  {variant.name}: {_count(args.repeat, 'attempt')}, {_count(len(caps), 'session')}{each}, "
+            f"capped at {', '.join(f'${cap:.2f}' for cap in caps)}"
+        )
+        matching = _results.matching_attempts(results_root(), {
+            "wfctl_commit": commit, "model": args.model, "effort": args.effort, **_runner.identity(one),
+        })
+        if matching:
+            lines.append(f"    {_count(matching, 'saved attempt')} already match{'es' if matching == 1 else ''}")
+        sessions += len(caps) * args.repeat
+        cap += sum(caps) * args.repeat
+    lines += [
+        "", f"Sessions: {sessions}",
+        f"Total cap: ${cap:.2f}, approximate, since a session can finish the request that crosses its cap",
+        f"Variants not selected: {', '.join(target.name for target in others) or 'none'}",
+    ]
+    edited = _runner.uncommitted_edits()
+    if edited:
+        lines.append(
+            f"Warning: wfctl/ has uncommitted edits, and this run won't test them: {', '.join(edited)}"
+        )
+    return "\n".join(lines)
 
 
 def _count(number: int, what: str) -> str:
