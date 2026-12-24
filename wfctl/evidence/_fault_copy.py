@@ -371,11 +371,11 @@ def run_command(
 
 
 class Busy(Exception):
-    """Another live run holds the lock. `content` is what it wrote, or None
-    when that can't be read."""
+    """Another run, or a command it left running, holds the lock. `content` is
+    what the run wrote, or None when that can't be read."""
 
     def __init__(self, content: dict | None) -> None:
-        super().__init__("another fault run holds the lock")
+        super().__init__("another run holds the lock")
         self.content = content
 
 
@@ -395,10 +395,13 @@ def parse_content(raw: bytes) -> dict | Unreadable | None:
 
 
 class RunLock:
-    """`faults/run.lock`, held with `flock` for as long as a run lasts.
+    """A lock file held with `flock` for as long as a run lasts. `wfctl fault
+    run` locks `faults/run.lock`, and `wfctl verify` locks a file in the
+    worktree's git folder.
 
-    The OS drops a flock when its process exits, so a run is live exactly
-    while it holds the lock, with no PID to compare. The file's content
+    The OS drops a flock once every process holding it has exited, so there's
+    no PID to compare. A fault run holds it alone. A verify passes it to its
+    commands, so the lock can outlive a killed verify. The file's content
     describes the run holding it. wfctl rewrites the content through the
     locked descriptor, since replacing the file would leave the flock on a
     file with no name. It writes from offset 0 and then truncates, so a kill
@@ -444,7 +447,12 @@ class RunLock:
             except BlockingIOError:
                 if time.monotonic() >= deadline:
                     os.close(fd)
-                    content = parse_content(self.path.read_bytes())
+                    try:
+                        content = parse_content(self.path.read_bytes())
+                    except OSError:
+                        # Raised as it is, a caller would take it for a lock
+                        # that can't be used, and run beside the holder.
+                        content = None
                     raise Busy(content if isinstance(content, dict) else None) from None
                 time.sleep(_LOCK_POLL_SECONDS)
 
@@ -462,8 +470,12 @@ class RunLock:
         os.pwrite(self.fd, data, 0)
         os.ftruncate(self.fd, len(data))
 
-    def release(self) -> None:
+    def release(self, *, unlock: bool = False) -> None:
+        """Close the lock. A process that inherited the descriptor keeps
+        holding it, unless `unlock` frees it for every process at once."""
         if self.fd is not None:
+            if unlock:
+                fcntl.flock(self.fd, fcntl.LOCK_UN)
             os.close(self.fd)
             self.fd = None
 

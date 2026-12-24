@@ -34,6 +34,9 @@ Read the whole finding, and the rest of the set, before changing anything.
   what it does.
 - Verify before you implement. Read the code the finding names, or run the
   test that shows it.
+- Before you fix it or recommend another review, look for the same failure on
+  related paths, such as other callers or other inputs of the same kind. If the
+  finding proposes a test case, check that case against the code too.
 - If an item is unclear, ask about every unclear item before implementing any,
   since items can depend on each other.
 - When a finding asks for a feature to be built out, check that a suggested
@@ -65,6 +68,8 @@ Read `references/delivery-convergence.md` in any of these situations:
    or incomplete.
 5. Work might have to wait because a finding, an approval, or a dependency is
    unresolved.
+6. A correction to code failed after a reassessment, whether or not it caused
+   another defect.
 
 ## 2. Decide whether it's material
 
@@ -164,13 +169,66 @@ that settled it. A later session that checks it and finds it wrong rejects it th
 same way, and the handoff it writes says how the entry closed (`end-session`
 step 4).
 
+## Before the first fix: read the findings together
+
+Do this each time a set of findings about code arrives, after steps 1 to 3 have
+settled what happens to each one and before you fix any. Skip it for one simple
+finding in code this branch hasn't fixed before. Findings on a plan follow
+`/plan-review` instead.
+
+Put the findings you'll fix beside the branch's earlier fixes, in any file. Run
+`wfctl corrections` with no rule to list them. It prints each commit the branch
+has that its trunk doesn't, and the rules that commit corrected. Read each
+fix that could bear on these findings, such as one to the same code, the same
+behavior, or a related rule, with `git log -1 -p <sha>`. For a merge, use the
+command the list prints for merges. A commit with no `Corrects` trailer can be a
+fix too, so judge it by its subject, and open it if that doesn't settle it. Don't
+choose a commit range yourself, since a repository's trunk isn't always its
+default branch.
+
+If it prints a `✗` line, the earlier fixes are unknown, not none, so don't skip
+this reading. Do what step 4 says for exit 1. If the list holds another branch's
+work, such as when a hotfix was cut from a production branch, say the history is
+unknown.
+
+Work out what caused each finding, and not only where it shows. Read the code that
+produces the behavior, including code from before the branch, and not only the
+lines the findings name. Match how far you read to the behavior at risk, how
+complex the code is, and what a wrong fix would cost. Stop when more reading
+couldn't change what the set needs. Then decide what the set needs, and say what
+showed it:
+
+1. **Separate fixes.** The findings share no cause. Fix each one on its own.
+2. **One rework.** The design is right, but the findings share a cause in the
+   code, such as a check that gets another patch for each new input. Rework that
+   code once, so it covers every case of the kind and not only the ones reported.
+   Code from before the branch counts too if an agreed criterion needs it changed.
+   If none does, track it as step 2 says.
+3. **A redesign or a question.** Each fix reveals a new problem in a different
+   place, or the code can't see what the rule needs. Change the design, or ask the
+   maintainer.
+
+One set can need more than one of these. Different rule names don't show that
+findings are separate. If you can't tell, say so, fix them one at a time, and
+look again when the next set arrives.
+
+Steps 1 and 4 still decide when to count, reassess, and ask, and what they say
+comes first. A rework or a redesign keeps the existing tests passing and adds a
+test for each finding it settles. Ask the maintainer before one that changes
+scope, architecture, authorization, or accepted risk.
+
+Put your reason in the report and in the body of the fix commit. A sentence or
+two is enough. Leave out an unfixed security case, as step 6 says.
+
 ## 4. Count the rule before you fix it (M2)
 
 Name the rule the fix changes as `<component>/<rule>`, lowercase with hyphens,
-such as `guard/notes-write`. Reuse a rule name already in the branch's history
-when the finding is about the same rule. If an earlier commit fixed this rule
-under another name, pass that name with `--name`, and name both in each
-trailer from then on.
+such as `guard/notes-write`. Name what the code does, never the finding's ID,
+since `security/001/s1/2` gives every fix a new name and the count never
+reaches two. Reuse a rule name already in the branch's history when the
+finding is about the same rule. If an earlier commit fixed this rule under
+another name, pass that name with `--name`, and name both in each trailer from
+then on.
 
 Then count the earlier corrections of the rule on the branch:
 
@@ -185,6 +243,11 @@ exits:
 
 1. Exit 0 prints the count and the trailers the fix commit carries. A
    reassessment restarts the count, and the reassessing commit counts as one.
+   If the count says `at least`, it left out merges with no `Corrects` trailer.
+   Read what a person changed in each one with the command it prints, and add
+   any that corrected this rule before you compare the count with two. If you
+   can't read one, say the count is incomplete, and don't use it as the reason
+   to go on with another correction.
 2. Exit 1 with a `✗` line that says the count has not run means there is no
    count, such as in a shallow clone, a clone with no trunk, or a trunk that
    shares no commit with the branch. Don't read it as zero. If the line under
@@ -208,15 +271,27 @@ The count reads one line per commit, so make each correction of a rule its
 own commit, and don't squash or amend two corrections of one rule into one
 commit.
 
-If the count reaches two, don't make a third correction yet. Read
-`references/reassessment.md` and do what it says first.
+Before each fix to code, check these in this order, and take the first one that
+applies:
 
-This count covers one rule. Before the fix, also count the material defects
-that earlier corrections on this branch caused, across every rule. If that
-count reaches two, or you can't tell, read "When corrections have caused two
-material defects" in `references/delivery-convergence.md` and do what it says
-first. A count of one for each rule doesn't mean the count across the delivery
-is below two.
+1. **If a correction failed after a reassessment**, read "When a correction fails
+   after a reassessment" in `references/delivery-convergence.md` and follow it.
+   It says which corrections it covers, when to ask the maintainer, and when it
+   stops applying. Go on to item 2 only when that section lets you.
+2. **Reassess the delivery** if earlier fixes on this branch have caused two
+   material defects since the last reassessment of the delivery, if there was
+   one. They can be in one rule or several. Do the same if you can't tell. Read
+   "When corrections have caused two material defects" in the same file. A count
+   of one for each rule doesn't mean the count across the delivery is below two.
+3. **Reassess the rule.** If the count reaches two, don't make a third correction
+   until you've done what `references/reassessment.md` says.
+4. **Otherwise, fix it**, or do the one rework "Before the first fix" describes.
+   A rework doesn't skip items 1 - 3.
+
+To find an earlier reassessment, look in two places. `wfctl corrections` with no
+rule shows which rules were reassessed, and at which commit. "Record the
+reassessment" in `references/delivery-convergence.md` says where to look for one
+of the delivery.
 
 When a fix covers the reported example and another path still breaks the same
 promise, read "Which assumption failed" in `references/reassessment.md` before
@@ -305,9 +380,9 @@ whether the repository has opted in to filing security findings:
 
 Either way, keep the details out of everything that leaves the machine: a
 commit, a pull request, a comment, an issue the setting didn't allow, the
-handoff, and every file you push. That includes the spec folder, which `wfctl
-store specs` pushes to the spec store, so a scan file is out too, and so is any
-file in the worktree. The one exception is `plan.md` and `test-plan.md`, where
+handoff, a `wfctl ask` question, and every file you push. That includes the spec
+folder, which `wfctl store specs` pushes to the spec store, so a scan file is out
+too, and so is any file in the worktree. The one exception is `plan.md` and `test-plan.md`, where
 "What a security finding puts in the plan files" in the `/plan-review` command
 says its rule is off. `agreed-scope.md` and `judged-scope.md` copy the issue's
 text, so "Before you save the issue's text" in `references/agreed-scope.md` says

@@ -6,10 +6,12 @@ You're here for one of three reasons:
    third correction. Patching case by case isn't converging, so look at the
    approach before you change the code again. Write the five answers, choose,
    and record it, as the sections below say.
-2. **A fix covered the reported example, and another path still breaks the same
-   promise.** If the count is below two, answer only "Which assumption failed",
-   and then make the fix. Don't write the five answers or add a `Reassessed`
-   trailer, since the trailer restarts the count.
+2. **A fix covered the reported example, and another path still breaks the
+   same promise.** If the count is below two, answer only "Which assumption
+   failed", and then make the fix. Don't write the five answers or add a
+   `Reassessed` trailer, since the trailer restarts the count. If a correction
+   to code fails after a reassessment, read "When a correction fails after a
+   reassessment" in `delivery-convergence.md` before you make another one.
 3. **Another page sent you for one question.** Answer only that question.
 
 ## Which assumption failed
@@ -66,6 +68,9 @@ Two questions help with items 3 and 4:
 
 A reassessment never accepts a risk. It chooses an approach, and what stays
 unfixed stays open.
+
+If a correction to code fails after a reassessment, read "When a correction fails
+after a reassessment" in `delivery-convergence.md` before you make another one.
 
 ## Record it
 

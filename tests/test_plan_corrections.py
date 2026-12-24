@@ -927,7 +927,6 @@ def test_the_command_prints_the_count(repo: Path, spec: Path, monkeypatch: pytes
 
 @pytest.mark.parametrize("args, said", [
     (("guard/notes-write", "--plan", ONE), "not both"),
-    ((), "--plan"),
     (("--plan", ONE, "--name", "guard/x"), "--name"),
     (("--plan", ONE, "--counted", "none"), "--counted"),
     (("--plan", "TR-001"), "TR-001"),

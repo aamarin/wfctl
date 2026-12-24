@@ -196,6 +196,23 @@ The key has three settings:
    check config` finding, and until it's fixed, wfctl reads the repository as
    having no light list.
 
+## One verify at a time
+
+A worktree runs one `wfctl verify` at a time. If one is already running, a
+second one exits 1 without running anything, whether either is full or light.
+It names the first run's commit and start time, and the file where that run
+records its result if it finishes. Check `wfctl status` once the first run ends,
+and run verify again only if there's no result.
+
+If the first run was killed or interrupted, the worktree stays locked until the
+tests it started have ended. The refusal says so, and you can wait for the tests or stop
+them. Ctrl-C in a terminal normally stops the tests too. If you interrupt only
+`wfctl`, it leaves the command running. To stop it, stop the tests themselves,
+since stopping only the script that started them can leave them running without
+the lock. Nothing needs cleaning up afterward. Runs in different worktrees don't
+block each other. If wfctl can't lock the worktree, for example because its git
+folder isn't writable, it prints a warning and runs anyway.
+
 ## Declaring your trunk (`trunk`)
 
 wfctl needs to know your trunk branch for two things:
@@ -1063,7 +1080,8 @@ it and only the implementation ships.
 | `log` | Print color-coded event timeline for the current session |
 | `state-dir` | Print the active XDG state directory path (`--branch` for another's). |
 | `feature-paths` | Print the active feature's `spec.md`/`plan.md`/`tasks.md` paths (used by the installed speckit scripts) |
-| `corrections <rule>` | Count this branch's earlier corrections of one rule from its fix commits' trailers, before the next fix. Exits 1 with no count when the clone is shallow, has no trunk, or shares no commit with it, and 3 while commits with no trailer wait on the agent's judgment, which `--counted` gives. After a rebase it asks for that judgment again. `--name` adds an earlier name of the rule |
+| `corrections <rule>` | Count this branch's earlier corrections of one rule from its fix commits' trailers, before the next fix. Exits 1 with no count when the clone is shallow, has no trunk, or shares no commit with it, or when wfctl can't tell which commits are the branch's. That includes the trunk itself, a local trunk that holds some of the branch's commits before `origin`'s does, a checkout with no branch, such as during a rebase, a `WFCTL_BRANCH` that names another branch, different trunks named by the branch and the default branch, a `wfctl.json` on the default branch that can't be read or whose `trunk` isn't a branch name, a commit message wfctl can't parse, and a git `trailer.<alias>.key` setting that renames one of the three trailers. Exits 3 while commits with no trailer wait on the agent's judgment, which `--counted` gives. After a rebase it asks for that judgment again. If the branch has a merge with no `Corrects` trailer, the count says "at least" and lists the merge with the command that shows what a person changed in it. The rule has to be written as `<component>/<rule>`, and `--name` adds an earlier name of the rule in any form without spaces |
+| `corrections` | List each commit the branch has that its trunk doesn't, with the rules each one corrected or reassessed, so an agent can read every earlier fix before the next one. Below the list, it prints how many commits fixed each rule on the whole branch and which commits reassessed it. That number leaves out commits with no trailer, so `corrections <rule>` is the one to compare with two. The trunk is the one reviews use: `trunk` in the default branch's `wfctl.json`, or else the default branch. Exits 1 in the same cases as `corrections <rule>` |
 | `corrections --plan <PR-ID>` | Count the earlier fixes of a plan review finding's rule, from the rounds `wfctl review findings` saved, before the next fix. The count starts again after a reassessment whose `- Round:` line `plan.md` carries. Exits 1 when part of the history is missing or was changed after wfctl saved it, names each problem, and gives the count as "at least" a number. Don't read that as zero |
 | `spec-root` | Show, set, or clear the directory this repo's spec dirs live under |
 | `arch-root` | Show the directory this repo's architecture records live under |
@@ -1100,6 +1118,21 @@ it and only the implementation ships.
 
 `wfctl --version` prints the installed package version and exits. Run `wfctl
 <command> --help` for every option.
+
+### Names you write for wfctl
+
+Three kinds of name have their own form:
+
+| Name | Form | Example | Where you write it |
+| --- | --- | --- | --- |
+| Architecture record | words joined by hyphens | `layer-model` | the record's file name, and commands such as `wfctl arch accept` |
+| Pass within a pipeline step | `<step>.<pass>` | `brainstorm.ui-design` | `wfctl step none` |
+| Rule that a fix corrects | `<component>/<rule>` | `guard/notes-write` | `wfctl corrections`, and a fix commit's `Corrects` and `Reassessed` trailers |
+
+A rule name describes what the code does. A finding's ID, such as
+`code/003/c1/1`, isn't a rule name, since every fix would get a new one.
+`wfctl corrections` checks the form of the name you pass it. It doesn't check a
+trailer you write by hand.
 
 ## Example session
 

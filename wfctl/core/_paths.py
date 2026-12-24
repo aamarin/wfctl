@@ -891,7 +891,7 @@ def trunk_merge_base(repo_root: Path, trunk: str) -> str | None:
     tip = _trunk_commit(repo_root, trunk)
     if tip is None:
         return None
-    base = _git_trusted(repo_root, "merge-base", tip, "HEAD")
+    base = git_trusted(repo_root, "merge-base", tip, "HEAD")
     if base.returncode != 0 or not base.stdout.strip():
         return None
     return base.stdout.strip()
@@ -906,7 +906,7 @@ def _trunk_commit(repo_root: Path, trunk: str) -> str | None:
     in turn leaves no lookup to shadow. None when neither exists.
     """
     for ref in (f"refs/remotes/{trunk}", f"refs/heads/{trunk}"):
-        found = _git_trusted(repo_root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        found = git_trusted(repo_root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
         if found.returncode == 0 and found.stdout.strip():
             return found.stdout.strip()
     return None
@@ -932,11 +932,11 @@ def blob_text(repo_root: Path, commit: str, path: Path) -> str | None:
     return shown.stdout.decode("utf-8", errors="replace") if shown.returncode == 0 else None
 
 
-# A path no graft file can exist at, for `_git_trusted`.
+# A path no graft file can exist at, for `git_trusted`.
 _NO_GRAFTS = os.path.join(os.devnull, "grafts")
 
 
-def _git_trusted(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+def git_trusted(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     """Run git with replace refs and grafts turned off.
 
     The trunk check decides which records stay the user's, and a `git
@@ -946,9 +946,9 @@ def _git_trusted(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str
     so `GIT_GRAFT_FILE` points at a file that can't exist. The review code's
     `_git` does the same for the same reason.
 
-    Its callers read commit IDs, so the decoding never meets a file name.
-    UTF-8 with surrogates keeps a stray byte from raising. `_tree_paths`
-    reads names, and reads them as bytes.
+    Its callers read commit IDs, and `evidence` reads commit messages, so the
+    decoding never meets a file name. UTF-8 with surrogates keeps a stray byte
+    from raising. `_tree_paths` reads names, and reads them as bytes.
     """
     return subprocess.run(
         ["git", "--no-replace-objects", *args],
@@ -1009,7 +1009,7 @@ def offline_git() -> Iterator[dict[str, str]]:
 
 
 def _trusted_env() -> dict[str, str]:
-    """The environment for `_git_trusted`, `_tree_paths`, and `blob_text`:
+    """The environment for `git_trusted`, `_tree_paths`, and `blob_text`:
     grafts off, and no inherited variable pointing git at another repository."""
     env = without_git_location(os.environ)
     env["GIT_GRAFT_FILE"] = _NO_GRAFTS

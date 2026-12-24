@@ -34,13 +34,39 @@ approach before making a third (M2). The commit that records the reassessment
 carries a `Reassessed` trailer, and the count restarts from it, with that
 commit as the first correction after it.
 
-If git can't show the branch's whole history, the command exits 1 and prints
-no count, and the agent doesn't treat it as zero. A shallow clone and a clone
-with no trunk are both this case, since either can hide an earlier correction
-while every git command still succeeds. The command prints the remedy, such as
-`git fetch --unshallow`, and the agent runs it and counts again. The count
-covers every session and every review group, because each of them reads the
-same branch history.
+With no rule, the command lists every commit the branch adds, with the rules
+each one corrected or reassessed. The agent reads that list before it fixes a
+set of findings, since a pattern can spread over several rule names. Below the
+list, wfctl prints how many commits name each rule and which ones reassessed it.
+Those totals cover the whole branch and leave out commits with no trailer, so
+the agent compares only the count for one rule with two.
+
+A rule name has the form `<component>/<rule>`, in lowercase letters, digits, and
+hyphens. The command refuses any other form for the rule the next fix corrects.
+It still accepts an earlier name in another form, since the commit that carries
+it can't change.
+
+The count for commits reports facts and doesn't say when to reassess or ask.
+That order belongs to `resolving-engineering-findings`
+(`findings-resolved-by-shared-method.md`). The count for a plan finding (using
+`wfctl corrections --plan`) still tells the agent when to reassess.
+
+If wfctl can't tell which commits are the branch's, or can't read them all, the
+command exits 1 and prints no count and no list, and the agent doesn't treat it
+as zero. wfctl reads the history only when all of these are true:
+
+1. A branch is checked out, and it's the one wfctl is working on. A rebase in
+   progress has no branch checked out, and can hold only some of the fixes.
+2. The clone holds the branch's whole history, which a shallow clone doesn't.
+3. wfctl finds one trunk, which is a different branch and shares a commit with
+   this one. The branch and the default branch name the same trunk, and the
+   local copy of it holds none of the branch's commits that `origin`'s lacks.
+4. Every commit message can be parsed, and no git setting renames a trailer.
+
+The trunk is the one reviews use. If wfctl knows the remedy, such as
+`git fetch --unshallow`, it prints it, and the agent runs it and counts again.
+Otherwise, the agent stops and reports it. The count covers every session and
+every review group, because each of them reads the same branch history.
 
 A branch that adopted the method partway has fix commits with no `Corrects`
 trailer. The command lists every commit with no trailer, including one merged
@@ -58,6 +84,18 @@ it. A trunk that shares no commit with the branch gives no count, the same as
 a shallow clone. Nothing new
 stores them, since the commits and their messages are already in the branch
 history.
+
+A merge can hold a correction too, such as one made while resolving a conflict.
+If it has no `Corrects` trailer, wfctl can't tell which rule it changed, so the
+count leaves it out, says "at least", and lists the merge. The agent reads what
+a person changed in it before relying on the number. The output keeps three
+things apart:
+
+1. **Confirmed corrections.** A trailer names the rule, or a recorded judgment
+   names the commit. Only these are in the number.
+2. **Possible corrections.** These are commits waiting on a judgment, and merges
+   with no trailer.
+3. **Unknown history.** The command exits 1 with no number.
 
 ## Boundary
 
@@ -214,3 +252,6 @@ it can arrive at a different count than the session that made the fix.
 - 2026-12-14  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-14  amended     — each set of `Counted` lines restates every earlier judgment, so a later `none` can't cover a commit a stale judgment counted (code review run 011 on PR #1174)
 - 2026-12-14  accepted    — by the agent under auto-approve, with no person asked
+- 2026-12-24  amended     — #1346: the command lists every commit when no rule is given, reads the history only from a branch it can be sure of, says "at least" when it leaves out a merge with no trailer, shows each rule's total and reassessments, and refuses a rule name that isn't `<component>/<rule>`
+- 2026-12-24  amended     — #1346: only the count for commits leaves out when to reassess, since `wfctl corrections --plan` still prints it (code review run 005)
+- 2026-12-24  accepted    — approved at the permission prompt
