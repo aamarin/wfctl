@@ -52,3 +52,15 @@
 - Corrections: security run 2 found a gap in the wording the maintainer had just approved. Code run 2 found a killed run reported as running, and that nobody had exercised the command edits. Security runs 3 and 4 found nothing, and code run 3 found nothing material [agent]
 - Feedback: the maintainer approved both wording changes with no edits [agent]
 - Note cost: unknown (not timed). Written after the run, from records
+
+## 2026-12-24T11:12Z security runs 5 and 6 and code runs 4 and 5
+
+- Method: wfctl 0.34.0 [tool]
+- Model: two Claude (claude-opus-5-6) and two Codex reviewers in each run. Codex was available again [tool]
+- Trigger: corrections for CodeRabbit's findings, then for this round's own findings [tool]; the maintainer approved the corrections and reviews [agent]
+- Time: 2026-12-24T10:49Z to 2026-12-24T11:11Z [tool]
+- Record: all four runs completed. Security 5 had 1 finding, code 4 had 8, security 6 had none, and code 5 had 4 [tool]
+- Corrections: two material defects came from the corrections themselves. The Codex reviewers raised neither. Their sandbox couldn't run the tests [agent]
+- Coverage: these runs also covered the 11 commits the maintainer had signed off on unreviewed [tool]
+- Feedback: none linked [agent]
+- Note cost: unknown (not timed). Written after the run, from records

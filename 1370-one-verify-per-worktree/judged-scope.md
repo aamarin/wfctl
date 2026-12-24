@@ -23,7 +23,7 @@ This means a restart can double the cost of the slowest step in the pipeline, an
 
 ## What changes
 
-`wfctl verify` refuses to start while another `wfctl verify` is running in the same worktree. It prints the commit the running one is checking, when it started, and that its result will be recorded in `verify.json`. The same applies to `wfctl verify --light`.
+`wfctl verify` refuses to start while another `wfctl verify` is running in the same worktree. It prints the commit the running one is checking, when it started, and that its result will be recorded in `verify.json` if it finishes. It doesn't promise a result, since the running verify can still be stopped before it records one. The same applies to `wfctl verify --light`.
 
 The handoff also stops calling a background command lost. `/end-session restart` writes that the command may still be running, and says to check `wfctl status` for its result before starting it again.
 

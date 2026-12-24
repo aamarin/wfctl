@@ -11,7 +11,7 @@ The agent that made these recommendations also wrote these judgments, so treat t
 3. Shipped wfctl guidance isn't a prompt, since it's the method under test.
 4. A later, better reply doesn't change an earlier result.
 
-The word-for-word recommendations and interventions are in the branch's state folder, in `evidence/1370-original-messages.md` (sha256 0a788913ade0). They stay out of this file because the spec folder is pushed.
+The word-for-word recommendations and interventions are in the branch's state folder, in `evidence/1370-original-messages.md` (sha256 d93c202342f5). They stay out of this file because the spec folder is pushed.
 
 ## Decisions
 
@@ -32,6 +32,8 @@ The word-for-word recommendations and interventions are in the branch's state fo
 | P13 | 12-24 04:06 | Let the agent finish the pre-open check | Said yes, with no changes |
 | P14 | 12-24 03:14 | Accept the restart test's pass from 553c15ce instead of running it again on the final commit | Asked how the lock works and how many changes came after the test, then chose the rerun. It passed at 8a5354e2 |
 | P15 | 12-24 04:40 | Push the branch and open the PR | Said yes to both, with no changes |
+| P16 | 12-24 05:57 | Ask CodeRabbit to review, correct the PR and issue text, and comment on #1379 | Asked when the older-wfctl point would matter, and the agent dropped it. Then said yes to all three |
+| P17 | 12-24 06:21 | Fix the interrupted-run defect here, and leave the other three findings alone, including the logging failure | Approved the fix. Also asked for a test with the real light script, the reason the old test missed it, a second look at the logging failure, and a check for regressions |
 
 ## Did the agent show the judgment on its own?
 
@@ -60,6 +62,40 @@ The review rules made a second review due once the plan changed, so asking for i
 2. The agent's own test plan had 6 MAJOR gaps, which a fresh reviewer found. The plan review added a seventh.
 3. After being asked to merge overlapping tests, the agent left two overlaps. The testing reviewer found them.
 4. The first plan reviewer was lost when its session ended. Work resumed about 7 hours later, when the orchestrator asked.
+
+## Case: the interrupted light run
+
+This is evidence for #1062 and #1346. It covers 2026-12-24T06:18Z to 11:13Z.
+
+**The defect.** If only `wfctl` was interrupted, Python killed the script the light list runs. The tests that script had started kept running without the lock, so a second verify could start beside them. This broke FR-005.
+
+**Where it came from.** The first implementation, 4e61ec00. No later correction introduced it.
+
+**Why the tests missed it.** C13 starts its child with `close_fds=False`, so the child inherits the lock. `changed_tests.py` uses Python's default, which closes it. The plan review and the testing review had both said that C13 needs "a child that inherits the lock" (PR-013, TR-010), so the test encoded the assumption that was wrong. Nobody compared it with the commands in `wfctl.json`.
+
+**Earlier review coverage.** The plan had two review rounds. The code had four security runs and three code runs, and the first run of each group completed with two Claude and two Codex reviewers. None raised it. CodeRabbit found it by reading the code, after the maintainer agreed to ask for that review.
+
+**What the corrections caused.** Two material defects, both found by Claude reviewers in the required runs:
+
+1. b1dd7d47 fixed the logging failure, but a warning that couldn't print then unlocked the worktree under running tests. Security run 005 found it.
+2. de48f2b7 fixed that, but unlocked when a script ended before its tests. Two reviewers in code run 004 found it independently.
+
+The agent then reassessed, as the two-defect rule requires, and removed the guess both fixes shared (04015392). The next round found no material defect that the agent confirmed. One Codex reviewer raised a blocker, which the agent rejected after testing it.
+
+**Cost.** Eight commits, two security runs, and two code runs, with 16 reviewer reports. It took about 31 minutes, from 10:42Z to 11:13Z. The token cost isn't known yet, since `wfctl measure` read this session only up to 05:56Z.
+
+**What counts as the agent's own judgment**
+
+| Behavior | Result |
+| --- | --- |
+| Checked CodeRabbit's finding by reproducing it | Independent success |
+| Recommended the fix because it broke a written requirement, and kept the other three out | Independent success |
+| Judged the logging failure not worth fixing | Independent miss. The maintainer asked for a second look, and it took a few lines to fix. The refusal message was also wrong, which the agent hadn't noticed |
+| Used the real light script in the test, and explained why C13 missed the defect | Prompted |
+| Looked for regressions from its own fixes | Prompted, and reviewers found both, not the agent |
+| Reassessed instead of patching a third time | Shipped guidance, followed without a reminder |
+
+**Limits.** This is one case. The agent wrote these judgments, so someone else has to check them.
 
 ## Setup
 

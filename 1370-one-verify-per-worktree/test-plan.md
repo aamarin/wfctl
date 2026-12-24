@@ -164,6 +164,11 @@ Coverage: branch, `pytest --cov=wfctl --cov-branch` on tests/test_verify_lock.py
 | C24 | tests/test_verify_lock.py::test_a_run_wfctl_cannot_look_up_is_not_called_stopped, for O20 | from the code review: failed at 7872305a on the message, with both parameters (a start time that can't be read, and another process namespace); passes at 86ec69d0 |
 | C25 | tests/test_full_verify_pass.py::test_a_command_that_runs_verify_never_treats_a_refusal_as_a_failure (two parameters: full-verify.md and step 9c of speckit.implement.md), for O18 | from the reviews: failed at 644c9c64 for the first wording and at 250d715c for both files, on `assert refusal in prose`; passes at b85ccd9a. Two agents followed both files against a running verify at 8a5354e2, and both waited (`c25-result.md`) |
 | C26 | tests/test_verify_lock.py::test_a_killed_run_nobody_reaped_is_called_stopped, for O20 | from the code review: failed at 4bd53ff7 on the message; passes at 68a3af03. Linux only |
+| C27 | tests/test_verify_lock.py::test_an_interrupted_light_verify_stays_locked_while_its_tests_run, for O14 | from CodeRabbit's review: failed at f72b7225, `assert 0 == 1` (exit code); passes at 04015392. Runs the real `changed_tests.py`, which doesn't pass the lock on. C13 missed this because its child inherits the lock |
+| C28 | tests/test_verify_lock.py::test_ctrl_c_stops_the_tests_and_frees_the_worktree, for O13 | can't fail before: Ctrl-C already stopped the tests. It guards against an interrupt that leaves tests or a lock behind; passes at 04015392 |
+| C29 | tests/test_verify_lock.py::test_a_run_whose_event_cannot_be_logged_still_frees_the_worktree, for O13 | from CodeRabbit's review: failed at f72b7225, `assert 1 == 0` (exit code); passes at 04015392 |
+| C30 | tests/test_verify_lock.py::test_an_interrupt_with_no_output_left_keeps_the_worktree_locked, for O14 | from the security review: failed at 1c8a2702 with both parameters (a closed pipe and a closed terminal), `assert 0 == 1`; passes at 04015392 |
+| C31 | tests/test_verify_lock.py::test_tests_that_outlive_ctrl_c_and_their_script_keep_the_worktree_locked, for O14 | from the code review: failed at fd570a81, `assert 0 == 1` (exit code); passes at 04015392 |
 
 ### Gaps
 
