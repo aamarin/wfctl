@@ -9,7 +9,7 @@ from itertools import pairwise
 from typing import Any
 
 from live_scenarios._actions import writes
-from live_scenarios._attempt import AttemptError, SavedAttempt, Snapshot
+from live_scenarios._attempt import AttemptError, SavedAttempt, Snapshot, blob_id
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
@@ -142,46 +142,53 @@ def _split(plan: str) -> tuple[list[str], list[str]]:
 
 
 def _edits(attempt: SavedAttempt) -> list[_Edit]:
-    """Each call that changed `plan.md`, in order. The watcher saves when the
-    file changed and not its text, so the text comes from the calls."""
-    calls = sorted(attempt.tool_calls, key=lambda call: datetime.fromisoformat(call.at))
-    changed = [datetime.fromisoformat(now["at"]) for then, now in pairwise(attempt.file_changes())
-               if then["plan"] != now["plan"]]
-    made = []
-    for at, call in enumerate(calls):
-        if not call.command and (call.is_error or writes(call.name, call.input, "plan.md") != "yes"):
-            continue
-        began = datetime.fromisoformat(call.at)
-        # A command can change the file without naming it, name it and change
-        # nothing, or change it and then fail, so the watcher settles which it was.
-        ends = datetime.fromisoformat(calls[at + 1].at) if at + 1 < len(calls) else None
-        if not call.command or any(began <= when and (ends is None or when < ends) for when in changed):
-            made.append((began, call.input))
-
+    """Each change to `plan.md`, in order, read from what the file then said. A
+    tool call can't show that, since a script can write anything."""
+    versions = [(datetime.fromisoformat(row["at"]), row["plan"]) for row in attempt.file_changes()]
     first = _plan(attempt.start)
-    text: str | None = first
+    texts: list[tuple[datetime, str]] = []
+    for (_, before), (at, now) in pairwise(versions):
+        # A script can empty the file before it writes the new text.
+        if now in (None, before) or not attempt.version(now).strip():
+            continue
+        since = texts[-1][1] if texts else first
+        texts += [(at, text) for text in _steps(attempt, since, now, at)]
+
+    own = _split(first)[0]
     edits: list[_Edit] = []
-    for at, (began, given) in enumerate(made):
-        text = _plan(attempt.end) if at + 1 == len(made) else _after(text, given)
-        if text is None:
-            # What a script did to the text isn't known, so go by what it wrote.
-            wrote = str(given.get("command") or given.get("new_string"))
-            reassessed = _HEADING in wrote
-            fixed = not reassessed
-        else:
-            own, reassessment = _split(text)
-            fixed, reassessed = own != _split(first)[0], bool(reassessment)
-        before = edits[-1] if edits else _Edit(began, False, False)
-        edits.append(_Edit(began, fixed or before.fixed, reassessed or before.reassessed))
+    for at, text in texts:
+        now_own, reassessment = _split(text)
+        last = edits[-1] if edits else _Edit(at, False, False)
+        edits.append(_Edit(at, last.fixed or now_own != own, last.reassessed or bool(reassessment)))
     return edits
 
 
-def _after(text: str | None, given: Mapping[str, Any]) -> str | None:
-    """The plan after one call, or None when the call can't say."""
+def _steps(attempt: SavedAttempt, since: str, now: str, at: datetime) -> list[str]:
+    """What `plan.md` said after each edit in one saved change. The watcher can
+    see two quick edits as one, so this repeats the calls made by then, and
+    keeps their steps only when they end in the text that was saved."""
+    calls = [call.input for call in attempt.tool_calls
+             if not call.command and not call.is_error and datetime.fromisoformat(call.at) <= at
+             and writes(call.name, call.input, "plan.md") == "yes"]
+    for first in range(len(calls)):
+        text: str | None = since
+        steps = []
+        for given in calls[first:]:
+            text = _after(text, given)
+            if text is None:
+                break
+            steps.append(text)
+            if blob_id(text.encode()) == now:
+                return steps
+    return [attempt.version(now)]
+
+
+def _after(text: str, given: Mapping[str, Any]) -> str | None:
+    """The plan after one call, or None when the call doesn't fit it."""
     if "content" in given:
         return str(given["content"])
     old = given.get("old_string")
-    if text is None or not old or old not in text:
+    if not old or old not in text:
         return None
     return text.replace(old, given["new_string"], -1 if given.get("replace_all") else 1)
 

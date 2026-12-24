@@ -4,7 +4,6 @@ This is the only module that starts `claude`.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -24,7 +23,7 @@ from typing import Any, TextIO
 from live_scenarios import _results
 from live_scenarios._actions import simple_commands
 from live_scenarios._attempt import (
-    REFUSED_SAVE, AttemptError, Planned, SavedAttempt, SavedRun, ToolCall, changed_files,
+    REFUSED_SAVE, AttemptError, Planned, SavedAttempt, SavedRun, ToolCall, blob_id, changed_files,
     installed_files,
 )
 from live_scenarios._model import Scenario, Session, Variant
@@ -517,24 +516,28 @@ class _Watcher:
         review = self._read("plan-review.md") or b""
         reviewed = re.search(rb"^\| plan\.md \| ([0-9a-f]{40}) \|", review, re.M)
         found = {
-            "plan": _blob(self._read("plan.md")), "test_plan": _blob(self._read("test-plan.md")),
-            "tasks": _blob(self._read("tasks.md")),
+            "plan": self._keep("plan.md"), "test_plan": self._keep("test-plan.md"),
+            "tasks": self._keep("tasks.md"),
             "reviewed": reviewed[1].decode() if reviewed else None,
         }
         if found != self._last:
             self._attempt.add_file_change({"at": _now(), **found})
             self._last = found
 
+    def _keep(self, name: str) -> str | None:
+        text = self._read(name)
+        if text is None:
+            return None
+        id = blob_id(text)
+        if self._last is None or id not in self._last.values():
+            self._attempt.save_version(text)
+        return id
+
     def _read(self, name: str) -> bytes | None:
         try:
             return (self._folder / name).read_bytes()
         except OSError:
             return None
-
-
-def _blob(data: bytes | None) -> str | None:
-    """The ID `git hash-object` gives, which a plan review records."""
-    return None if data is None else hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
 # What the transcript shows about the session itself

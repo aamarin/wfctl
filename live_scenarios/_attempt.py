@@ -142,6 +142,11 @@ class Snapshot:
         return GitData(self.folder / "origin.git", self.unpacked)
 
 
+def blob_id(text: bytes) -> str:
+    """The ID `git hash-object` gives, which a plan review records."""
+    return hashlib.sha1(b"blob %d\0" % len(text) + text).hexdigest()
+
+
 def installed_files(work: Path) -> dict[str, str]:
     """Each file `install-skills` wrote in a work folder, with its hash."""
     found = {}
@@ -251,6 +256,15 @@ class SavedAttempt:
         with (self.folder / "files.jsonl").open("a", encoding="utf-8") as log:
             log.write(json.dumps(row) + "\n")
 
+    def save_version(self, text: bytes) -> str:
+        """Keep what a file said at one moment, under the ID a check finds it by
+        in `files.jsonl`."""
+        name = blob_id(text)
+        path = self.folder / "versions" / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(text)
+        return name
+
     def save_results(self, checks: str, seen: Sequence[Mapping[str, Any]]) -> None:
         """What each check found. A later version of the checks gets a file of
         its own, so the earlier findings stay."""
@@ -324,6 +338,13 @@ class SavedAttempt:
 
     def file_changes(self) -> list[dict[str, Any]]:
         return self._required("files.jsonl")
+
+    def version(self, name: str) -> str:
+        """What a file said when `files.jsonl` gave it this ID."""
+        try:
+            return (self.folder / "versions" / name).read_text(encoding="utf-8", errors="replace")
+        except OSError as error:
+            raise AttemptError(f"{self.folder} didn't keep version {name}: {error}") from error
 
     def calls(self) -> list[dict[str, Any]]:
         """Each call to `gh` and `wfctl`, with the text it was given."""
