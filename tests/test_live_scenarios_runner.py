@@ -224,6 +224,9 @@ def test_a_run_tests_the_commit_it_names_and_changes_nothing_else(
             cwd=clone, check=True, capture_output=True, text=True,
         ).stdout.strip()
 
+    # An older version than a new install would pick, so the lock file has to be
+    # what chose it.
+    subprocess.run(["uv", "lock", "-q", "--upgrade-package", "mdurl==0.1.1"], cwd=clone, check=True)
     skill = "agents/skills/start-session/SKILL.md"
     source = clone / "wfctl" / skill
     for text in ("The named commit.", "A later commit."):
@@ -234,11 +237,16 @@ def test_a_run_tests_the_commit_it_names_and_changes_nothing_else(
     before = (git("status", "--porcelain"), git("rev-parse", "HEAD"), WFCTL.read_bytes())
 
     found: list[str] = []
+    installed: list[str] = []
 
     def expected(repository: Repository) -> list[str]:
         found.append((repository.repo / f".{skill}").read_text())
         behind = repository.tested_wfctl
         assert behind.exists() and not behind.is_relative_to(sys.prefix)
+        installed.extend(subprocess.run(
+            ["uv", "pip", "freeze", "-q", "--python", str(behind.parent / "python")],
+            check=True, capture_output=True, text=True,
+        ).stdout.splitlines())
         return []
 
     monkeypatch.setattr(_runner, "CHECKOUT", clone)
@@ -249,7 +257,32 @@ def test_a_run_tests_the_commit_it_names_and_changes_nothing_else(
     assert "uncommitted edits" in out and skill in out
     assert "The named commit." in found[0]
     assert "A later commit." not in found[0] and "Nobody committed this." not in found[0]
+    assert "mdurl==0.1.1" in installed
     assert (git("status", "--porcelain"), git("rev-parse", "HEAD"), WFCTL.read_bytes()) == before
+
+
+def test_nothing_newer_than_the_commit_is_installed_with_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The lock file doesn't list what builds wfctl, so without a date the same
+    commit would be built by whatever version came out last."""
+    uv, log = tmp_path / "bin/uv", tmp_path / "uv.jsonl"
+    uv.parent.mkdir()
+    uv.write_text(f"#!{sys.executable}\nimport json, sys\n"
+                  f"with open({str(log)!r}, 'a') as out:\n"
+                  "    out.write(json.dumps(sys.argv[1:]) + '\\n')\n")
+    uv.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{uv.parent}{os.pathsep}{os.environ['PATH']}")
+    commit = _runner.resolve("HEAD")
+    _runner.install(commit, tmp_path / "wfctl")
+    committed = subprocess.run(
+        ["git", "show", "--no-patch", "--format=%cI", commit],
+        cwd=REPO_ROOT, check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    installs = [args for args in map(json.loads, log.read_text().splitlines())
+                if args[:2] == ["pip", "install"]]
+    assert len(installs) == 1
+    assert installs[0][installs[0].index("--exclude-newer") + 1] == committed
 
 
 def test_a_commit_that_does_not_exist_stops_the_run(
