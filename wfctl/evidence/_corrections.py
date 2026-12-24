@@ -24,7 +24,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# Unit and record separators. A message can carry one, and `_read` refuses it.
+# Unit and record separators. A message can carry either one, and `_read` refuses
+# only the unit separator, since it would shift the fields.
 _FIELD = "\x1f"
 _VALUE = "\x1e"
 _TRAILERS = ("corrects", "reassessed", "counted")

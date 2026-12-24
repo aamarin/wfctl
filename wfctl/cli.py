@@ -3023,9 +3023,8 @@ def corrections_cmd(
     """Count this branch's earlier corrections of one rule, before you fix it.
 
     Reads the `Corrects`, `Reassessed`, and `Counted` trailers git parses
-    from each commit the branch adds to the trunk. Two earlier corrections
-    mean the approach is reassessed before a third
-    (`resolving-engineering-findings` step 4).
+    from each commit the branch adds to the trunk. Step 4 of the
+    `resolving-engineering-findings` skill says what to do with the count.
 
     With no rule, it lists each commit the branch has that the trunk doesn't,
     with the rules each one corrected. It exits 0 with the list, or 1 when the
