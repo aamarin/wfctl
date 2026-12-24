@@ -440,12 +440,12 @@ No second mechanism is needed. Since #1287, removing a worktree measures its bra
 | The spec folder is inside the worktree | `workmux remove` skips the measurement and prints the two commands that keep one | Before the removal, run `wfctl measure <branch>`, then `wfctl store specs --overwrite` |
 | wfctl finds no spec folder for the branch | `workmux remove` measures nothing and says only that there's no spec folder | After the removal, run `wfctl measure <branch>` from the `main` checkout |
 | The measurement fails | `workmux remove` prints a warning and goes ahead, so only an earlier measurement is kept, if there is one | After the removal, run `wfctl measure <branch>` from the `main` checkout |
-| The issue once had the `measure` label | Only the time the label was on is counted. This branch counts about an hour of 2026-12-10 | Run `wfctl measure <branch> --recover START END` with the delivery's start and end times |
+| The issue once had the `measure` label | Only the time the label was on is counted, plus any range someone recovered earlier. #1062 had the label for 56 minutes on 2026-12-10, before this branch made any calls, so this session was measured only through `--recover` | Run `wfctl measure <branch> --recover START END` with the delivery's start and end times. Work after `END` isn't counted, so run it again with a later end time if work continues |
 | The installed wfctl is older than #1287, or the repository's `pre_remove` hook doesn't run wfctl's | Nothing is measured. No release includes #1287 yet, so this applies to every wfctl installed from a release | After the removal, run `wfctl measure <branch>` from the `main` checkout |
 
 `wfctl cleanup --remove` is stricter. It keeps the worktree if the measurement fails or doesn't reach the spec store's remote.
 
-Measuring after a removal works only while the branch's transcripts are still on the machine (finding 2). We checked it on 2026-12-24 with `988-late-test-plan-case-escalation`, whose worktree is gone, and got the same 214,536 output tokens as the table under "A small historical baseline is enough". The recovered measurement stays on the machine, because `wfctl store specs` stores only the current branch's folder.
+Measuring after a removal works only under two conditions. The branch's transcripts must still be on the machine (finding 2), and wfctl must be able to find them. It looks in a folder named after the branch, beside each worktree that still exists. If no other worktree is left in the removed one's parent folder, or the removed folder had a different name, wfctl leaves the transcripts out. Check that the output token count isn't missing or 0. We checked recovery on 2026-12-24 with `988-late-test-plan-case-escalation`, whose worktree is gone, and got the same 214,536 output tokens as the table under "A small historical baseline is enough". The recovered measurement stays on the machine, because `wfctl store specs` stores only the current branch's folder.
 
 #### 2. Claude Code deletes the transcripts after 30 days
 
@@ -538,7 +538,7 @@ The original requirement and the current policy are different, and the second do
 2. **What wfctl does now.** Since #1287, removing a worktree measures its branch, selected or not, and stores the result with the specs. The agent accepted that design (`removal-hook-measures-branch.md`) under auto-approve, with no person asked, and the record doesn't mention the opt-in rule. In this repository the spec store is public, so storing a measurement publishes the time of every prompt the maintainer sent.
 3. **New policy.** On 2026-12-24, the maintainer decided that wfctl measures every branch locally and publishes only the measurements of selected work.
 
-#1384 tracks the new policy, and none of it is built yet. Until it ships, a removal still publishes the measurement of work nobody selected.
+#1384 tracks the new policy. A removal already measures branches nobody selected, but publishing only selected work isn't built yet. Until it ships, a removal still publishes the measurement of work nobody selected.
 
 #### A small historical baseline is enough
 
@@ -558,14 +558,15 @@ These are all wfctl changes. They say nothing about whether product delivery got
 
 #### What is still open in #1062
 
-1. The first retrospective cycle is still in progress, and its extraction reproduces the committed digest. The maintainer settled the scoring questions and the recommendation in [`1088-evaluation.md`](1088-evaluation.md) (findings 3 and 8) on 2026-12-24, and the results haven't been rescored yet:
+1. The first retrospective cycle is still in progress, and its extraction reproduces the committed digest. The maintainer settled the scoring questions and the recommendation in [`1088-evaluation.md`](1088-evaluation.md) (findings 3 and 8) on 2026-12-24. Those answers haven't been applied to this cycle's results yet:
    1. A problem the author finds in their own walkthrough doesn't count as review feedback.
    2. An incomplete fix is recorded separately from a defect that a fix introduced.
    3. The script stays as it is, and the checkpoint moves to the private state repository. Nothing more is built unless the second retrospective takes more than one session.
 2. #1088 closed on 2026-12-11 with its remaining acceptance criteria deferred, not met. That work stays under #1062. It includes #1030's code runs 23 - 27 and security runs 1 - 29, which have no ledger, the disputed origin of finding F23, and the checks #1088 lists before a second cycle.
-3. The 33 pilot notes from #1057, #1079, #1088, and #1370 haven't been reconciled with this file's conclusions.
-4. The second retrospective is due on 2027-01-09. It needs an independent challenge and the pilot deliveries' results.
-5. The decision to adopt, revise, or drop each field of the convention follows the second retrospective.
+3. #1088's second write-up, on two correction cycles, was never merged. It's at `c2c7a0cc` on the `1088-correction-cycle-retro` branch, with a later checkpoint and one unresolved finding, C-009. Its rubric v2 already records an incomplete fix separately, but it still counts the author's own walkthrough as review feedback. The follow-up has to bring this write-up in, and use its checkpoint rather than the older one on `main`.
+4. The 33 pilot notes from #1057, #1079, #1088, and #1370 haven't been reconciled with this file's conclusions.
+5. The second retrospective is due on 2027-01-09. It needs an independent challenge and the pilot deliveries' results.
+6. The decision to adopt, revise, or drop each field of the convention follows the second retrospective.
 
 ### Can the evidence judge #1155's enhancements? 2026-12-23
 
