@@ -838,6 +838,44 @@ time.sleep(5)
     assert signal.getsignal(signal.SIGTERM) is signal.getsignal(signal.SIGHUP) is ignore
 
 
+@pytest.mark.parametrize("sent", [signal.SIGINT, signal.SIGTERM])
+def test_a_stop_during_a_save_loses_nothing(
+    sent: signal.Signals, run: Callable[..., int], claude: StandInClaude, results: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The signal can come at any moment, such as after a line was read and
+    before it was saved."""
+    save = SavedAttempt.add_event
+
+    def stopped(self: SavedAttempt, session: int, at: str, line: str) -> None:
+        if "tool_use" in line:
+            os.kill(os.getpid(), sent)
+        save(self, session, at, line)
+
+    monkeypatch.setattr(SavedAttempt, "add_event", stopped)
+    claude.will(turn('import time\ntool("Bash", command="ls")\ntime.sleep(5)'))
+    assert run(made_up()) == 2
+    attempt = only(results)
+    assert [call.command for call in attempt.tool_calls] == ["ls"]
+    assert attempt.outcome["stopped"] == {"kind": "interrupted"}
+
+
+def test_a_stop_before_a_session_starts_none(
+    run: Callable[..., int], claude: StandInClaude, results: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """There's no session to end yet, and starting one would cost money."""
+    save = SavedAttempt.save_snapshot
+
+    def stopped(self: SavedAttempt, name: str, *given: Any) -> None:
+        os.kill(os.getpid(), signal.SIGTERM)
+        save(self, name, *given)
+
+    monkeypatch.setattr(SavedAttempt, "save_snapshot", stopped)
+    assert run(made_up(5), made_up(6)) == 2
+    assert claude.messages == []
+    assert only(results).outcome["stopped"] == {"kind": "interrupted"}
+
+
 def test_output_that_isn_t_an_event_doesn_t_break_the_transcript(
     run: Callable[..., int], claude: StandInClaude, results: Path,
 ) -> None:
