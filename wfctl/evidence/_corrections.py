@@ -134,8 +134,8 @@ class Count:
 @dataclass(frozen=True)
 class History:
     """The commits the branch has that its trunk doesn't, newest first, and the
-    trunk they were compared against. Merge commits are left out, since the
-    count takes no fix from one either."""
+    trunk they were compared against. Merge commits are included, since a
+    conflict resolution can hold a fix and carry its trailer."""
 
     trunk: str
     commits: tuple[Commit, ...]
@@ -285,7 +285,7 @@ def branch_history(repo_root: Path) -> History:
     """
     refs, commits = _branch_commits(repo_root)
     trunk = refs[0].removeprefix("refs/remotes/").removeprefix("refs/heads/")
-    return History(_untrusted_line(trunk), tuple(c for c in commits if len(c.parents) < 2))
+    return History(_untrusted_line(trunk), tuple(commits))
 
 
 def count_corrections(

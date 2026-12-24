@@ -701,7 +701,8 @@ def test_commits_merged_in_from_the_trunk_are_not_in_the_history(
     _push_to_trunk(remote, tmp_path, f"fix: theirs\n\nCorrects: {_RULE}")
     _git(branch, "fetch", "-q")
     _git(branch, "merge", "-q", "--no-edit", "origin/main")
-    assert [c.sha for c in evidence.branch_history(branch).commits] == [mine]
+    merge = _git(branch, "rev-parse", "HEAD")
+    assert [c.sha for c in evidence.branch_history(branch).commits] == [merge, mine]
 
 
 def test_a_branch_that_names_a_different_trunk_has_unknown_history(
@@ -833,6 +834,7 @@ def test_a_merge_commit_is_listed_with_the_rule_it_corrected(
     monkeypatch.chdir(branch)
     result = runner.invoke(app, ["corrections"], env={**os.environ, "NO_COLOR": "1"})
     assert any(merge[:8] in ln and f"merge, corrects {_RULE}" in ln for ln in result.output.splitlines())
+    assert "git log -1 -p --cc <sha>" in result.output
 
 
 def test_a_message_that_isnt_utf_8_is_still_read(branch: Path) -> None:

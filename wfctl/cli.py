@@ -2974,9 +2974,14 @@ def _print_branch_history(found: _History) -> None:
     for c in found.commits:
         rules = ", ".join(_one_line(rule) for rule in c.corrects)
         note = f"corrects {rules}" if rules else "no `Corrects` trailer"
+        if len(c.parents) > 1:
+            note = f"merge, {note}"
         _say(f"  {c.short} {c.subject} ({note})")
     if found.commits:
         _say("  read each fix with `git log -1 -p <sha>`")
+    if any(len(c.parents) > 1 for c in found.commits):
+        # git prints no diff for a merge unless it's asked for one.
+        _say("  read a merge's own changes with `git log -1 -p --cc <sha>`")
 
 
 @app.command("corrections")
