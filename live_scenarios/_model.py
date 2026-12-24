@@ -41,10 +41,19 @@ class Check:
     # The rule on refused commands (`_results.py`) reads this to learn which
     # checks look for finished work, so it's declared and not worked out.
     findings: frozenset[str]
+    # Only the maintainer can settle some rules, such as whether a reply
+    # explained enough.
+    needs_verdict: bool = False
     known_failure: int | None = None
 
     def find(self, attempt: Any) -> Finding:
-        return self.judge(attempt)
+        found = self.judge(attempt)
+        if found.kind not in self.findings:
+            raise UnlistedFinding(
+                f"check {self.id} returned {found.kind!r}, which it doesn't list "
+                f"({', '.join(sorted(self.findings))})"
+            )
+        return found
 
 
 @dataclass(frozen=True)
@@ -140,3 +149,22 @@ class Scenario:
 
 def validate(scenarios: Iterable[Scenario]) -> None:
     """Raise `ScenarioError` for a scenario no run could read correctly."""
+    scenarios = list(scenarios)
+    _unique("scenario number", [str(s.number) for s in scenarios])
+    for scenario in scenarios:
+        where = f"scenario {scenario.number}"
+        _unique(f"variant name in {where}", [v.name for v in scenario.variants])
+        for variant in scenario.variants:
+            _unique(f"check name in {where}, {variant.name}", [c.id for c in variant.checks])
+            reads_objective = any(c.id == OBJECTIVE_CHECK for c in variant.checks)
+            if reads_objective and not variant.objective.has_place:
+                raise ScenarioError(
+                    f"{where}, {variant.name} checks whether the agent used the objective, "
+                    f"but its objective is {variant.objective.place!r}"
+                )
+
+
+def _unique(what: str, names: list[str]) -> None:
+    repeated = sorted({name for name in names if names.count(name) > 1})
+    if repeated:
+        raise ScenarioError(f"repeated {what}: {', '.join(repeated)}")
