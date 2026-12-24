@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
+from pathlib import Path
+
 
 DEFAULT_MODEL = "claude-sonnet-5-6"
 DEFAULT_EFFORT = "high"
@@ -26,10 +29,26 @@ def _parser() -> argparse.ArgumentParser:
                      help="Attempts for each variant.")
     run.add_argument("--model", default=DEFAULT_MODEL, metavar="id")
     run.add_argument("--effort", default=DEFAULT_EFFORT, metavar="level")
+    report = commands.add_parser("report", help="Print a saved run's report again.")
+    report.add_argument("run", help="The run's folder name.")
     return parser
 
 
+def results_root() -> Path:
+    """Where runs are saved. The checkout's own wfctl says where the project's
+    state is, since that depends on settings only wfctl reads."""
+    wfctl = Path(sys.executable).parent / "wfctl"
+    asked = subprocess.run([wfctl, "state-dir"], capture_output=True, text=True, check=True)
+    return Path(asked.stdout.strip()).parent / ".live-scenarios"
+
+
+def _report(name: str) -> int:
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
-    _parser().parse_args(argv)
+    args = _parser().parse_args(argv)
+    if args.command == "report":
+        return _report(args.run)
     print("no scenario is built yet", file=sys.stderr)
     return 2

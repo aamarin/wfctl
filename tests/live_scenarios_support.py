@@ -56,6 +56,12 @@ def say(attempt: SavedAttempt, events: Iterable[Mapping[str, Any]], session: int
         attempt.add_event(session, AT, json.dumps(event))
 
 
+def outcome(**changes: Any) -> dict[str, Any]:
+    """What the runner saves last, for a session that ended normally."""
+    return {"finished": True, "stopped": None, "invalid": None, "model": "claude-sonnet-5-6",
+            "costs": [0.5], "refused": [], "changed_installed": [], "warnings": []} | changes
+
+
 def tool(name: str, result: str = "done", id: str = "t1", *, is_error: bool = False,
          **given: Any) -> list[dict[str, Any]]:
     """The two events of one tool call, in Claude Code's own shape."""

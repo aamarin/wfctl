@@ -29,6 +29,9 @@ class Finding:
 
     kind: str
     evidence: str
+    # The IDs of the calls it already judged. A refusal of one of them doesn't
+    # also count as what stopped the session.
+    calls: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

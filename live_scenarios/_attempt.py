@@ -196,6 +196,19 @@ def unpack(archive: Path, to: Path) -> Snapshot:
     return Snapshot(to, tuple(left_out))
 
 
+@dataclass(frozen=True)
+class Planned:
+    """One attempt a run plans, numbered from 1 for each variant."""
+
+    scenario: int
+    variant: str
+    attempt: int
+
+    @property
+    def name(self) -> str:
+        return f"{self.scenario}-{self.variant}"
+
+
 class SavedAttempt:
     """One attempt's folder. A check gets this and nothing else."""
 
@@ -236,6 +249,11 @@ class SavedAttempt:
         with (self.folder / "files.jsonl").open("a", encoding="utf-8") as log:
             log.write(json.dumps(row) + "\n")
 
+    def save_results(self, checks: str, seen: Sequence[Mapping[str, Any]]) -> None:
+        """What each check found. A later version of the checks gets a file of
+        its own, so the earlier findings stay."""
+        _write_json(self.folder / f"results-{checks[:12]}.json", {"checks": checks, "seen": list(seen)})
+
     def save_outcome(self, outcome: Mapping[str, Any]) -> None:
         """Written last, so an attempt without it reads as stopped."""
         _write_json(self.folder / "outcome.json", outcome)
@@ -261,6 +279,16 @@ class SavedAttempt:
     def outcome(self) -> dict[str, Any] | None:
         path = self.folder / "outcome.json"
         return _json(path) if path.exists() else None
+
+    def results(self) -> list[dict[str, Any]] | None:
+        """What the checks found the last time they ran, or None."""
+        saved = sorted(self.folder.glob("results-*.json"), key=lambda path: path.stat().st_mtime_ns)
+        return _json(saved[-1])["seen"] if saved else None
+
+    def verdicts(self) -> dict[str, dict[str, Any]]:
+        """The maintainer's last verdict on each check."""
+        path = self.folder / "verdicts.jsonl"
+        return {row["check"]: row for row in (_lines(path) if path.exists() else [])}
 
     @property
     def sessions(self) -> list[int]:
@@ -338,6 +366,39 @@ class SavedAttempt:
         return self.after(saved[-1]) if saved else self.start
 
 
+RUN_KEYS = ("commit", "model", "effort", "planned", "not_selected", "cannot_run", "summary")
+
+
+class SavedRun:
+    """The attempts one command planned, whether or not each one started."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        path = folder / "run.json"
+        if not path.exists():
+            raise AttemptError(f"{folder} has no run.json")
+        self.record: dict[str, Any] = _complete(_json(path), str(path), RUN_KEYS)
+
+    @classmethod
+    def create(cls, folder: Path, record: Mapping[str, Any]) -> SavedRun:
+        record = _complete(dict(record), "the run", RUN_KEYS)
+        folder.mkdir(parents=True)
+        _write_json(folder / "run.json", record)
+        return cls(folder)
+
+    @property
+    def planned(self) -> list[Planned]:
+        return [Planned(**row) for row in self.record["planned"]]
+
+    def folder_of(self, planned: Planned) -> Path:
+        return self.folder / planned.name / str(planned.attempt)
+
+    def attempt(self, planned: Planned) -> SavedAttempt | None:
+        """The saved attempt, or None when it never started."""
+        folder = self.folder_of(planned)
+        return SavedAttempt(folder) if folder.exists() else None
+
+
 def _add_calls(
     found: dict[str, ToolCall], session: int, at: str, event: Mapping[str, Any],
     in_subagent: bool = False,
@@ -366,8 +427,10 @@ def _text(content: Any) -> str:
     return "" if content is None else str(content)
 
 
-def _complete(record: dict[str, Any], where: str) -> dict[str, Any]:
-    missing = [key for key in KEYS if key not in record]
+def _complete(
+    record: dict[str, Any], where: str, keys: Sequence[str] = KEYS,
+) -> dict[str, Any]:
+    missing = [key for key in keys if key not in record]
     if missing:
         raise AttemptError(f"{where} doesn't say: {', '.join(missing)}")
     return record
