@@ -306,3 +306,21 @@ def test_one_reading_of_the_full_record_answers_all_three_questions(
     assert full_at_head
     assert block is not None and "pytest -q" in block
     assert light_at_head == branch.head[:7]
+
+
+def test_the_command_never_treats_a_refusal_as_a_failure() -> None:
+    """`wfctl verify` exits 1 when another verify holds the worktree, and this
+    command has the agent fix and commit after a failed run. Without this
+    exception, the agent could change code when nothing is wrong (#1370).
+
+    It has to come before the instruction to fix, since an agent follows the
+    section in order.
+    """
+    command = Path(_verify.__file__).parent / "agents" / "commands" / "full-verify.md"
+    failure = " ".join(command.read_text().split("\n## 3. ")[1].split("\n## 4. ")[0].split())
+    refusal = (
+        "If wfctl says a verify is already running, nothing failed. Wait for it to end, "
+        "check `wfctl status`, and run this again only if there's no result."
+    )
+    assert refusal in failure
+    assert failure.index(refusal) < failure.index("Fix it by")
