@@ -483,12 +483,19 @@ def test_the_handoff_keeps_what_a_restart_would_lose(fact: str) -> None:
     assert fact in note
 
 
-def test_the_handoff_note_leaves_out_security_details() -> None:
-    """The handoff is stored with the state folder, which can be pushed."""
-    assert (
-        "Leave out the details of an unfixed security finding, as step 6 of `SKILL.md` says"
-        in _failed()
-    )
+@pytest.mark.parametrize(
+    "part",
+    [
+        "Leave the details of an unfixed security finding out of that note and out of the "
+        "`wfctl ask` question",
+        "since both can be pushed",
+        "as step 6 of `SKILL.md` says",
+    ],
+)
+def test_the_note_and_the_question_leave_out_security_details(part: str) -> None:
+    """Both are stored with the state folder, which can be pushed. The warning
+    first named only the note, beside a list that asks what harm a defect could do."""
+    assert part in _failed()
 
 
 @pytest.mark.parametrize(

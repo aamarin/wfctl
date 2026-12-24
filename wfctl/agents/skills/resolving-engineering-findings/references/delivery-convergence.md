@@ -168,7 +168,8 @@ open.
 
 Write the original problem, what was tried and how it failed, your
 recommendation, and the open question under `## In Flight` in the handoff. Leave
-out the details of an unfixed security finding, as step 6 of `SKILL.md` says.
+the details of an unfixed security finding out of that note and out of the `wfctl
+ask` question, since both can be pushed, as step 6 of `SKILL.md` says.
 
 While you wait, hold only the failed approach and the work that depends on it.
 Continue independent work that's already authorized, including a security fix
