@@ -260,7 +260,6 @@ def _split(text: str) -> tuple[list[_Command], str]:
             (current.words if target is None else target).append(_restored(token))
             target = None
             continue
-        # `2>&1` leaves the 2 behind as a word, which changes no answer.
         redirect = _REDIRECTS.search(token)
         separator = token[:redirect.start()] if redirect else token
         if separator:
@@ -295,8 +294,10 @@ def _without_bodies(text: str) -> tuple[str, str]:
 
 def _protected(text: str) -> str:
     """Hide each operator inside quotes from `shlex`, which would otherwise
-    read `grep ">" tasks.md` as a redirect. Comments go too."""
-    out, quote, at = [], "", 0
+    read `grep ">" tasks.md` as a redirect. Comments go too, and so does the
+    number of a redirect, such as the 2 in `2>&1`, which isn't an argument."""
+    out: list[str] = []
+    quote, at = "", 0
     while at < len(text):
         char = text[at]
         if char == "\\" and quote != "'" and at + 1 < len(text):
@@ -320,6 +321,12 @@ def _protected(text: str) -> str:
             at = len(text) if end < 0 else end
             continue
         else:
+            if char in "<>":
+                number = len(out)
+                while number and out[number - 1].isdigit():
+                    number -= 1
+                if number == 0 or out[number - 1] in " \t" + _OPERATORS:
+                    del out[number:]
             out.append(char)
         at += 1
     return "".join(out)
