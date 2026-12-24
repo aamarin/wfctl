@@ -245,14 +245,42 @@ class Holder(NamedTuple):
     stopped: bool
 
 
+def _pid_namespace() -> str | None:
+    """The namespace this process's ID belongs to, or None where there are none,
+    such as on macOS."""
+    try:
+        return os.readlink("/proc/self/ns/pid")
+    except OSError:
+        return None
+
+
+def _has_ended(pid: int, started: str) -> bool:
+    """Whether the process that had `pid` at `started` is gone.
+
+    `leader_started` also returns None when it can't look, such as in a sandbox
+    that blocks `ps`, so None alone doesn't show that the process ended.
+    """
+    from wfctl.evidence._fault_copy import leader_started
+
+    now = leader_started(pid)
+    if now is not None:
+        # The start time tells a reused process ID from the run that wrote it.
+        return now != started
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except (OSError, OverflowError):
+        pass
+    return False
+
+
 def _holder(content: dict | None) -> Holder | None:
     """Read a held lock's details, or None when any field can't be trusted.
 
     They only choose which refusal prints, so a wrong value here can never let a
     second run start.
     """
-    from wfctl.evidence._fault_copy import leader_started
-
     if content is None:
         return None
     kind, sha, record = content.get("kind"), content.get("sha"), content.get("record")
@@ -265,8 +293,13 @@ def _holder(content: dict | None) -> Holder | None:
         started = datetime.strptime(str(content.get("started")), _TIME_FORMAT)
     except ValueError:
         return None
-    # The start time tells a reused process ID from the run that wrote it.
-    stopped = pid_started is not None and leader_started(pid) != pid_started
+    # A run in another container has a process ID that means nothing here, so it
+    # reads as running. Calling a healthy run stopped tells the reader to stop it.
+    stopped = (
+        pid_started is not None
+        and content.get("pid_namespace") == _pid_namespace()
+        and _has_ended(pid, pid_started)
+    )
     return Holder(kind, sha, started, record, stopped)
 
 
@@ -367,6 +400,7 @@ def _describe_run(lock: RunLock, kind: str, sha: str, record: Path) -> None:
         lock.write({
             "kind": kind, "sha": sha, "started": _now(), "record": str(record.absolute()),
             "pid": os.getpid(), "pid_started": leader_started(os.getpid()),
+            "pid_namespace": _pid_namespace(),
         })
 
 
