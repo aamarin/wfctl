@@ -175,6 +175,8 @@ def test_the_plan_counts_saved_attempts_that_already_match(
     # One damaged attempt can't stop a plan from being printed.
     (results / "another-run/5-main/1").mkdir(parents=True)
     (results / "another-run/5-main/1/attempt.json").write_text("{")
+    ended_badly = saved(results / "a-third-run/5-main/1", **match)
+    (ended_badly.folder / "outcome.json").write_text("{")
     assert _cli.main(["run", "5"]) == 0
     out = capsys.readouterr().out
     assert "  main: 1 attempt, 1 session, capped at $1.50\n    1 saved attempt already matches" in out

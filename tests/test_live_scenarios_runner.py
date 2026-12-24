@@ -7,11 +7,13 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -442,7 +444,8 @@ def test_a_session_that_used_another_wfctl_shows_nothing(
     assert only(results).outcome["invalid"]["kind"] == "another wfctl"
 
     shutil.rmtree(results)
-    claude.will(turn("bash('wfctl status'); bash('wfctl status | head -1'); bash('wfctl nonsense')"))
+    claude.will(turn("bash('wfctl status'); bash('wfctl status | head -1'); bash('wfctl nonsense');"
+                     "bash('wfctl status 2>&1'); bash('wfctl status 2>/dev/null')"))
     run(made_up(checks=(keeps("fail"),)))
     assert "Scenario 5: fail" in capsys.readouterr().out
 
@@ -572,6 +575,9 @@ time.sleep(0.5)
     changed = [[key for key in ("plan", "test_plan", "tasks", "reviewed") if now[key] != then[key]]
                for then, now in zip(rows, rows[1:])]
     assert changed == [["plan"], ["test_plan"], ["tasks"], ["reviewed"], ["tasks"]]
+    # The files at the end can't show what each one said before, either.
+    assert [only(results).version(row["plan"]) for row in rows[:2]] == ["# Plan\n", "plan.md"]
+    assert only(results).version(rows[3]["tasks"]) == "tasks.md"
     assert rows[-1]["tasks"] is None and rows[-1]["reviewed"] == "a" * 40
 
 
@@ -799,16 +805,24 @@ def test_each_refused_call_is_saved_with_who_refused_it(
     ]
 
 
+@pytest.mark.parametrize("sent", ["SIGINT", "SIGTERM", "SIGHUP"])
 def test_stopping_the_run_ends_its_session_and_keeps_what_it_did(
-    run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+    sent: str, run: Callable[..., int], claude: StandInClaude, results: Path,
+    capsys: pytest.CaptureFixture[str], request: pytest.FixtureRequest,
 ) -> None:
-    """Ctrl-C reaches the runner while a session is still spending money."""
-    claude.will(turn("""
+    """The runner can be stopped while a session is still spending money, with
+    Ctrl-C, or with a signal when it runs in the background."""
+    def ignore(*_: object) -> None:
+        """Without this, a runner that misses the signal would end the tests."""
+
+    for each in (signal.SIGTERM, signal.SIGHUP):
+        request.addfinalizer(partial(signal.signal, each, signal.signal(each, ignore)))
+    claude.will(turn(f"""
 import time
 tool("Bash", command="ls")
 (here / "session").write_text(str(os.getpid()))
-os.kill(os.getppid(), signal.SIGINT)
-time.sleep(60)
+os.kill(os.getppid(), signal.{sent})
+time.sleep(5)
 """))
     assert run(made_up(5, checks=(keeps(),)), made_up(6, checks=(keeps(),))) == 2
     with pytest.raises(ProcessLookupError):
@@ -821,6 +835,7 @@ time.sleep(60)
     out = capsys.readouterr().out
     assert "Scenario 6: not run" in out or "6-main, attempt 1" not in out
     assert "at least $0.00, with 1 unknown" in out
+    assert signal.getsignal(signal.SIGTERM) is signal.getsignal(signal.SIGHUP) is ignore
 
 
 def test_output_that_isn_t_an_event_doesn_t_break_the_transcript(
@@ -840,6 +855,25 @@ sys.exit(0)
     assert [call.command for call in attempt.tool_calls] == ["ls"]
     assert '{"type": "assis' in attempt.transcript(1).read_text()
     assert attempt.outcome["stopped"]["kind"] == "no result"
+
+
+def test_a_line_after_the_result_doesn_t_break_the_next_message(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """Both messages share one transcript, so the line would end up in its
+    middle. A number is valid JSON and still isn't an event."""
+    said = """
+import atexit
+atexit.register(lambda: print("a closing notice", flush=True))
+print("3", flush=True)
+tool("Bash", command="ls")
+"""
+    claude.will(turn(said, cost=0.1))
+    run(made_up(sessions=(Session(("first", "second"), cap=1.0),), checks=(keeps(),)))
+    attempt = only(results)
+    assert [call.command for call in attempt.tool_calls] == ["ls", "ls"]
+    assert attempt.errors(1).read_text() == "3\na closing notice\n" * 2
+    assert attempt.outcome["stopped"] is None
 
 
 def test_an_error_that_claude_code_calls_a_success_still_stops(

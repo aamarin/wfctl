@@ -85,14 +85,15 @@ def example(folder: Path, to: Path) -> SavedAttempt:
 
     Each snapshot is a folder named like its archive. `spec` in it stands for the
     branch's spec folder and `handoff.md` for its handoff, since this repository
-    ignores every folder called `specs`. The runner's own code packs the result,
-    so a check never sees a second layout.
+    ignores every folder called `specs`. `versions` holds what a planning file
+    said between two snapshots. The runner's own code packs the result, so a
+    check never sees a second layout.
     """
     given = json.loads((folder / "attempt.json").read_text())
     branch = given.pop("branch")
     attempt = SavedAttempt.create(to / "attempt", {**RECORD, **given})
     for part in sorted(folder.iterdir()):
-        if part.is_dir() and not part.name.endswith("-subagents"):
+        if part.is_dir() and part.name != "versions" and not part.name.endswith("-subagents"):
             history = part / "history.fast-import"
             work = work_folder(to / part.name, history.read_bytes() if history.exists() else b"")
             for name, place in {
@@ -102,6 +103,11 @@ def example(folder: Path, to: Path) -> SavedAttempt:
                 if (part / name).exists():
                     shutil.copytree(part / name, work / place, dirs_exist_ok=True)
             attempt.save_snapshot(part.name, work)
+            if (part / "spec/plan.md").exists():
+                attempt.save_version((part / "spec/plan.md").read_bytes())
+        elif part.name == "versions":
+            for version in part.iterdir():
+                attempt.save_version(version.read_bytes())
         elif part.is_dir():
             shutil.copytree(part, attempt.folder / part.name)
         elif part.name != "attempt.json":

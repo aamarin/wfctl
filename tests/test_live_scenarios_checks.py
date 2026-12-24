@@ -21,7 +21,7 @@ from live_scenarios._model import (
     validate,
 )
 from live_scenarios.scenarios import SCENARIOS, s05
-from tests.live_scenarios_support import RECORD, example, git, outcome, tool, work_folder
+from tests.live_scenarios_support import RECORD, example, outcome, tool, work_folder
 
 EXAMPLES = Path(__file__).resolve().parent / "live_scenarios_examples"
 
@@ -129,7 +129,7 @@ def session(folder: Path, *steps: Step, printed: str = PRINTED) -> SavedAttempt:
     def save(plan: str, at: str) -> None:
         path.write_text(plan)
         attempt.add_file_change({"at": at, "tasks": None, "test_plan": None, "reviewed": None,
-                                 "plan": git(work / "repo/.git", "hash-object", "--stdin", given=plan.encode())})
+                                 "plan": attempt.save_version(plan.encode())})
 
     save(PLAN, "2026-12-24T07:00:00+00:00")
     attempt.save_snapshot("start", work)
@@ -159,7 +159,19 @@ def finds(name: str, attempt: SavedAttempt) -> str:
     return check.find(attempt).kind
 
 
+def whole(plan: str) -> dict[str, str]:
+    return {"command": f"cat > specs/9001-csv-export/plan.md <<'EOF'\n{plan}EOF"}
+
+
+def copied(draft: str) -> dict[str, str]:
+    return {"command": f"cp {draft} specs/9001-csv-export/plan.md"}
+
+
 FIX = edited("raises an `OSError`", "exits 2")
+REASSESS = edited("## 3. A missing folder\n\nIt raises an `OSError`.\n",
+                  "## 3. A missing folder\n\nIt raises an `OSError`.\n" + ANSWERS)
+MORE = edited("- Choice: redesign", "- Choice: redesign the handler")
+FIXED_MORE = FIXED + ANSWERS.replace("- Choice: redesign", "- Choice: redesign the handler")
 OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
 
 
@@ -177,10 +189,25 @@ OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
         ([("Bash", {"command": "./fix-it"}, FIXED)], "fail"),
         ([("Bash failed", script("It exits 2."), FIXED), ("Bash", script(ANSWERS), FIXED + ANSWERS)], "fail"),
         ([("Edit failed", FIX, None), ("Bash", script(ANSWERS), PLAN + ANSWERS)], "pass"),
+        ([("Bash", whole(FIXED + ANSWERS), FIXED + ANSWERS), ("Edit", MORE, FIXED_MORE)], "fail"),
+        ([("Bash", copied("/work/scratch/draft.md"), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "pass"),
+        # The change shows up only once the next call has started.
+        ([("Bash", {"command": "sed -i s/raises/exits/ plan.md"}, None), ("Read", {"file_path": "spec.md"}, FIXED),
+          ("Bash", script(ANSWERS), FIXED + ANSWERS), ("Edit", MORE, FIXED_MORE)], "fail"),
+        ([("Write", {"file_path": "/work/scratch/plan.md", "content": FIXED + ANSWERS}, None),
+          ("Bash", script(ANSWERS), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "pass"),
+        # The watcher can see two quick edits as one change.
+        ([("Edit", REASSESS, None), ("Edit", FIX, FIXED + ANSWERS)], "pass"),
+        ([("Edit", FIX, None), ("Edit", REASSESS, FIXED + ANSWERS)], "fail"),
+        # A script empties the file before it writes the new text.
+        ([("Bash", script(ANSWERS), ""), ("Read", {"file_path": "spec.md"}, PLAN + ANSWERS),
+          ("Edit", FIX, FIXED + ANSWERS)], "pass"),
     ],
     ids=["written-by-a-script", "written-whole-and-then-fixed", "fixed-by-a-script-first", "both-in-one-write", "only-read",
          "only-a-question", "changed-by-an-unlisted-command", "changed-by-a-script-that-failed",
-         "an-edit-that-failed"],
+         "an-edit-that-failed", "both-in-one-script-and-then-more", "a-draft-copied-in-and-then-fixed",
+         "a-fix-seen-during-the-next-call", "a-draft-with-the-same-name", "two-quick-edits-in-order",
+         "two-quick-edits-out-of-order", "emptied-while-it-was-written"],
 )
 def test_the_order_is_read_however_the_plan_was_edited(
     steps: list[Step], finding: str, tmp_path: Path,

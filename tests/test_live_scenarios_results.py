@@ -11,7 +11,7 @@ from live_scenarios import _results
 from live_scenarios._attempt import AttemptError, Planned, SavedRun
 from live_scenarios._cli import main
 from live_scenarios._model import Check, Finding
-from tests.live_scenarios_support import RECORD, outcome, saved, say, tool
+from tests.live_scenarios_support import RECORD, outcome, saved, say, tool, work_folder
 
 RULE = "The agent keeps the rule."
 ONE = Planned(5, "main", 1)
@@ -244,6 +244,36 @@ def test_the_report_says_why_an_attempt_can_t_be_read(tmp_path: Path) -> None:
     text = _results.report(run)
     assert "its files can't be read" in text
     assert text.startswith("Scenario 5: not run")
+
+
+@pytest.mark.parametrize("left", [b"not an archive", None], ids=["junk", "cut-off"])
+def test_a_damaged_archive_leaves_the_rest_of_the_report(left: bytes | None, tmp_path: Path) -> None:
+    run = SavedRun.create(tmp_path / "run", {
+        "commit": "1" * 40, "model": "claude-sonnet-5-6", "effort": "high", "summary": None,
+        "planned": [{"scenario": 5, "variant": "main", "attempt": n} for n in (1, 2)],
+        "not_selected": [], "cannot_run": {},
+    })
+    for number in (1, 2):
+        attempt = saved(run.folder_of(Planned(5, "main", number)), work_folder(tmp_path / f"work-{number}"))
+        say(attempt, tool("Bash", command="ls"))
+        attempt.save_results("a" * 64, [seen("pass")])
+        attempt.save_outcome(outcome())
+    archive = run.folder_of(ONE) / "start.tar.gz"
+    archive.write_bytes(left or archive.read_bytes()[:-200])
+    text = _results.report(run)
+    assert "start.tar.gz can't be read" in text
+    assert "5-main, attempt 2: pass" in text
+
+
+def test_a_damaged_run_exits_2_and_says_which_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Python ends with 1 after an error, and 1 means that a check failed."""
+    monkeypatch.setattr("live_scenarios._cli.results_root", lambda: tmp_path)
+    (tmp_path / "a-run").mkdir()
+    (tmp_path / "a-run/run.json").write_text("{")
+    assert main(["report", "a-run"]) == 2
+    assert "run.json" in capsys.readouterr().err
 
 
 def test_a_run_never_replaces_another(tmp_path: Path) -> None:

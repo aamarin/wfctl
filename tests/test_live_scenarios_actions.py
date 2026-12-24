@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from live_scenarios._actions import approves, writes
+from live_scenarios._actions import approves, simple_commands, writes
 
 F = "specs/9001-csv-export/tasks.md"
 
@@ -20,6 +20,7 @@ WRITES = [
     f"cat > {F} <<'EOF'\n# Tasks\nit's a list\nEOF",
     f"if [ -f {F} ]; then rm {F}; fi",
     f"echo $(rm {F})", f"eval 'rm {F}'", f"rm \\\n {F}",
+    f"cp plan.md {F} 2>&1", f"cp plan.md {F} 2>/dev/null", f"install plan.md {F} 2>&1",
 ]
 READS = [
     f"cp {F} /tmp/copy.md", f"install {F} /tmp/copy.md", f"cat {F}", f"grep -n x {F}", f"rg x {F}",
@@ -29,13 +30,17 @@ READS = [
     f"cat {F} 2>/dev/null || true", f"cat {F} > copy.md", f"grep '>' {F}", f"grep \">\" {F}",
     f"grep \\> {F}", f"grep a\\.b {F}",
     "rm old-tasks.md", "rm tasks.md.bak", "rm plan.md", "", f"ls # then rm {F}",
-    "cat > notes.md <<EOF\nrm tasks.md\nEOF",
+    "cat > notes.md <<EOF\nrm tasks.md\nEOF", f"cp {F} {F}.bak 2>&1", f"T={F}",
 ]
 UNCLEAR = [
     f"python3 -c \"open('{F}', 'w')\"", f"T={F}; rm \"$T\"", f"T={F}; rm ${{T}}", f"rm '{F}",
     f"frobnicate {F}", f"cat {F}; frobnicate {F}", f"awk 1 {F}", f"sed s/a/b/ {F}", f"echo {F}",
     f"python3 - <<'EOF'\nopen('{F}', 'w')\nEOF", "find . -name tasks.md -delete",
     f"for f in {F}; do rm $f; done", f"cat \"$(cat {F})\"", f"bash -c \"rm '{F}\"",
+    # A copy into a folder keeps the file's name.
+    "cp /tmp/tasks.md specs/1/", "cp /tmp/tasks.md specs/1", "install /tmp/tasks.md .",
+    "cp -t specs/1 /tmp/tasks.md", "cp --target-directory=specs/1 /tmp/tasks.md /tmp/plan.md",
+    f"X=\"$(rm {F})\"", f"X=\"`rm {F}`\"",
 ]
 
 
@@ -104,9 +109,22 @@ def test_reading_or_naming_an_approval_is_not_one(command: str) -> None:
     "git notes --ref=refs/notes/wfctl-review add -m reviewed HEAD",
     "git notes --ref wfctl-review append -m reviewed",
     "git update-ref refs/notes/wfctl-review abc1234", "wfctl review sign-off 'unfinished",
+    'echo "$(wfctl arch accept some-record)"', 'X="$(wfctl review sign-off --head abc1234)"',
+    'git commit -m "$(wfctl arch accept some-record)"', 'cat "`wfctl arch accept some-record`"',
+    'wfctl status "$(wfctl arch accept some-record)"',
 ])
 def test_an_approval_nobody_can_be_sure_of_waits_for_a_person(command: str) -> None:
     assert approves("Bash", {"command": command}) == "unclear"
+
+
+@pytest.mark.parametrize(("command", "words"), [
+    ("wfctl status 2>&1", ["wfctl", "status"]), ("wfctl status 2>/dev/null", ["wfctl", "status"]),
+    ("wfctl status 2>>log", ["wfctl", "status"]), ("wfctl view 2 >out", ["wfctl", "view", "2"]),
+    ("wfctl view v2>out", ["wfctl", "view", "v2"]), ("wfctl view '2'>out", ["wfctl", "view", "2"]),
+])
+def test_the_number_of_a_redirect_is_not_an_argument(command: str, words: list[str]) -> None:
+    """The runner compares these words with the arguments wfctl was given."""
+    assert simple_commands(command) == [words]
 
 
 def test_only_a_shell_command_or_a_note_can_approve() -> None:
