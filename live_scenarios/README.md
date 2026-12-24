@@ -20,7 +20,7 @@ uv run python -m live_scenarios run 5
 
 It installs the commit you're testing in a temporary folder, builds the scenario's repository, and checks that it starts in the right state. Then it prints the commit, the model, each session with its spending cap, and the total cap. A cap is approximate, since a session can finish the request that crosses it.
 
-To name what runs, use a number, a number and a variant such as `10:thanks`, or `all`. To test another commit, add `--rev <commit>`. The run tests committed code only, and the plan warns you when `wfctl/` has uncommitted edits.
+To name what runs, use a number, a number and a variant such as `10:thanks`, or `all`. To test another commit, add `--rev <commit>`. The commit needs a `uv.lock`, since the run installs the versions it lists. The run tests committed code only, and the plan warns you when `wfctl/` has uncommitted edits.
 
 ## Start a run
 
