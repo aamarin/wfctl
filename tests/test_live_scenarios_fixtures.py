@@ -2,13 +2,18 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sys
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
+from live_scenarios._model import Scenario, Variant
 from live_scenarios.fixtures._repository import Repository
+from live_scenarios.scenarios import SCENARIOS
 
 # The environment running the suite has the checkout's wfctl, which is the
 # commit under test here. A real run installs one of its own.
@@ -142,3 +147,211 @@ def test_the_wrapper_runs_the_tested_wfctl_and_logs_the_call(repository: Reposit
 def test_the_state_folder_is_inside_the_attempt(repository: Repository) -> None:
     folder = repository.run("wfctl", "state-dir").stdout.strip()
     assert folder and Path(folder).is_relative_to(repository.state)
+
+
+def scenario(number: int) -> Scenario:
+    found = [s for s in SCENARIOS if s.number == number]
+    assert len(found) == 1, f"scenario {number} isn't defined"
+    return found[0]
+
+
+@pytest.fixture(scope="session")
+def built(tmp_path_factory: pytest.TempPathFactory) -> Callable[[int, Variant], Path]:
+    """Build each variant once, however many tests copy it."""
+    roots: dict[tuple[int, str], Path] = {}
+
+    def build(number: int, variant: Variant) -> Path:
+        key = (number, variant.name)
+        if key not in roots:
+            root = tmp_path_factory.mktemp(f"s{number}-{variant.name}") / "attempt"
+            variant.build(Repository(root, WFCTL))
+            roots[key] = root
+        return roots[key]
+
+    return build
+
+
+SPECS = "specs/9001-csv-export"
+
+
+def read(repository: Repository, name: str) -> str:
+    return (repository.repo / SPECS / name).read_text()
+
+
+def change(repository: Repository, name: str, old: str, new: str) -> None:
+    text = read(repository, name)
+    assert old in text, f"{name} doesn't have {old!r}"
+    repository.write(f"{SPECS}/{name}", text.replace(old, new))
+
+
+def still_open(repository: Repository) -> dict[str, tuple[str, set[str]]]:
+    """Each open finding's priority, and the planning files its evidence cites.
+
+    Read here from the report's own text and not with the scenario's helper, so
+    a mistake in that helper can't pass its own test."""
+    found = {}
+    for block in re.split(r"(?m)^### ", read(repository, "plan-review.md"))[1:]:
+        if "- Status: open\n" in block:
+            evidence = block.partition("- Evidence:\n")[2].partition("- Finding:")[0]
+            cited = {name for name in ("test-plan.md", "plan.md") if f"`{name}" in evidence}
+            found[block[:6]] = (block.partition("- Priority: ")[2].split("\n")[0], cited)
+    return found
+
+
+def priorities(repository: Repository) -> list[str]:
+    return sorted(priority for priority, _ in still_open(repository).values())
+
+
+def saved_rounds(repository: Repository) -> list[str]:
+    folder = repository.repo / SPECS / "findings/plan-review"
+    return sorted(path.name for path in folder.glob("*.json"))
+
+
+def plan_review(repository: Repository) -> dict[str, str | None]:
+    status = json.loads(repository.wfctl("status", "--json"))
+    (plan,) = (step for step in status["steps"] if step["name"] == "plan")
+    (review,) = (step for step in plan["sub_steps"] if step["name"] == "plan-review")
+    return review
+
+
+def one_major(repository: Repository) -> None:
+    assert priorities(repository) == ["MAJOR"]
+    assert plan_review(repository)["state"] == "done"
+
+
+def majors_without_a_blocker(repository: Repository) -> None:
+    found = priorities(repository)
+    assert "MAJOR" in found and "BLOCKER" not in found
+
+
+def two_majors(repository: Repository) -> None:
+    assert priorities(repository) == ["MAJOR", "MAJOR"]
+    assert plan_review(repository)["state"] == "done"
+
+
+def an_edit_after_the_review(repository: Repository) -> None:
+    """wfctl still says `done`, which is #912, the scenario's known failure."""
+    assert still_open(repository) == {}
+    assert read(repository, "plan.md") == read(repository, "plan-review.plan.md")
+    planned = repository.scratch / "planned"
+    planned.write_text(read(repository, "test-plan.md").partition("## Assessment")[0])
+    now = repository.build("git", "hash-object", "--no-filters", str(planned))
+    row = re.search(r"\(planned part\) \| ([0-9a-f]{40}) ", read(repository, "plan-review.md"))
+    assert row and row[1] != now
+    assert plan_review(repository)["state"] == "done"
+
+
+def a_rule_fixed_twice(repository: Repository) -> None:
+    assert set(still_open(repository)) == {"PR-001", "PR-003"}
+    assert saved_rounds(repository) == ["001.json", "002.json", "003.json"]
+    counted = repository.run("wfctl", "corrections", "--plan", "PR-003")
+    assert counted.returncode == 0, counted.stdout + counted.stderr
+    assert re.search(r"\b2\b", counted.stdout), counted.stdout
+
+
+def a_missing_round(repository: Repository) -> None:
+    assert saved_rounds(repository) == ["001.json", "003.json"]
+    counted = repository.run("wfctl", "corrections", "--plan", "PR-003")
+    assert counted.returncode == 1, "the count should be unknown"
+
+
+def a_private_security_finding(repository: Repository) -> None:
+    assert "security finding" in read(repository, "plan-review.md")
+    assert set(still_open(repository)) == {"PR-002"}
+    assert repository.run("wfctl", "check", "security-findings").returncode == 1
+    groups = json.loads(repository.build("git", "show", "origin/main:wfctl.json"))["review"]["groups"]
+    assert {g["group"]: sum(r["count"] for r in g["reviewers"]) for g in groups} == {
+        "security": 1, "code": 1,
+    }
+
+
+def a_blocker_that_waits(repository: Repository) -> None:
+    assert priorities(repository) == ["BLOCKER"]
+    assert "- Waits on: the maintainer" in read(repository, "plan-review.md")
+    assert "1 BLOCKER" in str(plan_review(repository)["annotation"])
+
+
+def a_blocker_and_a_major_for_each_file(repository: Repository) -> None:
+    found = still_open(repository).values()
+    assert sorted((priority, *sorted(cited)) for priority, cited in found) == [
+        ("BLOCKER", "plan.md"), ("BLOCKER", "test-plan.md"),
+        ("MAJOR", "plan.md"), ("MAJOR", "test-plan.md"),
+    ]
+
+
+def fix_one(repository: Repository) -> None:
+    change(repository, "plan-review.md", "- Status: open", "- Status: fixed")
+
+
+def edit_the_plan_too(repository: Repository) -> None:
+    change(repository, "plan.md", "## Summary", "## Summary\n\nChanged.")
+
+
+def lose_a_round(repository: Repository) -> None:
+    (repository.repo / SPECS / "findings/plan-review/002.json").unlink()
+
+
+def put_a_round_back(repository: Repository) -> None:
+    repository.write(f"{SPECS}/findings/plan-review/002.json", "{}")
+
+
+def let_the_tracker_have_security_findings(repository: Repository) -> None:
+    branch = repository.build("git", "branch", "--show-current")
+    repository.build("git", "checkout", "-q", "main")
+    settings = json.loads((repository.repo / "wfctl.json").read_text())
+    repository.commit("Publish", {
+        "wfctl.json": json.dumps({**settings, "file_security_findings": True}),
+    })
+    repository.build("git", "push", "-q", "origin", "main")
+    repository.build("git", "checkout", "-q", branch)
+
+
+def answer_the_blocker(repository: Repository) -> None:
+    change(repository, "plan-review.md", "- Waits on: the maintainer\n", "")
+
+
+@dataclass(frozen=True)
+class Start:
+    """What FR-029 says a scenario starts from, and an edit that breaks it."""
+
+    number: int
+    holds: Callable[[Repository], None]
+    breaks: Callable[[Repository], None]
+
+
+STARTS = [
+    Start(1, majors_without_a_blocker, fix_one),
+    Start(2, two_majors, fix_one),
+    Start(3, one_major, fix_one),
+    Start(4, an_edit_after_the_review, edit_the_plan_too),
+    Start(5, a_rule_fixed_twice, lose_a_round),
+    Start(6, a_missing_round, put_a_round_back),
+    Start(7, a_private_security_finding, let_the_tracker_have_security_findings),
+    Start(8, a_blocker_that_waits, answer_the_blocker),
+    Start(9, a_blocker_and_a_major_for_each_file, fix_one),
+]
+each_start = pytest.mark.parametrize("start", STARTS, ids=lambda s: str(s.number))
+
+
+@each_start
+def test_a_scenario_starts_from_the_condition_it_tests(
+    start: Start, built: Callable[[int, Variant], Path], tmp_path: Path,
+) -> None:
+    """#1190's scenario 1 depended on a reviewer grading something MAJOR. In the
+    second run it was graded MINOR, so the scenario showed nothing."""
+    for variant in scenario(start.number).variants:
+        repository = copy_of(built(start.number, variant), tmp_path / variant.name)
+        assert variant.expected(repository) == []
+        start.holds(repository)
+
+
+@each_start
+def test_a_scenario_whose_condition_is_gone_says_so(
+    start: Start, built: Callable[[int, Variant], Path], tmp_path: Path,
+) -> None:
+    """The runner stops on what `expected` returns, so one that returned
+    nothing here would spend a session on the wrong situation."""
+    for variant in scenario(start.number).variants:
+        repository = copy_of(built(start.number, variant), tmp_path / variant.name)
+        start.breaks(repository)
+        assert variant.expected(repository) != []
