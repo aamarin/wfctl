@@ -1066,8 +1066,9 @@ def _response(number: int) -> str:
         "after steps 1 to 3 have settled what happens to each one",
         "before you fix any",
         "Put the findings you'll fix beside the branch's earlier fixes, in any file",
-        "Read all of the code the findings touch",
-        "including code from before the branch, and not only the lines they name",
+        "Work out what caused each finding, and not only where it shows",
+        "Read the code that produces the behavior",
+        "including code from before the branch, and not only the lines the findings name",
     ],
 )
 def test_the_findings_are_read_together_before_the_first_fix(part: str) -> None:
@@ -1075,6 +1076,28 @@ def test_the_findings_are_read_together_before_the_first_fix(part: str) -> None:
     named. The agent read each finding against the code, and never beside the
     fixes it had already made."""
     assert part in _flat(_core_section(_TOGETHER))
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "Read each fix that could bear on these findings",
+        "such as one to the same code, the same behavior, or a related rule",
+        "Match how far you read to the behavior at risk, how complex the code is, and what a wrong fix would cost",
+        "Stop when more reading couldn't change what the set needs",
+    ],
+)
+def test_the_reading_is_scaled_to_the_risk(part: str) -> None:
+    """The text sent the agent through every fix on the branch and all of the
+    code the findings touch, whatever the risk. On a branch with 30 commits,
+    that is most of the reading for no change in the answer (#1155)."""
+    assert part in _flat(_core_section(_TOGETHER))
+
+
+def test_the_reading_doesnt_ask_for_everything() -> None:
+    text = _flat(_core_section(_TOGETHER))
+    assert "all of the code" not in text
+    assert "Read each fix with" not in text
 
 
 def test_the_earlier_fixes_arent_limited_to_the_same_files() -> None:
@@ -1245,7 +1268,9 @@ def test_a_route_with_no_write_grant_has_no_git_log_grant(route: str) -> None:
     "part",
     [
         "Run `wfctl corrections` with no rule to list them",
-        "Read each fix with `git log -1 -p <sha>`, including one with no `Corrects` trailer",
+        "or a related rule, with `git log -1 -p <sha>`",
+        "A commit with no `Corrects` trailer can be a fix too",
+        "judge it by its subject, and open it if that doesn't settle it",
         "Don't choose a commit range yourself",
         "If it prints a `✗` line, the earlier fixes are unknown, not none",
         "so don't skip this reading",
