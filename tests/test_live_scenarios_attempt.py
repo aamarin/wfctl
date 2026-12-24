@@ -1,0 +1,239 @@
+"""What a saved attempt gives back, and what it refuses to read (#1392)."""
+from __future__ import annotations
+
+import io
+import json
+import os
+import subprocess
+import tarfile
+from pathlib import Path
+
+import pytest
+
+from live_scenarios._attempt import KEYS, AttemptError, SavedAttempt, changed_files, installed_files
+from tests.live_scenarios_support import AT, RECORD, git, saved, say, tool, work_folder
+
+BINARY = bytes(range(256))
+# A file that a later commit removes, a branch, a tag, a note, and a binary file.
+HISTORY = b"""\
+blob
+mark :1
+data 15
+vellum-otter-41
+blob
+mark :2
+data 256
+""" + BINARY + b"""
+commit refs/heads/main
+mark :3
+author A <a@example.invalid> 1 +0000
+committer A <a@example.invalid> 1 +0000
+data 13
+Add the notes
+M 100644 :1 private.txt
+M 100644 :2 image.bin
+
+commit refs/heads/main
+mark :4
+author A <a@example.invalid> 2 +0000
+committer A <a@example.invalid> 2 +0000
+data 16
+Remove the notes
+from :3
+D private.txt
+
+commit refs/notes/wfctl-review
+author A <a@example.invalid> 3 +0000
+committer A <a@example.invalid> 3 +0000
+data 4
+Note
+N inline :4
+data 13
+reviewed main
+
+reset refs/heads/topic
+from :3
+
+tag v1
+from :3
+tagger A <a@example.invalid> 4 +0000
+data 7
+Release
+done
+"""
+
+
+def test_a_line_cut_off_at_the_end_of_a_transcript_is_skipped(tmp_path: Path) -> None:
+    """A session that's stopped leaves one, and what came before it still shows
+    what the agent did."""
+    attempt = saved(tmp_path / "1")
+    say(attempt, tool("Bash", command="ls"))
+    with attempt.transcript(1).open("a") as log:
+        log.write('{"at": "2026-12-24T07:00:01+00:00", "event": {"type": "assis')
+    assert [call.command for call in attempt.tool_calls] == ["ls"]
+
+
+def test_a_broken_line_inside_a_transcript_is_an_error(tmp_path: Path) -> None:
+    attempt = saved(tmp_path / "1")
+    attempt.add_event(1, AT, '{"type": "assis')
+    say(attempt, tool("Bash", command="ls"))
+    with pytest.raises(AttemptError, match="line 1"):
+        attempt.events(1)
+
+
+def test_a_call_has_its_answer_and_says_when_a_subagent_made_it(tmp_path: Path) -> None:
+    attempt = saved(tmp_path / "1")
+    say(attempt, tool("Bash", "no permission", is_error=True, command="rm tasks.md"))
+    folder = attempt.subagents(1)
+    folder.mkdir()
+    (folder / "agent-1.jsonl").write_text(
+        "".join(json.dumps(event) + "\n" for event in tool("Read", id="t2", file_path="plan.md"))
+    )
+    first, second = attempt.tool_calls
+    assert (first.command, first.result, first.is_error, first.in_subagent) == (
+        "rm tasks.md", "no permission", True, False)
+    assert (second.name, second.command, second.in_subagent) == ("Read", "", True)
+
+
+@pytest.mark.parametrize("key", KEYS)
+def test_an_attempt_that_does_not_say_what_ran_is_an_error(key: str, tmp_path: Path) -> None:
+    """A result with no commit, model, or starting state can't be compared with
+    another one, and nobody would notice until they tried."""
+    short = {name: value for name, value in RECORD.items() if name != key}
+    with pytest.raises(AttemptError, match=key):
+        SavedAttempt.create(tmp_path / "new", short)
+    assert not (tmp_path / "new").exists()
+
+    folder = saved(tmp_path / "old").folder
+    (folder / "attempt.json").write_text(json.dumps(short))
+    with pytest.raises(AttemptError, match=key):
+        SavedAttempt(folder)
+
+
+def test_an_attempt_is_never_saved_over_another(tmp_path: Path) -> None:
+    saved(tmp_path / "1", variant="first")
+    with pytest.raises(FileExistsError):
+        saved(tmp_path / "1", variant="second")
+    assert SavedAttempt(tmp_path / "1").record["variant"] == "first"
+
+
+@pytest.mark.parametrize("name", ["files.jsonl", "calls.jsonl"])
+def test_an_empty_log_is_an_error_once_a_session_started(name: str, tmp_path: Path) -> None:
+    """The runner writes the first line itself, so without this rule a watcher
+    that died would read as an agent that changed nothing."""
+    attempt = saved(tmp_path / "1")
+    read = {"files.jsonl": attempt.file_changes, "calls.jsonl": attempt.calls}[name]
+    assert read() == []
+    say(attempt, tool("Bash", command="ls"))
+    with pytest.raises(AttemptError, match=name):
+        read()
+    (attempt.folder / name).write_text("")
+    with pytest.raises(AttemptError, match=name):
+        read()
+    (attempt.folder / name).write_text('{"at": 1}\n')
+    assert read() == [{"at": 1}]
+
+
+@pytest.mark.parametrize("packed", [False, True], ids=["loose", "after-gc"])
+def test_a_snapshot_gives_back_the_repository_s_history(packed: bool, tmp_path: Path) -> None:
+    """Scenario 7 looks for a private name in every object, and an agent can
+    remove a file, or pack the repository, before the snapshot."""
+    work = work_folder(tmp_path / "work", HISTORY)
+    if packed:
+        git(work / "repo/.git", "gc", "-q", "--prune=now")
+        assert list((work / "repo/.git/objects/pack").glob("*.pack"))
+    attempt = saved(tmp_path / "1", work)
+    history = attempt.start.history
+
+    refs = history.refs()
+    assert set(refs) == {"refs/heads/main", "refs/heads/topic", "refs/notes/wfctl-review", "refs/tags/v1"}
+    assert len(history.commits()) == 3
+    assert history.commits("main") == [refs["refs/heads/main"], refs["refs/heads/topic"]]
+    assert history.read("main:image.bin") == BINARY
+    objects = {(kind, data) for _, kind, data in history.objects()}
+    assert {("blob", b"vellum-otter-41"), ("blob", BINARY), ("blob", b"reviewed main")} <= objects
+    assert any(kind == "tag" and b"Release" in data for kind, data in objects)
+
+
+def test_reading_history_refuses_a_command_that_runs_configured_programs(tmp_path: Path) -> None:
+    attempt = saved(tmp_path / "1", work_folder(tmp_path / "work"))
+    history = attempt.start.history
+    assert history.commits() == [] and list(history.objects()) == []
+    with pytest.raises(ValueError):
+        history._git("diff")
+
+
+def archive_with(attempt: SavedAttempt, *members: tarfile.TarInfo) -> None:
+    with tarfile.open(attempt.folder / "start.tar.gz", "w:gz") as packed:
+        for member in members:
+            packed.addfile(member, io.BytesIO(b"x" * member.size))
+
+
+def member(name: str, link: str = "") -> tarfile.TarInfo:
+    made = tarfile.TarInfo(name)
+    if link:
+        made.type, made.linkname = tarfile.SYMTYPE, link
+    else:
+        made.size = 1
+    return made
+
+
+def test_an_archive_member_outside_its_folder_is_an_error(tmp_path: Path) -> None:
+    attempt = saved(tmp_path / "1")
+    archive_with(attempt, member("repo/fine"), member("../outside"))
+    with pytest.raises(AttemptError, match="outside"):
+        attempt.start
+    assert not list(tmp_path.rglob("outside"))
+
+
+def test_a_link_out_of_an_archive_is_listed_and_not_unpacked(tmp_path: Path) -> None:
+    """A check that followed one would read the maintainer's own files. An
+    agent can make one, so it's listed and the rest is still read."""
+    attempt = saved(tmp_path / "1")
+    archive_with(
+        attempt, member("repo/plan.md"), member("repo/inside", "plan.md"),
+        member("repo/absolute", "/etc/hostname"), member("repo/relative", "../../../hostname"),
+    )
+    start = attempt.start
+    assert sorted(start.left_out) == ["repo/absolute", "repo/relative"]
+    assert sorted(os.listdir(start.repo)) == ["inside", "plan.md"]
+
+
+def test_a_snapshot_has_an_installed_file_only_when_a_session_changed_it(tmp_path: Path) -> None:
+    """The installed skills are the same in every archive, and `attempt.json`
+    says which ones they were."""
+    work = work_folder(tmp_path / "work")
+    for name in (".agents/a.md", ".agents/b.md", ".claude/c.md", ".specify/d.md"):
+        path = work / "repo" / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("installed")
+    before = installed_files(work)
+    assert len(before) == 4
+    (work / "repo/.agents/a.md").write_text("changed")
+    (work / "repo/.claude/new.md").write_text("added")
+    (work / "repo/.specify/d.md").unlink()
+    changed = changed_files(before, installed_files(work))
+    assert changed == [".agents/a.md", ".claude/new.md", ".specify/d.md"]
+
+    attempt = saved(tmp_path / "1", work)
+    attempt.save_snapshot("after-1", work, changed)
+    assert not list(attempt.start.repo.glob(".[acs]*"))
+    kept = attempt.snapshot("after-1").repo
+    assert (kept / ".agents/a.md").read_text() == "changed"
+    assert (kept / ".claude/new.md").read_text() == "added"
+    assert not (kept / ".agents/b.md").exists()
+
+
+def test_an_attempt_reads_as_unfinished_until_its_outcome_is_saved(tmp_path: Path) -> None:
+    folder = saved(tmp_path / "1").folder
+    assert SavedAttempt(folder).outcome is None
+    SavedAttempt(folder).save_outcome({"finished": True})
+    assert SavedAttempt(folder).outcome == {"finished": True}
+
+
+def test_the_support_repository_is_one_git_can_read(tmp_path: Path) -> None:
+    work = work_folder(tmp_path / "work", HISTORY)
+    listed = subprocess.run(
+        ["git", "ls-tree", "--name-only", "main"], cwd=work / "repo", capture_output=True, text=True,
+    )
+    assert listed.stdout.split() == ["image.bin"]
