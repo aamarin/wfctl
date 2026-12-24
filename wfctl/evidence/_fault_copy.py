@@ -371,11 +371,11 @@ def run_command(
 
 
 class Busy(Exception):
-    """Another live run holds the lock. `content` is what it wrote, or None
-    when that can't be read."""
+    """Another run, or a command it left running, holds the lock. `content` is
+    what the run wrote, or None when that can't be read."""
 
     def __init__(self, content: dict | None) -> None:
-        super().__init__("another fault run holds the lock")
+        super().__init__("another run holds the lock")
         self.content = content
 
 
@@ -395,10 +395,13 @@ def parse_content(raw: bytes) -> dict | Unreadable | None:
 
 
 class RunLock:
-    """`faults/run.lock`, held with `flock` for as long as a run lasts.
+    """A lock file held with `flock` for as long as a run lasts. `wfctl fault
+    run` locks `faults/run.lock`, and `wfctl verify` locks a file in the
+    worktree's git folder.
 
-    The OS drops a flock when its process exits, so a run is live exactly
-    while it holds the lock, with no PID to compare. The file's content
+    The OS drops a flock once every process holding it has exited, so there's
+    no PID to compare. A fault run holds it alone. A verify passes it to its
+    commands, so the lock can outlive a killed verify. The file's content
     describes the run holding it. wfctl rewrites the content through the
     locked descriptor, since replacing the file would leave the flock on a
     file with no name. It writes from offset 0 and then truncates, so a kill
