@@ -321,6 +321,7 @@ def test_the_failed_correction_section_holds_each_instruction(instruction: str) 
 @pytest.mark.parametrize(
     "part",
     [
+        "Compare the ones that apply",
         "recommend the smallest one that would settle the open obligation",
         "If none of them is worth its cost or risk, recommend stopping",
     ],
@@ -455,7 +456,7 @@ def test_the_section_adds_no_attempt_and_removes_no_check(part: str) -> None:
 @pytest.mark.parametrize(
     "part",
     [
-        "hold only the failed approach and the work that depends on it",
+        "While you wait, hold only the failed approach and the work that depends on it",
         "Continue independent work that's already authorized",
         "including a security fix that doesn't depend on the answer",
     ],
@@ -531,7 +532,8 @@ def test_a_decision_request_covers_each_fact(number: int, fact: str) -> None:
     "part",
     [
         "Follow `.agents/skills/start-session/references/asking-the-user.md`",
-        "`../../start-session/references/asking-the-user.md` relative to this file",
+        "`../../start-session/references/asking-the-user.md` relative to this file, if "
+        "`.agents/skills` isn't present) for how to explain it",
         "Under auto-approve, also run `wfctl ask`",
         "which holds the run until the maintainer replies",
         "These are facts to cover, not headings to print",
