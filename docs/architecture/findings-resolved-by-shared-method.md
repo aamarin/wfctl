@@ -9,7 +9,7 @@ governs: design-method, upstream-projects
 ## Decision
 
 wfctl ships one skill, `resolving-engineering-findings`, that says how an agent
-resolves a finding. The skill covers five things:
+resolves a finding. The skill covers six things:
 
 1. Checking the finding against the code before acting on it.
 2. Deciding whether the finding is material.
@@ -17,6 +17,8 @@ resolves a finding. The skill covers five things:
 4. Fixing it so the tests cover both outcomes of a changed rule and the commit
    names what the fix left open (M1 and M3).
 5. Reassessing the approach after a second correction to the same rule (M2).
+6. Reading a set of code findings together before the first fix, to decide
+   whether it needs separate fixes, one rework, or a redesign or a question.
 
 Every skill that acts on a finding reads it by its file path and doesn't repeat
 it. That includes `fanning-out-code-review`, plan review's revise mode,
@@ -145,3 +147,4 @@ upstream pull undoing the edit.
 
 - 2026-12-13  proposed    — #1167, delivering #595 with the shared correction method
 - 2026-12-13  accepted    — by the agent under auto-approve, with no person asked
+- 2026-12-24  amended     — #1346: adds the sixth thing the skill covers, reading a set of code findings together before the first fix
