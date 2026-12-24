@@ -881,6 +881,61 @@ def test_a_grafts_file_doesnt_hide_an_earlier_fix(branch: Path) -> None:
     assert len(evidence.branch_history(branch).commits) == 2
 
 
+@pytest.mark.parametrize(("setting", "value"), [
+    ("trailer.fix.key", "Corrects: "),
+    ("trailer.corrects.key", "Fixes"),
+    ("trailer.corrects-x.key", "Other"),
+    ("trailer.done.key", "Counted: "),
+])
+def test_a_git_setting_that_renames_a_trailer_gives_no_count(
+    branch: Path, setting: str, value: str,
+) -> None:
+    """git then stops matching `Corrects`. The `Counted` lines were still read,
+    so two corrections counted as zero with exit 0 (code run 003, c1)."""
+    _commit(branch, f"fix: a\n\nCorrects: {_RULE}\nCounted: {_RULE} none")
+    _commit(branch, f"fix: b\n\nCorrects: {_RULE}\nCounted: {_RULE} none")
+    _git(branch, "config", setting, value)
+    for read in (lambda: evidence.branch_history(branch), lambda: count_corrections(branch, _RULE)):
+        with pytest.raises(CountNotRun, match=setting):
+            read()
+
+
+@pytest.mark.parametrize(("setting", "value"), [
+    ("trailer.separators", "="),
+    ("trailer.sign.key", "Signed-off-by: "),
+    ("trailer.fix.key", "Corrects"),
+    ("trailer.corrects.ifexists", "replace"),
+])
+def test_a_trailer_setting_that_renames_none_of_ours_still_counts(
+    branch: Path, setting: str, value: str,
+) -> None:
+    """The other outcome: a sign-off alias is common, and refusing it would stop
+    the count for no reason. `trailer.separators` is overridden."""
+    _fix(branch, _RULE)
+    _git(branch, "config", setting, value)
+    assert count_corrections(branch, _RULE).total == 1
+
+
+def test_a_merge_someone_edited_waits_on_a_judgment(
+    branch: Path, remote: Path, tmp_path: Path,
+) -> None:
+    """A fix made while resolving a conflict, with no trailer, was on the list
+    and missing from the count, which never asked about it (code run 003, c3). A
+    merge git makes on its own holds no fix, so it isn't asked about."""
+    _fix(branch, _RULE)
+    _push_to_trunk(remote, tmp_path, "trunk moves")
+    _git(branch, "fetch", "-q")
+    _git(branch, "merge", "-q", "--no-edit", "origin/main")
+    assert count_corrections(branch, _RULE).pending == []
+
+    (branch / "by-hand").write_text("x")
+    _git(branch, "add", "by-hand")
+    _git(branch, "commit", "-q", "--amend", "--no-edit")
+    edited = _git(branch, "rev-parse", "HEAD")
+    assert [c.sha for c in count_corrections(branch, _RULE).pending] == [edited]
+    assert count_corrections(branch, _RULE, answer=[edited]).total == 2
+
+
 def test_a_local_trunk_that_holds_the_branchs_commits_is_unknown_history(branch: Path) -> None:
     """The range leaves out what the local trunk holds too, so a branch cut from
     a local `main` with unpushed fixes read as zero, in a line that named only
