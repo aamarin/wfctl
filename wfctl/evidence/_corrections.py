@@ -244,6 +244,23 @@ def _refuse_unrelated(repo_root: Path, refs: Sequence[str]) -> None:
     )
 
 
+def _refuse_unpushed_trunk(repo_root: Path, refs: Sequence[str], commits: Sequence[Commit]) -> None:
+    """The range leaves out what the local trunk holds as well as `origin`'s. A
+    fix committed on a local `main` before the branch was cut is on no pushed
+    trunk, and leaving it out would read as no earlier fix."""
+    if len(refs) < 2:
+        return
+    held = len(_read(repo_root, "HEAD", "--not", refs[0])) - len(commits)
+    if held:
+        local = refs[1].removeprefix("refs/heads/")
+        pushed = refs[0].removeprefix("refs/remotes/")
+        noun = "commit" if held == 1 else "commits"
+        raise CountNotRun(
+            f"local {local} holds {held} {noun} in this branch that {pushed} doesn't have, "
+            "so wfctl can't tell whose work they are"
+        )
+
+
 def _refuse_shallow(repo_root: Path) -> None:
     shallow = _git(repo_root, "rev-parse", "--is-shallow-repository")
     if shallow.returncode:
@@ -275,7 +292,9 @@ def _branch_commits(repo_root: Path) -> tuple[list[str], list[Commit]]:
     _refuse_shallow(repo_root)
     refs = _trunk_refs(repo_root)
     _refuse_unrelated(repo_root, refs)
-    return refs, _read(repo_root, "HEAD", "--not", *refs)
+    commits = _read(repo_root, "HEAD", "--not", *refs)
+    _refuse_unpushed_trunk(repo_root, refs, commits)
+    return refs, commits
 
 
 def branch_history(repo_root: Path) -> History:
