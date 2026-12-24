@@ -171,15 +171,14 @@ def _steps(attempt: SavedAttempt, since: str, now: str, at: datetime) -> list[st
              if not call.command and not call.is_error and datetime.fromisoformat(call.at) <= at
              and writes(call.name, call.input, "plan.md") == "yes"]
     for first in range(len(calls)):
-        text: str | None = since
-        steps = []
+        steps = [since]
         for given in calls[first:]:
-            text = _after(text, given)
+            text = _after(steps[-1], given)
             if text is None:
                 break
             steps.append(text)
             if blob_id(text.encode()) == now:
-                return steps
+                return steps[1:]
     return [attempt.version(now)]
 
 
