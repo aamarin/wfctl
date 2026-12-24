@@ -382,8 +382,8 @@ def _lock_or_refuse(repo_root: Path) -> tuple[RunLock | None, bool]:
 
     # A run that ends between the failed lock and the look at its process would
     # read as stopped with its tests still running, or as unreadable, since it
-    # empties its details before it unlocks. So only a holder seen running is
-    # reported at once, and any other gets one more try.
+    # empties its details before it unlocks. Either one gets one more try, and
+    # any other holder is reported at once.
     for last_try in (False, True):
         try:
             lock.acquire(wait=0)
