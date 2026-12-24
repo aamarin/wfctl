@@ -873,7 +873,19 @@ def test_a_stop_before_a_session_starts_none(
     monkeypatch.setattr(SavedAttempt, "save_snapshot", stopped)
     assert run(made_up(5), made_up(6)) == 2
     assert claude.messages == []
-    assert only(results).outcome["stopped"] == {"kind": "interrupted"}
+    outcome = only(results).outcome
+    assert (outcome["stopped"], outcome["costs"]) == ({"kind": "interrupted"}, [])
+
+
+def test_a_session_stopped_before_it_said_anything_has_an_unknown_cost(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """It may have spent money, so it can't look like one that never started."""
+    program = claude.folder / "claude"
+    program.write_text(program.read_text().replace(
+        "reply, denials", "import time; os.kill(os.getppid(), signal.SIGTERM); time.sleep(5)\nreply, denials", 1))
+    assert run(made_up()) == 2
+    assert only(results).outcome["costs"] == [None]
 
 
 def test_output_that_isn_t_an_event_doesn_t_break_the_transcript(

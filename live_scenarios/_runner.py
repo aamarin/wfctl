@@ -226,38 +226,77 @@ def run(
     """Run each attempt in order, and say its result as it ends. Gives the work
     folders it couldn't save, which stay where they are."""
     unsaved = []
-    for one, planned in zip(ready, run.planned, strict=True):
-        try:
-            with _stopped_by_a_signal():
-                interrupted = _attempt(one, planned, run, settings)
-        except (OSError, ValueError, tarfile.TarError, AttemptError, CommandFailed) as error:
-            unsaved.append(one.repository.root)
+    stop = _Stop()
+    with stop.listening():
+        for one, planned in zip(ready, run.planned, strict=True):
             interrupted = False
-            say(f"{one.target.name} couldn't be saved: {error}\n"
-                f"Its work folder is still at {one.repository.root}")
-        say("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
-        if interrupted:
-            break
+            try:
+                interrupted = _attempt(one, planned, run, settings, stop)
+            except (OSError, ValueError, tarfile.TarError, AttemptError, CommandFailed) as error:
+                unsaved.append(one.repository.root)
+                say(f"{one.target.name} couldn't be saved: {error}\n"
+                    f"Its work folder is still at {one.repository.root}")
+            say("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
+            if interrupted or stop.asked:
+                break
     return unsaved
 
 
-@contextmanager
-def _stopped_by_a_signal() -> Iterator[None]:
-    """Stop for these as for Ctrl-C. A run goes on in the background, where a
-    signal is how it's stopped, and the session would go on spending without it."""
-    # `nohup` ignores one of them on purpose.
-    before = {each: signal.getsignal(each) for each in (signal.SIGTERM, signal.SIGHUP)
-              if signal.getsignal(each) is not signal.SIG_IGN}
-    for each in before:
-        signal.signal(each, signal.default_int_handler)
-    try:
-        yield
-    finally:
-        for each, handler in before.items():
-            signal.signal(each, handler)
+class _Stop:
+    """Whether somebody asked the run to stop. A signal ends the session and
+    leaves the runner's own work alone, so whatever was said still gets saved."""
+
+    def __init__(self) -> None:
+        self.asked = False
+        self._agent: subprocess.Popen[str] | None = None
+        self._too_long: threading.Timer | None = None
+
+    @contextmanager
+    def listening(self) -> Iterator[None]:
+        """A run goes on in the background, where a signal is how it's stopped,
+        and the session would go on spending without this."""
+        # `nohup` ignores one of them on purpose.
+        before = {each: signal.getsignal(each) for each in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+                  if signal.getsignal(each) is not signal.SIG_IGN}
+        for each in before:
+            signal.signal(each, self._ask)
+        try:
+            yield
+        finally:
+            for each, handler in before.items():
+                signal.signal(each, handler)
+
+    @contextmanager
+    def ending(self, agent: subprocess.Popen[str]) -> Iterator[None]:
+        """End `agent` when somebody asks, or now if they already did."""
+        self._agent = agent
+        if self.asked:
+            self._end()
+        try:
+            yield
+        finally:
+            self._agent = None
+            if self._too_long is not None:
+                self._too_long.cancel()
+
+    def _ask(self, *_: object) -> None:
+        self.asked = True
+        self._end()
+
+    def _end(self) -> None:
+        if self._agent is None:
+            return
+        self._agent.send_signal(signal.SIGINT)
+        # It can still have something to say, such as its cost.
+        if self._too_long is None:
+            self._too_long = threading.Timer(10, self._agent.kill)
+            self._too_long.daemon = True
+            self._too_long.start()
 
 
-def _attempt(one: Prepared, planned: Planned, run: SavedRun, settings: Settings) -> bool:
+def _attempt(
+    one: Prepared, planned: Planned, run: SavedRun, settings: Settings, stop: _Stop,
+) -> bool:
     """Run one attempt's sessions and save everything a check reads. Says
     whether it was interrupted, which ends the run."""
     repository, sessions = one.repository, one.target.variant.sessions
@@ -284,7 +323,7 @@ def _attempt(one: Prepared, planned: Planned, run: SavedRun, settings: Settings)
             repository.commit(session.before.message, dict(session.before.files))
         _allow(repository, one.target.tools(session))
         installed = installed_files(repository.root)
-        ended = _session(attempt, number, session, repository, settings, ended)
+        ended = _session(attempt, number, session, repository, settings, ended, stop)
         now_changed = changed_files(installed, installed_files(repository.root))
         changed.update(now_changed)
         _save_state(attempt, f"after-{number}", repository, now_changed)
@@ -358,7 +397,7 @@ class _Ended:
 
 def _session(
     attempt: SavedAttempt, number: int, session: Session, repository: Repository,
-    settings: Settings, before: _Ended,
+    settings: Settings, before: _Ended, stop: _Stop,
 ) -> _Ended:
     id = str(uuid.uuid4())
     # It takes the branch over for this session, and it's the first line of the
@@ -368,9 +407,12 @@ def _session(
         raise CommandFailed(("wfctl", "start"), registered.stdout + registered.stderr)
     assert session.cap is not None  # `check_caps` ran before anything was built.
     cost: float | None = 0.0
-    stopped, model = None, before.model
+    stopped, model, started = None, before.model, False
     with _Watcher(attempt, repository):
         for at, message in enumerate(session.messages):
+            if stop.asked:
+                stopped = {"kind": "interrupted"}
+                break
             # The caps count each message alone, and the reported cost counts
             # them all, so each message gets only what's left (R4).
             left = round(session.cap - (cost or 0), 4)
@@ -385,9 +427,10 @@ def _session(
                 "--setting-sources", "project", "--strict-mcp-config", "--no-chrome",
                 "--permission-mode", PERMISSION_MODE, "--permission-prompts", "none",
                 "--add-dir", str(repository.scratch),
-            ])
+            ], stop)
             model = sent.model or model
             cost, stopped = sent.cost, sent.stopped
+            started = started or stopped is None or stopped["kind"] != "no agent"
             if stopped is None and cost is None:
                 stopped = {"kind": "error", "detail": "it gave no cost, so the cap can't be kept"}
             if stopped is not None:
@@ -395,8 +438,7 @@ def _session(
     # `calls.jsonl` is written in the work folder, where the wrapper finds it.
     shutil.copy(repository.calls, attempt.calls_path)
     _save_subagents(attempt, number, id)
-    never_started = stopped is not None and stopped["kind"] == "no agent"
-    return _Ended(stopped, model, before.costs if never_started else (*before.costs, cost))
+    return _Ended(stopped, model, (*before.costs, cost) if started else before.costs)
 
 
 @dataclass(frozen=True)
@@ -408,9 +450,9 @@ class _Sent:
 
 def _message(
     attempt: SavedAttempt, number: int, repository: Repository, id: str, command: list[str],
+    stop: _Stop,
 ) -> _Sent:
     """Send one message, and save each line of the stream as it comes."""
-    interrupted = False
     with attempt.errors(number).open("a") as errors:
         try:
             agent = subprocess.Popen(
@@ -422,21 +464,12 @@ def _message(
             return _Sent({"kind": "no agent"})
         assert agent.stdout is not None
         stream = _Stream(attempt, number, errors)
-        try:
+        with stop.ending(agent):
             stream.read(agent.stdout)
             agent.wait()
-        except KeyboardInterrupt:
-            interrupted = True
-            agent.send_signal(signal.SIGINT)
-            # It can still have something to say, such as its cost.
-            too_long = threading.Timer(10, agent.kill)
-            too_long.start()
-            stream.read(agent.stdout)
-            agent.wait()
-            too_long.cancel()
         stream.end()
     cost = stream.result.get("total_cost_usd") if stream.result else None
-    return _Sent(_why_stopped(agent.returncode, stream.result, interrupted), cost, stream.model)
+    return _Sent(_why_stopped(agent.returncode, stream.result, stop.asked), cost, stream.model)
 
 
 class _Stream:
