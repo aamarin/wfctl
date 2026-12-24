@@ -196,6 +196,23 @@ The key has three settings:
    check config` finding, and until it's fixed, wfctl reads the repository as
    having no light list.
 
+## One verify at a time
+
+A worktree runs one `wfctl verify` at a time. If one is already running, a
+second one exits 1 without running anything, whether either is full or light.
+It names the first run's commit and start time, and the file where that run
+records its result if it finishes. Check `wfctl status` once the first run ends,
+and run verify again only if there's no result.
+
+If the first run was killed or interrupted, the worktree stays locked until the
+tests it started have ended. The refusal says so, and you can wait for the tests or stop
+them. Ctrl-C in a terminal normally stops the tests too. If you interrupt only
+`wfctl`, it leaves the command running. To stop it, stop the tests themselves,
+since stopping only the script that started them can leave them running without
+the lock. Nothing needs cleaning up afterward. Runs in different worktrees don't
+block each other. If wfctl can't lock the worktree, for example because its git
+folder isn't writable, it prints a warning and runs anyway.
+
 ## Declaring your trunk (`trunk`)
 
 wfctl needs to know your trunk branch for two things:

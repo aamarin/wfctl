@@ -52,6 +52,15 @@ and a `/clear` from the user as well can wipe that `/start-session`.
   typed. Nothing here can tell the hook from a person typing the same input,
   and a person who types it at a clean stopping point has "Nothing; between
   tasks" as the true answer. Claiming otherwise would have them invent one.
+
+  **A command you started in the background isn't lost.** It can keep running
+  after `/clear`, but the next session can't see it. If a `wfctl verify` may
+  still be running, write its commit and start time in `## In Flight`, and say
+  that it may still be running and may not record a result. In
+  `## Next Session TODO`, write: "Check `wfctl status`. Run verify again only if
+  the current commit has no valid result." For any other command, name it and
+  say how to check on it. Never write that the result is lost, or that the
+  command needs a fresh run.
 - **Steps 6 and 7 are skipped.** Do not ask about committing or the tracker: the
   question would sit at a prompt nobody reads until `/clear` discards it. Leave
   uncommitted work uncommitted and the tracker untouched, and say so in the

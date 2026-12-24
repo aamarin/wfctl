@@ -306,3 +306,34 @@ def test_one_reading_of_the_full_record_answers_all_three_questions(
     assert full_at_head
     assert block is not None and "pytest -q" in block
     assert light_at_head == branch.head[:7]
+
+
+@pytest.mark.parametrize(
+    ("name", "section", "fix"),
+    [
+        ("full-verify.md", "## 3. When it fails or is inconclusive", "Fix it by"),
+        ("speckit.implement.md", "## Run the light list at step 9c", None),
+    ],
+    ids=["full-verify", "implement-step-9c"],
+)
+def test_a_command_that_runs_verify_never_treats_a_refusal_as_a_failure(
+    name: str, section: str, fix: str | None
+) -> None:
+    """`wfctl verify` exits 1 when another verify holds the worktree, and each
+    of these commands has the agent fix a failed run. Without this exception,
+    the agent could change code when nothing is wrong (#1370).
+
+    It names both refusals, since the one for a stopped run never says
+    "already running". In `full-verify.md` it has to come before the
+    instruction to fix, since an agent follows the section in order.
+    """
+    command = Path(_verify.__file__).parent / "agents" / "commands" / name
+    prose = " ".join(command.read_text().split(f"\n{section}\n")[1].split("\n## ")[0].split())
+    refusal = (
+        "If wfctl says a verify is already running, or that a stopped one's tests are still "
+        "running, nothing failed. Wait for them to end, check `wfctl status`, and run this "
+        "again only if there's no result."
+    )
+    assert refusal in prose
+    if fix:
+        assert prose.index(refusal) < prose.index(fix)
