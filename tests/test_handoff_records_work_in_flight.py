@@ -114,6 +114,30 @@ def test_the_restart_path_rules_out_the_empty_answer() -> None:
     assert "not the word that was typed" in prose
 
 
+def test_the_restart_path_never_calls_a_background_command_lost() -> None:
+    """Handoffs said a running verify's result "is lost with this context", and
+    the next session started a second one beside it, twice (#1370).
+
+    The next session can't see the last one's commands, so what this section
+    has the agent write is all it has to go on. The rule for the rerun matters
+    as much as the wording: "check status" alone leaves the agent to run verify
+    again on a commit that already has a result.
+    """
+    restart = re.search(
+        r"^## When the input is `restart`\n(.*?)(?=^## )", END_SESSION.read_text(), re.S | re.M
+    )
+    assert restart, "end-session/SKILL.md has no `restart` section"
+    prose = _flat(restart.group(1))
+    assert "A command you started in the background isn't lost." in prose
+    assert "it may still be running and may not record a result" in prose
+    assert (
+        "Check `wfctl status`. Run verify again only if the current commit has no valid result."
+        in prose
+    )
+    assert "For any other command, name it and say how to check on it." in prose
+    assert "Never write that the result is lost, or that the command needs a fresh run." in prose
+
+
 def test_step_8_takes_its_quote_from_the_next_action_section_alone() -> None:
     """The routing In Flight could break, held by the sentence that scopes it.
 

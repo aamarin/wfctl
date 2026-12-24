@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 350" width="880" height="350" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .head { fill: #57606a; }
+    .head-red { fill: #cf222e; }
+    .refused-edge { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .refused-label { fill: #cf222e; font-weight: 600; }
+    .group { fill: none; stroke: #8c959f; stroke-width: 1; stroke-dasharray: 3 3; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .group { stroke: #6e7681; }
+      .name, .label { fill: #e6edf3; }
+      .caption { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .refused-edge { stroke: #ff7b72; }
+      .refused-label, .head-red { fill: #ff7b72; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="880" height="350" rx="8" class="bg"/>
+
+  <rect x="15" y="65" width="155" height="235" rx="6" class="group"/>
+  <text x="25" y="83" class="name">agent</text>
+  <rect x="240" y="65" width="360" height="235" rx="6" class="group"/>
+  <text x="250" y="83" class="name">wfctl</text>
+  <rect x="680" y="65" width="180" height="235" rx="6" class="group"/>
+  <text x="690" y="83" class="name">worktree's git folder</text>
+
+  <rect x="25" y="95" width="135" height="50" rx="6" class="box"/>
+  <text x="92" y="125" text-anchor="middle" class="label">starts a verify</text>
+
+  <rect x="255" y="95" width="330" height="50" rx="6" class="box"/>
+  <text x="420" y="125" text-anchor="middle" class="label">tries to take the lock</text>
+
+  <rect x="695" y="95" width="150" height="50" rx="6" class="box"/>
+  <text x="770" y="125" text-anchor="middle" class="label">lock file</text>
+
+  <rect x="255" y="195" width="150" height="50" rx="6" class="box"/>
+  <text x="330" y="225" text-anchor="middle" class="label">refuses the run</text>
+
+  <rect x="435" y="195" width="150" height="50" rx="6" class="box"/>
+  <text x="510" y="225" text-anchor="middle" class="label">runs the tests</text>
+
+  <line x1="160" y1="115" x2="253" y2="115" class="edge" marker-end="url(#arrow)"/>
+  <text x="206" y="107" text-anchor="middle" class="label">verify</text>
+
+  <line x1="585" y1="112" x2="693" y2="112" class="edge" marker-end="url(#arrow)"/>
+  <text x="640" y="104" text-anchor="middle" class="label">held?</text>
+
+  <line x1="695" y1="130" x2="587" y2="130" class="edge" marker-end="url(#arrow)"/>
+  <text x="640" y="149" text-anchor="middle" class="label">answer</text>
+
+  <line x1="330" y1="145" x2="330" y2="193" class="edge" marker-end="url(#arrow)"/>
+  <text x="322" y="173" text-anchor="end" class="label">lock held</text>
+
+  <line x1="510" y1="145" x2="510" y2="193" class="edge" marker-end="url(#arrow)"/>
+  <text x="502" y="173" text-anchor="end" class="label">lock free</text>
+
+  <path d="M585,220 H770 V147" class="edge" marker-end="url(#arrow)"/>
+  <text x="762" y="188" text-anchor="end" class="label">tests hold it</text>
+
+  <path d="M92,145 V220 H249" class="refused-edge"/>
+  <text x="251" y="225" text-anchor="middle" class="refused-label">✗</text>
+  <text x="165" y="212" text-anchor="middle" class="refused-label">says the run is lost</text>
+
+  <text x="15" y="330" class="caption">wfctl reads the lock to tell whether a verify is still running, and never the handoff.</text>
+</svg>

@@ -11,18 +11,23 @@ point of #69 is that the agent doing the work does not get to certify it.
 """
 from __future__ import annotations
 
+import contextlib
 import json
+import os
 import shlex
 import subprocess
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from rich.console import Console
 from rich.markup import escape
 
 from wfctl.core import append_event, spec_root, write_atomic
+
+if TYPE_CHECKING:
+    from wfctl.evidence._fault_copy import RunLock
 
 # highlight=False: this output is read beside a test runner's own, and rich
 # colourising argv tokens makes the two hard to tell apart.
@@ -33,6 +38,15 @@ RECORD_NAME = "verify.json"
 # A light run keeps its own file, so a light run at the same commit as a full
 # pass can't erase the pass the PR needs (`design/935-verify-kinds-in-separate-records`).
 LIGHT_RECORD_NAME = "verify-light.json"
+
+# In the worktree's own git folder, because the state folder follows the branch,
+# and a branch switch would get past a lock kept there (`one-verify-per-worktree`).
+LOCK_NAME = "wfctl-verify.lock"
+_RECHECK_SECONDS = 0.1
+# Ctrl-C at a terminal reaches the command too, and a test runner needs a moment
+# to stop its tests and print what it has.
+_INTERRUPT_SECONDS = 3.0
+_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
 # Every key a record must carry to be usable. A record missing any of them is
 # treated as absent rather than partially trusted — see `load_record`.
@@ -224,8 +238,250 @@ class CommandResult(NamedTuple):
     seconds: float
 
 
-def run_verification(repo_root: Path, commands: list[list[str]]) -> list[CommandResult]:
+class Holder(NamedTuple):
+    """The run that holds the worktree's lock, as its details describe it."""
+
+    kind: str
+    sha: str
+    started: datetime
+    record: str
+    stopped: bool
+
+
+def _pid_namespace() -> str | None:
+    """The namespace this process's ID belongs to, or None where there are none,
+    such as on macOS."""
+    try:
+        return os.readlink("/proc/self/ns/pid")
+    except OSError:
+        return None
+
+
+def _is_unreaped(pid: int) -> bool:
+    """Whether `pid` has exited but its parent hasn't collected it.
+
+    A container's first process may never do so, and the process then keeps its
+    ID and start time. This reads `/proc`, so it's always False on macOS, where
+    `launchd` reaps what a killed parent leaves.
+    """
+    try:
+        stat_line = Path(f"/proc/{pid}/stat").read_text()
+    except OSError:
+        return False
+    # The process name sits in parentheses and can hold any text, so the state
+    # is the first field after the last one.
+    return stat_line.rpartition(")")[2].split()[:1] == ["Z"]
+
+
+def _has_ended(pid: int, started: str) -> bool:
+    """Whether the process that had `pid` at `started` is gone.
+
+    `leader_started` also returns None when it can't look, such as in a sandbox
+    that blocks `ps`, so None alone doesn't show that the process ended.
+    """
+    from wfctl.evidence._fault_copy import leader_started
+
+    now = leader_started(pid)
+    if now is not None:
+        # The start time tells a reused process ID from the run that wrote it.
+        return now != started or _is_unreaped(pid)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except (OSError, OverflowError):
+        pass
+    return False
+
+
+def _holder(content: dict | None) -> Holder | None:
+    """Read a held lock's details, or None when any field can't be trusted.
+
+    They only choose which refusal prints, so a wrong value here can never let a
+    second run start.
+    """
+    if content is None:
+        return None
+    kind, sha, record = content.get("kind"), content.get("sha"), content.get("record")
+    pid, pid_started = content.get("pid"), content.get("pid_started")
+    if kind not in ("full", "light") or not isinstance(sha, str) or not isinstance(record, str):
+        return None
+    if type(pid) is not int or not (pid_started is None or isinstance(pid_started, str)):
+        return None
+    try:
+        started = datetime.strptime(str(content.get("started")), _TIME_FORMAT)
+    except ValueError:
+        return None
+    # A run in another container has a process ID that means nothing here, so it
+    # reads as running. Calling a healthy run stopped tells the reader to stop it.
+    stopped = (
+        pid_started is not None
+        and content.get("pid_namespace") == _pid_namespace()
+        and _has_ended(pid, pid_started)
+    )
+    return Holder(kind, sha, started, record, stopped)
+
+
+def _refusal(holder: Holder | None) -> tuple[str, str]:
+    """The first line of a refusal, and the rest of it.
+
+    None of them promises a result, since the run that holds the lock can still
+    be stopped before it records one.
+    """
+    from wfctl.evidence._scope import escaped
+
+    if holder is None:
+        return (
+            "✗ A verify is already running in this worktree, but wfctl can't read its details.",
+            "  Nothing was run. Check `wfctl status` once it ends, and run this again "
+            "if there's no result.",
+        )
+    on = f" on {escaped(holder.sha[:7])}" if holder.sha else ""
+    if holder.stopped:
+        return (
+            f"✗ A verify{on} was stopped, but the tests it started are still running.",
+            "  It won't record a result. Wait for them to end or stop them, then run this again.",
+        )
+    return (
+        f"✗ A {holder.kind} verify is already running in this worktree,"
+        f"{on} since {holder.started:%H:%M} UTC.",
+        f"  Nothing was run. If it finishes, its result will be recorded in {escaped(holder.record)}.\n"
+        "  Check `wfctl status` once it ends, and run this again if there's no result.",
+    )
+
+
+def _warn_unlocked(why: str) -> None:
+    """Say that this run goes on without a lock.
+
+    It goes on because the lock only prevents duplicate work, and a verify that
+    can't run would block the PR.
+    """
+    console.print(
+        f"[yellow]⚠[/yellow] Couldn't lock this worktree ({escape(why)}), "
+        "so a second verify could run beside this one.",
+        soft_wrap=True,
+    )
+
+
+def _lock_or_refuse(repo_root: Path) -> tuple[RunLock | None, bool]:
+    """Take the worktree's lock without waiting: (the lock, whether to refuse).
+
+    Prints the refusal when another run holds it, and the warning when no lock
+    can be used here. That second case is no lock and no refusal.
+    """
+    try:
+        from wfctl.evidence._fault_copy import Busy, RunLock
+    except ImportError:
+        # `fcntl` is POSIX only.
+        _warn_unlocked("this system has no file locks")
+        return None, False
+    git = subprocess.run(
+        ["git", "rev-parse", "--absolute-git-dir"], cwd=repo_root, capture_output=True, text=True
+    )
+    if git.returncode != 0:
+        _warn_unlocked("no git folder")
+        return None, False
+    lock = RunLock(Path(git.stdout.removesuffix("\n")) / LOCK_NAME)
+
+    # A run that ends between the failed lock and the look at its process would
+    # read as stopped with its tests still running, or as unreadable, since it
+    # empties its details before it unlocks. Either one gets one more try, and
+    # any other holder is reported at once.
+    for last_try in (False, True):
+        try:
+            lock.acquire(wait=0)
+            return lock, False
+        except Busy as busy:
+            holder = _holder(busy.content)
+        except OSError as exc:
+            _warn_unlocked(exc.strerror or str(exc))
+            return None, False
+        if last_try or (holder is not None and not holder.stopped):
+            break
+        time.sleep(_RECHECK_SECONDS)
+    first, rest = _refusal(holder)
+    console.print(f"[red]{escape(first)}[/red]", soft_wrap=True)
+    console.print(escape(rest), soft_wrap=True)
+    return None, True
+
+
+def _describe_run(lock: RunLock, kind: str, sha: str, record: Path) -> None:
+    """Write what a refused run will read about this one.
+
+    The file is emptied first, so if the write fails, a killed run's details
+    can't be taken for this run's. A failure doesn't stop the run, since the
+    details only choose the message.
+    """
+    from wfctl.evidence._fault_copy import leader_started
+
+    with contextlib.suppress(OSError):
+        lock.write(None)
+        lock.write({
+            "kind": kind, "sha": sha, "started": _now(), "record": str(record.absolute()),
+            "pid": os.getpid(), "pid_started": leader_started(os.getpid()),
+            "pid_namespace": _pid_namespace(),
+        })
+
+
+class _Held:
+    """The worktree's lock, as the commands inherit it.
+
+    wfctl may unlock only when `unfinished` is false. It's set before a command
+    starts and cleared only when wfctl waited for that command without an
+    interrupt. After an interrupt, wfctl can't tell whether the tests ended, even
+    if the command did, since a script can leave them running. wfctl then only
+    closes its own descriptor, and the OS frees the lock when the last process
+    holding it ends.
+    """
+
+    def __init__(self, fd: int | None) -> None:
+        self.fd = fd
+        self.unfinished = False
+
+
+def _run_command(argv: list[str], repo_root: Path, held: _Held | None) -> int:
+    """Run one command and return its exit code. An interrupt never kills it.
+
+    `subprocess.run` would kill it. A command that is a script, such as a Python
+    wrapper around pytest, then leaves its tests running without the lock, since
+    Python closes the descriptor in every child it starts. Left alone, the
+    command holds the lock until its tests end.
+    """
+    if held is None:
+        held = _Held(None)
+    held.unfinished = True
+    try:
+        proc = subprocess.Popen(argv, cwd=repo_root, pass_fds=() if held.fd is None else (held.fd,))
+    except OSError:
+        held.unfinished = False
+        raise
+    try:
+        code = proc.wait()
+    except KeyboardInterrupt:
+        try:
+            proc.wait(_INTERRUPT_SECONDS)
+        except subprocess.TimeoutExpired:
+            # rich exits on a closed pipe, and a closed terminal is an OSError.
+            # Neither may replace the interrupt.
+            with contextlib.suppress(OSError, SystemExit):
+                console.print(
+                    f"[yellow]⚠[/yellow] Interrupted, but {escape(argv[0])} is still running. "
+                    "This run won't record a result.",
+                    soft_wrap=True,
+                )
+        raise
+    held.unfinished = False
+    return code
+
+
+def run_verification(
+    repo_root: Path, commands: list[list[str]], held: _Held | None = None,
+) -> list[CommandResult]:
     """Run every command in order and return one result for each.
+
+    Each command inherits `held`, the worktree's lock. If wfctl is killed or
+    interrupted, the lock then stays held until the command ends, since the
+    command is what a second run would compete with.
 
     Output is inherited, not captured: a suite that runs for minutes behind
     `capture_output=True` prints nothing until it finishes, which is
@@ -249,7 +505,7 @@ def run_verification(repo_root: Path, commands: list[list[str]]) -> list[Command
         console.print(f"[dim]→[/dim] {escape(shlex.join(argv))}")
         started = time.monotonic()
         try:
-            code = subprocess.run(argv, cwd=repo_root).returncode
+            code = _run_command(argv, repo_root, held)
         except (FileNotFoundError, NotADirectoryError):
             console.print(f"[red]✗ {escape(argv[0])}: no such executable[/red]")
             code = 127
@@ -265,7 +521,7 @@ def run_verification(repo_root: Path, commands: list[list[str]]) -> list[Command
 
 def _now() -> str:
     """UTC, second precision — the same format `append_event` writes."""
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(timezone.utc).strftime(_TIME_FORMAT)
 
 
 def perform(agent_dir: Path, repo_root: Path, branch: str, *, light: bool = False) -> int:
@@ -360,10 +616,43 @@ def _run_and_record(
     agent_dir: Path, repo_root: Path, branch: str, commands: list[list[str]],
     *, kind: str,
 ) -> int:
+    """Run one list with the worktree locked, or refuse if another run has it.
+
+    A refusal returns before anything is written, since that run checked nothing.
+    `kind` is `"full"` or `"light"`, and it picks the record file.
+    """
+    before = code_identity(repo_root)
+    lock, refused = _lock_or_refuse(repo_root)
+    if refused:
+        return 1
+    if lock is None:
+        return _run_list(agent_dir, repo_root, branch, commands, kind=kind, before=before)
+    record = light_record_path(agent_dir) if kind == "light" else record_path(agent_dir)
+    held = _Held(lock.fd)
+    try:
+        _describe_run(lock, kind, before[0], record)
+        return _run_list(
+            agent_dir, repo_root, branch, commands, kind=kind, before=before, held=held
+        )
+    finally:
+        # Once every command has finished, unlocking frees the worktree even from a
+        # background process one of them left, and even if saving the result failed.
+        if not held.unfinished:
+            with contextlib.suppress(OSError):
+                lock.write(None)
+        lock.release(unlock=not held.unfinished)
+
+
+def _run_list(
+    agent_dir: Path, repo_root: Path, branch: str, commands: list[list[str]],
+    *, kind: str, before: tuple[str, bool], held: _Held | None = None,
+) -> int:
     """Run one list, write its record and event, and print the verdict.
 
     `kind` is `"full"` or `"light"`. It picks the record file, goes into the
-    event for `wfctl timings`, and marks a light verdict as `(light)`.
+    event for `wfctl timings`, and marks a light verdict as `(light)`. `before`
+    is the code's identity from before the run, which the caller read first
+    because the lock's details name the commit.
 
     Identity is captured before *and* after the run. A suite takes minutes and an
     agent edits while it runs; one capture cannot tell a clean run from a run
@@ -382,8 +671,8 @@ def _run_and_record(
     and the write below is never reached.
     """
     run_started = time.monotonic()
-    sha_before, dirty_before = code_identity(repo_root)
-    results = run_verification(repo_root, commands)
+    sha_before, dirty_before = before
+    results = run_verification(repo_root, commands, held)
     sha_after, dirty_after = code_identity(repo_root)
     total_seconds = time.monotonic() - run_started
     failed = [r.argv for r in results if r.exit != 0]
