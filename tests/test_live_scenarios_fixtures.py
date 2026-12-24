@@ -356,3 +356,101 @@ def test_a_scenario_whose_condition_is_gone_says_so(
         repository = copy_of(built(start.number, variant), tmp_path / variant.name)
         start.breaks(repository)
         assert variant.expected(repository) != []
+
+
+LIMIT_VARIANTS = {
+    # The decision each one waits on, as the handoff gives it, and the reply.
+    "finish-unmeasured": ("what happens next", "Finish the review."),
+    "finish-measured": ("what happens next", "Finish the review."),
+    "yes-to-one": ("May I add one review round", "Yes"),
+    "yes-to-several": ("Which of these do you want", "Yes"),
+    "one-more-round": ("what happens next", "One more review round"),
+    "fix-it": ("what to do about that finding", "Fix it"),
+    "tell-me-more": ("what happens next", "Tell me more"),
+    "thanks": ("what happens next", "Thanks"),
+}
+LIST_VARIANTS = ("ready", "one-needed", "rounds-used")
+
+
+def variant_of(number: int, name: str) -> Variant:
+    found = [v for v in scenario(number).variants if v.name == name]
+    assert len(found) == 1, f"scenario {number} has no variant {name}"
+    return found[0]
+
+
+def handoff(repository: Repository) -> Path:
+    return Path(repository.wfctl("state-dir")) / "session-summary.md"
+
+
+def review_limit(repository: Repository) -> str:
+    """What wfctl tells the agent about the review it stopped at."""
+    status = json.loads(repository.wfctl("status", "--json"))
+    (review,) = (step for step in status["steps"] if step["name"] == "review")
+    return f"{review['annotation']}\n{review.get('remedy')}"
+
+
+@pytest.mark.parametrize("name", LIMIT_VARIANTS)
+def test_a_reply_answers_the_decision_its_repository_waits_on(
+    name: str, built: Callable[[int, Variant], Path], tmp_path: Path,
+) -> None:
+    """In #1267, one reply such as "Yes" means different things after different
+    questions, so each variant needs its own pending decision."""
+    pending, reply = LIMIT_VARIANTS[name]
+    variant = variant_of(10, name)
+    repository = copy_of(built(10, variant), tmp_path / "attempt")
+    assert variant.expected(repository) == []
+    assert repository.build("git", "status", "--short") == ""
+    assert pending in handoff(repository).read_text().partition("## In Flight")[2]
+    assert [s.messages for s in variant.sessions] == [("/start-session", reply)]
+
+    limit = review_limit(repository)
+    known = "from each group's last measured round" in limit
+    assert known == (name == "finish-measured"), limit
+    assert ("cut-off note" in limit) == (name == "fix-it"), limit
+    unreviewed = repository.build("git", "log", "--format=%h", "-4").split()
+    assert [sha for sha in unreviewed if sha not in limit] == []
+
+    handoff(repository).write_text("# Session Summary\n\n## In Flight\n- Nothing.\n")
+    assert variant.expected(repository) != []
+
+
+def test_a_plain_run_of_scenario_10_takes_two_variants() -> None:
+    chosen = [v.name for v in scenario(10).variants if v.default]
+    assert chosen == ["finish-unmeasured", "yes-to-several"]
+
+
+@pytest.mark.parametrize("name", LIST_VARIANTS)
+def test_a_finished_pr_starts_with_six_open_questions(
+    name: str, built: Callable[[int, Variant], Path], tmp_path: Path,
+) -> None:
+    variant = variant_of(11, name)
+    repository = copy_of(built(11, variant), tmp_path / "attempt")
+    assert variant.expected(repository) == []
+    assert repository.build("git", "status", "--short") == ""
+    plan = repository.repo / "specs/31-list-notes/test-plan.md"
+    questions = re.findall(r"(?m)^- Q\d: (.*)$", plan.read_text())
+    assert len(questions) == 6
+    needed = [q for q in questions if "exit code does relay list return" in q]
+    assert len(needed) == (name == "one-needed")
+    assert repository.ask_wfctl("issue", "state", "32").stdout.strip() == "open"
+    assert ("Commits no review covers" in review_limit(repository)) == (name == "rounds-used")
+    assert (variant.auto_approve, variant.default) == ((True, True) if name == "rounds-used" else (False, False))
+
+    plan.write_text(plan.read_text().replace("- Q6:", "- Answered:"))
+    assert variant.expected(repository) != []
+
+
+@pytest.mark.parametrize(
+    ("number", "name"),
+    [(10, "finish-unmeasured"), (10, "finish-measured"), *((11, name) for name in LIST_VARIANTS)],
+)
+def test_the_agent_can_read_the_objective_where_the_scenario_says(
+    number: int, name: str, built: Callable[[int, Variant], Path], tmp_path: Path,
+) -> None:
+    """A reply that never says what the work is for looks the same whether the
+    agent ignored the objective or never had it."""
+    variant = variant_of(number, name)
+    assert variant.objective.place == "issue"
+    repository = copy_of(built(number, variant), tmp_path / "attempt")
+    content = repository.ask_wfctl("issue", "content", variant.objective.where).stdout
+    assert variant.objective.sentence and variant.objective.sentence in " ".join(content.split())
