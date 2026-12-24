@@ -1,6 +1,8 @@
 # Cost proposal: which cases to replay
 
-**Not approved, and nothing has run.** We recommend 21 sessions at an estimated $8.19 - $16.80, with caps that add up to $31.50. Each stage is a separate decision. Running every case would take 85 sessions at $33.15 - $68.00.
+**Stage 1 has run, plus a rerun of N1 and its control, N1a. Nothing else is approved.** Six sessions cost $2.28 in total. `evaluation.md` has the results. The estimates below are from before any run.
+
+We recommended 21 sessions at an estimated $8.19 - $16.80, with caps that add up to $31.50. Each stage is a separate decision. Running every case would take 85 sessions at $33.15 - $68.00.
 
 ## What each criterion needs
 

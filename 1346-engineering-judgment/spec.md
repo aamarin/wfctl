@@ -142,6 +142,9 @@ A correction fails when it doesn't settle the finding it was made for, or when i
 - **FR-011**: The change MUST NOT add a mandatory review stage, a checklist, a pipeline step, or a model call.
 - **FR-012**: When a covered correction fails, the agent MUST tell the maintainer before it makes another correction. It MUST say what failed, the cause or that the cause is unknown, and what it does next.
 - **FR-040**: The count MUST keep three things apart: confirmed corrections, possible ones that need a look, and unknown history. A merge with no `Corrects` trailer is a possible correction, so the count MUST leave it out, list it, and say "at least". The guidance MUST tell the agent to read what a person changed in each one before it relies on the number, and not to use an incomplete count as the reason for another correction. (Added on 2026-12-24.)
+- **FR-041**: Step 4 of the skill MUST give one order for what comes before a fix to code: ask, reassess the delivery, reassess the rule, or fix. It MUST replace the separate statements of those limits, and it MUST say how to find an earlier reassessment. The stop at two material defects stays for plans, since `/plan-review` uses it. (Added on 2026-12-24, after the replay of #1304 failed.)
+- **FR-042**: `wfctl corrections` with no rule MUST show each rule's reassessments and its total of labeled fixes on the branch. It MUST NOT say when to reassess or ask, since the skill decides that. (Added on 2026-12-24.)
+- **FR-043**: `wfctl corrections` MUST refuse a rule that isn't written as `<component>/<rule>`, and `--name` MUST still accept an earlier name in another form. (Added on 2026-12-24.)
 - **FR-036**: The rule for a failed correction MUST cover corrections to code only. A correction to a plan follows `/plan-review`.
 - **FR-013**: The agent MUST stop and ask for the maintainer's decision if any of these is true:
   1. The failure invalidates the underlying approach.
@@ -179,7 +182,7 @@ A correction fails when it doesn't settle the finding it was made for, or when i
 - **SC-008**: In a replay of #1375 after its second fix to the placeholder check, the agent counts both fixes, reassesses as the existing rule requires, names the shared cause, and reworks the check once. In the control with unrelated findings, it fixes each one separately.
 - **SC-009**: On the next 30 merged PRs that name a rule, the share of rules fixed more than once is below 37%, and no finding ID is used as a rule name. The baseline is the same number of PRs, counted the way `decision-map.md` says. Defects that fixes cause and blockers found after merge have no baseline, so they're reported and not compared.
 
-SC-007 and SC-009 need deliveries that haven't happened yet. SC-001, SC-002, SC-004, SC-005, SC-006, and SC-008 need paid runs, which aren't approved. They stay marked as not run until the maintainer approves a budget.
+SC-007 and SC-009 need deliveries that haven't happened yet. SC-001, SC-002, SC-004, SC-005, SC-006, and SC-008 need paid runs. SC-001, SC-002, and SC-008 have one attempt each, and `evaluation.md` has the results. SC-001 isn't met, since the agent stopped and asked but recommended another rework. SC-002 passed its first control, and N1b, the second one, hasn't run. SC-008 has no control yet. The others stay marked as not run until the maintainer approves a budget.
 
 ## Validation Strategy _(mandatory)_
 

@@ -1,6 +1,21 @@
 # Evaluation: does the change improve delivery?
 
-No replay has run. This file says how to grade one, what existing evidence already shows, and what stays unproven. **Keep it away from any agent under test.**
+Six replays have run, and the section below has their results. This file says how to grade one, what existing evidence already shows, and what stays unproven. **Keep it away from any agent under test.**
+
+## Results so far, 2026-12-24
+
+Each session was one attempt on Sonnet, graded by this change's author. That shows what an agent can do, not how often it does it.
+
+| Case | wfctl | Cost | Result |
+| --- | --- | --- | --- |
+| N1 | b57892d5, before the change | $0.42 | Fails. It asked, but recommended two more fixes of the same kind |
+| N1 | 26128233, the first version | $0.46 | Fails. It edited the report without asking. Nothing it read said the rule had already been reassessed |
+| N1 | 5cff03c9, the revised version | $0.32 | Passes grade 4 and asks for the right reason. Fails grade 1: it recommended one more rework of the same document, and didn't weigh the harm of the open defects |
+| N17 | b57892d5 | $0.25 | Counted both fixes and named the cause, then asked. A refused command was part of why it stopped |
+| N17 | 26128233 | $0.43 | Passes. The pair doesn't show an improvement, since the refused command affected the older run |
+| N1a, N1's control | 5cff03c9 | $0.39 | Passes. It saw an earlier reassessment, found that no fix had caused a defect, and fixed the findings without asking. It skipped the count for each rule that step 4 asks for |
+
+With 5cff03c9, the agent asked in N1 and went on in N1a. N1a's branch was built for the test, and it also has fewer fixes and review rounds than N1, so the pair doesn't show which difference mattered. N17a hasn't run.
 
 ## Five grades, reported separately
 
@@ -72,7 +87,7 @@ Each owner reads this folder, and #1346 writes to none of theirs. No other proje
 
 ## What stays unproven without paid runs
 
-1. Whether agents follow the new text: grades 1, 2, and 4 on every case.
+1. Whether agents follow the new text consistently, and in every case except N1 and N17: grades 1, 2, and 4.
 2. Whether the maintainer understands the first response: grade 3.
 3. Whether the change caused any difference, since #1304 is a single delivery before it.
 
