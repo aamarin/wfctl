@@ -134,8 +134,8 @@ def _start(
             ],
             "not_selected": [target.name for target in others], "cannot_run": {},
         })
-    except FileExistsError:
-        return SavedRun(folder)
+    except FileExistsError as error:
+        raise RunStopped(f"{folder} exists, and a run never replaces another one") from error
 
 
 def _plan(

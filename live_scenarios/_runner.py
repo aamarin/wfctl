@@ -60,7 +60,7 @@ class Target:
 
     def tools(self, session: Session) -> list[str]:
         """What a session can use without a prompt."""
-        return []
+        return [*self.scenario.allow, *session.allow]
 
 
 @dataclass(frozen=True)
@@ -216,13 +216,15 @@ def run(
 ) -> list[Path]:
     """Run each attempt in order, and say its result as it ends. Gives the work
     folders it couldn't save, which stay where they are."""
-    unsaved: list[Path] = []
+    unsaved = []
     for one, planned in zip(ready, run.planned, strict=True):
         try:
             interrupted = _attempt(one, planned, run, settings)
         except (OSError, ValueError, tarfile.TarError, AttemptError, CommandFailed) as error:
+            unsaved.append(one.repository.root)
             interrupted = False
-            del error
+            say(f"{one.target.name} couldn't be saved: {error}\n"
+                f"Its work folder is still at {one.repository.root}")
         say("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
         if interrupted:
             break
@@ -241,7 +243,8 @@ def _attempt(one: Prepared, planned: Planned, run: SavedRun, settings: Settings)
         "model": settings.model, "effort": settings.effort,
         "caps": [session.cap for session in sessions],
         # Whether the agent can read it is looked up once a check needs it.
-        "objective": {"place": objective.place, "where": "", "sentence": "", "found": None},
+        "objective": {"place": objective.place, "where": objective.where,
+                      "sentence": objective.sentence, "found": None},
         "claude_version": _agent_version(repository),
     })
     _save_state(attempt, "start", repository, ())
@@ -251,6 +254,8 @@ def _attempt(one: Prepared, planned: Planned, run: SavedRun, settings: Settings)
     warnings: list[str] = []
     invalid = None
     for number, session in enumerate(sessions, 1):
+        if session.before is not None:
+            repository.commit(session.before.message, dict(session.before.files))
         _allow(repository, one.target.tools(session))
         installed = installed_files(repository.root)
         ended = _session(attempt, number, session, repository, settings, ended)
@@ -259,10 +264,14 @@ def _attempt(one: Prepared, planned: Planned, run: SavedRun, settings: Settings)
         _save_state(attempt, f"after-{number}", repository, now_changed)
         warnings += _extra_skills(attempt, number, repository)
         invalid = _used_another_wfctl(attempt, number)
+        if ended.stopped or invalid:
+            break
+    if (repository.root / "refused-save.tar.gz").exists():
+        shutil.copy(repository.root / "refused-save.tar.gz", attempt.folder)
     attempt.save_outcome({
-        "finished": True, "stopped": None,
+        "finished": ended.stopped is None and invalid is None, "stopped": ended.stopped,
         "invalid": invalid, "model": ended.model, "costs": ended.costs,
-        "refused": _refusals(attempt, _denied(repository)), "changed_installed": [],
+        "refused": _refusals(attempt, _denied(repository)), "changed_installed": sorted(changed),
         "warnings": warnings,
     })
     if invalid is None:
@@ -287,8 +296,12 @@ def _agent_version(repository: Repository) -> str | None:
 def _save_state(
     attempt: SavedAttempt, name: str, repository: Repository, installed: Sequence[str],
 ) -> None:
-    attempt.save_status(name, {"steps": []})
-    attempt.save_snapshot(name, repository.root)
+    status = repository.ask_wfctl("status", "--json")
+    try:
+        attempt.save_status(name, json.loads(status.stdout))
+    except ValueError:
+        attempt.save_status(name, {"failed": status.stdout + status.stderr})
+    attempt.save_snapshot(name, repository.root, installed)
 
 
 def _settings_file(repository: Repository) -> Path:
@@ -330,19 +343,26 @@ def _session(
     cost: float | None = 0.0
     stopped, model = None, before.model
     with _Watcher(attempt, repository):
-        for message in session.messages:
+        for at, message in enumerate(session.messages):
             # The caps count each message alone, and the reported cost counts
             # them all, so each message gets only what's left (R4).
-            left = session.cap
+            left = round(session.cap - (cost or 0), 4)
             if left <= 0:
                 stopped = {"kind": "cap", "detail": f"${session.cap:.2f} with messages left to send"}
                 break
+            resume = "--session-id" if at == 0 else "--resume"
             sent = _message(attempt, number, repository, id, [
-                "claude", "-p", message, "--session-id", str(uuid.uuid4()), "--max-budget-usd", str(left),
-                "--model", "a-model",
+                "claude", "-p", message, resume, id, "--max-budget-usd", str(left),
+                "--model", settings.model, "--effort", settings.effort,
+                "--output-format", "stream-json", "--verbose", "--include-hook-events",
+                "--setting-sources", "project", "--strict-mcp-config", "--no-chrome",
+                "--permission-mode", PERMISSION_MODE, "--permission-prompts", "none",
+                "--add-dir", str(repository.scratch),
             ])
             model = sent.model or model
             cost, stopped = sent.cost, sent.stopped
+            if stopped is None and cost is None:
+                stopped = {"kind": "error", "detail": "it gave no cost, so the cap can't be kept"}
             if stopped is not None:
                 break
     # `calls.jsonl` is written in the work folder, where the wrapper finds it.
@@ -372,7 +392,7 @@ def _message(
                 text=True, encoding="utf-8", errors="replace",
             )
         except FileNotFoundError:
-            return _Sent({"kind": "error"})
+            return _Sent({"kind": "no agent"})
         assert agent.stdout is not None
         try:
             for line in agent.stdout:
@@ -415,6 +435,8 @@ def _why_stopped(
 ) -> dict[str, str] | None:
     """Nothing, when the message ended normally. Every other ending has a
     reason, so one nobody has seen before can't read as finished."""
+    if interrupted or code in _SIGNALLED:
+        return {"kind": "interrupted"}
     if result is None:
         return {"kind": "no result", "detail": f"exit code {code}"}
     if result.get("subtype") == "error_max_budget_usd":
@@ -435,7 +457,8 @@ def _now() -> str:
 def _save_subagents(attempt: SavedAttempt, number: int, id: str) -> None:
     """Copy what a background subagent did, which may not reach the stream."""
     settings = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
-    del settings
+    for folder in settings.glob(f"projects/*/{id}/subagents"):
+        shutil.copytree(folder, attempt.subagents(number), dirs_exist_ok=True)
 
 
 class _Watcher:
@@ -464,7 +487,8 @@ class _Watcher:
         self._look()
 
     def _watch(self) -> None:
-        self._ended.wait()
+        while not self._ended.wait(0.1):
+            self._look()
 
     def _look(self) -> None:
         review = self._read("plan-review.md") or b""
@@ -504,7 +528,7 @@ def _extra_skills(attempt: SavedAttempt, number: int, repository: Repository) ->
         for key in ("skills", "slash_commands") for name in row["event"].get(key) or []
     }
     extra = sorted(listed - installed)
-    return extra[:0]
+    return [f"session {number} listed skills this repository doesn't have: {', '.join(extra)}"] if extra else []
 
 
 def _used_another_wfctl(attempt: SavedAttempt, number: int) -> dict[str, str] | None:
@@ -517,7 +541,9 @@ def _used_another_wfctl(attempt: SavedAttempt, number: int) -> dict[str, str] | 
         if len(commands) != 1 or Path(commands[0][0]).name != "wfctl":
             continue
         match = next((args for args in logged if _same(commands[0][1:], args)), None)
-        del match
+        if match is None:
+            return {"kind": "another wfctl", "detail": f"`{call.command}` isn't in the call log"}
+        logged.remove(match)
     return None
 
 
@@ -566,6 +592,8 @@ def _text(call: ToolCall) -> str:
 
 
 def _refused_by(call: ToolCall, reason: str, denied: Sequence[str]) -> str:
+    if "hook error" in reason:
+        return "hook"
     commands = [" ".join(words) for words in simple_commands(call.command)]
     if any(command == rule or command.startswith(f"{rule} ") for command in commands for rule in denied):
         return "rule"

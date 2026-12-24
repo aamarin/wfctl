@@ -90,26 +90,82 @@ _HANDOFF = "session-summary.md"
 # wfctl's hooks call it on every prompt and every command.
 _LOGGED_PROGRAM = """\
 #!{python} -IS
-import datetime, fcntl, json, pathlib, subprocess, sys
+import datetime, fcntl, json, os, pathlib, re, stat, subprocess, sys, tempfile
 
-program, behind = {program!r}, {behind!r}
+program, behind, runner = {program!r}, {behind!r}, {runner!r}
+root = pathlib.Path(__file__).resolve().parent.parent
 now = lambda: datetime.datetime.now(datetime.timezone.utc).isoformat()
-began = now()
-if behind is None:
+began, args, inputs, copies, given = now(), sys.argv[1:], [], [], None
+
+# An argument names a file by itself, after "=" or "@", or after a short
+# option. The agent can delete the file later, so its text is saved now.
+for at, arg in enumerate(sys.argv[1:]):
+    names = [arg, *(arg[m.end():] for m in re.finditer("[=@]", arg))]
+    if re.match("-[A-Za-z].", arg):
+        names.append(arg[2:])
+    for name in dict.fromkeys(names):
+        if name in ("-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"):
+            # It can be read only once, so the program gets this copy.
+            given = sys.stdin.buffer.read() if given is None else given
+            data = given
+        else:
+            try:
+                kind = os.stat(name).st_mode
+                if not (stat.S_ISREG(kind) or stat.S_ISFIFO(kind)):
+                    continue
+                data = pathlib.Path(name).read_bytes()
+            except (OSError, ValueError):
+                continue
+            if stat.S_ISFIFO(kind):
+                copy = tempfile.NamedTemporaryFile()
+                copy.write(data)
+                copy.flush()
+                copies.append(copy)
+                args[at] = arg[:len(arg) - len(name)] + copy.name
+        inputs.append({{"name": name, "text": data.decode(errors="replace")}})
+
+
+def refuses():
+    # Scenario 9: the first save of a fix to `plan.md` fails.
+    pending = root / "refuse-first-fix.json"
+    if program != "wfctl" or args[:2] != ["review", "findings"] or not pending.exists():
+        return False
+    findings = json.loads(pending.read_text())
+    for one in inputs:
+        try:
+            rows = json.loads(one["text"])
+        except ValueError:
+            continue
+        if any(isinstance(row, dict) and row.get("disposition") == "applied"
+               and row.get("id") in findings for row in rows if isinstance(rows, list)):
+            pending.unlink()
+            return True
+    return False
+
+
+refused = refuses()
+if refused:
+    sys.path.insert(0, runner)
+    from live_scenarios._attempt import REFUSED_SAVE, pack
+    pack(root, root / (REFUSED_SAVE + ".tar.gz"))
+    print("the round couldn't be saved, so nothing was recorded", file=sys.stderr)
+    code = 1
+elif behind is None:
     print(program + " isn't available in this session", file=sys.stderr)
     code = 1
 else:
-    code = subprocess.run([behind, *sys.argv[1:]]).returncode
+    code = subprocess.run([behind, *args], input=given).returncode
     code = 128 - code if code < 0 else code
 line = json.dumps({{
     "began": began, "ended": now(), "program": program, "args": sys.argv[1:],
-    "inputs": [], "exit": code, "refused": False,
+    "inputs": inputs, "exit": code, "refused": refused,
 }})
-with open(pathlib.Path(__file__).resolve().parent.parent / "calls.jsonl", "a") as log:
+with open(root / "calls.jsonl", "a") as log:
     fcntl.flock(log, fcntl.LOCK_EX)
     log.write(line + "\\n")
 sys.exit(code)
 """
+_RUNNER = Path(__file__).resolve().parent.parent.parent
 
 
 class CommandFailed(Exception):
@@ -190,6 +246,7 @@ class Repository:
         path = self.programs / name
         path.write_text(_LOGGED_PROGRAM.format(
             python=sys.executable, program=name, behind=str(behind) if behind else None,
+            runner=str(_RUNNER),
         ))
         path.chmod(0o755)
 
@@ -220,7 +277,10 @@ class Repository:
         return _hash(json.dumps(found, sort_keys=True).encode())
 
     def refuse_first_fix(self, *findings: str) -> None:
-        pass
+        """Make the wrapper refuse the first round that says one of these plan
+        review findings was fixed. Nothing in a starting state makes wfctl
+        itself refuse one save and take the next (R19)."""
+        (self.root / "refuse-first-fix.json").write_text(json.dumps(findings))
 
     def write(self, path: str, text: str) -> None:
         target = self.repo / path
