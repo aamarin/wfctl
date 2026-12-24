@@ -115,6 +115,9 @@ class CommandFailed(Exception):
 class Repository:
     """One attempt's folder: the repository and everything around it."""
 
+    # What a scenario adds its own lines to.
+    gitignore = _GITIGNORE
+
     def __init__(self, root: Path, wfctl: Path) -> None:
         self.root = root
         self.tested_wfctl = wfctl
