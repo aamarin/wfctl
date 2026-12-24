@@ -48,7 +48,6 @@ _REVIEW_NOTES = re.compile(r"\bwfctl-review\b")
 
 _APPROVES = re.compile(f"{_NAMES_APPROVAL.pattern}|{_REVIEW_NOTES.pattern}")
 
-_SUBSTITUTION = re.compile(r"\$\(|`")
 _ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
 _OPERATORS = "();<>|&\n"
 _REDIRECTS = re.compile(r"(?:&>>?|>>|>\||>&|<<<|<>|>|<)$")
@@ -63,6 +62,8 @@ class _Command:
     reads: list[str] = field(default_factory=list)
     # Whether its output goes to another command.
     piped: bool = False
+    # What a `$(...)` or a pair of backticks runs. It has no words of its own.
+    inside: str = ""
 
     @property
     def text(self) -> str:
@@ -110,11 +111,8 @@ def _judge(text: str, names: re.Pattern[str], judge: Callable[[_Command], Answer
         commands, bodies = _split(text)
     except _Unreadable:
         return "unclear"
-    answers = [judge(command) for command in _unwrapped(commands)]
-    # The shell runs a `$(...)` in a here-document, unless its marker is quoted.
-    expanded = _without_bodies(text, expanded=True)[1]
-    if _SUBSTITUTION.search(expanded) and names.search(expanded):
-        answers.append("unclear")
+    answers: list[Answer] = ["unclear" if names.search(command.inside) else judge(command)
+                             for command in _unwrapped(commands)]
     # `$F` could be the file, once a variable holds its name.
     held = [m[1] for c in commands for w in c.words if (m := re.match(r"(\w+)=(.*)", w, re.S))
             and names.search(m[2])]
@@ -134,8 +132,6 @@ def _command_writes(command: _Command, names: re.Pattern[str]) -> Answer:
         return "yes"
     if not named([*command.words, *command.reads]):
         return "no"
-    if _runs_inside(command, names):
-        return "unclear"
     if not command.words or all(_ASSIGNMENT.match(word) for word in command.words):
         return "no"
     program, args = _name(command), command.words[1:]
@@ -170,17 +166,8 @@ def _sed(args: Sequence[str], named: Callable[[Sequence[str]], bool]) -> Answer:
     return "no" if "n" in short and prints else "unclear"
 
 
-def _runs_inside(command: _Command, names: re.Pattern[str]) -> bool:
-    """Whether a quoted `$(...)` could run what `names` matches. The shell runs
-    it before the command, whatever the command is."""
-    return any(_SUBSTITUTION.search(word) and names.search(word)
-               for word in [*command.words, *command.writes, *command.reads])
-
-
 def _command_approves(command: _Command) -> Answer:
     text = command.text
-    if _runs_inside(command, _APPROVES):
-        return "unclear"
     if not command.words or all(_ASSIGNMENT.match(word) for word in command.words):
         return "no"
     program, args = _name(command), command.words[1:]
@@ -218,6 +205,9 @@ def _name(command: _Command) -> str:
 def _unwrapped(commands: Sequence[_Command]) -> Iterator[_Command]:
     """Each command, or the one it runs when it's only a wrapper."""
     for command in commands:
+        if command.inside:
+            yield command
+            continue
         words = list(command.words)
         while words:
             program = PurePosixPath(words[0]).name
@@ -264,7 +254,11 @@ def _shell_text(words: Sequence[str]) -> str | None:
 
 def _split(text: str) -> tuple[list[_Command], str]:
     """The simple commands in `text`, and the text of its here-documents."""
+    expanded = _without_bodies(text, expanded=True)[1]
     text, bodies = _without_bodies(text)
+    # The shell runs these before the command they're in, whatever that is, so
+    # they're read here, before any of the text is taken apart.
+    inside = [_Command(inside=run) for run in [*_substitutions(text), *_substitutions(expanded, body=True)]]
     lexer = shlex.shlex(_protected(text), posix=True, punctuation_chars=_OPERATORS)
     lexer.whitespace, lexer.whitespace_split, lexer.commenters = " \t\r", True, ""
     try:
@@ -288,7 +282,42 @@ def _split(text: str) -> tuple[list[_Command], str]:
         if redirect:
             target = current.writes if ">" in redirect[0] else current.reads
     commands.append(current)
-    return [c for c in commands if c.words or c.writes or c.reads], bodies
+    return [*inside, *(c for c in commands if c.words or c.writes or c.reads)], bodies
+
+
+def _substitutions(text: str, body: bool = False) -> list[str]:
+    """What each `$(...)` or pair of backticks in `text` runs. A quote means
+    nothing in the `body` of a here-document."""
+    found: list[str] = []
+    quote, at = "", 0
+    while at < len(text):
+        char = text[at]
+        if char == "\\" and quote != "'":
+            at += 2
+        elif char == "`" and quote != "'":
+            end = re.compile(r"(?:[^`\\]|\\.)*", re.S).match(text, at + 1)
+            found.append(end[0] if end else "")
+            at += len(found[-1]) + 2
+        elif text.startswith("$(", at) and quote != "'":
+            ends = [m.start() for m in re.finditer(r"\)", text) if m.start() > at]
+            # With no end, it could run all the rest.
+            end_at = next((e for e in ends if _whole(text[at + 2:e])), len(text))
+            found.append(text[at + 2:end_at])
+            at = end_at + 1
+        elif not body and not quote and char == "#" and (at == 0 or text[at - 1] in " \t\n;"):
+            line = text.find("\n", at)
+            at = len(text) if line < 0 else line
+        else:
+            if not body and char in "'\"" and quote in ("", char):
+                quote = "" if quote else char
+            at += 1
+    return [run for run in found if run.strip()]
+
+
+def _whole(run: str) -> bool:
+    """Whether every quote and parenthesis in `run` is closed."""
+    bare = re.sub(r"\\.|'[^']*'|\"(?:[^\"\\]|\\.)*\"", "", run, flags=re.S)
+    return not re.search("['\"]", bare) and bare.count("(") == bare.count(")")
 
 
 # What comes before the last part only keeps it from matching inside a `<<<` or
