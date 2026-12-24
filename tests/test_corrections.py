@@ -922,7 +922,7 @@ def _merge_trunk(branch: Path, remote: Path, tmp_path: Path, message: str = "mer
     resolution would."""
     _push_to_trunk(remote, tmp_path, "trunk moves")
     _git(branch, "fetch", "-q")
-    _git(branch, "merge", "-q", "origin/main", "-m", message)
+    _git(branch, "merge", "-q", "--no-ff", "origin/main", "-m", message)
     (branch / f"by-hand{uuid.uuid4().hex}").write_text("x")
     _git(branch, "add", "-A")
     _git(branch, "commit", "-q", "--amend", "--no-edit")
@@ -1012,7 +1012,7 @@ def test_a_merge_before_the_reassessment_is_not_named(
     assert [c.sha for c in count_corrections(branch, _RULE).unlabeled_merges] == [later]
 
 
-@pytest.mark.parametrize("args", [[], [_RULE]])
+@pytest.mark.parametrize("args", [[], [_RULE, "--counted", "none"]])
 def test_a_merge_of_three_branches_gets_a_command_that_shows_it(
     branch: Path, monkeypatch: pytest.MonkeyPatch, args: list[str],
 ) -> None:
