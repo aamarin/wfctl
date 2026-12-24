@@ -27,6 +27,7 @@ The word-for-word recommendations and interventions are in the branch's state fo
 | P8 | 12-23 16:32 | Answer the walkthrough questions one at a time | Left both unanswered and turned on auto-approve, so the walkthrough was skipped |
 | P9 | 12-23 22:35 | Have the maintainer run the restart test in a new session, rather than a second agent | 12-24 00:10: the maintainer had the agent run it. It ran in a second pane and passed |
 | P10 | 12-24 01:01 | Add one sentence to `full-verify.md` for a refusal, since a second review round is due anyway | Asked for a shorter explanation first, then said yes on 12-24 at 01:30, with no changes |
+| P11 | 12-24 01:37 | Cover the second refusal in that sentence, and add it to step 9c of `speckit.implement.md`, at the cost of one more security round | Said yes to both, with no changes |
 
 ## Did the agent show the judgment on its own?
 

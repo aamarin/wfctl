@@ -116,4 +116,4 @@ This change claims no saved time or cost. The event logs show that runs overlapp
 
 - Pre-specify design context loaded from `design.md`.
 - Issue #1370 says the refusal states that the first run's result "will be recorded". The maintainer later ruled out that promise, so FR-003 and FR-004 follow the later wording.
-- Out of scope: when a restart fires (#682), the methodology guidance (#1346), a wait mode, a flag that skips the lock, and any change to `full-verify.md` beyond one addition. On 2026-12-24, after the code review raised it, the maintainer approved telling the agent there that a refusal isn't a failed check.
+- Out of scope: when a restart fires (#682), the methodology guidance (#1346), a wait mode, a flag that skips the lock, and any change to `full-verify.md` beyond one addition. On 2026-12-24, after the code review raised it, the maintainer approved telling the agent there that a refusal isn't a failed check. After the security review, the maintainer also approved covering both refusals in that sentence, and adding it to step 9c of `speckit.implement.md`.

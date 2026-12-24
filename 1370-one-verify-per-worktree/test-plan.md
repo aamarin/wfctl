@@ -162,7 +162,7 @@ Coverage: branch, `pytest --cov=wfctl --cov-branch` on tests/test_verify_lock.py
 | C22 | tests/test_fault_run.py::TestCodeRabbitFindings::test_a_patch_that_cant_be_kept_refuses_and_frees_the_lock | reused, unchanged; passes at 553c15ce |
 | C23 | tests/test_verify_lock.py::test_a_refusal_leaves_out_the_commit_of_a_run_that_had_none, for O3 | can't fail before: the gap analysis added it after the code was committed; passes at 553c15ce |
 | C24 | tests/test_verify_lock.py::test_a_run_wfctl_cannot_look_up_is_not_called_stopped, for O20 | from the code review: failed at 7872305a on the message, with both parameters (a start time that can't be read, and another process namespace); passes at 86ec69d0 |
-| C25 | tests/test_full_verify_pass.py::test_the_command_never_treats_a_refusal_as_a_failure, for O18 | from the code review: failed at 644c9c64 on `assert refusal in failure`; passes at ff07b881 |
+| C25 | tests/test_full_verify_pass.py::test_a_command_that_runs_verify_never_treats_a_refusal_as_a_failure (two parameters: full-verify.md and step 9c of speckit.implement.md), for O18 | from the reviews: failed at 644c9c64 for the first wording and at 250d715c for both files, on `assert refusal in prose`; passes at b85ccd9a |
 
 ### Gaps
 
