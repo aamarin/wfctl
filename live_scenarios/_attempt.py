@@ -477,7 +477,10 @@ def _write_json(path: Path, value: Any) -> None:
 def _lines(path: Path, *, cut_off: bool = False) -> list[dict[str, Any]]:
     """The objects in a `.jsonl` file. With `cut_off`, a last line that ends
     partway is skipped, since a stopped session leaves one."""
-    lines = [line for line in path.read_text(encoding="utf-8").split("\n") if line.strip()]
+    try:
+        lines = [line for line in path.read_bytes().split(b"\n") if line.strip()]
+    except OSError as error:
+        raise AttemptError(f"{path} can't be read: {error}") from error
     rows = []
     for number, line in enumerate(lines, 1):
         try:

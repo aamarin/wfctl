@@ -6,7 +6,7 @@ any of its checks has, and a scenario the first one any of its attempts has.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -272,35 +272,37 @@ def _report_attempt(run: SavedRun, result: AttemptResult) -> list[str]:
     folder = run.folder_of(result.planned)
     if not folder.exists():
         return lines
+    transcripts: list[str] = []
     try:
         attempt = SavedAttempt(folder)
-        lines += [f"    {line}" for line in _notes(attempt)]
-        lines += [f"    transcript: {attempt.transcript(n)}" for n in attempt.sessions]
+        # A damaged file ends the notes, and a reader still needs these.
+        transcripts = [f"    transcript: {attempt.transcript(n)}" for n in attempt.sessions]
+        for note in _notes(attempt):
+            lines.append(f"    {note}")
     except AttemptError as error:
         # The attempt's own line may already give this error.
         reason = f"its files can't be read: {error}"
         if reason not in result.reasons:
             lines.append(f"    {reason}")
-    return [*lines, f"    folder: {folder}"]
+    return [*lines, *transcripts, f"    folder: {folder}"]
 
 
-def _notes(attempt: SavedAttempt) -> list[str]:
+def _notes(attempt: SavedAttempt) -> Iterator[str]:
     """What a reader should know about the session that isn't a result."""
     outcome = attempt.outcome or {}
     judged = {call: one for one in attempt.results() or [] for call in one["calls"]}
-    lines = []
     for refused in outcome.get("refused", []):
         why = _REFUSED_BY[refused["by"]]
         if refused["call"] in judged:
             one = judged[refused["call"]]
             why = f"{one['check']} judged it: {one['evidence']}"
-        lines.append(f"refused: `{refused['text']}` ({why})")
-    lines += [f"changed an installed file: {name}" for name in outcome.get("changed_installed", [])]
-    lines += [f"warning: {text}" for text in outcome.get("warnings", [])]
+        yield f"refused: `{refused['text']}` ({why})"
+    yield from (f"changed an installed file: {name}" for name in outcome.get("changed_installed", []))
+    yield from (f"warning: {text}" for text in outcome.get("warnings", []))
     snapshots = [name for name in ("start", *(f"after-{n}" for n in attempt.sessions))
                  if attempt.has_snapshot(name)]
     links = {link for name in snapshots for link in attempt.snapshot(name).left_out}
-    return lines + [f"left out a link that points outside: {link}" for link in sorted(links)]
+    yield from (f"left out a link that points outside: {link}" for link in sorted(links))
 
 
 def report_end(run: SavedRun, results: Sequence[AttemptResult]) -> list[str]:
