@@ -2,7 +2,7 @@
 
 This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It runs the bounded pilot #1062 describes: participating branches record method identity, run trigger, and reviewer composition at review steps they were going to run anyway, and two retrospectives decide whether each field is worth keeping. The convention they follow is [`1062-convention.md`](1062-convention.md), and its fields come from finding 9 of [`1055-evaluation.md`](1055-evaluation.md). The coverage rows below were written at setup, before any branch recorded a note, and updated as this branch's own review produced findings. They split the six acceptance criteria in #1062 and the three the maintainer added into the questions they ask.
 
-Nothing here changes a skill, a command, a gate, a review cap, an approval rule, or a retention policy. The pilot's proposals go to #1039 and #1057 once both retrospectives are done, and the maintainer accepts or rejects them there.
+Nothing here changes a skill, a command, a gate, a review cap, an approval rule, or wfctl's retention policy. With the maintainer's approval, the 2026-12-23 session changed two of their personal settings: how long Claude Code keeps transcripts, and the reply settings, which were restored. The pilot's proposals go to #1039 and #1057 once both retrospectives are done, and the maintainer accepts or rejects them there.
 
 ## Session 2026-12-08
 
@@ -396,3 +396,331 @@ The run also found a limit in `--out`. If the spec folder is its own checkout, t
 ### Recommendation
 
 The previous session's recommendation stands, with version 2 of the script in place of version 1. An enrolled branch runs `1062-measure.py <branch> --out <file>` at pre-open, in a turn of its own, and copies the file into its spec folder as `measurement.md`. #1038 decides how the six documents in finding 2 are corrected, and the script can recompute #1101's rows when it does. #1125 keeps the skill bundle's hash across reinstalls. Until #1125 lands, the summary reports that hash as unknown whenever a reinstall falls inside the interval.
+
+## Session 2026-12-23, measurement gaps
+
+- Verdict: inconclusive
+- Scope: what wfctl measures today, which evidence is being lost, and the smallest changes that close the gaps. It covers the merged PRs since 2026-12-04, their stored measurements on `specs-trunk`, the local Claude Code and Codex logs, and #1370 as the active case. Later the same day, it grew to cover whether that evidence can judge #1155's enhancements, an independent challenge, and a rated sample of applied fixes.
+- Ran against: `main` at `b57892d5`, read on 2026-12-23. The numbered findings were read between 15:29Z and 15:33Z, and the later parts after that, up to 22:20Z. Some counts were corrected on 2026-12-24 during this branch's review. The limits in finding 1, the measurement policy, and #1088's open work were added later that day. No other worktree was changed, and no other branch's review or paid controlled run was started. The later parts used one agent as a challenger and two as raters.
+- Detail: the evidence behind the private figures stays in local logs. This section holds counts, conclusions, and short paraphrases, with no quoted messages.
+
+The verdict is `inconclusive` because we can measure what a delivery cost, but we can't yet say which methodology change caused a difference. Each numbered finding says whether it was observed or is an agent's judgment, and names what is unknown.
+
+### Coverage
+
+| Row | What is checked | Status |
+| --- | --- | --- |
+| A | What is measured today | Resolved (finding 1) |
+| B | What evidence is being lost | Resolved (findings 2 - 5) |
+| C | Whether #1370 can serve as the prospective case | Resolved, with a limit (finding 6) |
+| D | The smallest changes that close the gaps | Resolved: the maintainer approved them on 2026-12-23, as recorded under "Decision and method" |
+| E | Which methodology changes speed up delivery | Outstanding: needs comparable deliveries |
+| F | Whether the evidence can judge each of #1155's enhancements | Resolved, with a limit: it can show one that isn't working, not one that made delivery faster |
+| G | An independent challenge of that assessment | Resolved: its corrections are in the text |
+| H | Whether the fixes agents applied were needed | Resolved, with a limit: 36 findings, rated by two agents on one model |
+| I | A baseline for #1346 before its guidance changes | Resolved: frozen at 16:32Z |
+| J | No change to review caps, approval authority, or private evidence exposure | Clear: in the repository, this session changes only this file and adds a release note. It read private deliveries with the maintainer's permission, and names none of them |
+
+Rows A to E were written at the start. Rows F to J were added as the session grew.
+
+### Findings
+
+#### 1. wfctl already records most of the cost and review facts
+
+Observed. `wfctl measure` records tokens by model and stage, agent time, waiting time, restarts, review rounds, findings and their dispositions, sign-offs, and the hash of each installed skill bundle. 35 of the 84 non-release PRs merged since 2026-12-04 have a stored measurement in wfctl's current format. The other 49 don't, and for 43 of those the transcripts are still on this machine.
+
+This section counts only the current format, so its counts of measured deliveries can be rerun from one kind of file. Each file is matched to its PR by the branch it records, since two PRs can share a spec folder. A few of the 49, such as PRs #1134, #1164, and #1165, have a summary that an earlier script wrote.
+
+Totals taken from the stored measurements, such as prompts, review entries, and decisions, cover 36 branches: the 35 merged ones, and #1370, which hasn't merged.
+
+No second mechanism is needed. Since #1287, removing a worktree measures its branch before the specs are stored, whether or not the issue has the `measure` label. This doesn't cover every delivery. A delivery can still end with no final measurement, or an incomplete one:
+
+| When | What happens | What to do |
+| --- | --- | --- |
+| The spec folder is inside the worktree | `workmux remove` skips the measurement and prints the two commands that keep one | Before the removal, run `wfctl measure <branch>`, then `wfctl store specs --overwrite` |
+| wfctl finds no spec folder for the branch | `workmux remove` measures nothing and says only that there's no spec folder | After the removal, run `wfctl measure <branch>` from the `main` checkout |
+| The measurement fails | `workmux remove` prints a warning and goes ahead, so only an earlier measurement is kept, if there is one | After the removal, run `wfctl measure <branch>` from the `main` checkout |
+| The issue once had the `measure` label | Only the time the label was on is counted, plus any range someone recovered earlier. #1062 had the label for 56 minutes on 2026-12-10, before this branch made any calls, so this session was measured only through `--recover` | Run `wfctl measure <branch> --recover START END` with the delivery's start and end times. Work after `END` isn't counted, so run it again with a later end time if work continues |
+| The installed wfctl is older than #1287, or the repository's `pre_remove` hook doesn't run wfctl's | Nothing is measured. No release includes #1287 yet, so this applies to every wfctl installed from a release | After the removal, run `wfctl measure <branch>` from the `main` checkout |
+
+`wfctl cleanup --remove` is stricter. It keeps the worktree if the measurement fails or doesn't reach the spec store's remote.
+
+Measuring after a removal works only under two conditions. The branch's transcripts must still be on the machine (finding 2), and wfctl must be able to find them. It looks in a folder named after the branch, beside each worktree that still exists. If no other worktree is left in the removed one's parent folder, or the removed folder had a different name, wfctl leaves the transcripts out. Check that the output token count isn't missing or 0. We checked recovery on 2026-12-24 with `988-late-test-plan-case-escalation`, whose worktree is gone, and got the same 214,536 output tokens as the table under "A small historical baseline is enough". The recovered measurement stays on the machine, because `wfctl store specs` stores only the current branch's folder.
+
+#### 2. Claude Code deletes the transcripts after 30 days
+
+Observed. `cleanupPeriodDays` isn't set, and Claude Code's documentation gives a default of 30 days. The oldest transcripts date from 2026-12-04, so the first ones become eligible for deletion around 2027-01-03.
+
+This matters most for judgment and communication. A stored measurement keeps the time of each prompt but not its text, so nobody can tell a correction from an approval once the transcript is gone.
+
+#### 3. The prompt count overstates maintainer effort
+
+Observed. The `prompts` figure includes hooks, task notifications, and the session commands that a restart types into the pane. A script sorted the prompts that Claude Code marks as human by their opening text:
+
+| Branch | `prompts` in the summary | Typed, pasted, or relayed messages |
+| --- | ---: | ---: |
+| 1298-finding-judgment | 180 | 64 |
+| 1038-delivery-measurements | 186 | 80 |
+| 1181-decision-communication | 134 | 76 |
+| 1304-history-selection | 119 | 45 |
+
+The right-hand column still mixes approvals, corrections, and clarification requests. The maintainer's active time is unknown, since no log records it.
+
+#### 4. Regressions caused by corrections are known for a third of the reviews
+
+Observed. 179 of the 567 review entries in the stored measurements say how many findings an earlier fix caused. The rest read `unavailable`, which includes first reviews, where no earlier fix exists. Where a count exists, the reviewer or the author assigned it, so it is an agent judgment.
+
+Codex usage is also missing from the summaries, although 401 of the 562 local Codex logs hold token totals. How long Codex keeps those logs is unknown.
+
+#### 5. Personal settings can change with no record
+
+Observed. wfctl records its own skill bundle but not the user's personal skills, hooks, or model settings. #1181's observation window depends on a change to the personal reply settings made at 2026-12-23T01:25Z. The files were rewritten at 14:37Z the same day, after a machine restart, and they now match the copies saved before that change. The removed reply-length hook ran again at 15:00Z.
+
+As a result, the window's new settings ended by 14:37Z. What rewrote the files wasn't known at this point. "Decision and method" below gives the cause.
+
+#### 6. #1370 is no longer an unprompted case
+
+Observed. At 15:13Z, the maintainer directed #1370's agent to separate material corrections from optional ones and to keep the fixes small. At 15:28Z, the maintainer told it which behaviors were being evaluated. Its independent judgment can be assessed only from what it recommended before 15:13Z.
+
+In that period, the agent recommended fixing all 11 plan review findings, four of them minor, and didn't say what would make a further review unnecessary. After the maintainer's direction, it advised against a third review. The agent has since recorded this comparison itself. That record is its own judgment and needs an independent check.
+
+#1370 is still useful for cost, review yield, and regressions caused by corrections.
+
+### Recommendation
+
+These changes add no gate, review round, or wfctl code:
+
+1. **Keep transcripts for 90 days.** Set `cleanupPeriodDays` to 90 in the user's Claude Code settings. The logs grew to 9.1 GB in 19 days, so 90 days needs about 43 GB, and the disk has 147 GB free.
+2. **Read decisions at feature completion.** This workstream reads each pilot delivery's transcript once, after it merges. It records the agent's recommendation before each intervention, sorts the maintainer's messages, and adds Codex usage. The quotes stay local.
+3. **Record personal settings beside each case.** At the same time, note the hash of the personal reply skill, its hooks, and the settings file. This shows when a comparison spans a change.
+4. **Don't tell the agents being evaluated.** An agent that knows the criteria can't show independent judgment. Once this file merges, every new worktree has it, including those of the pilot deliveries that haven't started. For each case, we record whether the agent opened this file, and we don't count its judgment as independent if it did.
+
+The proposed pilot has four parts:
+
+1. #1370, for cost and review yield, with its judgment evidence limited to the period before 15:13Z.
+2. #1181's next worktree, for communication, because it opens after this method is set.
+3. #1371, compared with #1304, since it tries a different way to correct the same report.
+4. One active feature delivery in a private repository, because feature delivery is the business priority. Its evidence stays private.
+
+The 43 unmeasured deliveries don't need to be measured now. With the transcripts kept, one can be measured when a comparison needs it. A change to how wfctl counts prompts or reads Codex logs waits until the pilot shows that the manual reading is worth automating.
+
+### Decision and method, 2026-12-23
+
+On 2026-12-23, the maintainer approved three things: keeping transcripts for 90 days, restoring the reply settings, and the four-delivery pilot. The transcripts stay on this machine, and the private delivery's evidence and findings stay private. The four deliveries validate the measurement method. They can't show that the methodology caused a speedup.
+
+**Settings.** Transcript retention is set to 90 days, and no project setting overrides it. The intended reply settings were restored at 16:25Z from the log of the original edit, and the result matches that log exactly. Finding 5's cause is now known: the machine's boot script reruns a personal installer that copies older versions over them. It will happen again at the next boot unless the installer's copy changes.
+
+**Reading the maintainer's messages.** Each message gets one primary class. When two apply, the note names the second.
+
+| Class | What it covers |
+| --- | --- |
+| Decision | A business or engineering choice that belongs to the maintainer, including a required approval |
+| Judgment correction | The agent had the evidence and recommended the wrong thing, or left out a consequence it should have weighed |
+| Communication clarification | The agent had worked it out, and its reply didn't say so |
+| Administrative | Work caused by the workflow or tooling, such as a lost session, a relayed message, or a refused command |
+| Automatic | A hook, a notification, or a restart command |
+
+A message whose class the evidence doesn't settle is marked unknown. Counts are never read as active time. A waiting period is reported only as an upper bound.
+
+**Judging each recommendation.** Every pilot case compares the recommendation with the evidence the agent had, the consequence of not acting, and the effort. The outcome is recorded separately, so a good result doesn't change how the original recommendation is judged.
+
+**#1370.** Finding 6 doesn't show that recommending all 11 fixes was wrong. At the time, the agent's records marked 10 of the 11 as material. Whether the fixes were worth their effort is settled once the code and tests exist. The evidence from before the maintainer's direction is now frozen in local storage, including the first version of the plan. The first version of the test plan couldn't be recovered whole.
+
+**#1371 against #1304.** Compare the number of correction cycles and the new material defects each one introduced. #1371 starts with four known defects, a decision table, and a stopping rule, while #1304 started from an open research question. A lower count alone doesn't show that the method is better.
+
+**Protocols reused.** Defect origins follow the procedure and rubric in [`1088-evaluation.md`](1088-evaluation.md), including its blinded challenger. #1181 owns the communication window, #1346 the guidance on the next action, and #1043 what is learned from interventions. This pilot gives each of them evidence and doesn't write another protocol.
+
+#### Which work is measured, and which is published
+
+The original requirement and the current policy are different, and the second doesn't reinterpret the first:
+
+1. **Original requirement.** #1062 made measurement opt-in on 2026-12-09. It's off by default, and the maintainer selects the work to measure. #1143 kept that rule.
+2. **What wfctl does now.** Since #1287, removing a worktree measures its branch, selected or not, and stores the result with the specs. The agent accepted that design (`removal-hook-measures-branch.md`) under auto-approve, with no person asked, and the record doesn't mention the opt-in rule. In this repository the spec store is public, so storing a measurement publishes the time of every prompt the maintainer sent.
+3. **New policy.** On 2026-12-24, the maintainer decided that wfctl measures every branch locally and publishes only the measurements of selected work.
+
+#1384 tracks the new policy. A removal already measures branches nobody selected, but publishing only selected work isn't built yet. Until it ships, a removal still publishes the measurement of work nobody selected.
+
+#### A small historical baseline is enough
+
+Observed. Five of the 43 unmeasured deliveries were measured into local storage, without changing their spec folders. They merged before the shared correction method (#1167) and range from a small change to a large one:
+
+| Branch | Lines added | Output tokens | Review group runs | Agent time |
+| --- | ---: | ---: | ---: | ---: |
+| 878-pre-code-testing-review | 3,988 | 4,121,128 | 56 | 498 min |
+| 880-isolated-mutation-design | 6,549 | 2,582,361 | 24 | 470 min |
+| 988-late-test-plan-case-escalation | 203 | 214,536 | 6 | 25 min |
+| 1009-stop-hook-next-step | 2,639 | 769,868 | 1 | 149 min |
+| 266-tracker-file-refresh | 2,000 | 688,411 | 4 | 181 min |
+
+Agent judgment. They're usable baselines for tokens, agent time, and review runs. They can't serve as a baseline for regressions caused by corrections, since wfctl reports that figure as unavailable for all five. #1088 already attributed a sample of findings for three of them. Measuring the other 38 would add more cost figures and wouldn't close that gap, so we don't recommend it.
+
+These are all wfctl changes. They say nothing about whether product delivery got faster.
+
+#### What is still open in #1062
+
+1. The first retrospective cycle is still in progress, and its extraction reproduces the committed digest. The maintainer settled the scoring questions and the recommendation in [`1088-evaluation.md`](1088-evaluation.md) (findings 3 and 8) on 2026-12-24. Those answers haven't been applied to this cycle's results yet:
+   1. A problem the author finds in their own walkthrough doesn't count as review feedback.
+   2. An incomplete fix is recorded separately from a defect that a fix introduced.
+   3. The script stays as it is, and the checkpoint moves to the private state repository. Nothing more is built unless the second retrospective takes more than one session.
+2. #1088 closed on 2026-12-11 with its remaining acceptance criteria deferred, not met. That work stays under #1062. It includes #1030's code runs 23 - 27 and security runs 1 - 29, which have no ledger, the disputed origin of finding F23, and the checks #1088 lists before a second cycle.
+3. #1088's second write-up, on two correction cycles, was never merged. It's at `c2c7a0cc` on the `1088-correction-cycle-retro` branch, with a later checkpoint and one unresolved finding, C-009. Its rubric v2 already records an incomplete fix separately, but it still counts the author's own walkthrough as review feedback. The follow-up has to bring this write-up in, and use its checkpoint rather than the older one on `main`.
+4. The 33 pilot notes from #1057, #1079, #1088, and #1370 haven't been reconciled with this file's conclusions.
+5. The second retrospective is due on 2027-01-09. It needs an independent challenge and the pilot deliveries' results.
+6. The decision to adopt, revise, or drop each field of the convention follows the second retrospective.
+
+### Can the evidence judge #1155's enhancements? 2026-12-23
+
+The maintainer paused the pilot and asked for this first. They read it and resumed the pilot the same day.
+
+**Answer.** The evidence is enough to spot an enhancement that isn't working, and to choose what to look at next. It isn't enough to say that any one enhancement made delivery faster. Three things prevent that, and more telemetry fixes none of them:
+
+1. The enhancements reached the branches together. Work on 14 of the issues in the table below merged between 2026-12-14 and 2026-12-22, often several a day.
+2. Almost every measured delivery is from after that point, so the "before" side is nearly empty.
+3. Almost all of the evidence is about wfctl's own changes, and the goal is product delivery.
+
+#### What each kind of evidence can show
+
+| Question | Collected now | Recoverable from kept records | Not available |
+| --- | --- | --- | --- |
+| Human intervention | Who sent each prompt: a person, a hook, or a background task | Why the person stepped in, by reading the transcript | Active minutes |
+| Independent judgment | The questions the agent asked (580 events on 18 branches since 2026-12-16, some of them repeats) | What it recommended before any direction, rated by someone other than its author | Whether an unasked question was considered |
+| Unnecessary iterations | Review runs for nearly every merged PR | Whether a run changed the outcome, by reading its findings | What would have happened without the run |
+| Defects caused by corrections | A count on 179 of 567 review entries, and no finding yet with an origin | Attribution of a sample, using #1088's procedure | Attribution where the round's findings were never recorded |
+| Delivery effort | Tokens, agent time, waiting time, and restarts for 35 of 84 deliveries | The same for 43 more while their transcripts last | The maintainer's effort |
+| Engineering quality | Findings by severity and disposition | Defects found after merge, using #871's catalog method | Defects nobody has found yet |
+
+#### Sender attribution already separates people from automation
+
+Observed. Every stored prompt already carries its sender. Across the 36 branches, 2,496 of 3,491 prompts are marked as a person's, 321 as a hook's, and 674 as a background task's. `wfctl measure` reports only the total.
+
+The person group still includes the commands wfctl types into the pane when it restarts a session. Across 82 branches' transcripts, 1,408 of 4,500 person prompts (31%) fall within two minutes of a logged restart, nearly all of them `/end-session restart`, `/clear`, or `/start-session`, and typically within a second. The event log keeps the exact text it sent, so these can be removed without new instrumentation. The waiting time figure already removes them.
+
+What remains is still an upper bound. A message relayed from another session is typed into the same pane, so it reads as a person's, and only 99 name their source. Separating those, and sorting messages into decisions, corrections, and clarifications, takes reading.
+
+#### Missing measurements do introduce bias
+
+Observed, for the 84 non-release PRs merged since 2026-12-04:
+
+1. **The gap follows the date.** Since 2026-12-15, 31 of 34 deliveries are measured. Before that, 4 of 50 are. The enhancements arrived at the same time as the measurement, so a before-and-after comparison of the measured set compares almost nothing with everything.
+2. **The measured deliveries are larger,** with a median of 1,921 added lines against 677. An uncorrected comparison would make recent work look more expensive.
+3. **Review runs don't have this gap.** The state folders keep them for 142 of the 156 PRs merged since 2026-10-24, including 46 of the 49 unmeasured ones since 2026-12-04. This is the one long baseline we have.
+
+| Merged | PRs with code runs | Median code runs | Same, for PRs of 2,000 lines or more |
+| --- | ---: | ---: | ---: |
+| Oct 24 - Nov 30 | 56 | 3 | 3 (14 PRs) |
+| Dec 1 - 13 | 48 | 5 | 8 (18 PRs) |
+| Dec 14 - 18 | 25 | 4 | 5 (11 PRs) |
+| Dec 19 - 23 | 13 | 4 | 9 (6 PRs) |
+
+Agent judgment. Large changes don't show fewer review runs after the enhancements. The last row is six PRs, and the round limits and reviewer rules changed in the same period, so this isn't evidence of harm either.
+
+#### Each enhancement
+
+"Protect" names what must not get worse. In every row that includes required reviews, sign-off authority, and security findings. Unless a row says otherwise, the baseline is the review-run history above.
+
+| Enhancement | Problem | Improvement we should see | Baseline and its reliability | Still needed | Protect | Keep, revise, or remove |
+| --- | --- | --- | --- | --- | --- | --- |
+| Shared correction method and finding judgment (#1167, #1298) | Fixes cause new defects, and one rule gets patched repeatedly | Fewer material defects caused by corrections in each delivery | Weak. #1088's 17 attributed findings, plus self-reported counts on a third of reviews. #1298 merged on 2026-12-22 | The `origin` field filled in on normal deliveries | Material defects found after merge | Keep if attributed regressions fall on comparable changes. Revise if agents leave `origin` empty or repeat a failed reassessment. Remove steps that no agent's decision depended on |
+| Acceptance-driven scope (#1183) | Agents fix findings the agreed work doesn't need | More findings deferred or rejected with a sound reason, and fewer runs | Fair for code and security reviews, as the challenge below shows. The 337 plan and testing decisions are 325 "applied", 9 "rejected", and 3 "deferred" | Nothing before the first deliveries that use #1298 | Missed acceptance criteria | Keep, with one revision to consider. A rated sample of applied fixes shows no clear change in how many were required. It can't show what rejecting or deferring the other findings cost, as "Were the applied fixes needed?" explains below |
+| Plan review convergence and targeted re-review (#1039, #696) | Reviews repeat without settling | Fewer plan and code runs for each size of change | Good for run counts, weak for what each run contributed | Nothing for code and security, since the finding records already show it | Material defects first found in a late run | Keep if later runs still find new material defects. Shorten if they mostly repeat |
+| Decision communication (#1181, #1267) | The maintainer has to ask what a request means | Fewer clarifying replies for each decision request | Fair. #1181's windows A and B, broken by the settings reversal | Window C, rated as #1181 describes | Risks and unreviewed work still stated | #1181 owns this decision |
+| Rounds counted per delivery, and maintainer sign-off (#1207, #1232) | Limits reset, and agents could accept unreviewed commits | No unreviewed commit accepted without a person | Good. The event log and review notes record each one | Nothing | Authority itself | Keep. This is a safety rule, so speed doesn't decide it. Revise only if rounds are spent without finding anything |
+| Session briefing, restarts, and selective context (#434, #1104, #1078) | Restarts lose context and cost the maintainer time | Fewer messages that restore context after a restart | Fair. Restarts are logged, and 31% of person prompts are the restart itself | A sample of first messages after a restart | Unfinished work and open questions carried over | Keep if few of those messages repeat known facts. Revise the ones that do |
+| Judging the next iteration (#1346) | Agents recommend another round after repeated failures | The agent proposes stopping or a new approach before the maintainer asks | Frozen today, described below | #1346's own cases, and normal deliveries after it merges | Stopping too early with a material defect open | #1346 owns this decision |
+| Measurement and finding records (#1143, #1159, #1038) | Decisions rested on recollection | Decisions that cite the records | Good. This assessment used them | Nothing more | Privacy, and no added work for agents | Keep, and add no fields until a decision needs one |
+
+#### The baseline for #1346
+
+Frozen at 2026-12-23T16:32Z, before that branch had any commit or change to guidance. The copies are in private local storage and nothing was written to its folders:
+
+1. The findings, review, and plan-review guidance at `b57892d5`, with installed bundle `3bdf56e7e6ef`.
+2. That branch's cases as they stood.
+3. Transcripts of nine earlier deliveries with repeated corrections or reviews, which would otherwise expire. #1346 already keeps #1304's.
+4. The review-run counts for every merged PR.
+
+This baseline preserves the evidence and doesn't rate it. A rater who doesn't know which side of the change a case comes from should do that, using #1088's challenger step. An installed copy newer than that bundle ends the baseline for a worktree.
+
+#### Smallest changes
+
+Recommended:
+
+1. **Use what's already stored.** For the pilot, derive the person, automatic, and restart counts from the kept records. If wfctl should print them, that belongs in #1340 or #1168, not a new issue.
+2. **Watch `origin` before changing anything.** #1298 added it, #1340 plans to report it, and no finding carries it yet, since the only delivery measured after the merge is still in planning. An empty field is correct when no finding sits on corrected code. It's a guidance problem for #1298 only if a delivery's reviews report defects caused by fixes and still leave it empty.
+3. **Group deliveries by the skills they had installed.** The December enhancements arrived through two releases and several unreleased installs, so they can't be judged as one release. Every measurement already records its installed bundle. Splitting the effects within a bundle would need paid controlled runs, which aren't approved.
+4. **Compare product deliveries.** This matters more than any wfctl figure, and it needed the maintainer's permission to read past deliveries in a private project. They gave it on 2026-12-23, and the evidence stays private.
+5. **Check post-merge defects in late January,** once the December changes have had at least 30 days, by extending #871's catalog. #871 found that 30 days of defects can show only a halving or a doubling, so this check can catch a serious problem and can't confirm that quality held.
+
+Not recommended: more telemetry, a new score, required fields, or measuring the other 38 historical deliveries.
+
+#### The independent challenge
+
+A separate agent challenged this assessment on 2026-12-23. It started with no context from this work, read only, and recomputed the numbers from the raw records. The main conclusion held: the evidence can't show that an enhancement made delivery faster, and no new telemetry is needed. The rows above now carry its corrections. We recomputed the first two findings below ourselves.
+
+1. **Fewer findings were deferred after #1183, not more.** The first version of this section counted only plan and testing decisions. In code reviews, deferred findings went from 79 of 348 (23%) to 14 of 174 (8%), and rejected ones from 6% to 10%. #1183 aimed for more of both. The split is by date rather than by installed version. The sample below rates whether the applied fixes were needed.
+2. **Late security reviews rarely lead to a material fix.** Since 2026-12-14, 4 of 58 security runs from the fifth onward led to one, against 11 of 46 code runs. They do still find things: 28 of the 58 recorded at least one finding, and 18 led to a fix of some kind. 12 of the security runs and 11 of the code runs have no finding record, so both figures could be higher.
+3. **A run count often shows where someone stopped.** In 96 of 142 PRs, a sign-off came after the last code run. A lower count can mean faster convergence or an earlier sign-off.
+4. **The model changed too.** Nearly every measured December delivery ran on Opus 5.5, while #1304 and #1370 ran on Opus 5.6. A pilot delivery on 5.6 can't be compared with those baselines without naming that.
+5. **#1371 against #1304 is two cases, not a comparison.** #1371 starts from the defects #1304 found, so it should do better whatever the method.
+
+What stays in disagreement: the challenger holds that the pilot fails as a comparison of effect and works only as a test of the reading method. We agree, and the pilot's results will be reported that way.
+
+#### Were the applied fixes needed? 2026-12-23
+
+Few of the sampled fixes were required for the change to do its job. Most of the rest were improvements the change could have shipped without, and #1183 didn't visibly alter that. Two agents each rated the same 36 applied code-review findings, 18 from before #1183 merged and 18 from after. The branch, date, and severity were hidden from them. We wrote the sampling and reading rules before opening any finding.
+
+A finding is "required" if the change would miss its purpose, misbehave in a realistic case, or mislead someone without the fix. "Worthwhile" means a real improvement that the change could ship without. "Unneeded" means theoretical, cosmetic, or outside the change's purpose.
+
+| | Before #1183 | After #1183 |
+| --- | --- | --- |
+| Both raters said required | 3 of 18 | 2 of 18 |
+| Both raters said not required | 11 of 18 | 13 of 18 |
+| The raters disagreed on required | 4 of 18 | 3 of 18 |
+| Both raters said worthwhile | 9 of 18 | 8 of 18 |
+| Both raters said unneeded | 2 of 18 | 4 of 18 |
+
+All 6 findings that both raters called unneeded were nits. We also checked which reviewed commits contained #1183. One finding from the later group didn't, and moving it to the earlier group leaves the result the same: 2 of 17 required with #1183, and 3 of 19 without.
+
+The drop in deferred findings has a second explanation. Before #1183, 39 of the 74 deferrals in the branches we could sample came from three branches, so a few deliveries account for much of the earlier rate.
+
+Applying a minor fix has a cost, because the new commit needs another review. Since #1183 merged, 7 of 48 repeat code runs and 11 of 54 repeat security runs covered only commits recorded as fixes for minor findings. We can't compare that with earlier runs, since only 4 of 54 code runs and 4 of 61 security runs from before could be traced to recorded fixes.
+
+The sample has five limits:
+
+1. It's small. Only a large difference would show, so this doesn't prove that #1183 had no effect.
+2. Both raters are the same model, and they saw shortened diffs and commit messages that argue for the fix.
+3. The hiding was incomplete, since some file names and commit messages gave hints.
+4. It covers only applied findings, so it can't show whether a deferred or rejected finding was needed, or what leaving it unfixed cost.
+5. Each side was drawn as 10 nits and 8 warnings or blockers, so the shares don't describe all applied fixes.
+
+We recommend keeping #1183 and considering one revision. The sample gives no reason to remove #1183, but it doesn't show that #1183 is harmless either. The current rule lets an agent fix a nonmaterial finding "when it's trivial", without weighing the reviews that the fix triggers. Every review group has to review the new commit, not only the group that raised the finding. The revision would allow that fix only when every group already owes another review, and defer it otherwise. The cost is that some worthwhile improvements would wait. The maintainer decides whether to make it. #1298 changed how agents record these decisions on 2026-12-22, so the first deliveries that use it should be read before the rule changes.
+
+#### What the pilot can and can't decide
+
+| It can decide | It can't decide |
+| --- | --- |
+| Which kinds of intervention recur, and which guidance to fix first | Whether an enhancement made delivery faster |
+| Whether reading a transcript at completion is worth repeating | Whether quality held |
+| Whether a method visibly failed in a case | Whether results carry over to product work, from one delivery |
+
+The product comparison ran against rules written before any outcome was read. Its evidence and findings stay in private local storage.
+
+#### Judging decisions and communication
+
+The records answer some of the maintainer's questions directly. The rest take a reader, and two can't be settled.
+
+| Question | Evidence |
+| --- | --- |
+| Was the conclusion sound, and was continuing justified? | A reader, from the transcript up to that moment. The outcome is recorded separately |
+| Was an interruption necessary, or an escalation missed? | A reader. A missed escalation shows only when its consequence does |
+| Did the agent recognize diminishing returns, or change a failing approach? | Correction counts from the finding records, then a reader for the recommendation |
+| Did it continue unrelated work and respect its authority? | The event log and transcript |
+| Did the fix hold, and did it cause another defect? | Finding records and git, as #1088 does it |
+| Were obligations missed or repeated? | Review and verify records |
+| Could the maintainer act on the first message? | Only when they ask again, correct it, or act wrongly. Silence is recorded as unknown |
+| How much effort did it take the maintainer? | Not available |
+
+#### #1346 isn't installed anywhere yet
+
+At 2026-12-23T19:15Z, its plan had 3 blockers open and the branch had no commits. No pilot delivery can exercise it, so every current case belongs to the baseline. The baseline holds #1304's six correction cycles and what #1370 recommended before 15:13Z, and #1370's later behavior is marked as prompted.
+
+The smallest further observation is the first normal delivery that starts with #1346 installed and has a correction fail after a reassessment. #1371 could be that case only if it starts after #1346 merges, and we won't hold it back for that.
