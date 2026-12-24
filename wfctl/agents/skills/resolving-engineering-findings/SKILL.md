@@ -34,6 +34,9 @@ Read the whole finding, and the rest of the set, before changing anything.
   what it does.
 - Verify before you implement. Read the code the finding names, or run the
   test that shows it.
+- Before you fix it or recommend another review, look for the same failure on
+  related paths, such as other callers or other inputs of the same kind. If the
+  finding proposes a test case, check that case against the code too.
 - If an item is unclear, ask about every unclear item before implementing any,
   since items can depend on each other.
 - When a finding asks for a feature to be built out, check that a suggested
