@@ -46,7 +46,7 @@ Each scenario shows one of four results:
 
 The command exits 0 when everything passed or showed a known failure, 1 when anything failed, and 2 when nothing failed and something wasn't run.
 
-Every attempt keeps its transcript, its repository before and after, and each `gh` and `wfctl` call, in the results folder the command prints. To see a report again, run `uv run python -m live_scenarios report <run>` with the folder's name.
+Every attempt keeps its transcript, its repository before and after, and each `gh` and `wfctl` call, in the results folder the command prints. It also keeps each version of `plan.md`, `test-plan.md`, and `tasks.md` that the session wrote, in its `versions/` folder. Each version is named by the ID that `files.jsonl` gives it. To see a report again, run `uv run python -m live_scenarios report <run>` with the folder's name.
 
 A transcript can hold text from your own Claude settings, so don't commit one or paste it into an issue.
 
