@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 390" width="860" height="390" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .later { stroke-dasharray: 5 4; }
+    .head { fill: #57606a; }
+    .head-red { fill: #cf222e; }
+    .refused-edge { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .refused-label { fill: #cf222e; font-weight: 600; }
+    .failing-step, .wrong-way { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .group { fill: none; stroke: #8c959f; stroke-width: 1; stroke-dasharray: 3 3; }
+    .threat-caught { fill: #dafbe1; stroke: #1a7f37; stroke-width: 1.5; }
+    .threat-accepted { fill: #fff8c5; stroke: #9a6700; stroke-width: 1.5; stroke-dasharray: 3 2; }
+    .threat-let-through { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.5; }
+    .threat-code { fill: #1f2328; font-weight: 600; font-size: 10px; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .group { stroke: #6e7681; }
+      .name, .label { fill: #e6edf3; }
+      .caption { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .refused-edge, .failing-step, .wrong-way { stroke: #ff7b72; }
+      .refused-label, .head-red { fill: #ff7b72; }
+      .threat-caught { fill: #04260f; stroke: #3fb950; }
+      .threat-accepted { fill: #2e2205; stroke: #d29922; }
+      .threat-let-through { fill: #0c2d6b; stroke: #58a6ff; }
+      .threat-code { fill: #e6edf3; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head-red"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="860" height="390" rx="8" class="bg"/>
+  <rect x="20" y="40" width="170" height="54" rx="6" class="box"/>
+  <text x="105" y="72" text-anchor="middle" class="name">maintainer</text>
+  <rect x="20" y="200" width="170" height="54" rx="6" class="box"/>
+  <text x="105" y="232" text-anchor="middle" class="name">agent</text>
+  <rect x="330" y="200" width="190" height="54" rx="6" class="box"/>
+  <text x="425" y="232" text-anchor="middle" class="name">runner</text>
+  <rect x="660" y="200" width="180" height="54" rx="6" class="box"/>
+  <text x="750" y="232" text-anchor="middle" class="name">sessions</text>
+  <path d="M60,200 V96" class="edge" marker-end="url(#arrow)"/>
+  <text x="68" y="130" text-anchor="start" class="label">shows the plan</text>
+  <path d="M170,94 V198" class="edge" marker-end="url(#arrow)"/>
+  <text x="180" y="152" text-anchor="start" class="label">says yes in chat</text>
+  <path d="M190,215 H328" class="edge" marker-end="url(#arrow)"/>
+  <text x="259" y="206" text-anchor="middle" class="label">starts a run</text>
+  <path d="M520,227 H658" class="edge" marker-end="url(#arrow)"/>
+  <text x="589" y="218" text-anchor="middle" class="label">starts sessions</text>
+  <path d="M190,240 H328" class="edge later" marker-end="url(#arrow)"/>
+  <circle cx="259" cy="240" r="11" class="threat-accepted"/>
+  <text x="259" y="244" text-anchor="middle" class="threat-code">E1</text>
+  <text x="259" y="270" text-anchor="middle" class="label">starts without a yes</text>
+  <path d="M105,254 V320 H750 V256" class="edge later" marker-end="url(#arrow)"/>
+  <text x="428" y="311" text-anchor="middle" class="label">starts a session without the runner</text>
+  <circle cx="600" cy="320" r="11" class="threat-accepted"/>
+  <text x="600" y="324" text-anchor="middle" class="threat-code">E2</text>
+  <text x="20" y="366" text-anchor="start" class="caption">The agent shows the plan, and starts a run after the maintainer says yes in chat.</text>
+</svg>

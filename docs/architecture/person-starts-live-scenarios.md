@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded
 diagram: data-flow
 governs: design-method, agent-host
 ---
@@ -71,3 +71,4 @@ The person at the terminal owns "is this run worth its cost?" The agent shouldn'
 
 - 2026-12-23  proposed    — #1245: the issue says a person starts the runner, since each session costs money and runs with auto-approve on
 - 2026-12-23  accepted    — approved at the permission prompt · drawing drawings/person-starts-live-scenarios-data-flow.svg sha256:816f808246e2
+- 2026-12-24  superseded  — by chat-approval-starts-scenarios
