@@ -143,11 +143,10 @@ class History:
 
 def _git(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     # Replace refs and grafts can rewrite what history reads as, so the count
-    # reads the history the commits record, as the trunk checks do.
-    return subprocess.run(
-        ["git", "--no-replace-objects", *args],
-        cwd=repo_root, capture_output=True, text=True,
-    )
+    # reads the history the commits record, through the call the trunk checks use.
+    from wfctl import core
+
+    return core.git_trusted(repo_root, *args)
 
 
 def _values(raw: str) -> tuple[str, ...]:
@@ -155,8 +154,9 @@ def _values(raw: str) -> tuple[str, ...]:
 
 
 def _read(repo_root: Path, *revs: str) -> list[Commit]:
-    # `log.showSignature` would print the signature check ahead of each record.
-    done = _git(repo_root, "log", "--no-show-signature", "--topo-order", "-z", f"--format={_FORMAT}", *revs, "--")
+    # `log.showSignature` would print the signature check ahead of each record,
+    # and `i18n.logOutputEncoding` would print something other than UTF-8.
+    done = _git(repo_root, "log", "--no-show-signature", "--encoding=UTF-8", "--topo-order", "-z", f"--format={_FORMAT}", *revs, "--")
     if done.returncode:
         raise CountNotRun(f"git log failed: {done.stderr.strip()}")
     commits = []

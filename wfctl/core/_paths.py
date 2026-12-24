@@ -946,8 +946,9 @@ def _git_trusted(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str
     so `GIT_GRAFT_FILE` points at a file that can't exist. The review code's
     `_git` does the same for the same reason.
 
-    Its callers read commit IDs, so the decoding never meets a file name.
-    UTF-8 with surrogates keeps a stray byte from raising. `_tree_paths`
+    Its callers read commit IDs, and `evidence` reads commit messages, so the
+    decoding never meets a file name. UTF-8 with surrogates keeps a stray byte
+    from raising. `_tree_paths`
     reads names, and reads them as bytes.
     """
     return subprocess.run(
