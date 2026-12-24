@@ -1,5 +1,7 @@
 # Measurement: 1062-measurement-gaps
 
+Unknown ownership: 1 round in the shared spec folder has no evidence tying it to this branch, and the confirmed figures leave it out.
+
 ## Why each verification ran
 
 | Run | Reason | What made it due |
@@ -8,10 +10,14 @@
 | code 2 | correction | new commits |
 | code 3 | correction | new commits |
 | code 4 | correction | new commits |
+| code 5 | asked | after a sign-off |
+| code 6 | correction | new commits |
 | security 1 | first | first |
 | security 2 | correction | new commits |
 | security 3 | correction | new commits |
 | security 4 | correction | new commits |
+| security 5 | asked | after a sign-off |
+| security 6 | correction | new commits |
 
 ## What it accomplished
 
@@ -21,16 +27,21 @@
 | code 2 | 4 warning, 4 nit | 4 | completed |
 | code 3 | 3 nit | 1 | completed |
 | code 4 | none | unavailable | signed off by a person |
+| code 5 | 4 warning, 2 nit | unavailable | completed |
+| code 6 | 1 nit | unavailable | completed |
 | security 1 | 2 low | 0 | completed |
 | security 2 | none | 0 | completed |
 | security 3 | none | 0 | completed |
 | security 4 | none | unavailable | completed |
+| security 5 | none | 0 | completed |
+| security 6 | none | unavailable | completed |
 
 ## Review rounds
 
 | Round | Raised | Repeated | Fixed | Undecided | Decisions |
 | --- | --- | --- | --- | --- | --- |
 | testing-review 1 | 0 | 0 | 0 | 0 | none |
+| testing-review 2 (unknown ownership) | 0 | 0 | 0 | 0 | none |
 
 - Verify runs: 7, of which 7 passed
 - Sign-offs: 1
@@ -50,10 +61,14 @@
 | code 2 | unavailable | 3m 44s |
 | code 3 | unavailable | 4m 11s |
 | code 4 | unavailable | unavailable |
+| code 5 | unavailable | 2m 35s |
+| code 6 | unavailable | 2m 25s |
 | security 1 | unavailable | 1m 56s |
 | security 2 | unavailable | 1m 54s |
 | security 3 | unavailable | 1m 18s |
 | security 4 | unavailable | 1m 24s |
+| security 5 | unavailable | 1m 54s |
+| security 6 | unavailable | 13m 26s |
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
