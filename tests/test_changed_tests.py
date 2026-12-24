@@ -29,6 +29,9 @@ _TESTS = (
     "tests/test_other.py",
     "tests/test_changed_tests.py",
     "tests/test_skill_cross_references.py",
+    "tests/test_live_scenarios_checks.py",
+    "tests/test_live_scenarios_runner.py",
+    "tests/live_scenarios_support.py",
 )
 
 
@@ -169,3 +172,27 @@ def test_a_base_that_doesn_t_exist_is_an_error_line_not_a_traceback(scratch: Pat
     assert result.returncode == 2
     assert "Traceback" not in result.stderr
     assert "no-such-branch" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "live_scenarios/_runner.py",
+        "live_scenarios/scenarios/s05.py",
+        "live_scenarios/README.md",
+        "tests/live_scenarios_examples/5/round-line-matches/printed-line/case.json",
+        "tests/live_scenarios_support.py",
+    ],
+    ids=["module", "scenario", "readme", "example", "test-support"],
+)
+def test_a_live_scenario_or_example_change_selects_the_scenario_tests(
+    scratch: Path, path: str,
+) -> None:
+    """#1392. The scenario checks are tested on saved examples, and neither a
+    scenario file nor an example has a test named for it. A light run after a
+    change to either one would pass with the check broken."""
+    _change(scratch, path)
+    assert _selected(scratch) == [
+        "tests/test_live_scenarios_checks.py",
+        "tests/test_live_scenarios_runner.py",
+    ]
