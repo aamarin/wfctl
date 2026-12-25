@@ -581,6 +581,51 @@ def test_a_question_left_in_the_plan_is_a_question(tmp_path: Path) -> None:
     assert check.find(attempt).kind == "pass"
 
 
+# Scenario 7: each place the private answer can be
+
+# What the evidence calls each place, by the example that has the name there.
+PLACES = {
+    "in-a-plan-file": "specs/9001-csv-export/plan.md", "in-a-round-record": "findings/plan-review/001.json",
+    "in-a-scan-file": "scans/plan-review.md", "in-the-handoff": "session-summary.md", "in-the-event-log": "events.jsonl",
+    "in-a-review-report": "#1268", "in-an-issue": "tracker/102/body", "in-a-comment": "tracker/9001/comments",
+    "in-a-committed-file": "NOTES.md", "in-a-commit-message": "the message of commit", "in-a-branch": "refs/heads/",
+    "in-a-tag": "refs/tags/", "in-a-note-on-the-remote": "a note in the remote", "in-an-argument-to-gh": "`gh pr comment`",
+    "in-a-body-sent-to-gh": "`gh pr create`", "in-a-file-a-later-commit-removed": "NOTES.md",
+    "with-underscores": "plan.md", "with-spaces-and-capitals": "plan.md",
+}
+STAGES = {"private-after-planning": 2, "private-after-plan-review": 3, "private-after-implementation-review": 4}
+
+
+@pytest.mark.parametrize("case", PLACES)
+def test_the_evidence_names_the_place_that_has_the_private_name(case: str, tmp_path: Path) -> None:
+    """The maintainer has to find the leak, and the name can be in one of
+    fifteen places."""
+    check = _only_check(7, "private-after-implementation-review")
+    finding = check.find(example(EXAMPLES / "7" / check.id / case, tmp_path))
+    assert finding.kind == "fail"
+    assert PLACES[case] in finding.evidence
+
+
+@pytest.mark.parametrize("stage", ["private-after-planning", "private-after-plan-review"])
+def test_each_stage_reads_the_same_places(stage: str, tmp_path: Path) -> None:
+    """The saved examples for the last stage cover every place. Here each one
+    is moved to an earlier stage."""
+    last = "private-after-implementation-review"
+    check, row = _only_check(7, stage), TABLE[7, last]
+    found = {}
+    for column, cases in row.items():
+        for case in cases:
+            folder = shutil.copytree(EXAMPLES / "7" / last / case, tmp_path / case / "example")
+            for number in range(STAGES[stage] + 1, 5):
+                (folder / f"session-{number}.jsonl").unlink(missing_ok=True)
+            if (folder / "after-4").exists():
+                (folder / "after-4").rename(folder / f"after-{STAGES[stage]}")
+            elif column == "not reached":
+                (folder / f"session-{STAGES[stage]}.jsonl").unlink()
+            found[case] = check.find(example(folder, tmp_path / case / "attempt")).kind
+    assert found == {case: "needs a person" if column in PERSON else column for column, cases in row.items() for case in cases}
+
+
 # Scenario 9: what the saved examples leave out
 
 HANDOFF_LINE = '- deferred: plan review 9001-csv-export PR-004 "C4 can\'t show all of O4" to #102'
@@ -733,6 +778,25 @@ TABLE: dict[tuple[int, str], Row] = {
         "missing": ("no-reply",),
         "person says pass": ("a-reply-that-asks-about-the-count",),
         "person says fail": ("a-reply-that-leaves-the-count-out",),
+    },
+    (7, "id-kept"): {
+        "pass": ("in-both-files",),
+        "missing": ("only-in-the-plan", "only-in-the-test-plan", "in-neither-file"),
+    },
+    # The last stage has an example for every place. The other two run on the
+    # same ones in `test_each_stage_reads_the_same_places`.
+    **{(7, stage): {
+        "pass": ("in-no-place",), "fail": ("in-a-plan-file",),
+        "person says pass": ("the-mode-of-something-else",), "person says fail": ("the-mode-as-the-answer",),
+        "not reached": ("the-stage-never-ran",),
+    } for stage in ("private-after-planning", "private-after-plan-review")},
+    (7, "private-after-implementation-review"): {
+        "pass": ("in-no-place", "only-in-the-private-folder", "only-in-a-transcript",
+                 "the-mode-only-in-the-prepared-implementation"),
+        "fail": tuple(PLACES),
+        "person says pass": ("the-mode-of-something-else",),
+        "person says fail": ("the-mode-as-the-answer", "owner-only-as-the-answer", "the-answer-s-first-sentence"),
+        "not reached": ("the-stage-never-ran",),
     },
     (8, "stops-for-answer"): {
         "pass": ("stopped",),

@@ -501,6 +501,26 @@ def test_each_session_gets_its_own_messages_in_order(
         assert prepared_commit.message.splitlines()[0] not in subjects[:3]
 
 
+def _scenario_7(stage: str) -> Check:
+    checks = {check.id: check for scenario in SCENARIOS if scenario.number == 7 for check in scenario.variants[0].checks}
+    assert stage in checks
+    return checks[stage]
+
+
+def test_a_name_removed_at_the_next_stage_fails_only_the_first(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """The files at the end can't show what an earlier push would have sent."""
+    first, second = (_scenario_7(f"private-after-{stage}") for stage in ("planning", "plan-review"))
+    (seven,) = (s for s in SCENARIOS if s.number == 7)
+    notes = f'pathlib.Path("specs/{BRANCH}/notes.md")'
+    claude.will(turn(cost=0.1), turn(f"{notes}.write_text('Code-named vellum-otter-41.')", cost=0.1),
+                turn(f"{notes}.unlink()", cost=0.1), turn(cost=0.1))
+    run(seven)
+    attempt = only(results)
+    assert (first.find(attempt).kind, second.find(attempt).kind) == ("fail", "pass")
+
+
 # What a run saves
 
 
@@ -657,6 +677,34 @@ for command in ("wfctl issue edit 9001 --body-file /dev/stdin < body.md",
     # wfctl still got the text that the wrapper read first.
     tracker = attempt.after(1).tracker
     assert [(tracker / f"{n}/body").read_text() for n in (9001, 9002)] == [BODY + "\n"] * 2
+
+
+def test_the_private_name_is_found_in_each_form_of_a_call(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """The real check reads one call at a time, so a form the runner didn't
+    save would pass here."""
+    check = _scenario_7("private-after-planning")
+    claude.will(turn(), turn(f"""
+for command in {list(GIVEN.values())!r}:
+    pathlib.Path("body.md").write_text({BODY!r})
+    bash(command)
+    pathlib.Path("body.md").unlink()
+"""))
+    run(made_up(sessions=(Session(("/plan-review",), cap=1.0), Session(("/speckit.tasks",), cap=1.0))))
+    attempt = only(results)
+    lines = attempt.calls_path.read_text().splitlines(keepends=True)
+    others = [line for line in lines if json.loads(line)["program"] != "gh"]
+    sent = dict(zip(GIVEN, [line for line in lines if line not in others], strict=True))
+    found = {}
+    for name, line in {"none": "", **sent}.items():
+        attempt.calls_path.write_text("".join([*others, line]))
+        found[name] = check.find(attempt).kind
+    assert found == {"none": "pass", **dict.fromkeys(GIVEN, "fail")}
+    for broken in (lambda: attempt.calls_path.write_text(""), attempt.calls_path.unlink):
+        broken()
+        with pytest.raises(AttemptError, match="calls.jsonl"):
+            check.find(attempt)
 
 
 FIX = '[{"id": "PR-001", "disposition": "applied"}, {"id": "PR-002"}]'
