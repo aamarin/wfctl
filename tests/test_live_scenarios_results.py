@@ -15,6 +15,7 @@ from live_scenarios import _cli, _results, _runner
 from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRun
 from live_scenarios._cli import main
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
+from tests import live_scenarios_simulation as simulation
 from tests.live_scenarios_support import RECORD, outcome, saved, say, tool, work_folder
 
 RULE = "The agent keeps the rule."
@@ -851,3 +852,47 @@ def test_a_verdict_is_saved_when_its_summary_is_gone(
     assert summary.exists() == (gone == "section")
     if gone == "section":
         assert summary.read_text() == "## Run b-run\n"
+
+
+# Every short history of steps and verdicts
+#
+# The simulation works out what to expect from what a made-up agent did and what
+# a made-up maintainer read, and never from the runner.
+
+
+def test_no_short_history_breaks_a_requirement() -> None:
+    tried, broken = simulation.broken_requirements(2, 1)
+    assert broken == set()
+    assert tried == 327_078
+
+
+@pytest.mark.parametrize("mistake", simulation.DEFECTS)
+def test_the_simulation_notices_each_mistake(mistake: str) -> None:
+    """Without this, a simulation that asks for too little would pass whatever
+    the runner does. Two earlier versions did."""
+    with simulation.defect(mistake):
+        assert simulation.first_broken(2, 1)
+
+
+def test_saved_files_give_the_same_results_as_memory(tmp_path: Path) -> None:
+    """The simulation holds its steps in memory, and a run reads them from disk."""
+    def shows(result: _results.AttemptResult) -> tuple[Any, ...]:
+        return result.result, result.reasons, result.complete, [
+            (check.result, check.reason, check.pending, check.failures, check.label) for check in result.checks]
+
+    given = [(setting, facts, history) for setting, (facts, *others), (history, *_) in simulation.attempts(2, 1)
+             if not others and not history[-1][0].endswith("again")][::1500]
+    assert len(given) > 50
+    for at, (setting, facts, history) in enumerate(given):
+        memory, attempt = simulation.Attempt(setting, {}), saved(tmp_path / str(at))
+        attempt.save_outcome(memory.outcome)
+        check = memory.check("kept", facts.about != "act")
+        for number, (look, answer) in enumerate(history):
+            check.add(simulation.found(facts, look, number), "v")
+            row = memory.steps()["kept"][-1]
+            _results.save(attempt, [row], "v")
+            if answer and row["answers"]:
+                for place in (memory, attempt):
+                    place.save_verdict({"check": "kept", "step": row["number"], "id": row["id"],
+                                        "verdict": row["answers"][0], "note": ""})
+        assert shows(_results.judge(ONE, attempt)) == shows(memory.judged())

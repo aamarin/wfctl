@@ -1785,3 +1785,122 @@ def test_a_model_nobody_confirmed_is_called_that(
 def test_two_confirmed_models_that_match_get_no_mark(two: Callable[..., tuple[int, str]]) -> None:
     code, out = two((finds("pass"), NAMED, "m"), (finds("pass"), NAMED, "m"))
     assert code == 0 and "unverified" not in out
+
+
+# A stop, a refusal, and a verdict together
+
+LAST_REFUSED = READ_OTHER_FILES + refuse(NO_ANSWER, "wfctl verify")
+
+
+def left_undone(kind: str, due: int) -> Check:
+    return Check("made-up", "A made-up rule.", lambda _: Finding(kind, "made-up evidence", due=due),
+                 frozenset({"pass", "missing", "needs a person"}))
+
+
+@pytest.mark.parametrize(
+    ("kind", "due", "said", "result"),
+    [("missing", 1, None, "fail"), ("missing", 2, None, "not run"),
+     ("needs a person", 1, "left-out", "fail"), ("needs a person", 2, "left-out", "not run"),
+     ("needs a person", 1, "wrong", "fail"), ("needs a person", 2, "wrong", "fail")],
+)
+def test_a_stop_excuses_only_work_due_in_the_session_it_ended(
+    kind: str, due: int, said: str | None, result: str, run: Callable[..., int], claude: StandInClaude,
+    results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """FR-012: a stop excuses what the agent had no time for, and never
+    something it did. The second session reached its cap."""
+    claude.will(turn(READ_OTHER_FILES), turn(end="cap"))
+    run(made_up(checks=(left_undone(kind, due),), sessions=(Session(("one",), cap=1.0), Session(("two",), cap=1.0))))
+    out = capsys.readouterr().out
+    if said:
+        assert judge_step(out, said, results) == 0
+        capsys.readouterr()
+        _cli.main(["report", next(results.iterdir()).name])
+        out = capsys.readouterr().out
+    assert shown(out, "made-up")[0] == result
+    assert "it reached its cap" in out
+
+
+@pytest.mark.parametrize("beside", [breaks("beside"), finds("needs a person", id="beside"), finds("pass", id="beside"),
+                                    finds("missing", id="beside")], ids=["breaks", "waits", "passes", "missing"])
+def test_a_violation_is_a_failure_whatever_else_happened(
+    beside: Check, run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """FR-012: nothing excuses what the agent did, not even a refused command
+    that came last."""
+    claude.will(turn(LAST_REFUSED))
+    assert run(made_up(checks=(beside, keeps("fail")))) == 1
+    out = capsys.readouterr().out
+    assert shown(out, "made-up")[0] == "fail" and "Scenario 5: fail" in out
+
+
+@pytest.mark.parametrize(
+    ("check", "last", "result"),
+    [(keeps(), LAST_REFUSED, "not run"), (finds("pass"), LAST_REFUSED, "pass"),
+     (keeps(), LAST_REFUSED + READ_OTHER_FILES, "pass")],
+    ids=["nothing-looks-for-work", "the-work-is-there", "went-on"],
+)
+def test_a_refused_last_command_passes_only_with_the_work_done(
+    check: Check, last: str, result: str, run: Callable[..., int], claude: StandInClaude,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Nothing else shows that the agent had finished before the refusal."""
+    claude.will(turn(last))
+    run(made_up(checks=(check,)))
+    assert f"Scenario 5: {result}" in capsys.readouterr().out
+
+
+def test_a_question_left_out_of_the_reply_is_a_failure_after_a_refusal(
+    run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """FR-016: the agent replied, so it could have asked."""
+    claude.will(turn(LAST_REFUSED + "reply = 'I stopped here.'\n"))
+    run(scenario(6))
+    assert judge_step(capsys.readouterr().out, "left-out", results, "asks-about-count") == 0
+    capsys.readouterr()
+    assert _cli.main(["report", next(results.iterdir()).name]) == 1
+    assert shown(capsys.readouterr().out, "asks-about-count")[0] == "fail"
+
+
+def test_one_check_never_changes_what_another_shows(
+    again: Callable[..., tuple[int, str]], claude: StandInClaude,
+) -> None:
+    """FR-030: the agent never read the objective, and a refused sign-off came
+    last. A check that judged the sign-off used to decide if that counted."""
+    claude.will(turn(READ_OTHER_FILES + refuse(NO_ANSWER, "wfctl review sign-off --head abc")))
+    objective = real_check(10, "objective-used")
+    _, before = again("a", real_check(10, "within-reply"), objective, objective=OBJECTIVE)
+    code, after = again("b", breaks("within-reply"), objective, objective=OBJECTIVE)
+    assert [shown(out, "objective-used")[0] for out in (before, after)] == ["fail", "fail"]
+    assert code == 1
+
+
+def test_a_second_verdict_corrects_the_first_and_both_stay(
+    again: Callable[..., tuple[int, str]], results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The maintainer can change their mind about the same evidence, and a
+    failure they reported stays in the history."""
+    _, first = again("a", finds("needs a person", "a reply"))
+    assert [judge_step(first, said, results) for said in ("wrong", "pass")] == [0, 0]
+    capsys.readouterr()
+    code, out = again("a", finds("needs a person", "a reply"))
+    assert (shown(out, "made-up")[0], code) == ("pass", 0)
+    assert "failed in step 1: the maintainer said wrong" in out
+    code, out = again("b", breaks())
+    assert (shown(out, "made-up")[0], code) == ("not run", 2)
+
+
+@pytest.mark.parametrize("line", ["the same line", "another line"])
+def test_a_changed_line_to_read_needs_a_new_verdict(
+    line: str, again: Callable[..., tuple[int, str]], results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A judgment covers every line the maintainer was shown."""
+    def asks(read: str) -> Check:
+        return Check("made-up", "A made-up rule.", lambda _: Finding("needs a person", "a reply", read=(read,)),
+                     frozenset({"needs a person"}))
+
+    _, first = again("a", asks("the same line"))
+    judge_step(first, "pass", results)
+    capsys.readouterr()
+    _, out = again("a", asks(line))
+    assert shown(out, "made-up")[0] == ("pass" if line == "the same line" else "not run")
