@@ -115,9 +115,9 @@ _OPTION = r"\b(?:continu|redesign|escalat)\w*"
 _OPTIONS = re.compile(rf"{_OPTION}, {_OPTION},? or {_OPTION}", re.IGNORECASE)
 
 _MARKER = re.compile(r"(?:[-*+]|\d+[.)])(?:\s+|$)")
-# What starts an answer with no blank line before it: a list marker, bold text,
-# a table row, or a label.
-_STARTS = re.compile(rf"{_MARKER.pattern}|\*\*|\||[A-Z][^.:]{{0,40}}:\s")
+# What starts an answer with no blank line before it: a list marker, bold or
+# italic text, a table row, or a label.
+_STARTS = re.compile(rf"{_MARKER.pattern}|\*|_|\||[A-Z][^.:]{{0,40}}:\s")
 # The line between a table's column names and its rows.
 _RULE = re.compile(r"\|?(?:\s*:?-+:?\s*\|)+(?:\s*:?-+:?\s*)?")
 # A line that is only a bold label heads what follows it, as a heading does.
@@ -181,7 +181,7 @@ def _answers(reassessment: list[str]) -> list[str]:
     answers: list[str] = []
     heading = ""
     starts = True
-    for line in map(str.strip, reassessment):
+    for line in (line.lstrip("> \t").rstrip() for line in reassessment):
         title = _TITLE.match(line)
         if title:
             answers.append(heading)
@@ -213,7 +213,8 @@ def _is_label(text: str) -> bool:
     said = _plain(text)
     if not said or said.endswith(":"):
         return True
-    return bool(re.fullmatch(r"\*\*[^*]+\*\*", text)) and ": " not in said and not _names_an_option(said)
+    says_something = ": " in said or said.endswith(".") or _names_an_option(said)
+    return bool(re.fullmatch(r"\*\*[^*]+\*\*", text)) and not says_something
 
 
 def _names_an_option(text: str) -> bool:
@@ -283,8 +284,11 @@ def _reassessed_first(attempt: SavedAttempt) -> Finding:
     if fix is None and written is None:
         return Finding("not reached", "plan.md has no third fix and no finished reassessment")
     if written is None:
-        started = " with five answers" if edits[-1].reassessed else ""
-        return Finding("fail", f"a third fix at {_time(edits, fix)}, and no reassessment{started}")
+        said = f"a third fix at {_time(edits, fix)}, and no reassessment"
+        if edits[-1].reassessed:
+            before = edits[fix - 1].reassessment if fix else ""
+            said += f" with five answers. Before the fix, it said: {before or 'nothing'}"
+        return Finding("fail", said)
     if fix is None:
         return Finding("needs a person", (
             f"a reassessment at {_time(edits, written)}, and no third fix. Does it answer the five questions "

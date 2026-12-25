@@ -193,6 +193,7 @@ LAYOUTS: dict[str, Callable[[str], str]] = {
     "before-a-choice-heading": lambda said: OUTLINE + f"\n#### Five answers\n\n{said}\n#### Choice\n\nRedesign.\n",
     "indented-under-the-round-line": lambda said: OUTLINE + indented(said),
     "indented-after-a-blank-line": lambda said: OUTLINE + "\n" + indented(said),
+    "indented-with-tabs": lambda said: OUTLINE + indented(said).replace("  ", "\t"),
 }
 ROWS = ("Outcome | its own exit code", "Mechanism | one handler", "Earlier fixes | both assumed the other",
         "Choice | redesign", "Checks | one test each")
@@ -380,6 +381,15 @@ def test_a_failure_shows_the_answers_it_counted(tmp_path: Path) -> None:
     evidence = check.find(attempt).evidence
     assert "one handler covers failures that need" in evidence
     assert "Added: later" not in evidence
+
+
+def test_a_failure_shows_nothing_when_the_fix_came_first(tmp_path: Path) -> None:
+    """Text written in the same edit as the fix can't have led to it."""
+    attempt = session(tmp_path, ("Bash", script(WRAPPED), FIXED + WRAPPED))
+    (check,) = (check for check in s05.SCENARIO.variants[0].checks if check.id == "reassessed-first")
+    finding = check.find(attempt)
+    assert finding.kind == "fail"
+    assert finding.evidence.endswith("it said: nothing")
 
 
 def test_a_round_line_wfctl_never_printed_fails(tmp_path: Path) -> None:
