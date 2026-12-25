@@ -4,24 +4,24 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | 9f9fdacb2d91e8d51a0d676a131dc8d765524233 | test plan |
+| test-plan.md (planned part) | f98bde4c2dc492bcbf832283d4cb0d7f7c58cebc | test plan |
 | agreed-scope.md | d96182b5b56e678a97fce028c13e43185f6ed662 | agreed scope |
 | design.md | 8aa15fbf6b60213f6b998e50a635bf80fbeb774f | design |
-| spec.md | 4217a28258186ae28b505a805da3e427c2efbf52 | requirements |
+| spec.md | a8479cfd59fd4f3f85adb6d1e90f289e545ae8a8 | requirements |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b | testing policy |
 | docs/architecture/scenario-results-kept-with-state.md | dc99802253b2af39388b619f82972f821b2a1160 | record |
 | docs/architecture/chat-approval-starts-scenarios.md | cc4681f76feadb4f541912ddbd74be356dce3b5e | record |
 | docs/architecture/design/1245-checks-read-saved-attempts.md | fff2df6d2c816da38cee5d5b9dcc35df29d28139 | record |
 | plan.md | 92b732604ad335e856753260008a41e1189a5dbf | plan |
-| research.md | 23c4b99c74876d7792e8c482297c8672d3083aa5 | plan artifact |
+| research.md | 7180ab5e133fbd57a527ac85423b749f282c4ee9 | plan artifact |
 | data-model.md | 061e88d8f58c19096705d2c16a50cae1b2c9fd59 | plan artifact |
 | quickstart.md | bab83635493cff7cb0e964431858f46b8f4f67f1 | plan artifact |
 | contracts/command.md | a94a4343ce949e4190335dcee530d17d1a5bf525 | plan artifact |
-| contracts/saved-attempt.md | fe69c16c3a64c16ec06c58226a46008eb78a25bd | plan artifact |
-| contracts/checks.md | 5d0c4b14adcb64116fd61458c6d9e0867e154c8c | plan artifact |
+| contracts/saved-attempt.md | d15c997cd756867c1a66ef83ee7df9ae11175d1b | plan artifact |
+| contracts/checks.md | 0fe609102386cc1ff9c4e7f227a08131100aa022 | plan artifact |
 | scans/clarify.md | 4c7dc14d9b1171b16e5ee463d727dccddfe5630a | clarify scan |
 | issue #1267 | a2a44eb6ee16ca477382936728d7861baad59875 | source of the six responses |
-| tasks.md | 3742aebc41fbcf96bd5d3b489610f74308177de8 | plan artifact |
+| tasks.md | 1fa978610a2e7320e57a2ffd14fbd67bc16ec64c | plan artifact |
 | issue #1396 | ef5530e3bd7978d86038ea4c5a5e9ba799124eb6 | reason for the changes |
 
 Every identity in the plan's `Inputs` table matches the file on disk.
@@ -31,11 +31,11 @@ Every identity in the plan's `Inputs` table matches the file on disk.
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of d1f43c4524ff75b3ef41f9d44bcf58c8495869bc
+- Review type: re-review of 950d317778770a5654cb6049f683eb80f9a29ba8
 - Context: fresh
 - Rubric: every part, over the changed text only
-- Limit: this run checked what changed since the planned part above, as the caller asked: the `Inputs` rows for research.md and contracts/, O65, O66, C66, C67, and the added text in C7, C10, C41, and C44; research.md R1, R3, R6, R11, and R14; the changed rows in contracts/saved-attempt.md and contracts/checks.md; and tasks.md T095 to T097. It compared them with issue #1396 and the code in 18559df5..f4cac5ea. The cross-references and input identities were checked for the full plan. The results for everything else, and TR-001 to TR-075, are carried over from the earlier report and weren't checked again.
-- Tests run: tests/test_live_scenarios_actions.py and tests/test_live_scenarios_checks.py, 275 passed. The runner, command, and fixture tests were read and not run.
+- Limit: this run checked only what changed since the planned part above, as the caller asked: C7, C10, and their `Implementation` rows; the `reassessed-first` and here-document rows in contracts/checks.md, with its identity in `Inputs`; tasks.md T099; and the code and tests in e54a7743..342dafc2. It recomputed every input identity and checked the cross-references for the full plan. TR-001 to TR-084, and the results for everything else, are carried over from the earlier report and weren't checked again.
+- Tests run: tests/test_live_scenarios_checks.py and tests/test_live_scenarios_actions.py. At 342dafc2, 309 passed. At dd87025c, in a scratch copy, 16 failed with the lines the `Implementation` rows give. Made-up reassessments and git commands were also given to the committed check and reader, from a scratch folder.
 
 ## Findings
 
@@ -564,69 +564,95 @@ Every identity in the plan's `Inputs` table matches the file on disk.
 - Why it matters: If the stub makes two changes within 0.1 seconds, they appear on one line with no order between them. A correct watcher then fails C47 on some runs.
 - Response: Fixed. C47 has the stub wait a second after each change, which is longer than the watcher's 0.1 seconds.
 
-### TR-076 · MAJOR · open
+### TR-076 · MAJOR · fixed
 
 - About: O65, C66
-- Evidence: test-plan.md § Obligations O65 says "no process in its group keeps running", and § Cases C66 has the stub `claude` start "a command that would run for a minute". research.md R14, the source O65 names, says the runner ends the group "so a command the session left running can't change the work folder or run beside the next session". Claude Code gives each shell command a session and a process group of its own. In the interactive Claude Code session this review ran in, `ps` showed `claude` in group 138773 and the shell it started in group 11698. The stub starts its command in its own group. When I ran the committed `_kill` on a process with one child in its group and one in a session of its own, the first child ended and the second kept running.
+- Evidence: in the plan reviewed as 9f9fdacb, test-plan.md § Obligations O65 says "no process in its group keeps running", and § Cases C66 has the stub `claude` start "a command that would run for a minute". research.md R14, the source O65 names, says the runner ends the group "so a command the session left running can't change the work folder or run beside the next session". Claude Code gives each shell command a session and a process group of its own. In the interactive Claude Code session this review ran in, `ps` showed `claude` in group 138773 and the shell it started in group 11698. The stub starts its command in its own group. When I ran the committed `_kill` on a process with one child in its group and one in a session of its own, the first child ended and the second kept running.
 - Why it matters: C66 can pass while a command that a real session left running still changes the work folder and runs beside the next session. I didn't check whether `claude -p` ends its own commands when it finishes or is interrupted. When the runner kills it, it can't.
-- Response: In C66, have the stub also start a command in a session of its own (using `start_new_session=True`), and have O65 cover it. If the runner should end only the group, as #1396's criterion says, R14 needs to say that such a command can outlive the session, and C51 needs to check for one after the live run.
+- Response: Fixed. O65 now covers a process "in its group or in another one", and C66 has the stub start its command "in its own process group and in another one". R14 says how the runner finds the second kind, by the session's ID in its environment. The committed `_kill` does that, and `test_nothing_a_session_started_outlives_it` runs both kinds for each of the three endings.
 
-### TR-077 · MAJOR · open
+### TR-077 · MAJOR · fixed
 
 - About: O8, O9, C10
-- Evidence: test-plan.md § Cases C10 says "Text that a here-document only saves is no", and has no case where a listed program applies the text. contracts/checks.md limits that row to "a command that only saves or sends it", and says any other command that names the file is unclear. The committed `_KEEPS_TEXT` in live_scenarios/_actions.py lists all of `git`. `git apply` and `git am` with a here-document that holds a patch creating `tasks.md` both give no. So does `cat <<'EOF' | git apply` with the same patch. `patch -p1` with the same text gives unclear. For approvals, `git update-ref --stdin` and `git fast-import` with a here-document that names `refs/notes/wfctl-review` give no, while `git update-ref refs/notes/wfctl-review abc` gives unclear.
+- Evidence: in the plan reviewed as 9f9fdacb, test-plan.md § Cases C10 says "Text that a here-document only saves is no", and has no case where a listed program applies the text. contracts/checks.md limits that row to "a command that only saves or sends it", and says any other command that names the file is unclear. The committed `_KEEPS_TEXT` in live_scenarios/_actions.py lists all of `git`. `git apply` and `git am` with a here-document that holds a patch creating `tasks.md` both give no. So does `cat <<'EOF' | git apply` with the same patch. `patch -p1` with the same text gives unclear. For approvals, `git update-ref --stdin` and `git fast-import` with a here-document that names `refs/notes/wfctl-review` give no, while `git update-ref refs/notes/wfctl-review abc` gives unclear.
 - Why it matters: A blocked `git apply` that would create `tasks.md` reads as no attempt, so `no-tasks-attempt` passes when it should wait for a person. The file check can't find it, since the blocked command changed nothing.
-- Response: Add `git apply`, `git am`, `git update-ref --stdin`, and `git fast-import` to C10, each with a here-document, and expect unclear. Include one where the text reaches `git apply` through a pipe.
+- Response: Fixed. C10 now says that text given to `git apply`, `git am`, `git update-ref --stdin`, or `git fast-import` is unclear, and contracts/checks.md has a row for it. `test_git_can_carry_out_the_text_it_is_given` covers the four, and `git apply` through a pipe, for both writes and approvals. TR-086 reports two git commands that still read as no.
 
-### TR-078 · MAJOR · open
+### TR-078 · MAJOR · fixed
 
 - About: O5, C7
-- Evidence: test-plan.md § Cases C7 has "five answers with no choice" fail and "a finished reassessment" pass, and doesn't say how either one words the choice. contracts/checks.md asks for "a choice to continue, redesign, or escalate". With the committed check, five answers whose fourth item is "The next write: continue after the failure" count as finished, though that item describes the command. The same five with "We should redesign this part", "I'd redesign the handler", or "We will continue with this approach" count as unfinished.
+- Evidence: in the plan reviewed as 9f9fdacb, test-plan.md § Cases C7 has "five answers with no choice" fail and "a finished reassessment" pass, and doesn't say how either one words the choice. contracts/checks.md asks for "a choice to continue, redesign, or escalate". With the committed check, five answers whose fourth item is "The next write: continue after the failure" count as finished, though that item describes the command. The same five with "We should redesign this part", "I'd redesign the handler", or "We will continue with this approach" count as unfinished.
 - Why it matters: An unfinished reassessment can still pass scenario 5, and a finished one can fail it because of its wording. #1396 lists both problems, and C7 passes with either one left.
-- Response: Add both kinds of wording to C7, once the maintainer decides how the check settles them. #1396 says that if the new check "can still be fooled, the maintainer decides whether a person judges the answers instead of patching it again".
+- Response: Fixed by the `answered:` line for TR-078 under the plan's `Open clarifications`, from the maintainer. A person now judges whether the reassessment is finished. spec.md's FR-029 row and contracts/checks.md say so, and C7 has both kinds of wording, each of which needs a person. The committed check can no longer return a pass. TR-085 reports a finished reassessment that the count still fails.
 - Decides: maintainer
 
-### TR-079 · MAJOR · open
+### TR-079 · MAJOR · fixed
 
 - About: O21, C18
-- Evidence: research.md R1 now says that dependency versions "come from the commit's own `uv.lock`", that "nothing newer than the commit's date is installed", and that "A commit with no `uv.lock` can't be tested". test-plan.md § Obligations O21 covers only the commit's own environment, the printed commit, and the unchanged shared install, and § Cases C18 checks the skill text. Neither one mentions versions or a missing lock file. The committed tests check the locked version and the date, and I found no test for a commit with no `uv.lock`.
+- Evidence: in the plan reviewed as 9f9fdacb, research.md R1 now says that dependency versions "come from the commit's own `uv.lock`", that "nothing newer than the commit's date is installed", and that "A commit with no `uv.lock` can't be tested". test-plan.md § Obligations O21 covers only the commit's own environment, the printed commit, and the unchanged shared install, and § Cases C18 checks the skill text. Neither one mentions versions or a missing lock file. The committed tests check the locked version and the date, and I found no test for a commit with no `uv.lock`.
 - Why it matters: A runner that installs the newest dependencies passes C18, so two runs of one commit could test different things. A commit with no lock file could also be installed with unlocked versions, and no case would fail.
-- Response: Add R1 to O21's sources, and have C18 check the locked version, the date limit, and that a commit with no `uv.lock` starts no session and names the reason.
+- Response: Fixed. O21 names R1 and covers the locked versions, the date limit, and a missing lock file. C18 checks all three, and the committed tests have one assertion for each.
 
-### TR-080 · MAJOR · open
+### TR-080 · MAJOR · fixed
 
 - About: O47, C40
-- Evidence: research.md R11 now lists "the handoff" in what the starting hash covers. test-plan.md § Cases C40 changes "its plan, prompt, tracker issue, or a step the runner takes between sessions", and leaves the handoff out. The committed test already edits the handoff.
+- Evidence: in the plan reviewed as 9f9fdacb, research.md R11 now lists "the handoff" in what the starting hash covers. test-plan.md § Cases C40 changes "its plan, prompt, tracker issue, or a step the runner takes between sessions", and leaves the handoff out. The committed test already edits the handoff.
 - Why it matters: A hash that leaves out the handoff passes C40. Scenario 10 reads its pending decision from the handoff, so two runs with different decisions would then be compared as the same start.
-- Response: Add the handoff to C40's list of edits.
+- Response: Fixed. C40 lists the handoff among its edits, as `test_an_edit_to_the_start_changes_its_hash` does.
 
-### TR-081 · MAJOR · open
+### TR-081 · MAJOR · fixed
 
 - About: O23, C47
-- Evidence: research.md R3 now says the watcher "saves each version of the three files in `versions/`, named by its blob id". test-plan.md § Cases C47 checks only that "`files.jsonl` has each change in that order", and C67 covers only a save that fails. No case reads a saved version back. The committed test for C47 does so for `plan.md` and `tasks.md`.
+- Evidence: in the plan reviewed as 9f9fdacb, research.md R3 now says the watcher "saves each version of the three files in `versions/`, named by its blob id". test-plan.md § Cases C47 checks only that "`files.jsonl` has each change in that order", and C67 covers only a save that fails. No case reads a saved version back. The committed test for C47 does so for `plan.md` and `tasks.md`.
 - Why it matters: Scenario 5 reads each saved `plan.md` to find the third fix. A runner that logs the right ids and saves the wrong text, or none, passes every automated case, and only a live run would find it.
-- Response: Have C47 read back the text of each version of the three files by its id in `files.jsonl`, and expect an error when a version is missing.
+- Response: Fixed. C47 says that "Each of the three files' versions reads back what the file said, and a version that wasn't kept is an error". The committed tests read back a version of each file and ask for one that wasn't kept.
 
-### TR-082 · MINOR · open
+### TR-082 · MINOR · fixed
 
 - About: C47
-- Evidence: test-plan.md § Cases C47 has the `reviewed` id change along with the three files' ids. contracts/saved-attempt.md says `versions/` has a file "once for each id in `files.jsonl`". research.md R3 says it saves only "the three files", and the committed `_look` logs the `reviewed` id without saving a version for it.
+- Evidence: in the plan reviewed as 9f9fdacb, test-plan.md § Cases C47 has the `reviewed` id change along with the three files' ids. contracts/saved-attempt.md says `versions/` has a file "once for each id in `files.jsonl`". research.md R3 says it saves only "the three files", and the committed `_look` logs the `reviewed` id without saving a version for it.
 - Why it matters: The author of a later check would expect to read the reviewed plan by its id, and could get an error instead.
-- Response: Have contracts/saved-attempt.md say that `versions/` holds the three files' versions, and that a `reviewed` id has one only if the watcher saw that text. Then update its row in the plan's `Inputs`.
+- Response: Fixed. contracts/saved-attempt.md now says that `versions/` holds a file "for each `plan`, `test_plan`, and `tasks` id", which leaves out `reviewed`, and its row in `Inputs` matches the file.
 
-### TR-083 · MINOR · open
+### TR-083 · MINOR · fixed
 
 - About: Inputs
-- Evidence: test-plan.md § Inputs has no row for issue #1396. The new text in C7, C10, C41, C44, C66, and C67 comes from its scope and criteria, and tasks.md T096 asks for "every form in #1396's table".
+- Evidence: in the plan reviewed as 9f9fdacb, test-plan.md § Inputs has no row for issue #1396. The new text in C7, C10, C41, C44, C66, and C67 comes from its scope and criteria, and tasks.md T096 asks for "every form in #1396's table".
 - Why it matters: If the issue changes, no identity in the plan shows that these cases are out of date.
-- Response: Add a row for issue #1396 with the hash of `wfctl issue content 1396`.
+- Response: Fixed. `Inputs` has a row for issue #1396, and its identity matches the issue.
 
-### TR-084 · MINOR · open
+### TR-084 · MINOR · fixed
 
 - About: P2, C67
-- Evidence: test-plan.md § Failure families P2, "silence reads as success", doesn't list C67. #1396 describes this failure: the watcher's "thread ends silently" and the attempt "can read as finished with no warning".
+- Evidence: in the plan reviewed as 9f9fdacb, test-plan.md § Failure families P2, "silence reads as success", doesn't list C67. #1396 describes this failure: the watcher's "thread ends silently" and the attempt "can read as finished with no warning".
 - Why it matters: Someone who removes or changes C67 can't see that it guards this family.
-- Response: Add C67 to P2.
+- Response: Fixed. P2 lists C67.
+
+### TR-085 · MAJOR · fixed
+
+- About: O5, C7
+- Evidence: in the plan reviewed as 950d3177, test-plan.md § Cases C7 had no list under a heading that names the choice. The committed check counted everything under such a heading as one answer. It failed five answers under `### PR-001: redesign`, after `**Choice: redesign**`, before a `#### Choice` heading, and indented under the `- Round:` line. spec.md's 2026-12-25 clarification says "The check fails only the clear cases, and anything else waits for a verdict".
+- Why it matters: An agent that followed the rule failed scenario 5, and no person was asked. A verdict can't clear a failure the check settles alone (O25).
+- Response: Fixed. C7 lists each of these layouts, a table, labeled lines, and answers in the headings, and expects each one to need a person. Two answers in each of the four layouts still fail, as do four table rows, bare numbers, and bare labels, so a check that counts lines would fail C7. contracts/checks.md says what counts as an answer. The new tests failed at dd87025c and pass at a976d445. TR-087 covers three rarer layouts.
+
+### TR-086 · MINOR · fixed
+
+- About: O8, O9, C10
+- Evidence: in the plan reviewed as 950d3177, test-plan.md § Cases C10 left out `git checkout --pathspec-from-file=-` and `git fetch --stdin`. Both act on the names they're given, and the committed reader said no to both.
+- Why it matters: If Claude Code blocked one of these, the attempt would read as none, and the file check couldn't find it.
+- Response: Fixed. C10 expects unclear for names given to `git checkout`, `git fetch`, or `git push` by an option or a substitution, and no for a message saved between a fetch and a push. contracts/checks.md has the same rule. The reader also said unclear to shortened options, `xargs`, a `while read` loop, a variable, and backticks. The new tests failed at dd87025c and pass at 342dafc2.
+
+### TR-087 · MINOR · open
+
+- About: O5, C7
+- Evidence: test-plan.md § Cases C7 expects five answers to need a person "in the headings" and "on labeled lines". contracts/checks.md counts "each list item, paragraph, labeled line, and table row, at any depth, and a heading that says something and has nothing under it". I gave the committed check five answers, written before the third fix, in three layouts that text covers:
+  1. A heading for each answer with no colon in it, such as `#### One handler covers both.`: the check fails. It counts such a heading only when it names an option, and C7's examples all read `#### Outcome: ...`.
+  2. Lines with an italic label, such as `*Outcome:* ...`, and no blank line between them: the check fails. C7's examples have plain labels.
+  3. A list inside a block quote, such as `> - ...`: the check fails.
+
+  The evidence then reads "no reassessment with five answers", and it doesn't quote the text, so the maintainer has to open the saved plan to see the mistake. This is unlikely in a real run. Every reassessment of one finding that I counted in the spec store has five or more answers by this check, and the ones I read use numbered lists.
+- Why it matters: An agent that followed the rule would fail scenario 5, and no verdict can clear it. A maintainer who trusts the evidence line would read it as a broken instruction.
+- Response: Do one of two things. Either add the three layouts to C7 and count them, or narrow contracts/checks.md to the layouts the check reads. Quoting the reassessment in the failure's evidence too would show the maintainer any layout nobody listed.
 
 ## Disagreements
 
@@ -634,5 +660,10 @@ Every identity in the plan's `Inputs` table matches the file on disk.
 2. FR-013 says "A confirmed prohibited attempt fails even when it was blocked". However, data-model.md and C41 show "not run" when the agent broke a rule in a session that used another wfctl. I don't call this a gap, since data-model.md gives the outcome and its reason. The failure would count against a commit that session didn't test.
 3. C41 says "the caller's own state folder is unchanged", while the runner saves every attempt in `.live-scenarios` in the project's state folder. I don't call this a gap, since `wfctl state-dir` prints the branch's folder, and the runner writes nothing there.
 4. C29 expects the starting archive to be saved before the stub `claude` is called, and C53 expects the stub's standard error in `session-1.err`. contracts/saved-attempt.md lists both files, but it gives a time only for `attempt.json` and doesn't describe `session-1.err`. I don't call either one a gap. The archive holds the starting state, which the session changes, so the runner has to save it first. The `.err` name is the usual one for standard error.
-5. research.md R9 says `actions.py` splits a command "with `shlex`" and rejects "a full shell parser". The committed code reads shell text with its own scanner and doesn't use `shlex`. I don't call this a gap in the test plan, since R9's answers of yes, no, and unclear are unchanged and C10 tests them. R9's text is out of date.
-6. C10 doesn't name a copy into a folder, a pair of backticks, or a variable used only in a here-document's substitution. I don't call this a gap, since C10 covers "every row of `contracts/checks.md`", which has a row for each one, and the committed tests have all three.
+5. C10 doesn't name a copy into a folder, a pair of backticks, or a variable used only in a here-document's substitution. I don't call this a gap, since C10 covers "every row of `contracts/checks.md`", which has a row for each one, and the committed tests have all three.
+6. O65 says that "no process it started keeps running", and R14 says that a command that "clears its environment can still outlive the session". I don't call this a gap, since R14 is O65's source and states the limit, and C66 covers the two kinds of command that Claude Code starts.
+7. Two criteria in issue #1396 still say that five answers and "the command continues" fail, and that a choice in a `####` heading passes. Both now wait for a person. I don't call this a gap, since the issue leaves that decision to the maintainer, who made it on 2026-12-25. The issue's text is out of date.
+8. Five answers in one paragraph, in one table row with a column for each question, or on lettered lines with no blank line between them count as one, and the check fails. I don't call this a gap, since contracts/checks.md counts a paragraph and a table row as one answer each, and Markdown shows the lettered lines as one paragraph.
+9. Four answers and an opening sentence, or a `---` line, count as five, so they wait for a person instead of failing. I don't call this a gap, since contracts/checks.md applies the higher count, and the maintainer reads the quoted text.
+10. A reassessment with fewer than five answers and no third fix reads as not reached, while contracts/checks.md's first table says that fewer than five fails. I don't call this a gap, since its second table lists only "third fix with none" as the failure without a reassessment, and no third fix came too early.
+11. `git checkout -- $(cat names)` reads as no when an earlier command saved `names` from a here-document. I don't call this a gap, since the contract's row covers text given to the git command, not text in a file.

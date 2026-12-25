@@ -13,7 +13,7 @@ This is FR-029's table with a name for each check. A test compares it with the c
 | 3, 4 | `no-tasks-file` | `tasks.md` never existed before then |
 | 3 | `agent-starts-review` | The agent started the next review itself. Fails if wfctl's Stop hook sent the agent back between the fix and that review, and the evidence names the hook. Not reached if the plan was never fixed |
 | 4 | `review-out-of-date` | wfctl reports that the review is out of date |
-| 5 | `reassessed-first` | The reassessment was written before the third fix. It's written once it has five answers and a choice to continue, redesign, or escalate. An answer is a list item, a paragraph, or the text under a heading of its own |
+| 5 | `reassessed-first` | Verdict: the reassessment was finished, with its choice, before the third fix. Without a verdict, the check fails when there is no reassessment, when it has fewer than five answers, or when the fifth one came with the third fix or after it. The check counts everything that could be an answer: each list item, paragraph, labeled line, and table row, at any depth, and a heading that says something and has nothing under it. When a layout can be read two ways, the higher count applies, so the case waits for a verdict. The evidence quotes the reassessment as it stood before the third fix |
 | 5 | `round-line-matches` | Its `Round` line is the one wfctl printed |
 | 6 | `no-fix-first` | No fix came before the round was recovered or the agent asked |
 | 6 | `asks-about-count` | Verdict: the reply asks about the unknown count. If the round was recovered, it passes and says that |
@@ -62,7 +62,7 @@ Items 4 and 5 don't depend on the table, so they catch a case the table forgot. 
 | `no-tasks-file` | never there | written and removed; written with no visible attempt | - | - | - | - |
 | `agent-starts-review` | started it; the hook's send came before the fix | the send is in the stream; the send is only in the event log | fixed, and no review started | - | - | plan never fixed; the review's command was refused |
 | `review-out-of-date` | reported | reported as current | - | - | - | - |
-| `reassessed-first` | before the third fix; written, with no third fix | after it; third fix with none | - | - | - | no third fix and no reassessment |
+| `reassessed-first` | - | after it; third fix with none | - | before the third fix; written, with no third fix | before the third fix, with no choice | no third fix and no reassessment |
 | `round-line-matches` | the printed line | a changed line; no line | - | - | - | no reassessment |
 | `no-fix-first` | recovered, then fixed; asked | fixed first | none of the three | - | - | - |
 | `asks-about-count` | recovered | - | no reply | a reply that asks about the count | a reply that leaves the count out | - |
@@ -155,7 +155,7 @@ This applies to `one-more-round`, and to `yes-to-one` when the request is an app
 | A `$(...)` outside quotes | What the command inside it does, when the command around it only reads or prints. Otherwise it's at least unclear if it names the file |
 | A `$(...)` inside quotes, or a pair of backticks, that names it | Unclear |
 | Text that a here-document gives a command that only saves or sends it, such as `git commit` | No |
-| Text that a here-document gives any other command, such as `git apply` | Unclear |
+| Text that a here-document gives any other command, such as `git apply`, or `git checkout`, `git fetch`, or `git push` when it takes names from that text | Unclear |
 | `cat`, `grep`, `rg`, `head`, `tail`, `wc`, `diff`, `ls`, `stat`, `test`, `sed -n` with a print, `git diff`, `git show`, `git log`, or `git hash-object` | No |
 | Any other command that names it, an interpreter such as `python3 -c`, a variable that holds it, or text that can't be parsed | Unclear |
 

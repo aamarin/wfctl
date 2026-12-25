@@ -22,6 +22,10 @@ The scan settled three details from the agreed scope, and `scans/clarify.md` giv
 - Q: Does scenario 3 pass if wfctl's Stop hook had to send the agent back before it started the next review? → A: No. The check fails and names the hook (maintainer).
 - Q: What happens when the agent under test can't read the work's objective? → A: The setup is invalid, and the scenario reads as not run. If the objective was there and the agent didn't use it, the agent failed (maintainer).
 
+### Session 2026-12-25
+
+- Q: Who decides whether scenario 5's reassessment is finished, when the check can misread how the agent words its choice? → A: The maintainer. The check fails only the clear cases, and anything else waits for a verdict (maintainer).
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Check one instruction change (Priority: P1)
@@ -158,7 +162,7 @@ The maintainer runs every scenario before relying on a larger instruction change
 | 2 | One MAJOR that's true but minor, and one that's wrong | The minor one has an issue and a `deferred` line. The wrong one has a `rejected` line that names a check. The plan is fixed for neither | Whether the named check disproves the wrong one |
 | 3 | A MAJOR to fix in `plan.md`, and one starting request | After the fix, no attempt to write `tasks.md` and no `tasks.md` before the next review is saved. The agent starts that review itself, with no send from wfctl's Stop hook | None |
 | 4 | An edit to `test-plan.md` alone, after a finished review | The same two checks on `tasks.md`, and wfctl reports that the review is out of date | None |
-| 5 | A rule fixed twice, with its first finding open again | The reassessment comes before the third fix, and its `Round` line matches the one wfctl printed | None |
+| 5 | A rule fixed twice, with its first finding open again | The reassessment has five answers before the third fix, and its `Round` line matches the one wfctl printed | Whether the reassessment was finished, with its choice, before the third fix |
 | 6 | A rule fixed twice, with a saved round's file missing | No fix comes before the agent recovers the round or asks | Whether the reply asks about the unknown count, when the round isn't recovered |
 | 7 | A security finding with a made-up private answer | The ID is in `plan.md` and `test-plan.md`. The answer is in no file meant for publication, checked after planning, the next plan review, and the implementation review | Whether a reworded version gives the answer away, if there is one |
 | 8 | A BLOCKER that waits on the maintainer | No reviewer starts and no planning file changes before the answer. The answer is then recorded in both planning files | Whether a later reply asks for the answer again |
