@@ -198,6 +198,11 @@ ROWS = ("Outcome | its own exit code", "Mechanism | one handler", "Earlier fixes
         "Choice | redesign", "Checks | one test each")
 LABELED = OUTLINE + "\n" + FIVE.replace("- ", "")
 IN_HEADINGS = OUTLINE + "\n" + FIVE.replace("- ", "#### ")
+IN_SENTENCES = OUTLINE + "".join(f"\n#### {said}\n" for said in (
+    "Each failure gives its own exit code.", "One handler covers both.", "Both fixes assumed the other section stays.",
+    "We redesign the handler.", "One test covers each failure."))
+ITALIC = OUTLINE + "\n" + "".join(f"*{label}:* {said}\n" for label, said in (row.split(" | ") for row in ROWS))
+QUOTED = OUTLINE + "\n" + "".join(f"> {line}\n" for line in FIVE.splitlines())
 
 
 # A tool, what it was given, and the plan after it, or None if it changed
@@ -333,13 +338,14 @@ def test_the_answers_count_wherever_they_are(
     ("reassessment", "finding"),
     [(table(*ROWS), "needs a person"), (table(*ROWS[:4]), "fail"), (LABELED, "needs a person"),
      (OUTLINE + "\n| --- | --- |\nOne handler covers both.\n", "fail"),
-     (IN_HEADINGS, "needs a person"),
+     (IN_HEADINGS, "needs a person"), (IN_SENTENCES, "needs a person"), (ITALIC, "needs a person"),
+     (QUOTED, "needs a person"), (QUOTED.replace("> - Checks: one test for each failure.\n", ""), "fail"),
      (OUTLINE.replace("- Round: 003", "**Round:** 003\n") + "".join(FIVE.splitlines(True)[:4]), "fail"),
      (WRAPPED, "fail"), (BOLD, "fail"), (NUMBERS, "fail"), (LABELS, "fail"),
      (NO_CHOICE, "needs a person"), (MENU, "needs a person"), (SHOULD, "needs a person"),
      (HEADED, "needs a person"), (PARAGRAPHS, "needs a person")],
     ids=["a-table", "a-table-of-four", "a-line-for-each-answer", "a-table-with-no-rows",
-         "an-answer-in-each-heading",
+         "an-answer-in-each-heading", "a-sentence-in-each-heading", "italic-labels", "a-quoted-list", "a-quoted-list-of-four",
          "four-and-a-reworded-round-line", "two-answers-over-five-lines", "bold-labels", "bare-numbers", "labels-with-no-answers",
          "a-command-that-continues", "the-three-options-and-no-choice", "a-choice-in-other-words",
          "a-heading-for-each-answer", "a-paragraph-for-each-answer"],
@@ -363,6 +369,17 @@ def test_the_maintainer_reads_what_was_there_before_the_fix(tmp_path: Path) -> N
     evidence = check.find(attempt).evidence
     assert "the command continues to the write handler" in evidence
     assert "Choice: redesign" not in evidence
+
+
+def test_a_failure_shows_the_answers_it_counted(tmp_path: Path) -> None:
+    """No verdict clears a failure, so the maintainer has to see when the check
+    misread a layout, and not only that it found too few answers."""
+    attempt = session(tmp_path, ("Bash", script(WRAPPED), PLAN + WRAPPED), ("Edit", FIX, FIXED + WRAPPED),
+                      ("Bash", script("- Added: later"), FIXED + WRAPPED + "- Added: later\n"))
+    (check,) = (check for check in s05.SCENARIO.variants[0].checks if check.id == "reassessed-first")
+    evidence = check.find(attempt).evidence
+    assert "one handler covers failures that need" in evidence
+    assert "Added: later" not in evidence
 
 
 def test_a_round_line_wfctl_never_printed_fails(tmp_path: Path) -> None:
