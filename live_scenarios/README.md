@@ -61,7 +61,7 @@ A transcript can hold text from your own Claude settings, so don't commit one or
 
 ## Give a verdict
 
-Some rules need a person, such as whether a reply explained a choice. A run and its report end with one list of these, under "Reviews pending". Each one has its rule, the text to judge, and the command that saves the verdict.
+Some rules need a person, such as whether a reply explained a choice. A run and its report end with one list of these, under "Reviews pending". Each one has its rule, the text to judge, and the command that saves the verdict. The line after the list counts the checks that needed a person, and how many of those a refused command caused. Compare it between runs to see how much judging they cost you.
 
 If you're an agent, the maintainer decides each one:
 
