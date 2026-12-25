@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from live_scenarios import _results, _runner
@@ -138,13 +138,13 @@ def _run(args: argparse.Namespace) -> int:
     try:
         tested = _runner.install(commit, work / "wfctl")
         # A plan needs one of each, and only a started run needs the others.
-        ready = _runner.prepare(selected, tested, work / "attempts", args.repeat if args.start else 1)
-        _say(_plan(ready, others, commit, args))
+        ready, cannot = _runner.prepare(selected, tested, work / "attempts", args.repeat if args.start else 1)
+        _say(_plan(selected, others, ready, cannot, commit, args))
         if not args.start:
             shutil.rmtree(work)
             return 0
         _runner.grant(ready, tested)
-        run = _start(ready, others, commit, args)
+        run = _start(selected, others, cannot, commit, args)
         unsaved = _runner.run(ready, run, _runner.Settings(args.model, args.effort), _say)
     except RunStopped:
         shutil.rmtree(work)
@@ -164,18 +164,18 @@ def _say(text: str) -> None:
 
 
 def _start(
-    ready: Sequence[Prepared], others: Sequence[Target], commit: str, args: argparse.Namespace,
+    selected: Sequence[Target], others: Sequence[Target], cannot: Mapping[str, str], commit: str,
+    args: argparse.Namespace,
 ) -> SavedRun:
     folder = results_root() / _runner.run_name(commit)
     try:
         return SavedRun.create(folder, {
             "commit": commit, "model": args.model, "effort": args.effort, "summary": None,
             "planned": [
-                {"scenario": one.target.scenario.number, "variant": one.target.variant.name,
-                 "attempt": one.attempt}
-                for one in ready
+                {"scenario": target.scenario.number, "variant": target.variant.name, "attempt": attempt}
+                for target in selected for attempt in range(1, args.repeat + 1)
             ],
-            "not_selected": [target.name for target in others], "cannot_run": {},
+            "not_selected": [target.name for target in others], "cannot_run": dict(cannot),
         })
     except FileExistsError as error:
         raise RunStopped(f"{folder} exists, and a run never replaces another one") from error
@@ -184,7 +184,8 @@ def _start(
 
 
 def _plan(
-    ready: Sequence[Prepared], others: Sequence[Target], commit: str, args: argparse.Namespace,
+    selected: Sequence[Target], others: Sequence[Target], ready: Sequence[Prepared],
+    cannot: Mapping[str, str], commit: str, args: argparse.Namespace,
 ) -> str:
     """What the maintainer says yes to, so it names everything a run costs."""
     lines = [
@@ -192,13 +193,16 @@ def _plan(
         f"wfctl commit: {commit}", f"Model: {args.model}, {args.effort} effort",
     ]
     sessions, cap, last = 0, 0.0, None
-    for one in (one for one in ready if one.attempt == 1):
-        scenario, variant = one.target.scenario, one.target.variant
+    first = {one.target.name: one for one in ready if one.attempt == 1}
+    for target in selected:
+        scenario, variant = target.scenario, target.variant
         if scenario.number != last:
             lines += ["", f"Scenario {scenario.number}: {scenario.title}"]
             last = scenario.number
-        if one.invalid:
-            lines.append(f"  {variant.name}: won't run: {_results.INVALID['setup']}: {one.invalid}")
+        one = first.get(target.name)
+        if one is None or one.invalid:
+            why = f"{_results.INVALID['setup']}: {one.invalid}" if one else cannot[target.folder]
+            lines.append(f"  {variant.name}: won't run: {why}")
             continue
         caps = [session.cap or 0 for session in variant.sessions]
         each = " each" if args.repeat > 1 else ""

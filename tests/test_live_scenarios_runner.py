@@ -125,7 +125,8 @@ def auto_approve(repository: Repository) -> bool:
 def prepared(tmp_path: Path, *scenarios: Scenario) -> list[_runner.Prepared]:
     tested = _runner.Tested("1" * 40, Path(sys.prefix), WFCTL)
     selected = [_runner.Target(s, v) for s in scenarios for v in s.variants]
-    return _runner.prepare(selected, tested, tmp_path / "work")
+    ready, _ = _runner.prepare(selected, tested, tmp_path / "work")
+    return ready
 
 
 def test_only_the_scenarios_that_need_auto_approve_get_it(tmp_path: Path) -> None:

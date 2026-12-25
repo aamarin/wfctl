@@ -11,7 +11,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from live_scenarios._model import Session
 
@@ -175,7 +175,9 @@ class CommandFailed(Exception):
 
     def __init__(self, command: tuple[str, ...], output: str) -> None:
         self.command = command
-        super().__init__(f"`{' '.join(command)}` failed: {output.strip()}")
+        # The tested wfctl is in a temporary folder, whose path tells a reader nothing.
+        shown = " ".join([PurePath(command[0]).name, *command[1:]])
+        super().__init__(f"`{shown}` failed: {output.strip()}")
 
 
 class Repository:

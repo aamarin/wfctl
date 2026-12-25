@@ -161,17 +161,27 @@ def _required(command: list[str], cwd: Path) -> None:
 
 def prepare(
     selected: Sequence[Target], tested: Tested, work: Path, attempts: int = 1,
-) -> list[Prepared]:
+) -> tuple[list[Prepared], dict[str, str]]:
     """Build a starting repository for each attempt and check it. One that's
     wrong stops the run, since a session from the wrong state costs money and
-    shows nothing."""
-    ready, wrong = [], []
+    shows nothing.
+
+    Also gives each variant the tested commit can't build, with the reason. A
+    commit from before a command that a scenario needs can still run the others."""
+    ready: list[Prepared] = []
+    cannot: dict[str, str] = {}
+    wrong: list[str] = []
     for target, attempt in ((target, n) for target in selected for n in range(1, attempts + 1)):
+        if target.folder in cannot:
+            continue
         repository = Repository(work / f"{target.folder}-{attempt}", tested.wfctl)
         try:
             target.variant.build(repository)
         except CommandFailed as error:
-            raise RunStopped(f"{target.name} can't be built: {error}") from error
+            if Path(error.command[0]).name != "wfctl":
+                raise RunStopped(f"{target.name} can't be built: {error}") from error
+            cannot[target.folder] = f"commit {tested.commit[:8]} can't build it: {' '.join(str(error).split())}"
+            continue
         wrong += _wrong(target, repository, tested)
         ready.append(Prepared(
             target, attempt, repository, repository.starting_hash(target.variant.sessions),
@@ -179,7 +189,8 @@ def prepare(
         ))
     if wrong:
         raise RunStopped("\n".join(wrong))
-    return ready
+    # One that built once and then failed has no complete set of attempts.
+    return [one for one in ready if one.target.folder not in cannot], cannot
 
 
 def _objective_found(variant: Variant, repository: Repository) -> bool | None:
@@ -261,11 +272,15 @@ def run(
     last = {planned.scenario: planned for planned in run.planned}
     stop = _Stop()
     with stop.listening():
-        for one, planned in zip(ready, run.planned, strict=True):
+        prepared = {(one.target.folder, one.attempt): one for one in ready}
+        for planned in run.planned:
             interrupted = False
+            one = prepared.get((planned.name, planned.attempt))
             try:
-                interrupted = _attempt(one, planned, run, settings, stop)
+                # One the tested commit can't build has no repository.
+                interrupted = one is not None and _attempt(one, planned, run, settings, stop)
             except (OSError, ValueError, tarfile.TarError, AttemptError, CommandFailed) as error:
+                assert one is not None
                 unsaved.append(one.repository.root)
                 say(f"{one.target.name} couldn't be saved: {error}\n"
                     f"Its work folder is still at {one.repository.root}")
