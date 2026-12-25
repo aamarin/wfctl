@@ -281,6 +281,11 @@ class SavedAttempt:
         its own, so the earlier findings stay."""
         _write_json(self.folder / f"results-{checks[:12]}.json", {"checks": checks, "seen": list(seen)})
 
+    def save_verdict(self, verdict: Mapping[str, Any]) -> None:
+        """Added after the earlier ones, so a changed mind stays on record."""
+        with (self.folder / "verdicts.jsonl").open("a", encoding="utf-8") as log:
+            log.write(json.dumps(verdict) + "\n")
+
     def save_outcome(self, outcome: Mapping[str, Any]) -> None:
         """Written last, so an attempt without it reads as stopped."""
         _write_json(self.folder / "outcome.json", outcome)

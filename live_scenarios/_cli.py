@@ -40,6 +40,12 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--effort", default=DEFAULT_EFFORT, metavar="level")
     report = commands.add_parser("report", help="Print a saved run's report again.")
     report.add_argument("run", help="The run's folder name.")
+    verdict = commands.add_parser(
+        "verdict", help="Save the maintainer's verdict on a check that only a person can settle.")
+    verdict.add_argument("attempt", help="The attempt's folder, such as <run>/10-thanks/1.")
+    verdict.add_argument("check", help="The check's name, as the report gives it.")
+    verdict.add_argument("verdict", choices=("pass", "fail"))
+    verdict.add_argument("--note", required=True, metavar="why", help="Why, in a sentence.")
     return parser
 
 
@@ -67,6 +73,34 @@ def _report(name: str) -> int:
     run = SavedRun(folder)
     print(_results.report(run))
     return _results.exit_code(_results.judge_run(run))
+
+
+def _verdict(args: argparse.Namespace) -> int:
+    root = results_root()
+    every = {f"{path.parent.name}/{planned.name}/{planned.attempt}": (run, planned)
+             for path in sorted(root.glob("*/run.json"))
+             if (run := _readable(path.parent)) for planned in run.planned
+             if (run.folder_of(planned) / "attempt.json").exists()}
+    run, planned = every.get(args.attempt.strip("/"), (None, None))
+    if run is None or planned is None or (attempt := run.attempt(planned)) is None:
+        print(f"no attempt is called {args.attempt}. The saved attempts are: {', '.join(every) or 'none'}",
+              file=sys.stderr)
+        return 2
+    try:
+        _results.decide(planned, attempt, args.check, args.verdict, args.note)
+    except _results.VerdictRefused as refused:
+        print(refused, file=sys.stderr)
+        return 2
+    print("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
+    return 0
+
+
+def _readable(folder: Path) -> SavedRun | None:
+    """A damaged run can't keep the others from being judged."""
+    try:
+        return SavedRun(folder)
+    except AttemptError:
+        return None
 
 
 def _targets(names: Sequence[str]) -> tuple[list[Target], list[Target]]:
@@ -197,7 +231,13 @@ def _count(number: int, what: str) -> str:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        return _report(args.run) if args.command == "report" else _run(args)
+        match args.command:
+            case "report":
+                return _report(args.run)
+            case "verdict":
+                return _verdict(args)
+            case _:
+                return _run(args)
     except (RunStopped, AttemptError) as stopped:
         print(stopped, file=sys.stderr)
         return 2

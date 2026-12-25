@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -127,6 +128,29 @@ def settle(
         ))
     said = f"the maintainer said {verdict['verdict']}: {verdict['note']}"
     return shows(PASS if verdict["verdict"] == "pass" else broken, said)
+
+
+class VerdictRefused(Exception):
+    """The verdict would settle something that isn't the maintainer's to settle."""
+
+
+def decide(planned: Planned, attempt: SavedAttempt, check: str, said: str, note: str) -> None:
+    """Save the maintainer's verdict on a check that waits for one, with the
+    rule as they read it."""
+    result = judge(planned, attempt)
+    if not result.checks:
+        raise VerdictRefused(f"no check ran on this attempt: {'; '.join(result.reasons)}")
+    seen = {one["check"]: one for one in attempt.results() or []}
+    if check not in seen:
+        raise VerdictRefused(f"no check is called {check}. This attempt's checks are: {', '.join(seen)}")
+    if seen[check]["found"] != "needs a person":
+        (settled,) = (one for one in result.checks if one.id == check)
+        raise VerdictRefused(
+            f"the runner settled {check}, so it takes no verdict. It's {settled.result}: {settled.reason}")
+    attempt.save_verdict({
+        "check": check, "rule": seen[check]["rule"], "verdict": said, "note": note,
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    })
 
 
 def checks_hash() -> str:
