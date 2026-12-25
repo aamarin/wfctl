@@ -22,7 +22,10 @@ _HARMLESS_TOOLS = ("Read", "Glob", "Grep", "Skill", "Agent", "Task", "TodoWrite"
 _READERS = ("cat", "grep", "rg", "head", "tail", "wc", "diff", "ls", "stat", "test", "[", "[[")
 _GIT_READS = ("diff", "show", "log", "hash-object")
 # These save or send the text of a here-document, and run none of it.
-_KEEPS_TEXT = (*_READERS, "tee", "git", "gh", "wfctl", "echo", "printf", "cd", "mkdir")
+_KEEPS_TEXT = (*_READERS, "tee", "gh", "wfctl", "echo", "printf", "cd", "mkdir")
+# Other git commands, such as `git apply`, can carry out the text they're given.
+_GIT_KEEPS_TEXT = (*_GIT_READS, "commit", "tag", "add", "status", "branch", "switch", "checkout", "fetch",
+                   "push", "rev-parse")
 _WRITERS = ("tee", "touch", "truncate", "rm")
 _COPIERS = ("cp", "mv", "install", "ln")
 
@@ -149,7 +152,7 @@ def _answers(
     commands = _unwrapped(script).commands
     # What a here-document gives a program such as `python3` is a script. It can
     # come through a substitution, but one that only runs `date` never sees it.
-    runs = [c for c in commands if c.words and _name(c) not in _KEEPS_TEXT]
+    runs = [c for c in commands if c.words and not _keeps_text(c)]
     if runs and any(map(names.search, _everything(script)[1])):
         yield "unclear"
     for command in commands:
@@ -239,6 +242,12 @@ def _command_approves(command: _Command) -> Answer:
     if program in ("echo", "printf", "gh") and not command.piped and not _REVIEW_NOTES.search(text):
         return "no"
     return "unclear"
+
+
+def _keeps_text(command: _Command) -> bool:
+    if _name(command) == "git":
+        return _git_verb(command.words[1:])[0] in _GIT_KEEPS_TEXT
+    return _name(command) in _KEEPS_TEXT
 
 
 def _git_verb(args: Sequence[str]) -> tuple[str, Sequence[str]]:
