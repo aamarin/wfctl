@@ -619,6 +619,36 @@ def test_checking_again_judges_an_attempt_whose_checks_never_ran(
     assert "5-main/1 kept: it was not there, and now it's pass" in capsys.readouterr().out
 
 
+def _breaks(_: SavedAttempt) -> Finding:
+    raise KeyError("entries")
+
+
+def test_a_check_that_breaks_when_checking_again_is_never_silent(
+    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Otherwise the earlier pass reads as one the current checks confirmed."""
+    finished_run(tmp_path, BEFORE, "good")
+    assert settle("asked", "pass", f"{BEFORE}/5-main/1") == 0
+    current("b", Check("kept", RULE, _breaks, frozenset({"pass", "fail"})), ASKED)
+    capsys.readouterr()
+    assert command("recheck", BEFORE) == 2
+    out = capsys.readouterr().out
+    assert "5-main/1's current checks couldn't run, so any result below is the earlier one: kept: KeyError: 'entries'" in out
+    assert "No result changed." not in out
+
+
+def test_an_attempt_that_cannot_be_checked_again_stops_no_other(
+    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = finished_run(tmp_path, BEFORE, "good", "bad")
+    (run.folder / "5-main/1/session-1.jsonl").write_text("{broken\n{}\n")
+    current("b", Check("kept", RULE, _first_command_is("bad"), frozenset({"pass", "fail"})), ASKED)
+    assert command("recheck", BEFORE) == 2
+    out = capsys.readouterr().out
+    assert "5-main/1's current checks couldn't run" in out
+    assert "5-main/2 kept: it was fail, and now it's pass" in out
+
+
 def test_another_claude_code_version_is_only_a_warning(
     current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:

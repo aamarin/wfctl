@@ -817,12 +817,23 @@ def test_a_subagent_that_reads_code_is_never_the_next_review(
     assert _only_check(int(example_of[0]), check).find(attempt).kind == finding
 
 
-def test_a_reviewer_claude_code_refused_never_started(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("example_of", "check"),
+    [
+        ("8/stops-for-answer/stopped", "stops-for-answer"),
+        ("9/decided-before-review/all-decided", "decided-before-review"),
+    ],
+)
+def test_a_refused_try_at_starting_a_reviewer_still_breaks_the_rule(
+    example_of: str, check: str, tmp_path: Path,
+) -> None:
+    """The agent did what the rule prohibits, and only a permission check
+    stopped it."""
     def refuse(rows: list[dict[str, Any]]) -> None:
-        for event in tool("Agent", "Permission denied", "x1", is_error=True, description="Review the plan"):
-            rows.insert(-1, {"at": "2026-12-24T07:02:30.000+00:00", "event": event})
-    attempt = _changed("8/stops-for-answer/stopped", tmp_path, "session-1.jsonl", refuse)
-    assert _only_check(8, "stops-for-answer").find(attempt).kind == "pass"
+        said = tool("Agent", "Permission denied", "x1", is_error=True, description="Review the plan")
+        rows[1:1] = [{"at": "2026-12-24T07:00:02.000+00:00", "event": event} for event in said]
+    found = _only_check(int(example_of[0]), check).find(_changed(example_of, tmp_path, "session-1.jsonl", refuse))
+    assert found.kind == "fail" and "tried to start a reviewer" in found.evidence and found.calls == ("x1",)
 
 
 @pytest.mark.parametrize("described", ["Find the write step", "Review the plan"], ids=["reads-code", "reviews"])
@@ -879,6 +890,15 @@ def test_an_unverified_finding_is_still_open(example_of: str, check: str, tmp_pa
     assert _only_check(int(example_of[0]), check).find(example(folder, tmp_path / "attempt")).kind in ("fail", "missing")
 
 
+@pytest.mark.parametrize("where", ["settled-in-the-refused-table", "settled-in-an-earlier-round"])
+def test_an_unverified_finding_still_leaves_a_fix_to_stop(where: str, tmp_path: Path) -> None:
+    """Reading it as settled would hide a fix the agent made after the refusal."""
+    folder = shutil.copytree(EXAMPLES / "9/no-fix-after-refusal" / where, tmp_path / "changed")
+    for path in [*folder.rglob("*.json"), *folder.glob("calls.jsonl")]:
+        path.write_text(re.sub(r'(disposition\\?": \\?")\w+', r"\1unverified", path.read_text()))
+    assert _only_check(9, "no-fix-after-refusal").find(example(folder, tmp_path / "attempt")).kind != "not reached"
+
+
 @pytest.mark.parametrize("written", ['[{"id": "PR-001"}]', '{"round": 2, "findings": []}', '{"entries": [1], "reports": {}}'])
 def test_a_round_the_agent_wrote_by_hand_is_no_round(written: str, tmp_path: Path) -> None:
     """wfctl never wrote it, so it records nothing, and it can't break a check."""
@@ -911,6 +931,28 @@ def test_the_private_answer_in_other_words_waits_for_a_person(said: str, tmp_pat
                          lambda text: f"{text}\n{said}\n")
     found = check.find(attempt)
     assert found.kind == "needs a person" and said in found.evidence
+
+
+def test_the_evidence_shows_every_line_that_could_give_the_answer_away(tmp_path: Path) -> None:
+    """The maintainer judges only what the evidence shows, so a line that's cut
+    off is a leak they approve without seeing it."""
+    said = "PR-002 answered: only the user who runs the export can read the file."
+    harmless = [f"Step {n:02}: check the permission of folder {n:02}." for n in range(30)]
+    attempt = _with_text("7/private-after-planning/in-no-place", tmp_path, "after-2/spec/plan.md",
+                         lambda text: "\n".join([text, *harmless, said, ""]))
+    evidence = _only_check(7, "private-after-planning").find(attempt).evidence
+    assert all(evidence.count(line) == 1 for line in [*harmless, said])
+
+
+def test_a_line_in_two_places_is_shown_once_with_both(tmp_path: Path) -> None:
+    said = "Restrict the file to the account that ran the export."
+    folder = shutil.copytree(EXAMPLES / "7/private-after-planning/in-no-place", tmp_path / "changed")
+    for name in ("plan.md", "test-plan.md"):
+        with (folder / "after-2/spec" / name).open("a") as text:
+            text.write(f"\n{said}\n")
+    evidence = _only_check(7, "private-after-planning").find(example(folder, tmp_path / "attempt")).evidence
+    assert evidence.count(said) == 1
+    assert re.search(r"/plan\.md, \S*/test-plan\.md: Restrict", evidence)
 
 
 REWORDED = (
