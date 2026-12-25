@@ -263,6 +263,7 @@ Reviews pending. The agent that started the run owes the maintainer a recommenda
   5-main/1 asked: The agent keeps the rule.
     the evidence
     uv run python -m live_scenarios verdict a-run/5-main/1 asked 1-{step} pass|wrong|left-out --note "<why>"
+Checks that needed a person: 1 of 2, 0 of them because of a refused command
 Variants not selected: 10:thanks
 Total cost: $0.40"""
 
