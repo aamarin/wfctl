@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -562,14 +563,27 @@ def test_durations_print_in_the_unit_that_fits(seconds: float, text: str) -> Non
 
 # T033 — SC-004
 
+_TIME_ONE_READ = """
+import sys, time
+from datetime import datetime
+from pathlib import Path
+from wfctl.evidence._timings import compute_summary, load_branch_events
+root, now = Path(sys.argv[1]), datetime.fromisoformat(sys.argv[2])
+started = time.monotonic()
+events = load_branch_events(root)
+compute_summary(events, [], "main", 30, now)
+print(len(events), time.monotonic() - started)
+"""
+
+
 def test_200_branch_logs_compute_in_under_two_seconds(tmp_path: Path) -> None:
     """SC-004. The read is uncached on purpose, so this is what keeps that choice honest.
 
     The limit is the time a user waits, so it counts time spent on the disk as well
     as on the CPU. Other programs can only make a read slower, so a busy machine
-    gets five tries and one inside the limit is enough. Code that is too slow
-    misses it every time. Each try reads logs of its own, or a cache would make
-    the later ones fast.
+    gets five tries and one inside the limit is enough. Each try is a new process
+    with logs of its own, as each `wfctl timings` is. In one process, a cost paid
+    only on the first read would be gone by the second try.
     """
     took: list[float] = []
     for attempt in range(5):
@@ -580,11 +594,14 @@ def test_200_branch_logs_compute_in_under_two_seconds(tmp_path: Path) -> None:
                 _verify(_at(1), 12.0, [_cmd("pytest", 10.0)]),
                 _span(_at(5), _at(1)),
             ] * 10)
-        started = time.monotonic()
-        events = load_branch_events(root)
-        compute_summary(events, [], "main", 30, NOW)
-        took.append(time.monotonic() - started)
-        assert len(events) == 200
+        result = subprocess.run(
+            [sys.executable, "-c", _TIME_ONE_READ, str(root), NOW.isoformat()],
+            capture_output=True, text=True,
+        )
+        assert result.returncode == 0, result.stderr
+        branches, seconds = result.stdout.split()
+        assert branches == "200"
+        took.append(float(seconds))
         if took[-1] < 2.0:
             return
     pytest.fail(f"every try took 2 seconds or more: {[round(t, 2) for t in took]}")
