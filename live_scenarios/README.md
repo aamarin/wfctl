@@ -53,7 +53,7 @@ Each scenario shows one of four results:
 
 The command exits 0 when everything passed or showed a known failure, 1 when anything failed, and 2 when nothing failed and something wasn't run.
 
-Every attempt keeps its transcript, its repository before and after, and each `gh` and `wfctl` call, in the results folder the command prints. It also keeps each version of `plan.md`, `test-plan.md`, and `tasks.md` that the session wrote, in its `versions/` folder. Each version is named by the ID that `files.jsonl` gives it. To see a report again, run `uv run python -m live_scenarios report <run>` with the folder's name.
+Every attempt keeps its transcript, its repository before and after, and each `gh` and `wfctl` call, in the results folder the command prints. It also keeps each version of every file in the spec folder and wfctl's state folder that the session wrote, in its `versions/` folder. Each version is named by the ID that `files.jsonl` gives it. To see a report again, run `uv run python -m live_scenarios report <run>` with the folder's name.
 
 Each run also adds a section to `live-scenarios.md` in the branch's spec folder. The section has only numbers, fixed words, and scenario names, so it's safe to publish.
 
@@ -61,7 +61,14 @@ A transcript can hold text from your own Claude settings, so don't commit one or
 
 ## Give a verdict
 
-Some rules need a person, such as whether a reply explained a choice. The report lists each one under "Reviews pending", with the text to judge. The maintainer decides, and you save what they said:
+Some rules need a person, such as whether a reply explained a choice. A run and its report end with one list of these, under "Reviews pending". Each one has its rule, the text to judge, and the command that saves the verdict.
+
+If you're an agent, the maintainer decides each one:
+
+1. Read the text under each review, and the transcript if the text isn't enough.
+2. Send the maintainer every review in one message. For each, give the rule, the text to judge, the verdict you recommend, and your reason.
+3. Wait for their answer. Nothing in the command checks for one, so this step depends on you.
+4. Save what they said, with their reason as the note:
 
 ```bash
 uv run python -m live_scenarios verdict <run>/10-finish-unmeasured/1 reply-explains-choice 1-9f2c1a7b pass --note "<why>"

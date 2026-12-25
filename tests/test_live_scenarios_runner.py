@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -2117,3 +2118,102 @@ def test_a_comparison_counts_a_name_that_was_edited_out(
     _cli.main(["compare", "first", "second"])
     out = capsys.readouterr().out
     assert "first: 1 fail" in out and "second: 1 pass" in out
+
+# The one list of judgments a run leaves for the maintainer
+
+
+def test_a_failure_shows_whatever_is_said_about_a_pending_check(
+    again: Callable[..., tuple[int, str]], results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    failed, asks = finds("fail", id="kept-the-rule"), finds("needs a person", id="explained-it")
+    code, out = again("a", failed, asks)
+    assert code == 1 and "Scenario 5: fail" in out
+    assert shown(out, "explained-it") == ("not run", "review pending: made-up evidence")
+    assert judge_step(out, "pass", results, "explained-it") == 0
+    capsys.readouterr()
+    code, out = again("a", failed, asks)
+    assert code == 1 and "Scenario 5: fail" in out and shown(out, "explained-it")[0] == "pass"
+
+
+READ = ("plan.md, test-plan.md (2 lines):", "  Only its owner opens it.", "  It has a header row.")
+
+
+def asks(id: str, evidence: str = "does the new text give the answer away?") -> Check:
+    return Check(id, f"The rule of {id}.", lambda _: Finding("needs a person", evidence, read=READ),
+                 frozenset({"needs a person"}))
+
+
+def pending_list(out: str) -> list[str]:
+    """The list a report ends with, one text for each judgment."""
+    listed = re.search(r"^Reviews pending\. (.*?)^Variants not selected", out, re.M | re.S)
+    assert listed and "owes the maintainer a recommendation for each" in listed[1]
+    return re.split(r"^  (?=\d)", listed[1], flags=re.M)[1:]
+
+
+def printed_commands(out: str) -> list[list[str]]:
+    """Each `verdict` command, as a reader types it with an answer chosen."""
+    lines = re.findall(r"uv run python -m live_scenarios (verdict .*)", out)
+    return [shlex.split(line.replace("pass|wrong|left-out", "pass").replace("<why>", "I read it")) for line in lines]
+
+
+@pytest.fixture
+def two_pending(
+    run: Callable[..., int], results: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> Callable[[], str]:
+    """Run two scenarios that each leave judgments, and give what was printed."""
+    monkeypatch.setattr(_cli, "summary_path", lambda: tmp_path / "live-scenarios.md")
+
+    def start() -> str:
+        assert run(made_up(5, checks=(asks("first"), asks("second"))), made_up(6, checks=(asks("third"),))) == 2
+        return capsys.readouterr().out
+
+    return start
+
+
+def test_a_run_ends_with_one_list_of_every_judgment(
+    two_pending: Callable[[], str], claude: StandInClaude, results: Path, tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The maintainer gets every judgment at once, and a printed command that
+    didn't work would leave one unsaved."""
+    out = two_pending()
+    (name,) = [path.name for path in results.iterdir()]
+    listed = pending_list(out)
+    assert len(listed) == 3 and out.count("Reviews pending") == 1
+    for id, text in zip(("first", "second", "third"), listed, strict=True):
+        assert f"The rule of {id}." in text and "does the new text give the answer away?" in text
+        assert [text.count(line) for line in READ] == [1, 1, 1] and text.count(" verdict ") == 1
+    assert _cli.main(["report", name]) == 2
+    assert pending_list(capsys.readouterr().out) == listed
+    summary = (tmp_path / "live-scenarios.md").read_text()
+    assert not [said for said in (*READ, "does the new text") if said.strip() in summary]
+    started = len(claude.messages)
+    assert [_cli.main(command) for command in printed_commands(out)] == [0, 0, 0]
+    capsys.readouterr()
+    assert _cli.main(["report", name]) == 0
+    assert "Reviews pending: none" in capsys.readouterr().out
+    assert len(claude.messages) == started
+
+
+@pytest.mark.parametrize(("version", "evidence"), [("a", "is this new line private?"), ("b", "does the new text give the answer away?")],
+                         ids=["found-something-else", "new-checks"])
+def test_a_command_printed_before_a_recheck_settles_nothing(
+    version: str, evidence: str, two_pending: Callable[[], str], results: Path, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The maintainer would settle something they never read."""
+    monkeypatch.setattr("live_scenarios._results.checks_hash", lambda: "a" * 64)
+    old = printed_commands(two_pending())
+    (name,) = [path.name for path in results.iterdir()]
+    monkeypatch.setattr("live_scenarios._results.checks_hash", lambda: version * 64)
+    monkeypatch.setattr(_cli, "SCENARIOS", (
+        made_up(5, checks=(asks("first", evidence), asks("second", evidence))), made_up(6, checks=(asks("third", evidence),))))
+    _cli.main(["recheck", name])
+    new = printed_commands(capsys.readouterr().out)
+    for then, now in zip(old, new, strict=True):
+        assert then[3] != now[3] and _cli.main(then) == 2
+        assert f"The newest is {now[3]}" in capsys.readouterr().err
+    assert not list(results.rglob("verdicts.jsonl"))
+    _cli.main(["report", name])
+    assert len(pending_list(capsys.readouterr().out)) == 3
