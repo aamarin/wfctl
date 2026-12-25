@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from tests.conftest import cpu_time_under
 from wfctl.cli import app
 from wfctl.evidence._events import worktree_created
 from wfctl.evidence._timings import (
@@ -570,10 +571,9 @@ def test_200_branch_logs_compute_in_under_two_seconds(tmp_path: Path) -> None:
             _verify(_at(1), 12.0, [_cmd("pytest", 10.0)]),
             _span(_at(5), _at(1)),
         ] * 10)
-    started = time.monotonic()
-    events = load_branch_events(tmp_path)
-    compute_summary(events, [], "main", 30, NOW)
-    assert time.monotonic() - started < 2.0
+    with cpu_time_under(2.0):
+        events = load_branch_events(tmp_path)
+        compute_summary(events, [], "main", 30, NOW)
 
 
 # #935 — light runs and full runs apart

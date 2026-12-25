@@ -1,0 +1,89 @@
+"""The shared fixtures in `conftest.py`, for what no other test would notice.
+
+Tests get a copy of a repository built once per process (#942). A copy that led
+back to the original would let one test change what a later one starts from, and
+the later one would fail or pass for a reason nothing in it explains.
+"""
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from tests import conftest, test_review_gate
+from tests.conftest import from_template
+from tests.test_review_gate import Repos, git
+
+repos = test_review_gate.repos
+
+_REPOSITORIES: dict[str, Callable[[Path], object]] = {
+    "init_git": conftest.init_git,
+    "git_repo": conftest.git_repo,
+    "agent_dir": lambda path: from_template(conftest.build_host_branch, path),
+    "storyctl_dir": lambda path: from_template(conftest.build_ignoring_state, path),
+    "repos": lambda path: from_template(test_review_gate._build_repos, path),
+}
+
+
+def _files(root: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+@pytest.mark.parametrize("name", _REPOSITORIES)
+def test_a_change_to_one_copy_never_reaches_the_next(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str,
+) -> None:
+    """Every file is compared, so a commit, a config line, and a stray file all
+    count. No process may start for the second copy, since starting `git` for
+    every test is the cost the copy is there to remove."""
+    make = _REPOSITORIES[name]
+    first, second = tmp_path / "first", tmp_path / "second"
+    make(first)
+    built = _files(first)
+    for path in first.rglob("*"):
+        if path.is_file():
+            path.chmod(0o644)
+            path.write_text("changed\n")
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        pytest.fail(f"copying {name} started {args}")
+
+    monkeypatch.setattr(subprocess, "Popen", refuse)
+    make(second)
+
+    assert _files(second) == built
+
+
+def test_the_review_repositories_lead_only_to_their_own_copy(repos: Repos) -> None:
+    """A worktree's link to its repository is a full path, so a plain copy
+    commits into the template that every later test is copied from."""
+    here = str(repos.tmp.resolve()) + os.sep
+    listed = git(repos.main, "worktree", "list", "--porcelain")
+    folders = [line.removeprefix("worktree ") for line in listed.splitlines()
+               if line.startswith("worktree ")]
+    assert folders == [f"{here}widgets", f"{here}604-x", f"{here}630-x"]
+    assert git(repos.main, "remote", "get-url", "origin") == f"{here}origin.git"
+    for worktree in (repos.feature, repos.other):
+        assert git(worktree, "rev-parse", "--absolute-git-dir").startswith(f"{here}widgets/.git/")
+
+
+def test_a_bundle_folder_is_counted_without_listing_the_temp_folder(
+    bundle: Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`mktemp` gave the same names by listing the temp folder, which holds a few
+    folders for every test already run."""
+    base = tmp_path_factory.getbasetemp()
+    assert bundle.parent == base and re.fullmatch(r"bundle\d+", bundle.name)
+
+    def refuse(*args: object) -> None:
+        pytest.fail(f"listed {args}")
+
+    monkeypatch.setattr(os, "scandir", refuse)
+    monkeypatch.setattr(os, "listdir", refuse)
+    following = conftest.new_bundle_folder(base)
+
+    assert following == base / f"bundle{int(bundle.name.removeprefix('bundle')) + 1}"

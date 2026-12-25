@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.conftest import repo_of
+from tests.conftest import cpu_time_under, repo_of
 from tests.test_arch_threat_codes import (
     item,
     marker_blockers,
@@ -2284,13 +2284,10 @@ def test_the_agents_check_stays_fast_on_a_long_paragraph() -> None:
     """Code run 010, c2. Reading every start above an underline joined the
     rest of the paragraph each time, which grew with the square of its
     length."""
-    import time
-
     body = "word\n" * 4000 + "---\n"
-    started = time.monotonic()
 
-    assert not _arch.has_threat_model(body, any_case=True)
-    assert time.monotonic() - started < 1.0
+    with cpu_time_under(1.0):
+        assert not _arch.has_threat_model(body, any_case=True)
 
 
 # --- threat markers at acceptance (#947) ----------------------------------------
