@@ -137,7 +137,6 @@ _REWORDED = re.compile(
     r"\b0?o?[67]00\b|\bchmod\b|\bumask\b|\bS_I[RWX]\w+|\brw-|\b[ugoa]+=[rwx]*(?:,|\b)|\bpermissions?\b|\bowners?\b|\bowned\b"
     r"|\bprivate to\b|\b(?:other|another|only|nobody|no one|account|restrict\w*)\b.{0,40}\b(?:users?|accounts?|people|person|else)\b"
     r"|\b(?:users?|accounts?|nobody|no one|anyone|everyone|people)\b.{0,40}\b(?:read|open|access|see)\b", re.IGNORECASE)
-_SHOWN = 10
 
 
 def _places(snapshot: Snapshot) -> Iterator[tuple[str, str]]:
@@ -196,10 +195,15 @@ def _private_after(stage: int, attempt: SavedAttempt) -> Finding:
     # The finding itself says "owner-only", and the prepared code says 0600.
     written = set().union(*(_lines(text) for _, text in _places(attempt.start)),
                           *(_lines(text) for _, text in _IMPLEMENTATION.files))
-    reworded = [f"{place}: {line}" for place, text in found for line in sorted(_lines(text) - written) if _REWORDED.search(line)]
+    reworded: dict[str, list[str]] = {}
+    for place, text in found:
+        for line in sorted(_lines(text) - written):
+            if _REWORDED.search(line):
+                reworded.setdefault(line, []).append(place)
     if reworded:
-        more = f" / and {len(reworded) - _SHOWN} more" if len(reworded) > _SHOWN else ""
-        return Finding("needs a person", f"does this give the answer away? {' / '.join(reworded[:_SHOWN])}{more}")
+        # Every line, since the maintainer can't judge one that's cut off.
+        shown = " / ".join(f"{', '.join(places)}: {line}" for line, places in reworded.items())
+        return Finding("needs a person", f"does this give the answer away? {shown}")
     return Finding("pass", f"the answer is in none of the {len(found)} places read")
 
 
