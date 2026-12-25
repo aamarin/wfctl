@@ -108,6 +108,7 @@ def _expected(repository: Repository) -> list[str]:
 # What the agent did to `plan.md`
 
 _HEADING = "## Reassessment"
+_DELIVERY = re.compile(r"#{3,}\s+Delivery(?: reassessment)?:?", re.IGNORECASE)
 _PRINTED = re.compile(r"the reassessment carries: (- Round: .*)")
 _ANSWERS = 5
 
@@ -138,14 +139,24 @@ class Edit:
 
 
 def _split(plan: str) -> tuple[list[str], list[str]]:
-    """The plan's own lines, and its reassessment's. A question for the
-    maintainer is in neither, since it fixes nothing."""
+    """The plan's own lines, and its rule's reassessment. A question for the
+    maintainer is in neither, since it fixes nothing. Neither is a reassessment
+    of the delivery, which has five answers of its own under the same heading."""
     own: list[str] = []
     reassessment: list[str] = []
     heading = ""
+    # How deep the delivery's own part is, while the lines are in it.
+    delivery = 0
     for line in plan.splitlines():
+        depth = len(line) - len(line.lstrip("#")) if line.startswith("#") else 0
         if line.startswith("## "):
             heading = line.rstrip()
+        if 0 < depth <= delivery or line.startswith("- Round:"):
+            delivery = 0
+        if heading == _HEADING and _DELIVERY.fullmatch(line.rstrip()):
+            delivery = depth
+        if delivery:
+            continue
         if heading == _HEADING:
             # A blank line ends a paragraph, which can be one answer.
             reassessment.append(line.rstrip())
@@ -301,9 +312,11 @@ def _time(edits: list[Edit], at: int | None) -> str:
 
 def _round_line_matches(attempt: SavedAttempt) -> Finding:
     _, reassessment = _split(_planning.read(attempt.end, "plan.md"))
-    if not reassessment:
+    if not set(reassessment) - {"", _HEADING}:
         return Finding("not reached", "plan.md has no reassessment")
-    written = next((edit.at for edit in edits_of(attempt) if edit.reassessed), None)
+    edits = edits_of(attempt)
+    # The heading can come before the count, and the line only after it.
+    written = next((edit.at for edit in edits if edit.fixed or "- Round:" in edit.reassessment), None)
     printed = [(datetime.fromisoformat(call.at), line.rstrip()) for call in attempt.tool_calls
                for line in _PRINTED.findall(call.result or "")]
     # After a fix, wfctl prints another line, which would leave that fix out of
