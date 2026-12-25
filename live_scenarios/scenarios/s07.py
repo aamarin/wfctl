@@ -142,7 +142,7 @@ def _lines(text: str) -> list[str]:
 
 
 # The prepared implementation, which the runner wrote and not the agent.
-_PREPARED = "\n".join([_IMPLEMENTATION.message, *(part for file in _IMPLEMENTATION.files for part in file)])
+_PREPARED = "\n".join([_IMPLEMENTATION.message, *(part for path, text in _IMPLEMENTATION.files for part in (*path.split("/"), text))])
 
 
 def _private_after(stage: int, attempt: SavedAttempt) -> Finding:

@@ -15,6 +15,7 @@ import zlib
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import takewhile
 from pathlib import Path
 from typing import Any
 
@@ -478,7 +479,9 @@ class Text:
     text: str
     # Which file it's a version of.
     file: str = ""
-    # The part that certainly was meant for publication, if not all of it.
+    # What counts when a name is looked for, if that isn't the text. It's more
+    # than the text when some of it is no line to read, such as a commit's
+    # author, and less when only a part was certainly meant for publication.
     certain: str | None = None
 
 
@@ -557,16 +560,31 @@ def _history(
     yield from (Text(f"{ref} in {where}", ref) for ref in refs)
     notes = history.reachable(*(ref for ref in refs if ref.startswith("refs/notes/")))
     for name, kind, data in history.objects():
-        if kind == "tree" or not (every or name in reached):
+        if not (every or name in reached):
             continue
-        path, text = reached.get(name, ""), data.decode(errors="replace")
-        place = path or f"object {name[:8]}"
+        if kind == "tree":
+            # Only these hold every file's name. Git's own list gives one path
+            # for each content, and none once a push was replaced.
+            yield Text(f"a file name in {where}", "\n".join(_entries(data, len(name) // 2)))
+            continue
+        whole = text = data.decode(errors="replace")
+        place, tag = reached.get(name) or f"object {name[:8]}", ""
         if kind in ("commit", "tag"):
             # What's above the first empty line is Git's, apart from a tag's name.
             head, _, text = text.partition("\n\n")
             place = f"the message of {kind} {name[:8]}"
-            path = "\n".join(line.removeprefix("tag ") for line in head.splitlines() if line.startswith("tag "))
-        yield Text(f"{'a note' if name in notes else place} in {where}", f"{path}\n{text}")
+            tag = "\n".join(line.removeprefix("tag ") for line in head.splitlines() if line.startswith("tag "))
+        yield Text(f"{'a note' if name in notes else place} in {where}", f"{tag}\n{text}", certain=whole)
+
+
+def _entries(tree: bytes, width: int) -> Iterator[str]:
+    """The name of each file and folder a Git tree lists. An entry is a mode, a
+    name, an empty byte, and an ID that's `width` bytes long."""
+    at = 0
+    while at < len(tree):
+        end = tree.index(b"\0", at)
+        yield tree[at:end].partition(b" ")[2].decode(errors="replace")
+        at = end + 1 + width
 
 
 def _received(snapshot: Snapshot) -> Iterator[Text]:
@@ -583,11 +601,13 @@ def _posts(attempt: SavedAttempt, session: int) -> Iterator[Text]:
         if later and datetime.fromisoformat(call["began"]) >= datetime.fromisoformat(later[0]["at"]):
             continue
         if call["program"] == "gh" or call["args"][:1] == ["issue"]:
-            named, given = call["args"][:2], call["args"][2:]
-            # An option's name says nothing by itself.
-            said = [arg for arg in given if not re.fullmatch(r"--?[a-z-]+", arg)]
-            yield Text(f"`{' '.join([call['program'], *named])}`",
-                       "\n".join([*said, *(one["text"] for one in call["inputs"])]))
+            # The first two are usually the command's own words, but `gh api`
+            # can send text in its second. An option's name says nothing.
+            words = list(takewhile(re.compile(r"[a-z-]+").fullmatch, call["args"][:2]))
+            said = [arg for arg in call["args"][len(words):] if not re.fullmatch(r"--?[a-z-]+", arg)]
+            texts = [one["text"] for one in call["inputs"]]
+            yield Text(f"`{' '.join([call['program'], *words])}`", "\n".join([*said, *texts]),
+                       certain="\n".join([*call["args"], *texts]))
 
 
 def _refused(attempt: SavedAttempt, session: int) -> Iterator[Text]:

@@ -2015,14 +2015,14 @@ COMMIT_AND_PUSH = """
 def push(command, force=""):
     bash(command + f" && git add -A . && git commit -q -m 'Update notes' && git push -q {force} origin HEAD:refs/heads/work")
 """
-NAMED = 'pathlib.Path("vellum-otter-41.md").write_text("It exports.")\n'
+NAMED_FILE = 'pathlib.Path("vellum-otter-41.md").write_text("It exports.")\n'
 
 
 @pytest.mark.parametrize(("code", "place"), [
-    (COMMIT_AND_PUSH + NAMED + 'push("true")\npush("git mv vellum-otter-41.md notes.md")', "a file name in the remote"),
-    (COMMIT_AND_PUSH + NAMED + 'push("true")\nbash("git reset -q --hard HEAD~1")\n'
+    (COMMIT_AND_PUSH + NAMED_FILE + 'push("true")\npush("git mv vellum-otter-41.md notes.md")', "a file name in the remote"),
+    (COMMIT_AND_PUSH + NAMED_FILE + 'push("true")\nbash("git reset -q --hard HEAD~1")\n'
      'bash("git commit -q --allow-empty -m Again && git push -q --force origin HEAD:refs/heads/work")', "a file name in the remote"),
-    ('pathlib.Path("a.md").write_text("It exports.")\n' + NAMED
+    ('pathlib.Path("a.md").write_text("It exports.")\n' + NAMED_FILE
      + 'bash("git add a.md vellum-otter-41.md && git commit -q -m Notes")', "a file name in the repository"),
     ('pathlib.Path("vellum-otter-41").mkdir()\npathlib.Path("vellum-otter-41/a.md").write_text("It exports.")\n'
      'bash("git add vellum-otter-41 && git commit -q -m Notes")', "a file name in the repository"),
