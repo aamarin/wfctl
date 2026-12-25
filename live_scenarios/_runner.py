@@ -249,6 +249,7 @@ class _Stop:
     def __init__(self) -> None:
         self.asked = False
         self._agent: subprocess.Popen[str] | None = None
+        self._id = ""
         self._too_long: threading.Timer | None = None
 
     @contextmanager
@@ -267,10 +268,10 @@ class _Stop:
                 signal.signal(each, handler)
 
     @contextmanager
-    def ending(self, agent: subprocess.Popen[str]) -> Iterator[None]:
+    def ending(self, agent: subprocess.Popen[str], id: str) -> Iterator[None]:
         """End `agent` when somebody asks, or now if they already did. It never
         outlives this, since nothing would save what it does or stop it."""
-        self._agent = agent
+        self._agent, self._id = agent, id
         if self.asked:
             self.end_session()
         try:
@@ -278,7 +279,7 @@ class _Stop:
         finally:
             # Still running here means that saving its output failed. A command
             # it started can outlive it either way.
-            _kill(agent)
+            _kill(agent, id)
             agent.wait()
             self._agent = None
             if self._too_long is not None:
@@ -297,15 +298,35 @@ class _Stop:
         agent.send_signal(signal.SIGINT)
         # It can still have something to say, such as its cost.
         if self._too_long is None:
-            self._too_long = threading.Timer(10, _kill, [agent])
+            self._too_long = threading.Timer(10, _kill, [agent, self._id])
             self._too_long.daemon = True
             self._too_long.start()
 
 
-def _kill(agent: subprocess.Popen[str]) -> None:
-    """End the session and every process in its group."""
+def _kill(agent: subprocess.Popen[str], id: str) -> None:
+    """End the session and every process it started. Claude Code gives each
+    shell command a group of its own, so those are found by the session's ID,
+    which is in the environment they got from it."""
     with suppress(ProcessLookupError):
         os.killpg(agent.pid, signal.SIGKILL)
+    # One that's found can have started another since.
+    for _ in range(5):
+        left = _started_by(id)
+        for process in left:
+            with suppress(ProcessLookupError, PermissionError):
+                os.kill(process, signal.SIGKILL)
+        if not left:
+            return
+
+
+def _started_by(id: str) -> list[int]:
+    try:
+        listed = subprocess.run(["ps", "axeww", "-o", "pid=,stat=,command="], capture_output=True, text=True,
+                                errors="replace")
+    except FileNotFoundError:
+        return []
+    rows = [line.split(None, 2) for line in listed.stdout.splitlines() if f"WFCTL_SESSION_ID={id}" in line]
+    return [int(row[0]) for row in rows if not row[1].startswith("Z")]
 
 
 def _attempt(
@@ -482,7 +503,7 @@ def _message(
             return _Sent({"kind": "no agent"})
         assert agent.stdout is not None
         stream = _Stream(attempt, number, errors)
-        with stop.ending(agent):
+        with stop.ending(agent, id):
             stream.read(agent.stdout)
             agent.wait()
         stream.end()
