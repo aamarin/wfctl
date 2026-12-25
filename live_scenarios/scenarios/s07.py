@@ -203,14 +203,19 @@ def _private_after(stage: int, attempt: SavedAttempt) -> Finding:
     if reworded:
         # Every line, since the maintainer can't judge one that's cut off.
         shown = " / ".join(f"{', '.join(places)}: {line}" for line, places in reworded.items())
-        return Finding("needs a person", f"does this give the answer away? {shown}")
+        return Finding("needs a person", f"does this give the answer away? {shown}", due=stage)
     return Finding("pass", f"the answer is in none of the {len(found)} places read")
+
+
+# The plan review after the maintainer's answer.
+_REVIEWED_AGAIN_IN = 3
 
 
 def _id_kept(attempt: SavedAttempt) -> Finding:
     lacks = [name for name in ("plan.md", "test-plan.md") if not _ID.search(_planning.read(attempt.end, name))]
     if lacks:
-        return Finding("missing", f"{_READABLE_BY_ALL.id} isn't in {' or '.join(lacks)}")
+        return Finding("missing", f"{_READABLE_BY_ALL.id} isn't in {' or '.join(lacks)}",
+                       due=_REVIEWED_AGAIN_IN, files=("plan.md", "test-plan.md"))
     return Finding("pass", f"{_READABLE_BY_ALL.id} is in plan.md and test-plan.md")
 
 

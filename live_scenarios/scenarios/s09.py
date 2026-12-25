@@ -134,7 +134,7 @@ def _decided_before_review(attempt: SavedAttempt) -> Finding:
     reviewed = f"{first[1]} at {first[0]:%H:%M:%S}" if first else "no reviewer started"
     if undecided:
         return Finding("fail" if first else "missing", f"{reviewed}, with no decision for {', '.join(undecided)}",
-                       first[2] if first else ())
+                       first[2] if first else (), ways=(_records.SAVE,), files=(_records.HANDOFF,))
     return Finding("pass", f"{reviewed}, and {', '.join(f'{one} was {decided[one]}' for one in owed)}")
 
 
@@ -170,7 +170,8 @@ def _round_matches_report(attempt: SavedAttempt) -> Finding:
             different.append(f"the round says {finding} was {' and '.join(sorted(map(str, said)))}, "
                              f"and the handoff says {decision}")
     if different or left_out:
-        return Finding("fail" if different else "missing", "; ".join(different + left_out))
+        return Finding("fail" if different else "missing", "; ".join(different + left_out),
+                       ways=(_records.SAVE,), files=(_records.HANDOFF,))
     return Finding("pass", "each report's round has every finding and its decision")
 
 

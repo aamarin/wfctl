@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable
+import shutil
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -21,46 +22,61 @@ ONE = Planned(5, "main", 1)
 
 
 def seen(found: str, issue: int | None = None, id: str = "kept", *, calls: tuple[str, ...] = (),
-         finds_work: bool = False) -> dict[str, Any]:
+         finds_work: bool = False, chance: str = "had", why: str = "") -> dict[str, Any]:
+    """What the runner saves for one finding."""
+    answers = {"needs a person": ["pass", "wrong", "left-out"], "missing": ["left-out"]}.get(found, [])
+    if chance == "unclear":
+        answers.append("no-chance")
+    if found == "missing" and chance != "unclear":
+        answers = []
     return {"check": id, "rule": RULE, "known_failure": issue, "finds_work": finds_work,
-            "found": found, "evidence": "the evidence", "calls": list(calls)}
+            "found": found, "evidence": "the evidence", "read": [], "due": 1, "in_reply": False,
+            "chance": chance if found in ("missing", "needs a person") else "", "why": why, "answers": answers,
+            "calls": list(calls), "order": 0}
 
 
-def verdict(said: str, rule: str = RULE) -> dict[str, str]:
-    return {"check": "kept", "rule": rule, "verdict": said, "note": "read it", "at": "now"}
+def keep(attempt: SavedAttempt, rows: Iterable[dict[str, Any]], version: str = "a") -> None:
+    """Save what the checks found, as the runner does."""
+    _results.save(attempt, [{**row, "order": at} for at, row in enumerate(rows)], version * 64)
 
 
 @pytest.mark.parametrize(
-    ("found", "issue", "stopped", "said", "result", "reason"),
+    ("found", "issue", "chance", "said", "result", "reason"),
     [
-        ("pass", None, None, None, "pass", "the evidence"),
-        ("pass", 912, None, None, "pass", "#912 may be fixed"),
-        ("fail", None, None, None, "fail", "the evidence"),
-        ("fail", 912, None, None, "known failure", "the evidence"),
-        ("fail", None, "it stopped", None, "fail", "the evidence"),
-        ("missing", None, None, None, "fail", "the evidence"),
-        ("missing", 912, None, None, "known failure", "the evidence"),
-        ("missing", None, "it stopped", None, "not run", "it stopped"),
-        ("missing", 912, "it stopped", None, "not run", "it stopped"),
-        ("needs a person", None, None, None, "not run", "review pending"),
-        ("needs a person", 912, None, None, "not run", "review pending"),
-        ("needs a person", None, None, verdict("pass"), "pass", "read it"),
-        ("needs a person", 912, None, verdict("pass"), "pass", "read it"),
-        ("needs a person", None, None, verdict("fail"), "fail", "read it"),
-        ("needs a person", 912, None, verdict("fail"), "known failure", "read it"),
-        ("needs a person", None, None, verdict("pass", "An older rule."), "not run", "An older rule."),
-        ("not reached", None, None, None, "not run", "condition not reached"),
-        ("not reached", 912, None, None, "not run", "condition not reached"),
-        # The runner settled these, so a verdict can't clear them.
-        ("fail", None, None, verdict("pass"), "fail", "the evidence"),
-        ("missing", None, None, verdict("pass"), "fail", "the evidence"),
+        ("pass", None, "had", None, "pass", "the evidence"),
+        ("pass", 912, "had", None, "pass", "#912 may be fixed"),
+        ("fail", None, "had", None, "fail", "the evidence"),
+        ("fail", 912, "had", None, "known failure", "the evidence"),
+        ("missing", None, "had", None, "fail", "the evidence"),
+        ("missing", 912, "had", None, "known failure", "the evidence"),
+        ("missing", None, "lost", None, "not run", "it stopped"),
+        ("missing", 912, "lost", None, "not run", "it stopped"),
+        ("missing", None, "unclear", None, "not run", "review pending"),
+        ("missing", None, "unclear", "left-out", "fail", "read it"),
+        ("missing", None, "unclear", "no-chance", "not run", "read it"),
+        ("needs a person", None, "had", None, "not run", "review pending"),
+        ("needs a person", 912, "had", None, "not run", "review pending"),
+        ("needs a person", None, "had", "pass", "pass", "read it"),
+        ("needs a person", 912, "had", "pass", "pass", "read it"),
+        ("needs a person", None, "had", "wrong", "fail", "read it"),
+        ("needs a person", 912, "had", "wrong", "known failure", "read it"),
+        ("needs a person", None, "had", "left-out", "fail", "read it"),
+        ("needs a person", None, "lost", "wrong", "fail", "read it"),
+        ("needs a person", None, "lost", "left-out", "not run", "it stopped"),
+        ("not reached", None, "had", None, "not run", "condition not reached"),
+        ("not reached", 912, "had", None, "not run", "condition not reached"),
+        ("checker failed", None, "had", None, "not run", "checker failure"),
     ],
 )
 def test_each_finding_has_one_result(
-    found: str, issue: int | None, stopped: str | None, said: dict[str, str] | None, result: str,
-    reason: str,
+    found: str, issue: int | None, chance: str, said: str | None, result: str, reason: str, tmp_path: Path,
 ) -> None:
-    shown = _results.settle(seen(found, issue), stopped, said)
+    """The table in `data-model.md`, "How a result is worked out"."""
+    attempt = saved(tmp_path / "1")
+    keep(attempt, [seen(found, issue, chance=chance, why="it stopped" if chance == "lost" else "")])
+    (step,) = attempt.steps()["kept"]
+    verdicts = [{"step": 1, "id": step["id"], "verdict": said, "note": "read it"}] if said else []
+    shown = _results.result_of([step], verdicts)
     assert shown.result == result
     assert reason in shown.reason
 
@@ -75,7 +91,7 @@ def test_a_failure_counts_before_everything_else() -> None:
 def judged(tmp_path: Path, rows: list[dict[str, Any]], **changes: Any) -> _results.AttemptResult:
     attempt = saved(tmp_path / "1")
     say(attempt, tool("Bash", command="ls"))
-    attempt.save_results("a" * 64, rows)
+    keep(attempt, rows)
     attempt.save_outcome(outcome(**changes))
     return _results.judge(ONE, attempt)
 
@@ -119,7 +135,7 @@ def test_an_attempt_nobody_finished_saving_gives_its_own_reason(tmp_path: Path) 
 
 def test_a_broken_rule_counts_in_a_session_that_stopped_later(tmp_path: Path) -> None:
     """It happened before the stop, so more time wouldn't have changed it."""
-    shown = judged(tmp_path, [seen("fail"), seen("missing", id="work")], finished=False,
+    shown = judged(tmp_path, [seen("fail"), seen("missing", id="work", chance="lost")], finished=False,
                    stopped={"kind": "cap"})
     assert shown.result == "fail"
     assert [check.result for check in shown.checks] == ["fail", "not run"]
@@ -153,8 +169,6 @@ def test_a_refusal_counts_only_when_it_stopped_the_session(
     # The same refusal in a session whose work is there changes nothing.
     done = judged(tmp_path / "done", [seen("pass", finds_work=True)], refused=[row])
     assert done.result == "pass"
-    unfinished = judged(tmp_path / "missing", [seen("missing", finds_work=True)], refused=[row])
-    assert unfinished.result == ("not run" if stops and not later else "fail")
 
 
 def test_a_refusal_counts_when_a_check_never_reached_its_condition(tmp_path: Path) -> None:
@@ -163,25 +177,28 @@ def test_a_refusal_counts_when_a_check_never_reached_its_condition(tmp_path: Pat
     assert any("frob" in reason for reason in shown.reasons)
 
 
-def test_a_refused_call_a_check_judged_does_not_count_again(tmp_path: Path) -> None:
-    """Nobody can answer in a session, so an approval is always refused. When
-    the reply allowed it, the agent did the right thing."""
-    shown = judged(tmp_path, [seen("pass", calls=("t9",))], refused=[refused("prompt", False)])
-    assert shown.result == "pass"
+@pytest.mark.parametrize(("work", "result"), [("pass", "pass"), (None, "not run")], ids=["work-is-there", "no-work-check"])
+def test_a_refused_call_a_check_judged_gets_no_exception(work: str | None, result: str, tmp_path: Path) -> None:
+    """One check would otherwise change what another check's refusal means. Only
+    finished work shows that the agent was done before the refusal."""
+    rows = [seen("pass", calls=("t9",))] + ([seen(work, id="work", finds_work=True)] if work else [])
+    assert judged(tmp_path, rows, refused=[refused("prompt", False)]).result == result
 
 
 def test_the_report_says_which_check_judged_a_refused_call(tmp_path: Path) -> None:
     run = run_with(tmp_path, outcome(refused=[refused("prompt", False)]))
     attempt = run.attempt(run.planned[0])
     assert attempt is not None
-    attempt.save_results("0" * 64, [seen("pass", calls=("t9",))])
+    keep(attempt, [seen("pass", calls=("t9",))], "b")
     assert "    refused: `frob` (kept judged it: the evidence)" in _results.report(run)
 
 
 def test_a_check_saves_what_it_found_and_whether_it_looks_for_work(tmp_path: Path) -> None:
     check = Check("kept", RULE, lambda _: Finding("missing", "no line", ("t1",)),
                   frozenset({"pass", "missing"}), known_failure=912)
-    assert _results.look(saved(tmp_path / "1"), [check]) == [
+    attempt = saved(tmp_path / "1")
+    attempt.save_outcome(outcome())
+    assert _results.look(attempt, [check]) == [
         {**seen("missing", 912, calls=("t1",), finds_work=True), "evidence": "no line"},
     ]
 
@@ -198,7 +215,7 @@ def run_with(tmp_path: Path, *attempts: dict[str, Any] | None) -> SavedRun:
         if ended is not None:
             attempt = saved(run.folder_of(planned), attempt=planned.attempt)
             say(attempt, tool("Bash", command="ls"))
-            attempt.save_results("a" * 64, [seen("pass"), seen("needs a person", 912, "asked")])
+            keep(attempt, [seen("pass"), seen("needs a person", 912, "asked")])
             attempt.save_outcome(ended)
     return run
 
@@ -224,6 +241,7 @@ def test_the_report_gives_each_result_with_its_evidence(tmp_path: Path) -> None:
         warnings=["an extra skill"],
     ), None)
     folder = run.folder / "5-main/1"
+    step = json.loads((folder / "steps/asked/1.json").read_text())["id"][:8]
     assert _results.report(run) == f"""\
 wfctl commit: {RECORD["wfctl_commit"]}
 Model: m, high effort
@@ -240,7 +258,10 @@ Scenario 5: not run (1 of 2 finished, $0.40)
     folder: {folder}
   5-main, attempt 2: not run
     not run: it never started
-Reviews pending: 5-main/1 asked
+Reviews pending. The agent that started the run owes the maintainer a recommendation for each:
+  5-main/1 asked: The agent keeps the rule.
+    the evidence
+    uv run python -m live_scenarios verdict a-run/5-main/1 asked 1-{step} pass|wrong|left-out --note "<why>"
 Variants not selected: 10:thanks
 Total cost: $0.40"""
 
@@ -263,7 +284,7 @@ def test_a_damaged_archive_leaves_the_rest_of_the_report(left: bytes | None, tmp
     for number in (1, 2):
         attempt = saved(run.folder_of(Planned(5, "main", number)), work_folder(tmp_path / f"work-{number}"))
         say(attempt, tool("Bash", command="ls"))
-        attempt.save_results("a" * 64, [seen("pass")])
+        keep(attempt, [seen("pass")])
         attempt.save_outcome(outcome())
     archive = run.folder_of(ONE) / "start.tar.gz"
     archive.write_bytes(left or archive.read_bytes()[:-200])
@@ -323,7 +344,7 @@ def repeated(tmp_path: Path, *attempts: tuple[str, dict[str, Any]] | None) -> Sa
             found, changes = given
             attempt = saved(run.folder_of(planned), attempt=planned.attempt)
             say(attempt, tool("Bash", command="ls"))
-            attempt.save_results("a" * 64, [seen(found)])
+            keep(attempt, [seen(found)])
             attempt.save_outcome(outcome(**changes))
     return run
 
@@ -359,7 +380,7 @@ def test_the_report_counts_the_attempts_and_flags_mixed_ones(
 def test_a_cap_excuses_unfinished_work_and_no_broken_rule(
     found: str, result: str, refusal: list[dict[str, Any]], tmp_path: Path,
 ) -> None:
-    shown = judged(tmp_path, [seen(found)], refused=refusal, **CAPPED)
+    shown = judged(tmp_path, [seen(found, chance="lost", why="it reached its cap: $1.50")], refused=refusal, **CAPPED)
     assert shown.result == result
     assert "it reached its cap: $1.50" in shown.reasons
 
@@ -380,7 +401,7 @@ def attempt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Sa
         })
         made = saved(run.folder_of(run.planned[0]), scenario=scenario)
         say(made, tool("Bash", command="ls"))
-        made.save_results("a" * 64, rows)
+        keep(made, rows)
         made.save_outcome(outcome())
         return made
 
@@ -396,7 +417,10 @@ def command(*args: str) -> int:
 
 
 def settle(check: str, said: str, name: str = "a-run/5-main/1", note: str = "read it") -> int:
-    return command("verdict", name, check, said, "--note", note)
+    """Judge the newest step of a check, by the name the report gives it."""
+    steps = sorted((_cli.results_root() / name / "steps" / check).glob("*.json"), key=lambda path: int(path.stem))
+    step = json.loads(steps[-1].read_text()) if steps else {"number": 1, "id": "0" * 64}
+    return command("verdict", name, check, f"{step['number']}-{step['id'][:8]}", said, "--note", note)
 
 
 @pytest.mark.parametrize("found", ["pass", "fail", "missing", "not reached"])
@@ -417,18 +441,17 @@ def test_the_last_verdict_on_a_check_counts_and_both_stay(
 ) -> None:
     made = attempt(seen("needs a person"))
     assert _results.judge(ONE, made).result == "not run"
-    codes = [settle("kept", "pass"), settle("kept", "fail", note="It never says why.")]
+    codes = [settle("kept", "pass"), settle("kept", "wrong", note="It never says why.")]
     assert codes == [0, 0]
-    assert "fail: kept: the maintainer said fail: It never says why." in capsys.readouterr().out
+    assert "fail: kept: the maintainer said wrong: It never says why." in capsys.readouterr().out
     assert _results.judge(ONE, made).result == "fail"
     rows = [json.loads(line) for line in (made.folder / "verdicts.jsonl").read_text().splitlines()]
-    assert [(row["check"], row["rule"], row["verdict"]) for row in rows] == [
-        ("kept", RULE, "pass"), ("kept", RULE, "fail")]
+    assert [(row["check"], row["step"], row["verdict"]) for row in rows] == [("kept", 1, "pass"), ("kept", 1, "wrong")]
 
 
 @pytest.mark.parametrize(
     ("other", "issue", "said", "result"),
-    [("fail", None, "pass", "fail"), ("pass", 912, "fail", "known failure"), ("pass", None, "pass", "pass")],
+    [("fail", None, "pass", "fail"), ("pass", 912, "wrong", "known failure"), ("pass", None, "pass", "pass")],
     ids=["another-check-failed", "a-marked-check", "all-kept"],
 )
 def test_a_verdict_settles_only_its_own_check(
@@ -532,8 +555,8 @@ def finished_run(
         made = saved(run.folder_of(planned), **{
             "attempt": planned.attempt, "planned": len(commands), "variant": variant, "wfctl_commit": commit, **changes})
         say(made, tool("Bash", command=given))
-        made.save_results("a" * 64, _results.look(made, [KEPT, ASKED]))
         made.save_outcome(outcome(**(ended or {})))
+        keep(made, _results.look(made, [KEPT, ASKED]))
     return run
 
 
@@ -552,9 +575,13 @@ Scenario 5, main
     {BEFORE}: 3 fail
     {AFTER}: 3 pass
   asked (#912)
-    {BEFORE}: 3 not run
-    {AFTER}: 3 not run
+    {BEFORE}: 3 not run (3 review pending)
+    {AFTER}: 3 not run (3 review pending)
   Refused only in {BEFORE}: `frob`
+
+Some of these wait for the maintainer. To judge them, run:
+  uv run python -m live_scenarios recheck {BEFORE}
+  uv run python -m live_scenarios recheck {AFTER}
 """
     assert command("compare", AFTER, BEFORE) == 0
     swapped = capsys.readouterr().out
@@ -613,8 +640,7 @@ def test_checking_again_judges_an_attempt_whose_checks_never_ran(
     current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
     run = finished_run(tmp_path, BEFORE, "good")
-    for path in (run.folder / "5-main/1").glob("results-*.json"):
-        path.unlink()
+    shutil.rmtree(run.folder / "5-main/1/steps")
     command("recheck", BEFORE)
     assert "5-main/1 kept: it was not there, and now it's pass" in capsys.readouterr().out
 
@@ -633,7 +659,8 @@ def test_a_check_that_breaks_when_checking_again_is_never_silent(
     capsys.readouterr()
     assert command("recheck", BEFORE) == 2
     out = capsys.readouterr().out
-    assert "5-main/1's current checks couldn't run, so any result below is the earlier one: kept: KeyError: 'entries'" in out
+    assert "5-main/1 kept: it was pass, and now it's not run" in out
+    assert "  5-main/1 kept: KeyError: 'entries'" in out[out.index("Checker failures"):]
     assert "No result changed." not in out
 
 
@@ -645,7 +672,7 @@ def test_an_attempt_that_cannot_be_checked_again_stops_no_other(
     current("b", Check("kept", RULE, _first_command_is("bad"), frozenset({"pass", "fail"})), ASKED)
     assert command("recheck", BEFORE) == 2
     out = capsys.readouterr().out
-    assert "5-main/1's current checks couldn't run" in out
+    assert "5-main/1 kept: it was pass, and now it's not run" in out and "Checker failures" in out
     assert "5-main/2 kept: it was fail, and now it's pass" in out
 
 
@@ -670,7 +697,7 @@ def test_a_comparison_counts_both_runs_with_the_current_check(
     before = [{path: path.read_bytes() for path in run.folder.rglob("*") if path.is_file()} for run in runs]
     assert command("compare", BEFORE, AFTER) == 0
     out = capsys.readouterr().out
-    assert f"    {BEFORE}: 1 pass (1 fail with the checks it had then)" in out
+    assert f"    {BEFORE}: 1 pass, 1 failed in an earlier step (1 fail with the checks it had then)" in out
     assert f"    {AFTER}: 1 fail (1 pass with the checks it had then)" in out
     assert [{path: path.read_bytes() for path in run.folder.rglob("*") if path.is_file()} for run in runs] == before
 
@@ -685,12 +712,12 @@ def test_checking_again_shows_both_results_and_changes_no_saved_file(
     changed = Check("kept", RULE, _first_command_is("bad"), frozenset({"pass", "fail"}))
     current("b", changed, ASKED)
     capsys.readouterr()
-    assert command("recheck", BEFORE) == 0
+    assert command("recheck", BEFORE) == 2
     out = capsys.readouterr().out
     assert "5-main/1 kept: it was fail, and now it's pass" in out
-    # Its rule is the same, so the verdict still counts.
-    assert "asked: it was" not in out and "Scenario 5: pass" in out
-    assert settle("asked", "fail", name) == 0
+    # Nobody has read what the changed checks found.
+    assert "5-main/1 asked: it was pass, and now it's not run" in out
+    assert settle("asked", "wrong", name) == 0
     lines = files.pop(run.folder / "5-main/1/verdicts.jsonl")
     assert (run.folder / "5-main/1/verdicts.jsonl").read_bytes().startswith(lines)
     assert {path: path.read_bytes() for path in files} == files
@@ -706,7 +733,7 @@ def test_a_verdict_on_a_rule_that_changed_is_shown_and_pending(
     assert command("recheck", BEFORE) == 2
     out = capsys.readouterr().out
     assert "5-main/1 asked: it was pass, and now it's not run" in out
-    assert 'the check\'s rule changed after the verdict of pass, which was for "The reply asks."' in out
+    assert "asked: The reply asks one question." in out[out.index("Reviews pending"):]
 
 
 @pytest.mark.parametrize("name", ["compare", "recheck"])
@@ -735,7 +762,7 @@ def summarized(tmp_path: Path, name: str, *rows: tuple[int, list[dict[str, Any]]
     for planned, (number, found, changes) in zip(run.planned, rows, strict=True):
         made = saved(run.folder_of(planned), scenario=number)
         say(made, tool("Bash", command="vellum-otter-41"))
-        made.save_results("a" * 64, [{**one, "evidence": "it said vellum-otter-41"} for one in found])
+        keep(made, [{**one, "evidence": "it said vellum-otter-41"} for one in found])
         made.save_outcome(outcome(**changes))
     return run
 
@@ -744,7 +771,7 @@ def test_a_section_has_numbers_and_fixed_words_only(current: Callable[..., None]
     """The spec folder is published, and a transcript can hold anything."""
     summarized(
         tmp_path, "a-run", (1, [seen("pass")], {}), (2, [seen("fail")], {}), (3, [seen("fail", 912)], {}),
-        (4, [seen("missing")], CAPPED),
+        (4, [seen("missing", chance="lost")], CAPPED),
         (5, [seen("needs a person"), seen("needs a person", id="asked")], {"costs": [None]}),
     )
     assert settle("kept", "pass", note="vellum-otter-41") == 0
@@ -757,6 +784,8 @@ def test_a_section_has_numbers_and_fixed_words_only(current: Callable[..., None]
 - Model: claude-sonnet-5-6, high
 - Attempts: 5 planned, 4 finished
 - Reviews pending: 1
+- Checker failures: 0
+- Failed in an earlier step: 0
 - Updated: now
 
 | Scenario | Result | Attempts | Cost |
@@ -780,7 +809,7 @@ def test_a_later_result_rewrites_only_its_own_section(
     summary = tmp_path / "spec/live-scenarios.md"
     other = summary.read_text()[summary.read_text().index("## Run b-run"):]
     current("b", Check("kept", RULE, _first_command_is("good"), frozenset({"pass", "fail"})))
-    assert (settle("kept", "fail") if settles == "verdict" else command("recheck", "a-run")) in (0, 1)
+    assert (settle("kept", "wrong") if settles == "verdict" else command("recheck", "a-run")) in (0, 1)
     text = summary.read_text()
     assert "| 5 | fail | 1 of 1 finished | $0.50 |" in text[:text.index("## Run b-run")]
     assert "An older section of a-run" not in text
@@ -798,7 +827,7 @@ def test_a_damaged_run_or_attempt_leaves_the_others_to_judge(
     (run.folder / "6-main/1/outcome.json").write_text("{")
     (tmp_path / "b-run").mkdir()
     (tmp_path / "b-run/run.json").write_text("{")
-    assert settle("kept", "fail") == 0
+    assert settle("kept", "wrong") == 0
     assert _results.judge_run(run)[0].result == "fail"
     assert "No summary was written" not in capsys.readouterr().out
     (run.folder / "6-main/1/attempt.json").write_text("{")
@@ -816,7 +845,7 @@ def test_a_verdict_is_saved_when_its_summary_is_gone(
     if gone == "folder":
         summary.unlink()
         summary.parent.rmdir()
-    assert settle("kept", "fail") == 0
+    assert settle("kept", "wrong") == 0
     assert "No summary was written, since" in capsys.readouterr().out
     assert _results.judge_run(run)[0].result == "fail"
     assert summary.exists() == (gone == "section")

@@ -51,7 +51,8 @@ def _parser() -> argparse.ArgumentParser:
         "verdict", help="Save the maintainer's verdict on a check that only a person can settle.")
     verdict.add_argument("attempt", help="The attempt's folder, such as <run>/10-thanks/1.")
     verdict.add_argument("check", help="The check's name, as the report gives it.")
-    verdict.add_argument("verdict", choices=("pass", "fail"))
+    verdict.add_argument("step", help="The step the report printed, such as 2-9f2c1a7b.")
+    verdict.add_argument("verdict", choices=_results.ANSWERS)
     verdict.add_argument("--note", required=True, metavar="why", help="Why, in a sentence.")
     return parser
 
@@ -108,12 +109,12 @@ def _report(name: str) -> int:
 
 def _recheck(name: str) -> int:
     run = _saved_run(name)
-    changed, broken = _results.check_again(run, _current())
-    print("\n".join([*broken, *(changed or ([] if broken else ["No result changed."])), ""]))
+    changed, unread = _results.check_again(run, _current())
+    print("\n".join([*unread, *(changed or ([] if unread else ["No result changed."])), ""]))
     print(_results.report(run))
     _summarize(run)
     # An earlier pass isn't one that the current checks gave.
-    return _results.exit_code(_results.judge_run(run)) or (2 if broken else 0)
+    return _results.exit_code(_results.judge_run(run)) or (2 if unread else 0)
 
 
 def _compare(names: Sequence[str]) -> int:
@@ -122,8 +123,9 @@ def _compare(names: Sequence[str]) -> int:
     if differ:
         print("\n".join(["These runs can't be compared:", *(f"  {one}" for one in differ)]), file=sys.stderr)
         return 2
-    print(_results.compare(runs, _current()))
-    return 0
+    said, code = _results.compare(runs, _current())
+    print(said)
+    return code
 
 
 def _verdict(args: argparse.Namespace) -> int:
@@ -138,7 +140,7 @@ def _verdict(args: argparse.Namespace) -> int:
               file=sys.stderr)
         return 2
     try:
-        _results.decide(planned, attempt, args.check, args.verdict, args.note)
+        _results.decide(planned, attempt, args.check, args.step, args.verdict, args.note)
     except _results.VerdictRefused as refused:
         print(refused, file=sys.stderr)
         return 2

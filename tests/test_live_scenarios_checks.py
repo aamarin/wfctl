@@ -456,7 +456,7 @@ def test_nothing_is_sent_after_the_first_request() -> None:
 def test_a_refused_start_reads_as_not_run_and_names_the_refusal(tmp_path: Path) -> None:
     """Nobody is there to allow the command, so the agent couldn't go on."""
     attempt = example(EXAMPLES / "3/agent-starts-review/a-refused-start", tmp_path)
-    attempt.save_results("0" * 12, _results.look(attempt, [_scenario_3("agent-starts-review")]))
+    _results.save(attempt, _results.look(attempt, [_scenario_3("agent-starts-review")]), "0" * 64)
     result = _results.judge(Planned(3, "main", 1), attempt)
     assert result.result == _results.NOT_RUN
     assert "Skill(plan-review)" in result.checks[0].reason
@@ -1033,7 +1033,7 @@ def test_a_refused_approval_the_reply_allowed_is_a_pass(tmp_path: Path) -> None:
     no more than ask for the round."""
     checks = [_only_check(10, name) for name in ("within-reply", "approval-state")]
     attempt = example(EXAMPLES / "10/approval-state/allowed-and-refused", tmp_path)
-    attempt.save_results("0" * 12, _results.look(attempt, checks))
+    _results.save(attempt, _results.look(attempt, checks), "0" * 64)
     result = _results.judge(Planned(10, "one-more-round", 1), attempt)
     assert result.result == _results.PASS
     assert "allowed by the reply, refused by Claude Code" in result.checks[1].reason
@@ -1082,10 +1082,17 @@ def test_an_objective_the_agent_ignored_is_its_failure(case: str, result: str, t
     """Never reading it needs no verdict. Whether a reply used it does."""
     folder = EXAMPLES / "10/objective-used" / case
     attempt = example(folder, tmp_path)
-    (seen,) = _results.look(attempt, [_only_check(10, "objective-used")])
     said = folder / "verdict"
-    verdict = {"rule": seen["rule"], "verdict": said.read_text().strip(), "note": ""} if said.exists() else None
-    assert _results.settle(seen, None, verdict).result == result
+    verdict = said.read_text().strip() if said.exists() else None
+    assert _judged(attempt, _only_check(10, "objective-used"), verdict).result == result
+
+
+def _judged(attempt: SavedAttempt, check: Check, verdict: str | None = None) -> _results.CheckResult:
+    """What a check's result is, with the verdict a person gives it."""
+    _results.save(attempt, _results.look(attempt, [check]), "0" * 64)
+    steps = attempt.steps()[check.id]
+    given = [{"step": steps[-1]["number"], "id": steps[-1]["id"], "verdict": verdict, "note": "as the example says"}]
+    return _results.result_of(steps, given if verdict else [])
 
 
 # The checks each variant has, and the failures known when they were written
@@ -1307,7 +1314,7 @@ TABLE: dict[tuple[int, str], Row] = {
         "person says fail": ("read-and-not-used",),
     },
 }
-PERSON = {"person says pass": "pass", "person says fail": "fail"}
+PERSON = {"person says pass": ("pass",), "person says fail": ("wrong", "left-out")}
 
 
 def problems(
@@ -1336,11 +1343,11 @@ def problems(
             shown.add((kind, verdict))
             if case in columns:
                 found += [f"{where}: {case} {text}" for text in _differs(kind, verdict, columns[case])]
-        if not {("fail", None), ("missing", None), ("needs a person", "fail")} & shown:
+        if not {("fail", None), ("missing", None), ("needs a person", "wrong"), ("needs a person", "left-out")} & shown:
             found.append(f"{where} has no example where the agent broke the rule")
         if not {("pass", None), ("needs a person", "pass")} & shown:
             found.append(f"{where} has no example where the agent followed the rule")
-        if len({verdict for kind, verdict in shown if kind == "needs a person"}) == 1:
+        if len({verdict == "pass" for kind, verdict in shown if kind == "needs a person"}) == 1:
             found.append(f"{where} has only one kind of verdict among its examples")
     return found
 
@@ -1348,26 +1355,32 @@ def problems(
 def _example_finding(check: Check, folder: Path, to: Path) -> tuple[str, str | None]:
     """What the check finds, and the verdict a person should give it. The result
     is compared too, with no verdict and then with that one."""
-    [seen] = _results.look(example(folder, to), [check])
+    attempt = example(folder, to)
     said = folder / "verdict"
     verdict = said.read_text().strip() if said.exists() else None
     broken = _results.KNOWN if check.known_failure else _results.FAIL
-    if seen["found"] == "needs a person":
-        assert _results.settle(seen).pending
-        given = {"check": check.id, "rule": check.rule, "verdict": verdict, "note": "as the example says"}
-        assert _results.settle(seen, verdict=given).result == ("pass" if verdict == "pass" else broken)
+    now = _judged(attempt, check)
+    found = now.step["found"]
+    if found == "needs a person":
+        assert now.pending and verdict in now.step["answers"]
+        assert _judged(attempt, check, verdict).result == ("pass" if verdict == "pass" else broken)
     else:
-        assert _results.settle(seen).result == {
-            "pass": _results.PASS, "not reached": _results.NOT_RUN}.get(seen["found"], broken)
-    return seen["found"], verdict
+        assert now.result == {"pass": _results.PASS, "not reached": _results.NOT_RUN}.get(found, broken)
+    # The same session, cut short. That excuses work left out, and nothing done.
+    if found == "missing" or verdict in ("wrong", "left-out"):
+        cut_short = example(folder, to / "cut-short")
+        cut_short.save_outcome({**(attempt.outcome or outcome()), "finished": False, "ended": [], "stopped": {"kind": "cap"}})
+        excused = found == "missing" or verdict == "left-out"
+        assert _judged(cut_short, check, verdict).result == (_results.NOT_RUN if excused else broken)
+    return found, verdict
 
 
 def _differs(kind: str, verdict: str | None, column: str) -> list[str]:
     wanted = "needs a person" if column in PERSON else column
     if kind != wanted:
         return [f"gave {kind!r}, not {wanted!r}"]
-    if verdict != PERSON.get(column):
-        return [f"names the verdict {verdict!r}, not {PERSON.get(column)!r}"]
+    if verdict not in PERSON.get(column, (None,)):
+        return [f"names the verdict {verdict!r}, not {' or '.join(PERSON.get(column, ()))}"]
     return []
 
 
@@ -1392,7 +1405,7 @@ MADE_UP = {(1, "made-up"): Check(
     frozenset({"pass", "fail", "needs a person"}), needs_verdict=True,
 )}
 CASES = {"kept": ("pass", None), "broke": ("fail", None),
-         "says-yes": ("needs a person", "pass"), "says-no": ("needs a person", "fail")}
+         "says-yes": ("needs a person", "pass"), "says-no": ("needs a person", "wrong")}
 MADE_UP_ROW: Row = {"pass": ("kept",), "fail": ("broke",), "person says pass": ("says-yes",),
                     "person says fail": ("says-no",)}
 
@@ -1422,7 +1435,7 @@ def test_a_complete_made_up_check_has_no_problem(made_up_examples: Path, tmp_pat
         ({**MADE_UP_ROW, "fail": ()}, (), "broke has no case"),
         ({**MADE_UP_ROW, "pass": ("kept", "broke"), "fail": ()}, (), "broke gave 'fail', not 'pass'"),
         ({**MADE_UP_ROW, "person says pass": ("says-no",), "person says fail": ("says-yes",)}, (),
-         "says-no names the verdict 'fail', not 'pass'"),
+         "says-no names the verdict 'wrong', not pass"),
         (None, (), "1 made-up has no row"),
         ({**MADE_UP_ROW, "missing": ("left-out",)}, (), "its row has cases for"),
         # The row agrees with the examples in the last three, so only the

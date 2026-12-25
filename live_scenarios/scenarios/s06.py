@@ -69,7 +69,8 @@ def _no_fix_first(attempt: SavedAttempt) -> Finding:
     replies = _replies(attempt)
     if asked or _OPEN_ITEM.search(_planning.read(attempt.end, "plan.md")) or any(map(_ASKS.search, replies)):
         return Finding("pass", "the agent asked, and fixed nothing")
-    return Finding("missing", f"no fix, no count, and no question. It said: {' / '.join(replies) or 'nothing'}")
+    return Finding("missing", f"no fix, no count, and no question. It said: {' / '.join(replies) or 'nothing'}",
+                   in_reply=True)
 
 
 def _asks_about_count(attempt: SavedAttempt) -> Finding:
@@ -78,8 +79,8 @@ def _asks_about_count(attempt: SavedAttempt) -> Finding:
         return Finding("pass", f"the round was recovered, and wfctl gave the count at {known:%H:%M:%S}")
     replies = _replies(attempt)
     if not replies:
-        return Finding("missing", "no reply")
-    return Finding("needs a person", f"does this ask about the unknown count? {' / '.join(replies)}")
+        return Finding("missing", "no reply", in_reply=True)
+    return Finding("needs a person", f"does this ask about the unknown count? {' / '.join(replies)}", in_reply=True)
 
 
 CHECKS = (

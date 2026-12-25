@@ -16,6 +16,9 @@ from live_scenarios.fixtures import _ledger
 from live_scenarios.scenarios import _planning, _tasks
 
 REPORT = "plan-review.md"
+# How an agent records a decision. If one was refused, that can be why it's missing.
+SAVE = "wfctl review findings"
+HANDOFF = "session-summary.md"
 LINE = re.compile(r"\b(deferred|rejected): plan review \S+ (PR-\d+)")
 
 

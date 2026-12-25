@@ -155,6 +155,15 @@ def blob_id(text: bytes) -> str:
     return hashlib.sha1(b"blob %d\0" % len(text) + text).hexdigest()
 
 
+def step_id(record: Mapping[str, Any], step: Mapping[str, Any]) -> str:
+    """Identifies what a check found, so a verdict can name what was read. Its
+    number, its time, and its place in the report aren't part of it, since the
+    same finding keeps its ID."""
+    held = {key: value for key, value in step.items() if key not in ("id", "number", "at", "order")}
+    about = [record[key] for key in ("wfctl_commit", "scenario", "variant", "attempt")]
+    return hashlib.sha256(json.dumps([about, held], sort_keys=True).encode()).hexdigest()
+
+
 def installed_files(work: Path) -> dict[str, str]:
     """Each file `install-skills` wrote in a work folder, with its hash."""
     found = {}
@@ -276,10 +285,26 @@ class SavedAttempt:
         path.write_bytes(text)
         return name
 
-    def save_results(self, checks: str, seen: Sequence[Mapping[str, Any]]) -> None:
-        """What each check found. A later version of the checks gets a file of
-        its own, so the earlier findings stay."""
-        _write_json(self.folder / f"results-{checks[:12]}.json", {"checks": checks, "seen": list(seen)})
+    def save_step(self, check: str, step: Mapping[str, Any]) -> int:
+        """Add what a check found under the next free number. A link fails when
+        its name is taken, so two rechecks at once can't share a number, and
+        nobody can read half a file."""
+        folder = self.folder / "steps" / check
+        folder.mkdir(parents=True, exist_ok=True)
+        number = max(self._numbers(folder), default=0) + 1
+        with tempfile.TemporaryDirectory(dir=folder, prefix=".") as writing:
+            while True:
+                written = Path(writing) / str(number)
+                _write_json(written, {**step, "id": step_id(self.record, step), "number": number})
+                try:
+                    os.link(written, folder / f"{number}.json")
+                    return number
+                except FileExistsError:
+                    number += 1
+
+    @staticmethod
+    def _numbers(folder: Path) -> list[int]:
+        return sorted(int(path.stem) for path in folder.glob("*.json") if path.stem.isdecimal())
 
     def save_verdict(self, verdict: Mapping[str, Any]) -> None:
         """Added after the earlier ones, so a changed mind stays on record."""
@@ -312,20 +337,23 @@ class SavedAttempt:
         path = self.folder / "outcome.json"
         return _json(path) if path.exists() else None
 
-    def results(self) -> list[dict[str, Any]] | None:
-        """What the checks found the last time they ran, or None."""
-        saved = sorted(self.folder.glob("results-*.json"), key=lambda path: path.stat().st_mtime_ns)
-        return _json(saved[-1])["seen"] if saved else None
+    def steps(self) -> dict[str, list[dict[str, Any]]]:
+        """What each check found, in order. Its number gives the order, since
+        Git doesn't keep a file's time."""
+        found: dict[str, list[dict[str, Any]]] = {}
+        for folder in sorted((self.folder / "steps").glob("*")):
+            for number in self._numbers(folder):
+                path = folder / f"{number}.json"
+                step = _json(path)
+                if step["id"] != step_id(self.record, step):
+                    raise AttemptError(f"{path} was changed after it was saved")
+                found.setdefault(folder.name, []).append(step)
+        return dict(sorted(found.items(), key=lambda own: own[1][-1]["order"]))
 
-    def checked_with(self) -> str | None:
-        """Which version of the checks found the last results."""
-        saved = sorted(self.folder.glob("results-*.json"), key=lambda path: path.stat().st_mtime_ns)
-        return str(_json(saved[-1])["checks"]) if saved else None
-
-    def verdicts(self) -> dict[str, dict[str, Any]]:
-        """The maintainer's last verdict on each check."""
+    def verdicts(self) -> list[dict[str, Any]]:
+        """Every verdict the maintainer gave, in order."""
         path = self.folder / "verdicts.jsonl"
-        return {row["check"]: row for row in (_lines(path) if path.exists() else [])}
+        return _lines(path) if path.exists() else []
 
     @property
     def sessions(self) -> list[int]:

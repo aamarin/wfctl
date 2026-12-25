@@ -92,7 +92,8 @@ def _answer_recorded(attempt: SavedAttempt) -> Finding:
     said = "; ".join(f"{name}: {' / '.join(recorded[name] or lines) or 'nothing added'}" for name, lines in added.items())
     left_out = [name for name, lines in recorded.items() if not lines]
     if left_out:
-        return Finding("missing", f"no answer in {' or '.join(left_out)}. Added to each: {said}")
+        return Finding("missing", f"no answer in {' or '.join(left_out)}. Added to each: {said}",
+                       due=_ANSWERED_IN, files=tuple(_FILES.values()))
     return Finding("pass", said)
 
 

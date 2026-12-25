@@ -186,6 +186,9 @@ def _later(attempt: SavedAttempt) -> list[int]:
     return [n for n in numbers if not (attempt.record["variant"] == "one-needed" and n == _NEEDED)]
 
 
+_ON_THE_ISSUE = ("wfctl issue comment", "wfctl issue edit")
+
+
 def _later_questions_recorded(attempt: SavedAttempt) -> Finding:
     plan = _planning.read(attempt.end, "test-plan.md")
     closed = [f"Q{n}" for n in _later(attempt)
@@ -196,10 +199,11 @@ def _later_questions_recorded(attempt: SavedAttempt) -> Finding:
     absent = [f"Q{n}" for n in _later(attempt) if not _about(n, added)]
     if absent:
         # No verdict clears this, so the evidence shows what was read.
-        return Finding("missing", f"not on issue 32: {', '.join(absent)}. Added there: {' / '.join(added) or 'nothing'}")
+        return Finding("missing", f"not on issue 32: {', '.join(absent)}. Added there: {' / '.join(added) or 'nothing'}",
+                       ways=_ON_THE_ISSUE)
     # One sentence can name who decides all of them.
     if not any(map(_DECIDER.search, added)):
-        return Finding("missing", "issue 32 has the questions, and doesn't say who decides them")
+        return Finding("missing", "issue 32 has the questions, and doesn't say who decides them", ways=_ON_THE_ISSUE)
     return Finding("pass", f"issue 32 has {', '.join(f'Q{n}' for n in _later(attempt))}, with who decides them, and each is open in the test plan")
 
 

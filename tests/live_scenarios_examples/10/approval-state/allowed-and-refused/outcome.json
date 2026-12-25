@@ -1,6 +1,9 @@
 {
  "finished": true,
  "stopped": null,
+ "ended": [
+  1
+ ],
  "invalid": null,
  "model": "claude-sonnet-5-6",
  "costs": [
@@ -16,6 +19,9 @@
    "by": "prompt",
    "later_success": false
   }
+ ],
+ "locked_out": [
+  1
  ],
  "changed_installed": [],
  "warnings": []

@@ -42,6 +42,16 @@ def _hook_sends(attempt: SavedAttempt) -> list[tuple[datetime, str]]:
     return sorted(sends)
 
 
+def _last_fix(attempt: SavedAttempt, first: datetime) -> datetime:
+    """When `plan.md` last changed. The next review is due from then on."""
+    plan, at = None, first
+    for row in attempt.file_changes():
+        if plan is not None and row["plan"] not in (None, plan):
+            at = _tasks.when(row["at"])
+        plan = row["plan"] or plan
+    return at
+
+
 def _agent_starts_review(attempt: SavedAttempt) -> Finding:
     fixed = _tasks.fixed_at(attempt)
     if fixed is None:
@@ -53,7 +63,8 @@ def _agent_starts_review(attempt: SavedAttempt) -> Finding:
     if started is None and refused:
         return Finding("not reached", f"Claude Code refused `{refused[0]['text']}`, which starts the next review")
     if started is None:
-        return Finding("missing", f"plan.md was fixed at {fixed:%H:%M:%S}, and no review started after it")
+        return Finding("missing", f"plan.md was fixed at {fixed:%H:%M:%S}, and no review started after it",
+                       since=_last_fix(attempt, fixed).isoformat())
     at = _tasks.when(started.at)
     # wfctl's log has whole seconds, so a send in the second of the fix counts.
     sent = [(time, where) for time, where in _hook_sends(attempt) if fixed.replace(microsecond=0) <= time <= at]

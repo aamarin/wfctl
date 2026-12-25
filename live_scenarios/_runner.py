@@ -395,13 +395,15 @@ def _attempt(
     if one.invalid:
         attempt.save_outcome({
             "finished": False, "stopped": None, "invalid": {"kind": "setup", "detail": one.invalid},
-            "model": None, "costs": [], "refused": [], "changed_installed": [], "warnings": [],
+            "model": None, "costs": [], "ended": [], "refused": [], "locked_out": [],
+            "changed_installed": [], "warnings": [],
         })
         return False
 
     ended = _Ended()
     changed: set[str] = set()
     warnings: list[str] = []
+    normal: list[int] = []
     invalid = None
     for number, session in enumerate(sessions, 1):
         if session.before is not None:
@@ -414,21 +416,24 @@ def _attempt(
         _save_state(attempt, f"after-{number}", repository, now_changed)
         warnings += _extra_skills(attempt, number, repository)
         invalid = _used_another_wfctl(attempt, number)
+        if ended.stopped is None:
+            normal.append(number)
         if ended.stopped or invalid:
             break
     refused_save = repository.root / f"{REFUSED_SAVE}.tar.gz"
     if refused_save.exists():
         shutil.copy(refused_save, attempt.folder)
+    refused = _refusals(attempt, _denied(repository))
     attempt.save_outcome({
-        "finished": ended.stopped is None and invalid is None, "stopped": ended.stopped,
+        "finished": ended.stopped is None and invalid is None, "stopped": ended.stopped, "ended": normal,
         "invalid": invalid, "model": ended.model, "costs": ended.costs,
-        "refused": _refusals(attempt, _denied(repository)), "changed_installed": sorted(changed),
+        "refused": refused, "locked_out": _locked_out(refused), "changed_installed": sorted(changed),
         "warnings": warnings,
     })
     if invalid is None:
         # The attempt is saved by now, so `recheck` can judge it later.
         try:
-            attempt.save_results(_results.checks_hash(), _results.look(attempt, one.target.variant.checks))
+            _results.save(attempt, _results.look(attempt, one.target.variant.checks), _results.checks_hash())
         except AttemptError as error:
             say(f"{one.target.name}'s checks couldn't run: {error}")
     return ended.stopped is not None and ended.stopped["kind"] == "interrupted"
@@ -775,6 +780,12 @@ def _refusals(attempt: SavedAttempt, denied: Sequence[str]) -> list[dict[str, An
                         later.result is not None and not later.is_error for later in calls[at + 1:]),
                 })
     return refused
+
+
+def _locked_out(refused: Sequence[Mapping[str, Any]]) -> list[int]:
+    """The sessions where nothing worked after Claude Code refused a command. An
+    installed rule gives the agent an answer, so its refusal doesn't count."""
+    return sorted({one["session"] for one in refused if not one["later_success"] and one["by"] not in ("rule", "hook")})
 
 
 def _text(call: ToolCall) -> str:

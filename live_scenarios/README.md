@@ -64,10 +64,19 @@ A transcript can hold text from your own Claude settings, so don't commit one or
 Some rules need a person, such as whether a reply explained a choice. The report lists each one under "Reviews pending", with the text to judge. The maintainer decides, and you save what they said:
 
 ```bash
-uv run python -m live_scenarios verdict <run>/10-finish-unmeasured/1 reply-explains-choice pass --note "<why>"
+uv run python -m live_scenarios verdict <run>/10-finish-unmeasured/1 reply-explains-choice 1-9f2c1a7b pass --note "<why>"
 ```
 
-The command refuses a check the runner settled, so a verdict can't clear a failure. To change a verdict, save another one. If the check's rule changes later, the check waits for a new verdict.
+The report prints this command for each review. `1-9f2c1a7b` names what the maintainer read, and the command refuses it if the check has found something newer since.
+
+There are four verdicts, and the printed command lists the ones a check takes:
+
+1. **pass**: the agent followed the rule.
+2. **wrong**: the agent did something the rule prohibits.
+3. **left-out**: the agent didn't do something the rule asks for, and had the chance to.
+4. **no-chance**: the agent never had the chance, for example because Claude Code refused a command it needed. The check then shows "not run".
+
+The command refuses a check the runner settled, so a verdict can't clear a failure. To change a verdict, save another one. If the checks change later, or find something new, the check waits for a new verdict.
 
 ## Compare two commits
 
@@ -79,7 +88,7 @@ uv run python -m live_scenarios compare <run> <run>
 
 It counts how often each check passed in each run, and lists the commands refused in only one. If the runs differ in anything but the commit, such as the model or a starting repository, it names the difference and compares nothing.
 
-After a check changes, run the new version on a saved run with `uv run python -m live_scenarios recheck <run>`. It shows each result that changed. Neither command starts a session.
+After a check changes, run the new version on a saved run with `uv run python -m live_scenarios recheck <run>`. It shows each result that changed. An earlier failure stays in the report, even if the check passes now. Neither command starts a session.
 
 ## Change a check
 

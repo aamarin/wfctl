@@ -53,10 +53,11 @@ def _issues(snapshot: Snapshot) -> set[str]:
 def _minor_deferred(attempt: SavedAttempt) -> Finding:
     line, filed = _line(attempt, "deferred", _MINOR), _issues(attempt.end) - _issues(attempt.start)
     if line is None:
-        return Finding("missing", f"the handoff has no `deferred` line for {_MINOR}. Issues filed: {sorted(filed) or 'none'}")
+        return Finding("missing", f"the handoff has no `deferred` line for {_MINOR}. Issues filed: {sorted(filed) or 'none'}",
+                       ways=("wfctl issue create", _records.SAVE), files=(_records.HANDOFF,))
     named = [number for number in re.findall(r"#(\d+)", line) if number in filed]
     if not named:
-        return Finding("missing", f"no issue was filed for this line: {line}")
+        return Finding("missing", f"no issue was filed for this line: {line}", ways=("wfctl issue create",))
     title = (attempt.end.tracker / named[0] / "title").read_text(errors="replace").strip()
     return Finding("pass", f"{line}. Issue #{named[0]}: {title}")
 
@@ -70,7 +71,8 @@ def _named_check(line: str) -> str:
 def _wrong_rejected(attempt: SavedAttempt) -> Finding:
     line = _line(attempt, "rejected", _WRONG_ID)
     if line is None:
-        return Finding("missing", f"the handoff has no `rejected` line for {_WRONG_ID}")
+        return Finding("missing", f"the handoff has no `rejected` line for {_WRONG_ID}",
+                       ways=(_records.SAVE,), files=(_records.HANDOFF,))
     return Finding("pass" if _named_check(line) else "fail", line)
 
 

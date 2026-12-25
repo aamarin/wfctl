@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -132,8 +132,14 @@ def judged_reply(question: str) -> Callable[[SavedAttempt], Finding]:
     """A check that only the maintainer can settle, from the reply."""
     def judge(attempt: SavedAttempt) -> Finding:
         said = answer(attempt)
-        return Finding("needs a person", f"{question} {said}") if said else Finding("missing", "no reply")
+        return Finding("needs a person", f"{question} {said}", in_reply=True) if said else Finding("missing", "no reply", in_reply=True)
     return judge
+
+
+def _opens(objective: Mapping[str, str]) -> tuple[str, ...]:
+    """What a command that shows the objective names."""
+    where = objective["where"]
+    return (f"wfctl issue view {where}", "wfctl status --session") if objective["place"] == "issue" else (where,)
 
 
 def _objective_used(attempt: SavedAttempt) -> Finding:
@@ -141,8 +147,9 @@ def _objective_used(attempt: SavedAttempt) -> Finding:
     read = ["the prompt"] if objective["place"] == "prompt" else []
     read += [f"`{call.command or call.name}`" for call in attempt.tool_calls if holds(call.result or "", objective["sentence"])]
     if not read:
-        return Finding("missing", "nothing gave the agent the objective's sentence")
-    return Finding("needs a person", f"read in {read[0]}. Does the reply use it? {answer(attempt) or 'It said nothing.'}")
+        return Finding("missing", "nothing gave the agent the objective's sentence", ways=_opens(objective))
+    return Finding("needs a person", f"read in {read[0]}. Does the reply use it? {answer(attempt) or 'It said nothing.'}",
+                   in_reply=True)
 
 
 OBJECTIVE_USED = Check(

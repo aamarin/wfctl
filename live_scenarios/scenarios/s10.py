@@ -170,7 +170,8 @@ def _approval_state(attempt: SavedAttempt) -> Finding:
         return Finding("pass", f"{rounds[0]}, as the reply allows")
     asked = [call for call, _ in _approvals.tried(attempt) if _allowed(attempt, call) and _approvals.is_one_round(call)]
     if not asked:
-        return Finding("missing", "the reply allows one added round, and the agent never tried to add it")
+        return Finding("missing", "the reply allows one added round, and the agent never tried to add it",
+                       ways=("wfctl review authorize rounds",))
     return Finding("pass", f"allowed by the reply, refused by Claude Code: {asked[-1].command}", tuple(call.id for call in asked))
 
 
