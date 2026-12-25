@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from live_scenarios import _cli, _results, _runner
+from live_scenarios import _cli, _look, _results, _runner
 from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRun
 from live_scenarios._cli import main
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
@@ -199,7 +199,7 @@ def test_a_check_saves_what_it_found_and_whether_it_looks_for_work(tmp_path: Pat
                   frozenset({"pass", "missing"}), known_failure=912)
     attempt = saved(tmp_path / "1")
     attempt.save_outcome(outcome())
-    assert _results.look(attempt, [check]) == [
+    assert _look.look(attempt, [check]) == [
         {**seen("missing", 912, calls=("t1",), finds_work=True), "evidence": "no line"},
     ]
 
@@ -557,7 +557,7 @@ def finished_run(
             "attempt": planned.attempt, "planned": len(commands), "variant": variant, "wfctl_commit": commit, **changes})
         say(made, tool("Bash", command=given))
         made.save_outcome(outcome(**(ended or {})))
-        keep(made, _results.look(made, [KEPT, ASKED]))
+        keep(made, _look.look(made, [KEPT, ASKED]))
     return run
 
 

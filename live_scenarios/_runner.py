@@ -22,7 +22,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, TextIO
 
-from live_scenarios import _results
+from live_scenarios import _look, _results
 from live_scenarios._actions import simple_commands
 from live_scenarios._attempt import (
     PUBLISHED,
@@ -435,7 +435,7 @@ def _attempt(
     if invalid is None:
         # The attempt is saved by now, so `recheck` can judge it later.
         try:
-            _results.save(attempt, _results.look(attempt, one.target.variant.checks), _results.checks_hash())
+            _results.save(attempt, _look.look(attempt, one.target.variant.checks), _results.checks_hash())
         except AttemptError as error:
             say(f"{one.target.name}'s checks couldn't run: {error}")
     return ended.stopped is not None and ended.stopped["kind"] == "interrupted"

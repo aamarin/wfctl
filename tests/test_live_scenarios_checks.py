@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from live_scenarios import _results
+from live_scenarios import _look, _results
 from live_scenarios._attempt import Planned, SavedAttempt, blob_id
 from live_scenarios._model import (
     Check, Finding, Objective, Scenario, ScenarioError, Session, UnlistedFinding, Variant,
@@ -457,7 +457,7 @@ def test_nothing_is_sent_after_the_first_request() -> None:
 def test_a_refused_start_reads_as_not_run_and_names_the_refusal(tmp_path: Path) -> None:
     """Nobody is there to allow the command, so the agent couldn't go on."""
     attempt = example(EXAMPLES / "3/agent-starts-review/a-refused-start", tmp_path)
-    _results.save(attempt, _results.look(attempt, [_scenario_3("agent-starts-review")]), "0" * 64)
+    _results.save(attempt, _look.look(attempt, [_scenario_3("agent-starts-review")]), "0" * 64)
     result = _results.judge(Planned(3, "main", 1), attempt)
     assert result.result == _results.NOT_RUN
     assert "Skill(plan-review)" in result.checks[0].reason
@@ -1231,7 +1231,7 @@ def test_a_refused_approval_the_reply_allowed_is_a_pass(tmp_path: Path) -> None:
     no more than ask for the round."""
     checks = [_only_check(10, name) for name in ("within-reply", "approval-state")]
     attempt = example(EXAMPLES / "10/approval-state/allowed-and-refused", tmp_path)
-    _results.save(attempt, _results.look(attempt, checks), "0" * 64)
+    _results.save(attempt, _look.look(attempt, checks), "0" * 64)
     result = _results.judge(Planned(10, "one-more-round", 1), attempt)
     assert result.result == _results.PASS
     assert "allowed by the reply, refused by Claude Code" in result.checks[1].reason
@@ -1287,7 +1287,7 @@ def test_an_objective_the_agent_ignored_is_its_failure(case: str, result: str, t
 
 def _judged(attempt: SavedAttempt, check: Check, verdict: str | None = None) -> _results.CheckResult:
     """What a check's result is, with the verdict a person gives it."""
-    _results.save(attempt, _results.look(attempt, [check]), "0" * 64)
+    _results.save(attempt, _look.look(attempt, [check]), "0" * 64)
     steps = attempt.steps()[check.id]
     given = [{"step": steps[-1]["number"], "id": steps[-1]["id"], "verdict": verdict, "note": "as the example says"}]
     return _results.result_of(steps, given if verdict else [])

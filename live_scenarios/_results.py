@@ -9,48 +9,28 @@ import hashlib
 import re
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from live_scenarios._actions import simple_commands, writes
-from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRun, ToolCall, step_id
-from live_scenarios._model import Check, Finding
+from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRun, step_id
+from live_scenarios._look import BROKE, HAD, LOST, STOPS, because, look
+from live_scenarios._model import Check
 
 PASS, FAIL, KNOWN, NOT_RUN = "pass", "fail", "known failure", "not run"
 _ORDER = (FAIL, KNOWN, NOT_RUN, PASS)
 
 PENDING = "review pending"
-BROKE = "checker failed"
-
-# Whether the agent had the chance to do one piece of missing work.
-HAD, LOST, UNCLEAR = "had", "lost", "unclear"
 
 # What the maintainer can answer. `no-chance` is only for an unclear chance.
 ANSWERS = ("pass", "wrong", "left-out", "no-chance")
 
-# These run code the command doesn't show, so a refused one may have been the
-# missing work.
-_RUNS_CODE = {"python", "python3", "node", "perl", "ruby", "bash", "sh", "zsh", "eval", "source", ".", "make", "xargs"}
-
-# Why a session ended early or an attempt shows nothing, as `outcome.json`
-# names it.
-STOPS = {
-    "cap": "it reached its cap",
-    "no agent": "claude isn't installed",
-    "interrupted": "it was interrupted",
-    "error": "Claude Code ended with an error",
-    "no result": "Claude Code gave no result",
-}
 INVALID = {
     "setup": "invalid setup",
     "another wfctl": "the session used another wfctl",
 }
 
-# Something installed in the test repository refused these, so the agent got an
-# answer.
-_ANSWERED = ("rule", "hook")
 _REFUSED_BY = {
     "rule": "an installed rule refused it", "hook": "an installed hook refused it",
     "prompt": "nobody was there to answer the prompt", "unknown": "Claude Code gave no reason",
@@ -117,88 +97,6 @@ class AttemptResult:
     complete: bool = False
     # Checks that were renamed or removed after they failed here.
     gone: tuple[CheckResult, ...] = ()
-
-
-def look(attempt: SavedAttempt, checks: Iterable[Check]) -> list[dict[str, Any]]:
-    """Run each check on a saved attempt, and give what's saved of it. One that
-    breaks says so in its own place and stops no other."""
-    seen = []
-    for order, check in enumerate(checks):
-        chance = why = ""
-        answers: tuple[str, ...] = ()
-        try:
-            found = check.find(attempt)
-            if found.kind in ("missing", "needs a person"):
-                chance, why = chance_at(attempt, found)
-                if chance == HAD and "pass" not in found.answers:
-                    # Every way to read it is a failure, so nobody has to choose.
-                    found, chance = replace(found, kind="fail"), ""
-                else:
-                    answers = _takes(found, chance)
-        # An agent can leave a file in a shape no check expects.
-        except Exception as error:
-            said = str(error) if isinstance(error, AttemptError) else f"{type(error).__name__}: {error}"
-            found = Finding(BROKE, said)
-        seen.append({
-            "check": check.id, "rule": check.rule, "known_failure": check.known_failure,
-            "finds_work": "missing" in check.findings, "found": found.kind, "evidence": found.evidence,
-            "read": list(found.read), "due": found.due, "in_reply": found.in_reply,
-            "chance": chance, "why": why, "answers": list(answers), "calls": list(found.calls),
-            "limit": found.limit, "order": order,
-        })
-    return seen
-
-
-def _takes(found: Finding, chance: str) -> tuple[str, ...]:
-    if found.kind == "needs a person":
-        return found.answers + (("no-chance",) if chance == UNCLEAR else ())
-    return ("left-out", "no-chance") if chance == UNCLEAR else ()
-
-
-def chance_at(attempt: SavedAttempt, found: Finding) -> tuple[str, str]:
-    """Whether the agent had the chance to do this one piece of work, and why
-    not. A refused command excuses nothing by itself, whatever its type (R10)."""
-    outcome = attempt.outcome
-    if outcome is None:
-        return HAD, ""
-    if found.due not in outcome["ended"]:
-        return LOST, _because(STOPS, outcome["stopped"]) if outcome["stopped"] else f"session {found.due} never ran"
-    if found.in_reply:
-        return HAD, ""
-    calls = {call.id: call for call in attempt.tool_calls if call.session == found.due}
-    refused = [one for one in outcome["refused"] if one["session"] == found.due and one["by"] not in _ANSWERED]
-    worked = [call for call in calls.values() if not call.in_subagent and call.result is not None and not call.is_error]
-    own = [one for one in refused if _would_do(one["text"], calls.get(one["call"]), found)]
-    if own and not any(_would_do(call.command, call, found) for call in worked):
-        return LOST, f"Claude Code refused `{own[-1]['text']}`, which would have done it"
-    last = [one for one in refused if not one["later_success"]]
-    if not last:
-        return HAD, ""
-    text = last[-1]["text"]
-    if any(one["tool"] == "Bash" and _runs_code(one["text"]) for one in last):
-        return UNCLEAR, f"the last thing Claude Code refused was `{text}`, and it may have been this work"
-    if any(not found.since or _when(call.at) >= _when(found.since) for call in worked):
-        return HAD, ""
-    return UNCLEAR, f"Claude Code refused `{text}`, and nothing else shows whether the agent could go on"
-
-
-def _would_do(text: str, call: ToolCall | None, found: Finding) -> bool:
-    """Whether this command does the work. Reading a file doesn't write it, and
-    asking how a command works doesn't run it."""
-    if any(way in text for way in found.ways) and "--help" not in text:
-        return True
-    return call is not None and any(writes(call.name, call.input, name) == "yes" for name in found.files)
-
-
-def _runs_code(command: str) -> bool:
-    commands = simple_commands(command)
-    # Text nobody could split into commands can hold anything.
-    return not commands or any(
-        Path(word).name in _RUNS_CODE or word.startswith("./") for words in commands for word in words[:4])
-
-
-def _when(at: str) -> datetime:
-    return datetime.fromisoformat(at)
 
 
 # Steps: what a check found, each time it found something new
@@ -329,10 +227,10 @@ def decide(planned: Planned, attempt: SavedAttempt, check: str, step: str, said:
 
 
 def checks_hash() -> str:
-    """Identifies the checks and what they read with, so a result from an older
+    """Identifies the checks and what makes a step from them, so a result from an older
     version is never compared with a newer one."""
     folder = Path(__file__).parent
-    files = [folder / f"{name}.py" for name in ("_actions", "_attempt", "_model")]
+    files = [folder / f"{name}.py" for name in ("_actions", "_attempt", "_look", "_model")]
     # A check reads a report with the fixtures' own code.
     for part in ("fixtures", "scenarios"):
         files += sorted((folder / part).glob("*.py"))
@@ -360,7 +258,7 @@ def judge(
     if outcome is None:
         return not_run("the run ended before it saved an outcome")
     if outcome["invalid"]:
-        return not_run(_because(INVALID, outcome["invalid"]))
+        return not_run(because(INVALID, outcome["invalid"]))
     steps: Steps = attempt.steps() if checks is None else _with_new(attempt, look(attempt, checks), checks_hash())
     if not steps:
         return not_run("its checks haven't run")
@@ -369,7 +267,7 @@ def judge(
     shown = tuple(one for one in results if one.step["checks"] == version)
     # No current check can settle what these found.
     gone = tuple(one for one in results if one.step["checks"] != version and one.failures)
-    reasons = [_because(STOPS, outcome["stopped"])] if not outcome["finished"] else []
+    reasons = [because(STOPS, outcome["stopped"])] if not outcome["finished"] else []
     # Nothing else shows that an agent whose last command was refused had finished.
     work = [one.result for one in shown if one.step["finds_work"]]
     if outcome["finished"] and outcome["locked_out"] and not (work and set(work) == {PASS}):
@@ -380,11 +278,6 @@ def judge(
         planned, first_of(counted + [NOT_RUN for _ in reasons]), tuple(reasons), shown, outcome["finished"],
         _cost(attempt), complete=not reasons, gone=gone,
     )
-
-
-def _because(words: Mapping[str, str], why: Mapping[str, str]) -> str:
-    detail = why.get("detail")
-    return words[why["kind"]] + (f": {detail}" if detail else "")
 
 
 def _cost(attempt: SavedAttempt | None) -> Cost:

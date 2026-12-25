@@ -17,7 +17,7 @@ from itertools import product
 from typing import Any
 from unittest.mock import patch
 
-from live_scenarios import _results
+from live_scenarios import _look, _results
 from live_scenarios._attempt import AttemptError, Planned, ToolCall
 from live_scenarios._model import Check, Finding
 from tests.live_scenarios_support import RECORD, outcome
@@ -246,7 +246,7 @@ class Attempt:
         """Run one check and add its step, as `_results.save` does."""
         key = (self.setting, check.id, check.findings, tuple(seen.items()))
         if key not in self.memo:
-            self.memo[key] = _results.look(self, [check])  # type: ignore[arg-type]
+            self.memo[key] = _look.look(self, [check])  # type: ignore[arg-type]
         self._steps.update(_results._with_new(self, self.memo[key], version))  # type: ignore[arg-type]
         return self._steps[check.id][-1]
 
@@ -305,9 +305,14 @@ class SimulatedCheck:
 # The defects, each one a mistake in a function of the runner
 
 
+def _home(name: str) -> Any:
+    """The module that has a function, and that calls it."""
+    return _results if hasattr(_results, name) else _look
+
+
 def _wrapped(name: str, change: Callable[..., Any]) -> dict[str, Callable[..., Any]]:
     """Replace a function with one that gets the real one first."""
-    real = getattr(_results, name)
+    real = getattr(_home(name), name)
     return {name: lambda *args, **more: change(real, *args, **more)}
 
 
@@ -341,7 +346,7 @@ def _crash_excuses(real: Callable[..., Any], planned: Planned, attempt: Attempt)
     if not any(check.broken for check in result.checks):
         return result
     before = attempt._steps
-    attempt._steps = {check: [{**step, "chance": _results.LOST} for step in own] for check, own in before.items()}
+    attempt._steps = {check: [{**step, "chance": _look.LOST} for step in own] for check, own in before.items()}
     try:
         return real(planned, attempt)
     finally:
@@ -374,8 +379,8 @@ DEFECTS: dict[str, Callable[[], dict[str, Callable[..., Any]]]] = {
     "version left out": lambda: _id_without("checks"),
     "steps replaced": lambda: _wrapped("_with_new", _steps_replaced),
     "stale verdicts taken": lambda: _wrapped("decide", _stale_verdict),
-    "any stop excuses": lambda: _chance(lambda was, attempt, _: was if attempt.outcome["finished"] else (_results.LOST, "")),
-    "nothing excuses": lambda: _chance(lambda *_: (_results.HAD, "")),
+    "any stop excuses": lambda: _chance(lambda was, attempt, _: was if attempt.outcome["finished"] else (_look.LOST, "")),
+    "nothing excuses": lambda: _chance(lambda *_: (_look.HAD, "")),
     "a crash excuses": lambda: _wrapped("judge", _crash_excuses),
     "last pass carried": lambda: _result(_last_pass),
     "failure not carried": lambda: _result(_not_carried),
@@ -390,13 +395,13 @@ DEFECTS: dict[str, Callable[[], dict[str, Callable[..., Any]]]] = {
     "evidence left out": lambda: _id_without("evidence", "read"),
     "not reached settles nothing": lambda: _meaning(lambda step, _, result: step["found"] == "not reached", None),
     "excused work passes": lambda: _meaning(
-        lambda step, verdict, result: result is None and step["chance"] == _results.LOST and bool(verdict or step["found"] == "missing"),
+        lambda step, verdict, result: result is None and step["chance"] == _look.LOST and bool(verdict or step["found"] == "missing"),
         _results.PASS),
     "a refusal excuses the reply": lambda: _wrapped(
         "chance_at", lambda real, attempt, found: real(attempt, replace(found, in_reply=False))),
     "a refusal excuses all work": lambda: _chance(
-        lambda was, attempt, found: (_results.LOST, "") if _refused_here(attempt, found) and not found.in_reply else was),
-    "an unclear chance blames": lambda: _chance(lambda was, *_: (_results.HAD, "") if was[0] == _results.UNCLEAR else was),
+        lambda was, attempt, found: (_look.LOST, "") if _refused_here(attempt, found) and not found.in_reply else was),
+    "an unclear chance blames": lambda: _chance(lambda was, *_: (_look.HAD, "") if was[0] == _look.UNCLEAR else was),
     "missing work can pass": lambda: _wrapped(
         "_takes", lambda real, found, chance: (*real(found, chance), "pass") if real(found, chance) else ()),
 }
@@ -407,7 +412,7 @@ def defect(name: str) -> Iterator[None]:
     """Put one mistake into the runner."""
     with contextlib.ExitStack() as changed:
         for function, change in DEFECTS[name]().items():
-            changed.enter_context(patch.object(_results, function, change))
+            changed.enter_context(patch.object(_home(function), function, change))
         yield
 
 
