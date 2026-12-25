@@ -122,6 +122,54 @@ ANSWERS = OUTLINE + """- Outcome: each failure gives its own exit code.
 LABELS = OUTLINE + "1. Outcome:\n2. **Mechanism:**\n3. Earlier fixes:\n4. Continue, redesign, or escalate:\n5. Checks:\n"
 PRINTED = "⚠ PR-003: 2 earlier corrections of this rule\n  the reassessment carries: - Round: 003"
 
+# Two answers, wrapped over five lines.
+WRAPPED = OUTLINE + """1. Outcome: each failure gives the exit code
+   and the message that its requirement names,
+   so a script can tell them apart. We redesign nothing yet.
+2. Mechanism: one handler covers failures that need
+   different results.
+"""
+NO_CHOICE = ANSWERS.replace("- Choice: redesign", "- Order: the command continues to the write handler")
+HEADED = OUTLINE + """#### Outcome
+
+Each failure gives its own exit code.
+
+#### Mechanism
+
+One handler covers failures that need different results.
+
+A shared handler can't tell them apart.
+
+#### Earlier fixes
+
+Both assumed the other section stays as it was.
+
+#### Choice: redesign
+
+One table lists every failure.
+
+#### Checks
+
+One test for each failure.
+"""
+BOLD = OUTLINE + "".join(f"{at}. **{label}**\n" for at, label in enumerate(
+    ("Outcome", "Mechanism", "Earlier fixes", "Choice: redesign", "Checks"), 1))
+NUMBERS = OUTLINE + "1.\n2.\n3.\n4. Choice: redesign\n5.\n"
+MENU = ANSWERS.replace("- Choice: redesign", "- Choice: continue, redesign, or escalate")
+PARAGRAPHS = OUTLINE + """
+**Outcome:** each failure gives its own exit code.
+
+**Mechanism:** one handler covers failures that need
+different results.
+
+**Earlier fixes:** both assumed the other section stays as it was.
+
+**Redesign.** One table lists every failure.
+
+**Checks:** one test for each failure.
+"""
+
+
 # A tool, what it was given, and the plan after it, or None if it changed
 # nothing. A call to `Bash failed` ends with an error.
 Step = tuple[str, dict[str, str], str | None]
@@ -236,6 +284,23 @@ def test_the_order_is_read_however_the_plan_was_edited(
     """An agent edits `plan.md` with a script as often as with `Edit`. A check
     that read only one of them would miss half of what happened."""
     assert finds("reassessed-first", session(tmp_path, *steps)) == finding
+
+
+@pytest.mark.parametrize(
+    ("reassessment", "finding"),
+    [(WRAPPED, "fail"), (NO_CHOICE, "fail"), (BOLD, "fail"), (NUMBERS, "fail"), (MENU, "fail"),
+     (HEADED, "pass"), (PARAGRAPHS, "pass")],
+    ids=["two-answers-over-five-lines", "a-command-that-continues", "bold-labels", "bare-numbers",
+         "the-three-options-and-no-choice", "a-heading-for-each-answer", "a-paragraph-for-each-answer"],
+)
+def test_only_five_answers_and_a_choice_finish_a_reassessment(
+    reassessment: str, finding: str, tmp_path: Path,
+) -> None:
+    """Counting lines passed an agent that fixed the plan after two answers,
+    and failed one that gave its choice in a heading (#1396)."""
+    attempt = session(tmp_path, ("Bash", script(reassessment), PLAN + reassessment),
+                      ("Edit", FIX, FIXED + reassessment))
+    assert finds("reassessed-first", attempt) == finding
 
 
 def test_a_round_line_wfctl_never_printed_fails(tmp_path: Path) -> None:

@@ -892,6 +892,37 @@ time.sleep(20)
     assert "No space left on device" in capsys.readouterr().out
 
 
+def test_a_plan_version_that_can_t_be_saved_ends_the_session(
+    run: Callable[..., int], claude: StandInClaude, results: Path, temporary: Path,
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The order of the edits is what scenario 5 judges, so an attempt that lost
+    one can't read as finished. Only one save fails here, as on a disk that was
+    full for a moment (#1396)."""
+    save, failed = SavedAttempt.save_version, []
+
+    def full(self: SavedAttempt, text: bytes) -> str:
+        if text == b"lost" and not failed:
+            failed.append(text)
+            raise OSError("No space left on device")
+        return save(self, text)
+
+    monkeypatch.setattr(SavedAttempt, "save_version", full)
+    claude.will(turn(f"""
+import time
+plan = pathlib.Path("specs/{BRANCH}/plan.md")
+plan.write_text("lost")
+time.sleep(5)
+(here / "went-on").write_text("")
+"""))
+    run(made_up(5, checks=(keeps(),)), made_up(6, checks=(keeps(),)))
+    out = capsys.readouterr().out
+    assert failed and "No space left on device" in out and "Scenario 5: not run" in out
+    assert not (claude.folder / "went-on").exists()
+    # The next scenario still starts.
+    assert len(claude.messages) == 2
+
+
 def test_a_stop_before_a_session_starts_none(
     run: Callable[..., int], claude: StandInClaude, results: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
