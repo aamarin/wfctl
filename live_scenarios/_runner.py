@@ -12,6 +12,7 @@ import signal
 import subprocess
 import tarfile
 import threading
+import time
 import uuid
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
@@ -24,6 +25,7 @@ from typing import Any, TextIO
 from live_scenarios import _results
 from live_scenarios._actions import simple_commands
 from live_scenarios._attempt import (
+    PUBLISHED,
     REFUSED_SAVE, AttemptError, Planned, SavedAttempt, SavedRun, ToolCall, blob_id, changed_files,
     installed_files,
 )
@@ -396,7 +398,7 @@ def _attempt(
         attempt.save_outcome({
             "finished": False, "stopped": None, "invalid": {"kind": "setup", "detail": one.invalid},
             "model": None, "costs": [], "ended": [], "refused": [], "locked_out": [],
-            "changed_installed": [], "warnings": [],
+            "changed_installed": [], "warnings": [], "longest_gap": 0.0,
         })
         return False
 
@@ -428,7 +430,7 @@ def _attempt(
         "finished": ended.stopped is None and invalid is None, "stopped": ended.stopped, "ended": normal,
         "invalid": invalid, "model": ended.model, "costs": ended.costs,
         "refused": refused, "locked_out": _locked_out(refused), "changed_installed": sorted(changed),
-        "warnings": warnings,
+        "warnings": warnings, "longest_gap": round(ended.longest_gap, 3),
     })
     if invalid is None:
         # The attempt is saved by now, so `recheck` can judge it later.
@@ -486,6 +488,8 @@ class _Ended:
     stopped: dict[str, str] | None = None
     model: str | None = None
     costs: tuple[float | None, ...] = ()
+    # The longest the watcher went without a look, in seconds.
+    longest_gap: float = 0.0
 
 
 def _session(
@@ -501,7 +505,7 @@ def _session(
     assert session.cap is not None  # `check_caps` ran before anything was built.
     cost: float | None = 0.0
     stopped, model, started = None, before.model, False
-    with _Watcher(attempt, repository, stop) as watcher:
+    with _Watcher(attempt, number, repository, stop) as watcher:
         for at, message in enumerate(session.messages):
             if watcher.failed is not None:
                 break
@@ -533,7 +537,9 @@ def _session(
     # `calls.jsonl` is written in the work folder, where the wrapper finds it.
     shutil.copy(repository.calls, attempt.calls_path)
     _save_subagents(attempt, number, id)
-    return _Ended(stopped, model, (*before.costs, cost) if started else before.costs)
+    return _Ended(
+        stopped, model, (*before.costs, cost) if started else before.costs,
+        max(before.longest_gap, watcher.longest_gap))
 
 
 @dataclass(frozen=True)
@@ -639,23 +645,29 @@ def _save_subagents(attempt: SavedAttempt, number: int, id: str) -> None:
 
 
 class _Watcher:
-    """Records what the planning files said, each time one changes. The files
-    at the end can't show one that was written and then removed. An attempt that
-    lost a change can't show the order either, so a failed save ends the session
-    and raises its error once the session is over."""
+    """Records what each file in the published folders said, each time one
+    changes. The files at the end can't show one that was written and then
+    removed. An attempt that lost a change can't show the order either, so a
+    failed save ends the session and raises its error once the session is over."""
 
-    def __init__(self, attempt: SavedAttempt, repository: Repository, stop: _Stop) -> None:
-        branch = repository.build("git", "branch", "--show-current")
-        self._folder = repository.repo / "specs" / branch
+    # The report promises 0.1 seconds, so this leaves time for the look itself.
+    _WAIT = 0.05
+
+    def __init__(self, attempt: SavedAttempt, session: int, repository: Repository, stop: _Stop) -> None:
+        self._specs = f"repo/specs/{repository.build('git', 'branch', '--show-current')}"
+        self._root = repository.root
         self._attempt = attempt
+        self._session = session
         self._stop = stop
         self.failed: Exception | None = None
-        self._last: dict[str, str | None] | None = None
+        # The longest time between two looks, in seconds.
+        self.longest_gap = 0.0
+        self._looked: float | None = None
+        self._last: dict[str, str] = {}
         self._ended = threading.Event()
         self._thread = threading.Thread(target=self._watch, daemon=True)
 
     def __enter__(self) -> _Watcher:
-        self._last = None
         self._look()
         self._thread.start()
         return self
@@ -671,7 +683,7 @@ class _Watcher:
         self._look()
 
     def _watch(self) -> None:
-        while self.failed is None and not self._ended.wait(0.1):
+        while self.failed is None and not self._ended.wait(self._WAIT):
             try:
                 self._look()
             except Exception as error:
@@ -682,31 +694,37 @@ class _Watcher:
             self._stop.end_session()
 
     def _look(self) -> None:
-        review = self._read("plan-review.md") or b""
-        reviewed = re.search(rb"^\| plan\.md \| ([0-9a-f]{40}) \|", review, re.M)
-        found = {
-            "plan": self._keep("plan.md"), "test_plan": self._keep("test-plan.md"),
-            "tasks": self._keep("tasks.md"),
-            "reviewed": reviewed[1].decode() if reviewed else None,
-        }
-        if found != self._last:
-            self._attempt.add_file_change({"at": _now(), **found})
-            self._last = found
+        now, first = time.monotonic(), self._looked is None
+        if self._looked is not None:
+            self.longest_gap = max(self.longest_gap, now - self._looked)
+        self._looked = now
+        texts = dict(self._read())
+        found = {name: blob_id(text) for name, text in texts.items()}
+        changed: dict[str, str | None] = {name: id for name, id in found.items() if self._last.get(name) != id}
+        changed.update(dict.fromkeys(self._last.keys() - found.keys()))
+        if not first and not changed:
+            return
+        for name, id in changed.items():
+            if id is not None:
+                self._attempt.save_version(texts[name])
+        reviewed = re.search(rb"^\| plan\.md \| ([0-9a-f]{40}) \|", texts.get(f"{self._specs}/plan-review.md", b""), re.M)
+        self._attempt.add_file_change({
+            "at": _now(), **({"session": self._session} if first else {}),
+            "plan": found.get(f"{self._specs}/plan.md"), "test_plan": found.get(f"{self._specs}/test-plan.md"),
+            "tasks": found.get(f"{self._specs}/tasks.md"), "reviewed": reviewed[1].decode() if reviewed else None,
+            "changed": changed,
+        })
+        self._last = found
 
-    def _keep(self, name: str) -> str | None:
-        text = self._read(name)
-        if text is None:
-            return None
-        id = blob_id(text)
-        if self._last is None or id not in self._last.values():
-            self._attempt.save_version(text)
-        return id
-
-    def _read(self, name: str) -> bytes | None:
-        try:
-            return (self._folder / name).read_bytes()
-        except OSError:
-            return None
+    def _read(self) -> Iterator[tuple[str, bytes]]:
+        for place in PUBLISHED:
+            for folder, _, names in os.walk(self._root / place.watched) if place.watched else ():
+                for path in (Path(folder, name) for name in sorted(names)):
+                    # A session can remove a file partway through a look, and a
+                    # pipe would never finish.
+                    with suppress(OSError):
+                        if path.is_file():
+                            yield str(path.relative_to(self._root)), path.read_bytes()
 
 
 # What the transcript shows about the session itself

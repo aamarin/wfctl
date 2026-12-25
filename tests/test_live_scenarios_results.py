@@ -33,7 +33,7 @@ def seen(found: str, issue: int | None = None, id: str = "kept", *, calls: tuple
     return {"check": id, "rule": RULE, "known_failure": issue, "finds_work": finds_work,
             "found": found, "evidence": "the evidence", "read": [], "due": 1, "in_reply": False,
             "chance": chance if found in ("missing", "needs a person") else "", "why": why, "answers": answers,
-            "calls": list(calls), "order": 0}
+            "calls": list(calls), "limit": "", "order": 0}
 
 
 def keep(attempt: SavedAttempt, rows: Iterable[dict[str, Any]], version: str = "a") -> None:

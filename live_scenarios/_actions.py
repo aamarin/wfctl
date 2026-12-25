@@ -132,6 +132,36 @@ def simple_commands(text: str) -> list[list[str]]:
         return []
 
 
+def sends(text: str) -> str:
+    """The part of a command that certainly publishes: each command that posts
+    or pushes, what's piped to it, and its here-documents."""
+    try:
+        commands, bodies = _everything(_read(text))
+    except _Unreadable:
+        return ""
+    if not any(map(_publishes, commands)):
+        return ""
+    return "\n".join([*(c.text for c in commands if c.piped or _publishes(c)), *bodies])
+
+
+def only_reads(text: str) -> bool:
+    """Whether a command only shows something. One that can't be read may not."""
+    try:
+        commands, _ = _everything(_read(text))
+    except _Unreadable:
+        return False
+    return all(
+        not c.writes and (_name(c) in (*_READERS, "echo", "printf", "cd")
+                          or _name(c) == "git" and _git_verb(c.words[1:])[0] in _GIT_READS)
+        for c in commands)
+
+
+def _publishes(command: _Command) -> bool:
+    program, args = _name(command), command.words[1:]
+    return (program == "gh" or program == "git" and _git_verb(args)[0] == "push"
+            or program == "wfctl" and args[:1] in (["issue"], ["store"]))
+
+
 def _judge(text: str, names: re.Pattern[str], judge: Callable[[_Command], Answer]) -> Answer:
     if not names.search(text):
         return "no"

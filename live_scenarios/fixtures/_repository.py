@@ -13,6 +13,7 @@ import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePath
 
+from live_scenarios._attempt import RECEIVED
 from live_scenarios._model import Session
 
 # Each of these leads out of the attempt: to a GitHub login, to the caller's
@@ -233,6 +234,7 @@ class Repository:
         self.build("git", "config", "user.name", "Fixture")
         self.commit("Start the project", {".gitignore": _GITIGNORE, **files})
         self.build("git", "init", "-q", "--bare", "-b", "main", str(self.origin))
+        self._log_received_names()
         self.build("git", "remote", "add", "origin", f"../{self.origin.name}")
         self.build("git", "push", "-q", "-u", "origin", "main")
         self.build("git", "remote", "set-head", "origin", "main")
@@ -245,6 +247,15 @@ class Repository:
             "verbs": {verb: command + args for verb, args in _TRACKER_VERBS.items()},
         }, indent=2))
         self.wfctl("install-skills", "--agent", "claude", "--yes", "--tracker", "local")
+
+    def _log_received_names(self) -> None:
+        """Keep the name of each branch and tag the remote gets. One that was
+        pushed and then deleted leaves nothing else behind."""
+        (self.origin / RECEIVED).touch()
+        hook = self.origin / "hooks/pre-receive"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text(f'#!/bin/sh\nwhile read -r old new ref; do echo "$ref"; done >> {RECEIVED}\n')
+        hook.chmod(0o755)
 
     def _add_program(self, name: str, behind: Path | None) -> None:
         path = self.programs / name

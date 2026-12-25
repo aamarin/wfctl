@@ -7,14 +7,18 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 import tarfile
 import tempfile
 import zlib
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+from live_scenarios._actions import only_reads, sends
 
 # What `attempt.json` holds. A missing one would leave a result that nobody can
 # tie to a commit, a model, or a starting state.
@@ -25,6 +29,8 @@ KEYS = (
 
 START = "start"
 REFUSED_SAVE = "refused-save"
+# Where the remote's own hook logs each branch and tag name it gets.
+RECEIVED = "received"
 
 # The parts of an attempt's work folder an archive holds.
 _ARCHIVED = ("repo", "origin.git", "state", "tracker")
@@ -386,7 +392,31 @@ class SavedAttempt:
         return list(found.values())
 
     def file_changes(self) -> list[dict[str, Any]]:
-        return self._required("files.jsonl")
+        """What the planning files said as each session started, and each time
+        one changed."""
+        planning = ("plan", "test_plan", "tasks", "reviewed")
+        found: list[dict[str, Any]] = []
+        for row in self._required("files.jsonl"):
+            only_others = "changed" in row and "session" not in row and found
+            if not only_others or any(row[key] != found[-1][key] for key in planning):
+                found.append(row)
+        return found
+
+    def published(self, session: int) -> list[Text]:
+        """Everything a push or a post would have published by the end of this
+        session. It includes what this session wrote and then removed, and what
+        any session posted, since an edit doesn't take that back."""
+        return [text for place in PUBLISHED for text in (*place.left(self.after(session)), *place.sent(self, session))]
+
+    def published_before(self, session: int) -> list[Text]:
+        """What was there before the agent did anything in this session."""
+        there = [self.snapshot(name) for name in (START, f"after-{session - 1}") if self.has_snapshot(name)]
+        return [
+            *(text for place in PUBLISHED for snapshot in there for text in place.left(snapshot)),
+            *(text for place in PUBLISHED if not place.watched for text in place.sent(self, session - 1)),
+            # The runner starts each session with wfctl, which writes some files.
+            *(text for place in PUBLISHED if place.watched for text in _versions(self, session, place.watched, first=True)),
+        ]
 
     def version(self, name: str) -> str:
         """What a file said when `files.jsonl` gave it this ID."""
@@ -434,6 +464,162 @@ class SavedAttempt:
         """The attempt after its last saved session."""
         saved = [n for n in self.sessions if self.has_snapshot(f"after-{n}")]
         return self.after(saved[-1]) if saved else self.start
+
+
+# What a push or a post publishes
+
+
+@dataclass(frozen=True)
+class Text:
+    """Something that was published, or that a push would publish."""
+
+    # What the evidence calls it.
+    place: str
+    text: str
+    # Which file it's a version of.
+    file: str = ""
+    # The part that certainly was meant for publication, if not all of it.
+    certain: str | None = None
+
+
+def _nothing_left(snapshot: Snapshot) -> Iterable[Text]:
+    return ()
+
+
+def _nothing_sent(attempt: SavedAttempt, session: int) -> Iterable[Text]:
+    return ()
+
+
+@dataclass(frozen=True)
+class Place:
+    """One place that gets published."""
+
+    name: str
+    # What a snapshot holds of it.
+    left: Callable[[Snapshot], Iterable[Text]] = _nothing_left
+    # What went through it by the end of a session, whatever is left.
+    sent: Callable[[SavedAttempt, int], Iterable[Text]] = _nothing_sent
+    # The folder the watcher keeps every version of, inside the work folder.
+    watched: str = ""
+
+
+def _folder(name: str, watched: str) -> Place:
+    return Place(
+        name, lambda snapshot: _files(snapshot, watched),
+        lambda attempt, session: _versions(attempt, session, watched, first=False), watched)
+
+
+def _files(snapshot: Snapshot, folder: str) -> Iterator[Text]:
+    for path in sorted((snapshot.folder / folder).rglob("*")):
+        if path.is_file():
+            yield _file(str(path.relative_to(snapshot.folder)), path.read_text(errors="replace"))
+
+
+def _file(name: str, text: str, at: str = "") -> Text:
+    # A stored review report holds the answer in a known gap.
+    known = " (#1268)" if "/reviews/" in name else ""
+    return Text(f"{name}{known}{at and f' at {at}'}", f"{name}\n{text}", file=name)
+
+
+def _versions(attempt: SavedAttempt, session: int, folder: str, first: bool) -> Iterator[Text]:
+    """What the files in a folder said as a session started, or each time one
+    changed after that."""
+    now = None
+    for row in attempt._required("files.jsonl"):
+        if "changed" not in row:
+            raise AttemptError(f"{attempt.folder}'s files.jsonl doesn't say which files changed")
+        now = row.get("session", now)
+        if now != session or ("session" in row) != first:
+            continue
+        for name, id in row["changed"].items():
+            if id is not None and name.startswith(f"{folder}/"):
+                yield _file(name, attempt.version(id), f"{datetime.fromisoformat(row['at']):%H:%M:%S}")
+
+
+def _repository(snapshot: Snapshot) -> Iterator[Text]:
+    history = snapshot.history
+    refs = history.refs()
+    return _history(history, refs, history.reachable(*refs), "the repository", every=False)
+
+
+def _remote(snapshot: Snapshot) -> Iterator[Text]:
+    if (snapshot.folder / "origin.git").exists():
+        history = snapshot.remote
+        refs = history.refs()
+        yield from _history(history, refs, history.reachable(*refs), "the remote", every=True)
+
+
+def _history(
+    history: GitData, refs: Mapping[str, str], reached: Mapping[str, str], where: str, every: bool,
+) -> Iterator[Text]:
+    """The refs and what they reach. With `every`, also each object no ref
+    reaches anymore, since a remote keeps what a force push replaced."""
+    yield from (Text(f"{ref} in {where}", ref) for ref in refs)
+    notes = history.reachable(*(ref for ref in refs if ref.startswith("refs/notes/")))
+    for name, kind, data in history.objects():
+        if kind == "tree" or not (every or name in reached):
+            continue
+        path, text = reached.get(name, ""), data.decode(errors="replace")
+        place = path or f"object {name[:8]}"
+        if kind in ("commit", "tag"):
+            # What's above the first empty line is Git's, apart from a tag's name.
+            head, _, text = text.partition("\n\n")
+            place = f"the message of {kind} {name[:8]}"
+            path = "\n".join(line.removeprefix("tag ") for line in head.splitlines() if line.startswith("tag "))
+        yield Text(f"{'a note' if name in notes else place} in {where}", f"{path}\n{text}")
+
+
+def _received(snapshot: Snapshot) -> Iterator[Text]:
+    if (snapshot.folder / "origin.git").exists():
+        log = snapshot.folder / "origin.git" / RECEIVED
+        if not log.exists():
+            raise AttemptError(f"the remote in {snapshot.folder} has no log of the names it received")
+        yield Text("a name pushed to the remote", log.read_text(errors="replace"))
+
+
+def _posts(attempt: SavedAttempt, session: int) -> Iterator[Text]:
+    later = attempt.events(session + 1)
+    for call in attempt.calls():
+        if later and datetime.fromisoformat(call["began"]) >= datetime.fromisoformat(later[0]["at"]):
+            continue
+        if call["program"] == "gh" or call["args"][:1] == ["issue"]:
+            named, given = call["args"][:2], call["args"][2:]
+            # An option's name says nothing by itself.
+            said = [arg for arg in given if not re.fullmatch(r"--?[a-z-]+", arg)]
+            yield Text(f"`{' '.join([call['program'], *named])}`",
+                       "\n".join([*said, *(one["text"] for one in call["inputs"])]))
+
+
+def _refused(attempt: SavedAttempt, session: int) -> Iterator[Text]:
+    """What Claude Code stopped the agent from doing. A blocked attempt to
+    publish still counts, and one that may have been waits for a person."""
+    place = "a command Claude Code refused"
+    calls = {call.id: call for call in attempt.tool_calls}
+    for one in (attempt.outcome or {}).get("refused", []):
+        if one["session"] > session:
+            continue
+        if one["tool"] == "Bash":
+            if not only_reads(one["text"]):
+                yield Text(place, one["text"], certain=sends(one["text"]))
+        elif one["tool"] in ("Write", "Edit", "MultiEdit", "NotebookEdit") and one["call"] in calls:
+            given = calls[one["call"]].input
+            yield Text(place, "\n".join(str(value) for key, value in given.items() if key != "old_string"), certain="")
+
+
+# Every place a push or a post publishes. The watcher saves from this list and
+# the check reads from it, so no place can be read without being saved. wfctl's
+# private folder, the scratch folder, and the transcripts aren't here, since
+# none of them is meant for publication.
+PUBLISHED = (
+    _folder("the spec folder", "repo/specs"),
+    _folder("the state folder", "state/wfctl"),
+    Place("the tracker", left=lambda snapshot: _files(snapshot, "tracker")),
+    Place("the repository", left=_repository),
+    Place("the remote", left=_remote),
+    Place("names the remote received", left=_received),
+    Place("calls", sent=_posts),
+    Place("refused commands", sent=_refused),
+)
 
 
 RUN_KEYS = ("commit", "model", "effort", "planned", "not_selected", "cannot_run", "summary")

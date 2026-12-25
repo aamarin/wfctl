@@ -47,6 +47,8 @@ class Finding:
     files: tuple[str, ...] = ()
     # What the maintainer can answer. A check leaves out one that can't be right.
     answers: tuple[str, ...] = ("pass", "wrong", "left-out")
+    # What it couldn't have seen, for the report to say beside the result.
+    limit: str = ""
 
 
 @dataclass(frozen=True)

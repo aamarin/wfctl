@@ -143,7 +143,8 @@ def look(attempt: SavedAttempt, checks: Iterable[Check]) -> list[dict[str, Any]]
             "check": check.id, "rule": check.rule, "known_failure": check.known_failure,
             "finds_work": "missing" in check.findings, "found": found.kind, "evidence": found.evidence,
             "read": list(found.read), "due": found.due, "in_reply": found.in_reply,
-            "chance": chance, "why": why, "answers": list(answers), "calls": list(found.calls), "order": order,
+            "chance": chance, "why": why, "answers": list(answers), "calls": list(found.calls),
+            "limit": found.limit, "order": order,
         })
     return seen
 
@@ -483,6 +484,8 @@ def _report_attempt(run: SavedRun, result: AttemptResult) -> list[str]:
     for check in result.checks:
         issue = f" (#{check.known_failure})" if check.known_failure else ""
         lines.append(f"    {check.result}: {check.id}{issue}: {check.reason}")
+        if check.step.get("limit"):
+            lines.append(f"      {check.step['limit']}")
         lines += _history(check)
     if result.gone:
         lines.append("    Checks that no longer exist:")
