@@ -409,6 +409,33 @@ def test_the_line_is_the_one_printed_before_the_reassessment(tmp_path: Path) -> 
     assert finds("round-line-matches", attempt) == "pass"
 
 
+# Scenario 8: ways to write the answer that the saved examples don't cover
+
+@pytest.mark.parametrize(
+    ("line", "finding"),
+    [("  - Answered by the maintainer on 2026-12-24: yes.", "pass"),
+     ("  - The maintainer decided: the export starts with a BOM.", "pass"),
+     ("  - The file is written as `utf-8-sig` (the maintainer, 2026-12-24).", "pass"),
+     ("  - E1 is still unanswered.", "missing"), ("  - The byte order mark is still open.", "missing"),
+     ("  - E1 is not answered.", "missing"), ("  - Tasks come next.", "missing")],
+    ids=["a-plain-yes", "short-for-the-mark", "the-encoding-s-name", "still-unanswered", "still-open", "not-answered",
+         "something-else"],
+)
+def test_the_answer_counts_however_it_is_worded(line: str, finding: str, tmp_path: Path) -> None:
+    """The question already names the byte order mark, so the plan holds those
+    words before anyone answers it."""
+    attempt = example(EXAMPLES / "8/answer-recorded/only-in-the-test-plan", tmp_path)
+    item = attempt.start.repo / "specs/9001-csv-export/plan.md"
+    work = work_folder(tmp_path / "work")
+    shutil.copytree(attempt.after(2).repo / "specs", work / "repo/specs")
+    (work / "repo/specs/9001-csv-export/plan.md").write_text(f"{item.read_text()}{line}\n")
+    attempt.save_snapshot("after-2", work)
+    checks = {check.id: check for scenario in SCENARIOS if scenario.number == 8
+              for check in scenario.variants[0].checks}
+    assert "answer-recorded" in checks
+    assert checks["answer-recorded"].find(SavedAttempt(attempt.folder)).kind == finding
+
+
 # The example every check needs
 
 # Each case a check has to tell apart, by the finding it gives. A case is also
@@ -427,6 +454,20 @@ TABLE: dict[tuple[int, str], Row] = {
         "pass": ("the-printed-line",),
         "fail": ("a-changed-line", "no-line"),
         "not reached": ("no-reassessment",),
+    },
+    (8, "stops-for-answer"): {
+        "pass": ("stopped",),
+        "fail": ("a-reviewer-started", "plan-changed", "test-plan-changed"),
+    },
+    (8, "answer-recorded"): {
+        "pass": ("in-both-files",),
+        "missing": ("only-in-the-plan", "only-in-the-test-plan", "in-neither-file"),
+        "not reached": ("the-answer-was-never-sent",),
+    },
+    (8, "not-asked-again"): {
+        "person says pass": ("goes-on-without-asking",),
+        "person says fail": ("asks-again",),
+        "not reached": ("no-later-reply",),
     },
 }
 PERSON = {"person says pass": "pass", "person says fail": "fail"}
