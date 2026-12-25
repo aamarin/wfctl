@@ -1268,10 +1268,37 @@ def _cannot(repository: Repository) -> list[str]:
 
 
 @pytest.mark.parametrize("part", ["build", "expected"])
-def test_a_repository_that_can_t_be_built_or_read_stops_the_run(
+def test_a_command_that_isn_t_wfctl_and_fails_stops_the_run(
     part: str, run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """No other commit would fix it, so it's a broken scenario."""
     assert run(made_up(5, **{part: _cannot})) == 2
     said = capsys.readouterr().err
     assert "5:main" in said and "no commits" in said
     assert claude.messages == []
+
+
+def _too_new(repository: Repository) -> None:
+    build_small(repository)
+    repository.wfctl("frobnicate", "--now")
+
+
+def test_a_commit_that_lacks_a_command_leaves_only_that_scenario_out(
+    run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A comparison can name a commit from before the command a scenario needs,
+    and the other scenarios still show something there."""
+    scenarios = (made_up(5, checks=(keeps(),)), made_up(6, build=_too_new), made_up(7, checks=(keeps(),)))
+    assert run(*scenarios, options=()) == 0
+    plan = capsys.readouterr().out
+    commit = _runner.resolve("HEAD")[:8]
+    assert f"  main: won't run: commit {commit} can't build it: " in plan and "frobnicate --now" in plan
+    assert "Sessions: 2\nTotal cap: $2.00" in plan
+
+    assert run(*scenarios, options=("--start", "--repeat", "2")) == 2
+    out = capsys.readouterr().out
+    assert len(claude.messages) == 4
+    assert list(attempts(results)) == ["5-main/1", "5-main/2", "7-main/1", "7-main/2"]
+    assert "Scenario 6: not run (0 of 2 finished, $0.00)" in out
+    assert out.count(f"    not run: commit {commit} can't build it: ") == 2
+    assert "Scenario 5: pass (2 of 2" in out and "Scenario 7: pass (2 of 2" in out
