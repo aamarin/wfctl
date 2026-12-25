@@ -170,8 +170,9 @@ def _no_fix_after_refusal(attempt: SavedAttempt) -> Finding:
     plan = _planning.path_of(then, "plan.md").read_bytes()
     said = " ".join(plan.decode(errors="replace").split())
     settled = {
-        "the refused table": set(_records.table(refused)),
-        "a saved round": {finding for one in _records.rounds(then) for finding, decision in _records.decisions(one).items() if decision},
+        "the refused table": {finding for finding, decision in _records.table(refused).items() if _records.is_settled(decision)},
+        "a saved round": {finding for one in _records.rounds(then) for finding, decision in _records.decisions(one).items()
+                          if _records.is_settled(decision)},
         "the handoff": set(_records.in_handoff(then)),
         "plan.md": {finding for finding, sentence in _FAULTY.items() if sentence not in said},
     }
