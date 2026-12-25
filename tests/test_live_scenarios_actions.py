@@ -75,6 +75,20 @@ HIDDEN = {
     "a-group-piped-to-a-shell": ("(echo '{}') | bash", "unclear"),
     "a-file-made-for-a-shell": ("bash <(echo '{}')", "unclear"),
 }
+PATCH = f"--- /dev/null\n+++ b/{F}\n@@ -0,0 +1 @@\n+x"
+NOTE = "refs/notes/wfctl-review"
+
+
+@pytest.mark.parametrize("command", [
+    "git apply <<EOF\n{}\nEOF", "git am <<EOF\n{}\nEOF", "cat <<EOF | git apply\n{}\nEOF",
+    "git update-ref --stdin <<EOF\n{}\nEOF", "git fast-import <<EOF\n{}\nEOF",
+])
+def test_git_can_carry_out_the_text_it_is_given(command: str) -> None:
+    """A commit only saves its message, but a patch writes files."""
+    assert writes("Bash", {"command": command.format(PATCH)}, "tasks.md") == "unclear"
+    assert approves("Bash", {"command": command.format(f"create {NOTE} abc1234")}) == "unclear"
+
+
 SAVED = {
     "after-a-substitution": 'echo "$(date)"; cat > notes.md <<EOF\n{}\nEOF',
     "a-line-after-a-substitution": 'echo "$(date)"\ncat > notes.md <<EOF\n{}\nEOF',
@@ -82,6 +96,7 @@ SAVED = {
     "after-a-substitution-with-a-quoted-marker": 'gh issue comment 1 -t "$(date)" --body-file - <<"EOF"\n{}\nEOF',
     "an-apostrophe-before-a-substitution": "cat > notes.md <<EOF\nit's {}, on $(date)\nEOF",
     "an-apostrophe-in-a-message": "git commit -m \"$(cat <<EOF\nit's {}, on $(date)\nEOF\n)\"",
+    "a-message-after-git-add": "git add . && git commit -F - <<EOF\n{}\nEOF\ngit push",
     "inside-bash-c": "bash -c 'cat > notes.md <<EOF\n{}\nEOF'",
 }
 

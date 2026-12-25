@@ -582,6 +582,7 @@ time.sleep(0.5)
     assert changed == [["plan"], ["test_plan"], ["tasks"], ["reviewed"], ["tasks"]]
     # The files at the end can't show what each one said before, either.
     assert [only(results).version(row["plan"]) for row in rows[:2]] == ["# Plan\n", "plan.md"]
+    assert only(results).version(rows[2]["test_plan"]) == "test-plan.md"
     assert only(results).version(rows[3]["tasks"]) == "tasks.md"
     assert rows[-1]["tasks"] is None and rows[-1]["reviewed"] == "a" * 40
 
@@ -927,13 +928,15 @@ time.sleep(5)
     assert len(claude.messages) == 2
 
 
+@pytest.mark.parametrize("own_group", [False, True], ids=["in-its-group", "in-a-group-of-its-own"])
 @pytest.mark.parametrize("ends", ["a-failed-save", "a-stop", "normally"])
 def test_nothing_a_session_started_outlives_it(
-    ends: str, run: Callable[..., int], claude: StandInClaude, results: Path, temporary: Path,
+    ends: str, own_group: bool, run: Callable[..., int], claude: StandInClaude, results: Path, temporary: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A command the session left running would go on changing the work folder
-    while it's saved, or after (#1396)."""
+    while it's saved, or after (#1396). Claude Code gives each shell command a
+    group of its own."""
     save = SavedAttempt.add_event
 
     def full(self: SavedAttempt, session: int, at: str, line: str) -> None:
@@ -944,7 +947,8 @@ def test_nothing_a_session_started_outlives_it(
     monkeypatch.setattr(SavedAttempt, "add_event", full)
     claude.will(turn(f"""
 import time
-child = subprocess.Popen(["sleep", "60"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+child = subprocess.Popen(["sleep", "60"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session={own_group})
 (here / "child").write_text(str(child.pid))
 tool("Bash", command="sleep 60 &")
 if {ends!r} == "a-stop":
