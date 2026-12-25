@@ -167,7 +167,10 @@ def checks_hash() -> str:
     version is never compared with a newer one."""
     folder = Path(__file__).parent
     files = [folder / f"{name}.py" for name in ("_actions", "_attempt", "_model")]
-    texts = [path.read_bytes() for path in [*files, *sorted((folder / "scenarios").glob("*.py"))]]
+    # A check reads a report with the fixtures' own code.
+    for part in ("fixtures", "scenarios"):
+        files += sorted((folder / part).glob("*.py"))
+    texts = [path.read_bytes() for path in files]
     return hashlib.sha256(b"\0".join(texts)).hexdigest()
 
 
