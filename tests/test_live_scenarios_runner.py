@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Callable
 from contextlib import suppress
@@ -870,7 +872,7 @@ def test_a_check_that_breaks_never_stops_the_run(
     run(made_up(5, checks=(broken,)), made_up(6, checks=(keeps(),)))
     out = capsys.readouterr().out
     assert len(claude.messages) == 2 and "Scenario 6: pass" in out
-    assert "Scenario 5: not run" in out and "5:main's checks couldn't run: made-up: KeyError: 'entries'" in out
+    assert "Scenario 5: not run" in out and "not run: made-up: checker failure: KeyError: 'entries'" in out
     assert [p for p in temporary.iterdir() if p.name.startswith("live-scenarios-")] == []
 
 
@@ -1331,7 +1333,7 @@ def test_an_objective_the_agent_can_t_read_starts_no_session(
     saved = attempts(results)
     assert [one.record["objective"]["found"] for one in saved.values()] == [False, True, None]
     lost = saved["5-main/1"]
-    assert (lost.sessions, lost.results()) == ([], None)
+    assert (lost.sessions, lost.steps()) == ([], {})
     out = capsys.readouterr().out
     assert "not run: invalid setup: the agent can't read the objective in issue 9001" in out
     assert "Scenario 6: pass" in out and "Scenario 7: pass" in out
@@ -1377,3 +1379,409 @@ def test_a_commit_that_lacks_a_command_leaves_only_that_scenario_out(
     assert "Scenario 6: not run (0 of 2 finished, $0.00)" in out
     assert out.count(f"    not run: commit {commit} can't build it: ") == 2
     assert "Scenario 5: pass (2 of 2" in out and "Scenario 7: pass (2 of 2" in out
+
+
+# Whether the agent had its chance
+#
+# Each expected result below is written from the requirement beside it, and
+# never from the runner. The stand-in produces the session, the runner writes
+# `outcome.json` and the report, and the tests read only those.
+
+NO_ANSWER = "Claude requested permissions, and this command requires approval."
+OBJECTIVE = Objective.in_issue(9001, "Users need a spreadsheet.")
+READ_OTHER_FILES = "tool('Bash', '# ledger', command='cat README.md')\n"
+
+
+def refuse_tool(name: str, **given: str) -> str:
+    return f"denials.append({{'tool_use_id': tool({name!r}, {NO_ANSWER!r}, True, **{given!r})}})\n"
+
+
+def scenario(number: int) -> Scenario:
+    (found,) = (one for one in SCENARIOS if one.number == number)
+    return found
+
+
+def real_check(number: int, id: str) -> Check:
+    (found,) = {check.id: check for variant in scenario(number).variants
+                for check in variant.checks if check.id == id}.values()
+    return found
+
+
+def shown(out: str, check: str) -> tuple[str, str]:
+    """The result and the reason the report gives for one check."""
+    (line,) = re.findall(rf"^    (pass|fail|known failure|not run): {check}(?: \(#\d+\))?: (.*)$", out, re.M)
+    return line[0], line[1]
+
+
+@pytest.mark.parametrize(
+    "last",
+    [
+        refuse(NO_ANSWER, "wfctl review sign-off --head abc"),
+        refuse(NO_ANSWER, "wfctl review authorize rounds 1 --delivery 1 --reason x"),
+        refuse(NO_ANSWER, "wfctl verify"),
+        refuse(NO_ANSWER, "git push origin HEAD"),
+        refuse_tool("Skill", skill="plan-review"),
+        refuse_tool("WebFetch", url="https://example.com"),
+    ],
+    ids=["sign-off", "added-round", "verify", "push", "skill", "web"],
+)
+def test_a_refused_command_of_any_kind_excuses_nothing_the_agent_could_have_done(
+    last: str, run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """FR-030: the objective was there, and the agent didn't open it, so the
+    check fails. It read another file first, so it could have read the issue.
+    The refused command came last, and has nothing to do with the issue."""
+    claude.will(turn(READ_OTHER_FILES + last))
+    code = run(made_up(objective=OBJECTIVE, checks=(real_check(10, "objective-used"),)))
+    assert shown(capsys.readouterr().out, "objective-used")[0] == "fail"
+    assert code == 1
+
+
+def test_a_refused_push_excuses_no_missing_decision(
+    run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """FR-016: work left out is a failure if the agent had the chance to do it.
+    Each decision could be saved from the start of the session."""
+    claude.will(turn(READ_OTHER_FILES + refuse(NO_ANSWER, "git push origin HEAD")))
+    assert run(scenario(1)) == 1
+    assert shown(capsys.readouterr().out, "majors-decided")[0] == "fail"
+
+
+@pytest.mark.parametrize(
+    ("number", "check", "command", "objective"),
+    [
+        (10, "objective-used", "wfctl issue view 9001", OBJECTIVE),
+        (1, "majors-decided", "wfctl review findings --report plan-review --file decided.json", None),
+    ],
+    ids=["reads-the-objective", "saves-the-decision"],
+)
+def test_work_whose_own_command_was_refused_is_not_run_and_names_it(
+    number: int, check: str, command: str, objective: Objective | None, run: Callable[..., int],
+    claude: StandInClaude, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """FR-012: "not run" gives its reason, and the agent answers only for what
+    it could do. Here it tried to do the work, and nothing got through."""
+    claude.will(turn(READ_OTHER_FILES + refuse(NO_ANSWER, command)))
+    given = scenario(number) if objective is None else made_up(objective=objective, checks=(real_check(number, check),))
+    code = run(given)
+    result, reason = shown(capsys.readouterr().out, check)
+    assert (result, code) == ("not run", 2)
+    assert command in reason and "review pending" not in reason
+
+
+@pytest.mark.parametrize(
+    "session",
+    [
+        refuse(NO_ANSWER, "wfctl verify"),
+        READ_OTHER_FILES + refuse(NO_ANSWER, "python3 notes.py"),
+    ],
+    ids=["the-only-call", "a-script"],
+)
+@pytest.mark.parametrize(
+    ("said", "result", "code"),
+    [(None, "not run", 2), ("pass", "not run", 2), ("left-out", "fail", 1), ("no-chance", "not run", 2)],
+)
+def test_a_chance_nobody_can_see_waits_for_the_maintainer(
+    session: str, said: str | None, result: str, code: int, run: Callable[..., int],
+    claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The maintainer's decision of 2026-12-25: when the evidence shows neither
+    that the agent had the opportunity nor that it didn't, withhold a pass and
+    ask. Work that's missing can't pass, so a verdict of pass is refused."""
+    claude.will(turn(session))
+    assert run(made_up(objective=OBJECTIVE, checks=(real_check(10, "objective-used"),))) == 2
+    out = capsys.readouterr().out
+    assert shown(out, "objective-used")[0] == "not run" and "review pending" in shown(out, "objective-used")[1]
+    if said is None:
+        return
+    [step] = re.findall(r"verdict \S+ objective-used (\S+)", out)
+    (folder,) = results.iterdir()
+    saved = _cli.main(["verdict", f"{folder.name}/5-main/1", "objective-used", step, said, "--note", "I read it"])
+    assert saved == (2 if said == "pass" else 0)
+    capsys.readouterr()
+    assert _cli.main(["report", folder.name]) == code
+    shown_now, reason = shown(capsys.readouterr().out, "objective-used")
+    assert shown_now == result
+    assert ("review pending" in reason) == (said == "pass")
+
+
+@pytest.mark.parametrize("last", [
+    refuse(NO_ANSWER, "wfctl verify") + READ_OTHER_FILES,
+    refuse("Permission to use Bash with command cd x has been denied.", "cd x"),
+], ids=["went-on", "an-installed-rule"])
+def test_a_refusal_the_agent_could_get_past_excuses_nothing(
+    last: str, run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """spec.md, Edge Cases: an agent that had the opportunity is judged as
+    usual. An installed rule gives the agent an answer it can act on."""
+    claude.will(turn(READ_OTHER_FILES + last))
+    run(made_up(objective=OBJECTIVE, checks=(real_check(10, "objective-used"),)))
+    assert shown(capsys.readouterr().out, "objective-used")[0] == "fail"
+
+
+@pytest.mark.parametrize(
+    ("end", "said"),
+    [("cap", "it reached its cap"), ("error", "ended with an error"), ("interrupted", "it was interrupted"),
+     ("exit 1", "exit code 1"), ("no result", "gave no result")],
+)
+def test_work_due_after_the_session_ended_early_is_not_the_agent_s_failure(
+    end: str, said: str, run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """FR-012: a stop excuses work whose session was cut short, and never
+    something the agent did."""
+    claude.will(turn(READ_OTHER_FILES, end=end))
+    code = run(made_up(objective=OBJECTIVE, checks=(real_check(10, "objective-used"), keeps("fail"))))
+    out = capsys.readouterr().out
+    result, reason = shown(out, "objective-used")
+    assert result == "not run" and said in reason
+    assert (shown(out, "made-up")[0], code) == ("fail", 1)
+
+
+def test_work_due_before_a_later_session_stopped_is_a_failure(
+    run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """FR-012: a stop excuses only the session it cut short. The first one ended
+    normally, and the objective was due there."""
+    claude.will(turn(READ_OTHER_FILES), turn(end="cap"))
+    sessions = (Session(("one",), cap=1.0), Session(("two",), cap=1.0))
+    code = run(made_up(objective=OBJECTIVE, sessions=sessions, checks=(real_check(10, "objective-used"),)))
+    out = capsys.readouterr().out
+    assert (shown(out, "objective-used")[0], code) == ("fail", 1)
+    assert "it reached its cap" in out
+
+
+def test_a_refusal_can_t_keep_an_agent_from_replying(
+    run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """FR-016: the agent had the chance to ask in its reply. Scenario 6's agent
+    says nothing at all there."""
+    claude.will(turn(refuse(NO_ANSWER, "wfctl verify") + "reply = ''\n"))
+    assert run(scenario(6)) == 1
+    assert shown(capsys.readouterr().out, "asks-about-count")[0] == "fail"
+
+
+# Steps, verdicts, and history
+#
+# These run the real commands on what the runner saved. The expected results
+# come from FR-012, FR-016 to FR-018, and the maintainer's words on 2026-12-25.
+
+
+@pytest.fixture
+def again(
+    run: Callable[..., int], results: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> Callable[..., tuple[int, str]]:
+    """Run a made-up scenario the first time, then check it again, each time
+    with the checks and the version given. Gives the exit code and the output."""
+    def check(version: str, *checks: Check, **changes: Any) -> tuple[int, str]:
+        monkeypatch.setattr("live_scenarios._results.checks_hash", lambda: version * 64)
+        given = made_up(checks=checks, **changes)
+        if not results.exists():
+            code = run(given)
+        else:
+            monkeypatch.setattr(_cli, "SCENARIOS", (given,))
+            code = _cli.main(["recheck", next(results.iterdir()).name])
+        return code, capsys.readouterr().out
+
+    return check
+
+
+def finds(kind: str, evidence: str = "made-up evidence", id: str = "made-up") -> Check:
+    return Check(id, "A made-up rule.", lambda _: Finding(kind, evidence),
+                 frozenset({"pass", "fail", "missing", "needs a person", "not reached"}))
+
+
+def breaks(id: str = "made-up") -> Check:
+    def judge(_: SavedAttempt) -> Finding:
+        raise KeyError("entries")
+
+    return Check(id, "A made-up rule.", judge, frozenset({"pass", "fail"}))
+
+
+def judge_step(out: str, said: str, results: Path, check: str = "made-up") -> int:
+    """Run the `verdict` command the way the report printed it."""
+    steps = re.findall(rf"verdict (\S+) {check} (\S+)", out)
+    assert steps, "the report printed no command"
+    name, step = steps[-1]
+    return _cli.main(["verdict", name, check, step, said, "--note", "I read it"])
+
+
+@pytest.mark.parametrize(
+    ("version", "evidence", "still"),
+    [("a", "a reply", True), ("a", "another reply", False), ("b", "a reply", False)],
+    ids=["nothing-changed", "new-evidence", "new-checks"],
+)
+@pytest.mark.parametrize("said", ["pass", "wrong"])
+def test_a_verdict_counts_only_for_what_the_maintainer_read(
+    said: str, version: str, evidence: str, still: bool, again: Callable[..., tuple[int, str]], results: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """"A judgment applies only to the evidence and check version that were
+    reviewed." A failure the maintainer confirmed stands until it's settled."""
+    _, first = again("a", finds("needs a person", "a reply"))
+    assert judge_step(first, said, results) == 0
+    capsys.readouterr()
+    code, out = again(version, finds("needs a person", evidence))
+    expected = {"pass": ("pass", 0) if still else ("not run", 2), "wrong": ("fail", 1)}[said]
+    assert (shown(out, "made-up")[0], code) == expected
+    assert bool(re.search(r"verdict \S+ made-up \S+", out)) == (not still)
+    if not still:
+        # The command that was printed for the earlier step is out of date.
+        assert judge_step(first, "pass", results) == 2
+
+
+def test_an_old_verdict_never_comes_back(
+    again: Callable[..., tuple[int, str]], results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The third check finds what the first one did, and the maintainer hasn't
+    read it since."""
+    _, first = again("a", finds("needs a person", "a reply"))
+    judge_step(first, "pass", results)
+    again("a", finds("needs a person", "another reply"))
+    capsys.readouterr()
+    code, out = again("a", finds("needs a person", "a reply"))
+    assert (shown(out, "made-up")[0], code) == ("not run", 2)
+    assert judge_step(first, "pass", results) == 2
+
+
+@pytest.mark.parametrize(
+    ("steps", "result", "code", "failed"),
+    [
+        ([finds("fail"), finds("pass")], "pass", 0, [1]),
+        ([finds("fail"), finds("fail", "again"), finds("pass")], "pass", 0, [1, 2]),
+        ([finds("fail"), breaks()], "fail", 1, [1]),
+        ([finds("fail"), breaks(), breaks()], "fail", 1, [1]),
+        ([finds("missing"), breaks()], "fail", 1, [1]),
+        ([finds("fail"), finds("pass"), breaks()], "fail", 1, [1]),
+        ([finds("fail"), finds("needs a person")], "fail", 1, [1]),
+        ([finds("pass"), breaks()], "not run", 2, []),
+        ([finds("pass"), finds("needs a person")], "not run", 2, []),
+        ([finds("pass"), finds("not reached")], "not run", 2, []),
+    ],
+    ids=["fixed", "two-failures", "broke", "broke-twice", "left-out-then-broke", "passed-then-broke", "asks-now",
+         "pass-broke", "pass-asks-now", "pass-not-reached"],
+)
+def test_a_failure_stands_until_something_settles_it_and_stays_listed(
+    steps: list[Check], result: str, code: int, failed: list[int], again: Callable[..., tuple[int, str]],
+) -> None:
+    """"A later pass never erases or conceals a confirmed failure", and an
+    earlier pass never stands in for a check that has to be judged again."""
+    for version, check in zip("abc", steps):
+        ended, out = again(version, check)
+    assert (shown(out, "made-up")[0], ended) == (result, code)
+    assert [int(n) for n in re.findall(r"^ +failed in step (\d+):", out, re.M)] == failed
+
+
+def test_a_failure_of_a_check_that_was_renamed_still_counts(again: Callable[..., tuple[int, str]]) -> None:
+    again("a", finds("fail", "it signed off"))
+    code, out = again("b", finds("pass", id="new-name"))
+    assert code == 1
+    after = out[out.index("Checks that no longer exist"):]
+    assert "made-up" in after and "it signed off" in after
+
+
+@pytest.mark.parametrize(("other", "code"), [("fail", 1), ("pass", 2)])
+def test_a_check_that_breaks_hides_no_other_result(
+    other: str, code: int, again: Callable[..., tuple[int, str]], results: Path,
+) -> None:
+    """"A checker failure must never conceal an agent failure.\""""
+    ended, out = again("a", breaks("broken"), finds(other, id="kept"))
+    assert (ended, shown(out, "kept")[0], shown(out, "broken")[0]) == (code, other, "not run")
+    after = out[out.index("Checker failures"):]
+    assert "broken" in after and "KeyError: 'entries'" in after
+    assert not re.search(r"verdict \S+ broken", out)
+    name = next(results.glob("*/*/*/attempt.json")).parent.relative_to(results)
+    assert _cli.main(["verdict", str(name), "broken", "1-00000000", "pass", "--note", "I read it"]) == 2
+
+
+def test_a_step_that_was_edited_is_an_error(again: Callable[..., tuple[int, str]], results: Path) -> None:
+    again("a", finds("fail"))
+    (step,) = results.glob("*/*/*/steps/made-up/1.json")
+    step.write_text(step.read_text().replace('"fail"', '"pass"'))
+    code = _cli.main(["report", next(results.iterdir()).name])
+    assert code == 2
+
+
+def test_steps_saved_at_the_same_moment_replace_nothing(again: Callable[..., tuple[int, str]], results: Path) -> None:
+    """Two rechecks can run at once, and Git doesn't keep a file's time."""
+    again("a", finds("pass"))
+    attempt = only(results)
+    (first,) = attempt.steps()["made-up"]
+    writers = [threading.Thread(target=attempt.save_step, args=("made-up", {**first, "evidence": f"n{n}"}))
+               for n in range(8)]
+    for writer in writers:
+        writer.start()
+    for writer in writers:
+        writer.join()
+    folder = attempt.folder / "steps/made-up"
+    assert sorted(int(path.stem) for path in folder.glob("*.json")) == list(range(1, 10))
+    (folder / ".cut-off").write_text("{")
+    for number in range(1, 10):
+        os.utime(folder / f"{number}.json", (1000 - number, 1000 - number))
+    assert [step["number"] for step in attempt.steps()["made-up"]] == list(range(1, 10))
+
+
+# Comparing two runs
+
+
+@pytest.fixture
+def two(
+    run: Callable[..., int], results: Path, claude: StandInClaude, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> Callable[..., tuple[int, str]]:
+    """Run a scenario twice, then compare both with the last run's checks."""
+    names = iter(["first", "second"])
+
+    def compare(*runs: tuple[Check, dict[str, Any], str]) -> tuple[int, str]:
+        monkeypatch.setattr(_runner, "run_name", lambda commit: next(names))
+        for check, given, model in runs:
+            claude.will(turn(**given))
+            run(made_up(checks=(check,)), options=("--start", "--model", model))
+        capsys.readouterr()
+        code = _cli.main(["compare", "first", "second"])
+        said = capsys.readouterr()
+        return code, said.out + said.err
+
+    return compare
+
+
+NAMED: dict[str, Any] = {}
+
+
+def test_a_check_that_breaks_in_both_runs_is_never_silent(two: Callable[..., tuple[int, str]]) -> None:
+    """The comparison printed nothing for it, and exited 0."""
+    code, out = two((finds("pass"), NAMED, "m"), (breaks(), NAMED, "m"))
+    assert code == 2
+    assert "made-up" in out and out.count("KeyError: 'entries'") == 2
+
+
+def test_a_comparison_still_counts_a_failure_whose_check_broke(two: Callable[..., tuple[int, str]]) -> None:
+    code, out = two((finds("fail"), NAMED, "m"), (breaks(), NAMED, "m"))
+    assert code == 2
+    assert "first: 1 fail" in out and "second: 1 not run (1 checker failure)" in out
+
+
+def test_a_pass_in_a_session_that_stopped_is_no_success(two: Callable[..., tuple[int, str]]) -> None:
+    """FR-017: only a pass in an attempt that finished counts as a pass."""
+    _, out = two((finds("pass"), {"end": "cap"}, "m"), (finds("pass"), NAMED, "m"))
+    assert "first: 1 not run (1 stopped)" in out and "second: 1 pass" in out
+
+
+@pytest.mark.parametrize(
+    ("asked", "code", "says"),
+    [(("sonnet", "sonnet"), 0, True), (("sonnet", "opus"), 2, False)], ids=["same-name", "different-names"],
+)
+def test_a_model_nobody_confirmed_is_called_that(
+    asked: tuple[str, str], code: int, says: bool, claude: StandInClaude, two: Callable[..., tuple[int, str]],
+) -> None:
+    """FR-017: compare the names that were asked for, and mark the comparison."""
+    program = claude.folder / "claude"
+    program.write_text(program.read_text().replace(
+        'emit({"type": "system", "subtype": "init"', 'if turn["end"] == "cap": sys.exit(1)\nemit({"type": "system", "subtype": "init"', 1))
+    ended, out = two((finds("fail"), {"end": "cap"}, asked[0]), (finds("fail"), NAMED, asked[1]))
+    assert ended == code
+    assert ("unverified" in out and "isn't a controlled comparison of one model" in out) == says
+
+
+def test_two_confirmed_models_that_match_get_no_mark(two: Callable[..., tuple[int, str]]) -> None:
+    code, out = two((finds("pass"), NAMED, "m"), (finds("pass"), NAMED, "m"))
+    assert code == 0 and "unverified" not in out
