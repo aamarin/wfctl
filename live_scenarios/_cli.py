@@ -130,14 +130,15 @@ def _run(args: argparse.Namespace) -> int:
         raise RunStopped("--repeat needs 1 or more")
     selected, others = _targets(args.targets)
     if args.start:
-        _runner.refuse_start(selected, args.repeat)
+        _runner.refuse_start(selected)
     validate(SCENARIOS)
     _runner.check_caps(selected)
     commit = _runner.resolve(args.rev)
     work = Path(tempfile.mkdtemp(prefix="live-scenarios-"))
     try:
         tested = _runner.install(commit, work / "wfctl")
-        ready = _runner.prepare(selected, tested, work / "attempts")
+        # A plan needs one of each, and only a started run needs the others.
+        ready = _runner.prepare(selected, tested, work / "attempts", args.repeat if args.start else 1)
         _say(_plan(ready, others, commit, args))
         if not args.start:
             shutil.rmtree(work)
@@ -170,7 +171,8 @@ def _start(
         return SavedRun.create(folder, {
             "commit": commit, "model": args.model, "effort": args.effort, "summary": None,
             "planned": [
-                {"scenario": one.target.scenario.number, "variant": one.target.variant.name, "attempt": 1}
+                {"scenario": one.target.scenario.number, "variant": one.target.variant.name,
+                 "attempt": one.attempt}
                 for one in ready
             ],
             "not_selected": [target.name for target in others], "cannot_run": {},
@@ -190,7 +192,7 @@ def _plan(
         f"wfctl commit: {commit}", f"Model: {args.model}, {args.effort} effort",
     ]
     sessions, cap, last = 0, 0.0, None
-    for one in ready:
+    for one in (one for one in ready if one.attempt == 1):
         scenario, variant = one.target.scenario, one.target.variant
         if scenario.number != last:
             lines += ["", f"Scenario {scenario.number}: {scenario.title}"]

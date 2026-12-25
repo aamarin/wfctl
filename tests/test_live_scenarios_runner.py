@@ -70,7 +70,7 @@ def run(
     claude: StandInClaude, results: Path, installed: None, monkeypatch: pytest.MonkeyPatch,
 ) -> Callable[..., int]:
     """Start made-up scenarios with `--start`, however many there are."""
-    monkeypatch.setattr(_runner, "refuse_start", lambda selected, repeat: None)
+    monkeypatch.setattr(_runner, "refuse_start", lambda selected: None)
 
     def start(*scenarios: Scenario, options: tuple[str, ...] = ("--start",)) -> int:
         monkeypatch.setattr(_cli, "SCENARIOS", scenarios)

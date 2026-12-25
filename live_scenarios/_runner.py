@@ -75,9 +75,10 @@ class Tested:
 
 @dataclass(frozen=True)
 class Prepared:
-    """A variant with its starting repository built and checked."""
+    """One attempt at a variant, with its starting repository built and checked."""
 
     target: Target
+    attempt: int
     repository: Repository
     start: str
     # None when no check depends on the objective, or it's left out on purpose.
@@ -97,11 +98,10 @@ class Settings:
     effort: str
 
 
-def refuse_start(selected: Sequence[Target], repeat: int) -> None:
-    """Only scenario 5 has its checks so far, so a paid run of any other one
-    would show nothing."""
-    if repeat != 1 or [target.scenario.number for target in selected] != [5]:
-        raise RunStopped("--start can only run one attempt at scenario 5 so far")
+def refuse_start(selected: Sequence[Target]) -> None:
+    """No other scenario has run from its plan to its result yet."""
+    if [target.scenario.number for target in selected] != [5]:
+        raise RunStopped("--start can only run scenario 5 so far")
 
 
 def check_caps(selected: Sequence[Target]) -> None:
@@ -159,19 +159,22 @@ def _required(command: list[str], cwd: Path) -> None:
         raise RunStopped(f"`{' '.join(command)}` failed: {ran.stderr.strip()}")
 
 
-def prepare(selected: Sequence[Target], tested: Tested, work: Path) -> list[Prepared]:
-    """Build every starting repository and check it. One that's wrong stops the
-    run, since a session from the wrong state costs money and shows nothing."""
+def prepare(
+    selected: Sequence[Target], tested: Tested, work: Path, attempts: int = 1,
+) -> list[Prepared]:
+    """Build a starting repository for each attempt and check it. One that's
+    wrong stops the run, since a session from the wrong state costs money and
+    shows nothing."""
     ready, wrong = [], []
-    for target in selected:
-        repository = Repository(work / target.folder, tested.wfctl)
+    for target, attempt in ((target, n) for target in selected for n in range(1, attempts + 1)):
+        repository = Repository(work / f"{target.folder}-{attempt}", tested.wfctl)
         try:
             target.variant.build(repository)
         except CommandFailed as error:
             raise RunStopped(f"{target.name} can't be built: {error}") from error
         wrong += _wrong(target, repository, tested)
         ready.append(Prepared(
-            target, repository, repository.starting_hash(target.variant.sessions),
+            target, attempt, repository, repository.starting_hash(target.variant.sessions),
             _objective_found(target.variant, repository),
         ))
     if wrong:
@@ -252,9 +255,10 @@ def run_name(commit: str) -> str:
 def run(
     ready: Sequence[Prepared], run: SavedRun, settings: Settings, say: Callable[[str], None],
 ) -> list[Path]:
-    """Run each attempt in order, and say its result as it ends. Gives the work
-    folders it couldn't save, which stay where they are."""
+    """Run each attempt in order, and say a scenario's result once its last one
+    ends. Gives the work folders it couldn't save, which stay where they are."""
     unsaved = []
+    last = {planned.scenario: planned for planned in run.planned}
     stop = _Stop()
     with stop.listening():
         for one, planned in zip(ready, run.planned, strict=True):
@@ -265,8 +269,10 @@ def run(
                 unsaved.append(one.repository.root)
                 say(f"{one.target.name} couldn't be saved: {error}\n"
                     f"Its work folder is still at {one.repository.root}")
-            say("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
-            if interrupted or stop.asked:
+            stopped = interrupted or stop.asked
+            if stopped or planned == last[planned.scenario]:
+                say("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
+            if stopped:
                 break
     return unsaved
 

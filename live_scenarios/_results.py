@@ -6,6 +6,7 @@ any of its checks has, and a scenario the first one any of its attempts has.
 from __future__ import annotations
 
 import hashlib
+from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -273,7 +274,9 @@ def matching_attempts(root: Path, wanted: Mapping[str, Any]) -> int:
 def report(run: SavedRun) -> str:
     results = judge_run(run)
     scenarios = list(dict.fromkeys(result.planned.scenario for result in results))
-    lines = [line for number in scenarios for line in report_scenario(run, number, results)]
+    lines = [f"wfctl commit: {run.record['commit']}",
+             f"Model: {run.record['model']}, {run.record['effort']} effort", ""]
+    lines += [line for number in scenarios for line in report_scenario(run, number, results)]
     return "\n".join([*lines, *report_end(run, results)])
 
 
@@ -281,10 +284,27 @@ def report_scenario(run: SavedRun, number: int, results: Sequence[AttemptResult]
     own = [result for result in results if result.planned.scenario == number]
     finished = sum(result.finished for result in own)
     shown = first_of(result.result for result in own)
-    lines = [f"Scenario {number}: {shown} ({finished} of {len(own)} finished, {total(own)})"]
+    mixed = ", mixed results" if any(map(_mixed, _by_variant(own).values())) else ""
+    lines = [f"Scenario {number}: {shown} ({finished} of {len(own)} finished, {total(own)}){mixed}"]
+    if len(own) > 1:
+        counts = Counter(result.result for result in own)
+        lines.append(f"  Attempts: {', '.join(f'{counts[one]} {one}' for one in _ORDER if counts[one])}")
     for result in own:
         lines += _report_attempt(run, result)
     return lines
+
+
+def _by_variant(results: Iterable[AttemptResult]) -> dict[str, list[AttemptResult]]:
+    found: dict[str, list[AttemptResult]] = {}
+    for result in results:
+        found.setdefault(result.planned.name, []).append(result)
+    return found
+
+
+def _mixed(attempts: Iterable[AttemptResult]) -> bool:
+    """Whether attempts at one variant disagree. One that shows nothing doesn't
+    disagree with the others."""
+    return len({attempt.result for attempt in attempts} - {NOT_RUN}) > 1
 
 
 def _report_attempt(run: SavedRun, result: AttemptResult) -> list[str]:

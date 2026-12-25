@@ -248,7 +248,7 @@ def test_the_report_says_why_an_attempt_can_t_be_read(tmp_path: Path) -> None:
     (run.folder / "5-main/1/outcome.json").write_text("{")
     text = _results.report(run)
     assert "its files can't be read" in text
-    assert text.startswith("Scenario 5: not run")
+    assert "\nScenario 5: not run" in text
 
 
 @pytest.mark.parametrize("left", [b"not an archive", None], ids=["junk", "cut-off"])
