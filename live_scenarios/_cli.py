@@ -143,6 +143,8 @@ def _start(
         })
     except FileExistsError as error:
         raise RunStopped(f"{folder} exists, and a run never replaces another one") from error
+    except OSError as error:
+        raise RunStopped(f"the run's folder, {folder}, can't be made: {error}") from error
 
 
 def _plan(
