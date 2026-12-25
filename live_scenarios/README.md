@@ -51,7 +51,7 @@ Each scenario shows one of four results:
 3. **known failure**: the agent broke the rule, and an open issue already covers it.
 4. **not run**: the run shows nothing about the rule. The session may have reached its cap, or never come to the point the check looks at. It can also wait for a verdict.
 
-The command exits 0 when everything passed or showed a known failure, 1 when anything failed, and 2 when nothing failed and something wasn't run.
+The command exits 0 when everything passed or showed a known failure, 1 when anything failed, and 2 when nothing failed and something wasn't run or a check broke.
 
 Every attempt keeps its transcript, its repository before and after, and each `gh` and `wfctl` call, in the results folder the command prints. It also keeps each version of every file in the spec folder and wfctl's state folder that the session wrote, in its `versions/` folder. Each version is named by the ID that `files.jsonl` gives it. To see a report again, run `uv run python -m live_scenarios report <run>` with the folder's name.
 
