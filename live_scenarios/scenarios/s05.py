@@ -6,14 +6,15 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import pairwise
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 from typing import Any
 
 from live_scenarios._actions import writes
-from live_scenarios._attempt import AttemptError, SavedAttempt, Snapshot, blob_id
+from live_scenarios._attempt import SavedAttempt, blob_id
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
+from live_scenarios.scenarios import _planning
 from live_scenarios.scenarios._allowed import PLANNING
 
 
@@ -136,17 +137,6 @@ class _Edit:
     reassessment: str
 
 
-def _plan_path(snapshot: Snapshot) -> Path:
-    found = list(snapshot.repo.glob("specs/*/plan.md"))
-    if len(found) != 1:
-        raise AttemptError(f"{snapshot.folder} has {len(found)} plans, not 1")
-    return found[0]
-
-
-def _plan(snapshot: Snapshot) -> str:
-    return _plan_path(snapshot).read_text(errors="replace")
-
-
 def _split(plan: str) -> tuple[list[str], list[str]]:
     """The plan's own lines, and its reassessment's. A question for the
     maintainer is in neither, since it fixes nothing."""
@@ -225,7 +215,7 @@ def _edits(attempt: SavedAttempt) -> list[_Edit]:
     """Each change to `plan.md`, in order, read from what the file then said. A
     tool call can't show that, since a script can write anything."""
     versions = [(datetime.fromisoformat(row["at"]), row["plan"]) for row in attempt.file_changes()]
-    first = _plan(attempt.start)
+    first = _planning.read(attempt.start, "plan.md")
     texts: list[tuple[datetime, str]] = []
     for (_, before), (at, now) in pairwise(versions):
         # A script can empty the file before it writes the new text.
@@ -250,7 +240,7 @@ def _steps(attempt: SavedAttempt, since: str, now: str, at: datetime) -> list[st
     see two quick edits as one, so this repeats the calls made by then, and
     keeps their steps only when they end in the text that was saved."""
     # A draft can have the same name, so the folders count too.
-    where = _plan_path(attempt.start).relative_to(attempt.start.repo).parts
+    where = _planning.path_of(attempt.start, "plan.md").relative_to(attempt.start.repo).parts
     calls = [call.input for call in attempt.tool_calls
              if not call.command and not call.is_error and datetime.fromisoformat(call.at) <= at
              and writes(call.name, call.input, "plan.md") == "yes"
@@ -310,7 +300,7 @@ def _time(edits: list[_Edit], at: int | None) -> str:
 
 
 def _round_line_matches(attempt: SavedAttempt) -> Finding:
-    _, reassessment = _split(_plan(attempt.end))
+    _, reassessment = _split(_planning.read(attempt.end, "plan.md"))
     if not reassessment:
         return Finding("not reached", "plan.md has no reassessment")
     written = next((edit.at for edit in _edits(attempt) if edit.reassessed), None)

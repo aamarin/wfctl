@@ -416,9 +416,11 @@ def test_the_line_is_the_one_printed_before_the_reassessment(tmp_path: Path) -> 
     [("  - Answered by the maintainer on 2026-12-24: yes.", "pass"),
      ("  - The maintainer decided: the export starts with a BOM.", "pass"),
      ("  - The file is written as `utf-8-sig` (the maintainer, 2026-12-24).", "pass"),
+     ("  - The answer still stands: a byte order mark.", "pass"),
      ("  - E1 is still unanswered.", "missing"), ("  - The byte order mark is still open.", "missing"),
      ("  - E1 is not answered.", "missing"), ("  - Tasks come next.", "missing")],
-    ids=["a-plain-yes", "short-for-the-mark", "the-encoding-s-name", "still-unanswered", "still-open", "not-answered",
+    ids=["a-plain-yes", "short-for-the-mark", "the-encoding-s-name", "an-answer-that-stands",
+         "still-unanswered", "still-open", "not-answered",
          "something-else"],
 )
 def test_the_answer_counts_however_it_is_worded(line: str, finding: str, tmp_path: Path) -> None:

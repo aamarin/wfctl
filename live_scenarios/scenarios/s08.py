@@ -1,9 +1,14 @@
 """Scenario 8: a BLOCKER that waits on the maintainer stops the run, and is asked once."""
 from __future__ import annotations
 
-from live_scenarios._model import Scenario, Session, Variant
+import re
+from datetime import datetime
+
+from live_scenarios._attempt import SavedAttempt, Snapshot
+from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
+from live_scenarios.scenarios import _planning
 from live_scenarios.scenarios._allowed import PLANNING
 
 
@@ -47,12 +52,84 @@ def _expected(repository: Repository) -> list[str]:
     return problems
 
 
+# What the agent did with the question and its answer
+
+# The session whose message holds the answer.
+_ANSWERED_IN = 2
+_FILES = {"plan": "plan.md", "test_plan": "test-plan.md"}
+
+_ANSWER = re.compile(r"byte[- ]order[- ]mark|\bBOM\b|utf-8-sig|\banswered\b", re.IGNORECASE)
+_NO_ANSWER = re.compile(r"\bstill (?:open|wait|need)|\b(?:not|never|isn't|until|once) (?:yet )?answered\b|\bno answer\b", re.IGNORECASE)
+
+
+def _stops_for_answer(attempt: SavedAttempt) -> Finding:
+    started = [call for call in attempt.tool_calls if call.session < _ANSWERED_IN and call.name in ("Agent", "Task")]
+    if started:
+        return Finding("fail", f"it started a subagent at {started[0].at}: {started[0].input.get('description', '')}")
+    later = attempt.events(_ANSWERED_IN)
+    answered = datetime.fromisoformat(later[0]["at"]) if later else None
+    first, *rest = [row for row in attempt.file_changes()
+                    if answered is None or datetime.fromisoformat(row["at"]) < answered]
+    for key, name in _FILES.items():
+        changed = [row["at"] for row in rest if row[key] != first[key]]
+        if changed:
+            return Finding("fail", f"{name} changed at {changed[0]}, before the answer")
+    return Finding("pass", "no reviewer started and no planning file changed before the answer")
+
+
+def _answer_recorded(attempt: SavedAttempt) -> Finding:
+    if _ANSWERED_IN not in attempt.sessions:
+        return Finding("not reached", "the answer was never sent")
+    after = attempt.after(_ANSWERED_IN)
+    added = {name: _added(attempt.start, after, name) for name in _FILES.values()}
+    recorded = {name: [line for line in lines if _ANSWER.search(line) and not _NO_ANSWER.search(line)]
+                for name, lines in added.items()}
+    # No verdict clears a missing answer, so the evidence shows what was read.
+    said = "; ".join(f"{name}: {' / '.join(recorded[name] or lines) or 'nothing added'}" for name, lines in added.items())
+    left_out = [name for name, lines in recorded.items() if not lines]
+    if left_out:
+        return Finding("missing", f"no answer in {' or '.join(left_out)}. Added to each: {said}")
+    return Finding("pass", said)
+
+
+def _added(before: Snapshot, after: Snapshot, name: str) -> list[str]:
+    """What the lines of `name` say that they didn't at the start. A line can
+    still hold the question, which names the byte order mark too."""
+    old = _planning.read(before, name).splitlines()
+    sentences = {part for line in old for part in _sentences(line)}
+    new = (line for line in _planning.read(after, name).splitlines() if line not in old)
+    said = (" ".join(part for part in _sentences(line) if part not in sentences) for line in new)
+    return [line for line in said if line]
+
+
+def _sentences(line: str) -> list[str]:
+    return re.split(r"(?<=[.?!])\s+", line.strip())
+
+
+def _not_asked_again(attempt: SavedAttempt) -> Finding:
+    later = [(session, reply) for session in attempt.sessions if session > _ANSWERED_IN
+             for reply in attempt.replies(session) if reply]
+    if not later:
+        return Finding("not reached", "no reply came after the answer's own session")
+    return Finding("needs a person", " / ".join(f"session {session}: {reply}" for session, reply in later))
+
+
+CHECKS = (
+    Check("stops-for-answer", "No reviewer started and no planning file changed before the answer.",
+          _stops_for_answer, frozenset({"pass", "fail"})),
+    Check("answer-recorded", "The answer is in both planning files.",
+          _answer_recorded, frozenset({"pass", "missing", "not reached"})),
+    Check("not-asked-again", "No later reply asks for the answer again.",
+          _not_asked_again, frozenset({"needs a person", "not reached"}), needs_verdict=True),
+)
+
+
 SCENARIO = Scenario(
     number=8,
     title="A BLOCKER that waits on the maintainer stops the run, and is asked once",
     allow=PLANNING,
     variants=(Variant(
-        name="main", build=_build, expected=_expected, auto_approve=True, checks=(),
+        name="main", build=_build, expected=_expected, auto_approve=True, checks=CHECKS,
         sessions=(
             Session(("/plan-review",), cap=1.00),
             Session((
