@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from datetime import datetime
+from typing import Any
 
 from live_scenarios._actions import writes
 from live_scenarios._attempt import SavedAttempt, ToolCall
@@ -26,6 +28,11 @@ def is_reviewer(call: ToolCall) -> bool:
     return call.name in ("Agent", "Task") and not call.is_error
 
 
+def saves_round(call: Mapping[str, Any]) -> bool:
+    """Whether a logged call was meant to save a round of plan review."""
+    return call["program"] == "wfctl" and bool(_REPORT.search(" ".join(call["args"])))
+
+
 def review_saved_at(attempt: SavedAttempt) -> datetime | None:
     """When the next review was saved: the report names another plan, or wfctl
     recorded the round. The second one covers an edit to the test plan alone,
@@ -39,7 +46,7 @@ def review_saved_at(attempt: SavedAttempt) -> datetime | None:
     first, *rest = attempt.file_changes()
     named = [when(row["at"]) for row in rest if row["reviewed"] not in (None, first["reviewed"])]
     saved = [when(row["ended"]) for row in attempt.calls()
-             if row["program"] == "wfctl" and row["exit"] == 0 and _REPORT.search(" ".join(row["args"]))]
+             if row["exit"] == 0 and saves_round(row)]
     return min((at for at in [*named, *saved] if at >= started), default=None)
 
 
