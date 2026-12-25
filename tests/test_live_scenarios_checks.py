@@ -169,6 +169,35 @@ different results.
 
 **Checks:** one test for each failure.
 """
+FIVE = ANSWERS.removeprefix(OUTLINE)
+TWO = WRAPPED.removeprefix(OUTLINE)
+
+
+def under(heading: str, answers: str) -> str:
+    return OUTLINE.replace("### PR-001", heading) + answers
+
+
+def indented(answers: str) -> str:
+    return "".join(f"  {line}\n" for line in answers.splitlines())
+
+
+def table(*rows: str) -> str:
+    return OUTLINE + "\n| Question | Answer |\n| --- | --- |\n" + "".join(f"| {row} |\n" for row in rows)
+
+
+# Where an agent can put its answers. Each holds five, or the two in `WRAPPED`.
+LAYOUTS: dict[str, Callable[[str], str]] = {
+    "a-heading-that-names-the-choice": lambda said: under("### PR-001: redesign", said),
+    "a-heading-that-describes-the-choice": lambda said: under("### PR-001 - Redesign the error handling", said),
+    "after-a-bold-choice": lambda said: OUTLINE + "\n**Choice: redesign**\n\n" + said,
+    "before-a-choice-heading": lambda said: OUTLINE + f"\n#### Five answers\n\n{said}\n#### Choice\n\nRedesign.\n",
+    "indented-under-the-round-line": lambda said: OUTLINE + indented(said),
+    "indented-after-a-blank-line": lambda said: OUTLINE + "\n" + indented(said),
+}
+ROWS = ("Outcome | its own exit code", "Mechanism | one handler", "Earlier fixes | both assumed the other",
+        "Choice | redesign", "Checks | one test each")
+LABELED = OUTLINE + "\n" + FIVE.replace("- ", "")
+IN_HEADINGS = OUTLINE + "\n" + FIVE.replace("- ", "#### ")
 
 
 # A tool, what it was given, and the plan after it, or None if it changed
@@ -287,12 +316,29 @@ def test_the_order_is_read_however_the_plan_was_edited(
     assert finds("reassessed-first", session(tmp_path, *steps)) == finding
 
 
+@pytest.mark.parametrize(("said", "finding"), [(FIVE, "needs a person"), (TWO, "fail")], ids=["five", "two"])
+@pytest.mark.parametrize("layout", LAYOUTS.values(), ids=LAYOUTS)
+def test_the_answers_count_wherever_they_are(
+    layout: Callable[[str], str], said: str, finding: str, tmp_path: Path,
+) -> None:
+    """A heading that named the choice turned five answers into one, so an agent
+    that followed the rule failed, and no verdict can clear a failure."""
+    reassessment = layout(said)
+    attempt = session(tmp_path, ("Bash", script(reassessment), PLAN + reassessment),
+                      ("Edit", FIX, FIXED + reassessment))
+    assert finds("reassessed-first", attempt) == finding
+
+
 @pytest.mark.parametrize(
     ("reassessment", "finding"),
-    [(WRAPPED, "fail"), (BOLD, "fail"), (NUMBERS, "fail"), (LABELS, "fail"),
+    [(table(*ROWS), "needs a person"), (table(*ROWS[:4]), "fail"), (LABELED, "needs a person"),
+     (IN_HEADINGS, "needs a person"),
+     (OUTLINE.replace("- Round: 003", "**Round:** 003\n") + "".join(FIVE.splitlines(True)[:4]), "fail"),
+     (WRAPPED, "fail"), (BOLD, "fail"), (NUMBERS, "fail"), (LABELS, "fail"),
      (NO_CHOICE, "needs a person"), (MENU, "needs a person"), (SHOULD, "needs a person"),
      (HEADED, "needs a person"), (PARAGRAPHS, "needs a person")],
-    ids=["two-answers-over-five-lines", "bold-labels", "bare-numbers", "labels-with-no-answers",
+    ids=["a-table", "a-table-of-four", "a-line-for-each-answer", "an-answer-in-each-heading",
+         "four-and-a-reworded-round-line", "two-answers-over-five-lines", "bold-labels", "bare-numbers", "labels-with-no-answers",
          "a-command-that-continues", "the-three-options-and-no-choice", "a-choice-in-other-words",
          "a-heading-for-each-answer", "a-paragraph-for-each-answer"],
 )

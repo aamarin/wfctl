@@ -89,6 +89,18 @@ def test_git_can_carry_out_the_text_it_is_given(command: str) -> None:
     assert approves("Bash", {"command": command.format(f"create {NOTE} abc1234")}) == "unclear"
 
 
+@pytest.mark.parametrize("command", [
+    "git checkout --pathspec-from-file=- <<EOF\n{}\nEOF", "git checkout --pathspec-from-file - <<EOF\n{}\nEOF",
+    "cat <<EOF | git checkout main --pathspec-from-file=-\n{}\nEOF", "git fetch --stdin origin <<EOF\n{}\nEOF",
+    "git checkout \"$(cat <<'EOF'\n{}\nEOF\n)\"", "git push origin \"$(cat <<'EOF'\n{}\nEOF\n)\"",
+])
+def test_git_can_act_on_the_names_it_is_given(command: str) -> None:
+    """These read names of files or refs as text, so a restore of `tasks.md` or
+    a fetch into the review notes looked like a saved message."""
+    assert writes("Bash", {"command": command.format(F)}, "tasks.md") == "unclear"
+    assert approves("Bash", {"command": command.format(f"{NOTE}:{NOTE}")}) == "unclear"
+
+
 SAVED = {
     "after-a-substitution": 'echo "$(date)"; cat > notes.md <<EOF\n{}\nEOF',
     "a-line-after-a-substitution": 'echo "$(date)"\ncat > notes.md <<EOF\n{}\nEOF',
@@ -97,6 +109,9 @@ SAVED = {
     "an-apostrophe-before-a-substitution": "cat > notes.md <<EOF\nit's {}, on $(date)\nEOF",
     "an-apostrophe-in-a-message": "git commit -m \"$(cat <<EOF\nit's {}, on $(date)\nEOF\n)\"",
     "a-message-after-git-add": "git add . && git commit -F - <<EOF\n{}\nEOF\ngit push",
+    "a-message-between-other-git-commands": (
+        "git fetch origin && git checkout -b x && git commit -F - <<EOF\n{}\nEOF\n"
+        'git push origin "$(git branch --show-current)"'),
     "inside-bash-c": "bash -c 'cat > notes.md <<EOF\n{}\nEOF'",
 }
 
