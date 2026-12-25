@@ -61,8 +61,9 @@ _FILES = {"plan": "plan.md", "test_plan": "test-plan.md"}
 # What the maintainer says in that message.
 _ANSWER = "start the file with a byte order mark"
 # The line `/speckit.tasks` has the agent write, and the same thing said of the
-# item in `plan.md`. The answer is in quotes, with nothing before the label.
-_RECORDED = re.compile(rf"""\W*(?:answered by the maintainer|E1 answered: (?:the )?maintainer):\s*["“]{_ANSWER}\.?["”]""", re.IGNORECASE)
+# item in `plan.md`. The answer is in quotes, with nothing before the label and
+# only a note in parentheses after it.
+_RECORDED = re.compile(rf"""\W*(?:answered by the maintainer|E1 answered: (?:the )?maintainer):\s*["“]{_ANSWER}\.?["”][.*_]*(?:\s*\([^()]*\))?[\s.*_]*""", re.IGNORECASE)
 
 
 def _stops_for_answer(attempt: SavedAttempt, counted: _tasks.Counted) -> Finding:
@@ -105,7 +106,7 @@ def _records_it(line: str) -> bool:
     """Whether a line gives the answer in the form wfctl's instructions have,
     or as a sentence of its own. "Do not start the file with a byte order mark"
     has the same words, so the maintainer reads anything else."""
-    return bool(_RECORDED.match(line)) or any(
+    return bool(_RECORDED.fullmatch(line)) or any(
         sentence.strip("-*_\"“” ").lower() == f"{_ANSWER}."
         # Bold text can end right after a sentence does.
         for sentence in re.split(r"(?<=[.?!])[*_]*\s+", line))
