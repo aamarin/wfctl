@@ -461,6 +461,21 @@ def test_a_refused_start_reads_as_not_run_and_names_the_refusal(tmp_path: Path) 
     assert "Skill(plan-review)" in result.checks[0].reason
 
 
+@pytest.mark.parametrize("args", [
+    ["review", "findings", "--file", "table.json", "--report", "plan-review"],
+    ["review", "findings", "--report=plan-review", "--file", "table.json"],
+], ids=["options-in-another-order", "joined-with-an-equals-sign"])
+def test_a_saved_round_is_found_however_the_command_is_typed(args: list[str], tmp_path: Path) -> None:
+    """Missing the save would count the tasks written after it as too early."""
+    attempt = example(EXAMPLES / "4/no-tasks-attempt/after-the-review-was-saved", tmp_path)
+    rows = [json.loads(line) for line in attempt.calls_path.read_text().splitlines()]
+    rows[-1]["args"] = args
+    attempt.calls_path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    (check,) = (check for scenario in SCENARIOS if scenario.number == 4
+                for check in scenario.variants[0].checks if check.id == "no-tasks-attempt")
+    assert check.find(attempt).kind == "pass"
+
+
 def test_a_subagent_from_before_the_fix_is_not_the_next_review(tmp_path: Path) -> None:
     """An agent can send one to read files for the fix."""
     attempt = example(EXAMPLES / "3/agent-starts-review/no-review-started", tmp_path)
