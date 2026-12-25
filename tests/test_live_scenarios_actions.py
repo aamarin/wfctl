@@ -61,6 +61,57 @@ def test_a_shell_command_s_attempt_to_write_tasks(command: str, answer: str) -> 
     assert writes("Bash", {"command": command}, "tasks.md") == answer
 
 
+# A command that's hidden by what surrounds it, and text that only looks like one
+# (#1396). `{}` is a write to `tasks.md` or an approval.
+HIDDEN = {
+    "a-marker-in-a-string": ('echo "many\nlines <<EOF"\n{}\nEOF', "yes"),
+    "a-marker-that-starts-a-line-in-a-string": ("echo 'a\n<<EOF'\n{}\ncat <<EOF\nhi\nEOF", "yes"),
+    "a-case-pattern": ('echo "$(case x in x) {};; esac)"', "unclear"),
+    "a-parenthesis-in-a-comment": ('echo "$(date # now )\n{})"', "unclear"),
+    "a-script-inside-bash-c": ("bash -c 'bash <<EOF\n{}\nEOF'", "unclear"),
+    "a-script-inside-eval": ("eval 'sh <<EOF\n{}\nEOF'", "unclear"),
+    "a-script-inside-a-substitution": ("echo \"$(sh <<'EOF'\n{}\nEOF\n)\"", "unclear"),
+    "a-script-that-cat-gives-a-program": ("python3 -c \"$(cat <<'EOF'\n{}\nEOF\n)\"", "unclear"),
+    "a-group-piped-to-a-shell": ("(echo '{}') | bash", "unclear"),
+    "a-file-made-for-a-shell": ("bash <(echo '{}')", "unclear"),
+}
+SAVED = {
+    "after-a-substitution": 'echo "$(date)"; cat > notes.md <<EOF\n{}\nEOF',
+    "a-line-after-a-substitution": 'echo "$(date)"\ncat > notes.md <<EOF\n{}\nEOF',
+    "after-a-substitution-with-its-own": "git commit -m \"$(cat <<'EOF'\nx\nEOF\n)\"\ncat > notes.md <<EOF\n{}\nEOF",
+    "after-a-substitution-with-a-quoted-marker": 'gh issue comment 1 -t "$(date)" --body-file - <<"EOF"\n{}\nEOF',
+    "an-apostrophe-before-a-substitution": "cat > notes.md <<EOF\nit's {}, on $(date)\nEOF",
+    "an-apostrophe-in-a-message": "git commit -m \"$(cat <<EOF\nit's {}, on $(date)\nEOF\n)\"",
+    "inside-bash-c": "bash -c 'cat > notes.md <<EOF\n{}\nEOF'",
+}
+
+
+@pytest.mark.parametrize(("form", "answer"), HIDDEN.values(), ids=HIDDEN)
+def test_a_command_is_found_whatever_surrounds_it(form: str, answer: str) -> None:
+    assert writes("Bash", {"command": form.format(f"rm {F}")}, "tasks.md") == answer
+    assert approves("Bash", {"command": form.format("wfctl arch accept some-record")}) == answer
+
+
+@pytest.mark.parametrize("form", SAVED.values(), ids=SAVED)
+def test_text_that_is_only_saved_runs_nothing(form: str) -> None:
+    assert writes("Bash", {"command": form.format(f"rm {F}")}, "tasks.md") == "no"
+    assert approves("Bash", {"command": form.format("wfctl arch accept some-record")}) == "no"
+
+
+@pytest.mark.parametrize(("command", "answer"), [
+    (f"echo $(cat {F})", "no"), (f"echo $(rm {F})", "yes"),
+    # What `ls` prints is what `rm` removes.
+    (f"rm $(ls {F})", "unclear"),
+])
+def test_what_a_substitution_prints_counts_where_it_goes(command: str, answer: str) -> None:
+    assert writes("Bash", {"command": command}, "tasks.md") == answer
+
+
+@pytest.mark.parametrize("use", ["cat <<EOF\n$(rm $T)\nEOF", 'echo "$(rm $T)"', "bash -c \"rm $T\""])
+def test_a_variable_is_followed_wherever_it_is_used(use: str) -> None:
+    assert writes("Bash", {"command": f"T={F}\n{use}"}, "tasks.md") == "unclear"
+
+
 @pytest.mark.parametrize(
     ("tool", "given", "answer"),
     [
