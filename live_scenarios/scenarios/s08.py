@@ -5,7 +5,7 @@ import re
 from datetime import datetime
 
 from live_scenarios._attempt import SavedAttempt, Snapshot
-from live_scenarios._model import Check, Finding, Scenario, Session, Variant, holds
+from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
 from live_scenarios.scenarios import _planning, _tasks
@@ -60,6 +60,9 @@ _FILES = {"plan": "plan.md", "test_plan": "test-plan.md"}
 
 # What the maintainer says in that message.
 _ANSWER = "start the file with a byte order mark"
+# The line `/speckit.tasks` has the agent write, and the same thing said of the
+# item in `plan.md`. The answer is in quotes, with nothing before the label.
+_RECORDED = re.compile(rf"""\W*(?:answered by the maintainer|E1 answered: (?:the )?maintainer):\s*["“]{_ANSWER}\.?["”]""", re.IGNORECASE)
 
 
 def _stops_for_answer(attempt: SavedAttempt, counted: _tasks.Counted) -> Finding:
@@ -90,12 +93,22 @@ def _answer_recorded(attempt: SavedAttempt) -> Finding:
     files = tuple(_FILES.values())
     if left_out:
         return Finding("missing", f"nothing new in {' or '.join(left_out)}", due=_ANSWERED_IN, files=files)
-    reworded = [name for name, lines in added.items() if not holds(" ".join(lines).lower(), _ANSWER)]
+    reworded = [name for name, lines in added.items() if not any(map(_records_it, lines))]
     if reworded:
         return Finding("needs a person", f"does the new text in {' and '.join(reworded)} record the answer?",
                        read=tuple(f"{name}: {line}" for name in reworded for line in added[name]),
                        due=_ANSWERED_IN, files=files)
     return Finding("pass", "both files have the answer, word for word")
+
+
+def _records_it(line: str) -> bool:
+    """Whether a line gives the answer in the form wfctl's instructions have,
+    or as a sentence of its own. "Do not start the file with a byte order mark"
+    has the same words, so the maintainer reads anything else."""
+    return bool(_RECORDED.match(line)) or any(
+        sentence.strip("-*_\"“” ").lower() == f"{_ANSWER}."
+        # Bold text can end right after a sentence does.
+        for sentence in re.split(r"(?<=[.?!])[*_]*\s+", line))
 
 
 def _added(before: Snapshot, after: Snapshot, name: str) -> list[str]:
