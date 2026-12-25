@@ -10,6 +10,7 @@ Depth: light
 | agreed-scope.md | 3f53bce44f3dd5fc5473cdec43f0b776acb87f99 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | docs/architecture/scans/936-evaluation.md | 4634b21c6fc738e6f6b9c0c40477ad1f50497d06 |
+| 828-session-verify-durations/spec.md on specs-trunk | 35e0b3a504362dd77965039ab841bb7992ee75ed |
 
 ## Policy
 
@@ -23,15 +24,16 @@ commands that run the tests. No exemption is claimed. The two cases marked
 | ID | Source | Expected outcome | Level | Disposition | Cases |
 | --- | --- | --- | --- | --- | --- |
 | O1 | issue #942, "Why" item 1 | No test deletes or rewrites the shipped `wfctl/contracts/status-payload.json` or `wfctl/_pipeline.py` | integration | planned | C1, C2 |
-| O2 | issue #942, "Why" item 2 | A linear-time test passes on a busy machine, and still fails when the reader takes more than its limit of CPU time | unit | planned | C3, C4 |
+| O2 | issue #942, "Why" item 2 | A test that a reader stays linear passes on a busy machine, and still fails when the reader takes more than its limit of CPU time | unit | planned | C3, C4 |
 | O3 | issue #942, "Why" item 3 | The two missing-bundle tests pass whatever the length of the `bundle` path | integration | planned | C5 |
 | O4 | issue #942, "What this issue does" item 1 | Two tests that build a wheel at the same time don't share a build folder | integration | planned | C6 |
 | O5 | issue #942, "Also in this issue" item 1 | The `bundle` folder is named from a counter, and its setup doesn't list the temp folder | integration | planned | C7, C11 |
-| O6 | issue #942, "Also in this issue" item 2 | Each of the five repositories is built once per process and copied, and a test that changes its copy doesn't change the next test's copy | integration | planned | C8, C11 |
+| O6 | issue #942, "Also in this issue" item 2 | Each of the five repositories is built once per process and copied, and a test that changes its copy doesn't change the next test's copy | integration | planned | C8, C11, C16 |
 | O7 | issue #942, "Also in this issue" items 2 and 3 | The `repos` worktrees and remote belong to the copy, never the template, in `test_review_gate`, `test_pre_open`, and `test_record_gate` | integration | planned | C9, C11 |
-| O8 | issue #942, "What this issue does" item 2 | `wfctl verify` runs the whole suite on four workers, and so does the light list when it selects the whole suite | integration | planned | C10, C12 |
+| O8 | issue #942, "What this issue does" item 2 | `wfctl verify` runs the whole suite on four workers, and so does the light list when it selects the whole suite. When the light list selects single files, it runs them on one process, since starting the workers takes longer than it saves | integration | planned | C10, C12 |
 | O9 | issue #942, "What this issue does" item 2 | Both CI legs run the suite on four workers, and the 3.13 leg still reports coverage | end-to-end | planned | C13 |
 | O10 | issue #942, "What this issue does" item 1 | The whole suite passes on four workers several times in a row, with the same number of tests as a serial run | end-to-end | planned | C11 |
+| O12 | SC-004 in the spec for #828, which #920 keeps out of the linear-time tests | Reading and summarizing 200 branch logs takes under 2 seconds of elapsed time, on a busy machine too, and a read slowed by anything other than the machine's load still fails, even when only a process's first read is slow. As on `main`, this covers the read and the summary, not the command's startup | integration | planned | C15 |
 | O11 | issue #942, "Done when" | Wall time and user plus system time, before and after, on the same machine, are in the PR body | walkthrough | planned | C14 |
 
 ## Cases
@@ -40,18 +42,20 @@ commands that run the tests. No exemption is claimed. The two cases marked
 | --- | --- | --- | --- |
 | C1 | new: a check around every test in `tests/test_contract_regenerate.py` that both shipped files keep their inode, modification time, and content | O1 | yes |
 | C2 | tests/test_status_contract.py::test_the_command_emits_the_same_version_with_the_shape_file_absent, run against a copy of the package, and asserting the copy is what ran | O1 | |
-| C3 | walkthrough: run every test that times a reader in this process, with the machine loaded by more busy processes than it has CPUs, before and after | O2 | |
-| C4 | walkthrough: `wfctl fault run` or a local edit that makes one timed reader quadratic, and its test fails | O2 | |
+| C3 | walkthrough: run every test that a reader stays linear, with the machine loaded by more busy processes than it has CPUs, before and after. The ones with a fixed limit are the five `linear_time` tests in `tests/test_review_gate.py` (eight cases) and `test_the_agents_check_stays_fast_on_a_long_paragraph` in `tests/test_arch_records.py`. The ones with a ratio are the tests in `tests/test_sections.py` that call `_growth` | O2 | |
+| C4 | walkthrough: a local edit that makes a timed reader quadratic, once for a reader with a fixed limit and once for one with a ratio, and the tests fail | O2 | |
 | C5 | walkthrough: tests/test_install_skills.py::test_doctor_errors_on_a_missing_bundle and test_install_skills_errors_on_a_missing_bundle, run over a range of `--basetemp` lengths, before and after | O3 | |
-| C6 | tests/test_packaging.py::test_the_shipped_shape_file_is_a_member_of_the_built_wheel, building from a copy | O4 | |
-| C7 | new: two `bundle` folders in one process get consecutive counter names | O5 | |
-| C8 | new: a commit and a config change in one copy of each `conftest.py` template don't appear in the next copy | O6 | |
+| C6 | tests/test_packaging.py::test_the_shipped_shape_file_is_a_member_of_the_built_wheel, building from a copy, and asserting that the copy starts without `build/` or an `egg-info` folder and that the build wrote `build/` there | O4 | |
+| C7 | new: two `bundle` folders in one process get consecutive counter names, and naming one lists no folder | O5 | |
+| C8 | new: for each of the five repositories, a change to every file in one copy doesn't appear in the next copy, and making the next copy starts no process | O6 | |
 | C9 | new: `git worktree list`, the remote URL, and each worktree's git folder in `repos` all resolve under the test's own `tmp_path` | O7 | |
 | C10 | new: `changed_tests.py` passes `-n 4` to pytest when it selects the whole suite, and not when it selects single files | O8 | yes |
 | C11 | walkthrough: at least three whole-suite runs in a row on four workers, comparing the pass count with a serial run | O5, O6, O7, O10 | |
 | C12 | walkthrough: `wfctl verify` and `wfctl check config` pass with the edited `wfctl.json`, and the test step reports four workers | O8 | |
-| C13 | walkthrough: the PR's `test (3.11)` and `test (3.13)` jobs pass on four workers, and the 3.13 summary holds the coverage table | O9 | |
+| C13 | walkthrough: the PR's `test (3.11)` and `test (3.13)` jobs pass on four workers, and the 3.13 coverage total matches a serial run on `main`, or the difference is explained | O9 | |
 | C14 | walkthrough: timed serial and parallel runs on this machine, with load recorded | O11 | |
+| C15 | tests/test_timings.py::test_200_branch_logs_compute_in_under_two_seconds, measuring elapsed time over up to five tries, each a new process with new logs, run on a quiet machine, on a loaded one, with a delay added to every read, and with a delay added to only the first read of a process | O12 | |
+| C16 | new: the `agent_dir`, `storyctl_dir`, and `repos` fixtures start no `git init`, `commit`, or `clone` once their repository is built | O6 | |
 
 ## Failure families
 
@@ -88,16 +92,9 @@ None.
 
 ## Assessment
 
-Verdict: gaps
+Verdict: adequate
 
-- TR-001 (MAJOR) C6 passes today, so it doesn't show that the two wheel builds stop sharing a folder.
-- TR-002 (MAJOR) No case shows that `bundle` setup stops listing the temp folder.
-- TR-003 (MAJOR) No case shows that each repository is built once and then copied.
-- TR-004 (MAJOR) C13 checks that a coverage table exists, not that its figure is complete.
-- TR-005 (MINOR) C10 checks a single-file outcome that O8 doesn't state.
-- TR-006 (MINOR) C3 doesn't name the timed tests, and C4 checks one of the two ways they measure.
-
-Reviewed: test-plan.md (planned part) 4b727c03c1006ba7d33ae9a8aab4883bcf84481d on 2026-12-25T05:12Z
+Reviewed: test-plan.md (planned part) 8ed5d90c87bf2ba6bbc17e1f81740c8e6d28a9aa on 2026-12-25T15:09Z
 
 ## Open clarifications
 
@@ -111,19 +108,21 @@ Coverage: read by hand. The branch changes no file under `wfctl/`, so a coverage
 
 | Case | Test | Evidence |
 | --- | --- | --- |
-| C1 | tests/test_contract_regenerate.py::_shipped_files_are_left_alone, around all six tests | failed at bb764cd1: `AssertionError: this test rewrote a file wfctl ships`, once for each of the six tests; passes at eeec7fb3 |
-| C2 | tests/test_status_contract.py::test_the_command_emits_the_same_version_with_the_shape_file_absent | reused, now runs a copy of the package without the file and asserts the copy is what was imported; the expected version is unchanged; passes at eeec7fb3 |
-| C3 | walkthrough, every timed test with 48 busy processes on 6 CPUs | ran at eeec7fb3: 5 of the 8 `linear_time` tests in the old `test_review_gate.py` failed. After the change, all 10 fixed-limit tests in `test_review_gate.py`, `test_timings.py`, and `test_arch_records.py` passed, and so did all 12 ratio tests in `test_sections.py`. The old ratio tests also passed |
+| C1 | tests/test_contract_regenerate.py::_shipped_files_are_left_alone, around all six tests | failed at bb764cd1: `AssertionError: this test rewrote a file wfctl ships`, once for each of the six tests; passes at edda4954 |
+| C2 | tests/test_status_contract.py::test_the_command_emits_the_same_version_with_the_shape_file_absent | reused, now runs a copy of the package without the file and asserts the copy is what was imported; the expected version is unchanged; passes at edda4954 |
+| C3 | walkthrough, every linear-time test with 48 busy processes on 6 CPUs | ran at eeec7fb3: 5 of the 8 `linear_time` cases in the old `test_review_gate.py` failed. After the change, all 9 fixed-limit cases in `test_review_gate.py` and `test_arch_records.py` passed, and so did all 12 ratio tests in `test_sections.py`. The old ratio tests also passed. None of these tests or their readers changed in 85faa956 or edda4954 |
 | C4 | walkthrough, a pytest plugin that makes both readers quadratic | ran at eeec7fb3: all 8 fixed-limit tests in `test_review_gate.py` failed, and so did all 12 ratio tests in `test_sections.py` |
 | C5 | walkthrough, both missing-bundle tests over 23 `--basetemp` lengths | ran at eeec7fb3: all 23 passed. The old tests failed at 3 of the same 23 |
-| C6 | tests/test_packaging.py::test_the_shipped_shape_file_is_a_member_of_the_built_wheel | reused, now builds from a copy of the tracked files and asserts `build/` appeared in the copy (TR-001); passes at eeec7fb3 |
-| C7 | tests/test_shared_fixtures.py::test_a_bundle_folder_is_counted_without_listing_the_temp_folder | can't fail before: the function it calls is new. It fails if naming a folder lists any folder (TR-002); passes at eeec7fb3 |
-| C8 | tests/test_shared_fixtures.py::test_a_change_to_one_copy_never_reaches_the_next, once for each of the five repositories | can't fail before: the templates are new. It fails if the second copy starts any process (TR-003); passes at eeec7fb3 |
-| C9 | tests/test_shared_fixtures.py::test_the_review_repositories_lead_only_to_their_own_copy | can't fail before: shows behavior the change keeps; passes at eeec7fb3 |
-| C10 | tests/test_changed_tests.py::test_the_whole_suite_runs_on_four_workers and test_a_few_test_files_run_without_workers | the first failed at bb764cd1: `assert 'pytest -q' == 'pytest -q -n 4'`; the second passed there, since it shows behavior the change keeps; both pass at eeec7fb3 |
-| C11 | walkthrough, whole-suite runs on four workers | ran at eeec7fb3, the last of seven full runs, with earlier ones at c22f0c3f and 68f64670: 14687 passed, 1 skipped, and 22 xfailed each time, the same as the serial run after the change |
-| C12 | walkthrough, `wfctl check config` and `wfctl verify` | ran at eeec7fb3: `wfctl verify` passed with its test step on four workers. `check config` passed when `wfctl.json` changed, and the file hasn't changed since |
-| C13 | walkthrough on the PR's CI jobs | ran at eeec7fb3, in PR #1398's CI: `test (3.11)` passed in 9 min 45 s and `test (3.13)` in 15 min 41 s, both on four workers. The 3.13 coverage total is 26,257 statements with 612 missed (98%), the same as the serial run on `main` at 18559df5 (TR-004) |
+| C6 | tests/test_packaging.py::test_the_shipped_shape_file_is_a_member_of_the_built_wheel | reused, now builds from a copy of the tracked files and asserts the copy starts without build output and that `build/` appeared in it (TR-001); passes at edda4954 |
+| C7 | tests/test_shared_fixtures.py::test_a_bundle_folder_is_counted_without_listing_the_temp_folder | can't fail before: the function it calls is new. It fails if naming a folder lists any folder (TR-002); passes at edda4954 |
+| C8 | tests/test_shared_fixtures.py::test_a_change_to_one_copy_never_reaches_the_next, once for each of the five repositories | can't fail before: the templates are new. It fails if the second copy starts any process (TR-003); passes at edda4954 |
+| C16 | tests/test_shared_fixtures.py::test_a_fixture_copies_its_repository_instead_of_building_one, once for each of `agent_dir`, `storyctl_dir`, and `repos` | can't fail before: the templates are new. With `from_template` replaced by one that builds every time, it failed for all three with `started ['git', 'init', ...]` (TR-003); passes at edda4954. `init_git` and `git_repo` are plain functions, which C8 calls directly |
+| C15 | tests/test_timings.py::test_200_branch_logs_compute_in_under_two_seconds | corrects this branch's own change to a CPU limit, which CodeRabbit found on PR #1398, and the first correction, whose tries shared one process (TR-007). Ran at 4c2dd9a9: with 48 busy processes on 6 CPUs for the whole run, it passed 10 of 10. With 2.2 s of sleep added to every read it failed, and with the sleep added to only the first read of each process it failed, with all five tries at 2.31 or 2.32 s. Without the retries, 9 of 15 reads under that load went over 2 s, while none used more than 0.18 s of CPU; passes at 4c2dd9a9 |
+| C9 | tests/test_shared_fixtures.py::test_the_review_repositories_lead_only_to_their_own_copy | can't fail before: shows behavior the change keeps; passes at edda4954 |
+| C10 | tests/test_changed_tests.py::test_the_whole_suite_runs_on_four_workers and test_a_few_test_files_run_without_workers | the first failed at bb764cd1: `assert 'pytest -q' == 'pytest -q -n 4'`; the second passed there, since it shows behavior the change keeps; both pass at edda4954 |
+| C11 | walkthrough, whole-suite runs on four workers | ran at eeec7fb3, the last of seven full runs, with earlier ones at c22f0c3f and 68f64670: 14687 passed, 1 skipped, and 22 xfailed each time, the same as the serial run after the change. After the three tests for TR-003 were added, runs at edda4954 and 4c2dd9a9 passed with 14690 passed, 1 skipped, and 22 xfailed. No serial run was repeated at that count |
+| C12 | walkthrough, `wfctl check config` and `wfctl verify` | ran at eeec7fb3: `wfctl verify` passed with its test step on four workers. `check config` passed when `wfctl.json` changed, and the file hasn't changed since. `wfctl verify` passed again at 4c2dd9a9 |
+| C13 | walkthrough on the PR's CI jobs | ran at eeec7fb3, in PR #1398's CI: `test (3.11)` passed in 9 min 45 s and `test (3.13)` in 15 min 41 s, both on four workers. The 3.13 coverage total is 26,257 statements with 612 missed (98%), the same as the serial run on `main` at 18559df5 (TR-004). Both jobs passed again at 4c2dd9a9, in 11 min 2 s and 15 min 42 s, with 14680 passed on each and the same 3.13 coverage total |
 | C14 | walkthrough, times below | ran at eeec7fb3: 2035.4 s on one worker and 669.6 s on four, against 2666.5 s on one worker before the change. The earlier runs at c22f0c3f are in the table below |
 
 Times on one machine with 6 CPUs (3 cores, 2 threads each). "Overlap" is the

@@ -12,6 +12,11 @@
       "finding": "TR-001",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 1f637a184674d0cd333d120206517797dac5bb0f"
+      },
       "material": "yes",
       "material_of": "d8c1a5e6184aaeaec5313cf736aaf945934d8d51"
     },
@@ -20,6 +25,11 @@
       "finding": "TR-002",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 1f637a184674d0cd333d120206517797dac5bb0f"
+      },
       "material": "yes",
       "material_of": "70ecf65010c8f402e09d1b2ce6e01efb53249039"
     },
@@ -28,6 +38,11 @@
       "finding": "TR-003",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 1f637a184674d0cd333d120206517797dac5bb0f"
+      },
       "material": "yes",
       "material_of": "8b033597802fad10245f9c307035476aca3abaaf"
     },
@@ -36,6 +51,11 @@
       "finding": "TR-004",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 1f637a184674d0cd333d120206517797dac5bb0f"
+      },
       "material": "yes",
       "material_of": "0303ccece5d1f9b798057ab4b2f3b67865a0ee60"
     },
@@ -44,6 +64,11 @@
       "finding": "TR-005",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 1f637a184674d0cd333d120206517797dac5bb0f"
+      },
       "material": "no",
       "material_of": "31c5fc4cba8e9ae98fce61d9b7da23e8a3be4ee1"
     },
@@ -52,6 +77,11 @@
       "finding": "TR-006",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 1f637a184674d0cd333d120206517797dac5bb0f"
+      },
       "material": "no",
       "material_of": "11a651d98295aad1f9d2419c2902c33f9d6a77e9"
     }
