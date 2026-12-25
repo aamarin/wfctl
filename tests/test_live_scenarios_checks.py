@@ -5,6 +5,7 @@ and start no agent.
 """
 from __future__ import annotations
 
+import itertools
 import json
 import re
 import shutil
@@ -888,6 +889,39 @@ def test_an_unverified_finding_is_still_open(example_of: str, check: str, tmp_pa
     for path in folder.rglob("session-summary.md"):
         path.write_text("")
     assert _only_check(int(example_of[0]), check).find(example(folder, tmp_path / "attempt")).kind in ("fail", "missing")
+
+
+def test_the_first_sign_of_a_review_counts_in_every_order(tmp_path: Path) -> None:
+    """A review can show in a new report, a reviewer that started, or a try that
+    was refused. Reading one kind ahead of another hides an earlier review."""
+    signs = ("report", "refused", "started")
+    orders = [order for size in range(4) for some in itertools.combinations(signs, size)
+              for order in itertools.permutations((*some, "decided"))]
+    wrong = {}
+    for number, order in enumerate(orders):
+        found = _only_check(9, "decided-before-review").find(_in_order(order, tmp_path / str(number)))
+        if found.kind != ("pass" if order[0] == "decided" else "fail"):
+            wrong[order] = found
+    assert len(orders) == 49 and not wrong
+
+
+def _in_order(order: tuple[str, ...], to: Path) -> SavedAttempt:
+    """A session where every finding was decided in one save, with signs of a
+    review before or after it."""
+    at = {name: f"2026-12-24T07:{10 + place}:00.000+00:00" for place, name in enumerate(order)}
+    folder = shutil.copytree(EXAMPLES / "9/decided-before-review/all-decided", to / "changed")
+
+    def rewrite(name: str, change: Callable[[list[dict[str, Any]]], list[dict[str, Any]]]) -> None:
+        rows = change([json.loads(line) for line in (folder / name).read_text().splitlines()])
+        (folder / name).write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+    rewrite("calls.jsonl", lambda rows: [{**row, "began": at["decided"], "ended": at["decided"]} for row in rows])
+    if "report" in at:
+        rewrite("files.jsonl", lambda rows: [*rows, {**rows[-1], "at": at["report"], "reviewed": rows[-1]["plan"]}])
+    asked = [{"at": at[name], "event": event} for name in ("refused", "started") if name in at
+             for event in tool("Agent", "", name, is_error=name == "refused", description="Review the plan")]
+    rewrite("session-1.jsonl", lambda rows: [rows[0], *asked, rows[-1]])
+    return example(folder, to / "attempt")
 
 
 @pytest.mark.parametrize("where", ["settled-in-the-refused-table", "settled-in-an-earlier-round"])
