@@ -717,13 +717,15 @@ class _Watcher:
         self._last = found
 
     def _read(self) -> Iterator[tuple[str, bytes]]:
+        root = self._root.resolve()
         for place in PUBLISHED:
             for folder, _, names in os.walk(self._root / place.watched) if place.watched else ():
                 for path in (Path(folder, name) for name in sorted(names)):
                     # A session can remove a file partway through a look, and a
-                    # pipe would never finish.
+                    # pipe would never finish. A link can point at the
+                    # maintainer's own files.
                     with suppress(OSError):
-                        if path.is_file():
+                        if path.is_file() and path.resolve().is_relative_to(root):
                             yield str(path.relative_to(self._root)), path.read_bytes()
 
 
