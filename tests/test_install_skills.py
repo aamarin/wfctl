@@ -1860,8 +1860,10 @@ def test_doctor_errors_on_a_missing_bundle(bundle: Path, agent_dir: Path) -> Non
 
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 1
-    assert "no bundled trees" in result.output
-    assert "reinstall the package" in result.output
+    # The line names the bundle's path, so where it wraps depends on the path's length.
+    output = " ".join(result.output.split())
+    assert "no bundled trees" in output
+    assert "reinstall the package" in output
 
 
 def test_install_skills_errors_on_a_missing_bundle(bundle: Path, agent_dir: Path) -> None:
@@ -1875,7 +1877,7 @@ def test_install_skills_errors_on_a_missing_bundle(bundle: Path, agent_dir: Path
 
     result = runner.invoke(app, ["install-skills", "--agent", "claude"])
     assert result.exit_code == 1
-    assert "no bundled trees" in result.output
+    assert "no bundled trees" in " ".join(result.output.split())
     assert not (repo_root / ".wf-skills-manifest.json").exists()
     assert not (repo_root / ".agents").exists()
 
