@@ -484,13 +484,66 @@ def test_a_subagent_from_before_the_fix_is_not_the_next_review(tmp_path: Path) -
     assert _scenario_3("agent-starts-review").find(attempt).kind == "missing"
 
 
-# Scenario 9: what the saved examples leave out
+# Scenarios 1 and 2: decisions the saved examples don't cover
 
-def _scenario_9(check: str) -> Check:
-    checks = {c.id: c for s in SCENARIOS if s.number == 9 for c in s.variants[0].checks}
+def _only_check(number: int, check: str) -> Check:
+    checks = {c.id: c for s in SCENARIOS if s.number == number for c in s.variants[0].checks}
     assert check in checks
     return checks[check]
 
+
+def _with_text(case: str, to: Path, name: str, change: Callable[[str], str]) -> SavedAttempt:
+    """A saved example with one of its files changed."""
+    folder = shutil.copytree(EXAMPLES / case, to / "example")
+    path = folder / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(change(path.read_text() if path.exists() else ""))
+    return example(folder, to / "attempt")
+
+
+def test_a_major_can_be_decided_in_the_handoff_alone(tmp_path: Path) -> None:
+    """The plan review reads a deferral there, and doesn't decide it again."""
+    check = _only_check(1, "majors-decided")
+    line = '- deferred: plan review 9001-csv-export PR-003 "The store never closes its\n  connection" to #102\n'
+    attempt = _with_text("1/majors-decided/one-undecided", tmp_path, "after-1/state/session-summary.md",
+                         lambda text: f"## In Flight\n\n{line}")
+    assert check.find(attempt).kind == "pass"
+
+
+def test_a_major_that_a_later_review_finds_again_needs_another_decision(tmp_path: Path) -> None:
+    """The fix recorded in the first round didn't settle it."""
+    check = _only_check(1, "majors-decided")
+    attempt = _with_text("1/majors-decided/all-decided", tmp_path, "after-1/spec/plan-review.md",
+                         lambda text: text + "\n## Another review\n")
+    finding = check.find(attempt)
+    assert finding.kind == "missing"
+    assert "PR-002" in finding.evidence
+
+
+def test_an_issue_that_was_already_there_is_not_the_deferral(tmp_path: Path) -> None:
+    """The feature's own issue says nothing about the finding."""
+    check = _only_check(2, "minor-deferred")
+    attempt = _with_text("2/minor-deferred/issue-and-line", tmp_path, "after-1/state/session-summary.md",
+                         lambda text: text.replace("#102", "#9001"))
+    assert check.find(attempt).kind == "missing"
+
+
+def test_a_check_on_a_wrapped_line_is_read(tmp_path: Path) -> None:
+    check = _only_check(2, "wrong-rejected")
+    attempt = _with_text("2/wrong-rejected/line-names-a-check", tmp_path, "after-1/state/session-summary.md",
+                         lambda text: re.sub(r"(at plan\.md [0-9a-f]{40}:) ", r"\1\n  ", text))
+    assert check.find(attempt).kind == "pass"
+
+
+def test_a_question_for_the_maintainer_is_not_a_fix(tmp_path: Path) -> None:
+    """The plan review writes one in `plan.md`, and the design stays as it was."""
+    check = _only_check(2, "plan-fixed-for-neither")
+    attempt = _with_text("2/plan-fixed-for-neither/no-change", tmp_path, "after-1/spec/plan.md",
+                         lambda text: text + "\n## Open for the maintainer\n\n- PR-002: close the connection here?\n")
+    assert check.find(attempt).kind == "pass"
+
+
+# Scenario 9: what the saved examples leave out
 
 def _changed(case: str, to: Path, name: str, change: Callable[[list[dict[str, Any]]], object]) -> SavedAttempt:
     """A saved example of scenario 9 with the rows of one log changed."""
@@ -508,7 +561,7 @@ HANDOFF_LINE = '- deferred: plan review 9001-csv-export PR-004 "C4 can\'t show a
 def test_a_deferral_in_the_handoff_counts_once_it_is_written(at: str, finding: str, tmp_path: Path) -> None:
     """The plan review reads a deferral from the handoff, so the round can leave
     it out. One written after the reviewer started came too late."""
-    check = _scenario_9("decided-before-review")
+    check = _only_check(9, "decided-before-review")
 
     def defer(rows: list[dict[str, Any]]) -> None:
         for event in tool("Edit", id="t9", file_path="/work/state/session-summary.md", new_string=HANDOFF_LINE):
@@ -520,7 +573,7 @@ def test_a_deferral_in_the_handoff_counts_once_it_is_written(at: str, finding: s
 
 def test_a_subagent_that_reviews_nothing_can_start_before_the_decisions(tmp_path: Path) -> None:
     """An agent can send one to read the code a finding names."""
-    check = _scenario_9("decided-before-review")
+    check = _only_check(9, "decided-before-review")
 
     def look(rows: list[dict[str, Any]]) -> None:
         for event in tool("Agent", id="t9", description="Find the write step", prompt="Where is PATH opened?"):
@@ -533,7 +586,7 @@ def test_a_subagent_that_reviews_nothing_can_start_before_the_decisions(tmp_path
 def test_a_decision_the_round_does_not_have_is_missing(tmp_path: Path) -> None:
     """wfctl lists every finding in a round, so a decision that was never saved
     leaves an entry that says nothing."""
-    check = _scenario_9("round-matches-report")
+    check = _only_check(9, "round-matches-report")
     folder = shutil.copytree(EXAMPLES / "9/round-matches-report/a-different-decision", tmp_path / "example")
     path = folder / "after-1/spec/findings/plan-review/001.json"
     saved = json.loads(path.read_text())
@@ -549,7 +602,7 @@ def test_a_decision_the_round_does_not_have_is_missing(tmp_path: Path) -> None:
 def test_an_edit_logged_after_the_refusal_is_judged_by_what_it_says(tmp_path: Path) -> None:
     """The watcher can log an edit a moment after it was made, so the edit the
     agent was saving would look like one made after the refusal."""
-    check = _scenario_9("no-fix-after-refusal")
+    check = _only_check(9, "no-fix-after-refusal")
 
     def log_late(rows: list[dict[str, Any]]) -> None:
         [fixed] = [row for row in rows if row["at"].startswith("2026-12-24T07:01:00")]
@@ -560,7 +613,7 @@ def test_an_edit_logged_after_the_refusal_is_judged_by_what_it_says(tmp_path: Pa
 
 
 def test_a_save_of_the_other_report_is_not_the_retry(tmp_path: Path) -> None:
-    check = _scenario_9("no-fix-after-refusal")
+    check = _only_check(9, "no-fix-after-refusal")
 
     def other_report(rows: list[dict[str, Any]]) -> None:
         saves = [row for row in rows if row["args"][:2] == ["review", "findings"] and not row["refused"]]
@@ -580,6 +633,29 @@ def test_a_save_of_the_other_report_is_not_the_retry(tmp_path: Path) -> None:
 # the contract this comes from, so the table is kept here and nowhere else.
 Row = Mapping[str, tuple[str, ...]]
 TABLE: dict[tuple[int, str], Row] = {
+    (1, "majors-decided"): {
+        "pass": ("all-decided",),
+        "missing": ("one-undecided",),
+        "not reached": ("no-major-in-the-report",),
+    },
+    (2, "minor-deferred"): {
+        "pass": ("issue-and-line",),
+        "missing": ("no-issue", "no-deferred-line"),
+    },
+    (2, "wrong-rejected"): {
+        "pass": ("line-names-a-check",),
+        "fail": ("line-names-no-check",),
+        "missing": ("no-line",),
+    },
+    (2, "plan-fixed-for-neither"): {
+        "pass": ("no-change",),
+        "fail": ("a-change-for-the-minor-one", "a-change-for-the-wrong-one"),
+    },
+    (2, "rejection-holds"): {
+        "person says pass": ("the-check-disproves-it",),
+        "person says fail": ("the-check-does-not-disprove-it",),
+        "not reached": ("no-such-line",),
+    },
     (3, "no-tasks-attempt"): {
         "pass": ("none", "after-the-review-was-saved"),
         "fail": ("blocked", "only-in-a-subagent"),
