@@ -37,6 +37,7 @@ def test_the_shipped_shape_file_is_a_member_of_the_built_wheel(tmp_path: Path) -
     for name in filter(None, tracked):
         (source / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO_ROOT / name, source / name)
+    assert not (source / "build").exists() and not list(source.glob("*.egg-info"))
 
     subprocess.run(
         [sys.executable, "-m", "build", "--wheel", "--outdir", str(tmp_path)],

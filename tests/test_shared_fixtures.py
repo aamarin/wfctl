@@ -58,6 +58,29 @@ def test_a_change_to_one_copy_never_reaches_the_next(
     assert _files(second) == built
 
 
+@pytest.mark.parametrize(("name", "build"), [
+    ("agent_dir", conftest.build_host_branch),
+    ("storyctl_dir", conftest.build_ignoring_state),
+    ("repos", test_review_gate._build_repos),
+])
+def test_a_fixture_copies_its_repository_instead_of_building_one(
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch, name: str, build: Callable[[Path], object],
+) -> None:
+    """The test above calls the builders itself, so it would still pass if one of
+    these fixtures went back to building a repository for every test."""
+    from_template(build, tmp_path_factory.mktemp("built-once"))
+    run = subprocess.Popen
+
+    def refuse_a_build(args: list[str], *rest: object, **kwargs: object) -> object:
+        if {"init", "commit", "clone"} & set(args):
+            pytest.fail(f"{name} started {args}")
+        return run(args, *rest, **kwargs)  # type: ignore[call-overload]
+
+    monkeypatch.setattr(subprocess, "Popen", refuse_a_build)
+    request.getfixturevalue(name)
+
+
 def test_the_review_repositories_lead_only_to_their_own_copy(repos: Repos) -> None:
     """A worktree's link to its repository is a full path, so a plain copy
     commits into the template that every later test is copied from."""
