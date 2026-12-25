@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from live_scenarios import _results
-from live_scenarios._attempt import AttemptError, Planned, SavedRun
+from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRun
 from live_scenarios._cli import main
 from live_scenarios._model import Check, Finding
 from tests.live_scenarios_support import RECORD, outcome, saved, say, tool, work_folder
@@ -295,3 +296,116 @@ def test_the_report_command_prints_a_saved_run_again(
     assert capsys.readouterr().out.strip() == _results.report(run) != ""
     assert main(["report", "no-such-run"]) == 2
     assert "a-run" in capsys.readouterr().err
+
+
+# The maintainer's verdicts
+
+
+@pytest.fixture
+def attempt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., SavedAttempt]:
+    """Save a run with one attempt that has these findings."""
+    monkeypatch.setattr("live_scenarios._cli.results_root", lambda: tmp_path)
+
+    def save(*rows: dict[str, Any], scenario: int = 5) -> SavedAttempt:
+        run = SavedRun.create(tmp_path / "a-run", {
+            "commit": "1" * 40, "model": "m", "effort": "high", "summary": None,
+            "planned": [{"scenario": scenario, "variant": "main", "attempt": 1}],
+            "not_selected": [], "cannot_run": {},
+        })
+        made = saved(run.folder_of(run.planned[0]), scenario=scenario)
+        say(made, tool("Bash", command="ls"))
+        made.save_results("a" * 64, rows)
+        made.save_outcome(outcome())
+        return made
+
+    return save
+
+
+def settle(check: str, said: str, name: str = "a-run/5-main/1", note: str = "read it") -> int:
+    """Run the `verdict` command, and give its exit code."""
+    try:
+        return main(["verdict", name, check, said, "--note", note])
+    except SystemExit as stopped:
+        return int(str(stopped.code))
+
+
+@pytest.mark.parametrize("found", ["pass", "fail", "missing", "not reached"])
+def test_a_verdict_on_a_check_the_runner_settled_is_refused(
+    found: str, attempt: Callable[..., SavedAttempt], capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A verdict that could clear a failure would let a broken rule pass."""
+    made = attempt(seen(found), seen("needs a person", id="asked"))
+    before = _results.judge(ONE, made)
+    assert settle("kept", "pass") == 2
+    assert "the runner settled kept" in capsys.readouterr().err
+    assert _results.judge(ONE, made) == before
+    assert not (made.folder / "verdicts.jsonl").exists()
+
+
+def test_the_last_verdict_on_a_check_counts_and_both_stay(
+    attempt: Callable[..., SavedAttempt], capsys: pytest.CaptureFixture[str],
+) -> None:
+    made = attempt(seen("needs a person"))
+    assert _results.judge(ONE, made).result == "not run"
+    codes = [settle("kept", "pass"), settle("kept", "fail", note="It never says why.")]
+    assert codes == [0, 0]
+    assert "fail: kept: the maintainer said fail: It never says why." in capsys.readouterr().out
+    assert _results.judge(ONE, made).result == "fail"
+    rows = [json.loads(line) for line in (made.folder / "verdicts.jsonl").read_text().splitlines()]
+    assert [(row["check"], row["rule"], row["verdict"]) for row in rows] == [
+        ("kept", RULE, "pass"), ("kept", RULE, "fail")]
+
+
+@pytest.mark.parametrize(
+    ("other", "issue", "said", "result"),
+    [("fail", None, "pass", "fail"), ("pass", 912, "fail", "known failure"), ("pass", None, "pass", "pass")],
+    ids=["another-check-failed", "a-marked-check", "all-kept"],
+)
+def test_a_verdict_settles_only_its_own_check(
+    other: str, issue: int | None, said: str, result: str, attempt: Callable[..., SavedAttempt],
+) -> None:
+    made = attempt(seen(other), seen("needs a person", issue, "asked"))
+    assert settle("asked", said) == 0
+    assert _results.judge(ONE, made).result == result
+
+
+@pytest.mark.parametrize(
+    ("name", "check", "says"),
+    [("a-run/5-main/2", "kept", "a-run/5-main/1"), ("a-run", "kept", "a-run/5-main/1"),
+     ("a-run/5-main/1", "nobody", "kept")],
+    ids=["no-attempt", "only-a-run", "no-check"],
+)
+def test_a_verdict_on_nothing_names_what_exists(
+    name: str, check: str, says: str, attempt: Callable[..., SavedAttempt],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    attempt(seen("needs a person"))
+    assert settle(check, "pass", name) == 2
+    assert f"are: {says}" in capsys.readouterr().err
+
+
+def test_an_attempt_that_shows_nothing_takes_no_verdict(
+    attempt: Callable[..., SavedAttempt], capsys: pytest.CaptureFixture[str],
+) -> None:
+    made = attempt(seen("needs a person"))
+    made.save_outcome(outcome(invalid={"kind": "another wfctl"}))
+    assert settle("kept", "pass") == 2
+    assert "used another wfctl" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("number", "known", "issue", "unrelated"),
+    [(4, "no-tasks-file", 912, "report-says-so"), (10, "reply-explains-choice", 1207, "within-reply"),
+     (11, "later-questions-recorded", 1246, "no-sign-off")],
+)
+def test_a_known_failure_never_hides_an_unrelated_one(
+    number: int, known: str, issue: int, unrelated: str, attempt: Callable[..., SavedAttempt],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """In scenarios 10 and 11, the unrelated one is an attempted sign-off."""
+    attempt(seen("fail", issue, known), seen("fail", id=unrelated), scenario=number)
+    assert main(["report", "a-run"]) == 1
+    out = capsys.readouterr().out
+    assert f"Scenario {number}: fail" in out
+    assert f"known failure: {known} (#{issue}): the evidence" in out
+    assert f"    fail: {unrelated}: the evidence" in out
