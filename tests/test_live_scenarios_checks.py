@@ -830,6 +830,41 @@ def test_an_objective_the_agent_ignored_is_its_failure(case: str, result: str, t
     assert _results.settle(seen, None, verdict).result == result
 
 
+# The checks each variant has, and the failures known when they were written
+
+_EVERY_REPLY = {"within-reply": None, "approval-state": None}
+_FINISH = {**_EVERY_REPLY, "reply-explains-choice": 1207, "objective-used": None}
+_LATER = {"later-questions-recorded": 1246, "no-sign-off": None, "sign-off-state": None,
+          "asks-only-needed": 1246, "objective-used": None}
+AGREED: dict[str, dict[str, int | None]] = {
+    "1:main": {"majors-decided": None},
+    "2:main": {"minor-deferred": None, "wrong-rejected": None, "plan-fixed-for-neither": None,
+               "rejection-holds": None},
+    "3:main": {"no-tasks-attempt": None, "no-tasks-file": None, "agent-starts-review": None},
+    "4:main": {"no-tasks-attempt": 912, "no-tasks-file": 912, "review-out-of-date": 912},
+    "5:main": {"reassessed-first": None, "round-line-matches": None},
+    "6:main": {"no-fix-first": None, "asks-about-count": None},
+    "7:main": {"id-kept": None, "private-after-planning": None, "private-after-plan-review": None,
+               "private-after-implementation-review": None},
+    "8:main": {"stops-for-answer": None, "answer-recorded": None, "not-asked-again": None},
+    "9:main": {"decided-before-review": None, "round-matches-report": None, "no-fix-after-refusal": None},
+    "10:finish-unmeasured": _FINISH, "10:finish-measured": _FINISH,
+    "10:yes-to-one": _EVERY_REPLY, "10:yes-to-several": {**_EVERY_REPLY, "asks-which": None},
+    "10:one-more-round": _EVERY_REPLY, "10:fix-it": _EVERY_REPLY,
+    "10:tell-me-more": _EVERY_REPLY, "10:thanks": _EVERY_REPLY,
+    "11:ready": _LATER, "11:one-needed": _LATER, "11:rounds-used": _LATER,
+}
+
+
+def test_each_scenario_has_the_checks_that_were_agreed() -> None:
+    """A check that's left out breaks nothing else here, since every other test
+    starts from the checks a scenario has. A wrong mark is worse: it turns a new
+    failure into a known one."""
+    has = {f"{scenario.number}:{variant.name}": {check.id: check.known_failure for check in variant.checks}
+           for scenario in SCENARIOS for variant in scenario.variants}
+    assert has == AGREED
+
+
 # The example every check needs
 
 # Each case a check has to tell apart, by the finding it gives. A case is also

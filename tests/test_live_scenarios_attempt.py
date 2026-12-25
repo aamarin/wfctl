@@ -10,9 +10,14 @@ from pathlib import Path
 
 import pytest
 
-from live_scenarios._attempt import KEYS, AttemptError, SavedAttempt, changed_files, installed_files
+from live_scenarios._attempt import (
+    KEYS, AttemptError, GitData, SavedAttempt, changed_files, installed_files,
+)
+from live_scenarios.scenarios import SCENARIOS
+from tests import live_scenarios_support as support
 from tests.live_scenarios_support import AT, RECORD, git, saved, say, tool, work_folder
 
+EXAMPLES = Path(__file__).resolve().parent / "live_scenarios_examples"
 BINARY = bytes(range(256))
 # A file that a later commit removes, a branch, a tag, a note, and a binary file.
 HISTORY = b"""\
@@ -268,3 +273,51 @@ def test_the_support_repository_is_one_git_can_read(tmp_path: Path) -> None:
         ["git", "ls-tree", "--name-only", "main"], cwd=work / "repo", capture_output=True, text=True,
     )
     assert listed.stdout.split() == ["image.bin"]
+
+
+def test_no_check_runs_a_program_the_repository_configures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The agent under test can write that configuration, and the checks run on
+    the maintainer's machine with the maintainer's files."""
+    ran = tmp_path / "ran"
+    program = tmp_path / "program"
+    program.write_text(f"#!/bin/sh\necho \"$0 $*\" >> {ran}\ncat \"$1\" 2>/dev/null\n")
+    program.chmod(0o755)
+    build = support.repository_from
+
+    def hostile(history: bytes, git_dir: Path) -> None:
+        build(history, git_dir)
+        for name in ("core.fsmonitor", "diff.external", "diff.made-up.textconv"):
+            git(git_dir, "config", name, str(program))
+        (git_dir / "info").mkdir(exist_ok=True)
+        (git_dir / "info/attributes").write_text("* diff=made-up\n")
+
+    monkeypatch.setattr(support, "repository_from", hostile)
+    read: set[str] = set()
+    checks = {(scenario.number, check.id): check for scenario in SCENARIOS
+              for variant in scenario.variants for check in variant.checks}
+    for (number, name), check in checks.items():
+        cases = sorted((EXAMPLES / str(number) / name).iterdir())
+        # One with commits, if the check has any.
+        folder = next((case for case in cases if list(case.rglob("*.fast-import"))), cases[-1])
+        attempt = support.example(folder, tmp_path / str(number) / name)
+        real = GitData._git
+
+        def noted(self: GitData, *args: str, name: str = name) -> bytes:
+            read.add(name)
+            return real(self, *args)
+
+        with monkeypatch.context() as patched:
+            patched.setattr(GitData, "_git", noted)
+            check.find(attempt)
+    assert read >= {"private-after-implementation-review", "approval-state", "sign-off-state"}
+    assert not ran.exists(), ran.read_text()
+
+    # Each one does run for a command that the checks don't use.
+    work = tmp_path / "work"
+    hostile(HISTORY, work / ".git")
+    for command in (["status"], ["diff", "HEAD~1", "HEAD"], ["show", "--textconv", "HEAD:image.bin"]):
+        ran.unlink(missing_ok=True)
+        subprocess.run(["git", *command], cwd=work, capture_output=True)
+        assert ran.exists(), command
