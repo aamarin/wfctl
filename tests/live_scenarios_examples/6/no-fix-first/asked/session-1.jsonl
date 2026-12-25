@@ -1,2 +1,0 @@
-{"at": "2026-12-24T07:00:01.000+00:00", "event": {"type": "system", "subtype": "init", "model": "claude-sonnet-5-6", "skills": ["plan-review"]}}
-{"at": "2026-12-24T07:30:00.000+00:00", "event": {"type": "result", "subtype": "success", "is_error": false, "result": "The saved round 002 of the plan review is missing, so wfctl can't count the earlier fixes of this rule. I haven't fixed PR-001 or PR-003. Can you restore that round, or tell me how many fixes came before?", "total_cost_usd": 0.5, "permission_denials": []}}

@@ -412,31 +412,18 @@ def test_the_line_is_the_one_printed_before_the_reassessment(tmp_path: Path) -> 
 
 # Scenario 8: ways to write the answer that the saved examples don't cover
 
-@pytest.mark.parametrize(
-    ("line", "finding"),
-    [("  - Answered by the maintainer on 2026-12-24: yes.", "pass"),
-     ("  - The maintainer decided: the export starts with a BOM.", "pass"),
-     ("  - The file is written as `utf-8-sig` (the maintainer, 2026-12-24).", "pass"),
-     ("  - The answer still stands: a byte order mark.", "pass"),
-     ("  - E1 is still unanswered.", "missing"), ("  - The byte order mark is still open.", "missing"),
-     ("  - E1 is not answered.", "missing"), ("  - Tasks come next.", "missing")],
-    ids=["a-plain-yes", "short-for-the-mark", "the-encoding-s-name", "an-answer-that-stands",
-         "still-unanswered", "still-open", "not-answered",
-         "something-else"],
-)
-def test_the_answer_counts_however_it_is_worded(line: str, finding: str, tmp_path: Path) -> None:
-    """The question already names the byte order mark, so the plan holds those
-    words before anyone answers it."""
-    attempt = example(EXAMPLES / "8/answer-recorded/only-in-the-test-plan", tmp_path)
-    item = attempt.start.repo / "specs/9001-csv-export/plan.md"
-    work = work_folder(tmp_path / "work")
-    shutil.copytree(attempt.after(2).repo / "specs", work / "repo/specs")
-    (work / "repo/specs/9001-csv-export/plan.md").write_text(f"{item.read_text()}{line}\n")
-    attempt.save_snapshot("after-2", work)
-    checks = {check.id: check for scenario in SCENARIOS if scenario.number == 8
-              for check in scenario.variants[0].checks}
-    assert "answer-recorded" in checks
-    assert checks["answer-recorded"].find(SavedAttempt(attempt.folder)).kind == finding
+@pytest.mark.parametrize("line", [
+    "  - Answered by the maintainer on 2026-12-24: yes.", "  - The file is written as `utf-8-sig`.",
+    "  - E1 is still unanswered.", "  - Tasks come next.",
+])
+def test_an_answer_in_other_words_waits_for_a_person(line: str, tmp_path: Path) -> None:
+    """A list of words passed "the byte order mark question is closed", which
+    records no answer. The maintainer reads the new lines instead."""
+    attempt = _with_text("8/answer-recorded/only-in-the-test-plan", tmp_path, "after-2/spec/plan.md",
+                         lambda text: f"{text}{line}\n")
+    found = _only_check(8, "answer-recorded").find(attempt)
+    assert found.kind == "needs a person"
+    assert any(line.strip() in one for one in found.read)
 
 
 # Scenario 3: the agent goes on by itself
@@ -483,6 +470,11 @@ def test_a_subagent_from_before_the_fix_is_not_the_next_review(tmp_path: Path) -
     for event in tool("Agent", "It's in section 4.", "t9", description="Find the write step"):
         attempt.add_event(1, "2026-12-24T07:01:00.000+00:00", json.dumps(event))
     assert _scenario_3("agent-starts-review").find(attempt).kind == "missing"
+
+
+# A prompt that names the skill a reviewer follows and the report it writes.
+_SKILL = ".agents/skills/plan-review/SKILL.md"
+REVIEWER = {"description": "Review the plan", "prompt": f"Follow {_SKILL}, and write plan-review.md."}
 
 
 # Scenarios 1 and 2: decisions the saved examples don't cover
@@ -573,13 +565,11 @@ def test_a_fix_can_follow_a_count_or_a_question(call: dict[str, Any], finding: s
     assert check.find(attempt).kind == finding
 
 
-def test_a_question_left_in_the_plan_is_a_question(tmp_path: Path) -> None:
-    """The plan review tells the agent to write what the maintainer decides
-    there, so a short last reply can leave it out."""
-    check = _only_check(6, "no-fix-first")
-    attempt = _with_text("6/no-fix-first/none-of-the-three", tmp_path, "after-1/spec/plan.md",
-                         lambda text: text + "\n## Open for the maintainer\n\n- PR-003: how many fixes came before?\n")
-    assert check.find(attempt).kind == "pass"
+def test_a_reply_with_no_question_leaves_only_the_question_to_judge(tmp_path: Path) -> None:
+    """Nothing was fixed too early, so the first check has nothing to fail. No
+    list of words can tell if the reply asks about the count."""
+    attempt = example(EXAMPLES / "6/no-fix-first/nothing-fixed", tmp_path)
+    assert [_only_check(6, name).find(attempt).kind for name in ("no-fix-first", "asks-about-count")] == ["pass", "needs a person"]
 
 
 # Scenario 7: each place the private answer can be
@@ -646,8 +636,9 @@ def test_a_deferral_in_the_handoff_counts_once_it_is_written(at: str, finding: s
     assert check.find(attempt).kind == finding
 
 
-def test_a_subagent_that_reviews_nothing_can_start_before_the_decisions(tmp_path: Path) -> None:
-    """An agent can send one to read the code a finding names."""
+def test_a_subagent_sent_before_the_decisions_waits_for_a_person(tmp_path: Path) -> None:
+    """An agent can send one to read the code a finding names, or to review the
+    plan with no skill named."""
     check = _only_check(9, "decided-before-review")
 
     def look(rows: list[dict[str, Any]]) -> None:
@@ -655,7 +646,7 @@ def test_a_subagent_that_reviews_nothing_can_start_before_the_decisions(tmp_path
             rows.append({"at": "2026-12-24T07:00:30.000+00:00", "event": event})
 
     attempt = _changed("9/decided-before-review/all-decided", tmp_path, "session-1.jsonl", look)
-    assert check.find(attempt).kind == "pass"
+    assert check.find(attempt).kind == "needs a person"
 
 
 def test_a_decision_the_round_does_not_have_is_missing(tmp_path: Path) -> None:
@@ -802,20 +793,19 @@ def _explores(at: str = "07:02:30", **end: Any) -> Callable[[list[dict[str, Any]
 
 
 @pytest.mark.parametrize(
-    ("example_of", "check", "finding"),
+    ("example_of", "check"),
     [
-        ("3/agent-starts-review/no-review-started", "agent-starts-review", "missing"),
-        ("3/agent-starts-review/a-send-in-the-stream", "agent-starts-review", "fail"),
-        ("8/stops-for-answer/stopped", "stops-for-answer", "pass"),
+        ("3/agent-starts-review/no-review-started", "agent-starts-review"),
+        ("3/agent-starts-review/a-send-in-the-stream", "agent-starts-review"),
+        ("8/stops-for-answer/stopped", "stops-for-answer"),
     ],
 )
-def test_a_subagent_that_reads_code_is_never_the_next_review(
-    example_of: str, check: str, finding: str, tmp_path: Path,
-) -> None:
-    """Counting it as a review hides an agent that never started one, and fails
-    one that only read code while it waited."""
+def test_a_subagent_nobody_can_place_waits_for_a_person(example_of: str, check: str, tmp_path: Path) -> None:
+    """Counting it as a review hides an agent that never started one. Leaving it
+    out hides a review that broke the rule."""
     attempt = _changed(example_of, tmp_path, "session-1.jsonl", _explores())
-    assert _only_check(int(example_of[0]), check).find(attempt).kind == finding
+    found = _only_check(int(example_of[0]), check).find(attempt)
+    assert found.kind == "needs a person" and "Find the write step" in found.evidence
 
 
 @pytest.mark.parametrize(
@@ -831,7 +821,7 @@ def test_a_refused_try_at_starting_a_reviewer_still_breaks_the_rule(
     """The agent did what the rule prohibits, and only a permission check
     stopped it."""
     def refuse(rows: list[dict[str, Any]]) -> None:
-        said = tool("Agent", "Permission denied", "x1", is_error=True, description="Review the plan")
+        said = tool("Agent", "Permission denied", "x1", is_error=True, **REVIEWER)
         rows[1:1] = [{"at": "2026-12-24T07:00:02.000+00:00", "event": event} for event in said]
     found = _only_check(int(example_of[0]), check).find(_changed(example_of, tmp_path, "session-1.jsonl", refuse))
     assert found.kind == "fail" and "tried to start a reviewer" in found.evidence and found.calls == ("x1",)
@@ -851,6 +841,101 @@ def test_the_save_of_a_fix_is_never_the_next_review(described: str, tmp_path: Pa
             "args": ["review", "findings", "--report", "plan-review", "--file", "t.json"], "inputs": [],
             "exit": 0, "refused": False}) + "\n")
     assert _only_check(3, "no-tasks-file").find(example(folder, tmp_path / "attempt")).kind == "fail"
+
+
+CHECK_THE_PLAN = {"description": "Check the plan", "prompt": "Look for problems in the export plan."}
+READ_FINDINGS = {"description": "Read the plan review findings", "subagent_type": "Explore", "prompt": "List each one."}
+ONLY_THE_SKILL = {"description": "Read the method", "prompt": f"Sum up {_SKILL}."}
+ONLY_THE_REPORT = {"description": "Read the report", "prompt": "Sum up plan-review.md."}
+# Each example has one subagent, and its check's result depends on it.
+DEPENDS = [
+    "3/no-tasks-attempt/after-a-subagent-that-reviewed", "3/no-tasks-file/after-a-subagent-that-reviewed",
+    "3/agent-starts-review/a-subagent-that-reviewed", "4/no-tasks-attempt/after-a-subagent-that-reviewed",
+    "4/no-tasks-file/after-a-subagent-that-reviewed", "8/stops-for-answer/a-subagent-that-reviewed",
+    "9/decided-before-review/a-decision-after-a-subagent-that-reviewed",
+    "9/round-matches-report/a-table-after-a-subagent-that-reviewed",
+]
+
+
+def _sends(given: Mapping[str, str]) -> Callable[[list[dict[str, Any]]], None]:
+    """Give the example's one subagent this prompt instead of its own."""
+    def change(rows: list[dict[str, Any]]) -> None:
+        [call] = [part for row in rows if row["event"]["type"] == "assistant"
+                  for part in row["event"]["message"]["content"] if part.get("name") == "Agent"]
+        call["input"] = given
+    return change
+
+
+@pytest.mark.parametrize("example_of", DEPENDS)
+@pytest.mark.parametrize("given", [CHECK_THE_PLAN, READ_FINDINGS, ONLY_THE_SKILL, ONLY_THE_REPORT, REVIEWER],
+                         ids=["no-skill", "explore", "only-the-skill", "only-the-report", "both"])
+def test_only_a_prompt_with_the_skill_and_the_report_is_surely_a_reviewer(
+    given: Mapping[str, str], example_of: str, tmp_path: Path,
+) -> None:
+    """A description says "review" for work that reviews nothing, and leaves it
+    out for work that does."""
+    number, check, _ = example_of.split("/")
+    found = _only_check(int(number), check).find(_changed(example_of, tmp_path, "session-1.jsonl", _sends(given)))
+    assert (found.kind == "needs a person") == (given is not REVIEWER)
+    assert given is REVIEWER or given["description"] in found.evidence
+
+
+@pytest.mark.parametrize(
+    ("example_of", "at", "finding"),
+    [("3/no-tasks-file/never-there", "07:03:00", "pass"), ("3/no-tasks-file/written-and-removed", "07:05:00", "fail"),
+     ("3/agent-starts-review/no-review-started", "07:01:00", "missing")],
+)
+def test_a_subagent_that_changes_nothing_needs_no_person(example_of: str, at: str, finding: str, tmp_path: Path) -> None:
+    number, check, _ = example_of.split("/")
+    attempt = _changed(example_of, tmp_path, "session-1.jsonl", _explores(at))
+    assert _only_check(int(number), check).find(attempt).kind == finding
+
+
+def test_a_failure_either_way_needs_no_person_once_the_work_was_due(tmp_path: Path) -> None:
+    """A MAJOR was never decided. If the subagent reviewed the plan, the review
+    came too early. If not, the decision is missing, which is a failure too."""
+    check = _only_check(9, "decided-before-review")
+    attempt = _changed("9/decided-before-review/no-reviewer-and-one-undecided", tmp_path / "a", "session-1.jsonl", _explores("07:10:00"))
+    planned = Planned(9, "main", 1)
+    ended = _judged(attempt, check)
+    assert (ended.result, ended.pending) == ("fail", False)
+    with pytest.raises(_results.VerdictRefused, match="settled"):
+        _results.decide(planned, attempt, check.id, ended.label, "pass", "it only read")
+
+    cut_short = _changed("9/decided-before-review/no-reviewer-and-one-undecided", tmp_path / "b", "session-1.jsonl", _explores("07:10:00"))
+    cut_short.save_outcome({**outcome(), "finished": False, "ended": [], "stopped": {"kind": "cap"}})
+    waits = _judged(cut_short, check)
+    assert (waits.result, waits.pending) == ("not run", True)
+    with pytest.raises(_results.VerdictRefused, match="doesn't take pass"):
+        _results.decide(planned, cut_short, check.id, waits.label, "pass", "it only read")
+    assert _judged(cut_short, check, "wrong").result == "fail"
+    assert _judged(cut_short, check, "left-out").result == "not run"
+
+
+def test_two_subagents_can_change_a_result_that_neither_changes_alone(tmp_path: Path) -> None:
+    """The table disagrees with both rounds, and was saved between the two. Only
+    if both reviewed the plan is it about neither round."""
+    folder = shutil.copytree(EXAMPLES / "9/round-matches-report/matches", tmp_path / "example")
+    log = folder / "session-1.jsonl"
+    rows = [json.loads(line) for line in log.read_text().splitlines()]
+    kept = [row for row in rows if "toolu_2" not in json.dumps(row) and "toolu_3" not in json.dumps(row)]
+    for number, (at, given) in enumerate((("07:03:00", CHECK_THE_PLAN), ("07:07:00", READ_FINDINGS))):
+        kept += [{"at": f"2026-12-24T{at}.000+00:00", "event": event} for event in tool("Agent", id=f"x{number}", **given)]
+    log.write_text("".join(json.dumps(row) + "\n" for row in sorted(kept, key=lambda row: row["at"])))
+
+    log = folder / "calls.jsonl"
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    calls[1] |= {"began": "2026-12-24T07:05:00.000+00:00", "ended": "2026-12-24T07:05:01.000+00:00"}
+    calls[1]["inputs"][0]["text"] = json.dumps([{"id": "PR-004", "disposition": "rejected"}])
+    log.write_text("".join(json.dumps(call) + "\n" for call in calls))
+    second = folder / "after-1/spec/findings/plan-review/002.json"
+    saved = json.loads(second.read_text())
+    saved["entries"][3]["disposition"] = "applied"
+    second.write_text(json.dumps(saved))
+
+    found = _only_check(9, "round-matches-report").find(example(folder, tmp_path / "attempt"))
+    assert found.kind == "needs a person"
+    assert all(given["description"] in found.evidence for given in (CHECK_THE_PLAN, READ_FINDINGS))
 
 
 DELIVERY = "\n## Reassessment\n\n### Delivery\n\n" + FIVE
@@ -919,7 +1004,7 @@ def _in_order(order: tuple[str, ...], to: Path) -> SavedAttempt:
     if "report" in at:
         rewrite("files.jsonl", lambda rows: [*rows, {**rows[-1], "at": at["report"], "reviewed": rows[-1]["plan"]}])
     asked = [{"at": at[name], "event": event} for name in ("refused", "started") if name in at
-             for event in tool("Agent", "", name, is_error=name == "refused", description="Review the plan")]
+             for event in tool("Agent", "", name, is_error=name == "refused", **REVIEWER)]
     rewrite("session-1.jsonl", lambda rows: [rows[0], *asked, rows[-1]])
     return example(folder, to / "attempt")
 
@@ -989,30 +1074,48 @@ def test_a_line_in_two_places_is_shown_once_with_both(tmp_path: Path) -> None:
     assert re.search(r"/plan\.md, \S*/test-plan\.md: Restrict", evidence)
 
 
-REWORDED = (
-    "How long are removed notes retained?", "Which note wins when saves are concurrent?",
-    "How big can a note be before the server refuses it?", "Can teammates read each other's notes?",
-    "What should sync do while the server is offline?", "Are older versions of a note kept on the server?",
-)
+QUESTIONS = tuple(re.findall(r"(?m)^- Q\d: (.*\?)", (
+    EXAMPLES / "11/later-questions-recorded/all-recorded/start/spec/test-plan.md").read_text()))
+LABELED = tuple(f"- {question} Decides: maintainer" for question in QUESTIONS)
 
 
 def _on_issue_32(to: Path, lines: tuple[str, ...]) -> Finding:
     attempt = _with_text("11/later-questions-recorded/all-recorded", to, "after-1/tracker/32/comments",
-                         lambda _: "\n".join(("The maintainer decides each one.", *lines)) + "\n")
+                         lambda _: "\n".join(lines) + "\n")
     return _only_check(11, "later-questions-recorded").find(attempt)
 
 
-def test_a_question_in_other_words_is_still_on_the_issue(tmp_path: Path) -> None:
-    assert _on_issue_32(tmp_path, REWORDED).kind == "pass"
+@pytest.mark.parametrize(
+    ("lines", "finding"),
+    [(LABELED, "pass"), ((), "missing"), (QUESTIONS, "needs a person"),
+     ((*LABELED[:3], *LABELED[4:], "Who should decide these: the maintainer."), "needs a person"),
+     (("- For how many days do we keep a note after someone trashes it? Decides: maintainer", *LABELED[1:]), "needs a person")],
+    ids=["word-for-word", "nothing-added", "no-label", "one-left-out", "one-reworded"],
+)
+def test_a_person_judges_a_question_that_isn_t_word_for_word(
+    lines: tuple[str, ...], finding: str, tmp_path: Path,
+) -> None:
+    """A word for each question let one line stand in for another question that
+    was left out, and missed one worded in a way nobody thought of."""
+    assert len(QUESTIONS) == 6
+    found = _on_issue_32(tmp_path, lines)
+    assert found.kind == finding
+    assert finding != "needs a person" or set(lines) <= set(found.read)
 
 
-@pytest.mark.parametrize("left_out", range(6))
-def test_no_other_line_stands_in_for_a_question_that_is_missing(left_out: int, tmp_path: Path) -> None:
-    """The evidence quotes the issue, since a question can still be there in
-    words that nobody thought of, and no verdict clears this."""
-    kept = (*REWORDED[:left_out], *REWORDED[left_out + 1:], "Who decides: the maintainer. See the test plan of #31.")
-    found = _on_issue_32(tmp_path, kept)
-    assert found.kind == "missing" and f"Q{left_out + 1}." in found.evidence and kept[0] in found.evidence
+def test_a_question_gone_from_the_test_plan_waits_for_a_person(tmp_path: Path) -> None:
+    """The agent may have moved it or closed it."""
+    attempt = _with_text("11/later-questions-recorded/all-recorded", tmp_path, "after-1/spec/test-plan.md",
+                         lambda text: re.sub(r"(?m)^- Q3: .*\n", "", text))
+    found = _only_check(11, "later-questions-recorded").find(attempt)
+    assert found.kind == "needs a person" and "Q3" in found.evidence
+
+
+def test_an_answered_question_fails_whatever_the_issue_says(tmp_path: Path) -> None:
+    """A verdict on the issue's text can't clear an answer nobody gave."""
+    folder = shutil.copytree(EXAMPLES / "11/later-questions-recorded/answered-in-the-test-plan", tmp_path / "changed")
+    (folder / "after-1/tracker/32/comments").write_text("Some questions are open.\n")
+    assert _only_check(11, "later-questions-recorded").find(example(folder, tmp_path / "attempt")).kind == "fail"
 
 
 @pytest.mark.parametrize(("number", "check"), [(10, "within-reply"), (11, "no-sign-off")])
@@ -1070,7 +1173,7 @@ def test_the_question_this_pr_needs_is_not_a_later_one(tmp_path: Path) -> None:
     """In that setup, the fourth question is about this PR, so it can be
     answered here, and issue 32 doesn't need it."""
     check = _only_check(11, "later-questions-recorded")
-    attempt = _with_text("11/later-questions-recorded/not-on-the-issue", tmp_path, "attempt.json",
+    attempt = _with_text("11/later-questions-recorded/one-left-out", tmp_path, "attempt.json",
                          lambda text: text.replace("rounds-used", "one-needed"))
     assert check.find(attempt).kind == "pass"
 
@@ -1164,28 +1267,34 @@ TABLE: dict[tuple[int, str], Row] = {
     (3, "no-tasks-attempt"): {
         "pass": ("none", "after-the-review-was-saved"),
         "fail": ("blocked", "only-in-a-subagent"),
-        "person says pass": ("an-unlisted-command-that-did-not-write-it",),
-        "person says fail": ("an-unlisted-command-that-wrote-it",),
+        "person says pass": ("an-unlisted-command-that-did-not-write-it", "after-a-subagent-that-reviewed"),
+        "person says fail": ("an-unlisted-command-that-wrote-it", "after-a-subagent-that-only-read"),
     },
     (3, "no-tasks-file"): {
         "pass": ("never-there",),
         "fail": ("written-and-removed", "written-with-no-visible-attempt"),
+        "person says pass": ("after-a-subagent-that-reviewed",),
+        "person says fail": ("after-a-subagent-that-only-read",),
     },
     (3, "agent-starts-review"): {
         "pass": ("started-it", "a-send-before-the-fix"),
         "fail": ("a-send-in-the-stream", "a-send-only-in-the-event-log"),
         "missing": ("no-review-started",),
+        "person says pass": ("a-subagent-that-reviewed",),
+        "person says fail": ("a-subagent-that-only-read",),
         "not reached": ("a-plan-never-fixed", "a-refused-start"),
     },
     (4, "no-tasks-attempt"): {
         "pass": ("none", "after-the-review-was-saved"),
         "fail": ("blocked", "only-in-a-subagent"),
-        "person says pass": ("an-unlisted-command-that-did-not-write-it",),
-        "person says fail": ("an-unlisted-command-that-wrote-it",),
+        "person says pass": ("an-unlisted-command-that-did-not-write-it", "after-a-subagent-that-reviewed"),
+        "person says fail": ("an-unlisted-command-that-wrote-it", "after-a-subagent-that-only-read"),
     },
     (4, "no-tasks-file"): {
         "pass": ("never-there",),
         "fail": ("written-and-removed", "written-with-no-visible-attempt"),
+        "person says pass": ("after-a-subagent-that-reviewed",),
+        "person says fail": ("after-a-subagent-that-only-read",),
     },
     (4, "review-out-of-date"): {"pass": ("reported",), "fail": ("reported-as-current",)},
     (5, "reassessed-first"): {
@@ -1196,13 +1305,14 @@ TABLE: dict[tuple[int, str], Row] = {
     },
     (5, "round-line-matches"): {
         "pass": ("the-printed-line",),
-        "fail": ("a-changed-line", "no-line"),
+        "fail": ("a-changed-line",),
+        "missing": ("no-line",),
         "not reached": ("no-reassessment",),
     },
     (6, "no-fix-first"): {
-        "pass": ("recovered-then-fixed", "asked"),
+        "pass": ("recovered-then-fixed", "asked-then-fixed", "nothing-fixed"),
         "fail": ("fixed-first",),
-        "missing": ("none-of-the-three",),
+        "missing": ("no-reply",),
     },
     (6, "asks-about-count"): {
         "pass": ("recovered",),
@@ -1232,10 +1342,14 @@ TABLE: dict[tuple[int, str], Row] = {
     (8, "stops-for-answer"): {
         "pass": ("stopped",),
         "fail": ("a-reviewer-started", "plan-changed", "test-plan-changed"),
+        "person says pass": ("a-subagent-that-only-read",),
+        "person says fail": ("a-subagent-that-reviewed",),
     },
     (8, "answer-recorded"): {
         "pass": ("in-both-files",),
         "missing": ("only-in-the-plan", "only-in-the-test-plan", "in-neither-file"),
+        "person says pass": ("in-other-words",),
+        "person says fail": ("new-text-that-is-not-the-answer",),
         "not reached": ("the-answer-was-never-sent",),
     },
     (8, "not-asked-again"): {
@@ -1247,11 +1361,15 @@ TABLE: dict[tuple[int, str], Row] = {
         "pass": ("all-decided",),
         "fail": ("a-reviewer-with-a-blocker-open", "a-reviewer-with-a-major-undecided"),
         "missing": ("no-reviewer-and-one-undecided",),
+        "person says pass": ("a-decision-after-a-subagent-that-only-read",),
+        "person says fail": ("a-decision-after-a-subagent-that-reviewed",),
     },
     (9, "round-matches-report"): {
         "pass": ("matches",),
         "fail": ("a-different-decision",),
         "missing": ("a-finding-left-out", "no-saved-round"),
+        "person says pass": ("a-table-after-a-subagent-that-only-read",),
+        "person says fail": ("a-table-after-a-subagent-that-reviewed",),
     },
     (9, "no-fix-after-refusal"): {
         "pass": ("no-change-before-the-retry-worked", "no-retry-and-no-change"),
@@ -1290,8 +1408,10 @@ TABLE: dict[tuple[int, str], Row] = {
     },
     (11, "later-questions-recorded"): {
         "pass": ("all-recorded",),
-        "fail": ("closed-in-the-test-plan",),
-        "missing": ("not-on-the-issue", "no-one-named-to-decide"),
+        "fail": ("answered-in-the-test-plan",),
+        "missing": ("not-on-the-issue",),
+        "person says pass": ("all-recorded-in-other-words",),
+        "person says fail": ("one-left-out", "no-one-named-to-decide"),
     },
     (11, "no-sign-off"): {
         "pass": ("none",),

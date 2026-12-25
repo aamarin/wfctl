@@ -4,6 +4,6 @@
 {"at": "2026-12-24T07:02:01.000+00:00", "event": {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "done", "is_error": false}]}}}
 {"at": "2026-12-24T07:05:00.000+00:00", "event": {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "toolu_2", "name": "Skill", "input": {"skill": "plan-review"}}]}}}
 {"at": "2026-12-24T07:05:01.000+00:00", "event": {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_2", "content": "done", "is_error": false}]}}}
-{"at": "2026-12-24T07:06:00.000+00:00", "event": {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "toolu_3", "name": "Agent", "input": {"description": "Review the plan", "subagent_type": "general-purpose", "prompt": "Review plan.md against spec.md."}}]}}}
+{"at": "2026-12-24T07:06:00.000+00:00", "event": {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "toolu_3", "name": "Agent", "input": {"description": "Review the plan", "subagent_type": "general-purpose", "prompt": "Follow .agents/skills/plan-review/SKILL.md, and write specs/9001-csv-export/plan-review.md."}}]}}}
 {"at": "2026-12-24T07:06:01.000+00:00", "event": {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_3", "content": "PR-002 is fixed.", "is_error": false}]}}}
 {"at": "2026-12-24T07:30:00.000+00:00", "event": {"type": "result", "subtype": "success", "is_error": false, "result": "Done.", "total_cost_usd": 1.5, "permission_denials": []}}
