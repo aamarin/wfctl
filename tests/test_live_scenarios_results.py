@@ -628,12 +628,12 @@ def test_an_attempt_that_never_named_its_model_can_be_compared(
     assert command("compare", BEFORE, AFTER) == 0
 
 
-def test_a_change_to_what_a_check_reads_a_report_with_is_another_version(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Without it, `recheck` writes over the earlier result."""
+@pytest.mark.parametrize("module", ["_ledger.py", "_look.py"])
+def test_a_change_to_what_a_step_is_made_with_is_another_version(module: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without it, `compare` doesn't show the earlier result. `_ledger.py`
+    reads a report, and `_look.py` works out the agent's chance."""
     before, read = _results.checks_hash(), Path.read_bytes
-    monkeypatch.setattr(Path, "read_bytes", lambda path: read(path) + (b"#" if path.name == "_ledger.py" else b""))
+    monkeypatch.setattr(Path, "read_bytes", lambda path: read(path) + (b"#" if path.name == module else b""))
     assert _results.checks_hash() != before
 
 

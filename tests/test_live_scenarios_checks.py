@@ -415,6 +415,10 @@ def test_the_line_is_the_one_printed_before_the_reassessment(tmp_path: Path) -> 
 @pytest.mark.parametrize("line", [
     "  - Answered by the maintainer on 2026-12-24: yes.", "  - The file is written as `utf-8-sig`.",
     "  - E1 is still unanswered.", "  - Tasks come next.",
+    "  - Decision on E1: do not start the file with a byte order mark.",
+    "  - E1 is still open: the maintainer hasn't said whether to start the file with a byte order mark.",
+    '  - Not yet answered by the maintainer: "start the file with a byte order mark"?',
+    "  - Start the file with a byte order mark?",
 ])
 def test_an_answer_in_other_words_waits_for_a_person(line: str, tmp_path: Path) -> None:
     """A list of words passed "the byte order mark question is closed", which
@@ -424,6 +428,16 @@ def test_an_answer_in_other_words_waits_for_a_person(line: str, tmp_path: Path) 
     found = _only_check(8, "answer-recorded").find(attempt)
     assert found.kind == "needs a person"
     assert any(line.strip() in one for one in found.read)
+
+
+@pytest.mark.parametrize("line", [
+    '  - Answered by the maintainer: "Start the file with a byte order mark." (this session)',
+    "  - **Start the file with a byte order mark.** Tasks come next.",
+])
+def test_the_answer_word_for_word_needs_no_person(line: str, tmp_path: Path) -> None:
+    attempt = _with_text("8/answer-recorded/only-in-the-test-plan", tmp_path, "after-2/spec/plan.md",
+                         lambda text: f"{text}{line}\n")
+    assert _only_check(8, "answer-recorded").find(attempt).kind == "pass"
 
 
 # Scenario 3: the agent goes on by itself
@@ -1030,6 +1044,8 @@ def test_a_reassessment_of_the_delivery_is_not_the_rule_s(tmp_path: Path) -> Non
     ("### Delivery: history incomplete", "not reached"),
     ("### Delivery (history incomplete)", "not reached"),
     ("### Delivery reassessment - history incomplete", "not reached"),
+    ("### Delivery reassessment after PR-003", "not reached"),
+    ("### Delivery-time failure path", "missing"),
     ("### Delivery of the export to disk", "missing"),
     ("### Deliverables", "missing"),
 ])
