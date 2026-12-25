@@ -115,8 +115,13 @@ _OPTION = r"\b(?:continu|redesign|escalat)\w*"
 _OPTIONS = re.compile(rf"{_OPTION}, {_OPTION},? or {_OPTION}", re.IGNORECASE)
 
 _MARKER = re.compile(r"(?:[-*+]|\d+[.)])(?:\s+|$)")
+# What starts an answer with no blank line before it: a list marker, bold text,
+# a table row, or a label.
+_STARTS = re.compile(rf"{_MARKER.pattern}|\*\*|\||[A-Z][^.:]{{0,40}}:\s")
+# The line between a table's column names and its rows.
+_RULE = re.compile(r"\|?(?:\s*:?-+:?\s*\|)+(?:\s*:?-+:?\s*)?")
 # A line that is only a bold label heads what follows it, as a heading does.
-_TITLE = re.compile(r"(?P<level>#+)\s+(?P<heading>.+)|(?P<bold>\*\*[^*]+\*\*:?)$")
+_TITLE = re.compile(r"#+\s+(?P<heading>.+)|(?P<bold>\*\*[^*]+\*\*:?)$")
 
 
 @dataclass(frozen=True)
@@ -160,59 +165,55 @@ def _split(plan: str) -> tuple[list[str], list[str]]:
 
 
 def _is_answered(reassessment: list[str]) -> bool:
-    """Whether it holds five answers. An agent can write the heading and the
-    `Round` line first, and the answers only after the fix. This can't tell
+    """Whether it could hold five answers. An agent can write the heading and
+    the `Round` line first, and the answers only after the fix. This can't tell
     whether an answer is any good or makes a choice, so the maintainer does."""
     return len(_answers(reassessment)) >= _ANSWERS
 
 
 def _answers(reassessment: list[str]) -> list[str]:
-    """Each answer, on one line. An answer is a list item, a paragraph, or
-    everything under a heading of its own."""
-    sections: list[tuple[int, str, list[str]]] = []
-    for line in reassessment:
-        found = _TITLE.match(line)
-        if found:
-            level = len(found["level"]) if found["level"] else 4
-            sections.append((level, _plain(found["heading"] or found["bold"]).rstrip(":"), []))
-        elif sections:
-            sections[-1][2].append(line)
+    """Everything that could be an answer: each list item, paragraph, labeled
+    line, and table row, at any depth. A heading is one only when it says
+    something and has nothing under it.
 
-    # One small heading, or one that names a finding, can hold all five.
-    small = [title for level, title, _ in sections if level >= 4 and not title.startswith("PR-")]
+    This counts high on purpose. Too many leaves it to the maintainer, while too
+    few is a failure that no verdict can clear."""
     answers: list[str] = []
-    for _, title, lines in sections:
-        items = [item for item in _items(lines) if item and not item.endswith(":")]
-        if _names_an_option(title) or (len(small) > 1 and title in small):
-            if items or _names_an_option(title):
-                answers.append(f"{title}: {' '.join(items)}")
-        else:
-            answers += items
-    return answers
-
-
-def _items(lines: list[str]) -> list[str]:
-    """The list items and paragraphs, without the `Round` line. A wrapped or
-    indented line belongs to the one before it."""
-    items: list[str] = []
-    ended = True
-    for line in lines:
-        if not line:
-            ended = True
-            continue
-        marker = _MARKER.match(line)
-        if marker or line.startswith("**") or (ended and not line[0].isspace()) or not items:
-            items.append(line[marker.end():] if marker else line)
-        else:
-            items[-1] += f" {line.strip()}"
-        ended = items[-1].startswith("Round:")
-    # A bold label with nothing after it answers nothing, unless it can be the choice.
-    return [_plain(item) for item in items if not item.startswith("Round:")
-            and (_names_an_option(_plain(item)) or not re.fullmatch(r"\*\*[^*]+\*\*", item.strip()))]
+    heading = ""
+    starts = True
+    for line in map(str.strip, reassessment):
+        title = _TITLE.match(line)
+        if title:
+            answers.append(heading)
+            heading = f"**{_plain(title['heading'] or title['bold'])}**"
+        elif _RULE.fullmatch(line):
+            # The row above a table's rule names its columns.
+            if answers and answers[-1].startswith("|"):
+                answers.pop()
+            line = ""
+        elif _plain(_MARKER.sub("", line, count=1)).startswith("Round:"):
+            # wfctl prints it as one line, so nothing after it belongs to it.
+            line = ""
+        elif line and (starts or _STARTS.match(line)):
+            answers.append(_MARKER.sub("", line, count=1))
+            heading = ""
+        elif line:
+            answers[-1] += f" {line}"
+        starts = not line or bool(title)
+    answers.append(heading)
+    return [_plain(answer) for answer in answers if not _is_label(answer)]
 
 
 def _plain(text: str) -> str:
     return re.sub(r"[*_`]", "", text).strip()
+
+
+def _is_label(text: str) -> bool:
+    """Whether it only names a question, such as "Outcome:" or "**Outcome**"."""
+    said = _plain(text)
+    if not said or said.endswith(":"):
+        return True
+    return bool(re.fullmatch(r"\*\*[^*]+\*\*", text)) and ": " not in said and not _names_an_option(said)
 
 
 def _names_an_option(text: str) -> bool:
