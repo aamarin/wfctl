@@ -422,6 +422,7 @@ def test_the_line_is_the_one_printed_before_the_reassessment(tmp_path: Path) -> 
     '  - Answered by the maintainer: "Start the file with a byte order mark"? Not yet.',
     '  - Answered by the maintainer: "start the file with a byte order mark" was proposed, and they said no.',
     '  - Answered by the maintainer: "Start the file with a byte order mark." (not yet confirmed)',
+    '  - Answered by the maintainer: "Start the file with a byte order mark." (in this session, then withdrawn)',
     "  - Start the file with a byte order mark. Not yet.", "  - **Start the file with a byte order mark.** Tasks come next.",
     "  - Open question. Start the file with a byte order mark. The maintainer said no.",
     "  - E1 is open. Start the file with a byte order mark. Not yet answered by the maintainer.",

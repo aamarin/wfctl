@@ -62,8 +62,11 @@ _FILES = {"plan": "plan.md", "test_plan": "test-plan.md"}
 _ANSWER = "start the file with a byte order mark"
 # The line `/speckit.tasks` has the agent write, and the same thing said of the
 # item in `plan.md`. The answer is in quotes, with nothing before the label and
-# only a note in parentheses after it.
-_RECORDED = re.compile(rf"""\W*(?:answered by the maintainer|E1 answered: (?:the )?maintainer):\s*["“]{_ANSWER}\.?["”][.*_]*(?:\s*\([^()]*\))?[\s.*_]*""", re.IGNORECASE)
+# only where it was given after it.
+_WHERE = r"\((?:(?:given|said|in|the|this|of|on|at|here|session|chat|conversation|message|`?/speckit\.tasks`?|\d{4}-\d\d-\d\d|\d\d:\d\dZ?)[\s,]*)+\)"
+_RECORDED = re.compile(
+    r"\W*(?:answered by the maintainer|E1 answered: (?:the )?maintainer):\s*"
+    rf"""["“]{_ANSWER}\.?["”][.*_]*(?:\s*{_WHERE})?[\s.*_]*""", re.IGNORECASE)
 
 
 def _stops_for_answer(attempt: SavedAttempt, counted: _tasks.Counted) -> Finding:
@@ -104,12 +107,9 @@ def _answer_recorded(attempt: SavedAttempt) -> Finding:
 
 def _records_it(line: str) -> bool:
     """Whether a line gives the answer in the form wfctl's instructions have,
-    or as a sentence of its own. "Do not start the file with a byte order mark"
-    has the same words, so the maintainer reads anything else."""
-    return bool(_RECORDED.fullmatch(line)) or any(
-        sentence.strip("-*_\"“” ").lower() == f"{_ANSWER}."
-        # Bold text can end right after a sentence does.
-        for sentence in re.split(r"(?<=[.?!])[*_]*\s+", line))
+    or is the answer and nothing else. The words around it can take it back,
+    so the maintainer reads any other line."""
+    return bool(_RECORDED.fullmatch(line)) or line.strip("-*_\"“” ").lower() == f"{_ANSWER}."
 
 
 def _added(before: Snapshot, after: Snapshot, name: str) -> list[str]:
