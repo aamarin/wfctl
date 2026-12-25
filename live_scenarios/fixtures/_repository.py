@@ -19,8 +19,9 @@ from live_scenarios._model import Session
 # wfctl state, or to the Claude Code session that started the run. `GIT_` is
 # here because a caller's `GIT_DIR` would send the builder's commits to the
 # caller's repository, and `GIT_ASKPASS` can hand over a login. `PYTHONPATH`
-# can put another wfctl ahead of the tested one.
-_DROPPED = ("GH_", "GITHUB_", "WFCTL_", "TMUX", "SSH_", "CLAUDE", "GIT_", "PYTHON")
+# can put another wfctl ahead of the tested one, and `VIRTUAL_ENV` names the
+# packages of the checkout that `uv run` started this from.
+_DROPPED = ("GH_", "GITHUB_", "WFCTL_", "TMUX", "SSH_", "CLAUDE", "GIT_", "PYTHON", "VIRTUAL_ENV")
 # The login can need these two.
 _KEPT = ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN")
 
