@@ -914,7 +914,7 @@ plan = pathlib.Path("specs/{BRANCH}/plan.md")
 plan.write_text("lost")
 time.sleep(5)
 (here / "went-on").write_text("")
-"""))
+"""), turn())
     run(made_up(5, checks=(keeps(),)), made_up(6, checks=(keeps(),)))
     out = capsys.readouterr().out
     assert failed and "No space left on device" in out and "Scenario 5: not run" in out

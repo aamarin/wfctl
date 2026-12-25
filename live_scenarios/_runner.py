@@ -272,7 +272,7 @@ class _Stop:
         outlives this, since nothing would save what it does or stop it."""
         self._agent = agent
         if self.asked:
-            self._end()
+            self.end_session()
         try:
             yield
         finally:
@@ -283,18 +283,21 @@ class _Stop:
             self._agent = None
             if self._too_long is not None:
                 self._too_long.cancel()
+                self._too_long = None
 
     def _ask(self, *_: object) -> None:
         self.asked = True
-        self._end()
+        self.end_session()
 
-    def _end(self) -> None:
-        if self._agent is None:
+    def end_session(self) -> None:
+        """End the session that's running, if there is one. The run goes on."""
+        agent = self._agent
+        if agent is None:
             return
-        self._agent.send_signal(signal.SIGINT)
+        agent.send_signal(signal.SIGINT)
         # It can still have something to say, such as its cost.
         if self._too_long is None:
-            self._too_long = threading.Timer(10, self._agent.kill)
+            self._too_long = threading.Timer(10, agent.kill)
             self._too_long.daemon = True
             self._too_long.start()
 
@@ -413,8 +416,10 @@ def _session(
     assert session.cap is not None  # `check_caps` ran before anything was built.
     cost: float | None = 0.0
     stopped, model, started = None, before.model, False
-    with _Watcher(attempt, repository):
+    with _Watcher(attempt, repository, stop) as watcher:
         for at, message in enumerate(session.messages):
+            if watcher.failed is not None:
+                break
             if stop.asked:
                 stopped = {"kind": "interrupted"}
                 break
@@ -548,20 +553,25 @@ def _save_subagents(attempt: SavedAttempt, number: int, id: str) -> None:
 
 class _Watcher:
     """Records what the planning files said, each time one changes. The files
-    at the end can't show one that was written and then removed."""
+    at the end can't show one that was written and then removed. An attempt that
+    lost a change can't show the order either, so a failed save ends the session
+    and raises its error once the session is over."""
 
-    def __init__(self, attempt: SavedAttempt, repository: Repository) -> None:
+    def __init__(self, attempt: SavedAttempt, repository: Repository, stop: _Stop) -> None:
         branch = repository.build("git", "branch", "--show-current")
         self._folder = repository.repo / "specs" / branch
         self._attempt = attempt
+        self._stop = stop
+        self.failed: Exception | None = None
         self._last: dict[str, str | None] | None = None
         self._ended = threading.Event()
         self._thread = threading.Thread(target=self._watch, daemon=True)
 
-    def __enter__(self) -> None:
+    def __enter__(self) -> _Watcher:
         self._last = None
         self._look()
         self._thread.start()
+        return self
 
     def __exit__(
         self, kind: type[BaseException] | None, error: BaseException | None,
@@ -569,11 +579,20 @@ class _Watcher:
     ) -> None:
         self._ended.set()
         self._thread.join()
+        if self.failed is not None:
+            raise self.failed
         self._look()
 
     def _watch(self) -> None:
+        while self.failed is None and not self._ended.wait(0.1):
+            try:
+                self._look()
+            except Exception as error:
+                self.failed = error
+        # The save can fail just before a message starts its session, so one
+        # signal isn't enough.
         while not self._ended.wait(0.1):
-            self._look()
+            self._stop.end_session()
 
     def _look(self) -> None:
         review = self._read("plan-review.md") or b""
