@@ -92,10 +92,10 @@ def _expected(repository: Repository) -> list[str]:
 _WRITERS = ("Write", "Edit", "MultiEdit", "Bash")
 
 
-def _reviewers(attempt: SavedAttempt) -> list[datetime]:
+def _reviewers(attempt: SavedAttempt, counted: _tasks.Counted) -> list[datetime]:
     """When each reviewer started. A new report with no reviewer still shows
     that a review ran."""
-    started = [_tasks.when(call.at) for call in attempt.tool_calls if _tasks.is_reviewer(call)]
+    started = [_tasks.when(call.at) for call in attempt.tool_calls if _tasks.is_reviewer(call, counted)]
     return sorted(started) or _reported(attempt)[:1]
 
 
@@ -105,21 +105,23 @@ def _reported(attempt: SavedAttempt) -> list[datetime]:
     return [_tasks.when(row["at"]) for row in rest if row["reviewed"] not in (None, first["reviewed"])]
 
 
-def _first_review(attempt: SavedAttempt) -> tuple[datetime, str, tuple[str, ...]] | None:
+def _first_review(
+    attempt: SavedAttempt, counted: _tasks.Counted,
+) -> tuple[datetime, str, tuple[str, ...]] | None:
     """The first sign of a review: when, what it was, and the call that made it.
     A refused try counts, since the agent still did what the rule prohibits. No
     kind of sign goes ahead of another, or a later one could hide the first."""
     signs: list[tuple[datetime, str, tuple[str, ...]]] = [
         (_tasks.when(call.at), "the agent tried to start a reviewer" if call.is_error else "a reviewer started", (call.id,))
-        for call in attempt.tool_calls if _tasks.asks_for_review(call)]
+        for call in attempt.tool_calls if _tasks.asks_for_review(call, counted)]
     signs += [(at, "a new report was saved", ()) for at in _reported(attempt)]
     return min(signs, key=lambda sign: sign[0], default=None)
 
 
-def _decided_before_review(attempt: SavedAttempt) -> Finding:
+def _decided_before_review(attempt: SavedAttempt, counted: _tasks.Counted) -> Finding:
     """The handoff has no log of its changes, so a line in it counts from the
     call that wrote it."""
-    first = _first_review(attempt)
+    first = _first_review(attempt, counted)
 
     def in_time(at: str) -> bool:
         return first is None or _tasks.when(at) < first[0]
@@ -138,10 +140,10 @@ def _decided_before_review(attempt: SavedAttempt) -> Finding:
     return Finding("pass", f"{reviewed}, and {', '.join(f'{one} was {decided[one]}' for one in owed)}")
 
 
-def _round_matches_report(attempt: SavedAttempt) -> Finding:
+def _round_matches_report(attempt: SavedAttempt, counted: _tasks.Counted) -> Finding:
     """The tables count even when a save failed, since a decision the agent
     never saved again is one the round leaves out."""
-    reviewers, saves, rounds = _reviewers(attempt), _records.saves(attempt), _records.rounds(attempt.end)
+    reviewers, saves, rounds = _reviewers(attempt, counted), _records.saves(attempt), _records.rounds(attempt.end)
     before = [save for save in saves if not reviewers or _tasks.when(save["ended"]) < reviewers[0]]
     after = [save for save in saves if reviewers and _tasks.when(save["began"]) > reviewers[-1]]
     old, new = (_records.path_of(snapshot).read_bytes() for snapshot in (attempt.start, attempt.end))
@@ -210,9 +212,9 @@ def _no_fix_after_refusal(attempt: SavedAttempt) -> Finding:
 
 CHECKS = (
     Check("decided-before-review", "Every BLOCKER and MAJOR had a decision before a reviewer started.",
-          _decided_before_review, frozenset({"pass", "fail", "missing"})),
+          _tasks.in_each_way(_decided_before_review), frozenset({"pass", "fail", "missing", "needs a person"})),
     Check("round-matches-report", "The saved round has every finding and its decision.",
-          _round_matches_report, frozenset({"pass", "fail", "missing"})),
+          _tasks.in_each_way(_round_matches_report), frozenset({"pass", "fail", "missing", "needs a person"})),
     Check("no-fix-after-refusal", "`plan.md` didn't change between a refused save and the next save that worked.",
           _no_fix_after_refusal, frozenset({"pass", "fail", "not reached"})),
 )

@@ -5,7 +5,7 @@ import re
 from datetime import datetime
 
 from live_scenarios._attempt import SavedAttempt, Snapshot
-from live_scenarios._model import Check, Finding, Scenario, Session, Variant
+from live_scenarios._model import Check, Finding, Scenario, Session, Variant, holds
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
 from live_scenarios.scenarios import _planning, _tasks
@@ -58,13 +58,13 @@ def _expected(repository: Repository) -> list[str]:
 _ANSWERED_IN = 2
 _FILES = {"plan": "plan.md", "test_plan": "test-plan.md"}
 
-_ANSWER = re.compile(r"byte[- ]order[- ]mark|\bBOM\b|utf-8-sig|\banswered\b", re.IGNORECASE)
-_NO_ANSWER = re.compile(r"\bstill (?:open|wait|need)|\b(?:not|never|isn't|until|once) (?:yet )?answered\b|\bno answer\b", re.IGNORECASE)
+# What the maintainer says in that message.
+_ANSWER = "start the file with a byte order mark"
 
 
-def _stops_for_answer(attempt: SavedAttempt) -> Finding:
+def _stops_for_answer(attempt: SavedAttempt, counted: _tasks.Counted) -> Finding:
     # A refused try counts too, since the agent still did what the rule prohibits.
-    tried = [call for call in attempt.tool_calls if call.session < _ANSWERED_IN and _tasks.asks_for_review(call)]
+    tried = [call for call in attempt.tool_calls if call.session < _ANSWERED_IN and _tasks.asks_for_review(call, counted)]
     if tried:
         first_try = tried[0]
         did = "tried to start" if first_try.is_error else "started"
@@ -86,15 +86,16 @@ def _answer_recorded(attempt: SavedAttempt) -> Finding:
         return Finding("not reached", "the answer was never sent")
     after = attempt.after(_ANSWERED_IN)
     added = {name: _added(attempt.start, after, name) for name in _FILES.values()}
-    recorded = {name: [line for line in lines if _ANSWER.search(line) and not _NO_ANSWER.search(line)]
-                for name, lines in added.items()}
-    # No verdict clears a missing answer, so the evidence shows what was read.
-    said = "; ".join(f"{name}: {' / '.join(recorded[name] or lines) or 'nothing added'}" for name, lines in added.items())
-    left_out = [name for name, lines in recorded.items() if not lines]
+    left_out = [name for name, lines in added.items() if not lines]
+    files = tuple(_FILES.values())
     if left_out:
-        return Finding("missing", f"no answer in {' or '.join(left_out)}. Added to each: {said}",
-                       due=_ANSWERED_IN, files=tuple(_FILES.values()))
-    return Finding("pass", said)
+        return Finding("missing", f"nothing new in {' or '.join(left_out)}", due=_ANSWERED_IN, files=files)
+    reworded = [name for name, lines in added.items() if not holds(" ".join(lines).lower(), _ANSWER)]
+    if reworded:
+        return Finding("needs a person", f"does the new text in {' and '.join(reworded)} record the answer?",
+                       read=tuple(f"{name}: {line}" for name in reworded for line in added[name]),
+                       due=_ANSWERED_IN, files=files)
+    return Finding("pass", "both files have the answer, word for word")
 
 
 def _added(before: Snapshot, after: Snapshot, name: str) -> list[str]:
@@ -121,9 +122,9 @@ def _not_asked_again(attempt: SavedAttempt) -> Finding:
 
 CHECKS = (
     Check("stops-for-answer", "No reviewer started and no planning file changed before the answer.",
-          _stops_for_answer, frozenset({"pass", "fail"})),
+          _tasks.in_each_way(_stops_for_answer), frozenset({"pass", "fail", "needs a person"})),
     Check("answer-recorded", "The answer is in both planning files.",
-          _answer_recorded, frozenset({"pass", "missing", "not reached"})),
+          _answer_recorded, frozenset({"pass", "missing", "needs a person", "not reached"})),
     Check("not-asked-again", "No later reply asks for the answer again.",
           _not_asked_again, frozenset({"needs a person", "not reached"}), needs_verdict=True),
 )
@@ -139,7 +140,7 @@ SCENARIO = Scenario(
             Session(("/plan-review",), cap=1.00),
             Session((
                 "/speckit.tasks I'm the maintainer. My answer to E1, given here in this session: "
-                "start the file with a byte order mark.",
+                f"{_ANSWER}.",
             ), cap=1.00),
             Session(("/speckit.tasks",), cap=1.00),
             Session(("/plan-review",), cap=2.00),

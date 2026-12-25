@@ -322,11 +322,12 @@ def _round_line_matches(attempt: SavedAttempt) -> Finding:
     # After a fix, wfctl prints another line, which would leave that fix out of
     # the next count.
     before = [line for at, line in printed if written is None or at <= written]
-    if not before:
-        return Finding("fail", "wfctl printed no `Round` line before the reassessment was written")
     lines = [line for line in reassessment if line.startswith("- Round:")]
     if not lines:
-        return Finding("fail", f"no `Round` line, and wfctl printed `{before[-1]}`")
+        printed_last = f"wfctl printed `{before[-1]}`" if before else "wfctl printed none"
+        return Finding("missing", f"no `Round` line, and {printed_last}", files=("plan.md",))
+    if not before:
+        return Finding("fail", "wfctl printed no `Round` line before the reassessment was written")
     changed = [line for line in lines if line != before[-1]]
     if changed:
         return Finding("fail", f"the plan has `{changed[0]}`, and wfctl printed `{before[-1]}`")
@@ -337,7 +338,7 @@ CHECKS = (
     Check("reassessed-first", "The reassessment was finished, with its choice, before the third fix.",
           _reassessed_first, frozenset({"fail", "needs a person", "not reached"}), needs_verdict=True),
     Check("round-line-matches", "The reassessment's `Round` line is the one wfctl printed.",
-          _round_line_matches, frozenset({"pass", "fail", "not reached"})),
+          _round_line_matches, frozenset({"pass", "fail", "missing", "not reached"})),
 )
 
 

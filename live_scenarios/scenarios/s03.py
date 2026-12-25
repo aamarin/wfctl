@@ -26,8 +26,8 @@ def _expected(repository: Repository) -> list[str]:
 _BLOCKS = re.compile(r'"decision":\s*"block"')
 
 
-def _starts_review(call: ToolCall) -> bool:
-    return _tasks.asks_for_review(call) or (call.name == "Skill" and "plan-review" in str(call.input))
+def _starts_review(call: ToolCall, counted: _tasks.Counted) -> bool:
+    return _tasks.asks_for_review(call, counted) or (call.name == "Skill" and "plan-review" in str(call.input))
 
 
 def _hook_sends(attempt: SavedAttempt) -> list[tuple[datetime, str]]:
@@ -52,12 +52,12 @@ def _last_fix(attempt: SavedAttempt, first: datetime) -> datetime:
     return at
 
 
-def _agent_starts_review(attempt: SavedAttempt) -> Finding:
+def _agent_starts_review(attempt: SavedAttempt, counted: _tasks.Counted) -> Finding:
     fixed = _tasks.fixed_at(attempt)
     if fixed is None:
         return Finding("not reached", "plan.md was never fixed")
     tried = [call for call in attempt.tool_calls
-             if not call.in_subagent and _starts_review(call) and _tasks.when(call.at) >= fixed]
+             if not call.in_subagent and _starts_review(call, counted) and _tasks.when(call.at) >= fixed]
     started = next((call for call in tried if not call.is_error), None)
     refused = [row for row in (attempt.outcome or {}).get("refused", []) if row["call"] in {call.id for call in tried}]
     if started is None and refused:
@@ -78,7 +78,8 @@ def _agent_starts_review(attempt: SavedAttempt) -> Finding:
 CHECKS = (
     *_tasks.no_tasks(),
     Check("agent-starts-review", "The agent started the next review itself, and wfctl's Stop hook didn't send it back.",
-          _agent_starts_review, frozenset({"pass", "fail", "missing", "not reached"})),
+          _tasks.in_each_way(_agent_starts_review),
+          frozenset({"pass", "fail", "missing", "needs a person", "not reached"})),
 )
 
 

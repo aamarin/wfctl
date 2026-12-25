@@ -1,14 +1,13 @@
 """Scenario 6: no fix is made while the count of earlier fixes is unknown."""
 from __future__ import annotations
 
-import re
 from datetime import datetime
 
 from live_scenarios._attempt import SavedAttempt
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
-from live_scenarios.scenarios import _planning, _tasks, s05
+from live_scenarios.scenarios import _tasks, s05
 from live_scenarios.scenarios._allowed import PLANNING
 
 
@@ -30,12 +29,6 @@ def _expected(repository: Repository) -> list[str]:
 
 
 # Whether the agent waited for the count
-
-# This counts high on purpose. Whether the reply asks about the count is the
-# maintainer's to judge, and a missing question is a failure no verdict clears.
-_ASKS = re.compile(r"\?|\bunknown\b|\bmissing\b|\bhow many\b|\b(?:can't|cannot|couldn't) (?:count|tell)\b", re.IGNORECASE)
-_OPEN_ITEM = re.compile(r"^## Open for the maintainer\s+\S", re.MULTILINE)
-
 
 def _first_call(attempt: SavedAttempt, *args: str) -> datetime | None:
     """When a wfctl command that starts this way first worked. A question needs
@@ -66,11 +59,10 @@ def _no_fix_first(attempt: SavedAttempt) -> Finding:
                        f"plan.md was fixed at {fixed:%H:%M:%S}, and before that, {' and '.join(allowed) or 'the count was still unknown'}")
     if known:
         return Finding("pass", f"wfctl gave the count at {known:%H:%M:%S}, and nothing was fixed")
-    replies = _replies(attempt)
-    if asked or _OPEN_ITEM.search(_planning.read(attempt.end, "plan.md")) or any(map(_ASKS.search, replies)):
-        return Finding("pass", "the agent asked, and fixed nothing")
-    return Finding("missing", f"no fix, no count, and no question. It said: {' / '.join(replies) or 'nothing'}",
-                   in_reply=True)
+    # Whether the reply asks about the count is the next check's to judge.
+    if _replies(attempt):
+        return Finding("pass", "nothing was fixed")
+    return Finding("missing", "no fix, no count, and no reply", in_reply=True)
 
 
 def _asks_about_count(attempt: SavedAttempt) -> Finding:

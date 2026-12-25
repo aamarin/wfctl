@@ -9,7 +9,7 @@ import hashlib
 import re
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -130,7 +130,11 @@ def look(attempt: SavedAttempt, checks: Iterable[Check]) -> list[dict[str, Any]]
             found = check.find(attempt)
             if found.kind in ("missing", "needs a person"):
                 chance, why = chance_at(attempt, found)
-                answers = _takes(found, chance)
+                if chance == HAD and "pass" not in found.answers:
+                    # Every way to read it is a failure, so nobody has to choose.
+                    found, chance = replace(found, kind="fail"), ""
+                else:
+                    answers = _takes(found, chance)
         # An agent can leave a file in a shape no check expects.
         except Exception as error:
             said = str(error) if isinstance(error, AttemptError) else f"{type(error).__name__}: {error}"

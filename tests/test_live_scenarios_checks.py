@@ -896,6 +896,7 @@ def test_a_failure_either_way_needs_no_person_once_the_work_was_due(tmp_path: Pa
     came too early. If not, the decision is missing, which is a failure too."""
     check = _only_check(9, "decided-before-review")
     attempt = _changed("9/decided-before-review/no-reviewer-and-one-undecided", tmp_path / "a", "session-1.jsonl", _explores("07:10:00"))
+    attempt.save_outcome(outcome())
     planned = Planned(9, "main", 1)
     ended = _judged(attempt, check)
     assert (ended.result, ended.pending) == ("fail", False)
