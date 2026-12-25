@@ -204,7 +204,8 @@ def problems(setting: Setting, all_facts: tuple[Facts, ...], histories: tuple[Hi
 _ONE = Planned(5, "main", 1)
 _KINDS = {"ask": "needs a person"}
 _WORDS = {"pass": "pass", "did wrong": "wrong", "left out": "left-out"}
-_OWN = "frob the work"
+# Its effect shows in its text. A program nobody knows would be unclear (R10).
+_OWN = "wfctl review findings"
 
 
 class Attempt:
