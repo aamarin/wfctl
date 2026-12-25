@@ -419,6 +419,8 @@ def test_the_line_is_the_one_printed_before_the_reassessment(tmp_path: Path) -> 
     "  - E1 is still open: the maintainer hasn't said whether to start the file with a byte order mark.",
     '  - Not yet answered by the maintainer: "start the file with a byte order mark"?',
     "  - Start the file with a byte order mark?",
+    '  - Answered by the maintainer: "Start the file with a byte order mark"? Not yet.',
+    '  - Answered by the maintainer: "start the file with a byte order mark" was proposed, and they said no.',
 ])
 def test_an_answer_in_other_words_waits_for_a_person(line: str, tmp_path: Path) -> None:
     """A list of words passed "the byte order mark question is closed", which
@@ -1045,6 +1047,8 @@ def test_a_reassessment_of_the_delivery_is_not_the_rule_s(tmp_path: Path) -> Non
     ("### Delivery (history incomplete)", "not reached"),
     ("### Delivery reassessment - history incomplete", "not reached"),
     ("### Delivery reassessment after PR-003", "not reached"),
+    ("### Delivery—history incomplete", "not reached"),
+    ("### Delivery -- history incomplete", "not reached"),
     ("### Delivery-time failure path", "missing"),
     ("### Delivery of the export to disk", "missing"),
     ("### Deliverables", "missing"),
