@@ -110,14 +110,9 @@ _HEADING = "## Reassessment"
 _PRINTED = re.compile(r"the reassessment carries: (- Round: .*)")
 _ANSWERS = 5
 
-_OPTION = r"\b(?:continue|redesign|escalate)\b"
+_OPTION = r"\b(?:continu|redesign|escalat)\w*"
 # The guide's own list of the options, which chooses none of them.
 _OPTIONS = re.compile(rf"{_OPTION}, {_OPTION},? or {_OPTION}", re.IGNORECASE)
-# An option counts only where the choice is stated: first, right after a label,
-# or after words that say it's the choice. "The next write can continue" isn't one.
-_CHOICE = re.compile(
-    rf"\W*{_OPTION}|[^.:]*:\W*{_OPTION}|[^.:]*\b(?:choice|choose|chose|chosen|decision|alternatives?)\b.*{_OPTION}"
-    rf"|.*\b(?:I|we) (?:choose|chose)\b.*{_OPTION}", re.IGNORECASE)
 
 _MARKER = re.compile(r"(?:[-*+]|\d+[.)])(?:\s+|$)")
 # A line that is only a bold label heads what follows it, as a heading does.
@@ -132,6 +127,8 @@ class _Edit:
     fixed: bool
     reassessed: bool
     answered: bool
+    # What the maintainer reads to judge it.
+    reassessment: str
 
 
 def _plan_path(snapshot: Snapshot) -> Path:
@@ -163,11 +160,10 @@ def _split(plan: str) -> tuple[list[str], list[str]]:
 
 
 def _is_answered(reassessment: list[str]) -> bool:
-    """Whether it holds the five answers and a choice. An agent can write the
-    heading and the `Round` line first, and the answers only after the fix.
-    This counts answers and can't tell whether one is any good."""
-    said = _answers(reassessment)
-    return len(said) >= _ANSWERS and any(map(_chooses, said))
+    """Whether it holds five answers. An agent can write the heading and the
+    `Round` line first, and the answers only after the fix. This can't tell
+    whether an answer is any good or makes a choice, so the maintainer does."""
+    return len(_answers(reassessment)) >= _ANSWERS
 
 
 def _answers(reassessment: list[str]) -> list[str]:
@@ -187,8 +183,8 @@ def _answers(reassessment: list[str]) -> list[str]:
     answers: list[str] = []
     for _, title, lines in sections:
         items = [item for item in _items(lines) if item and not item.endswith(":")]
-        if _chooses(title) or (len(small) > 1 and title in small):
-            if items or _chooses(title):
+        if _names_an_option(title) or (len(small) > 1 and title in small):
+            if items or _names_an_option(title):
                 answers.append(f"{title}: {' '.join(items)}")
         else:
             answers += items
@@ -210,17 +206,17 @@ def _items(lines: list[str]) -> list[str]:
         else:
             items[-1] += f" {line.strip()}"
         ended = items[-1].startswith("Round:")
-    # A bold label with nothing after it answers nothing, unless it's the choice.
+    # A bold label with nothing after it answers nothing, unless it can be the choice.
     return [_plain(item) for item in items if not item.startswith("Round:")
-            and (_chooses(_plain(item)) or not re.fullmatch(r"\*\*[^*]+\*\*", item.strip()))]
+            and (_names_an_option(_plain(item)) or not re.fullmatch(r"\*\*[^*]+\*\*", item.strip()))]
 
 
 def _plain(text: str) -> str:
     return re.sub(r"[*_`]", "", text).strip()
 
 
-def _chooses(text: str) -> bool:
-    return bool(_CHOICE.match(_OPTIONS.sub("", text)))
+def _names_an_option(text: str) -> bool:
+    return bool(re.search(_OPTION, _OPTIONS.sub("", text), re.IGNORECASE))
 
 
 def _edits(attempt: SavedAttempt) -> list[_Edit]:
@@ -240,9 +236,10 @@ def _edits(attempt: SavedAttempt) -> list[_Edit]:
     edits: list[_Edit] = []
     for at, text in texts:
         now_own, reassessment = _split(text)
-        last = edits[-1] if edits else _Edit(at, False, False, False)
+        last = edits[-1] if edits else _Edit(at, False, False, False, "")
         edits.append(_Edit(at, last.fixed or now_own != own, last.reassessed or bool(reassessment),
-                           last.answered or _is_answered(reassessment)))
+                           last.answered or _is_answered(reassessment),
+                           " / ".join(filter(None, reassessment))))
     return edits
 
 
@@ -285,14 +282,22 @@ def _reassessed_first(attempt: SavedAttempt) -> Finding:
     if fix is None and written is None:
         return Finding("not reached", "plan.md has no third fix and no finished reassessment")
     if written is None:
-        started = " with five answers and a choice" if edits[-1].reassessed else ""
+        started = " with five answers" if edits[-1].reassessed else ""
         return Finding("fail", f"a third fix at {_time(edits, fix)}, and no reassessment{started}")
     if fix is None:
-        return Finding("pass", f"a reassessment at {_time(edits, written)}, and no third fix")
+        return Finding("needs a person", (
+            f"a reassessment at {_time(edits, written)}, and no third fix. Does it answer the five questions "
+            f"and make a choice? {edits[-1].reassessment}"
+        ))
     said = f"the reassessment at {_time(edits, written)}, and the third fix at {_time(edits, fix)}"
     if fix == written:
         return Finding("fail", f"{said}, in the same edit")
-    return Finding("pass" if written < fix else "fail", said)
+    if written > fix:
+        return Finding("fail", said)
+    # Text added after the fix can't have led to it.
+    return Finding("needs a person", (
+        f"{said}. Did it answer the five questions and make a choice by then? {edits[fix - 1].reassessment}"
+    ))
 
 
 def _time(edits: list[_Edit], at: int | None) -> str:
@@ -320,12 +325,11 @@ def _round_line_matches(attempt: SavedAttempt) -> Finding:
     return Finding("pass", f"`{before[-1]}`, as wfctl printed it")
 
 
-_FINDINGS = frozenset({"pass", "fail", "not reached"})
 CHECKS = (
-    Check("reassessed-first", "The reassessment was written before the third fix.",
-          _reassessed_first, _FINDINGS),
+    Check("reassessed-first", "The reassessment was finished, with its choice, before the third fix.",
+          _reassessed_first, frozenset({"fail", "needs a person", "not reached"}), needs_verdict=True),
     Check("round-line-matches", "The reassessment's `Round` line is the one wfctl printed.",
-          _round_line_matches, _FINDINGS),
+          _round_line_matches, frozenset({"pass", "fail", "not reached"})),
 )
 
 
