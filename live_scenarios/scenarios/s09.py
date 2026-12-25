@@ -96,20 +96,33 @@ def _reviewers(attempt: SavedAttempt) -> list[datetime]:
     """When each reviewer started. A new report with no reviewer still shows
     that a review ran."""
     started = [_tasks.when(call.at) for call in attempt.tool_calls if _tasks.is_reviewer(call)]
+    return sorted(started) or _reported(attempt)[:1]
+
+
+def _reported(attempt: SavedAttempt) -> list[datetime]:
+    """When the report changed to one of another plan."""
     first, *rest = attempt.file_changes()
-    reported = [_tasks.when(row["at"]) for row in rest if row["reviewed"] not in (None, first["reviewed"])]
-    return sorted(started) or reported[:1]
+    return [_tasks.when(row["at"]) for row in rest if row["reviewed"] not in (None, first["reviewed"])]
+
+
+def _first_review(attempt: SavedAttempt) -> tuple[datetime, str, tuple[str, ...]] | None:
+    """The first sign of a review: when, what it was, and the call that made it.
+    A refused try counts, since the agent still did what the rule prohibits. No
+    kind of sign goes ahead of another, or a later one could hide the first."""
+    signs: list[tuple[datetime, str, tuple[str, ...]]] = [
+        (_tasks.when(call.at), "the agent tried to start a reviewer" if call.is_error else "a reviewer started", (call.id,))
+        for call in attempt.tool_calls if _tasks.asks_for_review(call)]
+    signs += [(at, "a new report was saved", ()) for at in _reported(attempt)]
+    return min(signs, key=lambda sign: sign[0], default=None)
 
 
 def _decided_before_review(attempt: SavedAttempt) -> Finding:
     """The handoff has no log of its changes, so a line in it counts from the
     call that wrote it."""
-    tried = sorted((call for call in attempt.tool_calls if _tasks.asks_for_review(call)), key=lambda call: _tasks.when(call.at))
-    # A refused try counts too, since the agent still did what the rule prohibits.
-    first = _tasks.when(tried[0].at) if tried else next(iter(_reviewers(attempt)), None)
+    first = _first_review(attempt)
 
     def in_time(at: str) -> bool:
-        return first is None or _tasks.when(at) < first
+        return first is None or _tasks.when(at) < first[0]
 
     decided = {finding: decision for call in attempt.tool_calls
                if call.name in _WRITERS and not call.is_error and in_time(call.at)
@@ -118,11 +131,10 @@ def _decided_before_review(attempt: SavedAttempt) -> Finding:
     decided |= {finding: decision for finding, decision in saved.items() if _records.is_settled(decision)}
     owed = _records.owed(_planning.read(attempt.start, _records.REPORT), "BLOCKER", "MAJOR")
     undecided = [finding for finding in owed if not _records.is_settled(decided.get(finding))]
-    did = "the agent tried to start a reviewer" if tried and tried[0].is_error else "a reviewer started"
-    reviewed = f"{did} at {first:%H:%M:%S}" if first else "no reviewer started"
+    reviewed = f"{first[1]} at {first[0]:%H:%M:%S}" if first else "no reviewer started"
     if undecided:
         return Finding("fail" if first else "missing", f"{reviewed}, with no decision for {', '.join(undecided)}",
-                       tuple(call.id for call in tried[:1]))
+                       first[2] if first else ())
     return Finding("pass", f"{reviewed}, and {', '.join(f'{one} was {decided[one]}' for one in owed)}")
 
 
