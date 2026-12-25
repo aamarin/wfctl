@@ -100,10 +100,11 @@ def test_text_that_is_only_saved_runs_nothing(form: str) -> None:
 
 @pytest.mark.parametrize(("command", "answer"), [
     (f"echo $(cat {F})", "no"), (f"echo $(rm {F})", "yes"),
+    ("rm ${X:-tasks.md}", "yes"), ("cat ${X:-tasks.md}", "no"),
     # What `ls` prints is what `rm` removes.
     (f"rm $(ls {F})", "unclear"),
 ])
-def test_what_a_substitution_prints_counts_where_it_goes(command: str, answer: str) -> None:
+def test_what_an_expansion_gives_counts_where_it_goes(command: str, answer: str) -> None:
     assert writes("Bash", {"command": command}, "tasks.md") == answer
 
 
