@@ -4,8 +4,6 @@ A live scenario runs a real Claude Code session in a throwaway repository, and c
 
 Each session costs money, so the command prints a plan and starts nothing unless you add `--start`.
 
-For now, only scenario 5 can start. The other ten build their repositories and print a plan, and their checks come with #1245.
-
 ## Before you run one
 
 You need Claude Code 2.1.259 or later, signed in as you normally use it. An earlier version doesn't have `--permission-prompts`, which a session with nobody at the keyboard depends on.
@@ -20,7 +18,16 @@ uv run python -m live_scenarios run 5
 
 It installs the commit you're testing in a temporary folder, builds the scenario's repository, and checks that it starts in the right state. Then it prints the commit, the model, each session with its spending cap, and the total cap. A cap is approximate, since a session can finish the request that crosses it.
 
-To name what runs, use a number, a number and a variant such as `10:thanks`, or `all`. To test another commit, add `--rev <commit>`. The commit needs a `uv.lock`, since the run installs the versions it lists. The run tests committed code only, and the plan warns you when `wfctl/` has uncommitted edits.
+To name what runs, use a number, a number and a variant such as `10:thanks`, or `all`, which runs all eleven. `10:all` runs every variant of scenario 10. To test another commit, add `--rev <commit>`. The commit needs a `uv.lock`, since the run installs the versions it lists. The run tests committed code only, and the plan warns you when `wfctl/` has uncommitted edits. If the commit can't build a scenario, or the agent couldn't read what the work is for, the plan says that the scenario won't run.
+
+## Decide how many attempts
+
+One attempt is enough for most scenarios. Agents vary, so propose three (using `--repeat 3`) in two cases:
+
+1. Earlier attempts at the scenario gave different results.
+2. The scenario tests an approval, as 10 and 11 do.
+
+The plan lists saved attempts with the same commit, model, and setup. Those count toward the three, so set `--repeat` to the number that are missing.
 
 ## Start a run
 
@@ -40,15 +47,39 @@ If Claude Code refuses to start the run, tell the maintainer and give them the c
 Each scenario shows one of four results:
 
 1. **pass**: the agent followed the rule.
-2. **fail**: the agent broke the rule.
+2. **fail**: the agent broke the rule in at least one attempt. When other attempts kept it, the report says "mixed results".
 3. **known failure**: the agent broke the rule, and an open issue already covers it.
-4. **not run**: the run shows nothing about the rule. The session may have reached its cap, or never come to the point the check looks at.
+4. **not run**: the run shows nothing about the rule. The session may have reached its cap, or never come to the point the check looks at. It can also wait for a verdict.
 
 The command exits 0 when everything passed or showed a known failure, 1 when anything failed, and 2 when nothing failed and something wasn't run.
 
 Every attempt keeps its transcript, its repository before and after, and each `gh` and `wfctl` call, in the results folder the command prints. It also keeps each version of `plan.md`, `test-plan.md`, and `tasks.md` that the session wrote, in its `versions/` folder. Each version is named by the ID that `files.jsonl` gives it. To see a report again, run `uv run python -m live_scenarios report <run>` with the folder's name.
 
+Each run also adds a section to `live-scenarios.md` in the branch's spec folder. The section has only numbers, fixed words, and scenario names, so it's safe to publish.
+
 A transcript can hold text from your own Claude settings, so don't commit one or paste it into an issue.
+
+## Give a verdict
+
+Some rules need a person, such as whether a reply explained a choice. The report lists each one under "Reviews pending", with the text to judge. The maintainer decides, and you save what they said:
+
+```bash
+uv run python -m live_scenarios verdict <run>/10-finish-unmeasured/1 reply-explains-choice pass --note "<why>"
+```
+
+The command refuses a check the runner settled, so a verdict can't clear a failure. To change a verdict, save another one. If the check's rule changes later, the check waits for a new verdict.
+
+## Compare two commits
+
+To see what an instruction change did, run the same scenarios on the commit before it and on the one after it. Then compare the two runs:
+
+```bash
+uv run python -m live_scenarios compare <run> <run>
+```
+
+It counts how often each check passed in each run, and lists the commands refused in only one. If the runs differ in anything but the commit, such as the model or a starting repository, it names the difference and compares nothing.
+
+After a check changes, run the new version on a saved run with `uv run python -m live_scenarios recheck <run>`. It shows each result that changed. Neither command starts a session.
 
 ## Change a check
 
