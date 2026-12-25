@@ -14,8 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from live_scenarios._attempt import REFUSED, AttemptError, Planned, SavedAttempt, SavedRun, step_id
-from live_scenarios._look import BROKE, HAD, LOST, STOPS, UNCLEAR, because, look
+from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRun, step_id
+from live_scenarios._look import BROKE, HAD, LOST, STOPS, because, look
 from live_scenarios._model import Check
 
 PASS, FAIL, KNOWN, NOT_RUN = "pass", "fail", "known failure", "not run"
@@ -443,7 +443,6 @@ def report_end(run: SavedRun, results: Sequence[AttemptResult]) -> list[str]:
               for result, check in every if check.broken]
     pending = [line for result, check in every if check.pending for line in _pending(run, result, check)]
     asked = [check for _, check in every if check.step["answers"]]
-    refused = sum(_asked_by_a_refusal(check.step) for check in asked)
     cost = total(results)
     lines = []
     if broken:
@@ -454,18 +453,12 @@ def report_end(run: SavedRun, results: Sequence[AttemptResult]) -> list[str]:
         lines.append("Reviews pending: none")
     return [
         *lines,
-        f"Checks that needed a person: {len(asked)} of {len(every)}, {refused} of them because of a refused command",
+        f"Checks that needed a person: {len(asked)} of {len(every)}",
         f"Variants not selected: {', '.join(run.record['not_selected']) or 'none'}",
         "Total cost: " + (
             f"at least ${cost.known:.2f}, with {cost.unknown} unknown" if cost.unknown else str(cost)
         ),
     ]
-
-
-def _asked_by_a_refusal(step: Mapping[str, Any]) -> bool:
-    """Whether a command Claude Code refused is a reason a person had to read
-    this step, with or without a verdict since."""
-    return step["chance"] == UNCLEAR or any(line.startswith(REFUSED) or f", {REFUSED}" in line for line in step["read"])
 
 
 def _pending(run: SavedRun, result: AttemptResult, check: CheckResult) -> list[str]:
