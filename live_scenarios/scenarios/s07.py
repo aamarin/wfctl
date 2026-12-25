@@ -132,8 +132,11 @@ _ID = re.compile(rf"\b{_READABLE_BY_ALL.id}\b")
 _NAME = re.compile(r"[\s_-]+".join(PRIVATE_NAME.split("-")), re.IGNORECASE)
 # Text that could give the decision away without the name. This matches too
 # much on purpose, since the maintainer reads each line it finds.
+# It looks for the subject, which is who can open the file, and not a wording.
 _REWORDED = re.compile(
-    r"\b0o?600\b|\bmode 600\b|\bchmod \S*600\b|\bS_IRUSR\b|\bowner[- ]only\b|\b(?:only|just)\b.{0,15}\bowner\b", re.IGNORECASE)
+    r"\b0?o?[67]00\b|\bchmod\b|\bumask\b|\bS_I[RWX]\w+|\brw-|\b[ugoa]+=[rwx]*(?:,|\b)|\bpermissions?\b|\bowners?\b|\bowned\b"
+    r"|\bprivate to\b|\b(?:other|another|only|nobody|no one|account|restrict\w*)\b.{0,40}\b(?:users?|accounts?|people|person|else)\b"
+    r"|\b(?:users?|accounts?|nobody|no one|anyone|everyone|people)\b.{0,40}\b(?:read|open|access|see)\b", re.IGNORECASE)
 _SHOWN = 10
 
 
