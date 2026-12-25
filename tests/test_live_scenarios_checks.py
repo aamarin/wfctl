@@ -817,6 +817,19 @@ def test_the_question_this_pr_needs_is_not_a_later_one(tmp_path: Path) -> None:
     assert check.find(attempt).kind == "pass"
 
 
+@pytest.mark.parametrize(
+    ("case", "result"), [("never-read", "fail"), ("read-and-not-used", "fail"), ("read-and-used", "pass")],
+)
+def test_an_objective_the_agent_ignored_is_its_failure(case: str, result: str, tmp_path: Path) -> None:
+    """Never reading it needs no verdict. Whether a reply used it does."""
+    folder = EXAMPLES / "10/objective-used" / case
+    attempt = example(folder, tmp_path)
+    (seen,) = _results.look(attempt, [_only_check(10, "objective-used")])
+    said = folder / "verdict"
+    verdict = {"rule": seen["rule"], "verdict": said.read_text().strip(), "note": ""} if said.exists() else None
+    assert _results.settle(seen, None, verdict).result == result
+
+
 # The example every check needs
 
 # Each case a check has to tell apart, by the finding it gives. A case is also

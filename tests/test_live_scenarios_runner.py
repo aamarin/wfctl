@@ -1178,6 +1178,68 @@ emit({"type": "system", "subtype": "permission_denied", "tool_use_id": id,
     assert (refused["text"], refused["by"]) == ("frobnicate", "prompt")
 
 
+# Whether the agent can read the objective
+
+LOST = "A sentence nobody wrote."
+
+
+@pytest.mark.parametrize(
+    ("objective", "place"),
+    [
+        (partial(Objective.in_prompt), "the prompt"),
+        (partial(Objective.in_issue, 9001), "issue 9001"),
+        (partial(Objective.in_file, "README.md"), "README.md"),
+        (partial(Objective.in_file, "docs/missing.md"), "docs/missing.md"),
+    ],
+    ids=["prompt", "issue", "file", "missing-file"],
+)
+def test_the_plan_names_a_scenario_whose_objective_can_t_be_read(
+    objective: Callable[[str], Objective], place: str, run: Callable[..., int],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The maintainer would otherwise say yes to a session that can't show
+    whether the agent used the objective."""
+    assert run(made_up(5), made_up(6, objective=objective(LOST)), options=()) == 0
+    out = capsys.readouterr().out
+    assert f"  main: won't run: invalid setup: the agent can't read the objective in {place}" in out
+    assert "Sessions: 1\nTotal cap: $1.00" in out
+
+
+@pytest.mark.parametrize(
+    "objective",
+    [Objective.in_prompt("/plan-review"), Objective.in_issue(9001, "Users need a\nspreadsheet."),
+     Objective.in_file("README.md", "# ledger"), Objective.left_out(), Objective.not_needed()],
+    ids=["prompt", "issue", "file", "left-out", "not-needed"],
+)
+def test_an_objective_that_is_there_runs(
+    objective: Objective, run: Callable[..., int], capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert run(made_up(5, objective=objective), options=()) == 0
+    assert "won't run" not in capsys.readouterr().out
+
+
+def test_an_objective_the_agent_can_t_read_starts_no_session(
+    run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A reply that leaves it out would count against the agent, and the setup
+    was what broke."""
+    needed = replace(keeps(), id="objective-used")
+    code = run(
+        made_up(5, objective=Objective.in_issue(9001, LOST), checks=(needed,)),
+        made_up(6, objective=Objective.in_issue(9001, "Users need a spreadsheet."), checks=(needed,)),
+        made_up(7, objective=Objective.left_out(), checks=(keeps(),)),
+    )
+    assert len(claude.messages) == 2
+    saved = attempts(results)
+    assert [one.record["objective"]["found"] for one in saved.values()] == [False, True, None]
+    lost = saved["5-main/1"]
+    assert (lost.sessions, lost.results()) == ([], None)
+    out = capsys.readouterr().out
+    assert "not run: invalid setup: the agent can't read the objective in issue 9001" in out
+    assert "Scenario 6: pass" in out and "Scenario 7: pass" in out
+    assert code == 2
+
+
 def _cannot(repository: Repository) -> list[str]:
     raise CommandFailed(("git", "log"), "no commits")
 
