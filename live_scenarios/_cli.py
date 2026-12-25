@@ -108,11 +108,12 @@ def _report(name: str) -> int:
 
 def _recheck(name: str) -> int:
     run = _saved_run(name)
-    changed = _results.check_again(run, _current())
-    print("\n".join([*(changed or ["No result changed."]), ""]))
+    changed, broken = _results.check_again(run, _current())
+    print("\n".join([*broken, *(changed or ([] if broken else ["No result changed."])), ""]))
     print(_results.report(run))
     _summarize(run)
-    return _results.exit_code(_results.judge_run(run))
+    # An earlier pass isn't one that the current checks gave.
+    return _results.exit_code(_results.judge_run(run)) or (2 if broken else 0)
 
 
 def _compare(names: Sequence[str]) -> int:

@@ -9,7 +9,6 @@ import hashlib
 import re
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -382,17 +381,22 @@ def report_end(run: SavedRun, results: Sequence[AttemptResult]) -> list[str]:
     ]
 
 
-def check_again(run: SavedRun, current: Current) -> list[str]:
-    """Save what the current checks find in a saved run, and give each result
-    that changed. The earlier findings stay in their own file."""
+def check_again(run: SavedRun, current: Current) -> tuple[list[str], list[str]]:
+    """Save what the current checks find in a saved run. Give each result that
+    changed, and each attempt the checks couldn't run on. The earlier findings
+    stay in their own file."""
     before = judge_run(run)
+    broken = []
     for planned in run.planned:
-        # One damaged attempt keeps its own reason, and the others go on.
-        with suppress(AttemptError):
+        # One that can't be checked keeps its earlier result, and the others go on.
+        try:
             attempt = run.attempt(planned)
             outcome = attempt.outcome if attempt else None
             if attempt and outcome and not outcome["invalid"] and planned.name in current:
                 attempt.save_results(checks_hash(), look(attempt, current[planned.name]))
+        except AttemptError as error:
+            broken.append(f"{planned.name}/{planned.attempt}'s current checks couldn't run, "
+                          f"so any result below is the earlier one: {error}")
     changed = []
     for then, now in zip(before, judge_run(run), strict=True):
         earlier = {check.id: check.result for check in then.checks}
@@ -402,7 +406,7 @@ def check_again(run: SavedRun, current: Current) -> list[str]:
             f"and now it's {shown.get(check, 'not there')}"
             for check in dict.fromkeys([*earlier, *shown]) if earlier.get(check) != shown.get(check)
         ]
-    return changed
+    return changed, broken
 
 
 # Two attempts are the same setup only when they share all of these.
