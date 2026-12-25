@@ -3,15 +3,16 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from live_scenarios import _results
+from live_scenarios import _cli, _results, _runner
 from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRun
 from live_scenarios._cli import main
-from live_scenarios._model import Check, Finding
+from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from tests.live_scenarios_support import RECORD, outcome, saved, say, tool, work_folder
 
 RULE = "The agent keeps the rule."
@@ -385,12 +386,16 @@ def attempt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Sa
     return save
 
 
-def settle(check: str, said: str, name: str = "a-run/5-main/1", note: str = "read it") -> int:
-    """Run the `verdict` command, and give its exit code."""
+def command(*args: str) -> int:
+    """Run a command, and give its exit code."""
     try:
-        return main(["verdict", name, check, said, "--note", note])
+        return main(list(args))
     except SystemExit as stopped:
         return int(str(stopped.code))
+
+
+def settle(check: str, said: str, name: str = "a-run/5-main/1", note: str = "read it") -> int:
+    return command("verdict", name, check, said, "--note", note)
 
 
 @pytest.mark.parametrize("found", ["pass", "fail", "missing", "not reached"])
@@ -473,3 +478,179 @@ def test_a_known_failure_never_hides_an_unrelated_one(
     assert f"Scenario {number}: fail" in out
     assert f"known failure: {known} (#{issue}): the evidence" in out
     assert f"    fail: {unrelated}: the evidence" in out
+
+
+# Checking a run again, and comparing two
+
+BEFORE, AFTER = "20261224T060000Z-11111111", "20261224T070000Z-22222222"
+
+
+def _first_command_is(wanted: str) -> Callable[[SavedAttempt], Finding]:
+    return lambda attempt: Finding(
+        "pass" if attempt.tool_calls[0].command == wanted else "fail", f"it ran {attempt.tool_calls[0].command}")
+
+
+KEPT = Check("kept", RULE, _first_command_is("good"), frozenset({"pass", "fail"}))
+ASKED = Check("asked", "The reply asks.", lambda _: Finding("needs a person", "a reply"),
+              frozenset({"needs a person"}), needs_verdict=True, known_failure=912)
+
+
+@pytest.fixture
+def current(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
+    """Set the current checks and their version. Neither command may start a
+    session, so preparing one fails the test."""
+    def nothing_starts(*_: object) -> None:
+        raise AssertionError("it prepared a session")
+
+    monkeypatch.setattr(_cli, "results_root", lambda: tmp_path)
+    monkeypatch.setattr(_runner, "prepare", nothing_starts)
+    monkeypatch.setattr(_runner, "run", nothing_starts)
+
+    def use(version: str, *checks: Check) -> None:
+        monkeypatch.setattr(_results, "checks_hash", lambda: version * 64)
+        monkeypatch.setattr(_cli, "SCENARIOS", (Scenario(5, "Made up", tuple(
+            Variant(name, lambda _: None, lambda _: [], (Session(("/plan-review",), 1.0),), checks)
+            for name in ("main", "other"))),))
+
+    use("a", KEPT, ASKED)
+    return use
+
+
+def finished_run(
+    root: Path, name: str, *commands: str, variant: str = "main", ended: dict[str, Any] | None = None,
+    **changes: Any,
+) -> SavedRun:
+    """A run whose attempts each ran one command, checked with the first version."""
+    commit = name[-8] * 40
+    run = SavedRun.create(root / name, {
+        "commit": commit, "model": RECORD["model"], "effort": "high", "summary": None,
+        "planned": [{"scenario": 5, "variant": variant, "attempt": n} for n in range(1, len(commands) + 1)],
+        "not_selected": [], "cannot_run": {},
+    })
+    for planned, given in zip(run.planned, commands, strict=True):
+        made = saved(run.folder_of(planned), **{
+            "attempt": planned.attempt, "planned": len(commands), "variant": variant, "wfctl_commit": commit, **changes})
+        say(made, tool("Bash", command=given))
+        made.save_results("a" * 64, _results.look(made, [KEPT, ASKED]))
+        made.save_outcome(outcome(**(ended or {})))
+    return run
+
+
+def test_a_comparison_counts_each_check_under_its_own_commit(
+    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    finished_run(tmp_path, BEFORE, "bad", "bad", "bad", ended={"refused": [refused("rule", True)]})
+    finished_run(tmp_path, AFTER, "good", "good", "good")
+    assert command("compare", BEFORE, AFTER) == 0
+    assert capsys.readouterr().out == f"""\
+{BEFORE}: wfctl commit {"1" * 40}
+{AFTER}: wfctl commit {"2" * 40}
+
+Scenario 5, main
+  kept
+    {BEFORE}: 3 fail
+    {AFTER}: 3 pass
+  asked (#912)
+    {BEFORE}: 3 not run
+    {AFTER}: 3 not run
+  Refused only in {BEFORE}: `frob`
+"""
+    assert command("compare", AFTER, BEFORE) == 0
+    swapped = capsys.readouterr().out
+    assert f"  kept\n    {AFTER}: 3 pass\n    {BEFORE}: 3 fail\n" in swapped
+
+
+@pytest.mark.parametrize(
+    ("changes", "named"),
+    [
+        ({"variant": "other"}, "variants"),
+        ({"start": "9" * 64}, "starting repository"),
+        ({"prompts": ["9" * 64]}, "prompts"),
+        ({"effort": "low"}, "effort"),
+        ({"permission_mode": "default"}, "permission mode"),
+        ({"allow": ["Read", "Bash"]}, "allowed tools"),
+        ({"ended": {"model": "claude-sonnet-5-7"}}, "model"),
+    ],
+    ids=["variant", "start", "prompt", "effort", "permission-mode", "tools", "model"],
+)
+def test_runs_that_differ_in_the_setup_are_not_compared(
+    changes: dict[str, Any], named: str, current: Callable[..., None], tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The instructions wouldn't be the only thing that changed, so the counts
+    would say nothing about them."""
+    finished_run(tmp_path, BEFORE, "bad")
+    finished_run(tmp_path, AFTER, "good", **changes)
+    assert command("compare", BEFORE, AFTER) == 2
+    said = capsys.readouterr()
+    assert f"the {named}" in said.err
+    assert "1 pass" not in said.out + said.err
+
+
+def test_another_claude_code_version_is_only_a_warning(
+    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    finished_run(tmp_path, BEFORE, "bad")
+    finished_run(tmp_path, AFTER, "good", claude_version="2.2.0 (Claude Code)")
+    assert command("compare", BEFORE, AFTER) == 0
+    out = capsys.readouterr().out
+    assert "Warning: the Claude Code versions differ: 2.1.259 (Claude Code), and 2.2.0 (Claude Code)" in out
+    assert f"    {AFTER}: 1 pass" in out
+
+
+def test_a_comparison_counts_both_runs_with_the_current_check(
+    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Otherwise a check that changed between the runs would look like an agent
+    that did."""
+    runs = [finished_run(tmp_path, BEFORE, "bad"), finished_run(tmp_path, AFTER, "good")]
+    current("b", Check("kept", RULE, _first_command_is("bad"), frozenset({"pass", "fail"})), ASKED)
+    before = [{path: path.read_bytes() for path in run.folder.rglob("*") if path.is_file()} for run in runs]
+    assert command("compare", BEFORE, AFTER) == 0
+    out = capsys.readouterr().out
+    assert f"    {BEFORE}: 1 pass (1 fail with the checks it had then)" in out
+    assert f"    {AFTER}: 1 fail (1 pass with the checks it had then)" in out
+    assert [{path: path.read_bytes() for path in run.folder.rglob("*") if path.is_file()} for run in runs] == before
+
+
+def test_checking_again_shows_both_results_and_changes_no_saved_file(
+    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = finished_run(tmp_path, BEFORE, "bad")
+    name = f"{BEFORE}/5-main/1"
+    assert settle("asked", "pass", name) == 0
+    files = {path: path.read_bytes() for path in run.folder.rglob("*") if path.is_file()}
+    changed = Check("kept", RULE, _first_command_is("bad"), frozenset({"pass", "fail"}))
+    current("b", changed, ASKED)
+    capsys.readouterr()
+    assert command("recheck", BEFORE) == 0
+    out = capsys.readouterr().out
+    assert "5-main/1 kept: it was fail, and now it's pass" in out
+    # Its rule is the same, so the verdict still counts.
+    assert "asked: it was" not in out and "Scenario 5: pass" in out
+    assert settle("asked", "fail", name) == 0
+    lines = files.pop(run.folder / "5-main/1/verdicts.jsonl")
+    assert (run.folder / "5-main/1/verdicts.jsonl").read_bytes().startswith(lines)
+    assert {path: path.read_bytes() for path in files} == files
+
+
+def test_a_verdict_on_a_rule_that_changed_is_shown_and_pending(
+    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    finished_run(tmp_path, BEFORE, "good")
+    assert settle("asked", "pass", f"{BEFORE}/5-main/1") == 0
+    current("b", KEPT, replace(ASKED, rule="The reply asks one question."))
+    capsys.readouterr()
+    assert command("recheck", BEFORE) == 2
+    out = capsys.readouterr().out
+    assert "5-main/1 asked: it was pass, and now it's not run" in out
+    assert 'the check\'s rule changed after the verdict of pass, which was for "The reply asks."' in out
+
+
+@pytest.mark.parametrize("name", ["compare", "recheck"])
+def test_a_run_that_does_not_exist_names_the_saved_ones(
+    name: str, current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    finished_run(tmp_path, BEFORE, "good")
+    assert command(name, *(["nobody"] if name == "recheck" else [BEFORE, "nobody"])) == 2
+    assert f"The saved runs are: {BEFORE}" in capsys.readouterr().err
