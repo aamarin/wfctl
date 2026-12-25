@@ -93,6 +93,9 @@ class GitData:
             return []
         return self._git("rev-list", *(revisions or ("--all",)), "--").decode().split()
 
+    def kind(self, name: str) -> str:
+        return self._git("cat-file", "-t", name).decode().strip()
+
     def reachable(self, *refs: str) -> dict[str, str]:
         """Each object these refs reach, with the path or name git lists it by."""
         lines = self._git("rev-list", "--objects", *refs, "--").decode(errors="replace").splitlines() if refs else []
@@ -100,8 +103,7 @@ class GitData:
 
     def read(self, name: str) -> bytes:
         """The object `name` gives, such as `main:README.md`, unformatted."""
-        kind = self._git("cat-file", "-t", name).decode().strip()
-        return self._git("cat-file", kind, name)
+        return self._git("cat-file", self.kind(name), name)
 
     def objects(self) -> Iterator[tuple[str, str, bytes]]:
         """Every object with its ID and type, including what no branch reaches,

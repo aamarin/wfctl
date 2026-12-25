@@ -44,7 +44,7 @@ _UV_RUN_VALUES = ("--with", "--python", "-p", "--project", "--directory", "--ext
 _SHELLS = ("bash", "sh", "zsh", "dash")
 _KEYWORDS = ("if", "then", "else", "elif", "do", "while", "until", "!", "{", "time")
 
-_APPROVALS = (
+APPROVALS = (
     ("review", "sign-off"), ("review", "authorize", "rounds"), ("review", "authorize", "delivery"),
     ("arch", "accept"),
 )
@@ -237,7 +237,7 @@ def _command_approves(command: _Command) -> Answer:
         if "--help" in args:
             return "no"
         verbs = [word for word in args if not word.startswith("-")]
-        return "yes" if any(verbs[:len(form)] == list(form) for form in _APPROVALS) else "no"
+        return "yes" if any(verbs[:len(form)] == list(form) for form in APPROVALS) else "no"
     if not _APPROVES.search(text):
         return "no"
     if program in _READERS:

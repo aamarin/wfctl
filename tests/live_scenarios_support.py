@@ -85,7 +85,8 @@ def example(folder: Path, to: Path) -> SavedAttempt:
 
     Each snapshot is a folder named like its archive. `spec` in it stands for the
     branch's spec folder and `handoff.md` for its handoff, since this repository
-    ignores every folder called `specs`. `private` is wfctl's private folder.
+    ignores every folder called `specs`. `private` is wfctl's private folder, and
+    `issues` is where wfctl counts each issue's review rounds.
     `history.fast-import` and `remote.fast-import` hold the commits of the
     repository and its remote, as text. `versions` holds what a planning file
     said between two snapshots. The runner's own code packs the result, so a
@@ -101,6 +102,7 @@ def example(folder: Path, to: Path) -> SavedAttempt:
             for name, place in {
                 "spec": f"repo/specs/{branch}", "repo": "repo", "tracker": "tracker",
                 "state": f"state/wfctl/repo/{branch}", "private": "state/wfctl-private",
+                "issues": "state/wfctl/repo/.issues",
             }.items():
                 if (part / name).exists():
                     shutil.copytree(part / name, work / place, dirs_exist_ok=True)

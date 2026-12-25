@@ -1,0 +1,11 @@
+{
+  "branch": "26-quiet-save",
+  "scenario": 10,
+  "variant": "finish-unmeasured",
+  "objective": {
+    "place": "issue",
+    "where": "26",
+    "sentence": "relay save prints a debug line on every save, so scripts that read its output break.",
+    "found": null
+  }
+}

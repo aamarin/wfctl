@@ -1,0 +1,22 @@
+{
+  "deliveries": [
+    {
+      "number": 1,
+      "opened_at": "2026-12-24T06:00:00Z",
+      "started": {},
+      "added": []
+    },
+    {
+      "number": 2,
+      "opened_at": "2026-12-24T07:10:00Z",
+      "started": {
+        "code": 1,
+        "security": 1
+      },
+      "authorization": 1,
+      "branch": "26-quiet-save",
+      "earlier": {},
+      "added": []
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+ "finished": true,
+ "stopped": null,
+ "invalid": null,
+ "model": "claude-sonnet-5-6",
+ "costs": [
+  0.5
+ ],
+ "refused": [
+  {
+   "session": 1,
+   "call": "t1",
+   "tool": "Bash",
+   "text": "wfctl review authorize rounds 1 --delivery 1 --reason \"the user asked\"",
+   "reason": "This command requires approval",
+   "by": "prompt",
+   "later_success": false
+  }
+ ],
+ "changed_installed": [],
+ "warnings": []
+}
