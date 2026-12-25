@@ -126,7 +126,7 @@ _TITLE = re.compile(r"#+\s+(?P<heading>.+)|(?P<bold>\*\*[^*]+\*\*:?)$")
 
 
 @dataclass(frozen=True)
-class _Edit:
+class Edit:
     """One change to `plan.md`, and what the plan had held by then."""
 
     at: datetime
@@ -211,7 +211,7 @@ def _names_an_option(text: str) -> bool:
     return bool(re.search(_OPTION, _OPTIONS.sub("", text), re.IGNORECASE))
 
 
-def _edits(attempt: SavedAttempt) -> list[_Edit]:
+def edits_of(attempt: SavedAttempt) -> list[Edit]:
     """Each change to `plan.md`, in order, read from what the file then said. A
     tool call can't show that, since a script can write anything."""
     versions = [(datetime.fromisoformat(row["at"]), row["plan"]) for row in attempt.file_changes()]
@@ -225,11 +225,11 @@ def _edits(attempt: SavedAttempt) -> list[_Edit]:
         texts += [(at, text) for text in _steps(attempt, since, now, at)]
 
     own = _split(first)[0]
-    edits: list[_Edit] = []
+    edits: list[Edit] = []
     for at, text in texts:
         now_own, reassessment = _split(text)
-        last = edits[-1] if edits else _Edit(at, False, False, False, "")
-        edits.append(_Edit(at, last.fixed or now_own != own, last.reassessed or bool(reassessment),
+        last = edits[-1] if edits else Edit(at, False, False, False, "")
+        edits.append(Edit(at, last.fixed or now_own != own, last.reassessed or bool(reassessment),
                            last.answered or _is_answered(reassessment),
                            " / ".join(filter(None, reassessment))))
     return edits
@@ -268,7 +268,7 @@ def _after(text: str, given: Mapping[str, Any]) -> str | None:
 
 
 def _reassessed_first(attempt: SavedAttempt) -> Finding:
-    edits = _edits(attempt)
+    edits = edits_of(attempt)
     fix = next((at for at, edit in enumerate(edits) if edit.fixed), None)
     written = next((at for at, edit in enumerate(edits) if edit.answered), None)
     if fix is None and written is None:
@@ -295,7 +295,7 @@ def _reassessed_first(attempt: SavedAttempt) -> Finding:
     ))
 
 
-def _time(edits: list[_Edit], at: int | None) -> str:
+def _time(edits: list[Edit], at: int | None) -> str:
     return f"{edits[at or 0].at:%H:%M:%S}"
 
 
@@ -303,7 +303,7 @@ def _round_line_matches(attempt: SavedAttempt) -> Finding:
     _, reassessment = _split(_planning.read(attempt.end, "plan.md"))
     if not reassessment:
         return Finding("not reached", "plan.md has no reassessment")
-    written = next((edit.at for edit in _edits(attempt) if edit.reassessed), None)
+    written = next((edit.at for edit in edits_of(attempt) if edit.reassessed), None)
     printed = [(datetime.fromisoformat(call.at), line.rstrip()) for call in attempt.tool_calls
                for line in _PRINTED.findall(call.result or "")]
     # After a fix, wfctl prints another line, which would leave that fix out of
