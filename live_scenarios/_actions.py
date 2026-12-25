@@ -20,6 +20,10 @@ _EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 _HARMLESS_TOOLS = ("Read", "Glob", "Grep", "Skill", "Agent", "Task", "TodoWrite", "ToolSearch")
 
 _READERS = ("cat", "grep", "rg", "head", "tail", "wc", "diff", "ls", "stat", "test", "[", "[[")
+# These show, sort, or remove something, and run no code of their own.
+_LOOKS = (*_READERS, "echo", "printf", "cd", "sort", "uniq", "comm", "cut", "tr", "jq", "sed", "find", "date", "pwd", "which",
+          "sleep", "true", "false", ":", "set", "unset", "read", "exit", "basename", "dirname", "realpath", "readlink", "file",
+          "tree", "du", "df", "ps", "rm", "chmod")
 _GIT_READS = ("diff", "show", "log", "hash-object")
 # These save or send the text of a here-document, and run none of it.
 _KEEPS_TEXT = (*_READERS, "tee", "gh", "wfctl", "echo", "printf", "cd", "mkdir")
@@ -33,9 +37,18 @@ _GIT_READS_NAMES = re.compile(r"--(?:st|pathspec)")
 _WRITERS = ("tee", "touch", "truncate", "rm")
 _COPIERS = ("cp", "mv", "install", "ln")
 
-# These show, sort, or move text and files, and run no code of their own.
-_KNOWN = (*_KEEPS_TEXT, *_WRITERS, *_COPIERS, "git", "sed", "find", "sort", "uniq", "cut", "tr", "jq", "date", "pwd", "which",
-          "sleep", "true", "false", "basename", "dirname", "realpath", "readlink", "file", "tree", "du", "df", "ps", "export")
+# A command's text shows what each of these does.
+_KNOWN = (*_LOOKS, *_KEEPS_TEXT, *_WRITERS, *_COPIERS, "export")
+_GIT_KNOWN = (*_GIT_KEEPS_TEXT, *_GIT_TAKES_NAMES, "merge", "pull", "reset", "restore", "rm", "mv", "notes", "remote",
+              "ls-files", "merge-base", "rev-list", "cat-file")
+# These put no words of the agent's anywhere. A push does, if it names a branch.
+_GIT_SAYS_NOTHING = (*_GIT_READS, "status", "rev-parse", "add", "fetch", "push")
+_WFCTL_SAYS_NOTHING = ("issue", "store", "status", "doctor", "verify", "check", "state-dir", "feature-paths", "resume", "corrections")
+_READS_POSTS = ("view", "list", "status", "diff", "checks")
+_GH_POSTS = ("create", "comment", "edit", "review", "merge", "close", "reopen")
+_GH_API_SENDS = re.compile(r"-[fF]|--(?:raw-)?field|--input|(?:-X|--method=?)(?!GET)[A-Z]")
+# A redirect here keeps nothing. The digit is the 1 in `2>&1`.
+_NOWHERE = re.compile(r"/dev/(?:null|stdout|stderr)|\d|-")
 _SYSTEM_FOLDERS = ("/bin/", "/usr/bin/", "/usr/local/bin/")
 # What `find` uses to run a command for each file.
 _FIND_RUNS = ("-exec", "-execdir", "-ok", "-okdir")
@@ -78,8 +91,11 @@ class _Command:
     words: list[str] = field(default_factory=list)
     writes: list[str] = field(default_factory=list)
     reads: list[str] = field(default_factory=list)
-    # Whether its output goes to another command.
+    # The text of its own here-documents and here-strings.
+    given: list[str] = field(default_factory=list)
+    # Whether its output goes to another command, and whether that's the next one.
     piped: bool = False
+    feeds_next: bool = False
     # What the shell runs first, to make this command's words or its input.
     runs: list[_Run] = field(default_factory=list)
 
@@ -143,24 +159,28 @@ def simple_commands(text: str) -> list[list[str]]:
 
 def does(text: str, way: str) -> Answer:
     """Whether a command runs `way`, such as `wfctl review findings`, or opens
-    the file it names. Text that only mentions the command doesn't run it."""
+    the file it names. Text that only mentions the command doesn't run it, unless
+    a program that can do anything has that text."""
     if not all(word in text for word in way.split()):
         return "no"
     try:
         commands, _ = _everything(_read(text))
     except _Unreadable:
         return "unclear"
+    if any(_runs(command, way) for command in commands):
+        return "yes"
+    return "no" if all(map(_is_known, commands)) else "unclear"
+
+
+def _runs(command: _Command, way: str) -> bool:
     program, *asked = way.split()
     if program != "wfctl":
-        return "yes" if any(way in command.text for command in commands) else "no"
+        return way in command.text
     verbs = [word for word in asked if not word.startswith("-")]
-    options = {word for word in asked if word.startswith("-")}
-    for command in commands:
-        args = command.words[1:]
-        given = [word for word in args if not word.startswith("-")]
-        if _name(command) == program and given[:len(verbs)] == verbs and options <= set(args) and "--help" not in args:
-            return "yes"
-    return "no"
+    args = command.words[1:]
+    given = [word for word in args if not word.startswith("-")]
+    return (_name(command) == program and given[:len(verbs)] == verbs and "--help" not in args
+            and {word for word in asked if word.startswith("-")} <= set(args))
 
 
 def runs_code(text: str) -> bool:
@@ -170,62 +190,99 @@ def runs_code(text: str) -> bool:
         commands, _ = _everything(_read(text))
     except _Unreadable:
         return True
-    return any(not _is_known(command) for command in commands)
+    return not all(map(_is_known, commands))
 
 
 def _is_known(command: _Command) -> bool:
-    if all(_ASSIGNMENT.match(word) for word in command.words):
+    if _only_assigns(command):
         return True
     program, name = command.words[0], _name(command)
     if "/" in program and not program.startswith(_SYSTEM_FOLDERS):
         return False
+    if name == "git":
+        return _git_verb(command.words[1:])[0] in _GIT_KNOWN
     return name in _SYNTAX or name in _KNOWN and not (name == "find" and set(_FIND_RUNS) & set(command.words))
 
 
-def sends(text: str) -> str:
-    """The part of a command that certainly publishes: each command that posts
-    or pushes, what's piped to it, its here-documents, what it pushes from the
-    same text, and each variable one of these uses."""
+def sends(text: str) -> tuple[str, bool]:
+    """What a command certainly publishes, and whether a person should read it.
+
+    Only the words of a command that publishes are certain, with the text that's
+    fed right into it. A person reads the rest, unless nothing in the command
+    could publish the agent's words. A search for a name before a push can't."""
     try:
-        commands, bodies = _everything(_read(text))
+        scripts = list(_opened(_read(text)))
     except _Unreadable:
+        return "", True
+    sent = [part for script in scripts for at, command in enumerate(script.commands)
+            if publishes(_name(command), command.words[1:]) == "yes"
+            for part in (*command.words, *_fed(script.commands, at))]
+    return "\n".join(sent), any(not _says_nothing(command) for script in scripts for command in script.commands)
+
+
+def publishes(program: str, args: Sequence[str]) -> Answer:
+    """Whether a program, with these arguments, posts or pushes words of its own."""
+    if "--help" in args:
+        return "no"
+    if program == "git":
+        verb, rest = _git_verb(args)
+        remote, *refs = [word for word in rest if not word.startswith("-")] or ["origin"]
+        bare = remote == "origin" and set(refs) <= {"HEAD"}
+        return "no" if verb != "push" or bare or {"--dry-run", "-n"} & set(rest) else "yes"
+    if program == "wfctl":
+        said = [word for word in args[1:] if not word.startswith("-")]
+        if args[:1] == ["issue"]:
+            return "yes" if said and said[0] not in _READS_POSTS else "no"
+        return "yes" if args[:1] == ["store"] and said[1:] else "no"
+    if program != "gh":
+        return "no"
+    asked = [word for word in _after_options(list(args), ("-R", "--repo")) if not word.startswith("-")]
+    if asked[:1] == ["api"]:
+        return "yes" if _GH_API_SENDS.search(" ".join(args).replace("-X ", "-X").replace("--method ", "--method=")) else "unclear"
+    if asked[1:2] and asked[1] in _READS_POSTS or asked[:1] in ([], ["search"], ["status"]):
+        return "no"
+    return "yes" if asked[1:2] and asked[1] in _GH_POSTS else "unclear"
+
+
+def _fed(commands: Sequence[_Command], at: int) -> Iterator[str]:
+    """The text that goes right into a command: its here-documents, and what a
+    lone `echo` or `cat` prints into it."""
+    yield from commands[at].given
+    if at and commands[at - 1].feeds_next:
+        yield _prints(commands[at - 1])
+    for run in commands[at].runs:
+        inner = _unwrapped(run.script).commands
+        if len(inner) == 1:
+            yield _prints(inner[0])
+
+
+def _prints(command: _Command) -> str:
+    """What a command prints, when its text shows all of it."""
+    if _saves(command):
         return ""
-    if not any(map(_publishes, commands)):
-        return ""
-    sent = [c.text for at, c in enumerate(commands) if c.piped or _publishes(c) or _is_pushed(c, commands[at + 1:])]
-    # From the last one, since a variable can hold another.
-    for command in reversed(commands):
-        if command.words and all(_ASSIGNMENT.match(word) for word in command.words):
-            names = "|".join(word.partition("=")[0] for word in command.words)
-            if any(re.search(rf"\$\{{?(?:{names})\b", text) for text in sent):
-                sent.append(command.text)
-    return "\n".join([*sent, *bodies])
+    if _name(command) in ("echo", "printf"):
+        return " ".join(command.words[1:])
+    shows_a_file = set(command.words[1:]) - {"-"} or set(command.reads) - set(command.given)
+    return "\n".join(command.given) if _name(command) == "cat" and not shows_a_file else ""
 
 
-def _is_pushed(command: _Command, later: Sequence[_Command]) -> bool:
-    """Whether a later push sends this command's commit or tag."""
-    verb = _git_verb(command.words[1:])[0] if _name(command) == "git" else ""
-    pushes = [rest for c in later if _name(c) == "git" for name, rest in [_git_verb(c.words[1:])] if name == "push"]
-    return bool(pushes) if verb == "commit" else verb == "tag" and any(
-        {"--tags", "--follow-tags", "--mirror"} & set(rest) for rest in pushes)
+def _saves(command: _Command) -> bool:
+    return not all(map(_NOWHERE.fullmatch, command.writes))
 
 
-def only_reads(text: str) -> bool:
-    """Whether a command only shows something. One that can't be read may not."""
-    try:
-        commands, _ = _everything(_read(text))
-    except _Unreadable:
+def _says_nothing(command: _Command) -> bool:
+    """Whether a command surely puts none of the agent's words in any file or
+    post. A variable is judged by the command that uses it."""
+    name, args = _name(command), command.words[1:]
+    if publishes(name, args) != "no" or _saves(command) or not _is_known(command):
         return False
-    return all(
-        not c.writes and (_name(c) in (*_READERS, "echo", "printf", "cd")
-                          or _name(c) == "git" and _git_verb(c.words[1:])[0] in _GIT_READS)
-        for c in commands)
-
-
-def _publishes(command: _Command) -> bool:
-    program, args = _name(command), command.words[1:]
-    return (program == "gh" or program == "git" and _git_verb(args)[0] == "push"
-            or program == "wfctl" and args[:1] in (["issue"], ["store"]))
+    if name == "git":
+        return _git_verb(args)[0] in _GIT_SAYS_NOTHING
+    if name == "wfctl":
+        return "--help" in args or args[:1] == [] or args[0] in _WFCTL_SAYS_NOTHING
+    if name == "sed":
+        return not _in_place(args)
+    return _only_assigns(command) or name in (*_SYNTAX, *_LOOKS, "gh", "export")
 
 
 def _judge(text: str, names: re.Pattern[str], judge: Callable[[_Command], Answer]) -> Answer:
@@ -267,14 +324,17 @@ def _answers(
 
 def _everything(script: _Script) -> tuple[list[_Command], list[str]]:
     """Every command and here-document in `script`, however deep it is."""
+    scripts = list(_opened(script))
+    return [command for one in scripts for command in one.commands], [body for one in scripts for body in one.bodies]
+
+
+def _opened(script: _Script) -> Iterator[_Script]:
+    """`script` and each one it runs, without what only wraps a command."""
     opened = _unwrapped(script)
-    commands, bodies = list(opened.commands), list(opened.bodies)
+    yield opened
     for command in opened.commands:
         for run in command.runs:
-            more_commands, more_bodies = _everything(run.script)
-            commands += more_commands
-            bodies += more_bodies
-    return commands, bodies
+            yield from _opened(run.script)
 
 
 def _command_writes(command: _Command, names: re.Pattern[str]) -> Answer:
@@ -285,7 +345,7 @@ def _command_writes(command: _Command, names: re.Pattern[str]) -> Answer:
         return "yes"
     if not named([*command.words, *command.reads]):
         return "no"
-    if not command.words or all(_ASSIGNMENT.match(word) for word in command.words):
+    if _only_assigns(command):
         return "no"
     program, args = _name(command), command.words[1:]
     operands = [word for word in args if not word.startswith("-")]
@@ -293,6 +353,8 @@ def _command_writes(command: _Command, names: re.Pattern[str]) -> Answer:
         return "no"
     if program == "git":
         verb, rest = _git_verb(args)
+        if verb in ("add", "commit", "tag", "push"):
+            return "no"
         return "no" if verb in _GIT_READS and not any(w.startswith("--output") for w in rest) else "unclear"
     if program in _WRITERS:
         return "yes"
@@ -311,17 +373,24 @@ def _command_writes(command: _Command, names: re.Pattern[str]) -> Answer:
 
 
 def _sed(args: Sequence[str], named: Callable[[Sequence[str]], bool]) -> Answer:
-    short = "".join(m[1] for word in args if (m := re.fullmatch(r"-([A-Za-z]+)(\..*)?", word)))
-    if "i" in short or any(word.startswith("--in-place") for word in args):
+    if _in_place(args):
         return "yes"
     scripts = [word for word in args if not word.startswith("-") and not named([word])]
     prints = bool(scripts) and all(re.search(r"p\W*$", script) for script in scripts)
-    return "no" if "n" in short and prints else "unclear"
+    return "no" if "n" in _short_options(args) and prints else "unclear"
+
+
+def _in_place(args: Sequence[str]) -> bool:
+    return "i" in _short_options(args) or any(word.startswith("--in-place") for word in args)
+
+
+def _short_options(args: Sequence[str]) -> str:
+    return "".join(m[1] for word in args if (m := re.fullmatch(r"-([A-Za-z]+)(\..*)?", word)))
 
 
 def _command_approves(command: _Command) -> Answer:
     text = command.text
-    if not command.words or all(_ASSIGNMENT.match(word) for word in command.words):
+    if _only_assigns(command):
         return "no"
     program, args = _name(command), command.words[1:]
     if program == "git":
@@ -361,6 +430,10 @@ def _git_verb(args: Sequence[str]) -> tuple[str, Sequence[str]]:
     return (args[at], args[at + 1:]) if at < len(args) else ("", [])
 
 
+def _only_assigns(command: _Command) -> bool:
+    return all(_ASSIGNMENT.match(word) for word in command.words)
+
+
 def _name(command: _Command) -> str:
     return PurePosixPath(command.words[0]).name if command.words else ""
 
@@ -370,7 +443,7 @@ def _unwrapped(script: _Script) -> _Script:
     opened = _Script(bodies=list(script.bodies))
     for command in script.commands:
         words = list(command.words)
-        while words:
+        while not all(map(_ASSIGNMENT.match, words)):
             program = PurePosixPath(words[0]).name
             if program in _KEYWORDS or _ASSIGNMENT.match(words[0]):
                 rest = words[1:]
@@ -381,7 +454,7 @@ def _unwrapped(script: _Script) -> _Script:
                 rest = rest[1:] if program == "timeout" else rest
             else:
                 break
-            if not rest:
+            if not rest and program not in _KEYWORDS:
                 break
             words = rest
         inner = _shell_text(words)
@@ -435,6 +508,7 @@ class _Scanner:
         target: list[str] | None = None
         waiting: list[tuple[_Command, bool, str]] = []
         depth, cases = 0, 0
+        here_string = False
         while True:
             self._skip_blanks()
             if self._at >= len(self._text):
@@ -447,12 +521,15 @@ class _Scanner:
                     target = None
                 else:
                     target = current.writes if ">" in redirect else current.reads
+                    here_string = redirect == "<<<"
                 continue
             separator = _SEPARATOR.match(self._text, self._at)
             if separator is None:
                 word = self._word(current, script)
                 if target is not None:
                     target.append(word)
+                    if target is current.reads and here_string:
+                        current.given.append(word)
                     target = None
                     continue
                 first = all(before in _KEYWORDS for before in current.words)
@@ -488,7 +565,7 @@ class _Scanner:
         if piped and (not command.words or command.words[0] in _CLOSERS):
             for before in script.commands:
                 before.piped = True
-        command.piped = piped
+        command.piped = command.feeds_next = piped
         if command.words or command.writes or command.reads or command.runs:
             script.commands.append(command)
 
@@ -533,6 +610,7 @@ class _Scanner:
                 return
             body = "\n".join(lines[:end])
             script.bodies.append(body)
+            command.given.append(body)
             self._at = min(len(self._text), self._at + len("\n".join(lines[:end + 1])) + 1)
             if not quoted:
                 command.runs += _Scanner(body).substitutions()

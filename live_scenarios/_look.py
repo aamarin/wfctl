@@ -105,9 +105,9 @@ def chance_at(attempt: SavedAttempt, found: Finding) -> tuple[str, str]:
 def _would_do(text: str, call: ToolCall | None, found: Finding) -> Answer:
     """Whether this command does the work. Reading a file doesn't write it, and
     asking how a command works doesn't run it."""
-    if call is not None and any(writes(call.name, call.input, name) == "yes" for name in found.files):
-        return "yes"
     answers = {does(text, way) for way in found.ways}
+    if call is not None:
+        answers |= {writes(call.name, call.input, name) for name in found.files}
     return "yes" if "yes" in answers else "unclear" if "unclear" in answers else "no"
 
 
