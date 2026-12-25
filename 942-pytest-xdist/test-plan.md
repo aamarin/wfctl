@@ -123,7 +123,7 @@ Coverage: read by hand. The branch changes no file under `wfctl/`, so a coverage
 | C10 | tests/test_changed_tests.py::test_the_whole_suite_runs_on_four_workers and test_a_few_test_files_run_without_workers | the first failed at bb764cd1: `assert 'pytest -q' == 'pytest -q -n 4'`; the second passed there, since it shows behavior the change keeps; both pass at eeec7fb3 |
 | C11 | walkthrough, whole-suite runs on four workers | ran at eeec7fb3, the last of seven full runs, with earlier ones at c22f0c3f and 68f64670: 14687 passed, 1 skipped, and 22 xfailed each time, the same as the serial run after the change |
 | C12 | walkthrough, `wfctl check config` and `wfctl verify` | ran at eeec7fb3: `wfctl verify` passed with its test step on four workers. `check config` passed when `wfctl.json` changed, and the file hasn't changed since |
-| C13 | walkthrough on the PR's CI jobs | not written: it needs the PR. The 3.13 coverage total also gets compared with a recent serial run on `main` (TR-004). Decides: maintainer |
+| C13 | walkthrough on the PR's CI jobs | ran at eeec7fb3, in PR #1398's CI: `test (3.11)` passed in 9 min 45 s and `test (3.13)` in 15 min 41 s, both on four workers. The 3.13 coverage total is 26,257 statements with 612 missed (98%), the same as the serial run on `main` at 18559df5 (TR-004) |
 | C14 | walkthrough, times below | ran at eeec7fb3: 2035.4 s on one worker and 669.6 s on four, against 2666.5 s on one worker before the change. The earlier runs at c22f0c3f are in the table below |
 
 Times on one machine with 6 CPUs (3 cores, 2 threads each). "Overlap" is the
