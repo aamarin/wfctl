@@ -98,12 +98,6 @@ class Settings:
     effort: str
 
 
-def refuse_start(selected: Sequence[Target]) -> None:
-    """No other scenario has run from its plan to its result yet."""
-    if [target.scenario.number for target in selected] != [5]:
-        raise RunStopped("--start can only run scenario 5 so far")
-
-
 def check_caps(selected: Sequence[Target]) -> None:
     for target in selected:
         for number, session in enumerate(target.variant.sessions, 1):

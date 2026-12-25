@@ -239,7 +239,6 @@ def test_the_exit_code_says_how_the_run_went(
     """The agent that runs this in the background reads the code first. A run
     where nothing was shown has to look different from one where all passed."""
     monkeypatch.setattr(_cli, "SCENARIOS", scenarios)
-    monkeypatch.setattr(_runner, "refuse_start", lambda selected: None)
     claude.will(turn())
     assert _cli.main(["run", "all", *options]) == code
     assert len(claude.messages) == sessions
@@ -281,7 +280,6 @@ def test_a_run_folder_that_can_t_be_made_exits_2(
     def full(folder: Path, record: object) -> SavedRun:
         raise OSError("No space left on device")
 
-    monkeypatch.setattr(_runner, "refuse_start", lambda selected: None)
     monkeypatch.setattr(SavedRun, "create", full)
     assert _cli.main(["run", "5", "--start"]) == 2
     assert "No space left on device" in capsys.readouterr().err

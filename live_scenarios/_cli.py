@@ -160,8 +160,6 @@ def _run(args: argparse.Namespace) -> int:
     if args.repeat < 1:
         raise RunStopped("--repeat needs 1 or more")
     selected, others = _targets(args.targets)
-    if args.start:
-        _runner.refuse_start(selected)
     validate(SCENARIOS)
     _runner.check_caps(selected)
     commit = _runner.resolve(args.rev)
