@@ -74,7 +74,11 @@ def from_template(build: Callable[[Path], object], dest: Path) -> Path:
     (#942). When the files name their own folder, as a worktree's do, the caller
     has to rewrite those paths in the copy. They start with the template's path,
     which this returns.
+
+    The first test to ask builds it for the rest, so a test that changes Git's
+    environment asks for its repository first.
     """
+    assert not (dest / ".git").exists(), f"{dest} already holds a repository, and a copy would mix the two"
     template = Path(_TEMPLATES.name).resolve() / f"{build.__module__}.{build.__name__}"
     if not template.exists():
         try:

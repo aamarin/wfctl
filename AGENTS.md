@@ -48,7 +48,9 @@ starting the workers takes longer than it saves. Four rather than one for each
 CPU, because other worktrees run their suites on the same machine.
 
 A test has to pass while any other test runs, so it can't write to a file in this
-repository, even one it restores afterwards. A limit on how long a reader takes uses
+repository, even one it restores afterwards. The one exception is the wheel test in
+`tests/test_live_scenarios_cli.py`, which builds here, so any other test that builds
+a wheel does it from a copy, as `tests/test_packaging.py` does. A limit on how long a reader takes uses
 `cpu_time_under` in `tests/conftest.py`, since elapsed time also counts whatever
 else the machine is doing.
 
