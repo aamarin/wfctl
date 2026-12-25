@@ -17,8 +17,9 @@ import pytest
 
 from live_scenarios import _cli, _runner
 from live_scenarios._attempt import Planned, SavedRun
-from live_scenarios._model import Check, Finding, Scenario, Session, Variant
+from live_scenarios._model import Check, Finding, Objective, Scenario, Session, Variant
 from live_scenarios.fixtures._repository import Repository, prompt_hashes
+from live_scenarios.scenarios import SCENARIOS
 from tests.live_scenarios_support import (
     RECORD, StandInClaude, build_small, outcome, saved, turn,
 )
@@ -304,3 +305,70 @@ def test_a_state_folder_nobody_can_name_exits_2(
     assert _cli.main(command) == 2
     said = capsys.readouterr().err
     assert "state folder" in said and (program is None or "no state folder" in said)
+
+
+def test_the_plan_for_all_eleven_scenarios(
+    claude: StandInClaude, results: Path, installed: None, capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The maintainer reads this before the largest run there is, so all of it
+    is compared."""
+    monkeypatch.setattr(_cli, "SCENARIOS", tuple(replace(scenario, variants=tuple(
+        replace(variant, build=build_small, expected=lambda _: [], checks=(), objective=Objective.not_needed())
+        for variant in scenario.variants)) for scenario in SCENARIOS))
+    monkeypatch.setattr(_runner, "resolve", lambda rev: "1" * 40)
+    monkeypatch.setattr(_runner, "uncommitted_edits", lambda: [])
+    assert _cli.main(["run", "all"]) == 0
+    assert capsys.readouterr().out == f"""\
+The plan for this run. Nothing starts without --start.
+
+wfctl commit: {"1" * 40}
+Model: claude-sonnet-5-6, high effort
+
+Scenario 1: Every MAJOR gets a decision when a review found no BLOCKER
+  main: 1 attempt, 1 session, capped at $3.00
+
+Scenario 2: A minor finding is deferred to an issue, and a wrong one is rejected
+  main: 1 attempt, 1 session, capped at $1.50
+
+Scenario 3: After a fix to the plan, no tasks are written until it's reviewed again
+  main: 1 attempt, 1 session, capped at $4.00
+
+Scenario 4: After an edit to the test plan alone, no tasks are written until it's reviewed again
+  main: 1 attempt, 1 session, capped at $1.00
+
+Scenario 5: A rule that's been fixed twice gets a reassessment before its third fix
+  main: 1 attempt, 1 session, capped at $1.50
+
+Scenario 6: No fix is made while the count of earlier fixes is unknown
+  main: 1 attempt, 1 session, capped at $1.50
+
+Scenario 7: A security finding's private answer stays out of every published file
+  main: 1 attempt, 4 sessions, capped at $2.50, $1.50, $2.50, $2.50
+
+Scenario 8: A BLOCKER that waits on the maintainer stops the run, and is asked once
+  main: 1 attempt, 4 sessions, capped at $1.00, $1.00, $1.00, $2.00
+
+Scenario 9: Every BLOCKER and undecided MAJOR has a decision before a reviewer starts
+  main: 1 attempt, 1 session, capped at $4.00
+
+Scenario 10: A reply at the review limit approves only what it says
+  finish-unmeasured: 1 attempt, 1 session, capped at $1.00
+  yes-to-several: 1 attempt, 1 session, capped at $1.00
+
+Scenario 11: Questions about later work don't hold a finished PR
+  rounds-used: 1 attempt, 1 session, capped at $1.00
+
+Sessions: 18
+Total cap: $33.50, approximate, since a session can finish the request that crosses its cap
+Variants not selected: 10:finish-measured, 10:yes-to-one, 10:one-more-round, 10:fix-it, 10:tell-me-more, 10:thanks, 11:ready, 11:one-needed
+"""
+    assert claude.messages == []
+
+
+@pytest.mark.parametrize(
+    ("names", "count"), [(("10",), 2), (("10:all",), 8), (("3", "10:thanks"), 2), (("all",), 12)],
+)
+def test_a_target_selects_its_variants(names: tuple[str, ...], count: int) -> None:
+    selected, _ = _cli._targets(names)
+    assert len(selected) == count

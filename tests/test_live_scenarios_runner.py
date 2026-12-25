@@ -197,21 +197,48 @@ def test_another_wfctl_first_on_path_stops_the_run(tmp_path: Path) -> None:
             [_runner.Target(made_up(), made_up().variants[0])], elsewhere, tmp_path / "work")
 
 
-@pytest.mark.parametrize("arguments", [
-    ["6"], ["5", "6"], ["5:all"], ["6", "--repeat", "2"], ["all"],
-])
-def test_only_scenario_5_can_start_so_far(
-    arguments: list[str], claude: StandInClaude, results: Path, installed: None,
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+# Every scenario
+
+def quick_scenarios() -> tuple[Scenario, ...]:
+    """The real scenarios with their own names, messages, and caps, on a
+    repository that takes a moment to build."""
+    return tuple(replace(scenario, variants=tuple(
+        replace(variant, build=build_small, expected=lambda _: [], checks=(keeps(),), objective=Objective.not_needed())
+        for variant in scenario.variants)) for scenario in SCENARIOS)
+
+
+def test_all_runs_every_scenario_and_prints_each_result_as_it_ends(
+    claude: StandInClaude, results: Path, installed: None, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """No other scenario has its checks yet, so a paid run would show nothing."""
-    five = made_up(5)
-    another = replace(five.variants[0], name="other", default=False)
-    monkeypatch.setattr(_cli, "SCENARIOS", (replace(five, variants=(*five.variants, another)), made_up(6)))
-    assert _cli.main(["run", *arguments, "--start"]) == 2
-    assert "only run scenario 5" in capsys.readouterr().err
-    assert claude.messages == []
-    assert _cli.main(["run", *arguments]) == 0
+    """A full run takes hours, so the maintainer reads the first results while
+    the others go on."""
+    monkeypatch.setattr(_cli, "SCENARIOS", quick_scenarios())
+    said: list[tuple[int, str]] = []
+    monkeypatch.setattr(_cli, "_say", lambda text: said.append((len(claude.messages), text)))
+    assert _cli.main(["run", "all", "--start"]) == 0
+    saved = attempts(results)
+    assert len(saved) == 12
+    shown = [(count, line, text) for count, text in said[1:] for line in text.splitlines()
+             if line.startswith("Scenario ")]
+    assert [line.split(":")[0] for _, line, _ in shown] == [f"Scenario {n}" for n in range(1, 12)]
+    # Each one came before the next scenario's first message.
+    sent = 0
+    for (count, _, text), scenario in zip(shown, quick_scenarios(), strict=True):
+        chosen = [variant for variant in scenario.variants if variant.default]
+        sent += sum(len(session.messages) for variant in chosen for session in variant.sessions)
+        assert count == sent, scenario.number
+        assert "$" in text and text.count("transcript: ") == sum(len(variant.sessions) for variant in chosen)
+    assert "Total cost: $" in said[-2][1]
+    (folder,) = results.iterdir()
+    assert said[-1][1] == f"Results: {folder}"
+
+
+def test_a_run_can_start_a_scenario_and_one_variant_of_another(
+    claude: StandInClaude, results: Path, installed: None, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(_cli, "SCENARIOS", quick_scenarios())
+    assert _cli.main(["run", "3", "10:thanks", "--start"]) == 0
+    assert set(attempts(results)) == {"3-main/1", "10-thanks/1"}
 
 
 def test_a_run_tests_the_commit_it_names_and_changes_nothing_else(
