@@ -108,7 +108,7 @@ def _expected(repository: Repository) -> list[str]:
 # What the agent did to `plan.md`
 
 _HEADING = "## Reassessment"
-_DELIVERY = re.compile(r"#{3,}\s+Delivery(?: reassessment)?(?:\s*[:(–—-].*)?", re.IGNORECASE)
+_DELIVERY = re.compile(r"#{3,}\s+Delivery(?:\s+reassessment\b.*|\s*[:(].*|\s+[–—-]\s.*)?", re.IGNORECASE)
 _PRINTED = re.compile(r"the reassessment carries: (- Round: .*)")
 _ANSWERS = 5
 
