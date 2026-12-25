@@ -317,6 +317,11 @@ class SavedAttempt:
         saved = sorted(self.folder.glob("results-*.json"), key=lambda path: path.stat().st_mtime_ns)
         return _json(saved[-1])["seen"] if saved else None
 
+    def checked_with(self) -> str | None:
+        """Which version of the checks found the last results."""
+        saved = sorted(self.folder.glob("results-*.json"), key=lambda path: path.stat().st_mtime_ns)
+        return str(_json(saved[-1])["checks"]) if saved else None
+
     def verdicts(self) -> dict[str, dict[str, Any]]:
         """The maintainer's last verdict on each check."""
         path = self.folder / "verdicts.jsonl"

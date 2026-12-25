@@ -11,7 +11,7 @@ from pathlib import Path
 
 from live_scenarios import _results, _runner
 from live_scenarios._attempt import AttemptError, SavedRun
-from live_scenarios._model import validate
+from live_scenarios._model import Check, validate
 from live_scenarios._runner import Prepared, RunStopped, Target
 from live_scenarios.scenarios import SCENARIOS
 
@@ -40,6 +40,12 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--effort", default=DEFAULT_EFFORT, metavar="level")
     report = commands.add_parser("report", help="Print a saved run's report again.")
     report.add_argument("run", help="The run's folder name.")
+    recheck = commands.add_parser(
+        "recheck", help="Run the current checks on a saved run. It starts no session.")
+    recheck.add_argument("run", help="The run's folder name.")
+    compare = commands.add_parser(
+        "compare", help="Compare two saved runs that differ in the wfctl commit. It starts no session.")
+    compare.add_argument("runs", nargs=2, metavar="run", help="A run's folder name.")
     verdict = commands.add_parser(
         "verdict", help="Save the maintainer's verdict on a check that only a person can settle.")
     verdict.add_argument("attempt", help="The attempt's folder, such as <run>/10-thanks/1.")
@@ -63,16 +69,41 @@ def results_root() -> Path:
     return Path(asked.stdout.strip()).parent / ".live-scenarios"
 
 
-def _report(name: str) -> int:
+def _saved_run(name: str) -> SavedRun:
     root = results_root()
-    folder = root / name
-    if not (folder / "run.json").exists():
+    if not (root / name / "run.json").exists():
         saved = sorted(path.parent.name for path in root.glob("*/run.json"))
-        print(f"no run is called {name}. The saved runs are: {', '.join(saved) or 'none'}", file=sys.stderr)
-        return 2
-    run = SavedRun(folder)
+        raise RunStopped(f"no run is called {name}. The saved runs are: {', '.join(saved) or 'none'}")
+    return SavedRun(root / name)
+
+
+def _current() -> dict[str, tuple[Check, ...]]:
+    return {f"{scenario.number}-{variant.name}": variant.checks
+            for scenario in SCENARIOS for variant in scenario.variants}
+
+
+def _report(name: str) -> int:
+    run = _saved_run(name)
     print(_results.report(run))
     return _results.exit_code(_results.judge_run(run))
+
+
+def _recheck(name: str) -> int:
+    run = _saved_run(name)
+    changed = _results.check_again(run, _current())
+    print("\n".join([*(changed or ["No result changed."]), ""]))
+    print(_results.report(run))
+    return _results.exit_code(_results.judge_run(run))
+
+
+def _compare(names: Sequence[str]) -> int:
+    runs = [_saved_run(name) for name in names]
+    differ = _results.differences(runs)
+    if differ:
+        print("\n".join(["These runs can't be compared:", *(f"  {one}" for one in differ)]), file=sys.stderr)
+        return 2
+    print(_results.compare(runs, _current()))
+    return 0
 
 
 def _verdict(args: argparse.Namespace) -> int:
@@ -240,6 +271,10 @@ def main(argv: list[str] | None = None) -> int:
         match args.command:
             case "report":
                 return _report(args.run)
+            case "recheck":
+                return _recheck(args.run)
+            case "compare":
+                return _compare(args.runs)
             case "verdict":
                 return _verdict(args)
             case _:

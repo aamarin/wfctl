@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -190,8 +191,10 @@ def refusal_that_stopped(
 
 def judge(
     planned: Planned, attempt: SavedAttempt | None, cannot_run: str | None = None,
+    checks: Sequence[Check] | None = None,
 ) -> AttemptResult:
-    """What one planned attempt shows, from its saved findings and verdicts."""
+    """What one planned attempt shows, from its saved findings and verdicts, or
+    from what `checks` find in it now."""
     def not_run(reason: str) -> AttemptResult:
         return AttemptResult(planned, NOT_RUN, (reason,), (), False, _cost(attempt))
 
@@ -202,7 +205,7 @@ def judge(
         return not_run("the run ended before it saved an outcome")
     if outcome["invalid"]:
         return not_run(_because(INVALID, outcome["invalid"]))
-    seen = attempt.results()
+    seen = attempt.results() if checks is None else look(attempt, checks)
     if seen is None:
         return not_run("its checks haven't run")
     reasons = []
@@ -212,12 +215,12 @@ def judge(
     if refused is not None:
         reasons.append(f"Claude Code refused `{refused['text']}`, and nothing after it succeeded")
     verdicts = attempt.verdicts()
-    checks = tuple(
+    settled = tuple(
         settle(one, reasons[0] if reasons else None, verdicts.get(one["check"])) for one in seen
     )
-    results = [check.result for check in checks] + [NOT_RUN for _ in reasons]
+    results = [check.result for check in settled] + [NOT_RUN for _ in reasons]
     return AttemptResult(
-        planned, first_of(results), tuple(reasons), checks, outcome["finished"], _cost(attempt),
+        planned, first_of(results), tuple(reasons), settled, outcome["finished"], _cost(attempt),
     )
 
 
@@ -233,12 +236,19 @@ def _cost(attempt: SavedAttempt | None) -> Cost:
     return Cost(sum(cost for cost in saved if cost is not None), saved.count(None))
 
 
-def judge_run(run: SavedRun) -> list[AttemptResult]:
+# The checks each variant has now, by its folder's name.
+Current = Mapping[str, Sequence[Check]]
+
+
+def judge_run(run: SavedRun, current: Current | None = None) -> list[AttemptResult]:
+    """What each planned attempt shows, from its saved findings, or from what
+    the `current` checks find in it. Neither one saves anything."""
     cannot = run.record["cannot_run"]
     results = []
     for planned in run.planned:
         try:
-            results.append(judge(planned, run.attempt(planned), cannot.get(planned.name)))
+            checks = None if current is None else current.get(planned.name)
+            results.append(judge(planned, run.attempt(planned), cannot.get(planned.name), checks))
         except AttemptError as error:
             results.append(AttemptResult(
                 planned, NOT_RUN, (f"its files can't be read: {error}",), (), False, Cost(unknown=1),
@@ -360,3 +370,108 @@ def report_end(run: SavedRun, results: Sequence[AttemptResult]) -> list[str]:
             f"at least ${cost.known:.2f}, with {cost.unknown} unknown" if cost.unknown else str(cost)
         ),
     ]
+
+
+def check_again(run: SavedRun, current: Current) -> list[str]:
+    """Save what the current checks find in a saved run, and give each result
+    that changed. The earlier findings stay in their own file."""
+    before = judge_run(run)
+    for planned in run.planned:
+        # One damaged attempt keeps its own reason, and the others go on.
+        with suppress(AttemptError):
+            attempt = run.attempt(planned)
+            if attempt and attempt.results() is not None and planned.name in current:
+                attempt.save_results(checks_hash(), look(attempt, current[planned.name]))
+    changed = []
+    for then, now in zip(before, judge_run(run), strict=True):
+        earlier = {check.id: check.result for check in then.checks}
+        shown = {check.id: check.result for check in now.checks}
+        changed += [
+            f"{now.planned.name}/{now.planned.attempt} {check}: it was {earlier.get(check, 'not there')}, "
+            f"and now it's {shown.get(check, 'not there')}"
+            for check in dict.fromkeys([*earlier, *shown]) if earlier.get(check) != shown.get(check)
+        ]
+    return changed
+
+
+# Two attempts are the same setup only when they share all of these.
+_SETUP = {"start": "starting repository", "prompts": "prompts", "effort": "effort",
+          "permission_mode": "permission mode", "allow": "allowed tools", "model": "model"}
+
+
+def differences(runs: Sequence[SavedRun]) -> list[str]:
+    """What differs between two runs' setups, apart from the wfctl commit."""
+    variants = [{planned.name for planned in run.planned} for run in runs]
+    if variants[0] != variants[1]:
+        return [f"the variants differ: {', '.join(sorted(variants[0]))}, and {', '.join(sorted(variants[1]))}"]
+    found = []
+    for name in sorted(variants[0]):
+        for key, words in _SETUP.items():
+            first, second = (_values(run, name, key) for run in runs)
+            if first and second and first != second:
+                found.append(f"the {words} of {name} differ: {', '.join(sorted(first))}, and {', '.join(sorted(second))}")
+    return found
+
+
+def _values(run: SavedRun, name: str, key: str) -> set[str]:
+    """What a variant's attempts have for `key`. The model is the one the
+    transcripts show, since a name can move to a new one."""
+    found = set()
+    for planned in run.planned:
+        attempt = run.attempt(planned) if planned.name == name else None
+        if attempt is None:
+            continue
+        value = attempt.record[key]
+        if key == "model" and attempt.outcome and attempt.outcome["model"]:
+            value = attempt.outcome["model"]
+        found.add(value if isinstance(value, str) else ", ".join(value or ["none"]))
+    return found
+
+
+def compare(runs: Sequence[SavedRun], current: Current) -> str:
+    """How often each check passed in two runs that share a setup. Both are
+    counted with the current checks, so a check that changed between them can't
+    look like an agent that did."""
+    lines = [f"{run.folder.name}: wfctl commit {run.record['commit']}" for run in runs]
+    names = dict.fromkeys(planned.name for planned in runs[0].planned)
+    versions = [set().union(*(_values(run, name, "claude_version") for name in names)) for run in runs]
+    if versions[0] != versions[1]:
+        lines.append("Warning: the Claude Code versions differ: "
+                     f"{', '.join(sorted(versions[0]))}, and {', '.join(sorted(versions[1]))}")
+    saved = [_by_variant(judge_run(run)) for run in runs]
+    now = [_by_variant(judge_run(run, current)) for run in runs]
+    for name in names:
+        number, _, variant = name.partition("-")
+        lines += ["", f"Scenario {number}, {variant}"]
+        checks = {check.id: check for results in now for result in results[name] for check in result.checks}
+        for check in checks.values():
+            lines.append(f"  {check.id}" + (f" (#{check.known_failure})" if check.known_failure else ""))
+            for run, then, again in zip(runs, saved, now, strict=True):
+                line = f"    {run.folder.name}: {_counts(again[name], check.id)}"
+                if _older_checks(run, name):
+                    line += f" ({_counts(then[name], check.id)} with the checks it had then)"
+                lines.append(line)
+        refused = [_refused(run, name) for run in runs]
+        for at, run in enumerate(runs):
+            only = [text for text in refused[at] if text not in refused[1 - at]]
+            if only:
+                lines.append(f"  Refused only in {run.folder.name}: {', '.join(f'`{text}`' for text in only)}")
+    return "\n".join(lines)
+
+
+def _counts(results: Iterable[AttemptResult], check: str) -> str:
+    """An attempt that never got as far as its checks counts as not run."""
+    counts = Counter(next((one.result for one in result.checks if one.id == check), NOT_RUN) for result in results)
+    return ", ".join(f"{counts[one]} {one}" for one in _ORDER if counts[one])
+
+
+def _older_checks(run: SavedRun, name: str) -> bool:
+    attempts = [run.attempt(planned) for planned in run.planned if planned.name == name]
+    return any(one.checked_with() not in (None, checks_hash()) for one in attempts if one)
+
+
+def _refused(run: SavedRun, name: str) -> list[str]:
+    """Each command Claude Code refused, once."""
+    attempts = [run.attempt(planned) for planned in run.planned if planned.name == name]
+    return list(dict.fromkeys(
+        refused["text"] for one in attempts if one and one.outcome for refused in one.outcome["refused"]))
