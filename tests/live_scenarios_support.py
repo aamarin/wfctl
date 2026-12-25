@@ -85,7 +85,9 @@ def example(folder: Path, to: Path) -> SavedAttempt:
 
     Each snapshot is a folder named like its archive. `spec` in it stands for the
     branch's spec folder and `handoff.md` for its handoff, since this repository
-    ignores every folder called `specs`. `versions` holds what a planning file
+    ignores every folder called `specs`. `private` is wfctl's private folder.
+    `history.fast-import` and `remote.fast-import` hold the commits of the
+    repository and its remote, as text. `versions` holds what a planning file
     said between two snapshots. The runner's own code packs the result, so a
     check never sees a second layout.
     """
@@ -98,10 +100,12 @@ def example(folder: Path, to: Path) -> SavedAttempt:
             work = work_folder(to / part.name, history.read_bytes() if history.exists() else b"")
             for name, place in {
                 "spec": f"repo/specs/{branch}", "repo": "repo", "tracker": "tracker",
-                "state": f"state/wfctl/repo/{branch}",
+                "state": f"state/wfctl/repo/{branch}", "private": "state/wfctl-private",
             }.items():
                 if (part / name).exists():
                     shutil.copytree(part / name, work / place, dirs_exist_ok=True)
+            if (part / "remote.fast-import").exists():
+                repository_from((part / "remote.fast-import").read_bytes(), work / "origin.git")
             attempt.save_snapshot(part.name, work)
             if (part / "spec/plan.md").exists():
                 attempt.save_version((part / "spec/plan.md").read_bytes())
