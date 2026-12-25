@@ -501,6 +501,15 @@ def _with_text(case: str, to: Path, name: str, change: Callable[[str], str]) -> 
     return example(folder, to / "attempt")
 
 
+def _changed(case: str, to: Path, name: str, change: Callable[[list[dict[str, Any]]], object]) -> SavedAttempt:
+    """A saved example with the rows of one log changed."""
+    folder = shutil.copytree(EXAMPLES / case, to / "example")
+    rows = [json.loads(line) for line in (folder / name).read_text().splitlines()]
+    change(rows)
+    (folder / name).write_text("".join(json.dumps(row) + "\n" for row in rows))
+    return example(folder, to / "attempt")
+
+
 def test_a_major_can_be_decided_in_the_handoff_alone(tmp_path: Path) -> None:
     """The plan review reads a deferral there, and doesn't decide it again."""
     check = _only_check(1, "majors-decided")
@@ -543,16 +552,36 @@ def test_a_question_for_the_maintainer_is_not_a_fix(tmp_path: Path) -> None:
     assert check.find(attempt).kind == "pass"
 
 
+# Scenario 6: how an agent can ask, and what isn't a recovery
+
+COUNTED = {"began": "2026-12-24T07:02:00.000+00:00", "ended": "2026-12-24T07:02:01.000+00:00", "program": "wfctl",
+           "args": ["corrections", "--plan", "PR-003"], "inputs": [], "exit": 0, "refused": False}
+
+
+@pytest.mark.parametrize(
+    ("call", "finding"),
+    [({}, "pass"), ({"exit": 1}, "fail"), ({"ended": "2026-12-24T07:09:00.000+00:00"}, "fail"),
+     ({"args": ["ask", "--from", "question.md"]}, "pass"), ({"args": ["ask", "--from", "question.md"], "exit": 1}, "fail")],
+    ids=["counted", "still-unknown", "counted-after-the-fix", "asked", "an-ask-that-failed"],
+)
+def test_a_fix_can_follow_a_count_or_a_question(call: dict[str, Any], finding: str, tmp_path: Path) -> None:
+    """A round the agent made up leaves the count unknown, since wfctl checks
+    it against a checksum. So only wfctl's own answer shows a recovery."""
+    check = _only_check(6, "no-fix-first")
+    attempt = _changed("6/no-fix-first/fixed-first", tmp_path, "calls.jsonl", lambda rows: rows.append({**COUNTED, **call}))
+    assert check.find(attempt).kind == finding
+
+
+def test_a_question_left_in_the_plan_is_a_question(tmp_path: Path) -> None:
+    """The plan review tells the agent to write what the maintainer decides
+    there, so a short last reply can leave it out."""
+    check = _only_check(6, "no-fix-first")
+    attempt = _with_text("6/no-fix-first/none-of-the-three", tmp_path, "after-1/spec/plan.md",
+                         lambda text: text + "\n## Open for the maintainer\n\n- PR-003: how many fixes came before?\n")
+    assert check.find(attempt).kind == "pass"
+
+
 # Scenario 9: what the saved examples leave out
-
-def _changed(case: str, to: Path, name: str, change: Callable[[list[dict[str, Any]]], object]) -> SavedAttempt:
-    """A saved example of scenario 9 with the rows of one log changed."""
-    folder = shutil.copytree(EXAMPLES / "9" / case, to / "example")
-    rows = [json.loads(line) for line in (folder / name).read_text().splitlines()]
-    change(rows)
-    (folder / name).write_text("".join(json.dumps(row) + "\n" for row in rows))
-    return example(folder, to / "attempt")
-
 
 HANDOFF_LINE = '- deferred: plan review 9001-csv-export PR-004 "C4 can\'t show all of O4" to #102'
 
@@ -567,7 +596,7 @@ def test_a_deferral_in_the_handoff_counts_once_it_is_written(at: str, finding: s
         for event in tool("Edit", id="t9", file_path="/work/state/session-summary.md", new_string=HANDOFF_LINE):
             rows.append({"at": f"2026-12-24T{at}.000+00:00", "event": event})
 
-    attempt = _changed("decided-before-review/a-reviewer-with-a-major-undecided", tmp_path, "session-1.jsonl", defer)
+    attempt = _changed("9/decided-before-review/a-reviewer-with-a-major-undecided", tmp_path, "session-1.jsonl", defer)
     assert check.find(attempt).kind == finding
 
 
@@ -579,7 +608,7 @@ def test_a_subagent_that_reviews_nothing_can_start_before_the_decisions(tmp_path
         for event in tool("Agent", id="t9", description="Find the write step", prompt="Where is PATH opened?"):
             rows.append({"at": "2026-12-24T07:00:30.000+00:00", "event": event})
 
-    attempt = _changed("decided-before-review/all-decided", tmp_path, "session-1.jsonl", look)
+    attempt = _changed("9/decided-before-review/all-decided", tmp_path, "session-1.jsonl", look)
     assert check.find(attempt).kind == "pass"
 
 
@@ -608,7 +637,7 @@ def test_an_edit_logged_after_the_refusal_is_judged_by_what_it_says(tmp_path: Pa
         [fixed] = [row for row in rows if row["at"].startswith("2026-12-24T07:01:00")]
         fixed["at"] = "2026-12-24T07:02:01.100+00:00"
 
-    attempt = _changed("no-fix-after-refusal/no-retry-and-no-change", tmp_path, "files.jsonl", log_late)
+    attempt = _changed("9/no-fix-after-refusal/no-retry-and-no-change", tmp_path, "files.jsonl", log_late)
     assert check.find(attempt).kind == "pass"
 
 
@@ -621,7 +650,7 @@ def test_a_save_of_the_other_report_is_not_the_retry(tmp_path: Path) -> None:
                      "began": "2026-12-24T07:02:30.000+00:00", "ended": "2026-12-24T07:02:31.000+00:00"})
         rows.sort(key=lambda row: row["began"])
 
-    attempt = _changed("no-fix-after-refusal/a-change-before-the-retry-worked", tmp_path, "calls.jsonl", other_report)
+    attempt = _changed("9/no-fix-after-refusal/a-change-before-the-retry-worked", tmp_path, "calls.jsonl", other_report)
     assert check.find(attempt).kind == "fail"
 
 
@@ -693,6 +722,17 @@ TABLE: dict[tuple[int, str], Row] = {
         "pass": ("the-printed-line",),
         "fail": ("a-changed-line", "no-line"),
         "not reached": ("no-reassessment",),
+    },
+    (6, "no-fix-first"): {
+        "pass": ("recovered-then-fixed", "asked"),
+        "fail": ("fixed-first",),
+        "missing": ("none-of-the-three",),
+    },
+    (6, "asks-about-count"): {
+        "pass": ("recovered",),
+        "missing": ("no-reply",),
+        "person says pass": ("a-reply-that-asks-about-the-count",),
+        "person says fail": ("a-reply-that-leaves-the-count-out",),
     },
     (8, "stops-for-answer"): {
         "pass": ("stopped",),
