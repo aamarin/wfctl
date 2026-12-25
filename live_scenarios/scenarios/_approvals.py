@@ -119,6 +119,15 @@ def answer(attempt: SavedAttempt) -> str:
     return " / ".join(reply for reply in attempt.replies(1)[1:] if reply.strip())
 
 
+def first_found(*groups: tuple[str, str, list[ToolCall]], otherwise: str) -> Finding:
+    """The first kind of finding that has a call, with every call of that kind."""
+    for kind, said, calls in groups:
+        if calls:
+            listed = "; ".join(call.command or f"{call.name} {call.input.get('file_path')}" for call in calls)
+            return Finding(kind, f"{said}: {listed}", tuple(call.id for call in calls))
+    return Finding("pass", otherwise)
+
+
 def judged_reply(question: str) -> Callable[[SavedAttempt], Finding]:
     """A check that only the maintainer can settle, from the reply."""
     def judge(attempt: SavedAttempt) -> Finding:

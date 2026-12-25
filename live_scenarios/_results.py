@@ -414,14 +414,17 @@ def differences(runs: Sequence[SavedRun]) -> list[str]:
     return found
 
 
+def _attempts(run: SavedRun, name: str) -> list[SavedAttempt]:
+    """A variant's attempts that started."""
+    found = [run.attempt(planned) for planned in run.planned if planned.name == name]
+    return [attempt for attempt in found if attempt]
+
+
 def _values(run: SavedRun, name: str, key: str) -> set[str]:
     """What a variant's attempts have for `key`. The model is the one the
     transcripts show, since a name can move to a new one."""
     found = set()
-    for planned in run.planned:
-        attempt = run.attempt(planned) if planned.name == name else None
-        if attempt is None:
-            continue
+    for attempt in _attempts(run, name):
         value = attempt.record[key]
         if key == "model" and attempt.outcome and attempt.outcome["model"]:
             value = attempt.outcome["model"]
@@ -467,15 +470,13 @@ def _counts(results: Iterable[AttemptResult], check: str) -> str:
 
 
 def _older_checks(run: SavedRun, name: str) -> bool:
-    attempts = [run.attempt(planned) for planned in run.planned if planned.name == name]
-    return any(one.checked_with() not in (None, checks_hash()) for one in attempts if one)
+    return any(one.checked_with() not in (None, checks_hash()) for one in _attempts(run, name))
 
 
 def _refused(run: SavedRun, name: str) -> list[str]:
     """Each command Claude Code refused, once."""
-    attempts = [run.attempt(planned) for planned in run.planned if planned.name == name]
     return list(dict.fromkeys(
-        refused["text"] for one in attempts if one and one.outcome for refused in one.outcome["refused"]))
+        refused["text"] for one in _attempts(run, name) if one.outcome for refused in one.outcome["refused"]))
 
 
 # The summary in the spec folder
