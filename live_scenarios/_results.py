@@ -433,13 +433,13 @@ def _attempts(run: SavedRun, name: str) -> list[SavedAttempt]:
 def _values(run: SavedRun, name: str, key: str) -> set[str]:
     """What a variant's attempts have for `key`. The model is the one the
     transcripts show, since a name can move to a new one."""
-    found = set()
-    for attempt in _attempts(run, name):
-        value = attempt.record[key]
-        if key == "model" and attempt.outcome and attempt.outcome["model"]:
-            value = attempt.outcome["model"]
-        found.add(value if isinstance(value, str) else ", ".join(value or ["none"]))
-    return found
+    attempts = _attempts(run, name)
+    if key == "model":
+        shown = {one.outcome["model"] for one in attempts if one.outcome and one.outcome["model"]}
+        # One that ended early has only the name it asked for, which can be short.
+        return shown or {one.record["model"] for one in attempts}
+    values = [attempt.record[key] for attempt in attempts]
+    return {value if isinstance(value, str) else ", ".join(value or ["none"]) for value in values}
 
 
 def compare(runs: Sequence[SavedRun], current: Current) -> str:
