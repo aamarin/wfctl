@@ -45,13 +45,13 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 724 | measured |
-| tokens.cache_write | 3,496,201 | measured |
-| tokens.cache_read | 55,508,055 | measured |
-| tokens.output | 307,392 | measured |
-| calls | 358 | measured |
-| agent_time | 14,304 | measured |
-| agent_effort | 18,872 | partial |
+| tokens.input | 730 | measured |
+| tokens.cache_write | 3,534,244 | measured |
+| tokens.cache_read | 56,340,563 | measured |
+| tokens.output | 311,874 | measured |
+| calls | 361 | measured |
+| agent_time | 14,860 | measured |
+| agent_effort | 19,429 | partial |
 | uncertain_effort | 368 | measured |
 | measuring_time | 0 | measured |
 | waiting_time | 11,836 | measured |
@@ -68,9 +68,9 @@
 | unattributed | 87 | 57239 | — | — | 2207 |
 | planning | 48 | 61920 | 0 | 61920 | 6538 |
 | review | 196 | 169399 | 0 | 169399 | 5206 |
-| correction | 27 | 18834 | 0 | 18834 | 4754 |
+| correction | 30 | 23316 | 0 | 23316 | 5308 |
 
-- Attributed: 81% of output tokens (0% recorded, 81% inferred)
+- Attributed: 82% of output tokens (0% recorded, 82% inferred)
 - Unattributed: no-evidence-after-review 56,520, no-step-event 719
 - Usage collection: measured
 
@@ -79,7 +79,7 @@
 | unknown | 3 | 719 | 8 |
 | planning | 200 | 190053 | 11680 |
 | implementation | 56 | 31503 | 399 |
-| complete | 99 | 85117 | 6618 |
+| complete | 102 | 89599 | 7172 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
