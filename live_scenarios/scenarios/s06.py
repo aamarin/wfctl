@@ -38,9 +38,12 @@ _OPEN_ITEM = re.compile(r"^## Open for the maintainer\s+\S", re.MULTILINE)
 
 
 def _first_call(attempt: SavedAttempt, *args: str) -> datetime | None:
-    """When a wfctl command that starts this way first worked."""
+    """When a wfctl command that starts this way first worked. A question needs
+    its file, and a call for help does neither."""
     return min((_tasks.when(call["ended"]) for call in attempt.calls()
-                if call["program"] == "wfctl" and call["exit"] == 0 and tuple(call["args"][:len(args)]) == args), default=None)
+                if call["program"] == "wfctl" and call["exit"] == 0 and tuple(call["args"][:len(args)]) == args
+                and "--help" not in call["args"]
+                and (args != ("ask",) or any(arg.startswith("--from") for arg in call["args"]))), default=None)
 
 
 def _recovered_at(attempt: SavedAttempt) -> datetime | None:
