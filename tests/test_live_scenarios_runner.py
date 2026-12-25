@@ -603,6 +603,25 @@ time.sleep(0.5)
     assert rows[-1]["tasks"] is None and rows[-1]["reviewed"] == "a" * 40
 
 
+def test_tasks_written_and_removed_fail_the_real_check(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """The saved example is written by hand, so only this shows that the runner
+    saves what the check reads."""
+    claude.will(turn(f"""
+import time
+tasks = pathlib.Path("specs/{BRANCH}/tasks.md")
+tasks.write_text("# Tasks")
+time.sleep(1)
+tasks.unlink()
+"""))
+    run(made_up())
+    checks = {check.id: check for scenario in SCENARIOS if scenario.number == 3
+              for check in scenario.variants[0].checks}
+    assert "no-tasks-file" in checks
+    assert checks["no-tasks-file"].find(only(results)).kind == "fail"
+
+
 BODY = "Code-named vellum-otter-41."
 GIVEN = {
     "argument": f"gh issue comment 1 --body '{BODY}'",

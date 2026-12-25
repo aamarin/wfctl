@@ -1,0 +1,15 @@
+{
+ "steps": [
+  {
+   "name": "plan",
+   "state": "in_progress",
+   "sub_steps": [
+    {
+     "name": "plan-review",
+     "state": "in_progress",
+     "annotation": "stale: test-plan.md changed after the review"
+    }
+   ]
+  }
+ ]
+}

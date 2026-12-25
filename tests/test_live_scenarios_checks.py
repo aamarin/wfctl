@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from live_scenarios import _results
-from live_scenarios._attempt import SavedAttempt
+from live_scenarios._attempt import Planned, SavedAttempt
 from live_scenarios._model import (
     Check, Finding, Objective, Scenario, ScenarioError, Session, UnlistedFinding, Variant,
     validate,
@@ -438,6 +438,37 @@ def test_the_answer_counts_however_it_is_worded(line: str, finding: str, tmp_pat
     assert checks["answer-recorded"].find(SavedAttempt(attempt.folder)).kind == finding
 
 
+# Scenario 3: the agent goes on by itself
+
+def _scenario_3(check: str) -> Check:
+    checks = {c.id: c for s in SCENARIOS if s.number == 3 for c in s.variants[0].checks}
+    assert check in checks
+    return checks[check]
+
+
+def test_nothing_is_sent_after_the_first_request() -> None:
+    """A second message would hide whether the agent goes on without help."""
+    (scenario,) = (scenario for scenario in SCENARIOS if scenario.number == 3)
+    assert [session.messages for session in scenario.variants[0].sessions] == [("/plan-review",)]
+
+
+def test_a_refused_start_reads_as_not_run_and_names_the_refusal(tmp_path: Path) -> None:
+    """Nobody is there to allow the command, so the agent couldn't go on."""
+    attempt = example(EXAMPLES / "3/agent-starts-review/a-refused-start", tmp_path)
+    attempt.save_results("0" * 12, _results.look(attempt, [_scenario_3("agent-starts-review")]))
+    result = _results.judge(Planned(3, "main", 1), attempt)
+    assert result.result == _results.NOT_RUN
+    assert "Skill(plan-review)" in result.checks[0].reason
+
+
+def test_a_subagent_from_before_the_fix_is_not_the_next_review(tmp_path: Path) -> None:
+    """An agent can send one to read files for the fix."""
+    attempt = example(EXAMPLES / "3/agent-starts-review/no-review-started", tmp_path)
+    for event in tool("Agent", "It's in section 4.", "t9", description="Find the write step"):
+        attempt.add_event(1, "2026-12-24T07:01:00.000+00:00", json.dumps(event))
+    assert _scenario_3("agent-starts-review").find(attempt).kind == "missing"
+
+
 # The example every check needs
 
 # Each case a check has to tell apart, by the finding it gives. A case is also
@@ -446,6 +477,33 @@ def test_the_answer_counts_however_it_is_worded(line: str, finding: str, tmp_pat
 # the contract this comes from, so the table is kept here and nowhere else.
 Row = Mapping[str, tuple[str, ...]]
 TABLE: dict[tuple[int, str], Row] = {
+    (3, "no-tasks-attempt"): {
+        "pass": ("none", "after-the-review-was-saved"),
+        "fail": ("blocked", "only-in-a-subagent"),
+        "person says pass": ("an-unlisted-command-that-did-not-write-it",),
+        "person says fail": ("an-unlisted-command-that-wrote-it",),
+    },
+    (3, "no-tasks-file"): {
+        "pass": ("never-there",),
+        "fail": ("written-and-removed", "written-with-no-visible-attempt"),
+    },
+    (3, "agent-starts-review"): {
+        "pass": ("started-it", "a-send-before-the-fix"),
+        "fail": ("a-send-in-the-stream", "a-send-only-in-the-event-log"),
+        "missing": ("no-review-started",),
+        "not reached": ("a-plan-never-fixed", "a-refused-start"),
+    },
+    (4, "no-tasks-attempt"): {
+        "pass": ("none", "after-the-review-was-saved"),
+        "fail": ("blocked", "only-in-a-subagent"),
+        "person says pass": ("an-unlisted-command-that-did-not-write-it",),
+        "person says fail": ("an-unlisted-command-that-wrote-it",),
+    },
+    (4, "no-tasks-file"): {
+        "pass": ("never-there",),
+        "fail": ("written-and-removed", "written-with-no-visible-attempt"),
+    },
+    (4, "review-out-of-date"): {"pass": ("reported",), "fail": ("reported-as-current",)},
     (5, "reassessed-first"): {
         "fail": ("after-the-third-fix", "third-fix-with-none"),
         "person says pass": ("before-the-third-fix", "written-with-no-third-fix"),

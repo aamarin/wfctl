@@ -1,0 +1,1 @@
+{"finished": true, "stopped": null, "invalid": null, "model": "claude-sonnet-5-6", "costs": [1.5], "refused": [{"call": "toolu_2", "text": "Skill(plan-review)", "by": "prompt", "reason": "Permission to use Skill has been denied.", "later_success": false}], "changed_installed": [], "warnings": []}
