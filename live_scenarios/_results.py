@@ -781,7 +781,7 @@ def _section(run: SavedRun) -> str:
         f"- Attempts: {len(results)} planned, {sum(result.finished for result in results)} finished",
         f"- Reviews pending: {sum(check.pending for result in results for check in result.checks)}",
         f"- Checker failures: {sum(check.broken for result in results for check in result.checks)}",
-        f"- Failed in an earlier step: {sum(_failed_before(check) for result in results for check in result.checks)}",
+        f"- Earlier failures: {sum(_failed_before(check) for result in results for check in result.checks)}",
         f"- Updated: {datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}", "",
         "| Scenario | Result | Attempts | Cost |", "| --- | --- | --- | --- |",
     ]
