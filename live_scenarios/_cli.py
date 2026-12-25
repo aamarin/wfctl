@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import shlex
 import shutil
 import subprocess
 import sys
@@ -69,6 +70,23 @@ def results_root() -> Path:
     return Path(asked.stdout.strip()).parent / ".live-scenarios"
 
 
+def summary_path() -> Path | None:
+    """The summary in this branch's spec folder, or None when wfctl names no
+    folder. Each run's record keeps the path, so a later verdict finds it."""
+    try:
+        asked = subprocess.run([WFCTL, "feature-paths"], capture_output=True, text=True, cwd=_runner.CHECKOUT)
+    except OSError:
+        return None
+    named = [word.partition("=")[2] for word in shlex.split(asked.stdout) if word.startswith("FEATURE_DIR=")]
+    return Path(named[0]) / "live-scenarios.md" if asked.returncode == 0 and named and named[0] else None
+
+
+def _summarize(run: SavedRun, *, new: bool = False) -> None:
+    said = _results.write_summary(run, new=new)
+    if said:
+        _say(said)
+
+
 def _saved_run(name: str) -> SavedRun:
     root = results_root()
     if not (root / name / "run.json").exists():
@@ -93,6 +111,7 @@ def _recheck(name: str) -> int:
     changed = _results.check_again(run, _current())
     print("\n".join([*(changed or ["No result changed."]), ""]))
     print(_results.report(run))
+    _summarize(run)
     return _results.exit_code(_results.judge_run(run))
 
 
@@ -123,6 +142,7 @@ def _verdict(args: argparse.Namespace) -> int:
         print(refused, file=sys.stderr)
         return 2
     print("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
+    _summarize(run)
     return 0
 
 
@@ -182,6 +202,7 @@ def _run(args: argparse.Namespace) -> int:
     if not unsaved:
         shutil.rmtree(work)
     results = _results.judge_run(run)
+    _summarize(run, new=True)
     _say("\n".join(_results.report_end(run, results)))
     _say(f"Results: {run.folder}")
     return _results.exit_code(results)
@@ -196,10 +217,11 @@ def _start(
     selected: Sequence[Target], others: Sequence[Target], cannot: Mapping[str, str], commit: str,
     args: argparse.Namespace,
 ) -> SavedRun:
-    folder = results_root() / _runner.run_name(commit)
+    folder, summary = results_root() / _runner.run_name(commit), summary_path()
     try:
         return SavedRun.create(folder, {
-            "commit": commit, "model": args.model, "effort": args.effort, "summary": None,
+            "commit": commit, "model": args.model, "effort": args.effort,
+            "summary": str(summary) if summary else None,
             "planned": [
                 {"scenario": target.scenario.number, "variant": target.variant.name, "attempt": attempt}
                 for target in selected for attempt in range(1, args.repeat + 1)

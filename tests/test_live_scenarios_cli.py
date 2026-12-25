@@ -67,7 +67,7 @@ def results(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Where the runs in a test are saved."""
     root = tmp_path / "state/.live-scenarios"
     monkeypatch.setattr(_cli, "results_root", lambda: root)
-    monkeypatch.setattr(_cli, "summary_path", lambda: tmp_path / "spec/live-scenarios.md", raising=False)
+    monkeypatch.setattr(_cli, "summary_path", lambda: tmp_path / "spec/live-scenarios.md")
     return root
 
 
@@ -198,6 +198,23 @@ def test_a_plan_can_name_a_variant_or_all_of_them(
         assert [line for line in lines if line not in out] == [], out
 
 
+@pytest.mark.parametrize(
+    ("prints", "named"),
+    [("FEATURE_DIR='/specs/9001 export'", Path("/specs/9001 export/live-scenarios.md")), ("FEATURE_DIR=''", None)],
+    ids=["named", "no-folder"],
+)
+def test_the_summary_goes_in_the_spec_folder_wfctl_names(
+    prints: str, named: Path | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    program = tmp_path / "wfctl"
+    program.write_text(f'#!/bin/sh\necho "REPO_ROOT=\'/x\'"\necho "{prints}"\n')
+    program.chmod(0o755)
+    monkeypatch.setattr(_cli, "WFCTL", program)
+    assert _cli.summary_path() == named
+    monkeypatch.setattr(_cli, "WFCTL", tmp_path / "missing")
+    assert _cli.summary_path() is None
+
+
 @pytest.mark.parametrize("target", ["7", "5:nobody", "five", "5:"])
 def test_an_unknown_scenario_prints_the_names_that_exist(
     target: str, claude: StandInClaude, results: Path, installed: None, scenarios: None,
@@ -300,7 +317,7 @@ def test_a_state_folder_nobody_can_name_exits_2(
     if program:
         wfctl.write_text(program)
         wfctl.chmod(0o755)
-    monkeypatch.setattr(_cli, "WFCTL", wfctl, raising=False)
+    monkeypatch.setattr(_cli, "WFCTL", wfctl)
     assert _cli.main(command) == 2
     said = capsys.readouterr().err
     assert "state folder" in said and (program is None or "no state folder" in said)

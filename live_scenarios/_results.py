@@ -6,6 +6,7 @@ any of its checks has, and a scenario the first one any of its attempts has.
 from __future__ import annotations
 
 import hashlib
+import re
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import suppress
@@ -475,3 +476,59 @@ def _refused(run: SavedRun, name: str) -> list[str]:
     attempts = [run.attempt(planned) for planned in run.planned if planned.name == name]
     return list(dict.fromkeys(
         refused["text"] for one in attempts if one and one.outcome for refused in one.outcome["refused"]))
+
+
+# The summary in the spec folder
+
+
+def write_summary(run: SavedRun, *, new: bool = False) -> str | None:
+    """Add a run's section to the summary when it's `new`, or rewrite it from
+    the saved results. Gives why nothing was written, if nothing was."""
+    not_written = "No summary was written, since"
+    if run.record["summary"] is None:
+        return f"{not_written} wfctl names no spec folder."
+    path = Path(run.record["summary"])
+    if not path.parent.is_dir():
+        return f"{not_written} there's no folder at {path.parent}."
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    try:
+        section = _section(run)
+    except AttemptError as error:
+        return f"{not_written} {error}."
+    if new:
+        path.write_text(text + section, encoding="utf-8")
+        return None
+    start = re.search(rf"^{re.escape(_heading(run))}$", text, re.MULTILINE)
+    if start is None:
+        return f"{not_written} {path} has no section for {run.folder.name}."
+    after = re.compile(r"^## ", re.MULTILINE).search(text, start.end())
+    rest = text[after.start():] if after else ""
+    path.write_text(text[:start.start()] + section + rest, encoding="utf-8")
+    return None
+
+
+def _heading(run: SavedRun) -> str:
+    return f"## Run {run.folder.name}"
+
+
+def _section(run: SavedRun) -> str:
+    """Numbers, fixed words, and scenario names only. A check's evidence can
+    quote a transcript, and the spec folder is published."""
+    results = judge_run(run)
+    instructions = {value for name in _by_variant(results) for value in _values(run, name, "instructions")}
+    lines = [
+        _heading(run), "",
+        f"- wfctl commit: {run.record['commit']}",
+        f"- Instructions: {', '.join(sorted(instructions)) or 'unknown'}",
+        f"- Model: {run.record['model']}, {run.record['effort']}",
+        f"- Attempts: {len(results)} planned, {sum(result.finished for result in results)} finished",
+        f"- Reviews pending: {sum(check.pending for result in results for check in result.checks)}",
+        f"- Updated: {datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}", "",
+        "| Scenario | Result | Attempts | Cost |", "| --- | --- | --- | --- |",
+    ]
+    for number in dict.fromkeys(result.planned.scenario for result in results):
+        own = [result for result in results if result.planned.scenario == number]
+        finished = sum(result.finished for result in own)
+        lines.append(f"| {number} | {first_of(result.result for result in own)} | {finished} of {len(own)} finished "
+                     f"| {total(own)} |")
+    return "\n".join([*lines, "", ""])
