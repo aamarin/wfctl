@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -654,3 +655,93 @@ def test_a_run_that_does_not_exist_names_the_saved_ones(
     finished_run(tmp_path, BEFORE, "good")
     assert command(name, *(["nobody"] if name == "recheck" else [BEFORE, "nobody"])) == 2
     assert f"The saved runs are: {BEFORE}" in capsys.readouterr().err
+
+
+# The summary
+
+
+def summarized(tmp_path: Path, name: str, *rows: tuple[int, list[dict[str, Any]], dict[str, Any]]) -> SavedRun:
+    """A run with one attempt for each scenario, and a section in the summary."""
+    summary = tmp_path / "spec/live-scenarios.md"
+    summary.parent.mkdir(exist_ok=True)
+    with summary.open("a") as text:
+        text.write(f"## Run {name}\n\nAn older section of {name}.\n\n")
+    run = SavedRun.create(tmp_path / name, {
+        "commit": "1" * 40, "model": "claude-sonnet-5-6", "effort": "high", "summary": str(summary),
+        "planned": [{"scenario": number, "variant": "main", "attempt": 1} for number, _, _ in rows],
+        "not_selected": [], "cannot_run": {},
+    })
+    for planned, (number, found, changes) in zip(run.planned, rows, strict=True):
+        made = saved(run.folder_of(planned), scenario=number)
+        say(made, tool("Bash", command="vellum-otter-41"))
+        made.save_results("a" * 64, [{**one, "evidence": "it said vellum-otter-41"} for one in found])
+        made.save_outcome(outcome(**changes))
+    return run
+
+
+def test_a_section_has_numbers_and_fixed_words_only(current: Callable[..., None], tmp_path: Path) -> None:
+    """The spec folder is published, and a transcript can hold anything."""
+    summarized(
+        tmp_path, "a-run", (1, [seen("pass")], {}), (2, [seen("fail")], {}), (3, [seen("fail", 912)], {}),
+        (4, [seen("missing")], CAPPED),
+        (5, [seen("needs a person"), seen("needs a person", id="asked")], {"costs": [None]}),
+    )
+    assert settle("kept", "pass", note="vellum-otter-41") == 0
+    text = (tmp_path / "spec/live-scenarios.md").read_text()
+    assert re.sub(r"(?m)^- Updated: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", "- Updated: now", text) == f"""\
+## Run a-run
+
+- wfctl commit: {"1" * 40}
+- Instructions: sha256:{"2" * 64}
+- Model: claude-sonnet-5-6, high
+- Attempts: 5 planned, 4 finished
+- Reviews pending: 1
+- Updated: now
+
+| Scenario | Result | Attempts | Cost |
+| --- | --- | --- | --- |
+| 1 | pass | 1 of 1 finished | $0.50 |
+| 2 | fail | 1 of 1 finished | $0.50 |
+| 3 | known failure | 1 of 1 finished | $0.50 |
+| 4 | not run | 0 of 1 finished | $0.50 |
+| 5 | not run | 1 of 1 finished | at least $0.00, 1 unknown |
+
+"""
+
+
+@pytest.mark.parametrize("settles", ["verdict", "recheck"])
+def test_a_later_result_rewrites_only_its_own_section(
+    settles: str, current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    waits = (5, [seen("needs a person")], {})
+    summarized(tmp_path, "a-run", waits)
+    summarized(tmp_path, "b-run", waits)
+    summary = tmp_path / "spec/live-scenarios.md"
+    other = summary.read_text()[summary.read_text().index("## Run b-run"):]
+    current("b", Check("kept", RULE, _first_command_is("good"), frozenset({"pass", "fail"})))
+    assert (settle("kept", "fail") if settles == "verdict" else command("recheck", "a-run")) in (0, 1)
+    text = summary.read_text()
+    assert "| 5 | fail | 1 of 1 finished | $0.50 |" in text[:text.index("## Run b-run")]
+    assert "An older section of a-run" not in text
+    assert text.endswith(other) and other.count("## Run") == 1
+    capsys.readouterr()
+    assert command("report", "a-run") == 1
+    assert "Scenario 5: fail" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("gone", ["section", "folder"])
+def test_a_verdict_is_saved_when_its_summary_is_gone(
+    gone: str, current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = summarized(tmp_path, "a-run", (5, [seen("needs a person")], {}))
+    summary = tmp_path / "spec/live-scenarios.md"
+    summary.write_text("## Run b-run\n")
+    if gone == "folder":
+        summary.unlink()
+        summary.parent.rmdir()
+    assert settle("kept", "fail") == 0
+    assert "No summary was written, since" in capsys.readouterr().out
+    assert _results.judge_run(run)[0].result == "fail"
+    assert summary.exists() == (gone == "section")
+    if gone == "section":
+        assert summary.read_text() == "## Run b-run\n"

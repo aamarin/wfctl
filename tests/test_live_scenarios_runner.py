@@ -44,6 +44,7 @@ def results(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Where the runs in a test are saved."""
     root = tmp_path / "state/.live-scenarios"
     monkeypatch.setattr(_cli, "results_root", lambda: root)
+    monkeypatch.setattr(_cli, "summary_path", lambda: tmp_path / "spec/live-scenarios.md", raising=False)
     return root
 
 
@@ -1203,6 +1204,36 @@ emit({"type": "system", "subtype": "permission_denied", "tool_use_id": id,
     run(made_up())
     [refused] = only(results).outcome["refused"]
     assert (refused["text"], refused["by"]) == ("frobnicate", "prompt")
+
+
+# The summary
+
+
+def test_each_run_adds_a_section_to_the_summary(
+    run: Callable[..., int], results: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The maintainer commits the summary with the spec, and #1381 reads it."""
+    summary = tmp_path / "spec/live-scenarios.md"
+    summary.parent.mkdir()
+    names = iter(["first-run", "second-run"])
+    monkeypatch.setattr(_runner, "run_name", lambda commit: next(names))
+    run(made_up(5, checks=(keeps(),)))
+    assert summary.exists()
+    first = summary.read_text()
+    run(made_up(6, checks=(keeps("fail"),)))
+    assert summary.read_text().startswith(first)
+    assert [line for line in summary.read_text().splitlines() if line.startswith(("## ", "| 5", "| 6"))] == [
+        "## Run first-run", "| 5 | pass | 1 of 1 finished | $0.25 |",
+        "## Run second-run", "| 6 | fail | 1 of 1 finished | $0.25 |",
+    ]
+
+
+def test_a_run_with_no_spec_folder_says_that_it_wrote_no_summary(
+    run: Callable[..., int], results: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert run(made_up(5, checks=(keeps(),))) == 0
+    assert "No summary was written, since there's no folder at" in capsys.readouterr().out
+    assert not (tmp_path / "spec").exists()
 
 
 # Repeated attempts

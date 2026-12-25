@@ -67,6 +67,7 @@ def results(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Where the runs in a test are saved."""
     root = tmp_path / "state/.live-scenarios"
     monkeypatch.setattr(_cli, "results_root", lambda: root)
+    monkeypatch.setattr(_cli, "summary_path", lambda: tmp_path / "spec/live-scenarios.md", raising=False)
     return root
 
 
