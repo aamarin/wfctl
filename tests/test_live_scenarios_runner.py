@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import replace
@@ -387,6 +388,8 @@ def test_a_session_finds_its_own_tools_and_nothing_of_the_caller_s(
     caller_state.mkdir()
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
     monkeypatch.setenv("XDG_STATE_HOME", str(caller_state))
+    # `uv run` sets it, and it names the checkout's own packages.
+    monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / "caller-packages"))
     claude.will(turn(LOOKS))
     run(made_up(allow=("Read", "Bash(ls:*)"),
                 sessions=(Session(("/plan-review",), cap=1.0, allow=("Bash(git add:*)",)),)))
@@ -400,6 +403,7 @@ def test_a_session_finds_its_own_tools_and_nothing_of_the_caller_s(
     assert Path(looked["state"].strip()).is_relative_to(work)
     assert (looked["gh"], looked["helper"]) == (1, "")
     assert list(caller_state.iterdir()) == []
+    assert "VIRTUAL_ENV" not in claude.messages[0]["env"]
     assert ["issue", "view", "1"] in [c["args"] for c in only(results).calls() if c["program"] == "gh"]
 
 
@@ -921,6 +925,51 @@ time.sleep(5)
     assert not (claude.folder / "went-on").exists()
     # The next scenario still starts.
     assert len(claude.messages) == 2
+
+
+@pytest.mark.parametrize("ends", ["a-failed-save", "a-stop", "normally"])
+def test_nothing_a_session_started_outlives_it(
+    ends: str, run: Callable[..., int], claude: StandInClaude, results: Path, temporary: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A command the session left running would go on changing the work folder
+    while it's saved, or after (#1396)."""
+    save = SavedAttempt.add_event
+
+    def full(self: SavedAttempt, session: int, at: str, line: str) -> None:
+        if ends == "a-failed-save" and "tool_use" in line:
+            raise OSError("No space left on device")
+        save(self, session, at, line)
+
+    monkeypatch.setattr(SavedAttempt, "add_event", full)
+    claude.will(turn(f"""
+import time
+child = subprocess.Popen(["sleep", "60"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+(here / "child").write_text(str(child.pid))
+tool("Bash", command="sleep 60 &")
+if {ends!r} == "a-stop":
+    os.kill(os.getppid(), signal.SIGTERM)
+if {ends!r} != "normally":
+    time.sleep(20)
+"""))
+    run(made_up())
+    child = int((claude.folder / "child").read_text())
+    try:
+        assert _is_gone(child)
+    finally:
+        with suppress(ProcessLookupError):
+            os.kill(child, signal.SIGKILL)
+
+
+def _is_gone(process: int) -> bool:
+    """Whether it ended. Nobody may have collected it yet, so it can still have
+    an entry, which `ps` marks with a Z."""
+    for _ in range(20):
+        state = subprocess.run(["ps", "-o", "stat=", "-p", str(process)], capture_output=True, text=True)
+        if not state.stdout.strip() or state.stdout.startswith("Z"):
+            return True
+        time.sleep(0.1)
+    return False
 
 
 def test_a_stop_before_a_session_starts_none(

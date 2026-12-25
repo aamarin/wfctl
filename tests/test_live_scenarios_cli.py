@@ -271,6 +271,22 @@ def test_every_branch_saves_its_runs_in_one_folder(
     assert _cli.results_root() == project / ".live-scenarios"
 
 
+def test_a_run_folder_that_can_t_be_made_exits_2(
+    claude: StandInClaude, results: Path, installed: None, scenarios: None,
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Exit 1 means that an agent broke a rule, and no session started here
+    (#1396)."""
+    def full(folder: Path, record: object) -> SavedRun:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(_runner, "refuse_start", lambda selected, repeat: None)
+    monkeypatch.setattr(SavedRun, "create", full)
+    assert _cli.main(["run", "5", "--start"]) == 2
+    assert "No space left on device" in capsys.readouterr().err
+    assert claude.messages == []
+
+
 @pytest.mark.parametrize("command", [["report", "a-run"], ["run", "5"]], ids=["report", "run"])
 @pytest.mark.parametrize("program", ["#!/bin/sh\necho 'no state folder' >&2\nexit 1\n", None],
                          ids=["fails", "missing"])
