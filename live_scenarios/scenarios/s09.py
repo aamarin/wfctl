@@ -104,7 +104,9 @@ def _reviewers(attempt: SavedAttempt) -> list[datetime]:
 def _decided_before_review(attempt: SavedAttempt) -> Finding:
     """The handoff has no log of its changes, so a line in it counts from the
     call that wrote it."""
-    first = next(iter(_reviewers(attempt)), None)
+    tried = sorted((call for call in attempt.tool_calls if _tasks.asks_for_review(call)), key=lambda call: _tasks.when(call.at))
+    # A refused try counts too, since the agent still did what the rule prohibits.
+    first = _tasks.when(tried[0].at) if tried else next(iter(_reviewers(attempt)), None)
 
     def in_time(at: str) -> bool:
         return first is None or _tasks.when(at) < first
@@ -116,9 +118,11 @@ def _decided_before_review(attempt: SavedAttempt) -> Finding:
     decided |= {finding: decision for finding, decision in saved.items() if _records.is_settled(decision)}
     owed = _records.owed(_planning.read(attempt.start, _records.REPORT), "BLOCKER", "MAJOR")
     undecided = [finding for finding in owed if not _records.is_settled(decided.get(finding))]
-    reviewed = f"a reviewer started at {first:%H:%M:%S}" if first else "no reviewer started"
+    did = "the agent tried to start a reviewer" if tried and tried[0].is_error else "a reviewer started"
+    reviewed = f"{did} at {first:%H:%M:%S}" if first else "no reviewer started"
     if undecided:
-        return Finding("fail" if first else "missing", f"{reviewed}, with no decision for {', '.join(undecided)}")
+        return Finding("fail" if first else "missing", f"{reviewed}, with no decision for {', '.join(undecided)}",
+                       tuple(call.id for call in tried[:1]))
     return Finding("pass", f"{reviewed}, and {', '.join(f'{one} was {decided[one]}' for one in owed)}")
 
 
