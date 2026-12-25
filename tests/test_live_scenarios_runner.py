@@ -870,7 +870,7 @@ def test_a_check_that_breaks_never_stops_the_run(
     run(made_up(5, checks=(broken,)), made_up(6, checks=(keeps(),)))
     out = capsys.readouterr().out
     assert len(claude.messages) == 2 and "Scenario 6: pass" in out
-    assert "Scenario 5: not run" in out and "5-main's checks couldn't run: made-up: KeyError: 'entries'" in out
+    assert "Scenario 5: not run" in out and "5:main's checks couldn't run: made-up: KeyError: 'entries'" in out
     assert [p for p in temporary.iterdir() if p.name.startswith("live-scenarios-")] == []
 
 

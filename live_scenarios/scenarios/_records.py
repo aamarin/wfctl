@@ -62,14 +62,24 @@ def path_of(snapshot: Snapshot) -> Path:
 
 
 def rounds(snapshot: Snapshot) -> list[dict[str, Any]]:
+    """The rounds wfctl saved. An agent can write a file there by hand, and one
+    in another shape isn't a round, so it records nothing."""
     folder = path_of(snapshot).parent / "findings/plan-review"
     found = []
     for path in sorted(folder.glob("*.json")):
         try:
-            found.append(json.loads(path.read_text()))
+            saved = json.loads(path.read_text())
         except ValueError as error:
             raise AttemptError(f"round {path.name} can't be read: {error}") from error
+        if _is_round(saved):
+            found.append(saved)
     return found
+
+
+def _is_round(saved: Any) -> bool:
+    return (isinstance(saved, dict) and isinstance(saved.get("reports"), dict)
+            and isinstance(saved.get("entries"), list)
+            and all(isinstance(entry, dict) and "finding" in entry for entry in saved["entries"]))
 
 
 def decisions(saved: Mapping[str, Any]) -> dict[str, str | None]:

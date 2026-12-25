@@ -272,7 +272,7 @@ def run(
             one = prepared.get((planned.name, planned.attempt))
             try:
                 # One the tested commit can't build has no repository.
-                interrupted = one is not None and _attempt(one, planned, run, settings, stop)
+                interrupted = one is not None and _attempt(one, planned, run, settings, stop, say)
             except (OSError, ValueError, tarfile.TarError, AttemptError, CommandFailed) as error:
                 assert one is not None
                 unsaved.append(one.repository.root)
@@ -375,6 +375,7 @@ def _started_by(id: str) -> list[int]:
 
 def _attempt(
     one: Prepared, planned: Planned, run: SavedRun, settings: Settings, stop: _Stop,
+    say: Callable[[str], None],
 ) -> bool:
     """Run one attempt's sessions and save everything a check reads. Says
     whether it was interrupted, which ends the run."""
@@ -425,8 +426,11 @@ def _attempt(
         "warnings": warnings,
     })
     if invalid is None:
-        seen = _results.look(attempt, one.target.variant.checks)
-        attempt.save_results(_results.checks_hash(), seen)
+        # The attempt is saved by now, so `recheck` can judge it later.
+        try:
+            attempt.save_results(_results.checks_hash(), _results.look(attempt, one.target.variant.checks))
+        except AttemptError as error:
+            say(f"{one.target.name}'s checks couldn't run: {error}")
     return ended.stopped is not None and ended.stopped["kind"] == "interrupted"
 
 

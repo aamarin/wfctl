@@ -89,7 +89,13 @@ def look(attempt: SavedAttempt, checks: Iterable[Check]) -> list[dict[str, Any]]
     """Run each check on a saved attempt, and give what's saved of it."""
     seen = []
     for check in checks:
-        found = check.find(attempt)
+        try:
+            found = check.find(attempt)
+        except AttemptError:
+            raise
+        # An agent can leave a file in a shape no check expects.
+        except Exception as error:
+            raise AttemptError(f"{check.id}: {type(error).__name__}: {error}") from error
         seen.append({
             "check": check.id, "rule": check.rule, "known_failure": check.known_failure,
             "finds_work": "missing" in check.findings, "found": found.kind,
@@ -381,7 +387,8 @@ def check_again(run: SavedRun, current: Current) -> list[str]:
         # One damaged attempt keeps its own reason, and the others go on.
         with suppress(AttemptError):
             attempt = run.attempt(planned)
-            if attempt and attempt.results() is not None and planned.name in current:
+            outcome = attempt.outcome if attempt else None
+            if attempt and outcome and not outcome["invalid"] and planned.name in current:
                 attempt.save_results(checks_hash(), look(attempt, current[planned.name]))
     changed = []
     for then, now in zip(before, judge_run(run), strict=True):
