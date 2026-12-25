@@ -13,7 +13,6 @@ import os
 import shlex
 import subprocess
 import sys
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,7 +26,7 @@ from wfctl.guard import _hook
 from wfctl.core._paths import resolve_agent_dir
 from wfctl.evidence import review_folders
 
-from tests.conftest import BRANCH_ID, git_repo, give_id
+from tests.conftest import BRANCH_ID, cpu_time_under, from_template, git_repo, give_id
 
 REPO = Path(__file__).resolve().parent.parent
 THIS_REPO = "acme/widgets"
@@ -117,6 +116,40 @@ class Repos:
             assert _review.check(review_folders(root, branch, agent_dir), group.name).complete
 
 
+def _build_repos(tmp_path: Path) -> None:
+    tmp_path.mkdir()
+    origin = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    main = tmp_path / "widgets"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(main)], check=True)
+    for key, val in (("user.email", "test@test.com"), ("user.name", "Test")):
+        git(main, "config", key, val)
+    commit(main, "init")
+    git(main, "remote", "add", "origin", str(origin))
+    git(main, "push", "-q", "-u", "origin", "main")
+    git(main, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    for branch in ("604-x", "630-x"):
+        path = tmp_path / branch
+        git(main, "worktree", "add", "-q", "-b", branch, str(path), "main")
+        give_id(main, branch)
+        commit(path, f"{branch}.txt")
+        git(path, "push", "-q", "origin", branch)
+
+
+def _point_at_copy(template: Path, copy: Path) -> None:
+    """Rewrite each path git recorded in `copy`, so nothing in it leads back to
+    `template`.
+
+    Not `git worktree repair`. The copied links still work, since the template is
+    still there, so it "repairs" the template to use the copy and leaves the copy
+    on the template."""
+    main = copy / "widgets" / ".git"
+    for recorded in (
+        main / "config", *main.glob("worktrees/*/gitdir"), copy / "604-x" / ".git", copy / "630-x" / ".git",
+    ):
+        recorded.write_text(recorded.read_text().replace(str(template), str(copy.resolve())))
+
+
 @pytest.fixture
 def repos(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repos:
     """`main` with one commit, and worktrees on `604-x` and `630-x`, each one
@@ -128,24 +161,9 @@ def repos(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repos:
     a test would judge the branch the variable names and refuse for the wrong
     reason.
     """
-    origin = tmp_path / "origin.git"
-    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
-    main = tmp_path / "widgets"
-    subprocess.run(["git", "init", "-q", "-b", "main", str(main)], check=True)
-    for key, val in (("user.email", "test@test.com"), ("user.name", "Test")):
-        git(main, "config", key, val)
-    commit(main, "init")
-    git(main, "remote", "add", "origin", str(origin))
-    git(main, "push", "-q", "-u", "origin", "main")
-    git(main, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-    worktrees = []
-    for branch in ("604-x", "630-x"):
-        path = tmp_path / branch
-        git(main, "worktree", "add", "-q", "-b", branch, str(path), "main")
-        give_id(main, branch)
-        commit(path, f"{branch}.txt")
-        git(path, "push", "-q", "origin", branch)
-        worktrees.append(path)
+    template = from_template(_build_repos, tmp_path)
+    _point_at_copy(template, tmp_path)
+    main, worktrees = tmp_path / "widgets", [tmp_path / "604-x", tmp_path / "630-x"]
 
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -2475,11 +2493,9 @@ def test_many_repeated_words_are_read_in_linear_time(word: str) -> None:
     took 27 seconds. The approve-imports and sign-off patterns each restarted
     their scan to the end of the text at every `arch` or `review`."""
     command = "echo wfctl > " + f"{word} > " * 16000
-    started = time.monotonic()
 
-    _review_gate.read(command)
-
-    assert time.monotonic() - started < 2
+    with cpu_time_under(2):
+        _review_gate.read(command)
 
 
 def test_help_piped_into_a_search_for_the_accept_word_is_not_refused() -> None:
@@ -2498,11 +2514,9 @@ def test_a_literal_accept_padded_with_many_names_is_read_in_linear_time() -> Non
     sit between the words, so a command holding the name thousands of times
     must not rescan the text after each one."""
     command = "echo " + "wfctl > " * 8000 + "arch"
-    started = time.monotonic()
 
-    _review_gate.read(command)
-
-    assert time.monotonic() - started < 2
+    with cpu_time_under(2):
+        _review_gate.read(command)
 
 
 def test_a_dry_run_with_a_redirection_between_the_words_still_passes() -> None:
@@ -2532,11 +2546,9 @@ def test_a_long_case_substitution_is_read_in_linear_time() -> None:
     recounted every `case` and `esac` at each `)`, so a 60 KB command took
     13 seconds in a hook that runs before every command."""
     command = "echo \"$(case a in " + "a) b;; " * 8000 + "esac) arch\""
-    started = time.monotonic()
 
-    _review_gate.read(command)
-
-    assert time.monotonic() - started < 2
+    with cpu_time_under(2):
+        _review_gate.read(command)
     refused, _ = _review_gate.read(command)
 
     assert _review_gate.ACCEPT_REFUSAL not in refused
@@ -3147,11 +3159,9 @@ def test_one_long_word_is_read_in_linear_time(command: str) -> None:
     quadratic: the gap after a redirection rescanned the word it had just
     taken, and the comment search started its leading `\\S*` at every
     character. A heredoc writing a 15 KB page took 5.5 seconds."""
-    started = time.monotonic()
 
-    _review_gate.read(command)
-
-    assert time.monotonic() - started < 2
+    with cpu_time_under(2):
+        _review_gate.read(command)
 
 
 def test_many_names_with_no_accept_are_read_in_linear_time() -> None:
@@ -3159,11 +3169,9 @@ def test_many_names_with_no_accept_are_read_in_linear_time() -> None:
     whether a substitution was open, so a long command naming wfctl many
     times took quadratic time in a hook that runs before every command."""
     command = "true " + "wfctl " * 20000 + "arch"
-    started = time.monotonic()
 
-    refused, _ = _review_gate.read(command)
-
-    assert time.monotonic() - started < 2
+    with cpu_time_under(2):
+        refused, _ = _review_gate.read(command)
     assert _review_gate.ACCEPT_REFUSAL not in refused
 
 

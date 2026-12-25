@@ -36,12 +36,24 @@ There is no setup step. `uv run` resolves the environment from `uv.lock` on
 first use:
 
 ```bash
-uv run pytest -q          # 5838 tests, ~17min
+uv run pytest -q -n 4     # 14687 tests, ~12min
 uv run ruff check wfctl/ tests/ live_scenarios/
 uv run mypy               # the folders [tool.mypy] lists
 ```
 
 Without uv: `pip install -e ".[dev]"`.
+
+`-n 4` runs the tests on four workers. Leave it out for a few files, since
+starting the workers takes longer than it saves. Four rather than one for each
+CPU, because other worktrees run their suites on the same machine.
+
+A test has to pass while any other test runs, so it can't write to a file in this
+repository, even one it restores afterwards. The one exception is the wheel test in
+`tests/test_live_scenarios_cli.py`, which builds here, so any other test that builds
+a wheel does it from a copy, as `tests/test_packaging.py` does. A test that a reader
+stays linear uses `cpu_time_under` in `tests/conftest.py`, since elapsed time also
+counts whatever else the machine is doing. A limit on how long a user waits
+measures elapsed time, as the 200-log test in `tests/test_timings.py` does.
 
 Use `uv run` rather than a bare `pytest`. Not because a bare run fails today — it
 does not — but because the dev deps are pinned on purpose, `ruff` to a minor. An

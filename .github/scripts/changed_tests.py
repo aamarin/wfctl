@@ -13,7 +13,9 @@ files by name (`docs/architecture/design/935-light-list-matches-test-names.md`):
    `.github/scripts/<name>.py`, runs
    `tests/test_<name>.py` and `tests/test_<name>_*.py`.
 4. A change to `tests/conftest.py`, `pyproject.toml`, or `uv.lock` runs the
-   whole suite, since it can change any test.
+   whole suite, since it can change any test. Only then does pytest get four
+   workers, as in the full `verify` list, since starting them costs a few files
+   more time than it saves.
 5. Anything under `live_scenarios/`, a saved example under
    `tests/live_scenarios_examples/`, or the helper those tests share runs
    `tests/test_live_scenarios_*.py`. Each check is tested on its examples, and
@@ -122,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         print(WHOLE_SUITE if selection is None else "\n".join(selection))
         return 0
-    command = [sys.executable, "-m", "pytest", "-q", *(selection or [])]
+    command = [sys.executable, "-m", "pytest", "-q", *(["-n", "4"] if selection is None else selection)]
     return subprocess.run(command).returncode
 
 

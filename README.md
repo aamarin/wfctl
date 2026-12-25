@@ -249,7 +249,7 @@ A small change, such as a bug fix or a copy edit, takes a shorter route. Run `/s
 ```bash
 git clone https://github.com/aamarin/wfctl.git
 cd wfctl
-uv run pytest -q
+uv run pytest -q -n 4
 ```
 
 Without uv, run `pip install -e ".[dev]"` and then `pytest`. See [AGENTS.md](AGENTS.md) for session state, worktrees, the import check against the Context Map, and release mechanics.

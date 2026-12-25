@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import itertools
 import json
 import os
+import shutil
 import subprocess
+import tempfile
+import time
 import types
 import uuid
 from collections.abc import Callable, Iterator
@@ -57,6 +61,51 @@ def as_another_program() -> Iterator[None]:
         yield
 
 
+# One folder per test process, removed when the process ends. Made at import, so
+# a test that redirects `tempfile` can't move it.
+_TEMPLATES = tempfile.TemporaryDirectory(prefix="wfctl-templates-")
+
+
+def from_template(build: Callable[[Path], object], dest: Path) -> Path:
+    """Put what `build` makes at `dest`, building it once per process and copying
+    it after that.
+
+    Starting `git` is most of what a full run costs, and a copy starts none
+    (#942). When the files name their own folder, as a worktree's do, the caller
+    has to rewrite those paths in the copy. They start with the template's path,
+    which this returns.
+
+    The first test to ask builds it for the rest, so a test that changes Git's
+    environment asks for its repository first.
+    """
+    assert not (dest / ".git").exists(), f"{dest} already holds a repository, and a copy would mix the two"
+    template = Path(_TEMPLATES.name).resolve() / f"{build.__module__}.{build.__name__}"
+    if not template.exists():
+        try:
+            build(template)
+        except BaseException:
+            # The next test would take what is left for a finished template.
+            shutil.rmtree(template, ignore_errors=True)
+            raise
+    shutil.copytree(template, dest, symlinks=True, dirs_exist_ok=True)
+    return template
+
+
+@contextmanager
+def cpu_time_under(seconds: float) -> Iterator[None]:
+    """Fail when the block uses `seconds` or more of this process's CPU time.
+
+    For a test that a reader stays linear. A limit on elapsed time also counts
+    the time other programs held the CPU, so it failed on a busy machine (#942).
+    CPU time leaves out waiting on the disk too, so a limit on how long a user
+    waits has to measure elapsed time instead.
+    """
+    started = time.process_time()
+    yield
+    used = time.process_time() - started
+    assert used < seconds, f"took {used:.2f}s of CPU time, and the limit is {seconds}s"
+
+
 def init_git(path: Path) -> Path:
     """An initialized git repo at `path`, with a committer identity and no commits.
 
@@ -67,12 +116,16 @@ def init_git(path: Path) -> Path:
     `init.defaultBranch master` and a developer's machine usually says `main`,
     so a test whose output names the trunk passes on one and fails on the other.
     """
-    path.mkdir(parents=True, exist_ok=True)
+    from_template(_build_empty, path)
+    return path
+
+
+def _build_empty(path: Path) -> None:
+    path.mkdir(parents=True)
     subprocess.run(["git", "init", "-b", "main", str(path)], check=True, capture_output=True)
     for key, val in (("user.email", "test@test.com"), ("user.name", "Test")):
         subprocess.run(["git", "-C", str(path), "config", key, val],
                        check=True, capture_output=True)
-    return path
 
 
 def git_repo(path: Path) -> Path:
@@ -84,11 +137,45 @@ def git_repo(path: Path) -> Path:
     `test_arch_root` cover two resolvers built on one walk, so a fixture drifting
     between them would hide the divergence they exist to catch.
     """
-    init_git(path)
+    from_template(_build_one_commit, path)
+    return path
+
+
+def _build_one_commit(path: Path) -> None:
+    _build_empty(path)
     (path / "README.md").write_text("x\n")
     subprocess.run(["git", "-C", str(path), "add", "README.md"], check=True, capture_output=True)
     subprocess.run(["git", "-C", str(path), "commit", "-m", "init"], check=True, capture_output=True)
-    return path
+
+
+def build_host_branch(path: Path) -> None:
+    """One commit on whatever branch this machine's git starts a repository on."""
+    subprocess.run(["git", "init", str(path)], check=True, capture_output=True)
+    for key, val in (("user.email", "test@test.com"), ("user.name", "Test")):
+        subprocess.run(["git", "-C", str(path), "config", key, val],
+                       check=True, capture_output=True)
+    (path / "README.md").write_text("test\n")
+    subprocess.run(["git", "-C", str(path), "add", "README.md"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(path), "commit", "-m", "init"], check=True, capture_output=True)
+
+
+def build_ignoring_state(path: Path) -> None:
+    """`build_host_branch`, plus a commit that ignores wfctl's own files.
+
+    Both of these live inside the repo in `storyctl_dir`, and neither does in a
+    real one: the state dir is XDG and `specs/` is gitignored by
+    `install-skills`. Left tracked, the fixture's own bookkeeping reads as
+    uncommitted work — which is invisible until something consults the working
+    tree. #69's verification record does, so every record arrived stale and the
+    step it gates could never report complete.
+    """
+    build_host_branch(path)
+    (path / ".gitignore").write_text(".agent-runs/\nspecs/\n")
+    subprocess.run(["git", "-C", str(path), "add", ".gitignore"], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(path), "commit", "-m", "ignore wfctl state and specs"],
+        check=True, capture_output=True,
+    )
 
 
 # The ID a fixture gives its branch, and a `mode.json` turned on for that branch.
@@ -458,6 +545,18 @@ def _install_origin_is_a_release(
     monkeypatch.setattr(install, "read", lambda: _provenance.parse(RELEASE_ORIGIN))
 
 
+_bundle_numbers = itertools.count()
+
+
+def new_bundle_folder(base: Path) -> Path:
+    """The next `bundle<n>` path under `base`, not created yet.
+
+    Counted here rather than asked of `tmp_path_factory.mktemp`, which lists the
+    whole temp folder to find the next number. That made every test's setup
+    slower as the run went on (#942)."""
+    return base / f"bundle{next(_bundle_numbers)}"
+
+
 @pytest.fixture(autouse=True)
 def bundle(
     tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
@@ -473,7 +572,7 @@ def bundle(
     tests use `tmp_path` as the destination repo root, and a bundle unpacked
     there would show up inside the repo under test.
     """
-    root = tmp_path_factory.mktemp("bundle")
+    root = new_bundle_folder(tmp_path_factory.getbasetemp())
     skill = root / "agents" / "skills" / "test-skill"
     skill.mkdir(parents=True)
     (skill / "SKILL.md").write_text("# test-skill\n")
@@ -517,23 +616,7 @@ def stub_github_backend(
 def agent_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Isolated state dir backed by a real git repo — wfctl resolves the branch
     and repo root by shelling out to git."""
-    subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True)
-    subprocess.run(
-        ["git", "-C", str(tmp_path), "config", "user.email", "test@test.com"],
-        check=True, capture_output=True,
-    )
-    subprocess.run(
-        ["git", "-C", str(tmp_path), "config", "user.name", "Test"],
-        check=True, capture_output=True,
-    )
-    (tmp_path / "README.md").write_text("test\n")
-    subprocess.run(
-        ["git", "-C", str(tmp_path), "add", "README.md"], check=True, capture_output=True
-    )
-    subprocess.run(
-        ["git", "-C", str(tmp_path), "commit", "-m", "init"],
-        check=True, capture_output=True,
-    )
+    from_template(build_host_branch, tmp_path)
     monkeypatch.setenv("WFCTL_BRANCH", "342-state-workflow")
     monkeypatch.setenv("WFCTL_REPO_ROOT", str(tmp_path))
     return use_state_folder(
@@ -775,39 +858,7 @@ _STEP_ARTIFACTS: dict[str, object] = {
 @pytest.fixture
 def storyctl_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
     """Isolated fixture: git repo + specs layout + env overrides."""
-    subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True)
-    subprocess.run(
-        ["git", "-C", str(tmp_path), "config", "user.email", "test@test.com"],
-        check=True, capture_output=True,
-    )
-    subprocess.run(
-        ["git", "-C", str(tmp_path), "config", "user.name", "Test"],
-        check=True, capture_output=True,
-    )
-    (tmp_path / "README.md").write_text("test\n")
-    subprocess.run(
-        ["git", "-C", str(tmp_path), "add", "README.md"], check=True, capture_output=True
-    )
-    subprocess.run(
-        ["git", "-C", str(tmp_path), "commit", "-m", "init"],
-        check=True, capture_output=True,
-    )
-
-    # Both of these live inside the repo in this fixture, and neither does in a
-    # real one: the state dir is XDG and `specs/` is gitignored by
-    # `install-skills`. Left tracked, the fixture's own bookkeeping reads as
-    # uncommitted work — which is invisible until something consults the working
-    # tree. #69's verification record does, so every record arrived stale and the
-    # step it gates could never report complete.
-    (tmp_path / ".gitignore").write_text(".agent-runs/\nspecs/\n")
-    subprocess.run(
-        ["git", "-C", str(tmp_path), "add", ".gitignore"], check=True, capture_output=True
-    )
-    subprocess.run(
-        ["git", "-C", str(tmp_path), "commit", "-m", "ignore wfctl state and specs"],
-        check=True, capture_output=True,
-    )
-
+    from_template(build_ignoring_state, tmp_path)
     agent_dir = use_state_folder(
         monkeypatch, tmp_path / ".agent-runs", tmp_path, "418-storyctl",
     )
