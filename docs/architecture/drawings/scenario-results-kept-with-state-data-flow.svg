@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 400" width="860" height="400" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .later { stroke-dasharray: 5 4; }
+    .head { fill: #57606a; }
+    .head-red { fill: #cf222e; }
+    .refused-edge { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .refused-label { fill: #cf222e; font-weight: 600; }
+    .failing-step, .wrong-way { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .group { fill: none; stroke: #8c959f; stroke-width: 1; stroke-dasharray: 3 3; }
+    .threat-caught { fill: #dafbe1; stroke: #1a7f37; stroke-width: 1.5; }
+    .threat-accepted { fill: #fff8c5; stroke: #9a6700; stroke-width: 1.5; stroke-dasharray: 3 2; }
+    .threat-let-through { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.5; }
+    .threat-code { fill: #1f2328; font-weight: 600; font-size: 10px; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .group { stroke: #6e7681; }
+      .name, .label { fill: #e6edf3; }
+      .caption { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .refused-edge, .failing-step, .wrong-way { stroke: #ff7b72; }
+      .refused-label, .head-red { fill: #ff7b72; }
+      .threat-caught { fill: #04260f; stroke: #3fb950; }
+      .threat-accepted { fill: #2e2205; stroke: #d29922; }
+      .threat-let-through { fill: #0c2d6b; stroke: #58a6ff; }
+      .threat-code { fill: #e6edf3; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head-red"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="860" height="400" rx="8" class="bg"/>
+  <rect x="20" y="60" width="170" height="54" rx="6" class="box"/>
+  <text x="105" y="92" text-anchor="middle" class="name">agent under test</text>
+  <rect x="330" y="60" width="170" height="54" rx="6" class="box"/>
+  <text x="415" y="92" text-anchor="middle" class="name">scenario runner</text>
+  <rect x="650" y="60" width="190" height="54" rx="6" class="box"/>
+  <text x="745" y="83" text-anchor="middle" class="name"><tspan x="745">state folder:</tspan><tspan x="745" dy="1.3em">full results</tspan></text>
+  <rect x="330" y="240" width="170" height="54" rx="6" class="box"/>
+  <text x="415" y="263" text-anchor="middle" class="name"><tspan x="415">summary in the</tspan><tspan x="415" dy="1.3em">spec folder</tspan></text>
+  <rect x="650" y="240" width="190" height="54" rx="6" class="box"/>
+  <text x="745" y="272" text-anchor="middle" class="name">maintainer</text>
+  <path d="M190,87 H328" class="edge later" marker-end="url(#arrow)"/>
+  <text x="259" y="78" text-anchor="middle" class="label">transcript, files</text>
+  <path d="M500,76 H648" class="edge" marker-end="url(#arrow)"/>
+  <text x="574" y="67" text-anchor="middle" class="label">saves the attempt</text>
+  <path d="M650,102 H502" class="edge later" marker-end="url(#arrow)"/>
+  <text x="576" y="120" text-anchor="middle" class="label">checks results again</text>
+  <path d="M415,114 V238" class="edge" marker-end="url(#arrow)"/>
+  <text x="405" y="180" text-anchor="end" class="label">writes counts, cost</text>
+  <path d="M745,240 V116" class="edge" marker-end="url(#arrow)"/>
+  <text x="735" y="190" text-anchor="end" class="label">saves a verdict</text>
+  <path d="M105,114 V267 H328" class="refused-edge"/>
+  <text x="322" y="272" text-anchor="middle" class="refused-label">✗</text>
+  <text x="115" y="256" text-anchor="start" class="refused-label">transcript text made public</text>
+  <text x="20" y="370" text-anchor="start" class="caption">The state folder keeps the full results, and the public spec folder gets only a summary.</text>
+</svg>

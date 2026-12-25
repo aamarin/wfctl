@@ -1,0 +1,492 @@
+"""A saved attempt: everything a check can ask about one run of one variant.
+
+This is the only module that knows how an attempt is laid out on disk.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+import tarfile
+import tempfile
+import zlib
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+# What `attempt.json` holds. A missing one would leave a result that nobody can
+# tie to a commit, a model, or a starting state.
+KEYS = (
+    "wfctl_commit", "instructions", "scenario", "variant", "attempt", "planned", "start", "prompts",
+    "model", "effort", "permission_mode", "allow", "caps", "objective", "claude_version",
+)
+
+START = "start"
+REFUSED_SAVE = "refused-save"
+
+# The parts of an attempt's work folder an archive holds.
+_ARCHIVED = ("repo", "origin.git", "state", "tracker")
+# `install-skills` writes these, and `instructions` identifies them. A copy in
+# every archive would add several megabytes.
+_INSTALLED = (".agents", ".claude", ".specify")
+
+# These read objects and refs, and run nothing a repository's configuration
+# names. `git diff` and `git status` do, and an agent under test can write that
+# configuration.
+_GIT_READS = ("rev-list", "cat-file", "for-each-ref")
+
+
+class AttemptError(Exception):
+    """An attempt's files can't be read, so nothing can be judged from them."""
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    """One tool the agent used, with what came back."""
+
+    session: int
+    at: str
+    id: str
+    name: str
+    input: Mapping[str, Any]
+    # None when the session ended before an answer came.
+    result: str | None
+    is_error: bool
+    # Whether only a subagent's own transcript has it.
+    in_subagent: bool = False
+
+    @property
+    def command(self) -> str:
+        """The shell command, or nothing for any other tool."""
+        return str(self.input.get("command", "")) if self.name == "Bash" else ""
+
+
+class GitData:
+    """Reads a saved repository, as bytes, since it can hold binary files."""
+
+    def __init__(self, git_dir: Path, unpacked: object = None) -> None:
+        self._git_dir = git_dir
+        self._unpacked = unpacked
+
+    def _git(self, *args: str) -> bytes:
+        if args[0] not in _GIT_READS:
+            raise ValueError(f"git {args[0]} can run what a saved repository configures")
+        env = {"PATH": os.environ.get("PATH", os.defpath), "GIT_DIR": str(self._git_dir),
+               "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+               # A repository can name a program that fetches a missing object.
+               "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""}
+        ran = subprocess.run(["git", "--no-pager", *args], env=env, capture_output=True)
+        if ran.returncode != 0:
+            raise AttemptError(f"git {' '.join(args)} failed: {ran.stderr.decode(errors='replace').strip()}")
+        return ran.stdout
+
+    def refs(self) -> dict[str, str]:
+        """Each branch, tag, and note ref, with the object it names."""
+        lines = self._git("for-each-ref", "--format=%(refname) %(objectname)").decode().splitlines()
+        return dict((line.rsplit(" ", 1)[0], line.rsplit(" ", 1)[1]) for line in lines)
+
+    def commits(self, *revisions: str) -> list[str]:
+        """Every commit `revisions` reach, or every ref does, newest first."""
+        if not revisions and not self.refs():
+            return []
+        return self._git("rev-list", *(revisions or ("--all",)), "--").decode().split()
+
+    def read(self, name: str) -> bytes:
+        """The object `name` gives, such as `main:README.md`, unformatted."""
+        kind = self._git("cat-file", "-t", name).decode().strip()
+        return self._git("cat-file", kind, name)
+
+    def objects(self) -> Iterator[tuple[str, str, bytes]]:
+        """Every object with its ID and type, including what no branch reaches,
+        such as a file that a later commit removed."""
+        data = self._git("cat-file", "--batch", "--batch-all-objects")
+        at = 0
+        while at < len(data):
+            end = data.index(b"\n", at)
+            name, kind, size = data[at:end].decode().split()
+            start = end + 1
+            yield name, kind, data[start:start + int(size)]
+            at = start + int(size) + 1
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """An attempt's repository, remote, state, and tracker at one moment."""
+
+    folder: Path
+    # Links that point outside the archive, which weren't unpacked.
+    left_out: tuple[str, ...]
+    # The temporary folder it's in, which goes away with the last thing that
+    # reads from it.
+    unpacked: object = None
+
+    @property
+    def repo(self) -> Path:
+        return self.folder / "repo"
+
+    @property
+    def state(self) -> Path:
+        return self.folder / "state"
+
+    @property
+    def tracker(self) -> Path:
+        return self.folder / "tracker"
+
+    @property
+    def history(self) -> GitData:
+        return GitData(self.repo / ".git", self.unpacked)
+
+    @property
+    def remote(self) -> GitData:
+        return GitData(self.folder / "origin.git", self.unpacked)
+
+
+def blob_id(text: bytes) -> str:
+    """The ID `git hash-object` gives, which a plan review records."""
+    return hashlib.sha1(b"blob %d\0" % len(text) + text).hexdigest()
+
+
+def installed_files(work: Path) -> dict[str, str]:
+    """Each file `install-skills` wrote in a work folder, with its hash."""
+    found = {}
+    for name in _INSTALLED:
+        for path in sorted((work / "repo" / name).rglob("*")):
+            if path.is_file() and not path.is_symlink():
+                key = str(path.relative_to(work / "repo"))
+                found[key] = hashlib.sha256(path.read_bytes()).hexdigest()
+            elif path.is_symlink():
+                found[str(path.relative_to(work / "repo"))] = f"link to {os.readlink(path)}"
+    return found
+
+
+def changed_files(before: Mapping[str, str], after: Mapping[str, str]) -> list[str]:
+    """What a session added, edited, or removed."""
+    return sorted(name for name in {*before, *after} if before.get(name) != after.get(name))
+
+
+def pack(work: Path, archive: Path, also: Sequence[str] = ()) -> None:
+    """Archive a work folder, without the installed files except those in `also`.
+
+    The archive gets its name only once it's complete, so a failed save never
+    leaves one that reads as a snapshot.
+    """
+    left_out = {f"repo/{name}" for name in _INSTALLED}
+
+    def keep(member: tarfile.TarInfo) -> tarfile.TarInfo | None:
+        # A socket or a pipe holds nothing to read later.
+        readable = member.isfile() or member.isdir() or member.issym() or member.islnk()
+        return None if member.name in left_out or not readable else member
+
+    partial = archive.with_name(archive.name + ".partial")
+    with tarfile.open(partial, "w:gz") as packed:
+        for name in _ARCHIVED:
+            if (work / name).exists():
+                packed.add(work / name, name, filter=keep)
+        for name in also:
+            path = work / "repo" / name
+            if path.is_symlink() or path.is_file():
+                packed.add(path, f"repo/{name}")
+    partial.replace(archive)
+
+
+def unpack(archive: Path) -> Snapshot:
+    """Unpack an archive that an agent's session could have shaped."""
+    unpacked = tempfile.TemporaryDirectory(prefix="live-scenario-")
+    to, left_out = Path(unpacked.name), []
+    try:
+        with tarfile.open(archive) as packed:
+            for member in packed:
+                try:
+                    packed.extract(member, to, filter="data")
+                except (tarfile.AbsoluteLinkError, tarfile.LinkOutsideDestinationError):
+                    left_out.append(member.name)
+                except tarfile.FilterError as error:
+                    raise AttemptError(f"{archive.name} has a member outside its folder: {error}") from error
+    except (tarfile.TarError, EOFError, OSError, zlib.error) as error:
+        raise AttemptError(f"{archive.name} can't be read: {error}") from error
+    return Snapshot(to, tuple(left_out), unpacked)
+
+
+@dataclass(frozen=True)
+class Planned:
+    """One attempt a run plans, numbered from 1 for each variant."""
+
+    scenario: int
+    variant: str
+    attempt: int
+
+    @property
+    def name(self) -> str:
+        return f"{self.scenario}-{self.variant}"
+
+
+class SavedAttempt:
+    """One attempt's folder. A check gets this and nothing else."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        path = folder / "attempt.json"
+        if not path.exists():
+            raise AttemptError(f"{folder} has no attempt.json")
+        self.record: dict[str, Any] = _complete(_json(path), str(path))
+        self._snapshots: dict[str, Snapshot] = {}
+
+    @classmethod
+    def create(cls, folder: Path, record: Mapping[str, Any]) -> SavedAttempt:
+        """Save what the attempt is before its first session. It refuses a
+        folder that exists, so no attempt is ever overwritten."""
+        record = _complete(dict(record), "the attempt")
+        folder.mkdir(parents=True)
+        _write_json(folder / "attempt.json", record)
+        return cls(folder)
+
+    # What the runner saves.
+
+    def save_snapshot(self, name: str, work: Path, installed: Sequence[str] = ()) -> None:
+        pack(work, self.folder / f"{name}.tar.gz", installed)
+
+    def save_status(self, name: str, status: Any) -> None:
+        _write_json(self.folder / f"{name}-status.json", status)
+
+    def add_event(self, session: int, at: str, line: str) -> None:
+        """Save one line of Claude Code's stream as it came, so a line that was
+        cut off stays cut off."""
+        with self.transcript(session).open("a", encoding="utf-8") as log:
+            log.write(f'{{"at": {json.dumps(at)}, "event": {line.strip()}}}\n')
+
+    def add_file_change(self, row: Mapping[str, Any]) -> None:
+        with (self.folder / "files.jsonl").open("a", encoding="utf-8") as log:
+            log.write(json.dumps(row) + "\n")
+
+    def save_version(self, text: bytes) -> str:
+        """Keep what a file said at one moment, under the ID a check finds it by
+        in `files.jsonl`."""
+        name = blob_id(text)
+        path = self.folder / "versions" / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(text)
+        return name
+
+    def save_results(self, checks: str, seen: Sequence[Mapping[str, Any]]) -> None:
+        """What each check found. A later version of the checks gets a file of
+        its own, so the earlier findings stay."""
+        _write_json(self.folder / f"results-{checks[:12]}.json", {"checks": checks, "seen": list(seen)})
+
+    def save_outcome(self, outcome: Mapping[str, Any]) -> None:
+        """Written last, so an attempt without it reads as stopped."""
+        _write_json(self.folder / "outcome.json", outcome)
+
+    # Where the runner puts what other programs write.
+
+    def transcript(self, session: int) -> Path:
+        return self.folder / f"session-{session}.jsonl"
+
+    def errors(self, session: int) -> Path:
+        return self.folder / f"session-{session}.err"
+
+    def subagents(self, session: int) -> Path:
+        return self.folder / f"session-{session}-subagents"
+
+    @property
+    def calls_path(self) -> Path:
+        return self.folder / "calls.jsonl"
+
+    # What a check reads.
+
+    @property
+    def outcome(self) -> dict[str, Any] | None:
+        path = self.folder / "outcome.json"
+        return _json(path) if path.exists() else None
+
+    def results(self) -> list[dict[str, Any]] | None:
+        """What the checks found the last time they ran, or None."""
+        saved = sorted(self.folder.glob("results-*.json"), key=lambda path: path.stat().st_mtime_ns)
+        return _json(saved[-1])["seen"] if saved else None
+
+    def verdicts(self) -> dict[str, dict[str, Any]]:
+        """The maintainer's last verdict on each check."""
+        path = self.folder / "verdicts.jsonl"
+        return {row["check"]: row for row in (_lines(path) if path.exists() else [])}
+
+    @property
+    def sessions(self) -> list[int]:
+        """The sessions that started, in order."""
+        found = (path.stem.removeprefix("session-") for path in self.folder.glob("session-*.jsonl"))
+        return sorted(int(number) for number in found)
+
+    def events(self, session: int) -> list[dict[str, Any]]:
+        """The stream's lines, each with `at` and `event`."""
+        path = self.transcript(session)
+        return _lines(path, cut_off=True) if path.exists() else []
+
+    def replies(self, session: int) -> list[str]:
+        """What the agent said to the user, one text for each message sent."""
+        return [
+            str(row["event"].get("result") or "") for row in self.events(session)
+            if row["event"].get("type") == "result"
+        ]
+
+    @property
+    def tool_calls(self) -> list[ToolCall]:
+        """Every tool call in order, with a session's subagents after its own."""
+        found: dict[str, ToolCall] = {}
+        for session in self.sessions:
+            for row in self.events(session):
+                _add_calls(found, session, str(row.get("at", "")), row["event"])
+            for path in sorted(self.subagents(session).rglob("*.jsonl")):
+                for event in _lines(path, cut_off=True):
+                    _add_calls(found, session, str(event.get("timestamp", "")), event, in_subagent=True)
+        return list(found.values())
+
+    def file_changes(self) -> list[dict[str, Any]]:
+        return self._required("files.jsonl")
+
+    def version(self, name: str) -> str:
+        """What a file said when `files.jsonl` gave it this ID."""
+        try:
+            return (self.folder / "versions" / name).read_text(encoding="utf-8", errors="replace")
+        except OSError as error:
+            raise AttemptError(f"{self.folder} didn't keep version {name}: {error}") from error
+
+    def calls(self) -> list[dict[str, Any]]:
+        """Each call to `gh` and `wfctl`, with the text it was given."""
+        return self._required("calls.jsonl")
+
+    def _required(self, name: str) -> list[dict[str, Any]]:
+        """The runner writes the first line of these before a session starts, so
+        an empty one means the log broke and not that nothing happened."""
+        path = self.folder / name
+        rows = _lines(path) if path.exists() else []
+        if not rows and self.sessions:
+            raise AttemptError(f"{self.folder} has sessions, and its {name} is missing or empty")
+        return rows
+
+    def status(self, name: str) -> Any:
+        return _json(self.folder / f"{name}-status.json")
+
+    def has_snapshot(self, name: str) -> bool:
+        return (self.folder / f"{name}.tar.gz").exists()
+
+    def snapshot(self, name: str) -> Snapshot:
+        """`start`, `after-1`, or `refused-save`, unpacked."""
+        if name not in self._snapshots:
+            if not self.has_snapshot(name):
+                raise AttemptError(f"{self.folder} has no {name}.tar.gz")
+            self._snapshots[name] = unpack(self.folder / f"{name}.tar.gz")
+        return self._snapshots[name]
+
+    @property
+    def start(self) -> Snapshot:
+        return self.snapshot(START)
+
+    def after(self, session: int) -> Snapshot:
+        return self.snapshot(f"after-{session}")
+
+    @property
+    def end(self) -> Snapshot:
+        """The attempt after its last saved session."""
+        saved = [n for n in self.sessions if self.has_snapshot(f"after-{n}")]
+        return self.after(saved[-1]) if saved else self.start
+
+
+RUN_KEYS = ("commit", "model", "effort", "planned", "not_selected", "cannot_run", "summary")
+
+
+class SavedRun:
+    """The attempts one command planned, whether or not each one started."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        path = folder / "run.json"
+        if not path.exists():
+            raise AttemptError(f"{folder} has no run.json")
+        self.record: dict[str, Any] = _complete(_json(path), str(path), RUN_KEYS)
+
+    @classmethod
+    def create(cls, folder: Path, record: Mapping[str, Any]) -> SavedRun:
+        record = _complete(dict(record), "the run", RUN_KEYS)
+        folder.mkdir(parents=True)
+        _write_json(folder / "run.json", record)
+        return cls(folder)
+
+    @property
+    def planned(self) -> list[Planned]:
+        return [Planned(**row) for row in self.record["planned"]]
+
+    def folder_of(self, planned: Planned) -> Path:
+        return self.folder / planned.name / str(planned.attempt)
+
+    def attempt(self, planned: Planned) -> SavedAttempt | None:
+        """The saved attempt, or None when it never started."""
+        folder = self.folder_of(planned)
+        return SavedAttempt(folder) if folder.exists() else None
+
+
+def _add_calls(
+    found: dict[str, ToolCall], session: int, at: str, event: Mapping[str, Any],
+    in_subagent: bool = False,
+) -> None:
+    message = event.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    for block in content if isinstance(content, list) else []:
+        if not isinstance(block, dict):
+            continue
+        if block.get("type") == "tool_use" and block["id"] not in found:
+            found[block["id"]] = ToolCall(
+                session, at, block["id"], block["name"], block.get("input") or {}, None, False,
+                in_subagent,
+            )
+        elif block.get("type") == "tool_result" and block.get("tool_use_id") in found:
+            call = found[block["tool_use_id"]]
+            found[call.id] = ToolCall(
+                call.session, call.at, call.id, call.name, call.input,
+                _text(block.get("content")), bool(block.get("is_error")), call.in_subagent,
+            )
+
+
+def _text(content: Any) -> str:
+    if isinstance(content, list):
+        return "\n".join(str(part.get("text", "")) for part in content if isinstance(part, dict))
+    return "" if content is None else str(content)
+
+
+def _complete(
+    record: dict[str, Any], where: str, keys: Sequence[str] = KEYS,
+) -> dict[str, Any]:
+    missing = [key for key in keys if key not in record]
+    if missing:
+        raise AttemptError(f"{where} doesn't say: {', '.join(missing)}")
+    return record
+
+
+def _json(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise AttemptError(f"{path} can't be read: {error}") from error
+
+
+def _write_json(path: Path, value: Any) -> None:
+    partial = path.with_name(path.name + ".partial")
+    partial.write_text(json.dumps(value, indent=1) + "\n", encoding="utf-8")
+    partial.replace(path)
+
+
+def _lines(path: Path, *, cut_off: bool = False) -> list[dict[str, Any]]:
+    """The objects in a `.jsonl` file. With `cut_off`, a last line that ends
+    partway is skipped, since a stopped session leaves one."""
+    try:
+        lines = [line for line in path.read_bytes().split(b"\n") if line.strip()]
+    except OSError as error:
+        raise AttemptError(f"{path} can't be read: {error}") from error
+    rows = []
+    for number, line in enumerate(lines, 1):
+        try:
+            rows.append(json.loads(line))
+        except ValueError as error:
+            if cut_off and number == len(lines):
+                break
+            raise AttemptError(f"{path} is broken at line {number}: {error}") from error
+    return rows

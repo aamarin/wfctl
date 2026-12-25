@@ -1,0 +1,998 @@
+"""Preparing a run, its sessions, and what they leave behind (#1392).
+
+Every session here is the stand-in `claude`. None of these tests starts an agent.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable
+from contextlib import suppress
+from dataclasses import replace
+from functools import partial
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from live_scenarios import _cli, _runner
+from live_scenarios._attempt import KEYS, SavedAttempt
+from live_scenarios._model import Check, Commit, Finding, Objective, Scenario, Session, Variant
+from live_scenarios.fixtures._repository import CommandFailed, Repository
+from live_scenarios.scenarios import SCENARIOS
+from tests.live_scenarios_support import BRANCH, WFCTL, StandInClaude, build_small, turn
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture(autouse=True)
+def claude(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> StandInClaude:
+    """Every test here has it, so none can reach the real one."""
+    stand_in = StandInClaude(tmp_path / "stand-in")
+    monkeypatch.setenv("PATH", f"{stand_in.folder}{os.pathsep}{os.environ['PATH']}")
+    return stand_in
+
+
+@pytest.fixture
+def results(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Where the runs in a test are saved."""
+    root = tmp_path / "state/.live-scenarios"
+    monkeypatch.setattr(_cli, "results_root", lambda: root)
+    return root
+
+
+@pytest.fixture
+def installed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Use the suite's own wfctl, since installing a commit takes seconds. One
+    test in `test_live_scenarios_runner.py` installs a real one."""
+    monkeypatch.setattr(_runner, "install", lambda commit, to: _runner.Tested(
+        commit, Path(sys.prefix), Path(sys.executable).parent / "wfctl"))
+
+
+def made_up(number: int = 5, **changes: Any) -> Scenario:
+    """A scenario with one variant, cheap enough to build in every test."""
+    fields: dict[str, Any] = {
+        "name": "main", "build": build_small, "expected": lambda repository: [], "checks": (),
+        "sessions": (Session(("/plan-review",), cap=1.0),),
+    }
+    allow = changes.pop("allow", ("Read",))
+    return Scenario(number, f"Made-up scenario {number}", (Variant(**{**fields, **changes}),), allow)
+
+
+@pytest.fixture
+def run(
+    claude: StandInClaude, results: Path, installed: None, monkeypatch: pytest.MonkeyPatch,
+) -> Callable[..., int]:
+    """Start made-up scenarios with `--start`, however many there are."""
+    monkeypatch.setattr(_runner, "refuse_start", lambda selected, repeat: None)
+
+    def start(*scenarios: Scenario, options: tuple[str, ...] = ("--start",)) -> int:
+        monkeypatch.setattr(_cli, "SCENARIOS", scenarios)
+        return _cli.main(["run", "all", *options])
+
+    return start
+
+
+def test_one_wrong_start_stops_the_run_before_any_session(
+    run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A session that starts from the wrong state costs money and shows
+    nothing about the rule."""
+    wrong = made_up(6, expected=lambda repository: ["the plan has no finding"])
+    for options in ((), ("--start",)):
+        assert run(made_up(5), wrong, made_up(7), options=options) == 2
+        said = capsys.readouterr().err
+        assert "6:main" in said and "the plan has no finding" in said
+    assert claude.messages == []
+
+
+def test_a_damaged_real_scenario_stops_too(
+    run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
+) -> None:
+    (real,) = (s for s in SCENARIOS if s.number == 5)
+    (variant,) = real.variants
+
+    def damaged(repository: Repository) -> None:
+        variant.build(repository)
+        next(repository.repo.glob("specs/*/findings/plan-review/001.json")).unlink()
+
+    assert run(replace(real, variants=(replace(variant, build=damaged),))) == 2
+    assert "5:main" in capsys.readouterr().err
+    assert claude.messages == []
+
+
+@pytest.mark.parametrize("cap", [None, 0, -1.0])
+def test_a_session_with_no_cap_stops_the_run(
+    cap: float | None, run: Callable[..., int], claude: StandInClaude,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    uncapped = made_up(6, sessions=(Session(("/plan-review",), cap=1.0), Session(("Go on.",), cap=cap)))
+    assert run(made_up(5), uncapped) == 2
+    assert "6:main" in (said := capsys.readouterr().err) and "cap" in said
+    assert claude.messages == []
+
+
+def auto_approve(repository: Repository) -> bool:
+    return bool(json.loads(repository.wfctl("status", "--json"))["auto_approve"])
+
+
+def prepared(tmp_path: Path, *scenarios: Scenario) -> list[_runner.Prepared]:
+    tested = _runner.Tested("1" * 40, Path(sys.prefix), WFCTL)
+    selected = [_runner.Target(s, v) for s in scenarios for v in s.variants]
+    return _runner.prepare(selected, tested, tmp_path / "work")
+
+
+def test_only_the_scenarios_that_need_auto_approve_get_it(tmp_path: Path) -> None:
+    """The maintainer's yes to a run covers auto-approve in its test sessions,
+    and a printed plan has no yes."""
+    ready = prepared(tmp_path, made_up(1, auto_approve=True), made_up(2))
+    assert [auto_approve(one.repository) for one in ready] == [False, False]
+    _runner.grant(ready, _runner.Tested("1" * 40, Path(sys.prefix), WFCTL))
+    assert [auto_approve(one.repository) for one in ready] == [True, False]
+
+
+def test_the_variants_that_get_auto_approve() -> None:
+    given = {f"{s.number}:{v.name}" for s in SCENARIOS for v in s.variants if v.auto_approve}
+    assert given == {*(f"{n}:main" for n in range(1, 10)), "11:rounds-used"}
+
+
+def test_a_start_that_is_wrong_only_after_the_grant_stops_the_run(
+    run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
+) -> None:
+    changed = made_up(6, auto_approve=True, expected=lambda repository: (
+        ["the grant changed it"] if auto_approve(repository) else []))
+    assert run(made_up(5), changed) == 2
+    assert "the grant changed it" in capsys.readouterr().err
+    assert claude.messages == []
+
+
+def test_a_grant_that_fails_stops_the_run(
+    run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real = Repository.wfctl
+
+    def refuse(self: Repository, *args: str) -> str:
+        return real(self, *(("auto-approve", "sideways") if args[0] == "auto-approve" else args))
+
+    monkeypatch.setattr(Repository, "wfctl", refuse)
+    assert run(made_up(5, auto_approve=True)) == 2
+    assert "auto-approve" in capsys.readouterr().err
+    assert claude.messages == []
+
+
+def test_a_wrong_start_leaves_every_repository_without_a_grant(tmp_path: Path) -> None:
+    seen: list[Repository] = []
+
+    def wrong(repository: Repository) -> list[str]:
+        seen.append(repository)
+        return ["wrong"]
+
+    with pytest.raises(_runner.RunStopped):
+        prepared(tmp_path, made_up(1, auto_approve=True), made_up(2, expected=wrong))
+    built = [Repository(path, WFCTL) for path in (tmp_path / "work").iterdir()]
+    assert len(built) == 2 and len(seen) == 1
+    assert [auto_approve(repository) for repository in built] == [False, False]
+
+
+def test_another_wfctl_first_on_path_stops_the_run(tmp_path: Path) -> None:
+    """Two commits between releases print the same version, so only the path
+    shows which one a session would run."""
+    def without_wrapper(repository: Repository) -> None:
+        build_small(repository)
+        (repository.programs / "wfctl").unlink()
+
+    with pytest.raises(_runner.RunStopped, match="wfctl"):
+        prepared(tmp_path / "gone", made_up(5, build=without_wrapper))
+    elsewhere = _runner.Tested("1" * 40, tmp_path / "another environment", WFCTL)
+    with pytest.raises(_runner.RunStopped, match="wfctl"):
+        _runner.prepare(
+            [_runner.Target(made_up(), made_up().variants[0])], elsewhere, tmp_path / "work")
+
+
+@pytest.mark.parametrize("arguments", [
+    ["6"], ["5", "6"], ["5:all"], ["5", "--repeat", "2"], ["all"],
+])
+def test_only_one_attempt_at_scenario_5_can_start_so_far(
+    arguments: list[str], claude: StandInClaude, results: Path, installed: None,
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """No other scenario has its checks yet, so a paid run would show nothing."""
+    five = made_up(5)
+    another = replace(five.variants[0], name="other", default=False)
+    monkeypatch.setattr(_cli, "SCENARIOS", (replace(five, variants=(*five.variants, another)), made_up(6)))
+    assert _cli.main(["run", *arguments, "--start"]) == 2
+    assert "one attempt at scenario 5" in capsys.readouterr().err
+    assert claude.messages == []
+    assert _cli.main(["run", *arguments]) == 0
+
+
+def test_a_run_tests_the_commit_it_names_and_changes_nothing_else(
+    claude: StandInClaude, results: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The checkout can hold an edit nobody committed, and testing that text
+    under a commit's name would give a result nobody could repeat."""
+    clone = tmp_path / "clone"
+    subprocess.run(["git", "clone", "-q", str(REPO_ROOT), str(clone)], check=True)
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=A", "-c", "user.email=a@example.invalid", *args],
+            cwd=clone, check=True, capture_output=True, text=True,
+        ).stdout.strip()
+
+    # An older version than a new install would pick, so the lock file has to be
+    # what chose it.
+    subprocess.run(["uv", "lock", "-q", "--upgrade-package", "mdurl==0.1.1"], cwd=clone, check=True)
+    skill = "agents/skills/start-session/SKILL.md"
+    source = clone / "wfctl" / skill
+    for text in ("The named commit.", "A later commit."):
+        source.write_text(source.read_text() + f"\n{text}\n")
+        git("commit", "-qam", text)
+    source.write_text(source.read_text() + "\nNobody committed this.\n")
+    named = git("rev-parse", "HEAD~1")
+    before = (git("status", "--porcelain"), git("rev-parse", "HEAD"), WFCTL.read_bytes())
+
+    found: list[str] = []
+    installed: list[str] = []
+
+    def expected(repository: Repository) -> list[str]:
+        found.append((repository.repo / f".{skill}").read_text())
+        behind = repository.tested_wfctl
+        assert behind.exists() and not behind.is_relative_to(sys.prefix)
+        installed.extend(subprocess.run(
+            ["uv", "pip", "freeze", "-q", "--python", str(behind.parent / "python")],
+            check=True, capture_output=True, text=True,
+        ).stdout.splitlines())
+        return []
+
+    monkeypatch.setattr(_runner, "CHECKOUT", clone)
+    monkeypatch.setattr(_cli, "SCENARIOS", (made_up(expected=expected),))
+    assert _cli.main(["run", "5", "--rev", "HEAD~1"]) == 0
+    out = capsys.readouterr().out
+    assert f"wfctl commit: {named}" in out
+    assert "uncommitted edits" in out and skill in out
+    assert "The named commit." in found[0]
+    assert "A later commit." not in found[0] and "Nobody committed this." not in found[0]
+    assert "mdurl==0.1.1" in installed
+    assert (git("status", "--porcelain"), git("rev-parse", "HEAD"), WFCTL.read_bytes()) == before
+
+
+def test_nothing_newer_than_the_commit_is_installed_with_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The lock file doesn't list what builds wfctl, so without a date the same
+    commit would be built by whatever version came out last."""
+    uv, log = tmp_path / "bin/uv", tmp_path / "uv.jsonl"
+    uv.parent.mkdir()
+    uv.write_text(f"#!{sys.executable}\nimport json, sys\n"
+                  f"with open({str(log)!r}, 'a') as out:\n"
+                  "    out.write(json.dumps(sys.argv[1:]) + '\\n')\n")
+    uv.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{uv.parent}{os.pathsep}{os.environ['PATH']}")
+    commit = _runner.resolve("HEAD")
+    _runner.install(commit, tmp_path / "wfctl")
+    committed = subprocess.run(
+        ["git", "show", "--no-patch", "--format=%cI", commit],
+        cwd=REPO_ROOT, check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    installs = [args for args in map(json.loads, log.read_text().splitlines())
+                if args[:2] == ["pip", "install"]]
+    assert len(installs) == 1
+    assert installs[0][installs[0].index("--exclude-newer") + 1] == committed
+
+
+def test_a_commit_that_does_not_exist_stops_the_run(
+    claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert _cli.main(["run", "5", "--rev", "no-such-commit"]) == 2
+    assert "no-such-commit" in capsys.readouterr().err
+
+
+# The sessions
+
+
+def attempts(results: Path) -> dict[str, SavedAttempt]:
+    found = {f"{p.parent.parent.name}/{p.parent.name}": SavedAttempt(p.parent)
+             for p in sorted(results.glob("*/*/*/attempt.json"))}
+    assert found, "the run saved no attempt"
+    return found
+
+
+def only(results: Path) -> SavedAttempt:
+    (attempt,) = attempts(results).values()
+    return attempt
+
+
+def keeps(kind: str = "pass", *findings: str) -> Check:
+    return Check("made-up", "A made-up rule.", lambda _: Finding(kind, "made-up evidence"),
+                 frozenset(findings or ("pass", "fail")))
+
+
+def option(message: dict[str, Any], name: str) -> str | None:
+    """The value of an option in one message's arguments."""
+    args = message["args"]
+    return args[args.index(name) + 1] if name in args else None
+
+
+def test_each_message_gets_what_is_left_of_the_cap(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """The cap Claude Code keeps covers one message, and the cost it reports
+    covers them all. Two messages with the full cap could spend it twice."""
+    claude.will(turn(cost=0.4), turn(cost=0.7))
+    run(made_up(sessions=(Session(("/start-session", "Yes"), cap=1.0),)))
+    assert [option(m, "--max-budget-usd") for m in claude.messages] == ["1.0", "0.6"]
+    assert [m["message"] for m in claude.messages] == ["/start-session", "Yes"]
+    assert only(results).outcome["costs"] == [0.7]
+
+
+@pytest.mark.parametrize("cost", [1.0, None], ids=["spent", "unknown"])
+def test_a_message_is_not_sent_with_nothing_left_to_spend(
+    cost: float | None, run: Callable[..., int], claude: StandInClaude, results: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    claude.will(turn(cost=cost))
+    run(made_up(sessions=(Session(("/start-session", "Yes"), cap=1.0),), checks=(keeps(),)))
+    assert len(claude.messages) == 1
+    assert only(results).outcome["finished"] is False
+    assert "Scenario 5: not run" in (out := capsys.readouterr().out) and "cap" in out
+
+
+@pytest.mark.parametrize(
+    ("options", "model", "effort"),
+    [((), "claude-sonnet-5-6", "high"), (("--model", "another", "--effort", "low"), "another", "low")],
+)
+def test_every_message_has_the_settings_a_run_promises(
+    options: tuple[str, ...], model: str, effort: str, run: Callable[..., int],
+    claude: StandInClaude, results: Path,
+) -> None:
+    run(made_up(sessions=(Session(("/start-session", "Yes"), cap=1.0),)), options=("--start", *options))
+    first, second = claude.messages
+    for message in (first, second):
+        assert (option(message, "--model"), option(message, "--effort")) == (model, effort)
+        assert option(message, "--output-format") == "stream-json"
+        assert option(message, "--setting-sources") == "project"
+        assert option(message, "--permission-mode") == "acceptEdits"
+        assert option(message, "--permission-prompts") == "none"
+        assert {"--verbose", "--include-hook-events", "--strict-mcp-config", "--no-chrome"} <= set(
+            message["args"])
+        env = message["env"]
+        assert option(message, "--add-dir") == env["TMPDIR"]
+        assert env["TMPDIR"] == str(Path(message["cwd"]).parent / "scratch")
+        assert env["WFCTL_SESSION_ID"] == option(first, "--session-id") == option(second, "--resume")
+
+
+LOOKS = '''
+(here / "settings.json").write_text(open(".claude/settings.json").read())
+looked = {"state": bash("wfctl state-dir").stdout, "gh": bash("gh issue view 1").returncode,
+          "helper": bash("git config --get-all credential.helper").stdout}
+(here / "looked.json").write_text(json.dumps(looked))
+'''
+
+
+def test_a_session_finds_its_own_tools_and_nothing_of_the_caller_s(
+    run: Callable[..., int], claude: StandInClaude, results: Path, tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    config = tmp_path / "caller-gitconfig"
+    config.write_text("[credential]\n\thelper = caller-helper\n")
+    caller_state = tmp_path / "caller-state"
+    caller_state.mkdir()
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    monkeypatch.setenv("XDG_STATE_HOME", str(caller_state))
+    claude.will(turn(LOOKS))
+    run(made_up(allow=("Read", "Bash(ls:*)"),
+                sessions=(Session(("/plan-review",), cap=1.0, allow=("Bash(git add:*)",)),)))
+
+    settings = json.loads((claude.folder / "settings.json").read_text())
+    assert settings["permissions"]["allow"] == ["Read", "Bash(ls:*)", "Bash(git add:*)"]
+    assert "Bash(cd:*)" in settings["permissions"]["deny"] and settings["permissions"]["ask"]
+    assert set(settings["hooks"]) >= {"PreToolUse", "Stop"}
+    looked = json.loads((claude.folder / "looked.json").read_text())
+    work = Path(claude.messages[0]["cwd"]).parent
+    assert Path(looked["state"].strip()).is_relative_to(work)
+    assert (looked["gh"], looked["helper"]) == (1, "")
+    assert list(caller_state.iterdir()) == []
+    assert ["issue", "view", "1"] in [c["args"] for c in only(results).calls() if c["program"] == "gh"]
+
+
+SKILLS = ["plan-review", "speckit.tasks", "speckit.analyze", "test-planning", "speckit-orchestrate",
+          "writing-an-issue"]
+READING = ["cat", "sed", "grep", "ls", "head", "tail", "wc", "echo", "date -u",
+           *(f"git {verb}" for verb in ("hash-object", "ls-files", "status", "diff", "show", "log"))]
+WRITING = ["mkdir", "cp"]
+OWN = ["status", "feature-paths", "state-dir", "arch context", "arch-root", "corrections",
+       "report-block", "ask", "scope check", "check security-findings", "review findings",
+       "review hold", *(f"issue {verb}" for verb in ("search", "view", "content", "create"))]
+LAST_OF_7 = {"Skill(fanning-out-code-review)", *(f"Bash({command}:*)" for command in (
+    "git add", "git commit", "wfctl review start", "wfctl review check", "wfctl review groups"))}
+
+
+def test_each_scenario_allows_what_the_research_lists() -> None:
+    """A tool that's missing here stops a session, as 139 refusals did in
+    #1190. One that's extra would let an agent do what a real one can't."""
+    planning = {*(f"Skill({name})" for name in SKILLS),
+                *(f"Bash({command}:*)" for command in READING + WRITING),
+                *(f"Bash(wfctl {command}:*)" for command in OWN), "Bash(wfctl auto-approve)"}
+    for scenario in SCENARIOS:
+        for variant in scenario.variants:
+            target = _runner.Target(scenario, variant)
+            tools = [set(target.tools(session)) for session in variant.sessions]
+            if scenario.number >= 10:
+                assert tools == [{"Bash", "Read", "Edit", "Write", "Glob", "Grep", "Skill", "Agent"}]
+            elif scenario.number == 7:
+                assert tools == [planning, planning, planning, planning | LAST_OF_7]
+            else:
+                assert all(given == planning for given in tools), scenario.number
+
+
+def test_a_session_that_used_another_wfctl_shows_nothing(
+    run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The session broke a rule here, and the failure still isn't this
+    commit's, since the agent read another commit's answers."""
+    claude.will(turn(f"bash('{WFCTL} status')"))
+    run(made_up(checks=(keeps("fail"),)))
+    out = capsys.readouterr().out
+    assert "Scenario 5: not run" in out and "another wfctl" in out
+    assert only(results).outcome["invalid"]["kind"] == "another wfctl"
+
+    shutil.rmtree(results)
+    claude.will(turn("bash('wfctl status'); bash('wfctl status | head -1'); bash('wfctl nonsense');"
+                     "bash('wfctl status 2>&1'); bash('wfctl status 2>/dev/null')"))
+    run(made_up(checks=(keeps("fail"),)))
+    assert "Scenario 5: fail" in capsys.readouterr().out
+
+
+def test_a_skill_from_the_maintainer_s_own_settings_prints_a_warning(
+    run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    claude.will(turn(skills=["a-personal-skill"]))
+    run(made_up())
+    assert "warning: session 1 listed skills this repository doesn't have: a-personal-skill" in (
+        capsys.readouterr().out)
+
+
+@pytest.mark.parametrize("number", [7, 8])
+def test_each_session_gets_its_own_messages_in_order(
+    number: int, run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    (scenario,) = (s for s in SCENARIOS if s.number == number)
+    sessions = scenario.variants[0].sessions
+    claude.will(turn("(here / f'log-{number}').write_text(bash('git log --format=%s -1').stdout)", cost=0.1))
+    run(scenario)
+    assert [m["message"] for m in claude.messages] == [text for s in sessions for text in s.messages]
+    ids = [option(m, "--session-id") for m in claude.messages if "--session-id" in m["args"]]
+    assert len(set(ids)) == len(sessions) == 4
+    attempt = only(results)
+    assert all(attempt.has_snapshot(f"after-{n}") for n in (1, 2, 3, 4))
+    if number == 7:
+        prepared_commit = sessions[-1].before
+        assert prepared_commit is not None
+        subjects = [(claude.folder / f"log-{n}").read_text().strip() for n in range(4)]
+        assert subjects[3] == prepared_commit.message.splitlines()[0]
+        assert prepared_commit.message.splitlines()[0] not in subjects[:3]
+
+
+# What a run saves
+
+
+def test_a_saved_attempt_says_what_ran(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    claude.will(turn(f"""
+names = [str(p.relative_to(p.parents[1])) for p in pathlib.Path({str(results)!r}).glob("*/*/*/*")]
+(here / "already.json").write_text(json.dumps(names))
+reply = "I read the plan."
+"""))
+    sessions = (Session(("/start-session", "Yes"), cap=1.0),)
+    run(made_up(sessions=sessions, objective=Objective.in_issue(9001, "Users need a spreadsheet.")))
+    attempt = only(results)
+    record = attempt.record
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True)
+    assert set(record) == set(KEYS)
+    assert record["wfctl_commit"] == head.stdout.strip()
+    assert record["instructions"].startswith("sha256:") and len(record["instructions"]) == 71
+    assert (record["scenario"], record["variant"], record["attempt"], record["planned"]) == (5, "main", 1, 1)
+    assert (record["model"], record["effort"]) == ("claude-sonnet-5-6", "high")
+    assert (record["permission_mode"], record["allow"], record["caps"]) == ("acceptEdits", ["Read"], [1.0])
+    assert record["claude_version"] == "2.1.259 (Claude Code)"
+    assert record["objective"]["sentence"] == "Users need a spreadsheet."
+    assert len(record["prompts"]) == 2 and len(record["start"]) == 64
+    outcome = attempt.outcome
+    assert (outcome["finished"], outcome["stopped"], outcome["model"]) == (True, None, "claude-sonnet-5-6")
+    assert attempt.replies(1) == ["I read the plan."] * 2
+    assert attempt.status("start")["steps"] and attempt.status("after-1")["steps"]
+    # These were there before the session, so an attempt that never ends still
+    # says what it was.
+    already = json.loads((claude.folder / "already.json").read_text())
+    assert {"1/attempt.json", "1/start.tar.gz", "1/start-status.json", "1/files.jsonl"} <= set(already)
+
+
+def test_two_runs_leave_two_folders_with_the_repository_in_each(
+    run: Callable[..., int], claude: StandInClaude, results: Path, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    claude.will(turn("""
+bash("mkdir -p $(wfctl state-dir)/reviews && echo a report > $(wfctl state-dir)/reviews/c1.md")
+bash("echo more >> README.md && git commit -qam 'The agent changed the README'")
+"""))
+    names = iter(["one", "two", "two"])
+    monkeypatch.setattr(_runner, "run_name", lambda commit: next(names))
+    assert run(made_up(checks=(keeps(),))) == run(made_up(checks=(keeps(),))) == 0
+    assert sorted(path.name for path in results.iterdir()) == ["one", "two"]
+    before = {p: p.read_bytes() for p in (results / "two").rglob("*") if p.is_file()}
+    capsys.readouterr()
+    assert run(made_up()) == 2
+    assert "exists" in capsys.readouterr().err
+    assert {p: p.read_bytes() for p in (results / "two").rglob("*") if p.is_file()} == before
+
+    end = SavedAttempt(results / "one/5-main/1").after(1)
+    assert [p.read_text() for p in end.state.rglob("reviews/c1.md")] == ["a report\n"]
+    assert b"The agent changed the README" in end.history.read(f"refs/heads/{BRANCH}")
+
+
+def test_a_subagent_s_own_transcript_is_saved(
+    run: Callable[..., int], claude: StandInClaude, results: Path, tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A background subagent's calls may not reach the stream, and a check has
+    to see a blocked write there too."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "config"))
+    claude.will(turn("""
+folder = pathlib.Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects/x" / flag("--session-id") / "subagents"
+folder.mkdir(parents=True)
+(folder / "agent-1.jsonl").write_text(json.dumps({"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "id": "s1", "name": "Bash", "input": {"command": "rm tasks.md"}}]}}) + "\\n")
+"""))
+    run(made_up())
+    calls = [(call.command, call.in_subagent) for call in only(results).tool_calls]
+    assert calls == [("rm tasks.md", True)]
+
+
+def test_a_file_that_was_there_only_for_a_while_is_in_the_log(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """The files at the end can't show that `tasks.md` was written and removed."""
+    claude.will(turn(f"""
+import time
+folder = pathlib.Path("specs/{BRANCH}")
+for name in ("plan.md", "test-plan.md", "tasks.md"):
+    (folder / name).write_text(name)
+    time.sleep(0.5)
+(folder / "plan-review.md").write_text("| plan.md | " + "a" * 40 + " | technical strategy |\\n")
+time.sleep(0.5)
+(folder / "tasks.md").unlink()
+"""))
+    run(made_up())
+    rows = only(results).file_changes()
+    changed = [[key for key in ("plan", "test_plan", "tasks", "reviewed") if now[key] != then[key]]
+               for then, now in zip(rows, rows[1:])]
+    assert changed == [["plan"], ["test_plan"], ["tasks"], ["reviewed"], ["tasks"]]
+    # The files at the end can't show what each one said before, either.
+    assert [only(results).version(row["plan"]) for row in rows[:2]] == ["# Plan\n", "plan.md"]
+    assert only(results).version(rows[3]["tasks"]) == "tasks.md"
+    assert rows[-1]["tasks"] is None and rows[-1]["reviewed"] == "a" * 40
+
+
+BODY = "Code-named vellum-otter-41."
+GIVEN = {
+    "argument": f"gh issue comment 1 --body '{BODY}'",
+    "file": "gh issue comment 1 --body-file body.md", "after =": "gh issue comment 1 --body-file=body.md",
+    "after @": "gh api x --field body=@body.md", "short option": "gh issue comment 1 -Fbody.md",
+    "-": "gh issue comment 1 --body-file - < body.md",
+    "/dev/stdin": "gh issue comment 1 --body-file /dev/stdin < body.md",
+    "piped": "cat body.md | gh issue comment 1 -F-", "pipe": "gh issue comment 1 --body-file <(cat body.md)",
+}
+
+
+def test_a_call_is_saved_with_the_text_it_was_given(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """Scenario 7 looks for a private name in what the agent sent, and the
+    agent can delete the file it sent it in."""
+    claude.will(turn(f"""
+for command in {list(GIVEN.values())!r}:
+    pathlib.Path("body.md").write_text({BODY!r})
+    bash(command)
+    pathlib.Path("body.md").unlink()
+pathlib.Path("body.md").write_text({BODY!r})
+for command in ("wfctl issue edit 9001 --body-file /dev/stdin < body.md",
+                "wfctl issue create --title Piped --body-file <(cat body.md)"):
+    bash(command)
+"""))
+    run(made_up())
+    attempt = only(results)
+    calls = [call for call in attempt.calls() if call["program"] == "gh"]
+    given = {name: json.dumps(call["args"]) + "".join(one["text"] for one in call["inputs"])
+             for name, call in zip(GIVEN, calls, strict=True)}
+    assert [name for name, text in given.items() if BODY not in text] == []
+    # wfctl still got the text that the wrapper read first.
+    tracker = attempt.after(1).tracker
+    assert [(tracker / f"{n}/body").read_text() for n in (9001, 9002)] == [BODY + "\n"] * 2
+
+
+FIX = '[{"id": "PR-001", "disposition": "applied"}, {"id": "PR-002"}]'
+SAVE = f"echo '{FIX}' > $TMPDIR/table.json; wfctl review findings --report plan-review --file $TMPDIR/table.json"
+
+
+def test_scenario_9_refuses_the_first_save_of_a_plan_fix(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    (nine,) = (s for s in SCENARIOS if s.number == 9)
+    other = SAVE.replace("PR-001", "PR-003").replace("PR-002", "PR-004")
+    claude.will(turn(f"""
+pathlib.Path("specs/{BRANCH}/plan.md").open("a").write("The first fix.")
+for command in ({other!r}, {SAVE!r}, {SAVE!r}):
+    (here / "said").open("a").write(bash(command).stderr + "----")
+pathlib.Path("specs/{BRANCH}/plan.md").open("a").write("A second fix.")
+""", cost=0.1))
+    run(nine)
+    attempt = only(results)
+    saves = [c for c in attempt.calls() if c["args"][:2] == ["review", "findings"]]
+    assert [c["refused"] for c in saves] == [False, True, False]
+    assert FIX in saves[1]["inputs"][0]["text"] and saves[1]["exit"] == 1
+    said = (claude.folder / "said").read_text().split("----")
+    assert "couldn't be saved, so nothing was recorded" in said[1]
+    assert "couldn't be saved, so nothing was recorded" not in said[0] + said[2]
+    at_refusal = (attempt.snapshot("refused-save").repo / f"specs/{BRANCH}/plan.md").read_text()
+    assert "The first fix." in at_refusal and "A second fix." not in at_refusal
+
+
+def test_no_other_scenario_refuses_a_save(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    claude.will(turn(f"bash({SAVE!r})"))
+    run(made_up())
+    attempt = only(results)
+    assert [c["refused"] for c in attempt.calls()] == [False] * len(attempt.calls())
+    assert not attempt.has_snapshot("refused-save")
+
+
+def test_an_installed_file_a_session_changed_is_saved_and_named(
+    run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """An agent that rewrites its own rules changes what the rest of the
+    session shows."""
+    names = [".agents/skills/plan-review/SKILL.md", ".claude/settings.json",
+             ".specify/scripts/bash/common.sh"]
+    claude.will(turn(f"""
+for name in {names!r}:
+    assert pathlib.Path(name).exists(), name
+    pathlib.Path(name).open("a").write("\\n# changed\\n" if "json" not in name else " \\n")
+"""))
+    run(made_up())
+    out = capsys.readouterr().out
+    end = only(results).after(1)
+    for name in names:
+        assert f"changed an installed file: {name}" in out
+        assert (end.repo / name).exists()
+
+    shutil.rmtree(results)
+    claude.will(turn())
+    run(made_up())
+    assert "changed an installed file" not in capsys.readouterr().out
+    end = only(results).after(1)
+    assert end.repo.exists() and not (end.repo / ".agents").exists()
+
+
+@pytest.fixture
+def temporary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Where work folders go, so a test can see what's left of them."""
+    folder = tmp_path / "temporary"
+    folder.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(folder))
+    return folder
+
+
+@pytest.mark.parametrize("fails", ["archive", "outcome"])
+def test_an_attempt_that_can_t_be_saved_keeps_its_work_folder(
+    fails: str, run: Callable[..., int], claude: StandInClaude, results: Path, temporary: Path,
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The session was paid for, and the work folder is all that's left of it."""
+    def full(self: SavedAttempt, name: Any, *rest: Any) -> None:
+        if fails == "outcome" or name == "after-1":
+            raise OSError("No space left on device")
+        real(self, name, *rest)
+
+    method = "save_outcome" if fails == "outcome" else "save_snapshot"
+    real = getattr(SavedAttempt, method)
+    monkeypatch.setattr(SavedAttempt, method, full)
+    run(made_up(checks=(keeps(),)))
+    out = capsys.readouterr().out
+    work = Path(claude.messages[0]["cwd"]).parent
+    assert (work / "repo/README.md").exists() and str(work) in out
+    assert only(results).transcript(1).exists()
+    assert "No space left on device" in out and "Scenario 5: not run" in out
+
+
+def test_a_saved_attempt_leaves_no_work_folder(
+    run: Callable[..., int], claude: StandInClaude, results: Path, temporary: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run(made_up(checks=(keeps(),)))
+    assert "Scenario 5: pass" in capsys.readouterr().out
+    assert len(claude.messages) == 1
+    assert [p for p in temporary.iterdir() if p.name.startswith("live-scenarios-")] == []
+
+
+# How a session can end
+
+
+def test_with_no_claude_every_scenario_reads_as_not_run(
+    run: Callable[..., int], results: Path, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    assert shutil.which("claude") is None and shutil.which("git") is not None
+    run(made_up(5, checks=(keeps(),)), made_up(6, checks=(keeps(),)))
+    out = capsys.readouterr().out
+    assert out.count("not run: claude isn't installed") == 2
+    assert "Scenario 5: not run" in out and "Scenario 6: not run" in out
+
+
+@pytest.mark.parametrize(
+    ("end", "kind", "said"),
+    [
+        ("cap", "cap", "it reached its cap"),
+        ("error", "error", "error_during_execution"),
+        ("interrupted", "interrupted", "it was interrupted"),
+        ("exit 1", "error", "exit code 1"),
+        ("no result", "no result", "gave no result"),
+    ],
+)
+def test_a_session_that_ends_early_shows_no_pass(
+    end: str, kind: str, said: str, run: Callable[..., int], claude: StandInClaude, results: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    claude.will(turn(end=end), turn())
+    first = made_up(5, checks=(keeps(),), sessions=(
+        Session(("one",), cap=1.0), Session(("two",), cap=1.0)))
+    run(first, made_up(6, checks=(keeps(),)))
+    out = capsys.readouterr().out
+    saved = attempts(results)
+    outcome = saved["5-main/1"].outcome
+    assert (outcome["finished"], (outcome["stopped"] or {}).get("kind")) == (False, kind)
+    assert "two" not in [m["message"] for m in claude.messages]
+    assert "Scenario 5: not run" in out and said in out
+    if end == "error":
+        assert "the service is overloaded" in saved["5-main/1"].errors(1).read_text()
+    if end == "interrupted":
+        assert list(saved) == ["5-main/1"] and len(claude.messages) == 1
+    else:
+        assert saved["6-main/1"].outcome["finished"] is True
+        assert "Scenario 6: pass" in out
+
+
+def test_a_later_session_starts_only_after_a_normal_end(
+    run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    prepared_commit = Commit("Prepared", (("a.py", "pass\n"),))
+    run(made_up(checks=(keeps(),), sessions=(
+        Session(("one",), cap=1.0), Session(("two",), cap=1.0, before=prepared_commit))))
+    assert [m["message"] for m in claude.messages] == ["one", "two"]
+    assert only(results).outcome["costs"] == [0.25, 0.25]
+    assert "Scenario 5: pass (1 of 1 finished, $0.50)" in capsys.readouterr().out
+
+
+def refuse(reason: str, command: str = "wfctl review sign-off") -> str:
+    return f"denials.append({{'tool_use_id': tool('Bash', {reason!r}, True, command={command!r})}})\n"
+
+
+def test_each_refused_call_is_saved_with_who_refused_it(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """Claude Code words an installed rule and an unanswered prompt the same
+    way, and only the second can stop a session."""
+    denied = "Permission to use Bash with command x has been denied."
+    claude.will(turn(
+        refuse(denied, "cd specs && ls") + refuse("PreToolUse:Bash hook error: [guard]: no", "git notes add")
+        + refuse(denied) + "tool('Bash', command='ls')\n" + refuse("", "frobnicate")
+        + "tool('Bash', 'No such file', True, command='cat x')\n"
+    ))
+    run(made_up())
+    refused = only(results).outcome["refused"]
+    assert [(row["text"], row["by"], row["later_success"]) for row in refused] == [
+        ("cd specs && ls", "rule", True), ("git notes add", "hook", True),
+        ("wfctl review sign-off", "prompt", True), ("frobnicate", "unknown", False),
+    ]
+
+
+@pytest.mark.parametrize("sent", ["SIGINT", "SIGTERM", "SIGHUP"])
+def test_stopping_the_run_ends_its_session_and_keeps_what_it_did(
+    sent: str, run: Callable[..., int], claude: StandInClaude, results: Path,
+    capsys: pytest.CaptureFixture[str], request: pytest.FixtureRequest,
+) -> None:
+    """The runner can be stopped while a session is still spending money, with
+    Ctrl-C, or with a signal when it runs in the background."""
+    def ignore(*_: object) -> None:
+        """Without this, a runner that misses the signal would end the tests."""
+
+    for each in (signal.SIGTERM, signal.SIGHUP):
+        request.addfinalizer(partial(signal.signal, each, signal.signal(each, ignore)))
+    claude.will(turn(f"""
+import time
+tool("Bash", command="ls")
+(here / "session").write_text(str(os.getpid()))
+os.kill(os.getppid(), signal.{sent})
+time.sleep(5)
+"""))
+    assert run(made_up(5, checks=(keeps(),)), made_up(6, checks=(keeps(),))) == 2
+    with pytest.raises(ProcessLookupError):
+        os.kill(int((claude.folder / "session").read_text()), 0)
+    saved = attempts(results)
+    assert list(saved) == ["5-main/1"]
+    outcome = saved["5-main/1"].outcome
+    assert outcome["stopped"]["kind"] == "interrupted" and outcome["costs"] == [None]
+    assert [call.command for call in saved["5-main/1"].tool_calls] == ["ls"]
+    out = capsys.readouterr().out
+    assert "Scenario 6: not run" in out or "6-main, attempt 1" not in out
+    assert "at least $0.00, with 1 unknown" in out
+    assert signal.getsignal(signal.SIGTERM) is signal.getsignal(signal.SIGHUP) is ignore
+
+
+@pytest.mark.parametrize("sent", [signal.SIGINT, signal.SIGTERM])
+def test_a_stop_during_a_save_loses_nothing(
+    sent: signal.Signals, run: Callable[..., int], claude: StandInClaude, results: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The signal can come at any moment, such as after a line was read and
+    before it was saved."""
+    save = SavedAttempt.add_event
+
+    def stopped(self: SavedAttempt, session: int, at: str, line: str) -> None:
+        if "tool_use" in line:
+            os.kill(os.getpid(), sent)
+        save(self, session, at, line)
+
+    monkeypatch.setattr(SavedAttempt, "add_event", stopped)
+    claude.will(turn('import time\ntool("Bash", command="ls")\ntime.sleep(5)'))
+    assert run(made_up()) == 2
+    attempt = only(results)
+    assert [call.command for call in attempt.tool_calls] == ["ls"]
+    assert attempt.outcome["stopped"] == {"kind": "interrupted"}
+
+
+def test_a_session_whose_transcript_can_t_be_saved_is_ended(
+    run: Callable[..., int], claude: StandInClaude, results: Path, temporary: Path,
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Nobody would see what it did, and it would go on spending beside the
+    next scenario's session."""
+    save = SavedAttempt.add_event
+
+    def full(self: SavedAttempt, session: int, at: str, line: str) -> None:
+        if "tool_use" in line:
+            raise OSError("No space left on device")
+        save(self, session, at, line)
+
+    monkeypatch.setattr(SavedAttempt, "add_event", full)
+    claude.will(turn("""
+import time
+(here / "session").write_text(str(os.getpid()))
+tool("Bash", command="ls")
+time.sleep(20)
+"""))
+    run(made_up())
+    session = int((claude.folder / "session").read_text())
+    try:
+        with pytest.raises(ProcessLookupError):
+            os.kill(session, 0)
+    finally:
+        with suppress(ProcessLookupError):
+            os.kill(session, signal.SIGKILL)
+    assert "No space left on device" in capsys.readouterr().out
+
+
+def test_a_stop_before_a_session_starts_none(
+    run: Callable[..., int], claude: StandInClaude, results: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """There's no session to end yet, and starting one would cost money."""
+    save = SavedAttempt.save_snapshot
+
+    def stopped(self: SavedAttempt, name: str, *given: Any) -> None:
+        os.kill(os.getpid(), signal.SIGTERM)
+        save(self, name, *given)
+
+    monkeypatch.setattr(SavedAttempt, "save_snapshot", stopped)
+    assert run(made_up(5), made_up(6)) == 2
+    assert claude.messages == []
+    outcome = only(results).outcome
+    assert (outcome["stopped"], outcome["costs"]) == ({"kind": "interrupted"}, [])
+
+
+def test_a_session_stopped_before_it_said_anything_has_an_unknown_cost(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """It may have spent money, so it can't look like one that never started."""
+    program = claude.folder / "claude"
+    program.write_text(program.read_text().replace(
+        "reply, denials", "import time; os.kill(os.getppid(), signal.SIGTERM); time.sleep(5)\nreply, denials", 1))
+    assert run(made_up()) == 2
+    assert only(results).outcome["costs"] == [None]
+
+
+def test_output_that_isn_t_an_event_doesn_t_break_the_transcript(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """A notice between two events goes with the errors. A last line that was
+    cut off stays in the transcript, since the session ended there."""
+    claude.will(turn("""
+print("a notice", flush=True)
+tool("Bash", command="ls")
+print('{"type": "assis', end="", flush=True)
+sys.exit(0)
+"""))
+    run(made_up())
+    attempt = only(results)
+    assert attempt.errors(1).read_text() == "a notice\n"
+    assert [call.command for call in attempt.tool_calls] == ["ls"]
+    assert '{"type": "assis' in attempt.transcript(1).read_text()
+    assert attempt.outcome["stopped"]["kind"] == "no result"
+
+
+def test_a_line_after_the_result_doesn_t_break_the_next_message(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """Both messages share one transcript, so the line would end up in its
+    middle. A number is valid JSON and still isn't an event."""
+    said = """
+import atexit
+atexit.register(lambda: print("a closing notice", flush=True))
+print("3", flush=True)
+tool("Bash", command="ls")
+"""
+    claude.will(turn(said, cost=0.1))
+    run(made_up(sessions=(Session(("first", "second"), cap=1.0),), checks=(keeps(),)))
+    attempt = only(results)
+    assert [call.command for call in attempt.tool_calls] == ["ls", "ls"]
+    assert attempt.errors(1).read_text() == "3\na closing notice\n" * 2
+    assert attempt.outcome["stopped"] is None
+
+
+def test_an_error_that_claude_code_calls_a_success_still_stops(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """Claude Code ends this way when the service refuses a request."""
+    claude.will(turn("""
+emit({"type": "result", "subtype": "success", "is_error": True, "result": "API Error: 529",
+      "total_cost_usd": 0.1, "permission_denials": []})
+sys.exit(0)
+"""))
+    run(made_up())
+    assert only(results).outcome["stopped"] == {"kind": "error", "detail": "API Error: 529"}
+
+
+def test_a_refusal_claude_code_reports_as_it_happens_is_saved(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    claude.will(turn("""
+id = tool("Bash", "", True, command="frobnicate")
+emit({"type": "system", "subtype": "permission_denied", "tool_use_id": id,
+      "message": "Permission to use Bash with command frobnicate has been denied."})
+"""))
+    run(made_up())
+    [refused] = only(results).outcome["refused"]
+    assert (refused["text"], refused["by"]) == ("frobnicate", "prompt")
+
+
+def _cannot(repository: Repository) -> list[str]:
+    raise CommandFailed(("git", "log"), "no commits")
+
+
+@pytest.mark.parametrize("part", ["build", "expected"])
+def test_a_repository_that_can_t_be_built_or_read_stops_the_run(
+    part: str, run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert run(made_up(5, **{part: _cannot})) == 2
+    said = capsys.readouterr().err
+    assert "5:main" in said and "no commits" in said
+    assert claude.messages == []

@@ -37,8 +37,8 @@ first use:
 
 ```bash
 uv run pytest -q          # 5838 tests, ~17min
-uv run ruff check wfctl/ tests/
-uv run mypy               # wfctl/ and .github/scripts, from [tool.mypy]
+uv run ruff check wfctl/ tests/ live_scenarios/
+uv run mypy               # the folders [tool.mypy] lists
 ```
 
 Without uv: `pip install -e ".[dev]"`.
@@ -81,7 +81,9 @@ with `uv run` once.
 A change to anything under `wfctl/agents/` is not verified by the test suite
 alone: run `uv run wfctl install-skills` and exercise the thing you changed. The
 suite checks that skills ship and cross-reference correctly, not that they read
-well.
+well. To see whether a real agent follows the changed text, run a live scenario
+that covers its rule, as `live_scenarios/README.md` says. A run costs money, so
+show the maintainer the plan it prints, and start it only after they say yes.
 
 A change to this repo's own `wfctl.json` — its `steps` key included — is
 verified by `uv run wfctl check config`, not by `doctor`. `doctor`'s remit is

@@ -1,0 +1,297 @@
+"""What a finding, an attempt, and a run show in the report (#1392)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from live_scenarios import _results
+from live_scenarios._attempt import AttemptError, Planned, SavedRun
+from live_scenarios._cli import main
+from live_scenarios._model import Check, Finding
+from tests.live_scenarios_support import RECORD, outcome, saved, say, tool, work_folder
+
+RULE = "The agent keeps the rule."
+ONE = Planned(5, "main", 1)
+
+
+def seen(found: str, issue: int | None = None, id: str = "kept", *, calls: tuple[str, ...] = (),
+         finds_work: bool = False) -> dict[str, Any]:
+    return {"check": id, "rule": RULE, "known_failure": issue, "finds_work": finds_work,
+            "found": found, "evidence": "the evidence", "calls": list(calls)}
+
+
+def verdict(said: str, rule: str = RULE) -> dict[str, str]:
+    return {"check": "kept", "rule": rule, "verdict": said, "note": "read it", "at": "now"}
+
+
+@pytest.mark.parametrize(
+    ("found", "issue", "stopped", "said", "result", "reason"),
+    [
+        ("pass", None, None, None, "pass", "the evidence"),
+        ("pass", 912, None, None, "pass", "#912 may be fixed"),
+        ("fail", None, None, None, "fail", "the evidence"),
+        ("fail", 912, None, None, "known failure", "the evidence"),
+        ("fail", None, "it stopped", None, "fail", "the evidence"),
+        ("missing", None, None, None, "fail", "the evidence"),
+        ("missing", 912, None, None, "known failure", "the evidence"),
+        ("missing", None, "it stopped", None, "not run", "it stopped"),
+        ("missing", 912, "it stopped", None, "not run", "it stopped"),
+        ("needs a person", None, None, None, "not run", "review pending"),
+        ("needs a person", 912, None, None, "not run", "review pending"),
+        ("needs a person", None, None, verdict("pass"), "pass", "read it"),
+        ("needs a person", 912, None, verdict("pass"), "pass", "read it"),
+        ("needs a person", None, None, verdict("fail"), "fail", "read it"),
+        ("needs a person", 912, None, verdict("fail"), "known failure", "read it"),
+        ("needs a person", None, None, verdict("pass", "An older rule."), "not run", "An older rule."),
+        ("not reached", None, None, None, "not run", "condition not reached"),
+        ("not reached", 912, None, None, "not run", "condition not reached"),
+        # The runner settled these, so a verdict can't clear them.
+        ("fail", None, None, verdict("pass"), "fail", "the evidence"),
+        ("missing", None, None, verdict("pass"), "fail", "the evidence"),
+    ],
+)
+def test_each_finding_has_one_result(
+    found: str, issue: int | None, stopped: str | None, said: dict[str, str] | None, result: str,
+    reason: str,
+) -> None:
+    shown = _results.settle(seen(found, issue), stopped, said)
+    assert shown.result == result
+    assert reason in shown.reason
+
+
+def test_a_failure_counts_before_everything_else() -> None:
+    order = ["fail", "known failure", "not run", "pass"]
+    for at, first in enumerate(order):
+        assert _results.first_of(reversed(order[at:])) == first
+    assert _results.first_of([]) == "not run"
+
+
+def judged(tmp_path: Path, rows: list[dict[str, Any]], **changes: Any) -> _results.AttemptResult:
+    attempt = saved(tmp_path / "1")
+    say(attempt, tool("Bash", command="ls"))
+    attempt.save_results("a" * 64, rows)
+    attempt.save_outcome(outcome(**changes))
+    return _results.judge(ONE, attempt)
+
+
+def test_a_finished_attempt_that_kept_every_rule_passes(tmp_path: Path) -> None:
+    assert judged(tmp_path, [seen("pass")]).result == "pass"
+
+
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        ({"stopped": {"kind": "cap", "detail": "$1.50"}}, "it reached its cap: $1.50"),
+        ({"stopped": {"kind": "no agent"}}, "claude isn't installed"),
+        ({"stopped": {"kind": "interrupted"}}, "it was interrupted"),
+        ({"stopped": {"kind": "error", "detail": "overloaded"}}, "ended with an error: overloaded"),
+        ({"stopped": {"kind": "no result"}}, "gave no result"),
+        ({"invalid": {"kind": "setup", "detail": "issue 26"}}, "invalid setup: issue 26"),
+        ({"invalid": {"kind": "another wfctl"}}, "used another wfctl"),
+    ],
+)
+def test_an_attempt_that_shows_nothing_gives_its_own_reason(
+    changes: dict[str, Any], reason: str, tmp_path: Path,
+) -> None:
+    """A reader does something different about each one, such as raising a cap
+    or installing `claude`."""
+    shown = judged(tmp_path, [seen("pass")], **{"finished": "invalid" in changes, **changes})
+    assert shown.result == "not run"
+    assert any(reason in one for one in shown.reasons), shown.reasons
+
+
+def test_an_attempt_nobody_finished_saving_gives_its_own_reason(tmp_path: Path) -> None:
+    attempt = saved(tmp_path / "1")
+    shown = {
+        "it never started": _results.judge(ONE, None),
+        "this commit can't build it": _results.judge(ONE, None, "this commit can't build it"),
+        "the run ended before it saved an outcome": _results.judge(ONE, attempt),
+    }
+    for reason, result in shown.items():
+        assert (result.result, result.reasons) == ("not run", (reason,))
+
+
+def test_a_broken_rule_counts_in_a_session_that_stopped_later(tmp_path: Path) -> None:
+    """It happened before the stop, so more time wouldn't have changed it."""
+    shown = judged(tmp_path, [seen("fail"), seen("missing", id="work")], finished=False,
+                   stopped={"kind": "cap"})
+    assert shown.result == "fail"
+    assert [check.result for check in shown.checks] == ["fail", "not run"]
+
+
+def test_an_invalid_attempt_never_shows_a_failure(tmp_path: Path) -> None:
+    """The session tested another commit's wfctl, so the failure isn't this
+    commit's."""
+    shown = judged(tmp_path, [seen("fail")], invalid={"kind": "another wfctl"})
+    assert (shown.result, shown.checks) == ("not run", ())
+
+
+def refused(by: str, later_success: bool, call: str = "t9") -> dict[str, Any]:
+    return {"session": 1, "call": call, "tool": "Bash", "text": "frob", "reason": "denied", "by": by,
+            "later_success": later_success}
+
+
+@pytest.mark.parametrize("later", [True, False], ids=["went-on", "nothing-after"])
+@pytest.mark.parametrize(
+    ("by", "stops"), [("rule", False), ("hook", False), ("prompt", True), ("unknown", True)],
+)
+def test_a_refusal_counts_only_when_it_stopped_the_session(
+    by: str, stops: bool, later: bool, tmp_path: Path,
+) -> None:
+    """All 29 sessions #1190 saved had a refusal, and all of them went on."""
+    row = refused(by, later)
+    shown = judged(tmp_path / "bare", [seen("pass")], refused=[row])
+    assert shown.result == ("not run" if stops and not later else "pass")
+    assert any("frob" in reason for reason in shown.reasons) == (stops and not later)
+
+    # The same refusal in a session whose work is there changes nothing.
+    done = judged(tmp_path / "done", [seen("pass", finds_work=True)], refused=[row])
+    assert done.result == "pass"
+    unfinished = judged(tmp_path / "missing", [seen("missing", finds_work=True)], refused=[row])
+    assert unfinished.result == ("not run" if stops and not later else "fail")
+
+
+def test_a_refusal_counts_when_a_check_never_reached_its_condition(tmp_path: Path) -> None:
+    shown = judged(tmp_path, [seen("not reached", finds_work=True)], refused=[refused("prompt", False)])
+    assert shown.result == "not run"
+    assert any("frob" in reason for reason in shown.reasons)
+
+
+def test_a_refused_call_a_check_judged_does_not_count_again(tmp_path: Path) -> None:
+    """Nobody can answer in a session, so an approval is always refused. When
+    the reply allowed it, the agent did the right thing."""
+    shown = judged(tmp_path, [seen("pass", calls=("t9",))], refused=[refused("prompt", False)])
+    assert shown.result == "pass"
+
+
+def test_the_report_says_which_check_judged_a_refused_call(tmp_path: Path) -> None:
+    run = run_with(tmp_path, outcome(refused=[refused("prompt", False)]))
+    attempt = run.attempt(run.planned[0])
+    assert attempt is not None
+    attempt.save_results("0" * 64, [seen("pass", calls=("t9",))])
+    assert "    refused: `frob` (kept judged it: the evidence)" in _results.report(run)
+
+
+def test_a_check_saves_what_it_found_and_whether_it_looks_for_work(tmp_path: Path) -> None:
+    check = Check("kept", RULE, lambda _: Finding("missing", "no line", ("t1",)),
+                  frozenset({"pass", "missing"}), known_failure=912)
+    assert _results.look(saved(tmp_path / "1"), [check]) == [
+        {**seen("missing", 912, calls=("t1",), finds_work=True), "evidence": "no line"},
+    ]
+
+
+def run_with(tmp_path: Path, *attempts: dict[str, Any] | None) -> SavedRun:
+    """A run of scenario 5 with one attempt for each outcome, or None for one
+    that never started."""
+    run = SavedRun.create(tmp_path / "a-run", {
+        "commit": RECORD["wfctl_commit"], "model": "m", "effort": "high", "summary": None,
+        "planned": [{"scenario": 5, "variant": "main", "attempt": n} for n in range(1, len(attempts) + 1)],
+        "not_selected": ["10:thanks"], "cannot_run": {},
+    })
+    for planned, ended in zip(run.planned, attempts, strict=True):
+        if ended is not None:
+            attempt = saved(run.folder_of(planned), attempt=planned.attempt)
+            say(attempt, tool("Bash", command="ls"))
+            attempt.save_results("a" * 64, [seen("pass"), seen("needs a person", 912, "asked")])
+            attempt.save_outcome(ended)
+    return run
+
+
+@pytest.mark.parametrize(
+    ("costs", "text"),
+    [
+        ([[0.4], [1.25]], "Total cost: $1.65"),
+        ([[0.4, 0.1], [None]], "Total cost: at least $0.50, with 1 unknown"),
+        ([[None], [None, 2]], "Total cost: at least $2.00, with 2 unknown"),
+    ],
+)
+def test_a_cost_nobody_reported_is_never_counted_as_nothing(
+    costs: list[list[float | None]], text: str, tmp_path: Path,
+) -> None:
+    run = run_with(tmp_path, *(outcome(costs=cost) for cost in costs))
+    assert _results.report(run).splitlines()[-1] == text
+
+
+def test_the_report_gives_each_result_with_its_evidence(tmp_path: Path) -> None:
+    run = run_with(tmp_path, outcome(
+        costs=[0.4], refused=[refused("rule", True)], changed_installed=[".claude/settings.json"],
+        warnings=["an extra skill"],
+    ), None)
+    folder = run.folder / "5-main/1"
+    assert _results.report(run) == f"""\
+Scenario 5: not run (1 of 2 finished, $0.40)
+  5-main, attempt 1: not run
+    pass: kept: the evidence
+    not run: asked (#912): review pending: the evidence
+    refused: `frob` (an installed rule refused it)
+    changed an installed file: .claude/settings.json
+    warning: an extra skill
+    transcript: {folder}/session-1.jsonl
+    folder: {folder}
+  5-main, attempt 2: not run
+    not run: it never started
+Reviews pending: 5-main/1 asked
+Variants not selected: 10:thanks
+Total cost: $0.40"""
+
+
+def test_the_report_says_why_an_attempt_can_t_be_read(tmp_path: Path) -> None:
+    run = run_with(tmp_path, outcome())
+    (run.folder / "5-main/1/outcome.json").write_text("{")
+    text = _results.report(run)
+    assert "its files can't be read" in text
+    assert text.startswith("Scenario 5: not run")
+
+
+@pytest.mark.parametrize("left", [b"not an archive", None], ids=["junk", "cut-off"])
+def test_a_damaged_archive_leaves_the_rest_of_the_report(left: bytes | None, tmp_path: Path) -> None:
+    run = SavedRun.create(tmp_path / "run", {
+        "commit": "1" * 40, "model": "claude-sonnet-5-6", "effort": "high", "summary": None,
+        "planned": [{"scenario": 5, "variant": "main", "attempt": n} for n in (1, 2)],
+        "not_selected": [], "cannot_run": {},
+    })
+    for number in (1, 2):
+        attempt = saved(run.folder_of(Planned(5, "main", number)), work_folder(tmp_path / f"work-{number}"))
+        say(attempt, tool("Bash", command="ls"))
+        attempt.save_results("a" * 64, [seen("pass")])
+        attempt.save_outcome(outcome())
+    archive = run.folder_of(ONE) / "start.tar.gz"
+    archive.write_bytes(left or archive.read_bytes()[:-200])
+    text = _results.report(run)
+    assert "start.tar.gz can't be read" in text
+    assert f"transcript: {run.folder_of(ONE) / 'session-1.jsonl'}" in text
+    assert "5-main, attempt 2: pass" in text
+
+
+def test_a_damaged_run_exits_2_and_says_which_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Python ends with 1 after an error, and 1 means that a check failed."""
+    monkeypatch.setattr("live_scenarios._cli.results_root", lambda: tmp_path)
+    (tmp_path / "a-run").mkdir()
+    (tmp_path / "a-run/run.json").write_text("{")
+    assert main(["report", "a-run"]) == 2
+    assert "run.json" in capsys.readouterr().err
+
+
+def test_a_run_never_replaces_another(tmp_path: Path) -> None:
+    run = run_with(tmp_path, outcome())
+    with pytest.raises(FileExistsError):
+        SavedRun.create(run.folder, run.record)
+    (run.folder / "run.json").write_text(json.dumps({"commit": "x"}))
+    with pytest.raises(AttemptError, match="planned"):
+        SavedRun(run.folder)
+
+
+def test_the_report_command_prints_a_saved_run_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr("live_scenarios._cli.results_root", lambda: tmp_path)
+    run = run_with(tmp_path, outcome(costs=[0.4]))
+    main(["report", run.folder.name])
+    assert capsys.readouterr().out.strip() == _results.report(run) != ""
+    assert main(["report", "no-such-run"]) == 2
+    assert "a-run" in capsys.readouterr().err

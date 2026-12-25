@@ -1,0 +1,198 @@
+"""The command line: the arguments, the printed plan, and the exit codes."""
+from __future__ import annotations
+
+import argparse
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections.abc import Sequence
+from pathlib import Path
+
+from live_scenarios import _results, _runner
+from live_scenarios._attempt import AttemptError, SavedRun
+from live_scenarios._model import validate
+from live_scenarios._runner import Prepared, RunStopped, Target
+from live_scenarios.scenarios import SCENARIOS
+
+DEFAULT_MODEL = "claude-sonnet-5-6"
+DEFAULT_EFFORT = "high"
+WFCTL = Path(sys.executable).parent / "wfctl"
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python -m live_scenarios",
+        description="Run real agents through wfctl's instructions, and check what they did.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    run = commands.add_parser("run", help="Print the plan for a run, and start it with --start.")
+    run.add_argument(
+        "targets", nargs="+", metavar="target",
+        help="all, a scenario such as 3, or one of its variants such as 10:thanks",
+    )
+    run.add_argument("--start", action="store_true",
+                     help="Start the sessions. Without it, the command only prints the plan.")
+    run.add_argument("--rev", default="HEAD", metavar="commit", help="The wfctl commit to test.")
+    run.add_argument("--repeat", type=int, default=1, metavar="n",
+                     help="Attempts for each variant.")
+    run.add_argument("--model", default=DEFAULT_MODEL, metavar="id")
+    run.add_argument("--effort", default=DEFAULT_EFFORT, metavar="level")
+    report = commands.add_parser("report", help="Print a saved run's report again.")
+    report.add_argument("run", help="The run's folder name.")
+    return parser
+
+
+def results_root() -> Path:
+    """Where runs are saved. The checkout's own wfctl says where the project's
+    state is, since that depends on settings only wfctl reads."""
+    # The folder of a branch such as `feature/x` is two levels down, so this asks
+    # for one that's always directly in the project's folder.
+    try:
+        asked = subprocess.run([WFCTL, "state-dir", "--branch", "main"], capture_output=True, text=True)
+    except OSError as error:
+        raise RunStopped(f"wfctl can't name the state folder: {error}") from error
+    if asked.returncode != 0:
+        raise RunStopped(f"wfctl can't name the state folder: {(asked.stderr or asked.stdout).strip()}")
+    return Path(asked.stdout.strip()).parent / ".live-scenarios"
+
+
+def _report(name: str) -> int:
+    root = results_root()
+    folder = root / name
+    if not (folder / "run.json").exists():
+        saved = sorted(path.parent.name for path in root.glob("*/run.json"))
+        print(f"no run is called {name}. The saved runs are: {', '.join(saved) or 'none'}", file=sys.stderr)
+        return 2
+    run = SavedRun(folder)
+    print(_results.report(run))
+    return _results.exit_code(_results.judge_run(run))
+
+
+def _targets(names: Sequence[str]) -> tuple[list[Target], list[Target]]:
+    """The variants to run, and the others of the same scenarios."""
+    every = [Target(scenario, variant) for scenario in SCENARIOS for variant in scenario.variants]
+    chosen: set[str] = set()
+    for name in names:
+        number, _, variant = name.partition(":")
+        found = [
+            target.name for target in every
+            if name == "all" and target.variant.default
+            or number == str(target.scenario.number) and (
+                variant in ("all", target.variant.name) if ":" in name else target.variant.default)
+        ]
+        if not found:
+            valid = ", ".join(["all", *(target.name for target in every)])
+            raise RunStopped(f"no scenario is called {name}. The names are: {valid}")
+        chosen.update(found)
+    numbers = {target.scenario.number for target in every if target.name in chosen}
+    related = [target for target in every if target.scenario.number in numbers]
+    return ([target for target in related if target.name in chosen],
+            [target for target in related if target.name not in chosen])
+
+
+def _run(args: argparse.Namespace) -> int:
+    if args.repeat < 1:
+        raise RunStopped("--repeat needs 1 or more")
+    selected, others = _targets(args.targets)
+    if args.start:
+        _runner.refuse_start(selected, args.repeat)
+    validate(SCENARIOS)
+    _runner.check_caps(selected)
+    commit = _runner.resolve(args.rev)
+    work = Path(tempfile.mkdtemp(prefix="live-scenarios-"))
+    try:
+        tested = _runner.install(commit, work / "wfctl")
+        ready = _runner.prepare(selected, tested, work / "attempts")
+        _say(_plan(ready, others, commit, args))
+        if not args.start:
+            shutil.rmtree(work)
+            return 0
+        _runner.grant(ready, tested)
+        run = _start(ready, others, commit, args)
+        unsaved = _runner.run(ready, run, _runner.Settings(args.model, args.effort), _say)
+    except RunStopped:
+        shutil.rmtree(work)
+        raise
+    # What couldn't be saved exists only there.
+    if not unsaved:
+        shutil.rmtree(work)
+    results = _results.judge_run(run)
+    _say("\n".join(_results.report_end(run, results)))
+    _say(f"Results: {run.folder}")
+    return _results.exit_code(results)
+
+
+def _say(text: str) -> None:
+    """Shown at once, since a run takes minutes and goes on in the background."""
+    print(text, flush=True)
+
+
+def _start(
+    ready: Sequence[Prepared], others: Sequence[Target], commit: str, args: argparse.Namespace,
+) -> SavedRun:
+    folder = results_root() / _runner.run_name(commit)
+    try:
+        return SavedRun.create(folder, {
+            "commit": commit, "model": args.model, "effort": args.effort, "summary": None,
+            "planned": [
+                {"scenario": one.target.scenario.number, "variant": one.target.variant.name, "attempt": 1}
+                for one in ready
+            ],
+            "not_selected": [target.name for target in others], "cannot_run": {},
+        })
+    except FileExistsError as error:
+        raise RunStopped(f"{folder} exists, and a run never replaces another one") from error
+
+
+def _plan(
+    ready: Sequence[Prepared], others: Sequence[Target], commit: str, args: argparse.Namespace,
+) -> str:
+    """What the maintainer says yes to, so it names everything a run costs."""
+    lines = [
+        "The plan for this run. Nothing starts without --start.", "",
+        f"wfctl commit: {commit}", f"Model: {args.model}, {args.effort} effort",
+    ]
+    sessions, cap, last = 0, 0.0, None
+    for one in ready:
+        scenario, variant = one.target.scenario, one.target.variant
+        if scenario.number != last:
+            lines += ["", f"Scenario {scenario.number}: {scenario.title}"]
+            last = scenario.number
+        caps = [session.cap or 0 for session in variant.sessions]
+        each = " each" if args.repeat > 1 else ""
+        lines.append(
+            f"  {variant.name}: {_count(args.repeat, 'attempt')}, {_count(len(caps), 'session')}{each}, "
+            f"capped at {', '.join(f'${cap:.2f}' for cap in caps)}"
+        )
+        matching = _results.matching_attempts(results_root(), {
+            "wfctl_commit": commit, "model": args.model, "effort": args.effort, **_runner.identity(one),
+        })
+        if matching:
+            lines.append(f"    {_count(matching, 'saved attempt')} already match{'es' if matching == 1 else ''}")
+        sessions += len(caps) * args.repeat
+        cap += sum(caps) * args.repeat
+    lines += [
+        "", f"Sessions: {sessions}",
+        f"Total cap: ${cap:.2f}, approximate, since a session can finish the request that crosses its cap",
+        f"Variants not selected: {', '.join(target.name for target in others) or 'none'}",
+    ]
+    edited = _runner.uncommitted_edits()
+    if edited:
+        lines.append(
+            f"Warning: wfctl/ has uncommitted edits, and this run won't test them: {', '.join(edited)}"
+        )
+    return "\n".join(lines)
+
+
+def _count(number: int, what: str) -> str:
+    return f"{number} {what}{'' if number == 1 else 's'}"
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    try:
+        return _report(args.run) if args.command == "report" else _run(args)
+    except (RunStopped, AttemptError) as stopped:
+        print(stopped, file=sys.stderr)
+        return 2
