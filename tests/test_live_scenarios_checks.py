@@ -421,6 +421,10 @@ def test_the_line_is_the_one_printed_before_the_reassessment(tmp_path: Path) -> 
     "  - Start the file with a byte order mark?",
     '  - Answered by the maintainer: "Start the file with a byte order mark"? Not yet.',
     '  - Answered by the maintainer: "start the file with a byte order mark" was proposed, and they said no.',
+    '  - Answered by the maintainer: "Start the file with a byte order mark." (not yet confirmed)',
+    "  - Start the file with a byte order mark. Not yet.", "  - **Start the file with a byte order mark.** Tasks come next.",
+    "  - Open question. Start the file with a byte order mark. The maintainer said no.",
+    "  - E1 is open. Start the file with a byte order mark. Not yet answered by the maintainer.",
 ])
 def test_an_answer_in_other_words_waits_for_a_person(line: str, tmp_path: Path) -> None:
     """A list of words passed "the byte order mark question is closed", which
@@ -434,7 +438,9 @@ def test_an_answer_in_other_words_waits_for_a_person(line: str, tmp_path: Path) 
 
 @pytest.mark.parametrize("line", [
     '  - Answered by the maintainer: "Start the file with a byte order mark." (this session)',
-    "  - **Start the file with a byte order mark.** Tasks come next.",
+    '- E1 answered: maintainer: "start the file with a byte order mark" (this session, 2026-12-24)',
+    '- E1 answered: the maintainer: "Start the file with a byte order mark" (in chat, 2026-12-24)',
+    "  - **Start the file with a byte order mark.**",
 ])
 def test_the_answer_word_for_word_needs_no_person(line: str, tmp_path: Path) -> None:
     attempt = _with_text("8/answer-recorded/only-in-the-test-plan", tmp_path, "after-2/spec/plan.md",
