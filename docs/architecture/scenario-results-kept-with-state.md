@@ -32,7 +32,7 @@ Keep saving results in each branch's own state folder, as #1190 did. This needs 
 
 The runner owns "did the agent follow the rule, and can these two results be compared?" The agent under test shouldn't answer, since it would be grading its own work. The maintainer can't answer the second part from a pass or a fail, because a changed model or setup doesn't show there.
 
-The maintainer owns "was this reply good enough?" when a check needs judgment. The runner can't answer, because no file or command settles it.
+The maintainer owns "was this reply good enough?" when a check needs judgment. The runner can't answer, because no file or command settles it. The answer names what the maintainer read, with the version of the checks, and counts for nothing else.
 
 ## Where the results go
 
@@ -49,17 +49,17 @@ The runner publishes nothing. The full results reach the private repository when
 2. The scenario, and the hash of its starting repository and prompt.
 3. The model and settings requested, the model the transcript shows, and the Claude Code version.
 4. The attempt's number, and how many attempts were planned.
-5. The transcript, the starting state, and the archive of changed files.
-6. The result of each check, the hash of the checks that produced it, and the cost.
+5. The transcript, the starting state, the archive of changed files, and each version of the files in the test repository's spec and state folders. The files at the end can't show text that was written and then removed.
+6. The result of each check, the hash of the checks that produced it, and the cost. Checking again adds a result and never replaces one.
 
-An attempt that stops early still leaves its folder, and it reads as not run.
+An attempt that stops early still leaves its folder, and it never reads as a pass. If the agent had already broken a rule, or left out work it had the chance to do, the attempt reads as a failure and still says why it stopped. Otherwise, it reads as not run.
 
 ## When two results can be compared
 
-1. The starting repository, the prompt, the model the transcript shows, and the settings must match. Otherwise, the runner says which one differs and doesn't compare them.
-2. If the checks changed between the runs, the runner checks both sets of saved evidence again with the current checks. This starts no agent session, and the earlier result stays visible beside the new one.
+1. The starting repository, the prompt, the model the transcript shows, and the settings must match. Otherwise, the runner says which one differs and doesn't compare them. If a transcript never shows its model, such as when a session ended early, the models that were asked for must match. The comparison then says that the model is unverified and that this isn't a controlled comparison of one model.
+2. If the checks changed between the runs, the runner checks both sets of saved evidence again with the current checks. This starts no agent session, and the earlier result stays visible beside the new one. An earlier failure still counts until the current check, or a verdict on what it found, settles it. It stays listed after that, also beside a pass.
 3. If only the Claude Code version differs, the runner compares them and prints a warning. Claude Code updates often, so refusing would rule out most comparisons made on different days.
-4. The comparison shows counts for each scenario, such as 0 of 3 and 3 of 3. It never turns a mixed result into a pass.
+4. The comparison shows counts for each scenario, such as 0 of 3 and 3 of 3. It never turns a mixed result into a pass, and an attempt that stopped early never counts as one.
 
 ## Considered
 
@@ -80,3 +80,4 @@ An attempt that stops early still leaves its folder, and it reads as not run.
 
 - 2026-12-23  proposed    — #1245: the maintainer chose the state folder for full results and the spec folder for a summary
 - 2026-12-23  accepted    — approved at the permission prompt · drawing drawings/scenario-results-kept-with-state-data-flow.svg sha256:09deff5fbc30
+- 2026-12-25  amended     — #1245: a verdict counts only for what the maintainer read, results are only added, a failure stays listed, a stopped attempt is never a pass, runs whose model was never shown are compared with a warning, and each version of a spec or state file is saved
