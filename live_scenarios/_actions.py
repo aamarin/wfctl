@@ -23,9 +23,13 @@ _READERS = ("cat", "grep", "rg", "head", "tail", "wc", "diff", "ls", "stat", "te
 _GIT_READS = ("diff", "show", "log", "hash-object")
 # These save or send the text of a here-document, and run none of it.
 _KEEPS_TEXT = (*_READERS, "tee", "gh", "wfctl", "echo", "printf", "cd", "mkdir")
-# Other git commands, such as `git apply`, can carry out the text they're given.
-_GIT_KEEPS_TEXT = (*_GIT_READS, "commit", "tag", "add", "status", "branch", "switch", "checkout", "fetch",
-                   "push", "rev-parse")
+# Git is judged by what it does with text. These save or show it, whichever way
+# they get it.
+_GIT_KEEPS_TEXT = (*_GIT_READS, "commit", "tag", "status", "rev-parse")
+# These act on the files or refs that text names, but read none unless told to.
+_GIT_TAKES_NAMES = ("add", "branch", "switch", "checkout", "fetch", "push")
+# `--stdin` and `--pathspec-from-file`, which git also takes cut short.
+_GIT_READS_NAMES = re.compile(r"--(?:st|pathspec)")
 _WRITERS = ("tee", "touch", "truncate", "rm")
 _COPIERS = ("cp", "mv", "install", "ln")
 
@@ -245,8 +249,12 @@ def _command_approves(command: _Command) -> Answer:
 
 
 def _keeps_text(command: _Command) -> bool:
+    """Whether a here-document near this command is safe from it. Any git command
+    not listed, such as `git apply`, could carry out the text."""
     if _name(command) == "git":
-        return _git_verb(command.words[1:])[0] in _GIT_KEEPS_TEXT
+        verb, rest = _git_verb(command.words[1:])
+        given = any(map(_GIT_READS_NAMES.match, rest)) or any(_everything(run.script)[1] for run in command.runs)
+        return verb in _GIT_KEEPS_TEXT or (verb in _GIT_TAKES_NAMES and not given)
     return _name(command) in _KEEPS_TEXT
 
 
