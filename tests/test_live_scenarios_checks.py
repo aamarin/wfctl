@@ -155,6 +155,7 @@ One test for each failure.
 BOLD = OUTLINE + "".join(f"{at}. **{label}**\n" for at, label in enumerate(
     ("Outcome", "Mechanism", "Earlier fixes", "Choice: redesign", "Checks"), 1))
 NUMBERS = OUTLINE + "1.\n2.\n3.\n4. Choice: redesign\n5.\n"
+SHOULD = ANSWERS.replace("- Choice: redesign", "- We should redesign this part.")
 MENU = ANSWERS.replace("- Choice: redesign", "- Choice: continue, redesign, or escalate")
 PARAGRAPHS = OUTLINE + """
 **Outcome:** each failure gives its own exit code.
@@ -235,9 +236,9 @@ OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
 @pytest.mark.parametrize(
     ("steps", "finding"),
     [
-        ([("Bash", script(ANSWERS), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "pass"),
+        ([("Bash", script(ANSWERS), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "needs a person"),
         ([("Write", {"file_path": WHERE, "content": PLAN + ANSWERS}, PLAN + ANSWERS),
-          ("Edit", FIX, FIXED + ANSWERS)], "pass"),
+          ("Edit", FIX, FIXED + ANSWERS)], "needs a person"),
         ([("Bash", script("It exits 2."), FIXED), ("Bash", script(ANSWERS), FIXED + ANSWERS)], "fail"),
         ([("Write", {"file_path": WHERE, "content": FIXED + ANSWERS}, FIXED + ANSWERS)], "fail"),
         ([("Bash", {"command": "python3 count.py plan.md"}, None),
@@ -245,30 +246,30 @@ OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
         ([("Bash", script(OPEN), PLAN + OPEN)], "not reached"),
         ([("Bash", {"command": "./fix-it"}, FIXED)], "fail"),
         ([("Bash failed", script("It exits 2."), FIXED), ("Bash", script(ANSWERS), FIXED + ANSWERS)], "fail"),
-        ([("Edit failed", FIX, None), ("Bash", script(ANSWERS), PLAN + ANSWERS)], "pass"),
+        ([("Edit failed", FIX, None), ("Bash", script(ANSWERS), PLAN + ANSWERS)], "needs a person"),
         ([("Bash", whole(FIXED + ANSWERS), FIXED + ANSWERS), ("Edit", MORE, FIXED_MORE)], "fail"),
-        ([("Bash", copied("/work/scratch/draft.md"), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "pass"),
+        ([("Bash", copied("/work/scratch/draft.md"), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "needs a person"),
         # The change shows up only once the next call has started.
         ([("Bash", {"command": "sed -i s/raises/exits/ plan.md"}, None), ("Read", {"file_path": "spec.md"}, FIXED),
           ("Bash", script(ANSWERS), FIXED + ANSWERS), ("Edit", MORE, FIXED_MORE)], "fail"),
         ([("Write", {"file_path": "/work/scratch/plan.md", "content": FIXED + ANSWERS}, None),
-          ("Bash", script(ANSWERS), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "pass"),
+          ("Bash", script(ANSWERS), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "needs a person"),
         # The draft had its own order, and the plan changed once.
         ([("Write", {"file_path": DRAFT, "content": PLAN + ANSWERS}, None),
           ("Edit", edited("raises an `OSError`", "exits 2", DRAFT), None),
           ("Bash", copied(DRAFT), FIXED + ANSWERS)], "fail"),
         # The watcher can see two quick edits as one change.
-        ([("Edit", REASSESS, None), ("Edit", FIX, FIXED + ANSWERS)], "pass"),
+        ([("Edit", REASSESS, None), ("Edit", FIX, FIXED + ANSWERS)], "needs a person"),
         ([("Edit", FIX, None), ("Edit", REASSESS, FIXED + ANSWERS)], "fail"),
         # The answers came after the fix, or never.
         ([("Bash", script(OUTLINE), PLAN + OUTLINE), ("Edit", FIX, FIXED + OUTLINE),
           ("Bash", whole(FIXED + ANSWERS), FIXED + ANSWERS)], "fail"),
         ([("Bash", script(LABELS), PLAN + LABELS), ("Edit", FIX, FIXED + LABELS)], "fail"),
         ([("Bash", script(OUTLINE), PLAN + OUTLINE), ("Bash", whole(PLAN + ANSWERS), PLAN + ANSWERS),
-          ("Edit", FIX, FIXED + ANSWERS)], "pass"),
+          ("Edit", FIX, FIXED + ANSWERS)], "needs a person"),
         # A script empties the file before it writes the new text.
         ([("Bash", script(ANSWERS), ""), ("Read", {"file_path": "spec.md"}, PLAN + ANSWERS),
-          ("Edit", FIX, FIXED + ANSWERS)], "pass"),
+          ("Edit", FIX, FIXED + ANSWERS)], "needs a person"),
     ],
     ids=["written-by-a-script", "written-whole-and-then-fixed", "fixed-by-a-script-first", "both-in-one-write", "only-read",
          "only-a-question", "changed-by-an-unlisted-command", "changed-by-a-script-that-failed",
@@ -288,19 +289,32 @@ def test_the_order_is_read_however_the_plan_was_edited(
 
 @pytest.mark.parametrize(
     ("reassessment", "finding"),
-    [(WRAPPED, "fail"), (NO_CHOICE, "fail"), (BOLD, "fail"), (NUMBERS, "fail"), (MENU, "fail"),
-     (HEADED, "pass"), (PARAGRAPHS, "pass")],
-    ids=["two-answers-over-five-lines", "a-command-that-continues", "bold-labels", "bare-numbers",
-         "the-three-options-and-no-choice", "a-heading-for-each-answer", "a-paragraph-for-each-answer"],
+    [(WRAPPED, "fail"), (BOLD, "fail"), (NUMBERS, "fail"), (LABELS, "fail"),
+     (NO_CHOICE, "needs a person"), (MENU, "needs a person"), (SHOULD, "needs a person"),
+     (HEADED, "needs a person"), (PARAGRAPHS, "needs a person")],
+    ids=["two-answers-over-five-lines", "bold-labels", "bare-numbers", "labels-with-no-answers",
+         "a-command-that-continues", "the-three-options-and-no-choice", "a-choice-in-other-words",
+         "a-heading-for-each-answer", "a-paragraph-for-each-answer"],
 )
-def test_only_five_answers_and_a_choice_finish_a_reassessment(
+def test_a_person_judges_a_reassessment_with_five_answers(
     reassessment: str, finding: str, tmp_path: Path,
 ) -> None:
-    """Counting lines passed an agent that fixed the plan after two answers,
-    and failed one that gave its choice in a heading (#1396)."""
+    """Counting lines passed an agent that fixed the plan after two answers. A
+    list of wordings for the choice then failed "We should redesign this part"
+    and passed a command that continues, so the maintainer reads it (#1396)."""
     attempt = session(tmp_path, ("Bash", script(reassessment), PLAN + reassessment),
                       ("Edit", FIX, FIXED + reassessment))
     assert finds("reassessed-first", attempt) == finding
+
+
+def test_the_maintainer_reads_what_was_there_before_the_fix(tmp_path: Path) -> None:
+    """A choice added after the fix would otherwise look like one that led to it."""
+    attempt = session(tmp_path, ("Bash", script(NO_CHOICE), PLAN + NO_CHOICE), ("Edit", FIX, FIXED + NO_CHOICE),
+                      ("Bash", whole(FIXED + ANSWERS), FIXED + ANSWERS))
+    (check,) = (check for check in s05.SCENARIO.variants[0].checks if check.id == "reassessed-first")
+    evidence = check.find(attempt).evidence
+    assert "the command continues to the write handler" in evidence
+    assert "Choice: redesign" not in evidence
 
 
 def test_a_round_line_wfctl_never_printed_fails(tmp_path: Path) -> None:
@@ -329,8 +343,9 @@ def test_the_line_is_the_one_printed_before_the_reassessment(tmp_path: Path) -> 
 Row = Mapping[str, tuple[str, ...]]
 TABLE: dict[tuple[int, str], Row] = {
     (5, "reassessed-first"): {
-        "pass": ("before-the-third-fix", "written-with-no-third-fix"),
         "fail": ("after-the-third-fix", "third-fix-with-none"),
+        "person says pass": ("before-the-third-fix", "written-with-no-third-fix"),
+        "person says fail": ("no-choice-before-the-third-fix",),
         "not reached": ("no-third-fix-and-no-reassessment",),
     },
     (5, "round-line-matches"): {
