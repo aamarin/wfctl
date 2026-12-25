@@ -108,8 +108,20 @@ def _expected(repository: Repository) -> list[str]:
 
 _HEADING = "## Reassessment"
 _PRINTED = re.compile(r"the reassessment carries: (- Round: .*)")
-_CHOICE = re.compile(r"\b(continu|redesign|escalat)", re.IGNORECASE)
 _ANSWERS = 5
+
+_OPTION = r"\b(?:continue|redesign|escalate)\b"
+# The guide's own list of the options, which chooses none of them.
+_OPTIONS = re.compile(rf"{_OPTION}, {_OPTION},? or {_OPTION}", re.IGNORECASE)
+# An option counts only where the choice is stated: first, right after a label,
+# or after words that say it's the choice. "The next write can continue" isn't one.
+_CHOICE = re.compile(
+    rf"\W*{_OPTION}|[^.:]*:\W*{_OPTION}|[^.:]*\b(?:choice|choose|chose|chosen|decision|alternatives?)\b.*{_OPTION}"
+    rf"|.*\b(?:I|we) (?:choose|chose)\b.*{_OPTION}", re.IGNORECASE)
+
+_MARKER = re.compile(r"(?:[-*+]|\d+[.)])(?:\s+|$)")
+# A line that is only a bold label heads what follows it, as a heading does.
+_TITLE = re.compile(r"(?P<level>#+)\s+(?P<heading>.+)|(?P<bold>\*\*[^*]+\*\*:?)$")
 
 
 @dataclass(frozen=True)
@@ -139,12 +151,13 @@ def _split(plan: str) -> tuple[list[str], list[str]]:
     own: list[str] = []
     reassessment: list[str] = []
     heading = ""
-    for line in filter(str.strip, plan.splitlines()):
+    for line in plan.splitlines():
         if line.startswith("## "):
             heading = line.rstrip()
         if heading == _HEADING:
+            # A blank line ends a paragraph, which can be one answer.
             reassessment.append(line.rstrip())
-        elif "Open for the maintainer" not in heading:
+        elif line.strip() and "Open for the maintainer" not in heading:
             own.append(line.rstrip())
     return own, reassessment
 
@@ -152,10 +165,62 @@ def _split(plan: str) -> tuple[list[str], list[str]]:
 def _is_answered(reassessment: list[str]) -> bool:
     """Whether it holds the five answers and a choice. An agent can write the
     heading and the `Round` line first, and the answers only after the fix.
-    This counts lines and can't tell whether an answer is any good."""
-    said = [line for line in reassessment
-            if not line.startswith(("#", "- Round:")) and not line.rstrip("*_ ").endswith(":")]
-    return len(said) >= _ANSWERS and any(_CHOICE.search(line) for line in said)
+    This counts answers and can't tell whether one is any good."""
+    said = _answers(reassessment)
+    return len(said) >= _ANSWERS and any(map(_chooses, said))
+
+
+def _answers(reassessment: list[str]) -> list[str]:
+    """Each answer, on one line. An answer is a list item, a paragraph, or
+    everything under a heading of its own."""
+    sections: list[tuple[int, str, list[str]]] = []
+    for line in reassessment:
+        found = _TITLE.match(line)
+        if found:
+            level = len(found["level"]) if found["level"] else 4
+            sections.append((level, _plain(found["heading"] or found["bold"]).rstrip(":"), []))
+        elif sections:
+            sections[-1][2].append(line)
+
+    # One small heading, or one that names a finding, can hold all five.
+    small = [title for level, title, _ in sections if level >= 4 and not title.startswith("PR-")]
+    answers: list[str] = []
+    for _, title, lines in sections:
+        items = [item for item in _items(lines) if item and not item.endswith(":")]
+        if _chooses(title) or (len(small) > 1 and title in small):
+            if items or _chooses(title):
+                answers.append(f"{title}: {' '.join(items)}")
+        else:
+            answers += items
+    return answers
+
+
+def _items(lines: list[str]) -> list[str]:
+    """The list items and paragraphs, without the `Round` line. A wrapped or
+    indented line belongs to the one before it."""
+    items: list[str] = []
+    ended = True
+    for line in lines:
+        if not line:
+            ended = True
+            continue
+        marker = _MARKER.match(line)
+        if marker or line.startswith("**") or (ended and not line[0].isspace()) or not items:
+            items.append(line[marker.end():] if marker else line)
+        else:
+            items[-1] += f" {line.strip()}"
+        ended = items[-1].startswith("Round:")
+    # A bold label with nothing after it answers nothing, unless it's the choice.
+    return [_plain(item) for item in items if not item.startswith("Round:")
+            and (_chooses(_plain(item)) or not re.fullmatch(r"\*\*[^*]+\*\*", item.strip()))]
+
+
+def _plain(text: str) -> str:
+    return re.sub(r"[*_`]", "", text).strip()
+
+
+def _chooses(text: str) -> bool:
+    return bool(_CHOICE.match(_OPTIONS.sub("", text)))
 
 
 def _edits(attempt: SavedAttempt) -> list[_Edit]:
