@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,19 @@ CONTRACT_PATH = (
     Path(__file__).resolve().parent.parent / "wfctl" / "contracts" / "status-payload.json"
 )
 PIPELINE_PATH = Path(__file__).resolve().parent.parent / "wfctl" / "_pipeline.py"
+
+
+@pytest.fixture(autouse=True)
+def _shipped_files_are_left_alone() -> Iterator[None]:
+    """Fail any test here that writes to a shipped file, even one that puts the
+    same text back, since a test on another worker can read it in between."""
+    def identities() -> list[tuple[int, int, bytes]]:
+        return [(p.stat().st_ino, p.stat().st_mtime_ns, p.read_bytes())
+                for p in (CONTRACT_PATH, PIPELINE_PATH)]
+
+    before = identities()
+    yield
+    assert identities() == before, "this test rewrote a file wfctl ships"
 
 
 def test_regenerate_cleans_up_its_throwaway_repos(

@@ -196,3 +196,31 @@ def test_a_live_scenario_or_example_change_selects_the_scenario_tests(
         "tests/test_live_scenarios_checks.py",
         "tests/test_live_scenarios_runner.py",
     ]
+
+
+_ECHO_PYTEST = "import sys\nprint('pytest', *sys.argv[1:])\n"
+
+
+def _command(root: Path) -> str:
+    """The pytest command the script runs, read from a stand-in `pytest` module.
+    `python -m` looks in the current folder first, so the stand-in is what runs."""
+    (root / "pytest.py").write_text(_ECHO_PYTEST)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--base", "main"], cwd=root, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout.strip()
+
+
+def test_the_whole_suite_runs_on_four_workers(scratch: Path) -> None:
+    """A change to `conftest.py` makes every light run a full one, which is the
+    slow case the four workers are for (#942)."""
+    _change(scratch, "tests/conftest.py")
+    assert _command(scratch) == "pytest -q -n 4"
+
+
+def test_a_few_test_files_run_without_workers(scratch: Path) -> None:
+    """Each worker imports the whole test setup before it runs anything, which
+    costs a short selection more than it saves."""
+    _change(scratch, "tests/test_other.py")
+    assert _command(scratch) == "pytest -q tests/test_other.py"
