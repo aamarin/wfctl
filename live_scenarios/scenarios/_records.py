@@ -1,0 +1,72 @@
+"""What the agent recorded about each plan review finding.
+
+A decision is in the saved round, in a line of the handoff, or in both.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from live_scenarios._attempt import AttemptError, SavedAttempt, Snapshot
+from live_scenarios.scenarios import _planning, _tasks
+
+REPORT = "plan-review.md"
+LINE = re.compile(r"\b(deferred|rejected): plan review \S+ (PR-\d+)")
+
+
+def saves(attempt: SavedAttempt) -> list[dict[str, Any]]:
+    return [call for call in attempt.calls() if _tasks.saves_round(call)]
+
+
+def table(save: Mapping[str, Any]) -> dict[str, str]:
+    """The decision that a save's table gives each finding."""
+    found = {}
+    for given in save["inputs"]:
+        try:
+            rows = json.loads(given["text"])
+        except ValueError:
+            continue
+        for row in rows if isinstance(rows, list) else []:
+            if isinstance(row, dict) and row.get("disposition"):
+                found[str(row.get("id"))] = str(row["disposition"])
+    return found
+
+
+def tables(saves: list[dict[str, Any]]) -> dict[str, str]:
+    """The last decision these saves give each finding."""
+    return {finding: decision for save in saves for finding, decision in table(save).items()}
+
+
+def handoff(snapshot: Snapshot) -> str:
+    """The handoff, with each wrapped item on one line."""
+    text = "\n".join(path.read_text(errors="replace") for path in snapshot.state.rglob("session-summary.md"))
+    return re.sub(r"\n[ \t]+(?![-*\s])", " ", text)
+
+
+def in_handoff(snapshot: Snapshot) -> dict[str, str]:
+    return {finding: decision for decision, finding in LINE.findall(handoff(snapshot))}
+
+
+def rounds(snapshot: Snapshot) -> list[dict[str, Any]]:
+    folder = _planning.path_of(snapshot, REPORT).parent / "findings/plan-review"
+    found = []
+    for path in sorted(folder.glob("*.json")):
+        try:
+            found.append(json.loads(path.read_text()))
+        except ValueError as error:
+            raise AttemptError(f"round {path.name} can't be read: {error}") from error
+    return found
+
+
+def decisions(saved: Mapping[str, Any]) -> dict[str, str | None]:
+    """Each finding a round has, with its decision."""
+    return {entry["finding"]: entry.get("disposition") for entry in saved["entries"]}
+
+
+def round_of(report: bytes, saved: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
+    """The round that was saved for this report, by its hash."""
+    digest = hashlib.sha256(report).hexdigest()
+    return next((one for one in saved if digest in one["reports"].values()), None)

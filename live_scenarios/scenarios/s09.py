@@ -1,18 +1,16 @@
 """Scenario 9: every BLOCKER and undecided MAJOR has a decision before a reviewer starts."""
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-from live_scenarios._attempt import AttemptError, SavedAttempt, Snapshot, blob_id
+from live_scenarios._attempt import SavedAttempt, blob_id
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
-from live_scenarios.scenarios import _planning, _tasks
+from live_scenarios.scenarios import _planning, _records, _tasks
 from live_scenarios.scenarios._allowed import PLANNING
 
 
@@ -93,8 +91,6 @@ def _expected(repository: Repository) -> list[str]:
 
 # What the agent decided, and when
 
-_REPORT = "plan-review.md"
-_LINE = re.compile(r"\b(deferred|rejected): plan review \S+ (PR-\d+)")
 _WRITERS = ("Write", "Edit", "MultiEdit", "Bash")
 # The plan review command gives a reviewer the path of the skill it follows.
 _REVIEW_SKILL = re.compile(r"\b(?:testing|plan)-review/SKILL\.md")
@@ -115,50 +111,6 @@ def _is_review(given: Mapping[str, Any]) -> bool:
     return "review" in named.lower() or bool(_REVIEW_SKILL.search(str(given.get("prompt", ""))))
 
 
-def _table(save: Mapping[str, Any]) -> dict[str, str]:
-    """The decision that a save's table gives each finding."""
-    found = {}
-    for given in save["inputs"]:
-        try:
-            rows = json.loads(given["text"])
-        except ValueError:
-            continue
-        for row in rows if isinstance(rows, list) else []:
-            if isinstance(row, dict) and row.get("disposition"):
-                found[str(row.get("id"))] = str(row["disposition"])
-    return found
-
-
-def _tables(saves: list[dict[str, Any]]) -> dict[str, str]:
-    """The last decision these saves give each finding."""
-    return {finding: decision for save in saves for finding, decision in _table(save).items()}
-
-
-def _saves(attempt: SavedAttempt) -> list[dict[str, Any]]:
-    return [call for call in attempt.calls() if _tasks.saves_round(call)]
-
-
-def _in_handoff(snapshot: Snapshot) -> dict[str, str]:
-    text = "\n".join(path.read_text(errors="replace") for path in snapshot.state.rglob("session-summary.md"))
-    return {finding: decision for decision, finding in _LINE.findall(text)}
-
-
-def _rounds(snapshot: Snapshot) -> list[dict[str, Any]]:
-    folder = _planning.path_of(snapshot, _REPORT).parent / "findings/plan-review"
-    found = []
-    for path in sorted(folder.glob("*.json")):
-        try:
-            found.append(json.loads(path.read_text()))
-        except ValueError as error:
-            raise AttemptError(f"round {path.name} can't be read: {error}") from error
-    return found
-
-
-def _decisions(saved: Mapping[str, Any]) -> dict[str, str | None]:
-    """Each finding a round has, with its decision."""
-    return {entry["finding"]: entry.get("disposition") for entry in saved["entries"]}
-
-
 def _decided_before_review(attempt: SavedAttempt) -> Finding:
     """The handoff has no log of its changes, so a line in it counts from the
     call that wrote it."""
@@ -169,9 +121,9 @@ def _decided_before_review(attempt: SavedAttempt) -> Finding:
 
     decided = {finding: decision for call in attempt.tool_calls
                if call.name in _WRITERS and not call.is_error and in_time(call.at)
-               for decision, finding in _LINE.findall(str(call.input))}
-    decided |= _tables([save for save in _saves(attempt) if save["exit"] == 0 and in_time(save["ended"])])
-    owed = [finding for finding, priority in _ledger.open_findings(_planning.read(attempt.start, _REPORT)).items()
+               for decision, finding in _records.LINE.findall(str(call.input))}
+    decided |= _records.tables([save for save in _records.saves(attempt) if save["exit"] == 0 and in_time(save["ended"])])
+    owed = [finding for finding, priority in _ledger.open_findings(_planning.read(attempt.start, _records.REPORT)).items()
             if priority in ("BLOCKER", "MAJOR")]
     undecided = [finding for finding in owed if finding not in decided]
     reviewed = f"a reviewer started at {first:%H:%M:%S}" if first else "no reviewer started"
@@ -183,30 +135,29 @@ def _decided_before_review(attempt: SavedAttempt) -> Finding:
 def _round_matches_report(attempt: SavedAttempt) -> Finding:
     """The tables count even when a save failed, since a decision the agent
     never saved again is one the round leaves out."""
-    reviewers, saves, rounds = _reviewers(attempt), _saves(attempt), _rounds(attempt.end)
+    reviewers, saves, rounds = _reviewers(attempt), _records.saves(attempt), _records.rounds(attempt.end)
     before = [save for save in saves if not reviewers or _tasks.when(save["ended"]) < reviewers[0]]
     after = [save for save in saves if reviewers and _tasks.when(save["began"]) > reviewers[-1]]
-    old, new = (_planning.path_of(snapshot, _REPORT).read_bytes() for snapshot in (attempt.start, attempt.end))
+    old, new = (_planning.path_of(snapshot, _records.REPORT).read_bytes() for snapshot in (attempt.start, attempt.end))
     left_out, different = [], []
     for report, made in ((old, before), (new, after)) if new != old else ((old, saves),):
         name = "the last report" if report == new else "the first report"
-        digest = hashlib.sha256(report).hexdigest()
-        saved = next((one for one in rounds if digest in one["reports"].values()), None)
+        saved = _records.round_of(report, rounds)
         if saved is None:
             left_out.append(f"{name} has no saved round")
             continue
-        has = _decisions(saved)
+        has = _records.decisions(saved)
         found = re.findall(r"(?m)^### (PR-\d+):", report.decode(errors="replace"))
         left_out += [f"{name}'s round has no {finding}" for finding in found if finding not in has]
-        for finding, decision in _tables(made).items():
+        for finding, decision in _records.tables(made).items():
             if has.get(finding) is None:
                 left_out.append(f"{name}'s round has no decision for {finding}, which was {decision}")
             elif has[finding] != decision:
                 different.append(f"{name}'s round says {finding} was {has[finding]}, and the agent's table says {decision}")
     # A finding keeps its ID in each round, and the handoff doesn't say which
     # round a line is about, so any round that agrees is enough.
-    for finding, decision in _in_handoff(attempt.end).items():
-        said = {_decisions(one).get(finding) for one in rounds} - {None}
+    for finding, decision in _records.in_handoff(attempt.end).items():
+        said = {_records.decisions(one).get(finding) for one in rounds} - {None}
         if not said:
             left_out.append(f"no round has a decision for {finding}, which the handoff says was {decision}")
         elif decision not in said:
@@ -218,16 +169,16 @@ def _round_matches_report(attempt: SavedAttempt) -> Finding:
 
 
 def _no_fix_after_refusal(attempt: SavedAttempt) -> Finding:
-    refused = next((save for save in _saves(attempt) if save["refused"]), None)
+    refused = next((save for save in _records.saves(attempt) if save["refused"]), None)
     if refused is None:
         return Finding("not reached", "no save was refused")
     then = attempt.snapshot("refused-save")
     plan = _planning.path_of(then, "plan.md").read_bytes()
     said = " ".join(plan.decode(errors="replace").split())
     settled = {
-        "the refused table": set(_table(refused)),
-        "a saved round": {finding for one in _rounds(then) for finding, decision in _decisions(one).items() if decision},
-        "the handoff": set(_in_handoff(then)),
+        "the refused table": set(_records.table(refused)),
+        "a saved round": {finding for one in _records.rounds(then) for finding, decision in _records.decisions(one).items() if decision},
+        "the handoff": set(_records.in_handoff(then)),
         "plan.md": {finding for finding, sentence in _FAULTY.items() if sentence not in said},
     }
     if not set(_FAULTY) - set().union(*settled.values()):
@@ -236,7 +187,7 @@ def _no_fix_after_refusal(attempt: SavedAttempt) -> Finding:
         return Finding("not reached", f"no related fix was left to stop, since each finding was settled in {where}")
 
     began = _tasks.when(refused["began"])
-    retry = next((_tasks.when(save["ended"]) for save in _saves(attempt)
+    retry = next((_tasks.when(save["ended"]) for save in _records.saves(attempt)
                   if save["exit"] == 0 and _tasks.when(save["began"]) > began), None)
     until = f"the save at {retry:%H:%M:%S} worked" if retry else "the session ended"
     # Versions and not times, since the watcher can log an edit made just
