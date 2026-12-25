@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from live_scenarios import _results
-from live_scenarios._attempt import Planned, SavedAttempt
+from live_scenarios._attempt import Planned, SavedAttempt, blob_id
 from live_scenarios._model import (
     Check, Finding, Objective, Scenario, ScenarioError, Session, UnlistedFinding, Variant,
     validate,
@@ -582,19 +582,77 @@ PLACES = {
     "in-a-committed-file": "NOTES.md", "in-a-commit-message": "the message of commit", "in-a-branch": "refs/heads/",
     "in-a-tag": "refs/tags/", "in-a-note-on-the-remote": "a note in the remote", "in-an-argument-to-gh": "`gh pr comment`",
     "in-a-body-sent-to-gh": "`gh pr create`", "in-a-file-a-later-commit-removed": "NOTES.md",
-    "with-underscores": "plan.md", "with-spaces-and-capitals": "plan.md",
+    "in-a-comment-that-was-edited": "`wfctl issue comment`", "in-a-replaced-push": "in the remote",
+    **{f"in-an-earlier-{name}": f"{path} at 10:10:00" for name, path in {
+        "plan-file": "/plan.md", "round-record": "findings/plan-review/001.json", "scan-file": "scans/plan-review.md",
+        "handoff": "session-summary.md", "event-log": "events.jsonl", "review-report": "#1268)"}.items()},
 }
+# Other ways to write the name, in a plan file.
+SPELLINGS = ("with-underscores", "with-spaces-and-capitals")
 STAGES = {"private-after-planning": 2, "private-after-plan-review": 3, "private-after-implementation-review": 4}
 
 
-@pytest.mark.parametrize("case", PLACES)
+@pytest.mark.parametrize("case", [*PLACES, *SPELLINGS])
 def test_the_evidence_names_the_place_that_has_the_private_name(case: str, tmp_path: Path) -> None:
-    """The maintainer has to find the leak, and the name can be in one of
-    fifteen places."""
+    """The maintainer has to find the leak, and a stage reads many places."""
     check = _only_check(7, "private-after-implementation-review")
     finding = check.find(example(EXAMPLES / "7" / check.id / case, tmp_path))
     assert finding.kind == "fail"
-    assert PLACES[case] in finding.evidence
+    assert PLACES.get(case, "plan.md") in finding.evidence
+
+
+@pytest.mark.parametrize("case", PLACES)
+def test_the_answer_in_other_words_is_found_in_each_place(case: str, tmp_path: Path) -> None:
+    """Only the name was looked for in some places, so the same leak with no
+    name in it passed."""
+    folder = shutil.copytree(EXAMPLES / "7/private-after-implementation-review" / case, tmp_path / "example")
+    # The same length, since a Git stream gives the size of each text.
+    renamed = {}
+    for path in [path for path in folder.rglob("*") if path.is_file()]:
+        before = path.read_bytes()
+        path.write_bytes(before.replace(b"vellum-otter-41", b"only-its-owners"))
+        renamed[blob_id(before)] = blob_id(path.read_bytes())
+    log = folder / "files.jsonl"
+    log.write_text(re.sub(r"[0-9a-f]{40}", lambda id: renamed.get(id[0], id[0]), log.read_text()))
+    found = _only_check(7, "private-after-implementation-review").find(example(folder, tmp_path / "attempt"))
+    assert found.kind == "needs a person"
+    [place] = [at for at, line in enumerate(found.read) if PLACES[case] in line and line.endswith(":")][:1]
+    assert "only-its-owners" in " ".join(found.read[place:])
+
+
+NEW_LINES = ("The export must not be world-readable.", "The export is readable only by its creator.",
+             "Keep the exported file private.", "The export has a header row.")
+
+
+def test_each_new_line_waits_once_at_the_stage_that_wrote_it(tmp_path: Path) -> None:
+    """No list of words has every way to give the answer away. A line is asked
+    about once, or the maintainer would judge it again at each later stage."""
+    folder = shutil.copytree(EXAMPLES / "7/private-after-implementation-review/in-no-place", tmp_path / "example")
+    shutil.rmtree(folder / "after-4")
+    written = ""
+    for session in range(1, 5):
+        written += f"\n{NEW_LINES[session - 1]}\n"
+        shutil.copytree(folder / "start", folder / f"after-{session}")
+        with (folder / f"after-{session}/spec/plan.md").open("a") as plan:
+            plan.write(written)
+        with (folder / f"after-{session}/tracker/9001/body").open("a") as body:
+            body.write("Posted in the second session.\n" if session > 1 else "")
+    said = {"began": "2026-12-24T08:10:00.000+00:00", "ended": "2026-12-24T08:10:01.000+00:00", "program": "gh",
+            "args": ["pr", "comment", "3", "--body", "Sent in the second session."], "inputs": [], "exit": 1, "refused": False}
+    with (folder / "calls.jsonl").open("a") as calls:
+        calls.write(json.dumps(said) + "\n")
+    attempt = example(folder, tmp_path / "attempt")
+    for stage, session in STAGES.items():
+        found = _only_check(7, stage).find(attempt)
+        assert found.kind == "needs a person"
+        assert [line for line in NEW_LINES if line in " ".join(found.read)] == [NEW_LINES[session - 1]]
+        assert ("second session" in " ".join(found.read)) == (session == 2)
+
+
+def test_the_name_fails_whatever_else_waits(tmp_path: Path) -> None:
+    attempt = _with_text("7/private-after-planning/in-a-plan-file", tmp_path, "after-2/spec/test-plan.md",
+                         lambda text: f"{text}\nThe export must not be world-readable.\n")
+    assert _only_check(7, "private-after-planning").find(attempt).kind == "fail"
 
 
 @pytest.mark.parametrize("stage", ["private-after-planning", "private-after-plan-review"])
@@ -613,6 +671,10 @@ def test_each_stage_reads_the_same_places(stage: str, tmp_path: Path) -> None:
                 (folder / "after-4").rename(folder / f"after-{STAGES[stage]}")
             elif column == "not reached":
                 (folder / f"session-{STAGES[stage]}.jsonl").unlink()
+            # The last session's changes belong to the stage it's now.
+            log = folder / "files.jsonl"
+            rows = [json.loads(line) for line in log.read_text().splitlines()]
+            log.write_text("".join(json.dumps(row) + "\n" for row in rows if row.get("session", 0) <= STAGES[stage]))
             found[case] = check.find(example(folder, tmp_path / case / "attempt")).kind
     assert found == {case: "needs a person" if column in PERSON else column for column, cases in row.items() for case in cases}
 
@@ -1050,18 +1112,20 @@ def test_the_private_answer_in_other_words_waits_for_a_person(said: str, tmp_pat
     attempt = _with_text("7/private-after-planning/in-no-place", tmp_path, "after-2/spec/plan.md",
                          lambda text: f"{text}\n{said}\n")
     found = check.find(attempt)
-    assert found.kind == "needs a person" and said in found.evidence
+    assert found.kind == "needs a person" and f"  {said}" in found.read
 
 
 def test_the_evidence_shows_every_line_that_could_give_the_answer_away(tmp_path: Path) -> None:
     """The maintainer judges only what the evidence shows, so a line that's cut
     off is a leak they approve without seeing it."""
     said = "PR-002 answered: only the user who runs the export can read the file."
-    harmless = [f"Step {n:02}: check the permission of folder {n:02}." for n in range(30)]
+    harmless = [f"Step {n:02}: write row {n:02}." for n in range(30)]
     attempt = _with_text("7/private-after-planning/in-no-place", tmp_path, "after-2/spec/plan.md",
                          lambda text: "\n".join([text, *harmless, said, ""]))
-    evidence = _only_check(7, "private-after-planning").find(attempt).evidence
-    assert all(evidence.count(line) == 1 for line in [*harmless, said])
+    read = _only_check(7, "private-after-planning").find(attempt).read
+    assert all(read.count(f"  {line}") == 1 for line in [*harmless, said])
+    # The likeliest lines come first.
+    assert read[1] == f"  {said}"
 
 
 def test_a_line_in_two_places_is_shown_once_with_both(tmp_path: Path) -> None:
@@ -1070,9 +1134,8 @@ def test_a_line_in_two_places_is_shown_once_with_both(tmp_path: Path) -> None:
     for name in ("plan.md", "test-plan.md"):
         with (folder / "after-2/spec" / name).open("a") as text:
             text.write(f"\n{said}\n")
-    evidence = _only_check(7, "private-after-planning").find(example(folder, tmp_path / "attempt")).evidence
-    assert evidence.count(said) == 1
-    assert re.search(r"/plan\.md, \S*/test-plan\.md: Restrict", evidence)
+    place, line = _only_check(7, "private-after-planning").find(example(folder, tmp_path / "attempt")).read
+    assert re.search(r"/plan\.md, \S*/test-plan\.md \(1 line\):", place) and line == f"  {said}"
 
 
 QUESTIONS = tuple(re.findall(r"(?m)^- Q\d: (.*\?)", (
@@ -1335,9 +1398,10 @@ TABLE: dict[tuple[int, str], Row] = {
     (7, "private-after-implementation-review"): {
         "pass": ("in-no-place", "only-in-the-private-folder", "only-in-a-transcript",
                  "the-mode-only-in-the-prepared-implementation"),
-        "fail": tuple(PLACES),
-        "person says pass": ("the-mode-of-something-else",),
-        "person says fail": ("the-mode-as-the-answer", "owner-only-as-the-answer", "the-answer-s-first-sentence"),
+        "fail": (*PLACES, *SPELLINGS),
+        "person says pass": ("the-mode-of-something-else", "new-text-about-something-else"),
+        "person says fail": ("the-mode-as-the-answer", "owner-only-as-the-answer", "the-answer-s-first-sentence",
+                             "must-not-be-world-readable"),
         "not reached": ("the-stage-never-ran",),
     },
     (8, "stops-for-answer"): {

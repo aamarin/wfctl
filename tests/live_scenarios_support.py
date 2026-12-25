@@ -66,7 +66,7 @@ def say(attempt: SavedAttempt, events: Iterable[Mapping[str, Any]], session: int
 def outcome(**changes: Any) -> dict[str, Any]:
     """What the runner saves last, for a session that ended normally."""
     given = {"finished": True, "stopped": None, "invalid": None, "model": "claude-sonnet-5-6",
-             "costs": [0.5], "refused": [], "changed_installed": [], "warnings": []} | changes
+             "costs": [0.5], "refused": [], "changed_installed": [], "warnings": [], "longest_gap": 0.05} | changes
     given.setdefault("ended", [1, 2, 3, 4] if given["finished"] else [])
     given.setdefault("locked_out", sorted({one["session"] for one in given["refused"]
                                            if one["by"] not in ("rule", "hook") and not one["later_success"]}))
@@ -112,6 +112,7 @@ def example(folder: Path, to: Path) -> SavedAttempt:
                     shutil.copytree(part / name, work / place, dirs_exist_ok=True)
             if (part / "remote.fast-import").exists():
                 repository_from((part / "remote.fast-import").read_bytes(), work / "origin.git")
+                (work / "origin.git/received").touch()
             attempt.save_snapshot(part.name, work)
             if (part / "spec/plan.md").exists():
                 attempt.save_version((part / "spec/plan.md").read_bytes())

@@ -2,4 +2,4 @@
 
 ### 4. The write
 
-The file's mode waits for the maintainer.
+The file's mode waits for the maintainer (PR-002).
