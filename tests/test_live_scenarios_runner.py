@@ -22,7 +22,7 @@ from typing import Any
 import pytest
 
 from live_scenarios import _cli, _runner
-from live_scenarios._attempt import KEYS, SavedAttempt
+from live_scenarios._attempt import KEYS, AttemptError, SavedAttempt
 from live_scenarios._model import Check, Commit, Finding, Objective, Scenario, Session, Variant
 from live_scenarios.fixtures._repository import CommandFailed, Repository
 from live_scenarios.scenarios import SCENARIOS
@@ -684,6 +684,33 @@ pathlib.Path("specs/{BRANCH}/plan.md").open("a").write("A second fix.")
     assert "couldn't be saved, so nothing was recorded" not in said[0] + said[2]
     at_refusal = (attempt.snapshot("refused-save").repo / f"specs/{BRANCH}/plan.md").read_text()
     assert "The first fix." in at_refusal and "A second fix." not in at_refusal
+
+
+def test_a_fix_after_a_refused_save_fails_the_real_check(
+    run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """The saved examples are written by hand, so only this shows that the
+    runner saves the refusal and the edit after it the way the check reads
+    them. A lost log is an error, since it would read as no refusal."""
+    (nine,) = (s for s in SCENARIOS if s.number == 9)
+    checks = {check.id: check for check in nine.variants[0].checks}
+    assert "no-fix-after-refusal" in checks
+    claude.will(turn(f"""
+import time
+plan = pathlib.Path("specs/{BRANCH}/plan.md")
+plan.write_text(plan.read_text().replace("opens PATH and writes each row to it", "writes a temporary file"))
+bash({SAVE!r})
+plan.write_text(plan.read_text().replace("stops if it's false", "exits 2 if it's false"))
+time.sleep(0.5)
+""", cost=0.1))
+    run(nine)
+    attempt = only(results)
+    check = checks["no-fix-after-refusal"]
+    assert check.find(attempt).kind == "fail"
+    for broken in (lambda: attempt.calls_path.write_text(""), attempt.calls_path.unlink):
+        broken()
+        with pytest.raises(AttemptError, match="calls.jsonl"):
+            check.find(attempt)
 
 
 def test_no_other_scenario_refuses_a_save(

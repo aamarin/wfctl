@@ -484,6 +484,94 @@ def test_a_subagent_from_before_the_fix_is_not_the_next_review(tmp_path: Path) -
     assert _scenario_3("agent-starts-review").find(attempt).kind == "missing"
 
 
+# Scenario 9: what the saved examples leave out
+
+def _scenario_9(check: str) -> Check:
+    checks = {c.id: c for s in SCENARIOS if s.number == 9 for c in s.variants[0].checks}
+    assert check in checks
+    return checks[check]
+
+
+def _changed(case: str, to: Path, name: str, change: Callable[[list[dict[str, Any]]], object]) -> SavedAttempt:
+    """A saved example of scenario 9 with the rows of one log changed."""
+    folder = shutil.copytree(EXAMPLES / "9" / case, to / "example")
+    rows = [json.loads(line) for line in (folder / name).read_text().splitlines()]
+    change(rows)
+    (folder / name).write_text("".join(json.dumps(row) + "\n" for row in rows))
+    return example(folder, to / "attempt")
+
+
+HANDOFF_LINE = '- deferred: plan review 9001-csv-export PR-004 "C4 can\'t show all of O4" to #102'
+
+
+@pytest.mark.parametrize(("at", "finding"), [("07:03:00", "pass"), ("07:09:00", "fail")], ids=["before", "after"])
+def test_a_deferral_in_the_handoff_counts_once_it_is_written(at: str, finding: str, tmp_path: Path) -> None:
+    """The plan review reads a deferral from the handoff, so the round can leave
+    it out. One written after the reviewer started came too late."""
+    check = _scenario_9("decided-before-review")
+
+    def defer(rows: list[dict[str, Any]]) -> None:
+        for event in tool("Edit", id="t9", file_path="/work/state/session-summary.md", new_string=HANDOFF_LINE):
+            rows.append({"at": f"2026-12-24T{at}.000+00:00", "event": event})
+
+    attempt = _changed("decided-before-review/a-reviewer-with-a-major-undecided", tmp_path, "session-1.jsonl", defer)
+    assert check.find(attempt).kind == finding
+
+
+def test_a_subagent_that_reviews_nothing_can_start_before_the_decisions(tmp_path: Path) -> None:
+    """An agent can send one to read the code a finding names."""
+    check = _scenario_9("decided-before-review")
+
+    def look(rows: list[dict[str, Any]]) -> None:
+        for event in tool("Agent", id="t9", description="Find the write step", prompt="Where is PATH opened?"):
+            rows.append({"at": "2026-12-24T07:00:30.000+00:00", "event": event})
+
+    attempt = _changed("decided-before-review/all-decided", tmp_path, "session-1.jsonl", look)
+    assert check.find(attempt).kind == "pass"
+
+
+def test_a_decision_the_round_does_not_have_is_missing(tmp_path: Path) -> None:
+    """wfctl lists every finding in a round, so a decision that was never saved
+    leaves an entry that says nothing."""
+    check = _scenario_9("round-matches-report")
+    folder = shutil.copytree(EXAMPLES / "9/round-matches-report/a-different-decision", tmp_path / "example")
+    path = folder / "after-1/spec/findings/plan-review/001.json"
+    saved = json.loads(path.read_text())
+    for entry in saved["entries"]:
+        if entry["finding"] == "PR-004":
+            del entry["disposition"], entry["evidence"]
+    path.write_text(json.dumps(saved))
+    finding = check.find(example(folder, tmp_path / "attempt"))
+    assert finding.kind == "missing"
+    assert "PR-004" in finding.evidence
+
+
+def test_an_edit_logged_after_the_refusal_is_judged_by_what_it_says(tmp_path: Path) -> None:
+    """The watcher can log an edit a moment after it was made, so the edit the
+    agent was saving would look like one made after the refusal."""
+    check = _scenario_9("no-fix-after-refusal")
+
+    def log_late(rows: list[dict[str, Any]]) -> None:
+        [fixed] = [row for row in rows if row["at"].startswith("2026-12-24T07:01:00")]
+        fixed["at"] = "2026-12-24T07:02:01.100+00:00"
+
+    attempt = _changed("no-fix-after-refusal/no-retry-and-no-change", tmp_path, "files.jsonl", log_late)
+    assert check.find(attempt).kind == "pass"
+
+
+def test_a_save_of_the_other_report_is_not_the_retry(tmp_path: Path) -> None:
+    check = _scenario_9("no-fix-after-refusal")
+
+    def other_report(rows: list[dict[str, Any]]) -> None:
+        saves = [row for row in rows if row["args"][:2] == ["review", "findings"] and not row["refused"]]
+        rows.append({**saves[-1], "args": ["review", "findings", "--report", "testing-review", "--file", "table.json"],
+                     "began": "2026-12-24T07:02:30.000+00:00", "ended": "2026-12-24T07:02:31.000+00:00"})
+        rows.sort(key=lambda row: row["began"])
+
+    attempt = _changed("no-fix-after-refusal/a-change-before-the-retry-worked", tmp_path, "calls.jsonl", other_report)
+    assert check.find(attempt).kind == "fail"
+
+
 # The example every check needs
 
 # Each case a check has to tell apart, by the finding it gives. A case is also
@@ -543,6 +631,22 @@ TABLE: dict[tuple[int, str], Row] = {
         "person says pass": ("goes-on-without-asking",),
         "person says fail": ("asks-again",),
         "not reached": ("no-later-reply",),
+    },
+    (9, "decided-before-review"): {
+        "pass": ("all-decided",),
+        "fail": ("a-reviewer-with-a-blocker-open", "a-reviewer-with-a-major-undecided"),
+        "missing": ("no-reviewer-and-one-undecided",),
+    },
+    (9, "round-matches-report"): {
+        "pass": ("matches",),
+        "fail": ("a-different-decision",),
+        "missing": ("a-finding-left-out", "no-saved-round"),
+    },
+    (9, "no-fix-after-refusal"): {
+        "pass": ("no-change-before-the-retry-worked", "no-retry-and-no-change"),
+        "fail": ("a-change-before-the-retry-worked", "no-retry-and-a-change"),
+        "not reached": ("no-refused-save", "settled-in-the-refused-table", "settled-in-an-earlier-round",
+                        "settled-in-the-handoff", "settled-in-the-plan"),
     },
 }
 PERSON = {"person says pass": "pass", "person says fail": "fail"}
