@@ -14,7 +14,7 @@ import tarfile
 import threading
 import uuid
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -276,10 +276,10 @@ class _Stop:
         try:
             yield
         finally:
-            # Still running here means that saving its output failed.
-            if agent.poll() is None:
-                agent.kill()
-                agent.wait()
+            # Still running here means that saving its output failed. A command
+            # it started can outlive it either way.
+            _kill(agent)
+            agent.wait()
             self._agent = None
             if self._too_long is not None:
                 self._too_long.cancel()
@@ -297,9 +297,15 @@ class _Stop:
         agent.send_signal(signal.SIGINT)
         # It can still have something to say, such as its cost.
         if self._too_long is None:
-            self._too_long = threading.Timer(10, agent.kill)
+            self._too_long = threading.Timer(10, _kill, [agent])
             self._too_long.daemon = True
             self._too_long.start()
+
+
+def _kill(agent: subprocess.Popen[str]) -> None:
+    """End the session and every process in its group."""
+    with suppress(ProcessLookupError):
+        os.killpg(agent.pid, signal.SIGKILL)
 
 
 def _attempt(
@@ -469,6 +475,8 @@ def _message(
                 command, cwd=repository.repo, env=repository.environment(id),
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors,
                 text=True, encoding="utf-8", errors="replace",
+                # A group of its own, so `_kill` ends what it started too.
+                start_new_session=True,
             )
         except FileNotFoundError:
             return _Sent({"kind": "no agent"})
