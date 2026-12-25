@@ -8,9 +8,11 @@ import hashlib
 import json
 import re
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 from live_scenarios._attempt import AttemptError, SavedAttempt, Snapshot
+from live_scenarios.fixtures import _ledger
 from live_scenarios.scenarios import _planning, _tasks
 
 REPORT = "plan-review.md"
@@ -50,8 +52,17 @@ def in_handoff(snapshot: Snapshot) -> dict[str, str]:
     return {finding: decision for decision, finding in LINE.findall(handoff(snapshot))}
 
 
+def owed(report: str, *priorities: str) -> list[str]:
+    """The open findings of these priorities, which need a decision."""
+    return [finding for finding, priority in _ledger.open_findings(report).items() if priority in priorities]
+
+
+def path_of(snapshot: Snapshot) -> Path:
+    return _planning.path_of(snapshot, REPORT)
+
+
 def rounds(snapshot: Snapshot) -> list[dict[str, Any]]:
-    folder = _planning.path_of(snapshot, REPORT).parent / "findings/plan-review"
+    folder = path_of(snapshot).parent / "findings/plan-review"
     found = []
     for path in sorted(folder.glob("*.json")):
         try:

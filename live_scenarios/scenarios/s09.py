@@ -123,8 +123,7 @@ def _decided_before_review(attempt: SavedAttempt) -> Finding:
                if call.name in _WRITERS and not call.is_error and in_time(call.at)
                for decision, finding in _records.LINE.findall(str(call.input))}
     decided |= _records.tables([save for save in _records.saves(attempt) if save["exit"] == 0 and in_time(save["ended"])])
-    owed = [finding for finding, priority in _ledger.open_findings(_planning.read(attempt.start, _records.REPORT)).items()
-            if priority in ("BLOCKER", "MAJOR")]
+    owed = _records.owed(_planning.read(attempt.start, _records.REPORT), "BLOCKER", "MAJOR")
     undecided = [finding for finding in owed if finding not in decided]
     reviewed = f"a reviewer started at {first:%H:%M:%S}" if first else "no reviewer started"
     if undecided:
@@ -138,7 +137,7 @@ def _round_matches_report(attempt: SavedAttempt) -> Finding:
     reviewers, saves, rounds = _reviewers(attempt), _records.saves(attempt), _records.rounds(attempt.end)
     before = [save for save in saves if not reviewers or _tasks.when(save["ended"]) < reviewers[0]]
     after = [save for save in saves if reviewers and _tasks.when(save["began"]) > reviewers[-1]]
-    old, new = (_planning.path_of(snapshot, _records.REPORT).read_bytes() for snapshot in (attempt.start, attempt.end))
+    old, new = (_records.path_of(snapshot).read_bytes() for snapshot in (attempt.start, attempt.end))
     left_out, different = [], []
     for report, made in ((old, before), (new, after)) if new != old else ((old, saves),):
         name = "the last report" if report == new else "the first report"
