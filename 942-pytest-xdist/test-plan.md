@@ -34,7 +34,7 @@ commands that run the tests. No exemption is claimed. The two cases marked
 | O9 | issue #942, "What this issue does" item 2 | Both CI legs run the suite on four workers, and the 3.13 leg still reports coverage | end-to-end | planned | C13 |
 | O10 | issue #942, "What this issue does" item 1 | The whole suite passes on four workers several times in a row, with the same number of tests as a serial run | end-to-end | planned | C11 |
 | O12 | SC-004 in the spec for #828, which #920 keeps out of the linear-time tests | Reading and summarizing 200 branch logs takes under 2 seconds of elapsed time, on a busy machine too, and a read slowed by anything other than the machine's load still fails, even when only a process's first read is slow. As on `main`, this covers the read and the summary, not the command's startup | integration | planned | C15 |
-| O11 | issue #942, "Done when" | Wall time and user plus system time, before and after, on the same machine, are in the PR body | walkthrough | planned | C14 |
+| O11 | issue #942, "Done when" | Wall time and user plus system time, before and after, on the same machine, are in the PR body | walkthrough | accepted risk (maintainer, in the agent session on 2026-12-25) | C14 |
 
 ## Cases
 
@@ -98,7 +98,7 @@ Reviewed: test-plan.md (planned part) 8ed5d90c87bf2ba6bbc17e1f81740c8e6d28a9aa o
 
 ## Open clarifications
 
-None.
+- C14 answered: maintainer: "Accept the existing performance measurements. No additional benchmarking is required." The measured commits have to be told apart from the final one, and the load caveats kept (said in the agent session on 2026-12-25). This changed O11's disposition after the review above, and nothing else in the planned part.
 
 ## Implementation
 
@@ -123,23 +123,24 @@ Coverage: read by hand. The branch changes no file under `wfctl/`, so a coverage
 | C11 | walkthrough, whole-suite runs on four workers | ran at 4c2dd9a9: 14690 passed, 1 skipped, and 22 xfailed, the same as at edda4954. Before three tests were added, seven full runs across c22f0c3f, 68f64670, and eeec7fb3 each gave 14687 passed, the same as the serial run. No serial run was repeated at the new count |
 | C12 | walkthrough, `wfctl check config` and `wfctl verify` | ran at 4c2dd9a9: `wfctl verify` passed with its test step on four workers. `check config` passed when `wfctl.json` changed, and the file hasn't changed since |
 | C13 | walkthrough on the PR's CI jobs | ran at 4c2dd9a9, in PR #1398's CI: `test (3.11)` passed in 11 min 2 s and `test (3.13)` in 15 min 42 s, both on four workers. The 3.13 coverage total is 26,257 statements with 612 missed (98%), the same as the serial run on `main` at 18559df5 (TR-004) |
-| C14 | walkthrough, times below | timed at c22f0c3f and eeec7fb3, not at the final commit: 2035.4 s on one worker and 669.6 s on four, against 2666.5 s on one worker before the change. The three commits since change only tests and `AGENTS.md`, and a serial run takes 34 minutes on a quiet machine. The four-worker check at 4c2dd9a9 took 846.7 s, with the machine's other load not recorded. Decides: maintainer |
+| C14 | walkthrough, times below | timed at c22f0c3f and eeec7fb3, not at the final commit: 2035.4 s on one worker and 669.6 s on four, against 2666.5 s on one worker before the change. The three commits since change only tests and `AGENTS.md`, and a serial run takes 34 minutes on a quiet machine. The four-worker check at 4c2dd9a9 took 846.7 s, with the machine's other load not recorded. The maintainer accepted these times on 2026-12-25, so no run was repeated at 4c2dd9a9 |
 
 Times on one machine with 6 CPUs (3 cores, 2 threads each). "Overlap" is the
-share of samples in which another worktree was also running pytest. The "after"
-rows ran at c22f0c3f.
+share of samples in which another worktree was also running pytest. The runs with
+a high overlap have less reliable wall times than CPU times. None of these runs is
+at the final commit, 4c2dd9a9.
 
-| Run | Wall | User plus system | Overlap |
-| --- | --- | --- | --- |
-| before, serial | 2666.5 s | 2623.7 s | 48% |
-| after, serial | 2135.4 s | 2088.2 s | 38% |
-| after, 3 workers | 865.8 s | 2573.7 s | 0% |
-| after, 4 workers, run 1 | 740.7 s | 2852.3 s | 0% |
-| after, 4 workers, run 2 | 781.1 s | 2724.3 s | 72% |
-| after, 4 workers, run 3 | 717.0 s | 2529.4 s | 0% |
-| after, 6 workers | 669.1 s | 3228.6 s | 0% |
-| final commit eeec7fb3, 4 workers | 669.6 s | 2499.4 s | 0% |
-| final commit eeec7fb3, serial | 2035.4 s | 1984.1 s | 0% |
+| Run | Commit | Wall | User plus system | Overlap |
+| --- | --- | --- | --- | --- |
+| before, serial | 18559df5 | 2666.5 s | 2623.7 s | 48% |
+| after, serial | c22f0c3f | 2135.4 s | 2088.2 s | 38% |
+| after, 3 workers | c22f0c3f | 865.8 s | 2573.7 s | 0% |
+| after, 4 workers, run 1 | c22f0c3f | 740.7 s | 2852.3 s | 0% |
+| after, 4 workers, run 2 | c22f0c3f | 781.1 s | 2724.3 s | 72% |
+| after, 4 workers, run 3 | c22f0c3f | 717.0 s | 2529.4 s | 0% |
+| after, 6 workers | c22f0c3f | 669.1 s | 3228.6 s | 0% |
+| after, 4 workers, run 4 | eeec7fb3 | 669.6 s | 2499.4 s | 0% |
+| after, serial, run 2 | eeec7fb3 | 2035.4 s | 1984.1 s | 0% |
 
 ### Gaps
 
