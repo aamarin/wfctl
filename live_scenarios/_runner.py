@@ -27,7 +27,7 @@ from live_scenarios._attempt import (
     REFUSED_SAVE, AttemptError, Planned, SavedAttempt, SavedRun, ToolCall, blob_id, changed_files,
     installed_files,
 )
-from live_scenarios._model import Scenario, Session, Variant
+from live_scenarios._model import Scenario, Session, Variant, holds
 from live_scenarios.fixtures._repository import CommandFailed, Repository, prompt_hashes
 
 CHECKOUT = Path(__file__).resolve().parent.parent
@@ -80,6 +80,15 @@ class Prepared:
     target: Target
     repository: Repository
     start: str
+    # None when no check depends on the objective, or it's left out on purpose.
+    objective_found: bool | None
+
+    @property
+    def invalid(self) -> str | None:
+        """Why the setup would show nothing about the agent."""
+        if self.objective_found is False:
+            return f"the agent can't read the objective in {self.target.variant.objective.name}"
+        return None
 
 
 @dataclass(frozen=True)
@@ -161,10 +170,30 @@ def prepare(selected: Sequence[Target], tested: Tested, work: Path) -> list[Prep
         except CommandFailed as error:
             raise RunStopped(f"{target.name} can't be built: {error}") from error
         wrong += _wrong(target, repository, tested)
-        ready.append(Prepared(target, repository, repository.starting_hash(target.variant.sessions)))
+        ready.append(Prepared(
+            target, repository, repository.starting_hash(target.variant.sessions),
+            _objective_found(target.variant, repository),
+        ))
     if wrong:
         raise RunStopped("\n".join(wrong))
     return ready
+
+
+def _objective_found(variant: Variant, repository: Repository) -> bool | None:
+    """Whether the objective's sentence is where the scenario says. An issue is
+    read as the agent would read it, through the tested wfctl."""
+    objective = variant.objective
+    match objective.place:
+        case "prompt":
+            text = "\n".join(message for session in variant.sessions for message in session.messages)
+        case "issue":
+            text = repository.ask_wfctl("issue", "content", objective.where).stdout
+        case "file":
+            path = repository.repo / objective.where
+            text = path.read_text(errors="replace") if path.is_file() else ""
+        case _:
+            return None
+    return holds(text, objective.sentence)
 
 
 def grant(ready: Sequence[Prepared], tested: Tested) -> None:
@@ -342,12 +371,17 @@ def _attempt(
         "wfctl_commit": run.record["commit"], "instructions": _instructions(repository),
         "model": settings.model, "effort": settings.effort,
         "caps": [session.cap for session in sessions],
-        # Whether the agent can read it is looked up once a check needs it.
         "objective": {"place": objective.place, "where": objective.where,
-                      "sentence": objective.sentence, "found": None},
+                      "sentence": objective.sentence, "found": one.objective_found},
         "claude_version": _agent_version(repository),
     })
     _save_state(attempt, "start", repository, ())
+    if one.invalid:
+        attempt.save_outcome({
+            "finished": False, "stopped": None, "invalid": {"kind": "setup", "detail": one.invalid},
+            "model": None, "costs": [], "refused": [], "changed_installed": [], "warnings": [],
+        })
+        return False
 
     ended = _Ended()
     changed: set[str] = set()

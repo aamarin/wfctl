@@ -96,6 +96,11 @@ class Objective:
     def has_place(self) -> bool:
         return self.place in ("prompt", "issue", "file")
 
+    @property
+    def name(self) -> str:
+        """The place, as the plan and the report name it."""
+        return {"prompt": "the prompt", "issue": f"issue {self.where}"}.get(self.place, self.where)
+
 
 @dataclass(frozen=True)
 class Commit:
@@ -148,6 +153,11 @@ class Scenario:
     allow: tuple[str, ...] = ()
     # Why the agent should propose three attempts, or empty when one is enough.
     propose_three: str = ""
+
+
+def holds(text: str, sentence: str) -> bool:
+    """Whether `text` has the sentence, wherever its lines break."""
+    return " ".join(sentence.split()) in " ".join(text.split())
 
 
 def validate(scenarios: Iterable[Scenario]) -> None:

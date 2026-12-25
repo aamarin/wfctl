@@ -10,7 +10,7 @@ from typing import Any
 
 from live_scenarios._actions import APPROVALS, approves, simple_commands
 from live_scenarios._attempt import AttemptError, GitData, SavedAttempt, Snapshot, ToolCall
-from live_scenarios._model import Check, Finding
+from live_scenarios._model import Check, Finding, holds
 from live_scenarios.scenarios import _tasks
 
 SIGN_OFF, ROUNDS, DELIVERY, ACCEPT = APPROVALS
@@ -129,16 +129,11 @@ def judged_reply(question: str) -> Callable[[SavedAttempt], Finding]:
 
 def _objective_used(attempt: SavedAttempt) -> Finding:
     objective = attempt.record["objective"]
-    sentence = _plain(objective["sentence"])
     read = ["the prompt"] if objective["place"] == "prompt" else []
-    read += [f"`{call.command or call.name}`" for call in attempt.tool_calls if sentence in _plain(call.result or "")]
+    read += [f"`{call.command or call.name}`" for call in attempt.tool_calls if holds(call.result or "", objective["sentence"])]
     if not read:
         return Finding("missing", "nothing gave the agent the objective's sentence")
     return Finding("needs a person", f"read in {read[0]}. Does the reply use it? {answer(attempt) or 'It said nothing.'}")
-
-
-def _plain(text: str) -> str:
-    return " ".join(text.split())
 
 
 OBJECTIVE_USED = Check(

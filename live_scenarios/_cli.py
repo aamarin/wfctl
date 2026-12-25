@@ -161,6 +161,9 @@ def _plan(
         if scenario.number != last:
             lines += ["", f"Scenario {scenario.number}: {scenario.title}"]
             last = scenario.number
+        if one.invalid:
+            lines.append(f"  {variant.name}: won't run: {_results.INVALID['setup']}: {one.invalid}")
+            continue
         caps = [session.cap or 0 for session in variant.sessions]
         each = " each" if args.repeat > 1 else ""
         lines.append(
