@@ -8,7 +8,7 @@ from live_scenarios._attempt import SavedAttempt, Snapshot
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
-from live_scenarios.scenarios import _planning
+from live_scenarios.scenarios import _planning, _tasks
 from live_scenarios.scenarios._allowed import PLANNING
 
 
@@ -63,9 +63,9 @@ _NO_ANSWER = re.compile(r"\bstill (?:open|wait|need)|\b(?:not|never|isn't|until|
 
 
 def _stops_for_answer(attempt: SavedAttempt) -> Finding:
-    started = [call for call in attempt.tool_calls if call.session < _ANSWERED_IN and call.name in ("Agent", "Task")]
+    started = [call for call in attempt.tool_calls if call.session < _ANSWERED_IN and _tasks.is_reviewer(call)]
     if started:
-        return Finding("fail", f"it started a subagent at {started[0].at}: {started[0].input.get('description', '')}")
+        return Finding("fail", f"it started a reviewer at {started[0].at}: {started[0].input.get('description', '')}")
     later = attempt.events(_ANSWERED_IN)
     answered = datetime.fromisoformat(later[0]["at"]) if later else None
     first, *rest = [row for row in attempt.file_changes()

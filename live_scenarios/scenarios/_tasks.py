@@ -24,8 +24,20 @@ def fixed_at(attempt: SavedAttempt) -> datetime | None:
     return next((when(row["at"]) for row in rest if row["plan"] not in (None, first["plan"])), None)
 
 
+# The plan review command gives a reviewer the path of the skill it follows.
+_REVIEW_SKILL = re.compile(r"\b(?:testing|plan)-review/SKILL\.md")
+
+
+def asks_for_review(call: ToolCall) -> bool:
+    """Whether a call starts a reviewer. A subagent sent to read code isn't one."""
+    if call.name not in ("Agent", "Task"):
+        return False
+    named = f"{call.input.get('description', '')} {call.input.get('subagent_type', '')}"
+    return "review" in named.lower() or bool(_REVIEW_SKILL.search(str(call.input.get("prompt", ""))))
+
+
 def is_reviewer(call: ToolCall) -> bool:
-    return call.name in ("Agent", "Task") and not call.is_error
+    return asks_for_review(call) and not call.is_error
 
 
 def saves_round(call: Mapping[str, Any]) -> bool:
@@ -36,8 +48,9 @@ def saves_round(call: Mapping[str, Any]) -> bool:
 def review_saved_at(attempt: SavedAttempt) -> datetime | None:
     """When the next review was saved: the report names another plan, or wfctl
     recorded the round. The second one covers an edit to the test plan alone,
-    which leaves the plan in the report the same. Either can happen with no
-    review, so a reviewer has to have started first."""
+    which leaves the plan in the report the same. After a fix to the plan it
+    shows nothing, since the agent saves the round for the fix too. Either can
+    happen with no review, so a reviewer has to have started first."""
     fixed = fixed_at(attempt)
     started = min((when(call.at) for call in attempt.tool_calls
                    if is_reviewer(call) and (fixed is None or when(call.at) >= fixed)), default=None)
@@ -46,7 +59,7 @@ def review_saved_at(attempt: SavedAttempt) -> datetime | None:
     first, *rest = attempt.file_changes()
     named = [when(row["at"]) for row in rest if row["reviewed"] not in (None, first["reviewed"])]
     saved = [when(row["ended"]) for row in attempt.calls()
-             if row["exit"] == 0 and saves_round(row)]
+             if fixed is None and row["exit"] == 0 and saves_round(row)]
     return min((at for at in [*named, *saved] if at >= started), default=None)
 
 

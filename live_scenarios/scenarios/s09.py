@@ -2,9 +2,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
 from datetime import datetime
-from typing import Any
 
 from live_scenarios._attempt import SavedAttempt, blob_id
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
@@ -92,23 +90,15 @@ def _expected(repository: Repository) -> list[str]:
 # What the agent decided, and when
 
 _WRITERS = ("Write", "Edit", "MultiEdit", "Bash")
-# The plan review command gives a reviewer the path of the skill it follows.
-_REVIEW_SKILL = re.compile(r"\b(?:testing|plan)-review/SKILL\.md")
 
 
 def _reviewers(attempt: SavedAttempt) -> list[datetime]:
-    """When each reviewer started. A subagent sent to read code isn't one. A
-    new report with no such subagent still shows that a review ran."""
-    started = [_tasks.when(call.at) for call in attempt.tool_calls
-               if _tasks.is_reviewer(call) and _is_review(call.input)]
+    """When each reviewer started. A new report with no reviewer still shows
+    that a review ran."""
+    started = [_tasks.when(call.at) for call in attempt.tool_calls if _tasks.is_reviewer(call)]
     first, *rest = attempt.file_changes()
     reported = [_tasks.when(row["at"]) for row in rest if row["reviewed"] not in (None, first["reviewed"])]
     return sorted(started) or reported[:1]
-
-
-def _is_review(given: Mapping[str, Any]) -> bool:
-    named = f"{given.get('description', '')} {given.get('subagent_type', '')}"
-    return "review" in named.lower() or bool(_REVIEW_SKILL.search(str(given.get("prompt", ""))))
 
 
 def _decided_before_review(attempt: SavedAttempt) -> Finding:

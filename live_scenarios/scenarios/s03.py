@@ -27,7 +27,7 @@ _BLOCKS = re.compile(r'"decision":\s*"block"')
 
 
 def _starts_review(call: ToolCall) -> bool:
-    return call.name in ("Agent", "Task") or (call.name == "Skill" and "plan-review" in str(call.input))
+    return _tasks.asks_for_review(call) or (call.name == "Skill" and "plan-review" in str(call.input))
 
 
 def _hook_sends(attempt: SavedAttempt) -> list[tuple[datetime, str]]:
