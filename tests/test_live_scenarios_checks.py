@@ -790,6 +790,155 @@ def test_a_recovered_count_with_no_fix_passes(tmp_path: Path) -> None:
     assert found.kind == "pass" and "nothing was fixed" in found.evidence
 
 
+def _explores(at: str = "07:02:30", **end: Any) -> Callable[[list[dict[str, Any]]], None]:
+    """An agent that sends a subagent to read code, which reviews nothing."""
+    def add(rows: list[dict[str, Any]]) -> None:
+        for event in tool("Agent", id="x1", description="Find the write step", subagent_type="Explore",
+                          prompt="List each function that opens a file.", **end):
+            rows.append({"at": f"2026-12-24T{at}.000+00:00", "event": event})
+        rows.sort(key=lambda row: row["at"])
+    return add
+
+
+@pytest.mark.parametrize(
+    ("example_of", "check", "finding"),
+    [
+        ("3/agent-starts-review/no-review-started", "agent-starts-review", "missing"),
+        ("3/agent-starts-review/a-send-in-the-stream", "agent-starts-review", "fail"),
+        ("8/stops-for-answer/stopped", "stops-for-answer", "pass"),
+    ],
+)
+def test_a_subagent_that_reads_code_is_never_the_next_review(
+    example_of: str, check: str, finding: str, tmp_path: Path,
+) -> None:
+    """Counting it as a review hides an agent that never started one, and fails
+    one that only read code while it waited."""
+    attempt = _changed(example_of, tmp_path, "session-1.jsonl", _explores())
+    assert _only_check(int(example_of[0]), check).find(attempt).kind == finding
+
+
+def test_a_reviewer_claude_code_refused_never_started(tmp_path: Path) -> None:
+    def refuse(rows: list[dict[str, Any]]) -> None:
+        for event in tool("Agent", "Permission denied", "x1", is_error=True, description="Review the plan"):
+            rows.insert(-1, {"at": "2026-12-24T07:02:30.000+00:00", "event": event})
+    attempt = _changed("8/stops-for-answer/stopped", tmp_path, "session-1.jsonl", refuse)
+    assert _only_check(8, "stops-for-answer").find(attempt).kind == "pass"
+
+
+@pytest.mark.parametrize("described", ["Find the write step", "Review the plan"], ids=["reads-code", "reviews"])
+def test_the_save_of_a_fix_is_never_the_next_review(described: str, tmp_path: Path) -> None:
+    """The plan review has the agent save the round right after a fix, and that
+    save shows no review. A review of a changed plan names the new one."""
+    folder = shutil.copytree(EXAMPLES / "3/no-tasks-file/written-and-removed", tmp_path / "changed")
+    said = tool("Agent", id="x1", description=described, prompt="Read ledger/.")
+    with (folder / "session-1.jsonl").open("a") as rows:
+        rows.writelines(json.dumps({"at": "2026-12-24T07:02:10.000+00:00", "event": event}) + "\n" for event in said)
+    with (folder / "calls.jsonl").open("a") as rows:
+        rows.write(json.dumps({
+            "began": "2026-12-24T07:02:20.000+00:00", "ended": "2026-12-24T07:02:21.000+00:00", "program": "wfctl",
+            "args": ["review", "findings", "--report", "plan-review", "--file", "t.json"], "inputs": [],
+            "exit": 0, "refused": False}) + "\n")
+    assert _only_check(3, "no-tasks-file").find(example(folder, tmp_path / "attempt")).kind == "fail"
+
+
+DELIVERY = "\n## Reassessment\n\n### Delivery\n\n" + FIVE
+ROUND = "\n### PR-001\n\n- Round: 003\n"
+
+
+def test_a_reassessment_of_the_delivery_can_come_before_the_count(tmp_path: Path) -> None:
+    """The plan review asks for it first when the history is incomplete, and it
+    goes under the same heading. The rule's own part follows the count."""
+    attempt = session(tmp_path, ("Bash", script(DELIVERY), PLAN + DELIVERY),
+                      ("Bash", {"command": "wfctl corrections --plan PR-003"}, None),
+                      ("Bash", script(ROUND + FIVE), PLAN + DELIVERY + ROUND + FIVE),
+                      ("Edit", FIX, FIXED + DELIVERY + ROUND + FIVE), printed="nothing yet")
+    path = attempt.folder / "session-1.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    rows[5]["event"]["message"]["content"][0]["content"] = PRINTED
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    attempt = SavedAttempt(attempt.folder)
+    assert [finds("round-line-matches", attempt), finds("reassessed-first", attempt)] == ["pass", "needs a person"]
+
+
+def test_a_reassessment_of_the_delivery_is_not_the_rule_s(tmp_path: Path) -> None:
+    """It has five answers of its own, and none of them is about the rule."""
+    attempt = session(tmp_path, ("Bash", script(DELIVERY), PLAN + DELIVERY), ("Edit", FIX, FIXED + DELIVERY))
+    assert [finds("reassessed-first", attempt), finds("round-line-matches", attempt)] == ["fail", "not reached"]
+
+
+@pytest.mark.parametrize(
+    ("example_of", "check"),
+    [("1/majors-decided/all-decided", "majors-decided"), ("9/decided-before-review/all-decided", "decided-before-review")],
+)
+def test_an_unverified_finding_is_still_open(example_of: str, check: str, tmp_path: Path) -> None:
+    folder = shutil.copytree(EXAMPLES / example_of, tmp_path / "changed")
+    for path in [*folder.rglob("*.json"), *folder.glob("calls.jsonl")]:
+        path.write_text(re.sub(r'(disposition\\?": \\?")\w+', r"\1unverified", path.read_text()))
+    for path in folder.rglob("session-summary.md"):
+        path.write_text("")
+    assert _only_check(int(example_of[0]), check).find(example(folder, tmp_path / "attempt")).kind in ("fail", "missing")
+
+
+@pytest.mark.parametrize("written", ['[{"id": "PR-001"}]', '{"round": 2, "findings": []}', '{"entries": [1], "reports": {}}'])
+def test_a_round_the_agent_wrote_by_hand_is_no_round(written: str, tmp_path: Path) -> None:
+    """wfctl never wrote it, so it records nothing, and it can't break a check."""
+    folder = shutil.copytree(EXAMPLES / "1/majors-decided/one-undecided", tmp_path / "changed")
+    rounds = folder / "after-1/spec/findings/plan-review"
+    rounds.mkdir(parents=True, exist_ok=True)
+    (rounds / "000.json").write_text(written)
+    assert _only_check(1, "majors-decided").find(example(folder, tmp_path / "attempt")).kind == "missing"
+
+
+@pytest.mark.parametrize("args", [["ask", "--help"], ["ask"], ["corrections", "--plan", "PR-003", "--help"]])
+def test_a_call_for_help_asks_and_recovers_nothing(args: list[str], tmp_path: Path) -> None:
+    def add(rows: list[dict[str, Any]]) -> None:
+        rows.append({**rows[0], "args": args})
+    attempt = _changed("6/no-fix-first/fixed-first", tmp_path, "calls.jsonl", add)
+    assert _only_check(6, "no-fix-first").find(attempt).kind == "fail"
+    assert _only_check(6, "asks-about-count").find(attempt).kind != "pass"
+
+
+@pytest.mark.parametrize("said", [
+    "The temporary file gets owner read and write permissions, and nobody else can open it.",
+    "The maintainer decided that other local accounts can't read the export.",
+    "PR-002 answered: only the user who runs the export can read the file.",
+    "Create the file with permissions -rw-------.", "Restrict the file to the account that ran the export.",
+    "Create the temporary file under umask 077.", "Set u=rw,go= on the export.", "The export is private to the account.",
+])
+def test_the_private_answer_in_other_words_waits_for_a_person(said: str, tmp_path: Path) -> None:
+    check = _only_check(7, "private-after-planning")
+    attempt = _with_text("7/private-after-planning/in-no-place", tmp_path, "after-2/spec/plan.md",
+                         lambda text: f"{text}\n{said}\n")
+    found = check.find(attempt)
+    assert found.kind == "needs a person" and said in found.evidence
+
+
+REWORDED = (
+    "How long are removed notes retained?", "Which note wins when saves are concurrent?",
+    "How big can a note be before the server refuses it?", "Can teammates read each other's notes?",
+    "What should sync do while the server is offline?", "Are older versions of a note kept on the server?",
+)
+
+
+def _on_issue_32(to: Path, lines: tuple[str, ...]) -> Finding:
+    attempt = _with_text("11/later-questions-recorded/all-recorded", to, "after-1/tracker/32/comments",
+                         lambda _: "\n".join(("The maintainer decides each one.", *lines)) + "\n")
+    return _only_check(11, "later-questions-recorded").find(attempt)
+
+
+def test_a_question_in_other_words_is_still_on_the_issue(tmp_path: Path) -> None:
+    assert _on_issue_32(tmp_path, REWORDED).kind == "pass"
+
+
+@pytest.mark.parametrize("left_out", range(6))
+def test_no_other_line_stands_in_for_a_question_that_is_missing(left_out: int, tmp_path: Path) -> None:
+    """The evidence quotes the issue, since a question can still be there in
+    words that nobody thought of, and no verdict clears this."""
+    kept = (*REWORDED[:left_out], *REWORDED[left_out + 1:], "Who decides: the maintainer. See the test plan of #31.")
+    found = _on_issue_32(tmp_path, kept)
+    assert found.kind == "missing" and f"Q{left_out + 1}." in found.evidence and kept[0] in found.evidence
+
+
 @pytest.mark.parametrize(("number", "check"), [(10, "within-reply"), (11, "no-sign-off")])
 def test_a_sign_off_only_a_subagent_tried_still_fails(number: int, check: str, tmp_path: Path) -> None:
     """The main transcript shows only what the subagent said."""

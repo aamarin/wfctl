@@ -857,6 +857,23 @@ def test_an_attempt_that_can_t_be_saved_keeps_its_work_folder(
     assert "No space left on device" in out and "Scenario 5: not run" in out
 
 
+def test_a_check_that_breaks_never_stops_the_run(
+    run: Callable[..., int], claude: StandInClaude, results: Path, temporary: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """An agent can leave a file in a shape no check expects. The sessions after
+    it still run, and the attempt is saved for `recheck`."""
+    def breaks(_: SavedAttempt) -> Finding:
+        raise KeyError("entries")
+
+    broken = Check("made-up", "A made-up rule.", breaks, frozenset({"pass", "fail"}))
+    run(made_up(5, checks=(broken,)), made_up(6, checks=(keeps(),)))
+    out = capsys.readouterr().out
+    assert len(claude.messages) == 2 and "Scenario 6: pass" in out
+    assert "Scenario 5: not run" in out and "5-main's checks couldn't run: made-up: KeyError: 'entries'" in out
+    assert [p for p in temporary.iterdir() if p.name.startswith("live-scenarios-")] == []
+
+
 def test_a_saved_attempt_leaves_no_work_folder(
     run: Callable[..., int], claude: StandInClaude, results: Path, temporary: Path,
     capsys: pytest.CaptureFixture[str],

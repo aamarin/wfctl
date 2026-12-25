@@ -588,6 +588,37 @@ def test_runs_that_differ_in_the_setup_are_not_compared(
     assert "1 pass" not in said.out + said.err
 
 
+def test_an_attempt_that_never_named_its_model_can_be_compared(
+    current: Callable[..., None], tmp_path: Path,
+) -> None:
+    """A run can ask for a model by a short name, and an attempt that ended
+    early has only that name."""
+    early = finished_run(tmp_path, BEFORE, "bad", "bad", model="sonnet")
+    path = early.folder / "5-main/2/outcome.json"
+    path.write_text(json.dumps({**json.loads(path.read_text()), "model": None}))
+    finished_run(tmp_path, AFTER, "good", "good", model="sonnet")
+    assert command("compare", BEFORE, AFTER) == 0
+
+
+def test_a_change_to_what_a_check_reads_a_report_with_is_another_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without it, `recheck` writes over the earlier result."""
+    before, read = _results.checks_hash(), Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes", lambda path: read(path) + (b"#" if path.name == "_ledger.py" else b""))
+    assert _results.checks_hash() != before
+
+
+def test_checking_again_judges_an_attempt_whose_checks_never_ran(
+    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = finished_run(tmp_path, BEFORE, "good")
+    for path in (run.folder / "5-main/1").glob("results-*.json"):
+        path.unlink()
+    command("recheck", BEFORE)
+    assert "5-main/1 kept: it was not there, and now it's pass" in capsys.readouterr().out
+
+
 def test_another_claude_code_version_is_only_a_warning(
     current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
