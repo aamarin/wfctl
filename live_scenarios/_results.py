@@ -608,7 +608,7 @@ def _counts(results: Iterable[AttemptResult], check: str) -> str:
         if shown == PASS and not result.complete:
             shown = NOT_RUN
         counts[shown] += 1
-        failed_before += one is not None and shown in (PASS, NOT_RUN) and bool(one.failures)
+        failed_before += one is not None and shown in (PASS, NOT_RUN) and _failed_before(one)
         if shown == NOT_RUN:
             cause = ("review pending" if one and one.pending else "checker failure" if one and one.broken
                      else "stopped" if result.reasons else "")
