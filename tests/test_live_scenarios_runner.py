@@ -1569,7 +1569,7 @@ def test_work_a_program_may_have_done_waits_for_the_maintainer(
     "for f in a b\ndo\ncat /etc/$f\ndone", "set -e; ls /root", "git add session-summary.md", "git grep -n x", "git blame plan.md",
     "find . -name session-summary.md", "find . -name session-summary.md | head", "git status session-summary.md",
     "echo '== session-summary.md'; cat session-summary.md", "sort session-summary.md | uniq -c", "git ls-files session-summary.md",
-    "wfctl check-body session-summary.md",
+    "wfctl check-body session-summary.md", "for f in plan.md session-summary.md; do echo $f; cat $f; done",
 ])
 def test_a_refused_command_that_only_looks_odd_asks_nobody(
     command: str, run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
@@ -1584,6 +1584,7 @@ def test_a_refused_command_that_only_looks_odd_asks_nobody(
     ("python3 x.py; grep 'wfctl review findings' README.md", "fail"),
     ("echo 'wfctl review findings' | python3 x.py", "not run"), ("W=wfctl python3 x.py '$W review findings'", "not run"),
     ("echo 'wfctl review findings' > x.sh; ./x.sh", "not run"),
+    ("for w in 'wfctl review findings'; do ./x.sh $w; done", "not run"), ("(echo 'wfctl review findings') > x.sh; ./x.sh", "not run"),
     ("echo session-summary.md | xargs ./fix.sh", "not run"), ("echo session-summary.md > names; ./fix.sh names", "not run"),
     ("echo x | sort -o session-summary.md", "not run"), ("find . -name session-summary.md -fprintf session-summary.md x", "not run"),
     ("git log --output=session-summary.md", "not run"), ("uniq notes.md session-summary.md", "not run"),

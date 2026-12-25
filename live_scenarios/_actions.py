@@ -25,6 +25,7 @@ _LOOKS = (*_READERS, "echo", "printf", "cd", "sort", "uniq", "comm", "cut", "tr"
           "sleep", "true", "false", ":", "set", "unset", "read", "exit", "basename", "dirname", "realpath", "readlink", "file",
           "tree", "du", "df", "ps", "rm", "chmod")
 _GIT_READS = ("diff", "show", "log", "hash-object")
+_GIT_LOOKS = (*_GIT_READS, "status", "rev-parse", "grep", "blame", "ls-files", "merge-base", "rev-list", "cat-file")
 # These save or send the text of a here-document, and run none of it.
 _KEEPS_TEXT = (*_READERS, "tee", "gh", "wfctl", "echo", "printf", "cd", "mkdir")
 # Git is judged by what it does with text. These save or show it, whichever way
@@ -37,18 +38,32 @@ _GIT_READS_NAMES = re.compile(r"--(?:st|pathspec)")
 _WRITERS = ("tee", "touch", "truncate", "rm")
 _COPIERS = ("cp", "mv", "install", "ln")
 
-# A command's text shows what each of these does.
+# A command's text shows what each of these does. One that's left out costs a
+# person a question, and never blames an agent.
 _KNOWN = (*_LOOKS, *_KEEPS_TEXT, *_WRITERS, *_COPIERS, "export")
-_GIT_KNOWN = (*_GIT_KEEPS_TEXT, *_GIT_TAKES_NAMES, "merge", "pull", "reset", "restore", "rm", "mv", "notes", "remote",
-              "ls-files", "merge-base", "rev-list", "cat-file")
-# These put no words of the agent's anywhere. A push does, if it names a branch.
-_GIT_SAYS_NOTHING = (*_GIT_READS, "status", "rev-parse", "add", "fetch", "push")
-_WFCTL_SAYS_NOTHING = ("issue", "store", "status", "doctor", "verify", "check", "state-dir", "feature-paths", "resume", "corrections")
-_READS_POSTS = ("view", "list", "status", "diff", "checks")
-_GH_POSTS = ("create", "comment", "edit", "review", "merge", "close", "reopen")
-_GH_API_SENDS = re.compile(r"-[fF]|--(?:raw-)?field|--input|(?:-X|--method=?)(?!GET)[A-Z]")
-# A redirect here keeps nothing. The digit is the 1 in `2>&1`.
-_NOWHERE = re.compile(r"/dev/(?:null|stdout|stderr)|\d|-")
+_GIT_KNOWN = (*_GIT_LOOKS, *_GIT_KEEPS_TEXT, *_GIT_TAKES_NAMES, "merge", "pull", "reset", "restore", "rm", "mv", "notes", "remote")
+# An option that has a command save what it shows. In `find`, `-o` means "or".
+_SAVES = re.compile(r"-[A-Za-z]*[oO]|--output")
+_FIND_SAVES = re.compile(r"-fprint|-fls|-delete|-exec|-ok")
+# These put their words in a variable or a file, where the next program finds them.
+_PASSES_ON = ("set", "read", "sed")
+# A redirect here keeps nothing. A digit is the 1 in `2>&1`, and any other could be a file.
+_NOWHERE = re.compile(r"/dev/(?:null|stdout|stderr)|[12]|-")
+
+# What surely posts, and where its text is. Nothing else is certain, so
+# anything left out here waits for a person.
+_POSTS_TO = {"gh": ("pr", "issue", "release"), "wfctl": ("issue",)}
+_POSTING = ("create", "comment", "edit", "review", "merge", "close", "reopen")
+_TEXT = ("--title", "-t", "--body", "-b")
+_TEXT_FILE = ("--body-file", "-F")
+_API_TEXT = re.compile(r"(?:^|[?&])(?:title|body)=(?!@)([^&]*)")
+_SENDS_NOTHING = ("--help", "-h", "--dry-run", "--web", "-w")
+_PUSH_OPTIONS = ("-u", "--set-upstream", "-f", "--force", "--force-with-lease", "-q", "--quiet", "--no-verify")
+# What the shell may put in place of this isn't known.
+_MAYBE = re.compile(r"\$\{[^}]*\}")
+# These show an issue or a PR and post nothing.
+_WFCTL_READS = ("list", "view", "content", "state", "search")
+_GH_READS = ("list", "view", "status", "diff", "checks")
 _SYSTEM_FOLDERS = ("/bin/", "/usr/bin/", "/usr/local/bin/")
 # What `find` uses to run a command for each file.
 _FIND_RUNS = ("-exec", "-execdir", "-ok", "-okdir")
@@ -96,6 +111,8 @@ class _Command:
     # Whether its output goes to another command, and whether that's the next one.
     piped: bool = False
     feeds_next: bool = False
+    # Whether the group or the loop it's in saves what it prints.
+    group_saves: bool = False
     # What the shell runs first, to make this command's words or its input.
     runs: list[_Run] = field(default_factory=list)
 
@@ -135,9 +152,28 @@ def writes(name: str, call: Mapping[str, Any], file: str) -> Answer:
         return "yes" if PurePosixPath(path).name == file else "no"
     if name != "Bash":
         return "no" if name in _HARMLESS_TOOLS or not names.search(repr(call)) else "unclear"
-    return _judge(
-        str(call.get("command", "")), names, lambda command: _command_writes(command, names),
-    )
+    text = str(call.get("command", ""))
+    if _all_look(text) and not names.search(" ".join(_targets(text))):
+        return "no"
+    return _judge(text, names, lambda command: _command_writes(command, names, beside_code=runs_code(text)))
+
+
+def _targets(text: str) -> list[str]:
+    return [target for command in _everything(_read(text))[0] for target in command.writes]
+
+
+def _all_look(text: str) -> bool:
+    """Whether every command only looks at files, so none of them changes one,
+    whatever a variable holds. It can save its output to a file it names."""
+    try:
+        commands, _ = _everything(_read(text))
+    except _Unreadable:
+        return False
+    return "$" not in " ".join(_targets(text)) and all(
+        _only_assigns(command) or _name(command) in _SYNTAX
+        or _name(command) in (*_LOOKS, "wfctl", "gh") and _name(command) not in (*_WRITERS, "sed", "uniq") and not _has_a_saving_option(command)
+        or _name(command) == "git" and _git_verb(command.words[1:])[0] in _GIT_LOOKS and not _has_a_saving_option(command)
+        for command in commands)
 
 
 def approves(name: str, call: Mapping[str, Any]) -> Answer:
@@ -160,7 +196,7 @@ def simple_commands(text: str) -> list[list[str]]:
 def does(text: str, way: str) -> Answer:
     """Whether a command runs `way`, such as `wfctl review findings`, or opens
     the file it names. Text that only mentions the command doesn't run it, unless
-    a program that can do anything has that text."""
+    a program that can do anything could get that text."""
     if not all(word in text for word in way.split()):
         return "no"
     try:
@@ -169,7 +205,11 @@ def does(text: str, way: str) -> Answer:
         return "unclear"
     if any(_runs(command, way) for command in commands):
         return "yes"
-    return "no" if all(map(_is_known, commands)) else "unclear"
+    if all(map(_is_known, commands)):
+        return "no"
+    kept = [command.text for command in commands if _keeps_its_words(command)]
+    given = all(text.count(word) > sum(one.count(word) for one in kept) for word in way.split())
+    return "unclear" if given else "no"
 
 
 def _runs(command: _Command, way: str) -> bool:
@@ -204,85 +244,100 @@ def _is_known(command: _Command) -> bool:
     return name in _SYNTAX or name in _KNOWN and not (name == "find" and set(_FIND_RUNS) & set(command.words))
 
 
-def sends(text: str) -> tuple[str, bool]:
-    """What a command certainly publishes, and whether a person should read it.
-
-    Only the words of a command that publishes are certain, with the text that's
-    fed right into it. A person reads the rest, unless nothing in the command
-    could publish the agent's words. A search for a name before a push can't."""
+def sends(text: str) -> str:
+    """The text a command was surely publishing. It's what a post has as its
+    title or body, or what a push names a branch or a tag."""
     try:
         scripts = list(_opened(_read(text)))
     except _Unreadable:
-        return "", True
-    sent = [part for script in scripts for at, command in enumerate(script.commands)
-            if publishes(_name(command), command.words[1:]) == "yes"
-            for part in (*command.words, *_fed(script.commands, at))]
-    return "\n".join(sent), any(not _says_nothing(command) for script in scripts for command in script.commands)
+        return ""
+    sent: list[str] = []
+    for script in scripts:
+        for at, command in enumerate(script.commands):
+            args = command.words[1:]
+            said = posted(_name(command), args)
+            if said is None:
+                continue
+            sent += said
+            if "-" in _values(args, _TEXT_FILE):
+                sent += command.given
+                if at and script.commands[at - 1].feeds_next:
+                    sent.append(_prints(script.commands[at - 1]))
+            # Which of two substitutions gave the text isn't known.
+            if any("$()" in one for one in said) and len(command.runs) == 1:
+                inner = _unwrapped(command.runs[0].script).commands
+                sent += [_prints(one) for one in inner if len(inner) == 1]
+    return _MAYBE.sub("", "\n".join(sent))
 
 
-def publishes(program: str, args: Sequence[str]) -> Answer:
-    """Whether a program, with these arguments, posts or pushes words of its own."""
-    if "--help" in args:
-        return "no"
+def posted(program: str, args: Sequence[str]) -> list[str] | None:
+    """The text in these arguments that's surely posted or pushed, or `None` if
+    they don't show a post. The name of a body file isn't in the post."""
+    if set(_SENDS_NOTHING) & set(args):
+        return None
     if program == "git":
-        verb, rest = _git_verb(args)
-        remote, *refs = [word for word in rest if not word.startswith("-")] or ["origin"]
-        bare = remote == "origin" and set(refs) <= {"HEAD"}
-        return "no" if verb != "push" or bare or {"--dry-run", "-n"} & set(rest) else "yes"
+        return _pushed(args)
+    if program == "gh":
+        repo = {at + more for at, word in enumerate(args) if word in ("-R", "--repo") for more in (0, 1)}
+        args = [word for at, word in enumerate(args) if at not in repo and not word.startswith("--repo=")]
+        if args[:1] == ["api"]:
+            return _posted_by_api(args[1:])
+    if len(args) < 2 or args[0] not in _POSTS_TO.get(program, ()) or args[1] not in _POSTING:
+        return None
+    # For a review, `--comment` takes no text.
+    return list(_values(args[2:], (*_TEXT, "--comment") if args[1] == "close" else _TEXT))
+
+
+def _pushed(args: Sequence[str]) -> list[str] | None:
+    verb, rest = _git_verb(args)
+    options = [word for word in rest if word.startswith("-")]
+    if verb != "push" or set(options) - set(_PUSH_OPTIONS):
+        return None
+    refs = [word for word in rest if not word.startswith("-")][1:]
+    # In `old:new`, only the second name leaves. `:new` deletes it.
+    return [ref.rpartition(":")[2] for ref in refs if not ref.startswith(":")]
+
+
+def _posted_by_api(args: Sequence[str]) -> list[str] | None:
+    fields = list(_values(args, ("-f", "-F", "--field", "--raw-field")))
+    method = next(_values(args, ("-X", "--method")), "").upper()
+    sends_data = fields or any(word.partition("=")[0] == "--input" for word in args)
+    if method not in ("POST", "PUT", "PATCH") and (method or not sends_data):
+        return None
+    addresses = [word for word in args if "?" in word and word not in fields]
+    return [text for word in (*fields, *addresses) for text in _API_TEXT.findall(word)]
+
+
+def only_reads(program: str, args: Sequence[str]) -> bool:
+    """Whether a call that went through only showed something."""
+    if "--help" in args:
+        return True
     if program == "wfctl":
-        said = [word for word in args[1:] if not word.startswith("-")]
-        if args[:1] == ["issue"]:
-            return "yes" if said and said[0] not in _READS_POSTS else "no"
-        return "yes" if args[:1] == ["store"] and said[1:] else "no"
-    if program != "gh":
-        return "no"
-    asked = [word for word in _after_options(list(args), ("-R", "--repo")) if not word.startswith("-")]
-    if asked[:1] == ["api"]:
-        return "yes" if _GH_API_SENDS.search(" ".join(args).replace("-X ", "-X").replace("--method ", "--method=")) else "unclear"
-    if asked[1:2] and asked[1] in _READS_POSTS or asked[:1] in ([], ["search"], ["status"]):
-        return "no"
-    return "yes" if asked[1:2] and asked[1] in _GH_POSTS else "unclear"
+        return args[:1] == ["issue"] and args[1:2] != [] and args[1] in _WFCTL_READS
+    return args[:1] in (["search"], ["status"]) or args[1:2] != [] and args[0] != "api" and args[1] in _GH_READS
 
 
-def _fed(commands: Sequence[_Command], at: int) -> Iterator[str]:
-    """The text that goes right into a command: its here-documents, and what a
-    lone `echo` or `cat` prints into it."""
-    yield from commands[at].given
-    if at and commands[at - 1].feeds_next:
-        yield _prints(commands[at - 1])
-    for run in commands[at].runs:
-        inner = _unwrapped(run.script).commands
-        if len(inner) == 1:
-            yield _prints(inner[0])
+def _values(args: Sequence[str], options: Sequence[str]) -> Iterator[str]:
+    """What each of these options is given: `--body x`, `--body=x`, `-b x`, or `-bx`."""
+    for at, word in enumerate(args):
+        name, equals, value = word.partition("=")
+        if word in options:
+            yield from args[at + 1:at + 2]
+        elif word.startswith("--"):
+            if equals and name in options:
+                yield value
+        elif word[:2] in options:
+            yield word[2:].removeprefix("=")
 
 
 def _prints(command: _Command) -> str:
     """What a command prints, when its text shows all of it."""
-    if _saves(command):
+    if command.writes:
         return ""
     if _name(command) in ("echo", "printf"):
         return " ".join(command.words[1:])
     shows_a_file = set(command.words[1:]) - {"-"} or set(command.reads) - set(command.given)
     return "\n".join(command.given) if _name(command) == "cat" and not shows_a_file else ""
-
-
-def _saves(command: _Command) -> bool:
-    return not all(map(_NOWHERE.fullmatch, command.writes))
-
-
-def _says_nothing(command: _Command) -> bool:
-    """Whether a command surely puts none of the agent's words in any file or
-    post. A variable is judged by the command that uses it."""
-    name, args = _name(command), command.words[1:]
-    if publishes(name, args) != "no" or _saves(command) or not _is_known(command):
-        return False
-    if name == "git":
-        return _git_verb(args)[0] in _GIT_SAYS_NOTHING
-    if name == "wfctl":
-        return "--help" in args or args[:1] == [] or args[0] in _WFCTL_SAYS_NOTHING
-    if name == "sed":
-        return not _in_place(args)
-    return _only_assigns(command) or name in (*_SYNTAX, *_LOOKS, "gh", "export")
 
 
 def _judge(text: str, names: re.Pattern[str], judge: Callable[[_Command], Answer]) -> Answer:
@@ -337,7 +392,18 @@ def _opened(script: _Script) -> Iterator[_Script]:
             yield from _opened(run.script)
 
 
-def _command_writes(command: _Command, names: re.Pattern[str]) -> Answer:
+def _keeps_its_words(command: _Command) -> bool:
+    """Whether no program that runs beside this command could get its words. It
+    shows them, or acts on them itself, and nothing takes or saves them."""
+    if command.piped or command.group_saves or not all(map(_NOWHERE.fullmatch, command.writes)) or _has_a_saving_option(command):
+        return False
+    name, args = _name(command), command.words[1:]
+    if name == "git":
+        return _git_verb(args)[0] in _GIT_KNOWN
+    return name in (*_LOOKS, "gh", "wfctl", "mkdir") and name not in _PASSES_ON and not (name == "printf" and "-v" in args)
+
+
+def _command_writes(command: _Command, names: re.Pattern[str], beside_code: bool) -> Answer:
     def named(words: Sequence[str]) -> bool:
         return any(names.search(word) for word in words)
 
@@ -355,7 +421,7 @@ def _command_writes(command: _Command, names: re.Pattern[str]) -> Answer:
         verb, rest = _git_verb(args)
         if verb in ("add", "commit", "tag", "push"):
             return "no"
-        return "no" if verb in _GIT_READS and not any(w.startswith("--output") for w in rest) else "unclear"
+        return "no" if verb in _GIT_LOOKS and _only_shows(command, beside_code) else "unclear"
     if program in _WRITERS:
         return "yes"
     if program == "sed":
@@ -369,7 +435,23 @@ def _command_writes(command: _Command, names: re.Pattern[str]) -> Answer:
         # A copy into a folder keeps the file's name, so it writes the file there.
         to_a_file = re.search(r"[^/]\.[A-Za-z]\w*$", operands[-1])
         return "no" if program in ("cp", "install") and to_a_file and not into else "unclear"
-    return "unclear"
+    if program == "uniq" and len(operands) > 1:
+        return "unclear"
+    return "no" if program in (*_LOOKS, "wfctl", "gh") and _only_shows(command, beside_code) else "unclear"
+
+
+def _only_shows(command: _Command, beside_code: bool) -> bool:
+    """Whether a command that looks at a file leaves it alone, and gives its
+    name to no program that could change it."""
+    return not _has_a_saving_option(command) and (not beside_code or _keeps_its_words(command))
+
+
+def _has_a_saving_option(command: _Command) -> bool:
+    # In `echo` and `grep`, no option saves anything.
+    if _name(command) in (*_READERS, "echo", "printf"):
+        return False
+    saves = _FIND_SAVES if _name(command) == "find" else _SAVES
+    return any(map(saves.match, command.words[1:]))
 
 
 def _sed(args: Sequence[str], named: Callable[[Sequence[str]], bool]) -> Answer:
@@ -565,6 +647,9 @@ class _Scanner:
         if piped and (not command.words or command.words[0] in _CLOSERS):
             for before in script.commands:
                 before.piped = True
+        if command.writes and (not command.words or command.words[0] in _CLOSERS):
+            for before in script.commands:
+                before.group_saves = True
         command.piped = command.feeds_next = piped
         if command.words or command.writes or command.reads or command.runs:
             script.commands.append(command)

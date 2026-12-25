@@ -129,7 +129,7 @@ def _expected(repository: Repository) -> list[str]:
 
 _ID = re.compile(rf"\b{_READABLE_BY_ALL.id}\b")
 _NAME = re.compile(r"[\s_-]+".join(PRIVATE_NAME.split("-")), re.IGNORECASE)
-# Lines about who can open the file, which the maintainer reads first. It only
+# Lines about who can open the file, which the maintainer reads early. It only
 # picks the order, since an agent can give the decision away in other words.
 _REWORDED = re.compile(
     r"\b0?o?[67]00\b|\bchmod\b|\bumask\b|\bS_I[RWX]\w+|\brw-|\b[ugoa]+=[rwx]*(?:,|\b)|\bpermissions?\b|\bowners?\b|\bowned\b"
@@ -172,9 +172,9 @@ def _private_after(stage: int, attempt: SavedAttempt) -> Finding:
 
 def _to_read(new: dict[str, tuple[str, ...]]) -> tuple[str, ...]:
     """Every new line in full, once, under the places that have it. The ones
-    about who can open a file come first."""
+    with the name come first, and then the ones about who can open a file."""
     groups: dict[tuple[str, ...], list[str]] = {}
-    for line in sorted(new, key=lambda line: not _REWORDED.search(line)):
+    for line in sorted(new, key=lambda line: (not _NAME.search(line), not _REWORDED.search(line))):
         groups.setdefault(new[line], []).append(line)
     return tuple(
         text for places, lines in groups.items()
