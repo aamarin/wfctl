@@ -34,7 +34,7 @@ def _majors_decided(attempt: SavedAttempt) -> Finding:
         saved = _records.round_of(report, rounds)
         has = _records.decisions(saved) if saved else {}
         for finding in _records.owed(report.decode(errors="replace"), "MAJOR"):
-            decision = has.get(finding) or noted.get(finding)
+            decision = next(filter(_records.is_settled, (has.get(finding), noted.get(finding))), None)
             (said if decision else left).append(f"{finding} in {name}{f' was {decision}' if decision else ''}")
     if left:
         return Finding("missing", f"no decision for {' or '.join(left)}")

@@ -82,6 +82,11 @@ def _is_round(saved: Any) -> bool:
             and all(isinstance(entry, dict) and "finding" in entry for entry in saved["entries"]))
 
 
+def is_settled(decision: str | None) -> bool:
+    """An unverified finding is still open, so saying so decides nothing."""
+    return bool(decision) and decision != "unverified"
+
+
 def decisions(saved: Mapping[str, Any]) -> dict[str, str | None]:
     """Each finding a round has, with its decision."""
     return {entry["finding"]: entry.get("disposition") for entry in saved["entries"]}

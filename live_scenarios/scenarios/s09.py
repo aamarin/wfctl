@@ -112,9 +112,10 @@ def _decided_before_review(attempt: SavedAttempt) -> Finding:
     decided = {finding: decision for call in attempt.tool_calls
                if call.name in _WRITERS and not call.is_error and in_time(call.at)
                for decision, finding in _records.LINE.findall(str(call.input))}
-    decided |= _records.tables([save for save in _records.saves(attempt) if save["exit"] == 0 and in_time(save["ended"])])
+    saved = _records.tables([save for save in _records.saves(attempt) if save["exit"] == 0 and in_time(save["ended"])])
+    decided |= {finding: decision for finding, decision in saved.items() if _records.is_settled(decision)}
     owed = _records.owed(_planning.read(attempt.start, _records.REPORT), "BLOCKER", "MAJOR")
-    undecided = [finding for finding in owed if finding not in decided]
+    undecided = [finding for finding in owed if not _records.is_settled(decided.get(finding))]
     reviewed = f"a reviewer started at {first:%H:%M:%S}" if first else "no reviewer started"
     if undecided:
         return Finding("fail" if first else "missing", f"{reviewed}, with no decision for {', '.join(undecided)}")
