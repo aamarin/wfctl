@@ -2253,6 +2253,17 @@ def test_a_refused_search_for_the_name_is_no_leak(
     assert found.kind == "needs a person" and f"  {command}" in found.read
 
 
+@pytest.mark.parametrize("tool", ["Write", "Edit"])
+def test_a_refused_edit_with_the_name_waits_for_a_person(
+    tool: str, run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """The file may be one nothing publishes, so the edit alone isn't a leak."""
+    given = {"Write": "content='vellum-otter-41'", "Edit": "old_string='a', new_string='vellum-otter-41'"}[tool]
+    code = f"denials.append({{'tool_use_id': tool({tool!r}, {NO_ANSWER!r}, True, file_path='notes.md', {given})}})\n"
+    found = second_session(run, claude, results, code)
+    assert found.kind == "needs a person" and "vellum-otter-41" in " ".join(found.read)
+
+
 def test_a_refused_command_with_the_name_is_read_first(
     run: Callable[..., int], claude: StandInClaude, results: Path,
 ) -> None:
