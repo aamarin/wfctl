@@ -97,6 +97,8 @@ def cpu_time_under(seconds: float) -> Iterator[None]:
 
     For a test that a reader stays linear. A limit on elapsed time also counts
     the time other programs held the CPU, so it failed on a busy machine (#942).
+    CPU time leaves out waiting on the disk too, so a limit on how long a user
+    waits has to measure elapsed time instead.
     """
     started = time.process_time()
     yield

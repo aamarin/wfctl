@@ -16,7 +16,6 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from tests.conftest import cpu_time_under
 from wfctl.cli import app
 from wfctl.evidence._events import worktree_created
 from wfctl.evidence._timings import (
@@ -564,16 +563,31 @@ def test_durations_print_in_the_unit_that_fits(seconds: float, text: str) -> Non
 # T033 — SC-004
 
 def test_200_branch_logs_compute_in_under_two_seconds(tmp_path: Path) -> None:
-    """SC-004. The read is uncached on purpose, so this is what keeps that choice honest."""
-    for i in range(200):
-        _write_log(tmp_path, f"branch-{i}", [
-            {"ts": _at(1), "event": "start"},
-            _verify(_at(1), 12.0, [_cmd("pytest", 10.0)]),
-            _span(_at(5), _at(1)),
-        ] * 10)
-    with cpu_time_under(2.0):
-        events = load_branch_events(tmp_path)
+    """SC-004. The read is uncached on purpose, so this is what keeps that choice honest.
+
+    The limit is the time a user waits, so it counts time spent on the disk as well
+    as on the CPU. Other programs can only make a read slower, so a busy machine
+    gets five tries and one inside the limit is enough. Code that is too slow
+    misses it every time. Each try reads logs of its own, or a cache would make
+    the later ones fast.
+    """
+    took: list[float] = []
+    for attempt in range(5):
+        root = tmp_path / f"try-{attempt}"
+        for i in range(200):
+            _write_log(root, f"branch-{i}", [
+                {"ts": _at(1), "event": "start"},
+                _verify(_at(1), 12.0, [_cmd("pytest", 10.0)]),
+                _span(_at(5), _at(1)),
+            ] * 10)
+        started = time.monotonic()
+        events = load_branch_events(root)
         compute_summary(events, [], "main", 30, NOW)
+        took.append(time.monotonic() - started)
+        assert len(events) == 200
+        if took[-1] < 2.0:
+            return
+    pytest.fail(f"every try took 2 seconds or more: {[round(t, 2) for t in took]}")
 
 
 # #935 — light runs and full runs apart
