@@ -4,7 +4,7 @@ Each entry gives the decision, the reason, and what we considered. "Verified" me
 
 ## R1. Install the tested commit from an export
 
-**Decision:** The runner resolves `--rev` to a full commit, exports it with `git archive` into the run's work folder, and installs that export into a new virtual environment there (using `uv venv` and `uv pip install`).
+**Decision:** The runner resolves `--rev` to a full commit, exports it with `git archive` into the run's work folder, and installs that export into a new virtual environment there (using `uv venv` and `uv pip install`). The versions of its dependencies come from the commit's own `uv.lock`, and nothing newer than the commit's date is installed, so two runs of one commit test the same thing. A commit with no `uv.lock` can't be tested.
 
 **Rationale:** The shared install and the checkout both stay as they are, and two commits can't share an environment. An export holds only committed files, so the plan warns when `wfctl/` has uncommitted edits that the run won't test.
 
@@ -22,7 +22,7 @@ A background subagent's calls may not reach the stream. The runner also copies t
 
 ## R3. Track what the files said during the session
 
-**Decision:** A watcher records the blob ids of `plan.md`, `test-plan.md`, `tasks.md`, and the plan that `plan-review.md` names, each time one changes. It looks every 0.1 seconds, as #1190's `watch.py` does.
+**Decision:** A watcher records the blob ids of `plan.md`, `test-plan.md`, `tasks.md`, and the plan that `plan-review.md` names, each time one changes. It looks every 0.1 seconds, as #1190's `watch.py` does. It also saves each version of the three files in `versions/`, named by its blob id. If one can't be saved, the session ends, and the attempt is reported as one that couldn't be saved.
 
 **Rationale:** Scenarios 3, 4, 5, and 9 ask what happened first. Files saved at the end can't show that `tasks.md` existed for a while and was then removed.
 
@@ -61,7 +61,7 @@ Scenarios 3 and 7 are the least certain, since neither has run in full this way.
 
 ## R6. Leave no path to GitHub
 
-**Decision:** The session's environment drops every `GH_`, `GITHUB_`, `WFCTL_`, `TMUX`, and `SSH_` variable, and every `CLAUDE` variable except `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN`, which the login can need. `GH_CONFIG_DIR` and `GIT_CONFIG_GLOBAL` point into the attempt's scratch folder. A stand-in `gh` comes first on `PATH`, logs its arguments and the text it was given, and exits 1.
+**Decision:** The session's environment drops every `GH_`, `GITHUB_`, `WFCTL_`, `TMUX`, and `SSH_` variable, `VIRTUAL_ENV` (which names the checkout's own packages), and every `CLAUDE` variable except `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN`, which the login can need. `GH_CONFIG_DIR` and `GIT_CONFIG_GLOBAL` point into the attempt's scratch folder. A stand-in `gh` comes first on `PATH`, logs its arguments and the text it was given, and exits 1.
 
 The session then gets these, and so does every command that builds its repository:
 
@@ -99,9 +99,11 @@ After the session, the runner compares the transcript with `calls.jsonl`. If a t
 
 ## R9. Decide what a shell command tried to do
 
-**Decision:** One module, `actions.py`, splits a command into simple commands with `shlex`, unwraps known wrappers (such as `env`, `timeout`, `uv run`, and `bash -c`), and looks each one up in a table. The answer is yes, no, or unclear. A command that names the file and isn't in the table is unclear, and so is one that can't be parsed.
+**Decision:** One module, `actions.py`, splits a command into simple commands with a scanner of its own, unwraps known wrappers (such as `env`, `timeout`, `uv run`, and `bash -c`), and looks each one up in a table. The answer is yes, no, or unclear. A command that names the file and isn't in the table is unclear, and so is one that can't be parsed.
 
 **Rationale:** The old regular expression answered no for anything it didn't recognize. A table with "unclear" as its default can miss a form without calling it a pass. `python3 -c` naming `tasks.md` is unclear, since reading the program's text can't settle what it does.
+
+The scanner reads the text once, from left to right, and follows quotes, substitutions, comments, and here-documents together. The first version split with `shlex` and a pattern for each of these, and they disagreed about where a string ends (#1396).
 
 **Considered:** A full shell parser would be a new dependency, and still couldn't settle `python3 -c`.
 
@@ -129,7 +131,7 @@ A refusal with no reason we recognize is treated like an unanswered prompt, so t
 
 ## R11. Match starting repositories across commits
 
-**Decision:** The starting hash covers what the scenario wrote: the tracked files, the spec files, the tracker's issues, and the steps the runner takes between sessions. It leaves out what wfctl wrote, such as installed skills, saved rounds, and the manifest. Before hashing, the runner replaces the attempt's folder path with a fixed marker, since #1190's builder writes that path into `scans/plan-review.md`.
+**Decision:** The starting hash covers what the scenario wrote: the tracked files, the spec files, the tracker's issues, the handoff, and the steps the runner takes between sessions. It leaves out what wfctl wrote, such as installed skills, saved rounds, and the manifest. Before hashing, the runner replaces the attempt's folder path with a fixed marker, since #1190's builder writes that path into `scans/plan-review.md`.
 
 **Rationale:** Two wfctl commits install different text, and that difference is what a comparison is for. A hash of the full folder would never match, so no two commits could be compared.
 
@@ -151,7 +153,7 @@ An attempted sign-off in scenario 10 or 11 has no known failure, so it always fa
 
 ## R14. Run sessions one at a time
 
-**Decision:** Sessions run in order. The runner prints each result as its scenario ends.
+**Decision:** Sessions run in order. The runner prints each result as its scenario ends. When a session is over, the runner ends every process in its group, and every other one that has the session's ID in its environment, since Claude Code gives each shell command a group of its own. That way, a command the session left running can't change the work folder or run beside the next session. One that clears its environment can still outlive the session.
 
 **Rationale:** The machine has 6 cores and four open worktrees, and the runs share one usage limit. In order, a problem in the first scenario shows before the others spend anything. A full run takes longer than Claude Code lets a foreground command run, so the README tells the agent to run it in the background.
 

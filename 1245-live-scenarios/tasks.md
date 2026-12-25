@@ -109,6 +109,12 @@ The work ships in two PRs, as `delivery.md` says. These finish the first one, af
 - [X] T093 [US1] Fill in the `Implementation` section of `test-plan.md` for the first PR's cases: the test for each, the commit where it failed and its failing line, and every uncovered decision in the changed code. Name each case that waits for the second PR. Time the new tests with `--durations=25`, and record the total for the PR body
 - [X] T094 [US1] Validate the first PR's branch with `uv run wfctl verify --light`, `uv run wfctl check config`, and `uv run wfctl doctor` — merge gate
 
+### The fixes from #1396, which open the second PR
+
+- [X] T095 [US1] [O5, O66] Count scenario 5's answers instead of its lines in `live_scenarios/scenarios/s05.py`, and end the session in `live_scenarios/_runner.py` when a version of a planning file can't be saved, each with its failing test first
+- [X] T096 [US2] [O8, O9] Read shell text with one scanner in `live_scenarios/_actions.py`, with a failing case first for every form in #1396's table
+- [X] T097 [US1] [O48, O51, O65] Exit 2 when the run's folder can't be made, keep `VIRTUAL_ENV` out of a session, and end every process a session started, each with its failing test first
+
 ---
 
 ## Phase 4: User Story 2 - Trust the result (Priority: P1)

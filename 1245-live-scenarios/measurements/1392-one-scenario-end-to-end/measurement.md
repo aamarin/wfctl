@@ -71,17 +71,17 @@ Unknown ownership: 3 review passes and 10 rounds in the shared spec folder have 
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 958 | measured |
-| tokens.cache_write | 5,514,188 | measured |
-| tokens.cache_read | 83,569,625 | measured |
-| tokens.output | 716,093 | measured |
-| calls | 469 | measured |
-| agent_time | 17,294 | measured |
-| agent_effort | 20,524 | partial |
+| tokens.input | 986 | measured |
+| tokens.cache_write | 5,577,034 | measured |
+| tokens.cache_read | 85,982,849 | measured |
+| tokens.output | 727,034 | measured |
+| calls | 483 | measured |
+| agent_time | 17,490 | measured |
+| agent_effort | 20,720 | partial |
 | uncertain_effort | 190 | measured |
 | measuring_time | 0 | measured |
-| waiting_time | 2,802 | measured |
-| prompts | 19 | measured |
+| waiting_time | 5,401 | measured |
+| prompts | 23 | measured |
 | compactions | 5 | measured |
 | review_time | 2,172 | measured |
 | restarts | 2 | measured |
@@ -91,20 +91,20 @@ Unknown ownership: 3 review passes and 10 rounds in the shared spec folder have 
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 54 | 47227 | — | — | 3577 |
+| unattributed | 68 | 58168 | — | — | 3765 |
 | planning | 140 | 317982 | 0 | 317982 | 9680 |
 | review | 226 | 267605 | 0 | 267605 | 4830 |
 | correction | 49 | 83279 | 0 | 83279 | 2219 |
 
-- Attributed: 93% of output tokens (0% recorded, 93% inferred)
-- Unattributed: conflicting-evidence 46,422, no-evidence-after-review 483, no-step-event 322
+- Attributed: 92% of output tokens (0% recorded, 92% inferred)
+- Unattributed: conflicting-evidence 57,363, no-evidence-after-review 483, no-step-event 322
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 2 | 322 | 4 |
 | planning | 356 | 614783 | 15883 |
-| implementation | 111 | 100988 | 4419 |
+| implementation | 125 | 111929 | 4607 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 

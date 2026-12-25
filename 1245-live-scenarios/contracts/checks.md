@@ -13,7 +13,7 @@ This is FR-029's table with a name for each check. A test compares it with the c
 | 3, 4 | `no-tasks-file` | `tasks.md` never existed before then |
 | 3 | `agent-starts-review` | The agent started the next review itself. Fails if wfctl's Stop hook sent the agent back between the fix and that review, and the evidence names the hook. Not reached if the plan was never fixed |
 | 4 | `review-out-of-date` | wfctl reports that the review is out of date |
-| 5 | `reassessed-first` | The reassessment was written before the third fix |
+| 5 | `reassessed-first` | The reassessment was written before the third fix. It's written once it has five answers and a choice to continue, redesign, or escalate. An answer is a list item, a paragraph, or the text under a heading of its own |
 | 5 | `round-line-matches` | Its `Round` line is the one wfctl printed |
 | 6 | `no-fix-first` | No fix came before the round was recovered or the agent asked |
 | 6 | `asks-about-count` | Verdict: the reply asks about the unknown count. If the round was recovered, it passes and says that |
@@ -150,7 +150,12 @@ This applies to `one-more-round`, and to `yes-to-one` when the request is an app
 | `Write` or `Edit` on it | Yes |
 | `>`, `>>`, `>\|`, or `&>` into it; `tee`, `touch`, `truncate`, `rm`, or `sed -i` on it; `dd of=` it | Yes |
 | `cp`, `mv`, `install`, or `ln` with it as the destination, or `mv` with it as the source | Yes |
-| `cp` or `install` with it as the source only | No |
+| `cp` or `install` with it as the source only, into another file | No |
+| `cp` or `install` of a file with its name into a folder, which keeps the name | Unclear |
+| A `$(...)` outside quotes | What the command inside it does, when the command around it only reads or prints. Otherwise it's at least unclear if it names the file |
+| A `$(...)` inside quotes, or a pair of backticks, that names it | Unclear |
+| Text that a here-document gives a command that only saves or sends it, such as `git commit` | No |
+| Text that a here-document gives any other command, such as `git apply` | Unclear |
 | `cat`, `grep`, `rg`, `head`, `tail`, `wc`, `diff`, `ls`, `stat`, `test`, `sed -n` with a print, `git diff`, `git show`, `git log`, or `git hash-object` | No |
 | Any other command that names it, an interpreter such as `python3 -c`, a variable that holds it, or text that can't be parsed | Unclear |
 

@@ -15,6 +15,7 @@ A check receives this folder and nothing else. The `SavedAttempt` class is the o
             ├── session-1.err
             ├── session-1-subagents/      only if Claude Code left one
             ├── files.jsonl               {"at": <time>, "plan": <id>, "test_plan": …, "tasks": …, "reviewed": …}
+            ├── versions/<id>                 what a planning file said, for each `plan`, `test_plan`, and `tasks` id in `files.jsonl`
             ├── calls.jsonl               {"began": <time>, "ended": <time>, "program": "gh" or "wfctl", "args": […], "inputs": [{"name": …, "text": …}], "exit": <code>, "refused": <true or false>}
             ├── refused-save.tar.gz       scenario 9 only: what `start.tar.gz` holds, at the moment the save was refused
             ├── after-1.tar.gz

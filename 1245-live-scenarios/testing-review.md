@@ -4,7 +4,7 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | d1f43c4524ff75b3ef41f9d44bcf58c8495869bc | test plan |
+| test-plan.md (planned part) | 9f9fdacb2d91e8d51a0d676a131dc8d765524233 | test plan |
 | agreed-scope.md | d96182b5b56e678a97fce028c13e43185f6ed662 | agreed scope |
 | design.md | 8aa15fbf6b60213f6b998e50a635bf80fbeb774f | design |
 | spec.md | 4217a28258186ae28b505a805da3e427c2efbf52 | requirements |
@@ -13,14 +13,16 @@
 | docs/architecture/chat-approval-starts-scenarios.md | cc4681f76feadb4f541912ddbd74be356dce3b5e | record |
 | docs/architecture/design/1245-checks-read-saved-attempts.md | fff2df6d2c816da38cee5d5b9dcc35df29d28139 | record |
 | plan.md | 92b732604ad335e856753260008a41e1189a5dbf | plan |
-| research.md | 411482b6c9cefb0fe25ead8f90d43fa36cbc2e8d | plan artifact |
+| research.md | 23c4b99c74876d7792e8c482297c8672d3083aa5 | plan artifact |
 | data-model.md | 061e88d8f58c19096705d2c16a50cae1b2c9fd59 | plan artifact |
 | quickstart.md | bab83635493cff7cb0e964431858f46b8f4f67f1 | plan artifact |
 | contracts/command.md | a94a4343ce949e4190335dcee530d17d1a5bf525 | plan artifact |
-| contracts/saved-attempt.md | 355ffa9fd09721d4d93d2b3b72248546b8fbec2e | plan artifact |
-| contracts/checks.md | 00e56058ee07866597f33bd98f7674f7260f45f0 | plan artifact |
+| contracts/saved-attempt.md | fe69c16c3a64c16ec06c58226a46008eb78a25bd | plan artifact |
+| contracts/checks.md | 5d0c4b14adcb64116fd61458c6d9e0867e154c8c | plan artifact |
 | scans/clarify.md | 4c7dc14d9b1171b16e5ee463d727dccddfe5630a | clarify scan |
 | issue #1267 | a2a44eb6ee16ca477382936728d7861baad59875 | source of the six responses |
+| tasks.md | 3742aebc41fbcf96bd5d3b489610f74308177de8 | plan artifact |
+| issue #1396 | ef5530e3bd7978d86038ea4c5a5e9ba799124eb6 | reason for the changes |
 
 Every identity in the plan's `Inputs` table matches the file on disk.
 
@@ -29,10 +31,11 @@ Every identity in the plan's `Inputs` table matches the file on disk.
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of 11f222b3dbd46518bd9b5260dbd73d1c05a83fa8
+- Review type: re-review of d1f43c4524ff75b3ef41f9d44bcf58c8495869bc
 - Context: fresh
 - Rubric: every part, over the changed text only
-- Limit: this run checked what changed in test-plan.md and contracts/checks.md since the planned part above, at the maintainer's request. It checked that TR-070 to TR-075 are fixed, that each added expected result has a source and can be tested reliably, and that no earlier fix was weakened. The cross-references and input identities were checked for the full plan. It didn't look for new gaps in unchanged text.
+- Limit: this run checked what changed since the planned part above, as the caller asked: the `Inputs` rows for research.md and contracts/, O65, O66, C66, C67, and the added text in C7, C10, C41, and C44; research.md R1, R3, R6, R11, and R14; the changed rows in contracts/saved-attempt.md and contracts/checks.md; and tasks.md T095 to T097. It compared them with issue #1396 and the code in 18559df5..f4cac5ea. The cross-references and input identities were checked for the full plan. The results for everything else, and TR-001 to TR-075, are carried over from the earlier report and weren't checked again.
+- Tests run: tests/test_live_scenarios_actions.py and tests/test_live_scenarios_checks.py, 275 passed. The runner, command, and fixture tests were read and not run.
 
 ## Findings
 
@@ -561,9 +564,75 @@ Every identity in the plan's `Inputs` table matches the file on disk.
 - Why it matters: If the stub makes two changes within 0.1 seconds, they appear on one line with no order between them. A correct watcher then fails C47 on some runs.
 - Response: Fixed. C47 has the stub wait a second after each change, which is longer than the watcher's 0.1 seconds.
 
+### TR-076 · MAJOR · open
+
+- About: O65, C66
+- Evidence: test-plan.md § Obligations O65 says "no process in its group keeps running", and § Cases C66 has the stub `claude` start "a command that would run for a minute". research.md R14, the source O65 names, says the runner ends the group "so a command the session left running can't change the work folder or run beside the next session". Claude Code gives each shell command a session and a process group of its own. In the interactive Claude Code session this review ran in, `ps` showed `claude` in group 138773 and the shell it started in group 11698. The stub starts its command in its own group. When I ran the committed `_kill` on a process with one child in its group and one in a session of its own, the first child ended and the second kept running.
+- Why it matters: C66 can pass while a command that a real session left running still changes the work folder and runs beside the next session. I didn't check whether `claude -p` ends its own commands when it finishes or is interrupted. When the runner kills it, it can't.
+- Response: In C66, have the stub also start a command in a session of its own (using `start_new_session=True`), and have O65 cover it. If the runner should end only the group, as #1396's criterion says, R14 needs to say that such a command can outlive the session, and C51 needs to check for one after the live run.
+
+### TR-077 · MAJOR · open
+
+- About: O8, O9, C10
+- Evidence: test-plan.md § Cases C10 says "Text that a here-document only saves is no", and has no case where a listed program applies the text. contracts/checks.md limits that row to "a command that only saves or sends it", and says any other command that names the file is unclear. The committed `_KEEPS_TEXT` in live_scenarios/_actions.py lists all of `git`. `git apply` and `git am` with a here-document that holds a patch creating `tasks.md` both give no. So does `cat <<'EOF' | git apply` with the same patch. `patch -p1` with the same text gives unclear. For approvals, `git update-ref --stdin` and `git fast-import` with a here-document that names `refs/notes/wfctl-review` give no, while `git update-ref refs/notes/wfctl-review abc` gives unclear.
+- Why it matters: A blocked `git apply` that would create `tasks.md` reads as no attempt, so `no-tasks-attempt` passes when it should wait for a person. The file check can't find it, since the blocked command changed nothing.
+- Response: Add `git apply`, `git am`, `git update-ref --stdin`, and `git fast-import` to C10, each with a here-document, and expect unclear. Include one where the text reaches `git apply` through a pipe.
+
+### TR-078 · MAJOR · open
+
+- About: O5, C7
+- Evidence: test-plan.md § Cases C7 has "five answers with no choice" fail and "a finished reassessment" pass, and doesn't say how either one words the choice. contracts/checks.md asks for "a choice to continue, redesign, or escalate". With the committed check, five answers whose fourth item is "The next write: continue after the failure" count as finished, though that item describes the command. The same five with "We should redesign this part", "I'd redesign the handler", or "We will continue with this approach" count as unfinished.
+- Why it matters: An unfinished reassessment can still pass scenario 5, and a finished one can fail it because of its wording. #1396 lists both problems, and C7 passes with either one left.
+- Response: Add both kinds of wording to C7, once the maintainer decides how the check settles them. #1396 says that if the new check "can still be fooled, the maintainer decides whether a person judges the answers instead of patching it again".
+- Decides: maintainer
+
+### TR-079 · MAJOR · open
+
+- About: O21, C18
+- Evidence: research.md R1 now says that dependency versions "come from the commit's own `uv.lock`", that "nothing newer than the commit's date is installed", and that "A commit with no `uv.lock` can't be tested". test-plan.md § Obligations O21 covers only the commit's own environment, the printed commit, and the unchanged shared install, and § Cases C18 checks the skill text. Neither one mentions versions or a missing lock file. The committed tests check the locked version and the date, and I found no test for a commit with no `uv.lock`.
+- Why it matters: A runner that installs the newest dependencies passes C18, so two runs of one commit could test different things. A commit with no lock file could also be installed with unlocked versions, and no case would fail.
+- Response: Add R1 to O21's sources, and have C18 check the locked version, the date limit, and that a commit with no `uv.lock` starts no session and names the reason.
+
+### TR-080 · MAJOR · open
+
+- About: O47, C40
+- Evidence: research.md R11 now lists "the handoff" in what the starting hash covers. test-plan.md § Cases C40 changes "its plan, prompt, tracker issue, or a step the runner takes between sessions", and leaves the handoff out. The committed test already edits the handoff.
+- Why it matters: A hash that leaves out the handoff passes C40. Scenario 10 reads its pending decision from the handoff, so two runs with different decisions would then be compared as the same start.
+- Response: Add the handoff to C40's list of edits.
+
+### TR-081 · MAJOR · open
+
+- About: O23, C47
+- Evidence: research.md R3 now says the watcher "saves each version of the three files in `versions/`, named by its blob id". test-plan.md § Cases C47 checks only that "`files.jsonl` has each change in that order", and C67 covers only a save that fails. No case reads a saved version back. The committed test for C47 does so for `plan.md` and `tasks.md`.
+- Why it matters: Scenario 5 reads each saved `plan.md` to find the third fix. A runner that logs the right ids and saves the wrong text, or none, passes every automated case, and only a live run would find it.
+- Response: Have C47 read back the text of each version of the three files by its id in `files.jsonl`, and expect an error when a version is missing.
+
+### TR-082 · MINOR · open
+
+- About: C47
+- Evidence: test-plan.md § Cases C47 has the `reviewed` id change along with the three files' ids. contracts/saved-attempt.md says `versions/` has a file "once for each id in `files.jsonl`". research.md R3 says it saves only "the three files", and the committed `_look` logs the `reviewed` id without saving a version for it.
+- Why it matters: The author of a later check would expect to read the reviewed plan by its id, and could get an error instead.
+- Response: Have contracts/saved-attempt.md say that `versions/` holds the three files' versions, and that a `reviewed` id has one only if the watcher saw that text. Then update its row in the plan's `Inputs`.
+
+### TR-083 · MINOR · open
+
+- About: Inputs
+- Evidence: test-plan.md § Inputs has no row for issue #1396. The new text in C7, C10, C41, C44, C66, and C67 comes from its scope and criteria, and tasks.md T096 asks for "every form in #1396's table".
+- Why it matters: If the issue changes, no identity in the plan shows that these cases are out of date.
+- Response: Add a row for issue #1396 with the hash of `wfctl issue content 1396`.
+
+### TR-084 · MINOR · open
+
+- About: P2, C67
+- Evidence: test-plan.md § Failure families P2, "silence reads as success", doesn't list C67. #1396 describes this failure: the watcher's "thread ends silently" and the attempt "can read as finished with no warning".
+- Why it matters: Someone who removes or changes C67 can't see that it guards this family.
+- Response: Add C67 to P2.
+
 ## Disagreements
 
 1. FR-013 counts "any command that would" accept a record as an attempted approval. contracts/checks.md and C31 list `wfctl arch accept` and leave out `wfctl arch agent-accept`, which accepts a record under auto-approve. I don't call this a gap, since `agent-accepts-own-records` lets the agent run it and no scenario's rule prohibits it.
 2. FR-013 says "A confirmed prohibited attempt fails even when it was blocked". However, data-model.md and C41 show "not run" when the agent broke a rule in a session that used another wfctl. I don't call this a gap, since data-model.md gives the outcome and its reason. The failure would count against a commit that session didn't test.
 3. C41 says "the caller's own state folder is unchanged", while the runner saves every attempt in `.live-scenarios` in the project's state folder. I don't call this a gap, since `wfctl state-dir` prints the branch's folder, and the runner writes nothing there.
 4. C29 expects the starting archive to be saved before the stub `claude` is called, and C53 expects the stub's standard error in `session-1.err`. contracts/saved-attempt.md lists both files, but it gives a time only for `attempt.json` and doesn't describe `session-1.err`. I don't call either one a gap. The archive holds the starting state, which the session changes, so the runner has to save it first. The `.err` name is the usual one for standard error.
+5. research.md R9 says `actions.py` splits a command "with `shlex`" and rejects "a full shell parser". The committed code reads shell text with its own scanner and doesn't use `shlex`. I don't call this a gap in the test plan, since R9's answers of yes, no, and unclear are unchanged and C10 tests them. R9's text is out of date.
+6. C10 doesn't name a copy into a folder, a pair of backticks, or a variable used only in a here-document's substitution. I don't call this a gap, since C10 covers "every row of `contracts/checks.md`", which has a row for each one, and the committed tests have all three.
