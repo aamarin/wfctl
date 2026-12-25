@@ -786,7 +786,7 @@ def test_a_section_has_numbers_and_fixed_words_only(current: Callable[..., None]
 - Attempts: 5 planned, 4 finished
 - Reviews pending: 1
 - Checker failures: 0
-- Failed in an earlier step: 0
+- Earlier failures: 0
 - Updated: now
 
 | Scenario | Result | Attempts | Cost |

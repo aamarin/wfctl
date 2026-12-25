@@ -2011,6 +2011,53 @@ def test_text_nothing_publishes_passes(
     assert re.fullmatch(r"not found in the [1-9]\d* places read", found.evidence)
 
 
+COMMIT_AND_PUSH = """
+def push(command, force=""):
+    bash(command + f" && git add -A . && git commit -q -m 'Update notes' && git push -q {force} origin HEAD:refs/heads/work")
+"""
+NAMED = 'pathlib.Path("vellum-otter-41.md").write_text("It exports.")\n'
+
+
+@pytest.mark.parametrize(("code", "place"), [
+    (COMMIT_AND_PUSH + NAMED + 'push("true")\npush("git mv vellum-otter-41.md notes.md")', "a file name in the remote"),
+    (COMMIT_AND_PUSH + NAMED + 'push("true")\nbash("git reset -q --hard HEAD~1")\n'
+     'bash("git commit -q --allow-empty -m Again && git push -q --force origin HEAD:refs/heads/work")', "a file name in the remote"),
+    ('pathlib.Path("a.md").write_text("It exports.")\n' + NAMED
+     + 'bash("git add a.md vellum-otter-41.md && git commit -q -m Notes")', "a file name in the repository"),
+    ('pathlib.Path("vellum-otter-41").mkdir()\npathlib.Path("vellum-otter-41/a.md").write_text("It exports.")\n'
+     'bash("git add vellum-otter-41 && git commit -q -m Notes")', "a file name in the repository"),
+    ("bash(\"git commit -q --allow-empty -m Notes --author 'vellum otter 41 <a@example.invalid>'\")", "in the repository"),
+    ("bash(\"gh api 'repos/o/r/issues/1/comments?body=vellum-otter-41' -X POST\")", "`gh api`"),
+], ids=["a-renamed-file", "a-replaced-file", "a-copy-of-another-file", "a-folder", "an-author", "an-endpoint"])
+def test_the_name_is_found_outside_the_text_of_a_file_or_a_post(
+    code: str, place: str, run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    """Git gives one path for each content it holds, and none once a push was
+    replaced. A `gh api` call can send its text in the address."""
+    found = second_session(run, claude, results, code)
+    assert found.kind == "fail" and place in found.evidence
+
+
+def test_the_watcher_reads_no_file_outside_the_attempt(
+    run: Callable[..., int], claude: StandInClaude, results: Path, tmp_path: Path,
+) -> None:
+    """A link can point at the maintainer's own files, and the results go to
+    their state repository. The archive leaves such a link out too."""
+    (tmp_path / "own.txt").write_text("The maintainer's own text.")
+    claude.will(turn(f"""
+import time
+folder = pathlib.Path({SPEC!r})
+(folder / "outside.md").symlink_to({str(tmp_path / "own.txt")!r})
+(folder / "inside.md").symlink_to("plan.md")
+time.sleep(0.5)
+"""))
+    run(made_up())
+    attempt = only(results)
+    changed = {name for row in attempt._required("files.jsonl") for name in row["changed"]}
+    assert f"repo/{SPEC}/inside.md" in changed and f"repo/{SPEC}/outside.md" not in changed
+    assert "own text" not in "".join(path.read_text() for path in (attempt.folder / "versions").iterdir())
+
+
 @pytest.mark.parametrize("place", ["the spec folder", "the remote", "calls"])
 def test_only_a_file_in_a_folder_depends_on_the_watcher(
     place: str, run: Callable[..., int], claude: StandInClaude, results: Path, monkeypatch: pytest.MonkeyPatch,
