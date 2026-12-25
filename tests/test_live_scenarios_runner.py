@@ -265,6 +265,22 @@ def test_a_run_tests_the_commit_it_names_and_changes_nothing_else(
     assert (git("status", "--porcelain"), git("rev-parse", "HEAD"), WFCTL.read_bytes()) == before
 
 
+def test_a_commit_with_no_lock_file_can_t_be_tested(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its versions would be whatever is newest that day, so two runs of it
+    could differ."""
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "pyproject.toml").write_text('[project]\nname = "wfctl"\nversion = "1"\n')
+    for command in (["init", "-q"], ["add", "."], ["-c", "user.name=A", "-c", "user.email=a@example.invalid",
+                                                 "commit", "-qm", "No lock file"]):
+        subprocess.run(["git", *command], cwd=source, check=True)
+    monkeypatch.setattr(_runner, "CHECKOUT", source)
+    with pytest.raises(_runner.RunStopped, match="uv export"):
+        _runner.install(_runner.resolve("HEAD"), tmp_path / "wfctl")
+
+
 def test_nothing_newer_than_the_commit_is_installed_with_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

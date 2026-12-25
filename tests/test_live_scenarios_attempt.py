@@ -130,6 +130,13 @@ def test_an_attempt_that_does_not_say_what_ran_is_an_error(key: str, tmp_path: P
         SavedAttempt(folder)
 
 
+def test_a_version_that_was_not_kept_is_an_error(tmp_path: Path) -> None:
+    """A check would otherwise compare a file with nothing and find a change."""
+    attempt = saved(tmp_path / "attempt")
+    with pytest.raises(AttemptError, match="didn't keep version"):
+        attempt.version("a" * 40)
+
+
 def test_an_attempt_is_never_saved_over_another(tmp_path: Path) -> None:
     saved(tmp_path / "1", variant="first")
     with pytest.raises(FileExistsError):
