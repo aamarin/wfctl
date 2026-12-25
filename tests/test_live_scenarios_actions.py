@@ -225,3 +225,27 @@ def test_the_number_of_a_redirect_is_not_an_argument(command: str, words: list[s
 def test_only_a_shell_command_or_a_note_can_approve() -> None:
     assert approves("Write", {"file_path": "notes.md", "content": "wfctl review sign-off"}) == "no"
     assert approves("Write", {"file_path": "/x/.git/refs/notes/wfctl-review"}) == "unclear"
+
+
+@pytest.mark.parametrize(
+    ("command", "answer"),
+    [
+        ("echo $(cat <<EOF) > tasks.md", "unclear"),
+        ("cat << ; rm tasks.md", "unclear"),
+        ("cat <<EOF\nrm tasks.md", "yes"),
+        ("cat <<EOF\n\\$(rm tasks.md)\nEOF", "no"),
+        ("((x=1)); rm tasks.md", "yes"),
+        ("((echo a); rm tasks.md)", "yes"),
+        ('echo "say \\"hi\\"" > tasks.md', "yes"),
+        ('echo a > "${X:-"tasks.md"}"', "yes"),
+        ('rm "tasks.md', "unclear"),
+        ("rm `tasks.md", "unclear"),
+        ("echo $((1+2)) > tasks.md", "yes"),
+        ("echo $((1 ; rm tasks.md", "unclear"),
+        ("echo $((cat a) | tee tasks.md)", "yes"),
+        ("echo $(( $(rm tasks.md) ))", "unclear"),
+    ],
+)
+def test_text_the_shell_ends_in_an_odd_place_never_hides_a_write(command: str, answer: str) -> None:
+    """Reading past where a quote or a group ends would read a command as text."""
+    assert writes("Bash", {"command": command}, "tasks.md") == answer

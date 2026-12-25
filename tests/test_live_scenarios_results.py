@@ -729,6 +729,22 @@ def test_a_later_result_rewrites_only_its_own_section(
     assert "Scenario 5: fail" in capsys.readouterr().out
 
 
+def test_a_damaged_run_or_attempt_leaves_the_others_to_judge(
+    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    waits = [seen("needs a person")]
+    run = summarized(tmp_path, "a-run", (5, waits, {}), (6, waits, {}))
+    (run.folder / "6-main/1/outcome.json").write_text("{")
+    (tmp_path / "b-run").mkdir()
+    (tmp_path / "b-run/run.json").write_text("{")
+    assert settle("kept", "fail") == 0
+    assert _results.judge_run(run)[0].result == "fail"
+    assert "No summary was written" not in capsys.readouterr().out
+    (run.folder / "6-main/1/attempt.json").write_text("{")
+    assert settle("kept", "pass") == 0
+    assert "No summary was written, since" in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("gone", ["section", "folder"])
 def test_a_verdict_is_saved_when_its_summary_is_gone(
     gone: str, current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
