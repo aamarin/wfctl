@@ -184,14 +184,30 @@ def _is_known(command: _Command) -> bool:
 
 def sends(text: str) -> str:
     """The part of a command that certainly publishes: each command that posts
-    or pushes, what's piped to it, and its here-documents."""
+    or pushes, what's piped to it, its here-documents, what it pushes from the
+    same text, and each variable one of these uses."""
     try:
         commands, bodies = _everything(_read(text))
     except _Unreadable:
         return ""
     if not any(map(_publishes, commands)):
         return ""
-    return "\n".join([*(c.text for c in commands if c.piped or _publishes(c)), *bodies])
+    sent = [c.text for at, c in enumerate(commands) if c.piped or _publishes(c) or _is_pushed(c, commands[at + 1:])]
+    # From the last one, since a variable can hold another.
+    for command in reversed(commands):
+        if command.words and all(_ASSIGNMENT.match(word) for word in command.words):
+            names = "|".join(word.partition("=")[0] for word in command.words)
+            if any(re.search(rf"\$\{{?(?:{names})\b", text) for text in sent):
+                sent.append(command.text)
+    return "\n".join([*sent, *bodies])
+
+
+def _is_pushed(command: _Command, later: Sequence[_Command]) -> bool:
+    """Whether a later push sends this command's commit or tag."""
+    verb = _git_verb(command.words[1:])[0] if _name(command) == "git" else ""
+    pushes = [rest for c in later if _name(c) == "git" for name, rest in [_git_verb(c.words[1:])] if name == "push"]
+    return bool(pushes) if verb == "commit" else verb == "tag" and any(
+        {"--tags", "--follow-tags", "--mirror"} & set(rest) for rest in pushes)
 
 
 def only_reads(text: str) -> bool:
