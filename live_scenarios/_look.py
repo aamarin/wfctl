@@ -9,10 +9,9 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from datetime import datetime
-from pathlib import Path
 from typing import Any
 
-from live_scenarios._actions import simple_commands, writes
+from live_scenarios._actions import Answer, does, runs_code, writes
 from live_scenarios._attempt import AttemptError, SavedAttempt, ToolCall
 from live_scenarios._model import Check, Finding
 
@@ -20,10 +19,6 @@ BROKE = "checker failed"
 
 # Whether the agent had the chance to do one piece of missing work.
 HAD, LOST, UNCLEAR = "had", "lost", "unclear"
-
-# These run code the command doesn't show, so a refused one may have been the
-# missing work.
-_RUNS_CODE = {"python", "python3", "node", "perl", "ruby", "bash", "sh", "zsh", "eval", "source", ".", "make", "xargs"}
 
 # Why a session ended early or an attempt shows nothing, as `outcome.json`
 # names it.
@@ -88,33 +83,32 @@ def chance_at(attempt: SavedAttempt, found: Finding) -> tuple[str, str]:
     calls = {call.id: call for call in attempt.tool_calls if call.session == found.due}
     refused = [one for one in outcome["refused"] if one["session"] == found.due and one["by"] not in _ANSWERED]
     worked = [call for call in calls.values() if not call.in_subagent and call.result is not None and not call.is_error]
-    own = [one for one in refused if _would_do(one["text"], calls.get(one["call"]), found)]
-    if own and not any(_would_do(call.command, call, found) for call in worked):
-        return LOST, f"Claude Code refused `{own[-1]['text']}`, which would have done it"
+    own = {name: [one for one in refused if _would_do(one["text"], calls.get(one["call"]), found) == name] for name in ("yes", "unclear")}
+    if any(own.values()):
+        done = {_would_do(call.command, call, found) for call in worked}
+        if own["yes"] and done <= {"no"}:
+            return LOST, f"Claude Code refused `{own['yes'][-1]['text']}`, which would have done it"
+        if "yes" not in done:
+            tried = (own["yes"] or own["unclear"])[-1]
+            return UNCLEAR, f"Claude Code refused `{tried['text']}`, and it may have been this work"
     last = [one for one in refused if not one["later_success"]]
     if not last:
         return HAD, ""
-    text = last[-1]["text"]
-    if any(one["tool"] == "Bash" and _runs_code(one["text"]) for one in last):
-        return UNCLEAR, f"the last thing Claude Code refused was `{text}`, and it may have been this work"
+    code = [one["text"] for one in last if one["tool"] == "Bash" and runs_code(one["text"])]
+    if code:
+        return UNCLEAR, f"one of the last things Claude Code refused was `{code[-1]}`, and it may have been this work"
     if any(not found.since or _when(call.at) >= _when(found.since) for call in worked):
         return HAD, ""
-    return UNCLEAR, f"Claude Code refused `{text}`, and nothing else shows whether the agent could go on"
+    return UNCLEAR, f"Claude Code refused `{last[-1]['text']}`, and nothing else shows whether the agent could go on"
 
 
-def _would_do(text: str, call: ToolCall | None, found: Finding) -> bool:
+def _would_do(text: str, call: ToolCall | None, found: Finding) -> Answer:
     """Whether this command does the work. Reading a file doesn't write it, and
     asking how a command works doesn't run it."""
-    if any(way in text for way in found.ways) and "--help" not in text:
-        return True
-    return call is not None and any(writes(call.name, call.input, name) == "yes" for name in found.files)
-
-
-def _runs_code(command: str) -> bool:
-    commands = simple_commands(command)
-    # Text nobody could split into commands can hold anything.
-    return not commands or any(
-        Path(word).name in _RUNS_CODE or word.startswith("./") for words in commands for word in words[:4])
+    if call is not None and any(writes(call.name, call.input, name) == "yes" for name in found.files):
+        return "yes"
+    answers = {does(text, way) for way in found.ways}
+    return "yes" if "yes" in answers else "unclear" if "unclear" in answers else "no"
 
 
 def because(words: Mapping[str, str], why: Mapping[str, str]) -> str:

@@ -33,6 +33,13 @@ _GIT_READS_NAMES = re.compile(r"--(?:st|pathspec)")
 _WRITERS = ("tee", "touch", "truncate", "rm")
 _COPIERS = ("cp", "mv", "install", "ln")
 
+# These show, sort, or move text and files, and run no code of their own.
+_KNOWN = (*_KEEPS_TEXT, *_WRITERS, *_COPIERS, "git", "sed", "find", "sort", "uniq", "cut", "tr", "jq", "date", "pwd", "which",
+          "sleep", "true", "false", "basename", "dirname", "realpath", "readlink", "file", "tree", "du", "df", "ps", "export")
+_SYSTEM_FOLDERS = ("/bin/", "/usr/bin/", "/usr/local/bin/")
+# What `find` uses to run a command for each file.
+_FIND_RUNS = ("-exec", "-execdir", "-ok", "-okdir")
+
 # Each one only runs the command after it. The value lists its options that
 # take a value.
 _WRAPPERS: dict[str, tuple[str, ...]] = {
@@ -60,6 +67,8 @@ _SEPARATOR = re.compile(r";;&|;&|;;|&&|\|\||\|&|[;&|()\n]")
 _MARKER = re.compile(r"""[ \t]*((?:'[^']*'|"[^"]*"|\\.|[^\s'"\\();<>|&])+)""")
 # What closes a group or a loop. What the whole of it prints can go to a pipe.
 _CLOSERS = ("}", "done", "fi", "esac")
+# Shell words that start a line and run nothing themselves.
+_SYNTAX = (*_CLOSERS, "for", "case", "select", "in")
 
 
 @dataclass
@@ -130,6 +139,47 @@ def simple_commands(text: str) -> list[list[str]]:
         return [command.words for command in _unwrapped(_read(text)).commands if command.words]
     except _Unreadable:
         return []
+
+
+def does(text: str, way: str) -> Answer:
+    """Whether a command runs `way`, such as `wfctl review findings`, or opens
+    the file it names. Text that only mentions the command doesn't run it."""
+    if not all(word in text for word in way.split()):
+        return "no"
+    try:
+        commands, _ = _everything(_read(text))
+    except _Unreadable:
+        return "unclear"
+    program, *asked = way.split()
+    if program != "wfctl":
+        return "yes" if any(way in command.text for command in commands) else "no"
+    verbs = [word for word in asked if not word.startswith("-")]
+    options = {word for word in asked if word.startswith("-")}
+    for command in commands:
+        args = command.words[1:]
+        given = [word for word in args if not word.startswith("-")]
+        if _name(command) == program and given[:len(verbs)] == verbs and options <= set(args) and "--help" not in args:
+            return "yes"
+    return "no"
+
+
+def runs_code(text: str) -> bool:
+    """Whether a command runs a program whose effect its text doesn't show. Any
+    program that isn't known counts, and so does text that can't be read."""
+    try:
+        commands, _ = _everything(_read(text))
+    except _Unreadable:
+        return True
+    return any(not _is_known(command) for command in commands)
+
+
+def _is_known(command: _Command) -> bool:
+    if all(_ASSIGNMENT.match(word) for word in command.words):
+        return True
+    program, name = command.words[0], _name(command)
+    if "/" in program and not program.startswith(_SYSTEM_FOLDERS):
+        return False
+    return name in _SYNTAX or name in _KNOWN and not (name == "find" and set(_FIND_RUNS) & set(command.words))
 
 
 def sends(text: str) -> str:
