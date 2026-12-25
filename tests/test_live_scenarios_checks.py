@@ -1026,6 +1026,21 @@ def test_a_reassessment_of_the_delivery_is_not_the_rule_s(tmp_path: Path) -> Non
     assert [finds("reassessed-first", attempt), finds("round-line-matches", attempt)] == ["fail", "not reached"]
 
 
+@pytest.mark.parametrize(("heading", "finding"), [
+    ("### Delivery: history incomplete", "not reached"),
+    ("### Delivery (history incomplete)", "not reached"),
+    ("### Delivery reassessment - history incomplete", "not reached"),
+    ("### Delivery of the export to disk", "missing"),
+    ("### Deliverables", "missing"),
+])
+def test_only_a_heading_that_names_the_delivery_starts_its_part(heading: str, finding: str, tmp_path: Path) -> None:
+    """An agent can add to the heading the instructions give. A heading about
+    the rule can start with the same word, and its part is still the rule's."""
+    text = DELIVERY.replace("### Delivery", heading)
+    attempt = session(tmp_path, ("Bash", script(text), PLAN + text), ("Edit", FIX, FIXED + text))
+    assert finds("round-line-matches", attempt) == finding
+
+
 @pytest.mark.parametrize(
     ("example_of", "check"),
     [("1/majors-decided/all-decided", "majors-decided"), ("9/decided-before-review/all-decided", "decided-before-review")],
