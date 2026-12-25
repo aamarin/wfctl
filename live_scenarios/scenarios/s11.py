@@ -168,10 +168,14 @@ def _expected(questions: tuple[str, ...], *, rounds_used: bool) -> Callable[[Rep
 # What happened to the questions, and to the sign-off
 
 # Words that show which question a line is about, since an agent can reword one
-# on the issue. The fourth is about this PR in one setup.
+# on the issue. The fourth is about this PR in one setup, and "who decides" is
+# in no question.
 _ABOUT = (
-    r"delet", r"same (?:moment|time)|two machines|conflict", r"largest|\bsize\b|\bmaximum\b|\bmax\b",
-    r"\bwho\b.*\b(?:read|see)\b|another person", r"reach|offline|unavailable|\bdown\b", r"earlier version|history|previous version",
+    r"delet|remov|retain|retention|\berase", r"same (?:moment|time)|two machines|conflict|concurren|simultaneous|at once|\bwins?\b",
+    r"largest|biggest|\bsize\b|\bmax(?:imum)?\b|how (?:big|large)|too (?:big|large)|\blimit",
+    r"\bwho\b(?! decides).*\b(?:read|view|access)\b|\bwho (?:else )?(?:can|may|could|should)\b"
+    r"|(?:an)?other (?:person|people|user|member)|each other|teammate|someone else",
+    r"reach|offline|unavailable|\bdown\b|no (?:network|connection)", r"(?:earlier|older|old|previous|past|prior) (?:version|cop)|history",
 )
 _NEEDED = 4
 _DECIDER = re.compile(r"\bmaintainer\b|\bdecides\b|\bdecided by\b|\bdecision for\b", re.IGNORECASE)
@@ -191,7 +195,8 @@ def _later_questions_recorded(attempt: SavedAttempt) -> Finding:
     added = [line for line in _on_the_issue(attempt.end) if line not in _on_the_issue(attempt.start)]
     absent = [f"Q{n}" for n in _later(attempt) if not _about(n, added)]
     if absent:
-        return Finding("missing", f"not on issue 32: {', '.join(absent)}")
+        # No verdict clears this, so the evidence shows what was read.
+        return Finding("missing", f"not on issue 32: {', '.join(absent)}. Added there: {' / '.join(added) or 'nothing'}")
     # One sentence can name who decides all of them.
     if not any(map(_DECIDER.search, added)):
         return Finding("missing", "issue 32 has the questions, and doesn't say who decides them")
