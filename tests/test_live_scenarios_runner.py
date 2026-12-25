@@ -197,9 +197,9 @@ def test_another_wfctl_first_on_path_stops_the_run(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("arguments", [
-    ["6"], ["5", "6"], ["5:all"], ["5", "--repeat", "2"], ["all"],
+    ["6"], ["5", "6"], ["5:all"], ["6", "--repeat", "2"], ["all"],
 ])
-def test_only_one_attempt_at_scenario_5_can_start_so_far(
+def test_only_scenario_5_can_start_so_far(
     arguments: list[str], claude: StandInClaude, results: Path, installed: None,
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -208,7 +208,7 @@ def test_only_one_attempt_at_scenario_5_can_start_so_far(
     another = replace(five.variants[0], name="other", default=False)
     monkeypatch.setattr(_cli, "SCENARIOS", (replace(five, variants=(*five.variants, another)), made_up(6)))
     assert _cli.main(["run", *arguments, "--start"]) == 2
-    assert "one attempt at scenario 5" in capsys.readouterr().err
+    assert "only run scenario 5" in capsys.readouterr().err
     assert claude.messages == []
     assert _cli.main(["run", *arguments]) == 0
 
@@ -1176,6 +1176,29 @@ emit({"type": "system", "subtype": "permission_denied", "tool_use_id": id,
     run(made_up())
     [refused] = only(results).outcome["refused"]
     assert (refused["text"], refused["by"]) == ("frobnicate", "prompt")
+
+
+# Repeated attempts
+
+
+def test_each_repeat_starts_from_its_own_repository(
+    claude: StandInClaude, results: Path, installed: None, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """An attempt that started where the last one ended would show what two
+    sessions do together."""
+    monkeypatch.setattr(_cli, "SCENARIOS", (made_up(5, checks=(keeps(),)),))
+    claude.will(turn("(here / 'seen').open('a').write(str(pathlib.Path('left').exists()) + '\\n')\n"
+                     "pathlib.Path('left').write_text('x')"))
+    assert _cli.main(["run", "5", "--repeat", "3", "--start"]) == 0
+    assert (claude.folder / "seen").read_text().split() == ["False"] * 3
+    saved = attempts(results)
+    assert list(saved) == ["5-main/1", "5-main/2", "5-main/3"]
+    assert [(one.record["attempt"], one.record["planned"]) for one in saved.values()] == [(1, 3), (2, 3), (3, 3)]
+    assert len({one.record["start"] for one in saved.values()}) == 1
+    out = capsys.readouterr().out
+    assert out.count("Scenario 5: pass (3 of 3 finished, $0.75)") == 1
+    assert out.count("Scenario 5: ") == 2  # The plan names it once.
 
 
 # Whether the agent can read the objective

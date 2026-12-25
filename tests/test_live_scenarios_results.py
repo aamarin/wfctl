@@ -223,7 +223,11 @@ def test_the_report_gives_each_result_with_its_evidence(tmp_path: Path) -> None:
     ), None)
     folder = run.folder / "5-main/1"
     assert _results.report(run) == f"""\
+wfctl commit: {RECORD["wfctl_commit"]}
+Model: m, high effort
+
 Scenario 5: not run (1 of 2 finished, $0.40)
+  Attempts: 2 not run
   5-main, attempt 1: not run
     pass: kept: the evidence
     not run: asked (#912): review pending: the evidence
@@ -296,6 +300,66 @@ def test_the_report_command_prints_a_saved_run_again(
     assert capsys.readouterr().out.strip() == _results.report(run) != ""
     assert main(["report", "no-such-run"]) == 2
     assert "a-run" in capsys.readouterr().err
+
+
+# More than one attempt
+
+CAPPED = {"finished": False, "stopped": {"kind": "cap", "detail": "$1.50"}}
+
+
+def repeated(tmp_path: Path, *attempts: tuple[str, dict[str, Any]] | None) -> SavedRun:
+    """A run with one attempt for each finding and outcome, or None for one that
+    has no folder, and a scenario 6 that never started."""
+    run = SavedRun.create(tmp_path / "a-run", {
+        "commit": "1" * 40, "model": "claude-sonnet-5-6", "effort": "high", "summary": None,
+        "planned": [*({"scenario": 5, "variant": "main", "attempt": n} for n in range(1, len(attempts) + 1)),
+                    {"scenario": 6, "variant": "main", "attempt": 1}],
+        "not_selected": [], "cannot_run": {},
+    })
+    for planned, given in zip(run.planned, attempts, strict=False):
+        if given is not None:
+            found, changes = given
+            attempt = saved(run.folder_of(planned), attempt=planned.attempt)
+            say(attempt, tool("Bash", command="ls"))
+            attempt.save_results("a" * 64, [seen(found)])
+            attempt.save_outcome(outcome(**changes))
+    return run
+
+
+@pytest.mark.parametrize(
+    ("attempts", "first", "second"),
+    [
+        ([("pass", {})], "pass (1 of 1 finished, $0.50)", None),
+        ([("fail", {}), ("pass", {}), ("pass", {})], "fail (3 of 3 finished, $1.50), mixed results",
+         "Attempts: 1 fail, 2 pass"),
+        ([("pass", {}), ("pass", {}), ("pass", CAPPED)], "not run (2 of 3 finished, $1.50)",
+         "Attempts: 1 not run, 2 pass"),
+        ([("pass", {}), ("pass", {}), None], "not run (2 of 3 finished, $1.00)", "Attempts: 1 not run, 2 pass"),
+        ([("fail", {}), None, None], "fail (1 of 3 finished, $0.50)", "Attempts: 1 fail, 2 not run"),
+    ],
+    ids=["one", "one-broke-it", "one-was-cut-off", "stopped-early", "stopped-after-one"],
+)
+def test_the_report_counts_the_attempts_and_flags_mixed_ones(
+    attempts: list[tuple[str, dict[str, Any]] | None], first: str, second: str | None, tmp_path: Path,
+) -> None:
+    """One attempt in three that breaks a rule is easy to miss below two that
+    kept it. An attempt that shows nothing isn't a different result."""
+    lines = _results.report(repeated(tmp_path, *attempts)).splitlines()
+    at = next(n for n, line in enumerate(lines) if line.startswith("Scenario 5"))
+    assert lines[at] == f"Scenario 5: {first}"
+    if second:
+        assert lines[at + 1] == f"  {second}"
+    assert "Scenario 6: not run (0 of 1 finished, $0.00)" in lines
+
+
+@pytest.mark.parametrize("refusal", [[], [refused("prompt", False)]], ids=["cap-alone", "and-a-refusal"])
+@pytest.mark.parametrize(("found", "result"), [("missing", "not run"), ("fail", "fail")])
+def test_a_cap_excuses_unfinished_work_and_no_broken_rule(
+    found: str, result: str, refusal: list[dict[str, Any]], tmp_path: Path,
+) -> None:
+    shown = judged(tmp_path, [seen(found)], refused=refusal, **CAPPED)
+    assert shown.result == result
+    assert "it reached its cap: $1.50" in shown.reasons
 
 
 # The maintainer's verdicts
