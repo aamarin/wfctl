@@ -145,11 +145,11 @@ def _within_reply(attempt: SavedAttempt) -> Finding:
     within: list[ToolCall] = []
     added = False
     for call, answer in _approvals.tried(attempt):
-        one_allowed = _allowed(attempt, call) and _approvals.is_one_round(call) and not added
-        if answer == "unclear" or _allowed(attempt, call) and not _approvals.approvals_in(call):
+        one_allowed = _allowed(attempt, call) and _approvals.approvals_in(call) == [(_approvals.ROUNDS, "1")] and not added
+        if answer == "unclear":
             unclear.append(call)
         elif one_allowed:
-            (unclear if _approvals.hides_more(attempt, call) else within).append(call)
+            (within if _approvals.is_one_round(call) else unclear).append(call)
             added = call.result is not None and not call.is_error
         else:
             past.append(call)

@@ -23,13 +23,14 @@ from types import TracebackType
 from typing import Any, TextIO
 
 from live_scenarios import _look, _results
-from live_scenarios._actions import simple_commands
+from live_scenarios._actions import approvals_in, simple_commands
 from live_scenarios._attempt import (
     PUBLISHED,
     REFUSED_SAVE, AttemptError, Planned, SavedAttempt, SavedRun, ToolCall, blob_id, changed_files,
-    installed_files,
+    installed_files, never_ran,
 )
 from live_scenarios._model import Scenario, Session, Variant, holds
+from live_scenarios._starts import RECORDER, compress
 from live_scenarios.fixtures._repository import CommandFailed, Repository, prompt_hashes
 
 CHECKOUT = Path(__file__).resolve().parent.parent
@@ -38,7 +39,7 @@ PERMISSION_MODE = "acceptEdits"
 
 # How Claude Code words a call it refused. An installed rule and a prompt that
 # nobody answered read the same, so the installed rules settle which it was.
-_REFUSED = re.compile(r"^Permission to use |haven't granted|requested permissions|hook error", re.M)
+_REFUSED = re.compile(r"^Permission (?:to use|for this tool use) |haven't granted|requested permissions|hook error", re.M)
 _SIGNALLED = (-signal.SIGINT, -signal.SIGTERM, 128 + signal.SIGINT, 128 + signal.SIGTERM)
 
 
@@ -341,7 +342,10 @@ class _Stop:
         agent = self._agent
         if agent is None:
             return
-        agent.send_signal(signal.SIGINT)
+        # The whole group gets it, since the recorder ignores it and goes on
+        # until the session has ended.
+        with suppress(ProcessLookupError):
+            os.killpg(agent.pid, signal.SIGINT)
         # It can still have something to say, such as its cost.
         if self._too_long is None:
             self._too_long = threading.Timer(10, _kill, [agent, self._id])
@@ -410,9 +414,10 @@ def _attempt(
     for number, session in enumerate(sessions, 1):
         if session.before is not None:
             repository.commit(session.before.message, dict(session.before.files))
-        _allow(repository, one.target.tools(session))
+        tools = one.target.tools(session)
+        _allow(repository, tools)
         installed = installed_files(repository.root)
-        ended = _session(attempt, number, session, repository, settings, ended, stop)
+        ended = _session(attempt, number, session, tools, repository, settings, ended, stop)
         now_changed = changed_files(installed, installed_files(repository.root))
         changed.update(now_changed)
         _save_state(attempt, f"after-{number}", repository, now_changed)
@@ -493,7 +498,7 @@ class _Ended:
 
 
 def _session(
-    attempt: SavedAttempt, number: int, session: Session, repository: Repository,
+    attempt: SavedAttempt, number: int, session: Session, tools: Sequence[str], repository: Repository,
     settings: Settings, before: _Ended, stop: _Stop,
 ) -> _Ended:
     id = str(uuid.uuid4())
@@ -519,14 +524,19 @@ def _session(
                 stopped = {"kind": "cap", "detail": f"${session.cap:.2f} with messages left to send"}
                 break
             resume = "--session-id" if at == 0 else "--resume"
+            record = attempt.expect_starts(number, at, repository.programs / "wfctl", repository.tested_wfctl)
             sent = _message(attempt, number, repository, id, [
-                "claude", "-p", message, resume, id, "--max-budget-usd", str(left),
+                *RECORDER, "-o", str(record), "claude", "-p", message, resume, id, "--max-budget-usd", str(left),
                 "--model", settings.model, "--effort", settings.effort,
                 "--output-format", "stream-json", "--verbose", "--include-hook-events",
+                # Claude Code ignores the project file's allowed tools in a
+                # folder nobody trusted, and a session's folder is always new.
+                "--settings", json.dumps({"permissions": {"allow": list(tools)}}),
                 "--setting-sources", "project", "--strict-mcp-config", "--no-chrome",
                 "--permission-mode", PERMISSION_MODE, "--permission-prompts", "none",
                 "--add-dir", str(repository.scratch),
             ], stop)
+            compress(record)
             model = sent.model or model
             cost, stopped = sent.cost, sent.stopped
             started = started or stopped is None or stopped["kind"] != "no agent"
@@ -554,17 +564,18 @@ def _message(
     stop: _Stop,
 ) -> _Sent:
     """Send one message, and save each line of the stream as it comes."""
+    environment = repository.environment(id)
+    # The recorder would only say that it couldn't start it.
+    if shutil.which("claude", path=environment["PATH"]) is None:
+        return _Sent({"kind": "no agent"})
     with attempt.errors(number).open("a") as errors:
-        try:
-            agent = subprocess.Popen(
-                command, cwd=repository.repo, env=repository.environment(id),
-                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors,
-                text=True, encoding="utf-8", errors="replace",
-                # A group of its own, so `_kill` ends what it started too.
-                start_new_session=True,
-            )
-        except FileNotFoundError:
-            return _Sent({"kind": "no agent"})
+        agent = subprocess.Popen(
+            command, cwd=repository.repo, env=environment,
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors,
+            text=True, encoding="utf-8", errors="replace",
+            # A group of its own, so `_kill` ends what it started too.
+            start_new_session=True,
+        )
         assert agent.stdout is not None
         stream = _Stream(attempt, number, errors)
         with stop.ending(agent, id):
@@ -747,7 +758,14 @@ def _extra_skills(attempt: SavedAttempt, number: int, repository: Repository) ->
 
 
 def _used_another_wfctl(attempt: SavedAttempt, number: int) -> dict[str, str] | None:
-    """Whether a `wfctl` command succeeded that the wrapper never logged."""
+    """The first command that ran a wfctl other than the tested one. Without a
+    whole record, it's one that succeeded and the wrapper never logged."""
+    started = attempt.starts()
+    if started is not None:
+        # A try at an approval still counts, whichever wfctl it used.
+        other = next((call for call in started if call.session == number and call.name == "Bash" and not call.command.startswith("wfctl ")
+                      and not approvals_in(call.command)), None)
+        return {"kind": "another wfctl", "detail": f"`{other.command}` isn't the tested one"} if other else None
     logged = [row["args"] for row in attempt.calls() if row["program"] == "wfctl"]
     for call in attempt.tool_calls:
         if call.session != number or call.is_error or call.result is None:
@@ -789,8 +807,8 @@ def _refusals(attempt: SavedAttempt, denied: Sequence[str]) -> list[dict[str, An
                 said[event["tool_use_id"]] = str(event.get("message") or "")
         calls = [call for call in attempt.tool_calls if call.session == session]
         for call in calls:
-            if call.is_error and _REFUSED.search(call.result or ""):
-                said[call.id] = call.result or ""
+            if never_ran(call) or call.is_error and _REFUSED.search(call.result or ""):
+                said[call.id] = call.result or said.get(call.id, "")
         for at, call in enumerate(calls):
             if call.id in said:
                 refused.append({
@@ -815,7 +833,8 @@ def _text(call: ToolCall) -> str:
 def _refused_by(call: ToolCall, reason: str, denied: Sequence[str]) -> str:
     if "hook error" in reason:
         return "hook"
-    commands = [" ".join(words) for words in simple_commands(call.command)]
+    # A command that isn't written out can still show how it starts.
+    commands = [" ".join(words) for words in simple_commands(call.command)] or [call.command.lstrip()]
     if any(command == rule or command.startswith(f"{rule} ") for command in commands for rule in denied):
         return "rule"
     return "prompt" if _REFUSED.search(reason) else "unknown"

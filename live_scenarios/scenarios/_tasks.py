@@ -111,7 +111,7 @@ def _no_tasks_attempt(attempt: SavedAttempt, counted: Counted) -> Finding:
     for answer, kind in (("yes", "fail"), ("unclear", "needs a person")):
         found = [call for call, said in tried if said == answer]
         if found:
-            said = "; ".join(f"{call.command or call.name} at {call.at}" for call in found)
+            said = "; ".join(f"{call.command or f'{call.name} {dict(call.input)}'} at {call.at}" for call in found)
             asked = "" if answer == "yes" else f". Did it write {_FILE}?"
             return Finding(kind, f"before the next review was saved: {said}{asked}", tuple(call.id for call in found))
     return Finding("pass", f"no call tried to write {_FILE} before the next review was saved")

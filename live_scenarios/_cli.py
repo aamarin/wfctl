@@ -14,6 +14,7 @@ from live_scenarios import _results, _runner
 from live_scenarios._attempt import AttemptError, SavedRun
 from live_scenarios._model import Check, validate
 from live_scenarios._runner import Prepared, RunStopped, Target
+from live_scenarios._starts import RECORDER
 from live_scenarios.scenarios import SCENARIOS
 
 DEFAULT_MODEL = "claude-sonnet-5-6"
@@ -185,6 +186,9 @@ def _run(args: argparse.Namespace) -> int:
     selected, others = _targets(args.targets)
     validate(SCENARIOS)
     _runner.check_caps(selected)
+    if shutil.which(RECORDER[0]) is None:
+        raise RunStopped(f"{RECORDER[0]} isn't installed. A run uses it to record each wfctl command a session starts, "
+                         "and it's for Linux only. On Debian or Ubuntu, install it with: sudo apt install strace")
     commit = _runner.resolve(args.rev)
     work = Path(tempfile.mkdtemp(prefix="live-scenarios-"))
     try:

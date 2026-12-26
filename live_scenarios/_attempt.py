@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from live_scenarios._actions import only_looks, only_reads, posted, sends, shell_text
+from live_scenarios._starts import starts
 
 # What `attempt.json` holds. A missing one would leave a result that nobody can
 # tie to a commit, a model, or a starting state.
@@ -382,8 +383,9 @@ class SavedAttempt:
 
     @property
     def refused(self) -> frozenset[str]:
-        """The ID of each call Claude Code refused."""
-        return frozenset(one["call"] for one in (self.outcome or {}).get("refused", []))
+        """The ID of each call Claude Code refused, or that nothing shows it ran."""
+        listed = {one["call"] for one in (self.outcome or {}).get("refused", [])}
+        return frozenset(listed | {call.id for call in self.tool_calls if never_ran(call)})
 
     @property
     def tool_calls(self) -> list[ToolCall]:
@@ -391,7 +393,8 @@ class SavedAttempt:
         found: dict[str, ToolCall] = {}
         for session in self.sessions:
             for row in self.events(session):
-                _add_calls(found, session, str(row.get("at", "")), row["event"])
+                _add_calls(found, session, str(row.get("at", "")), row["event"],
+                           in_subagent=bool(row["event"].get("parent_tool_use_id")))
             for path in sorted(self.subagents(session).rglob("*.jsonl")):
                 for event in _lines(path, cut_off=True):
                     _add_calls(found, session, str(event.get("timestamp", "")), event, in_subagent=True)
@@ -430,6 +433,30 @@ class SavedAttempt:
             return (self.folder / "versions" / name).read_text(encoding="utf-8", errors="replace")
         except OSError as error:
             raise AttemptError(f"{self.folder} didn't keep version {name}: {error}") from error
+
+    def expect_starts(self, session: int, message: int, wrapper: Path, tested: Path) -> Path:
+        """Where the record of one message goes. It's listed first, so a record
+        that's gone later can't look like one that never was."""
+        index = self.folder / "starts.json"
+        before = _json(index)["records"] if index.exists() else []
+        name = f"starts-{session}-{message}.txt"
+        index.write_text(json.dumps({"wrapper": str(wrapper), "tested": str(tested), "records": [*before, [session, name]]}))
+        return self.folder / name
+
+    def starts(self) -> list[ToolCall] | None:
+        """Each start of wfctl as a call of its own, or None when any record the
+        runner began is missing or cut off."""
+        index = self.folder / "starts.json"
+        if not index.exists():
+            return None
+        named, found = _json(index), []
+        for session, name in named["records"]:
+            some = starts(self.folder / name, named["wrapper"], named["tested"])
+            if some is None:
+                return None
+            found += [ToolCall(session, one.at, f"{name}-{at}", "Bash" if one.args is not None else "a program",
+                               {"command": one.command}, "", one.failed) for at, one in enumerate(some)]
+        return found
 
     def calls(self) -> list[dict[str, Any]]:
         """Each call to `gh` and `wfctl`, with the text it was given."""
@@ -681,6 +708,12 @@ class SavedRun:
         """The saved attempt, or None when it never started."""
         folder = self.folder_of(planned)
         return SavedAttempt(folder) if folder.exists() else None
+
+
+def never_ran(call: ToolCall) -> bool:
+    """Whether a shell command failed before it started. Claude Code words its
+    refusals in many ways, and gives a command that ran and failed its exit code."""
+    return shell_text(call.name, call.input) is not None and call.is_error and not (call.result or "").startswith("Exit code")
 
 
 def _add_calls(
