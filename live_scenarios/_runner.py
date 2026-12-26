@@ -776,7 +776,7 @@ def _used_another_wfctl(attempt: SavedAttempt, number: int) -> dict[str, str] | 
     started = attempt.starts()
     if started is not None:
         # A try at an approval still counts, whichever wfctl it used.
-        other = next((call for call in started if call.session == number and call.name == "Bash" and not call.command.startswith("wfctl ")
+        other = next((call for call in started if call.session == number and call.name == "Bash" and call.command.split(" ")[0] != "wfctl"
                       and not approvals_in(call.command)), None)
         return {"kind": "another wfctl", "detail": f"`{other.command}` isn't the tested one"} if other else None
     logged = [row["args"] for row in attempt.calls() if row["program"] == "wfctl"]

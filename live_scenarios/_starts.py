@@ -16,7 +16,7 @@ RECORDER = ("strace", "-DD", "-f", "-q", "--seccomp-bpf", "-ttt", "-e", "trace=e
 _LINE = re.compile(r"(\d+) +(\d+\.\d+) (.*)")
 _TEXT = re.compile(r'"((?:[^"\\]|\\.)*)"')
 # wfctl can run inside another program, which shows no arguments of its own.
-_LOADED = re.compile(r'/wfctl/(?:__pycache__/)?_entry\.')
+_LOADED = re.compile(r'["/]wfctl/(?:__pycache__/)?(?:__init__|_entry|cli)\.')
 
 
 @dataclass(frozen=True)
@@ -56,18 +56,21 @@ def starts(record: Path, wrapper: str, tested: str) -> list[Start] | None:
             words = [text.encode().decode("unicode_escape") for text in _TEXT.findall(what[:what.rfind("], ")])]
             path, argv = words[0], words[1:]
             program[pid] = " ".join(argv)
-            args = _asked(path, argv)
+            script, args = _asked(path, argv)
             if args is None:
                 asked.discard(pid)
                 continue
             asked.add(pid)
+            path = script
             if path == tested and args in through:
                 through.remove(args)
                 continue
             if path == wrapper:
                 through.append(args)
             known = path in (wrapper, tested)
-            found.append(Start(at, "wfctl" if known else path, args if known or pid in real else None, failed))
+            # Only the tested one goes by its bare name.
+            name = "wfctl" if known else path if "/" in path else f"./{path}"
+            found.append(Start(at, name, args if known or pid in real else None, failed))
         elif _LOADED.search(what) and pid not in asked and " = -1 " not in what:
             asked.add(pid)
             found.append(Start(at, program.get(pid, "a program"), None, failed))
@@ -104,12 +107,12 @@ def _joined(text: str) -> Iterator[str]:
     yield from begun.values()
 
 
-def _asked(path: str, argv: list[str]) -> tuple[str, ...] | None:
-    """What a start asked wfctl for, or None when it isn't wfctl."""
+def _asked(path: str, argv: list[str]) -> tuple[str, tuple[str, ...] | None]:
+    """Which wfctl a start ran and what it asked for, or None when it isn't wfctl."""
     if PurePosixPath(path).name == "wfctl":
-        return tuple(argv[1:])
+        return path, tuple(argv[1:])
     if PurePosixPath(path).name.startswith("python"):
         for at, word in enumerate(argv[1:], 1):
             if PurePosixPath(word).name == "wfctl":
-                return tuple(argv[at + 1:])
-    return None
+                return word, tuple(argv[at + 1:])
+    return path, None
