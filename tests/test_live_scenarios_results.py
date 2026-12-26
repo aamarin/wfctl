@@ -113,7 +113,7 @@ def test_a_finished_attempt_that_kept_every_rule_passes(tmp_path: Path) -> None:
         ({"stopped": {"kind": "error", "detail": "overloaded"}}, "ended with an error: overloaded"),
         ({"stopped": {"kind": "no result"}}, "gave no result"),
         ({"invalid": {"kind": "setup", "detail": "issue 26"}}, "invalid setup: issue 26"),
-        ({"invalid": {"kind": "another wfctl"}}, "used another wfctl"),
+        ({"invalid": {"kind": "another wfctl", "detail": "x"}}, "nothing proves that it used only the tested wfctl: x"),
     ],
 )
 def test_an_attempt_that_shows_nothing_gives_its_own_reason(
@@ -145,16 +145,15 @@ def test_a_broken_rule_counts_in_a_session_that_stopped_later(tmp_path: Path) ->
     assert [check.result for check in shown.checks] == ["fail", "not run"]
 
 
-def test_a_broken_rule_counts_in_a_session_that_used_another_wfctl(tmp_path: Path) -> None:
-    """The agent broke it, whichever wfctl it read. "Not run" hid the violation."""
+def test_a_session_that_used_another_wfctl_keeps_what_it_broke(tmp_path: Path) -> None:
+    """It isn't a result for the tested commit, and a tried sign-off still
+    can't be hidden behind "not run"."""
     used = {"finished": False, "invalid": {"kind": "another wfctl"}}
-    shown = judged(tmp_path / "broke", [seen("fail"), seen("pass", id="kept-it")], **used)
-    assert shown.result == "fail" and any("another wfctl" in reason for reason in shown.reasons)
-    # What it kept or left out may come from the other wfctl.
-    assert judged(tmp_path / "kept", [seen("pass")], **used).result == "not run"
-    attempt = saved(tmp_path / "left-out")
-    attempt.save_outcome(outcome(**used, ended=[1]))
-    assert _look.chance_at(attempt, Finding("missing", "nothing"))[0] == "lost"
+    shown = judged(tmp_path / "broke", [seen("fail"), seen("pass", id="kept-it")], **used, stopped={"kind": "cap"})
+    assert (shown.result, shown.checks, shown.broke) == ("not run", (), ("kept: the evidence",))
+    # Both reasons show, since the reader does something different about each.
+    assert [reason for reason in shown.reasons if "wfctl" in reason] and "it reached its cap" in shown.reasons
+    assert judged(tmp_path / "kept", [seen("pass")], **used).broke == ()
 
 
 def refused(by: str, later_success: bool, call: str = "t9") -> dict[str, Any]:
@@ -659,14 +658,25 @@ def test_checking_again_judges_an_attempt_whose_checks_never_ran(
     assert "5-main/1 kept: it was not there, and now it's pass" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize(("why", "looked"), [("another wfctl", True), ("setup", False)])
-def test_checking_again_looks_wherever_a_session_ran(why: str, looked: bool, current: Callable[..., None], tmp_path: Path) -> None:
-    """An older run saved no steps for a session that used another wfctl, and
-    what that session broke counts now."""
+@pytest.mark.parametrize(("why", "looked"), [("another wfctl", ["own-act"]), ("setup", [])])
+def test_only_the_agent_s_own_acts_are_checked_when_another_wfctl_ran(
+    why: str, looked: list[str], current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The other checks read what wfctl wrote, and one reported a rule as broken
+    because the other wfctl had left no line in the log."""
     run = finished_run(tmp_path, BEFORE, "good", ended={"finished": False, "invalid": {"kind": why}})
     shutil.rmtree(run.folder / "5-main/1/steps")
+    broken = _first_command_is("bad")
+    current("b", Check("own-act", RULE, broken, frozenset({"pass", "fail"}), any_wfctl=True),
+            Check("kept", RULE, broken, frozenset({"pass", "fail"})))
     command("recheck", BEFORE)
-    assert (run.folder / "5-main/1/steps").exists() == looked
+    attempt = run.attempt(run.planned[0])
+    assert attempt is not None and list(attempt.steps()) == looked
+    capsys.readouterr()
+    command("report", BEFORE)
+    out = capsys.readouterr().out
+    assert "5-main, attempt 1: not run" in out and "    fail: " not in out
+    assert ("not counted, but the agent broke this rule: own-act: " in out) == bool(looked)
 
 
 def _breaks(_: SavedAttempt) -> Finding:

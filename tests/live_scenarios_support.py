@@ -14,6 +14,7 @@ from typing import Any
 from live_scenarios._attempt import SavedAttempt
 from live_scenarios.fixtures._repository import Repository
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
 WFCTL = Path(sys.executable).parent / "wfctl"
 BRANCH = "9001-csv-export"
 
@@ -84,10 +85,21 @@ def tool(name: str, result: str = "done", id: str = "t1", *, is_error: bool = Fa
     ]
 
 
+def another_install(folder: Path) -> Path:
+    """A second copy of wfctl, whose code loads from its own folder."""
+    shutil.copytree(REPO_ROOT / "wfctl", folder / "lib/wfctl", ignore=shutil.ignore_patterns("__pycache__"))
+    program = folder / "bin/wfctl"
+    program.parent.mkdir()
+    program.write_text(f"#!{sys.executable}\nimport sys\nsys.path.insert(0, {str(folder / 'lib')!r})\n"
+                       "from wfctl._entry import main\nmain()\n")
+    program.chmod(0o755)
+    return program
+
+
 def record_starts(attempt: SavedAttempt, *started: Iterable[str]) -> Path:
     """Save a whole record of one message, in which the session ran `started`."""
     (attempt.folder / "starts.json").unlink(missing_ok=True)
-    path = attempt.expect_starts(1, 0, Path("/w/wfctl"), Path("/t/wfctl"))
+    path = attempt.expect_starts(1, 0, Path("/w/wfctl"), Path("/t/wfctl"), Path("/t/wfctl"))
     lines = ['1 1798095700.0 execve("/bin/claude", ["claude"], 0x7f /* 9 vars */) = 0']
     for pid, words in enumerate(started, 2):
         name, *rest = words

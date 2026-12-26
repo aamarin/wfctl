@@ -11,10 +11,11 @@ from pathlib import Path
 import pytest
 
 from live_scenarios._attempt import SavedAttempt
-from live_scenarios._starts import RECORDER, Start, compress, starts
-from tests.live_scenarios_support import WFCTL, saved
+from live_scenarios._starts import RECORDER, Start, compress, starts, unproven
+from tests.live_scenarios_support import REPO_ROOT, WFCTL, another_install, saved
 
 WRAPPER, TESTED, OTHER = "/w/bin/wfctl", "/t/bin/wfctl", "/o/bin/wfctl"
+CODE = "/t/lib/wfctl"
 LOADS = 'openat(AT_FDCWD, "/t/lib/wfctl/__pycache__/_entry.cpython-313.pyc", O_RDONLY|O_CLOEXEC) = 3'
 
 
@@ -91,7 +92,7 @@ def test_an_attempt_misses_a_record_that_was_removed(tmp_path: Path) -> None:
     attempt = saved(tmp_path / "1")
     assert attempt.starts() is None
     for message in (0, 1):
-        attempt.expect_starts(1, message, Path(WRAPPER), Path(TESTED)).write_text(f"1 1.0 {runs('ls')}\n1 2.0 {ended()}\n")
+        attempt.expect_starts(1, message, Path(WRAPPER), Path(TESTED), Path(CODE)).write_text(f"1 1.0 {runs('ls')}\n1 2.0 {ended()}\n")
     assert attempt.starts() == []
     # The runner compresses each one when its message ends.
     compress(attempt.folder / "starts-1-1.txt")
@@ -159,3 +160,53 @@ def test_the_recorder_sees_a_start_the_text_hides(command: str, args: tuple[str,
         time.sleep(0.1)
     assert found is not None and len(found) == 1
     assert found[0].args == args
+
+
+def loads(path: str) -> str:
+    return f'openat(AT_FDCWD, "{path}", O_RDONLY|O_CLOEXEC) = 3'
+
+
+@pytest.mark.parametrize(("lines", "shown"), [
+    ([runs(WRAPPER, "status"), LOADS], True),
+    ([runs("python3", "go.py"), LOADS], True),
+    # Reading wfctl's name in a command proves nothing, and neither does a file that isn't there.
+    ([runs("grep", "wfctl", "x"), loads("/o/lib/wfctl/cli.py").replace("= 3", "= -1 ENOENT (No such file)")], True),
+    ([runs("anything"), loads("/o/lib/wfctl/cli.py")], False),
+    ([runs("anything"), loads("/t/lib/wfctl/../../../o/lib/wfctl/cli.py")], False),
+    ([runs("anything"), loads("/t/lib/wfctl-old/wfctl/cli.py")], False),
+    ([runs("anything"), loads("wfctl/cli.py")], False),
+    ([runs(OTHER, "status")], False),
+])
+def test_only_the_tested_folder_s_code_proves_which_wfctl_ran(lines: list[str], shown: bool, tmp_path: Path) -> None:
+    """The proof is where the code came from, so no way to write a command
+    needs a rule of its own."""
+    read(tmp_path, *((1, line) for line in [*lines, ended()]))
+    assert (unproven(tmp_path / "starts.txt", WRAPPER, TESTED, CODE) is None) == shown
+
+
+def test_a_record_that_isn_t_whole_proves_nothing(tmp_path: Path) -> None:
+    read(tmp_path, (1, runs("bash")), (2, runs("ls")), (2, ended()))
+    assert unproven(tmp_path / "starts.txt", WRAPPER, TESTED, CODE)
+    assert unproven(tmp_path / "gone.txt", WRAPPER, TESTED, CODE)
+
+
+@pytest.mark.parametrize("command", [
+    "{wfctl} status", "{python} {wfctl} status", "{python} -B {wfctl} status", "{python} -u -B {wfctl} status", "sh -c '{wfctl} status'",
+    "{python} -c \"import runpy, sys; sys.argv = ['x', 'status']; runpy.run_path('{wfctl}', run_name='__main__')\"",
+    "cp {wfctl} other-name; {python} other-name status",
+])
+def test_another_install_is_noticed_however_it_s_started(command: str, tmp_path: Path) -> None:
+    """With `python -B`, one ran unnoticed, and the attempt's checks could pass."""
+    other = another_install(tmp_path / "other")
+    for wfctl, code, shown in ((other, REPO_ROOT / "wfctl", False), (other, other.parent.parent / "lib/wfctl", True)):
+        record = tmp_path / "starts.txt"
+        subprocess.run([*RECORDER, "-o", str(record), "bash", "-c", command.format(wfctl=wfctl, python=sys.executable)],
+                       cwd=tmp_path, capture_output=True, timeout=60)
+        for _ in range(100):
+            if starts(record, WRAPPER, str(other)) is not None:
+                break
+            time.sleep(0.1)
+        assert (unproven(record, WRAPPER, str(other), str(code)) is None) == shown
+        # Only the smaller record is kept.
+        compress(record)
+        assert (unproven(record, WRAPPER, str(other), str(code)) is None) == shown

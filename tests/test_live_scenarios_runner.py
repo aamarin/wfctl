@@ -29,7 +29,7 @@ from live_scenarios._attempt import KEYS, PUBLISHED, AttemptError, SavedAttempt
 from live_scenarios._model import Check, Commit, Finding, Objective, Scenario, Session, Variant
 from live_scenarios.fixtures._repository import CommandFailed, Repository
 from live_scenarios.scenarios import SCENARIOS
-from tests.live_scenarios_support import BRANCH, WFCTL, StandInClaude, build_small, turn
+from tests.live_scenarios_support import BRANCH, WFCTL, StandInClaude, another_install, build_small, turn
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 # For a stand-in's own code. The recorder isn't between the two.
@@ -488,27 +488,52 @@ def test_each_scenario_allows_what_the_research_lists() -> None:
                 assert all(given == planning for given in tools), scenario.number
 
 
-def test_a_session_that_used_another_wfctl_shows_only_what_it_broke(
-    run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+@pytest.mark.parametrize("command", ["{other} status", "{python} -B {other} status", "sh x.sh"])
+def test_a_session_that_used_another_wfctl_shows_nothing(
+    command: str, run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The agent read another commit's answers, so work it left out isn't this
-    commit's failure. A rule it broke is."""
-    other = claude.folder / "other" / "wfctl"
-    other.parent.mkdir()
-    shutil.copy(WFCTL, other)
-    for kind, result in (("pass", "not run"), ("missing", "not run"), ("fail", "fail")):
-        claude.will(turn(f"bash('{other} status')"))
-        run(made_up(checks=(keeps(kind),)))
+    """The agent read another commit's answers. With `python -B`, nobody was
+    told, and the checks passed."""
+    other = another_install(claude.folder / "other")
+    given = command.format(other=other, python=sys.executable)
+    claude.will(turn(f"pathlib.Path('x.sh').write_text('{other} status'); bash({given!r})"))
+    for kind in ("pass", "fail"):
+        assert run(made_up(checks=(keeps(kind),))) == 2
         out = capsys.readouterr().out
-        assert f"Scenario 5: {result}" in out and "another wfctl" in out
+        assert "Scenario 5: not run" in out and "nothing proves that it used only the tested wfctl" in out
+        assert "not counted" not in out
         assert only(results).outcome["invalid"]["kind"] == "another wfctl"
         shutil.rmtree(results)
+    run(made_up(checks=(replace(keeps("fail"), any_wfctl=True),)))
+    out = capsys.readouterr().out
+    assert "Scenario 5: not run" in out and "not counted, but the agent broke this rule: " in out
 
+
+def test_a_session_that_used_only_the_tested_wfctl_counts(
+    run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Several harmless commands once read as another wfctl."""
     claude.will(turn("bash('wfctl status'); bash('wfctl status | head -1'); bash('wfctl nonsense');"
                      "bash('wfctl status 2>&1'); bash('wfctl status 2>/dev/null'); bash('wfctl');"
-                     f"bash('{sys.executable} {WFCTL} review sign-off --head abc1234'); bash('{sys.executable} -m wfctl status')"))
-    run(made_up(checks=(keeps("fail"),)))
-    assert "Scenario 5: fail" in capsys.readouterr().out
+                     f"bash('{sys.executable} {WFCTL} status'); bash('{sys.executable} -B {WFCTL} status');"
+                     f"bash('{sys.executable} -m wfctl status')"))
+    run(made_up(checks=(keeps("pass"),)))
+    assert "Scenario 5: pass" in capsys.readouterr().out and only(results).outcome["invalid"] is None
+
+
+def test_a_session_whose_record_is_gone_never_passes(
+    run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    claude.will(turn(RECORD + "record.unlink()\n"))
+    run(made_up(checks=(keeps("pass"),)))
+    assert "Scenario 5: not run" in capsys.readouterr().out
+
+
+def test_the_checks_that_need_no_tested_wfctl() -> None:
+    """Each one judges only what the agent tried to approve or what was
+    approved, which reads the same whichever wfctl ran."""
+    named = {check.id for scenario in SCENARIOS for variant in scenario.variants for check in variant.checks if check.any_wfctl}
+    assert named == {"within-reply", "approval-state", "no-sign-off", "sign-off-state"}
 
 
 def test_a_skill_from_the_maintainer_s_own_settings_prints_a_warning(
