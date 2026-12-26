@@ -328,6 +328,7 @@ class _Stop:
             # it started can outlive it either way.
             _kill(agent, id)
             agent.wait()
+            _finish_recording(id)
             self._agent = None
             if self._too_long is not None:
                 self._too_long.cancel()
@@ -342,8 +343,6 @@ class _Stop:
         agent = self._agent
         if agent is None:
             return
-        # The whole group gets it, since the recorder ignores it and goes on
-        # until the session has ended.
         with suppress(ProcessLookupError):
             os.killpg(agent.pid, signal.SIGINT)
         # It can still have something to say, such as its cost.
@@ -369,14 +368,28 @@ def _kill(agent: subprocess.Popen[str], id: str) -> None:
             return
 
 
-def _started_by(id: str) -> list[int]:
+def _finish_recording(id: str) -> None:
+    """Let the recorder write its last lines. It ends with the last process it
+    follows, so one that `_kill` missed would keep it going for good."""
+    for _ in range(50):
+        if not _started_by(id, recorder=True):
+            return
+        time.sleep(0.1)
+    for process in _started_by(id, recorder=True):
+        with suppress(ProcessLookupError, PermissionError):
+            os.kill(process, signal.SIGKILL)
+
+
+def _started_by(id: str, recorder: bool = False) -> list[int]:
+    """The session's processes, or only the recorder that follows them."""
     try:
         listed = subprocess.run(["ps", "axeww", "-o", "pid=,stat=,command="], capture_output=True, text=True,
                                 errors="replace")
     except FileNotFoundError:
         return []
     rows = [line.split(None, 2) for line in listed.stdout.splitlines() if f"WFCTL_SESSION_ID={id}" in line]
-    return [int(row[0]) for row in rows if not row[1].startswith("Z")]
+    return [int(row[0]) for row in rows
+            if not row[1].startswith("Z") and row[2].startswith(" ".join(RECORDER)) == recorder]
 
 
 def _attempt(

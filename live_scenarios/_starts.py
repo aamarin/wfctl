@@ -10,7 +10,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
-RECORDER = ("strace", "-f", "-q", "--seccomp-bpf", "-ttt", "-e", "trace=execve,execveat,openat", "-e", "signal=none", "-s", "65536")
+# With `-DD`, the session is the runner's own child and the recorder has a group
+# of its own. The session's end shows at once, and stopping it cuts no record off.
+RECORDER = ("strace", "-DD", "-f", "-q", "--seccomp-bpf", "-ttt", "-e", "trace=execve,execveat,openat", "-e", "signal=none", "-s", "65536")
 _LINE = re.compile(r"(\d+) +(\d+\.\d+) (.*)")
 _TEXT = re.compile(r'"((?:[^"\\]|\\.)*)"')
 # wfctl can run inside another program, which shows no arguments of its own.
