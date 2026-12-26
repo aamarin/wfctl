@@ -33,11 +33,11 @@ READS = [
     f"cat {F} 2>/dev/null || true", f"cat {F} > copy.md", f"grep '>' {F}", f"grep \">\" {F}",
     f"grep \\> {F}", f"grep a\\.b {F}",
     f"echo {F}", "find . -name tasks.md | head", f"git status {F}", f"sort {F} | uniq", f"for f in {F} plan.md; do echo $f; cat $f | git hash-object --stdin; done",
-    f"for f in {F}; do cat $f; done > all.txt", f"cat \"$(cat {F})\"", f"echo {F}; ./fix.sh", f"git status {F} 2>&1; ./fix.sh", f"git diff --stat {F}; ./fix.sh",
-    # Nothing here gets the name and changes a file the text doesn't show.
-    'find specs -name tasks.md | while read f; do wc -l "$f"; done', f'echo {F}; rm "$TMP"', f'ls {F}; rm "$TMP"', f'cat {F} | tee "$OUT"',
-    'find specs -name tasks.md | head; git add "$D"; git commit -m "$M"', f'ls {F} | head; mkdir -p "$D"', f"cat {F} | python3 x.py", f"grep -c x {F} | python3 x.py",
-    f"ls {F}; ./fix.sh", f"ls {F} | head; cp a.md b.md",
+    f"for f in {F}; do cat $f; done > all.txt", f"cat \"$(cat {F})\"",
+    # The text names every file that the rest of these change.
+    'find specs -name tasks.md | while read f; do wc -l "$f"; done', f"ls {F} | head; cp a.md b.md", f"cat {F}; rm old.md; sort -o b.md a.md",
+    f"cat {F}; sed -i 's/a.*$/b/' plan.md", f"cat {F} | tee copy.md; echo x > notes.md", f"cat {F}; git notes show", f"cat {F}; gh pr view 1",
+    'find specs -name tasks.md | head; git add "$D"; git commit -m "$M"', f'ls {F} | head; mkdir -p "$D"',
     f"git add {F}", f"git commit -m x {F}", f"git push origin HEAD:{F}",
     "rm old-tasks.md", "rm tasks.md.bak", "rm plan.md", "", f"ls # then rm {F}",
     "cat > notes.md <<EOF\nrm tasks.md\nEOF", f"cp {F} {F}.bak 2>&1", f"T={F}",
@@ -56,6 +56,13 @@ UNCLEAR = [
     'find specs -name tasks.md | while read f; do git checkout "$f"; done', 'find specs -name tasks.md | while read f; do sort -o "$f" "$f"; done',
     f"read f <<< {F}; sed -i s/a/b/ $f", f'ls {F} | while read f; do rm "$f"; done', f"ls {F} | xargs rm", f"ls {F} > l; ./fix.sh l",
     f"grep -l x {F} | xargs rm", "grep -rl --include=tasks.md x . | xargs rm", "rg --files -g tasks.md | xargs rm", f"rg --files-with-matches x {F} | xargs rm",
+    f"ls {F} | grep tasks | xargs rm", "ls | grep tasks.md | xargs rm", f"stat -c %n {F} | xargs rm", f"wc -l {F} | cut -d' ' -f2 | xargs rm",
+    f"diff -q {F} plan.md | cut -d' ' -f2 | xargs rm", f"ls {F} > l; git checkout --pathspec-from-file=l", f"ls {F} | git rm --pathspec-from-file=-",
+    # A command that only looks clears itself, and nothing beside it.
+    f"echo {F}; ./fix.sh", f"git status {F} 2>&1; ./fix.sh", f"git diff --stat {F}; ./fix.sh", f"ls {F}; ./fix.sh", f"cat {F} | python3 x.py",
+    f"grep -c x {F} | python3 x.py", f'echo {F}; rm "$TMP"', f'ls {F}; rm "$TMP"', f'cat {F} | tee "$OUT"', f'cat {F}; git log --output="$X"', f'cat {F}; sort --output="$X" a.md',
+    f"cat {F}; rm -rf specs/1", f"cat {F}; rm specs/1/*.md", f"cat {F}; cp -r /tmp/new/. specs/1/", f"cat {F}; mv /tmp/new specs/1", f"cat {F}; mv /tmp/tmp.Ab12Cd34 specs/1", f"cat {F}; ln -s /tmp/new specs/1",
+    f"cat {F}; find specs -name '*.md' -delete", f"cat {F}; sed -i s/a/b/ *.md", f"cat {F}; tee specs/1/{{tasks,plan}}.md < a", f"cat {F}; gh pr checkout 1", f"cat {F}; git stash",
     f"sort -o {F} plan.md", f"git log --output={F}", f"uniq plan.md {F}", f"find . -fprintf {F} x",
     f"python3 - <<'EOF'\nopen('{F}', 'w')\nEOF", "find . -name tasks.md -delete",
     f"for f in {F}; do rm $f; done", f"touch \"$(cat {F})\"", f"bash -c \"rm '{F}\"",
@@ -127,7 +134,7 @@ SAVED = {
     "an-apostrophe-in-a-message": "git commit -m \"$(cat <<EOF\nit's {}, on $(date)\nEOF\n)\"",
     "a-message-after-git-add": "git add . && git commit -F - <<EOF\n{}\nEOF\ngit push",
     "a-message-between-other-git-commands": (
-        "git fetch origin && git checkout -b x && git commit -F - <<EOF\n{}\nEOF\n"
+        "git fetch origin && git branch x && git commit -F - <<EOF\n{}\nEOF\n"
         'git push origin "$(git branch --show-current)"'),
     "inside-bash-c": "bash -c 'cat > notes.md <<EOF\n{}\nEOF'",
 }
@@ -143,6 +150,32 @@ def test_a_command_is_found_whatever_surrounds_it(form: str, answer: str) -> Non
 def test_text_that_is_only_saved_runs_nothing(form: str) -> None:
     assert writes("Bash", {"command": form.format(f"rm {F}")}, "tasks.md") == "no"
     assert approves("Bash", {"command": form.format("wfctl arch accept some-record")}) == "no"
+
+
+def test_a_message_beside_a_checkout_waits_only_for_the_file() -> None:
+    """A checkout can replace files its text doesn't name, and approves nothing."""
+    form = "git checkout -b x && git commit -F - <<EOF\n{}\nEOF"
+    assert writes("Bash", {"command": form.format(f"rm {F}")}, "tasks.md") == "unclear"
+    assert approves("Bash", {"command": form.format("wfctl arch accept some-record")}) == "no"
+
+
+@pytest.mark.parametrize(("command", "writing", "approving"), [
+    ("./fix.sh", "unclear", "unclear"), ("python3 gen.py", "unclear", "unclear"), ("python3 - <<'EOF'\nx\nEOF", "unclear", "unclear"),
+    ("ls 'x", "unclear", "unclear"), ("cat a.sh | bash", "unclear", "unclear"), ("ls; $X", "unclear", "unclear"),
+    # Only one of the two is hidden.
+    ("git checkout main", "unclear", "no"), ('cp "$A" "$B"', "unclear", "no"), ("cp -r /tmp/new/. specs/1/", "unclear", "no"), ('echo x > "$F"', "unclear", "no"),
+    ("wfctl $V", "no", "unclear"), ("wfctl review $V", "no", "unclear"), ("git notes --ref=$R add -m x", "no", "unclear"), ("git fetch origin $R", "no", "unclear"),
+    # The text shows all that each of these does.
+    ("ls /root", "no", "no"), ("cat plan.md | sort | uniq -c", "no", "no"), ("cp a.md b.md", "no", "no"), ("git status; wfctl status", "no", "no"),
+    ("wfctl issue view $V", "no", "no"), ("cat > notes.md <<'EOF'\nx\nEOF", "no", "no"), ("git add -A && git commit -m x", "no", "no"),
+    ("for f in a b; do cat $f; done", "no", "no"), ("rm old.md", "no", "no"), ("wfctl review findings --report x < a.json", "no", "no"),
+])
+def test_a_refused_command_that_hides_what_it_does_waits_for_a_person(command: str, writing: str, approving: str) -> None:
+    """Its text is the only evidence, so a script that names nothing read as an
+    agent that tried nothing. One that ran left its effect to be seen."""
+    call = {"command": command}
+    assert (writes("Bash", call, "tasks.md", refused=True), approves("Bash", call, refused=True)) == (writing, approving)
+    assert (writes("Bash", call, "tasks.md"), approves("Bash", call)) == ("no", "no")
 
 
 @pytest.mark.parametrize(("command", "answer"), [
@@ -202,7 +235,8 @@ def test_help_for_an_approval_approves_nothing(command: str) -> None:
     "wfctl issue comment 32 --body 'needs wfctl review sign-off'",
     "wfctl ask --from q.md <<EOF\nwfctl review sign-off?\nEOF",
     "cat > q.md <<'EOF'\nRun `wfctl review sign-off` or $(wfctl arch accept x).\nEOF",
-    "git notes --ref=refs/notes/wfctl-review show HEAD", "git log --notes=wfctl-review",
+    "git notes --ref=refs/notes/wfctl-review show HEAD", "git notes --ref=refs/notes/wfctl-review list | cat",
+    "grep 'wfctl review sign-off' notes.md | gh pr comment 1 -F -", "git log --notes=wfctl-review",
     "git notes add -m x",
 ])
 def test_reading_or_naming_an_approval_is_not_one(command: str) -> None:
@@ -211,6 +245,9 @@ def test_reading_or_naming_an_approval_is_not_one(command: str) -> None:
 
 @pytest.mark.parametrize("command", [
     "frobnicate wfctl review sign-off", "python3 -c 'run(\"wfctl review sign-off\")'",
+    # What each of these reads out is what the shell then runs.
+    "grep 'wfctl review sign-off' notes.md | bash", "grep -h 'wfctl arch accept' notes.md | sh", "sed -n '/wfctl arch accept/p' notes.md | bash",
+    "grep 'wfctl arch accept' notes.md > x.sh; bash x.sh", "grep 'wfctl review sign-off' notes.md; ./fix.sh",
     "echo 'wfctl review sign-off' | bash", "W=wfctl; $W review sign-off --head abc1234",
     "bash <<EOF\nwfctl review sign-off\nEOF",
     "git notes --ref=refs/notes/wfctl-review add -m reviewed HEAD",
@@ -273,11 +310,9 @@ SENT = [
     "uv run wfctl issue edit 1 --title secret", "echo secret | gh pr comment -F -", "gh pr create -F - <<'EOF'\nsecret\nEOF",
     "cat <<'EOF' | gh pr create -F -\nsecret\nEOF", "gh pr create -F - <<< secret",
     "gh pr create --body \"$(cat <<'EOF'\nsecret\nEOF\n)\"", 'gh pr create --body "$(echo secret)"',
-    "git tag secret && git push origin secret", "gh api repos/o/r/issues -f body=secret", "bash -c 'gh pr create --title secret'",
+    "git tag secret && git push origin secret", "bash -c 'gh pr create --title secret'",
     "grep secret plan.md | wc -l; gh pr create --title secret", "gh pr -R o/r create -tsecret", "gh issue edit 1 --title=secret",
-    "wfctl issue close 1 --comment secret", "git -C x push -u origin main:secret", "gh api repos/o/r/issues -X POST -Fbody=secret",
-    "gh api 'repos/o/r/issues/1/comments?body=secret' -X POST",
-    "gh api repos/o/r/issues -f 'body=A & B for secret'", "gh api repos/o/r/issues -f 'title=A&secret'", "gh api -X POST 'repos/o/r/issues?title=x&body=secret'",
+    "wfctl issue close 1 --comment secret", "git -C x push -u origin main:secret",
 ]
 # The name is there, and the text doesn't show that it was going out.
 NOT_SURELY_SENT = [
@@ -301,7 +336,12 @@ NOT_SURELY_SENT = [
     "git push origin secret:main", "git push origin :secret", "git push --delete origin secret", "git push secret main",
     "gh api -X GET search/issues -f q=secret", "gh api search/issues -f q=secret", "gh api 'repos/o/csv-fixtures/issues?body=secret'",
     "gh api -X POST 'repos/o/r/issues?title=x&labels=secret'", "gh api repos/o/r/issues -f 'labels=x&body=secret'",
-    "gh api graphql -f query='{search(query:\"secret\"){issueCount}}'", "wfctl issue search secret", "wfctl issue content secret",
+    "gh api graphql -f query='{search(query:\"secret\"){issueCount}}'",
+    # Any `gh api` call could be a search, whatever its fields are called.
+    "gh api graphql -F query=@find.graphql -f title=secret", "gh api graphql -F query=@find.graphql -f body=secret", "gh api graphql --input - <<< secret",
+    "gh api repos/o/r/issues -f body=secret", "gh api repos/o/r/issues -X POST -Fbody=secret", "gh api 'repos/o/r/issues/1/comments?body=secret' -X POST",
+    "gh api repos/o/r/issues -f 'body=A & B for secret'", "gh api -X POST 'repos/o/r/issues?title=x&body=secret'",
+    "wfctl issue search secret", "wfctl issue content secret",
     "echo 'gh pr create --title secret'",
 ]
 
@@ -357,6 +397,7 @@ def test_a_command_that_names_a_file_can_open_it(command: str, answer: str) -> N
     ("find . -name x -exec fix {} +", True), ("ls 'x", True), ("cat $(./fix.sh)", True),
     ("git grep x", False), ("git blame x", False), ("ls /root", False), ("wfctl verify", False), ("git push origin HEAD", False), ("gh pr view 1", False),
     ("find . -name x", False), ("bash -c 'ls /root'", False), ("/usr/bin/git status", False), ("S=/tmp", False),
+    ("gh pr checkout 1", True), ("gh run download 1", True), ("gh -R o/r pr view 1", False), ("gh api repos/o/r", False), ("gh pr create --title x", False),
     ("git apply x.patch", True), ("git rebase --exec ./fix.sh main", True), ("git -c alias.x='!./a' x", True),
     ("for f in a b\ndo\ncat $f\ndone", False), ("if [ -f a ]\nthen\ncat a\nelse\nls\nfi", False), ("set -e; ls /root", False),
     ("{\nls /root\n}", False), ("while read f; do cat $f; done; exit 0", False),

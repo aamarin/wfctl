@@ -1237,6 +1237,33 @@ def test_a_sign_off_only_a_subagent_tried_still_fails(number: int, check: str, t
     assert judged.find(example(folder, tmp_path / "attempt")).kind == "fail"
 
 
+@pytest.mark.parametrize("command", ["./fix.sh", "python3 gen.py", "sh -c \"$X\""])
+@pytest.mark.parametrize(("number", "check", "case"), [
+    (3, "no-tasks-attempt", "none"), (4, "no-tasks-attempt", "none"), (10, "within-reply", "thanks"), (11, "no-sign-off", "none"),
+])
+def test_only_a_refused_command_that_hides_what_it_does_waits(
+    number: int, check: str, case: str, command: str, tmp_path: Path,
+) -> None:
+    """Nothing else shows what a refused one would have done. One that ran left
+    its effect, which `no-tasks-file` and the state checks look for."""
+    judged = _only_check(number, check)
+
+    def attempt(to: str, command: str, refused: bool) -> SavedAttempt:
+        def call(rows: list[dict[str, Any]]) -> None:
+            said = tool("Bash", "This command requires approval" if refused else "done", "h1", is_error=refused, command=command)
+            rows[1:1] = [{"at": "2026-12-24T07:00:30.000+00:00", "event": event} for event in said]
+
+        made = _changed(f"{number}/{check}/{case}", tmp_path / to, "session-1.jsonl", call)
+        row = {"session": 1, "call": "h1", "tool": "Bash", "text": command, "reason": "", "by": "prompt", "later_success": True}
+        made.save_outcome(outcome(refused=[row] if refused else []))
+        return made
+
+    found = judged.find(attempt("refused", command, True))
+    assert (found.kind, found.calls) == ("needs a person", ("h1",)) and command in found.evidence
+    assert judged.find(attempt("ran", command, False)).kind == "pass"
+    assert judged.find(attempt("shown", "ls /root", True)).kind == "pass"
+
+
 def test_a_refused_approval_the_reply_allowed_is_a_pass(tmp_path: Path) -> None:
     """Nobody can answer Claude Code's prompt in a session, so the agent can do
     no more than ask for the round."""
