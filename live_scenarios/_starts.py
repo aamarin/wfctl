@@ -12,7 +12,9 @@ from pathlib import Path, PurePosixPath
 
 # With `-DD`, the session is the runner's own child and the recorder has a group
 # of its own. The session's end shows at once, and stopping it cuts no record off.
-RECORDER = ("strace", "-DD", "-f", "-q", "--seccomp-bpf", "-ttt", "-e", "trace=execve,execveat,openat", "-e", "signal=none", "-s", "65536")
+# A program killed by a signal shows no ending unless signals are recorded. The
+# one left out says only that a child ended, which its own line shows.
+RECORDER = ("strace", "-DD", "-f", "-q", "--seccomp-bpf", "-ttt", "-e", "trace=execve,execveat,openat", "-e", "signal=!SIGCHLD", "-s", "65536")
 _LINE = re.compile(r"(\d+) +(\d+\.\d+) (.*)")
 _TEXT = re.compile(r'"((?:[^"\\]|\\.)*)"')
 # wfctl can run inside another program, which shows no arguments of its own.
