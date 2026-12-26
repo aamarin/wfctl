@@ -130,9 +130,11 @@ def approvals_in(text: str) -> list[tuple[tuple[str, ...], str]]:
 
 
 def hides_more(text: str) -> bool:
-    """Whether anything beside the approvals in `text` could do more."""
+    """Whether anything beside the installed wfctl's approvals in `text` could
+    do more."""
     commands = read(text)
-    return commands is None or any(not _is_look(one) and not approvals_of(one.words[1:]) for one in commands)
+    return commands is None or any(
+        one.writes or not _is_look(one) and not (one.words[0] == "wfctl" and approvals_of(one.words[1:])) for one in commands)
 
 
 def is_only(text: str, form: tuple[str, ...], given: str) -> bool:
