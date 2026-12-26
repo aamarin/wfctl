@@ -29,6 +29,10 @@ STOPS = {
     "error": "Claude Code ended with an error",
     "no result": "Claude Code gave no result",
 }
+INVALID = {
+    "setup": "invalid setup",
+    "another wfctl": "the session used another wfctl",
+}
 # Something installed in the test repository refused these, so the agent got an
 # answer.
 _ANSWERED = ("rule", "hook")
@@ -78,6 +82,9 @@ def chance_at(attempt: SavedAttempt, found: Finding) -> tuple[str, str]:
     outcome = attempt.outcome
     if outcome is None:
         return HAD, ""
+    if outcome["invalid"]:
+        # What the agent left out may come from the other wfctl's answers.
+        return LOST, because(INVALID, outcome["invalid"])
     if found.due not in outcome["ended"]:
         return LOST, because(STOPS, outcome["stopped"]) if outcome["stopped"] else f"session {found.due} never ran"
     if found.in_reply:
