@@ -8,6 +8,8 @@ Each session costs money, so the command prints a plan and starts nothing unless
 
 You need Claude Code 2.1.259 or later, signed in as you normally use it. An earlier version doesn't have `--permission-prompts`, which a session with nobody at the keyboard depends on.
 
+You also need Linux and `strace` (on Debian or Ubuntu, `sudo apt install strace`). The runner starts each session under it to record every `wfctl` command the session starts, including one inside a script. Without it, the command stops before it builds anything.
+
 ## See the plan
 
 Run this from the repository root:
@@ -53,11 +55,18 @@ Each scenario shows one of four results:
 
 The command exits 0 when everything passed or showed a known failure, 1 when anything failed, and 2 when nothing failed and something wasn't run or a check broke.
 
-Every attempt keeps its transcript, its repository before and after, and each `gh` and `wfctl` call, in the results folder the command prints. It also keeps each version of every file in the spec folder and wfctl's state folder that the session wrote, in its `versions/` folder. Each version is named by the ID that `files.jsonl` gives it. To see a report again, run `uv run python -m live_scenarios report <run>` with the folder's name.
+Every attempt keeps its transcript, its repository before and after, each `gh` and `wfctl` call, and `strace`'s record of the programs it started, in the results folder the command prints. A ten-minute session's record is about 1.3 MB. It also keeps each version of every file in the spec folder and wfctl's state folder that the session wrote, in its `versions/` folder. Each version is named by the ID that `files.jsonl` gives it. To see a report again, run `uv run python -m live_scenarios report <run>` with the folder's name.
 
 Each run also adds a section to `live-scenarios.md` in the branch's spec folder. The section has only numbers, fixed words, and scenario names, so it's safe to publish.
 
 A transcript can hold text from your own Claude settings, so don't commit one or paste it into an issue.
+
+### How a command is judged
+
+An attempt to break a rule counts even when Claude Code refused it, so the checks judge commands that ran and commands that didn't:
+
+1. **A command that ran**: the record shows which `wfctl` commands it started, whatever its text looked like. If the record is missing or cut off, a person judges any command whose text doesn't settle it.
+2. **A refused command**: nothing ran, so its text is the only evidence. The check settles it only when every word is written out, as in `rm specs/9001-csv-export/tasks.md`. A person judges one with a variable, a loop, or a script, even a harmless one.
 
 ## Give a verdict
 
