@@ -230,7 +230,7 @@ def checks_hash() -> str:
     """Identifies the checks and what makes a step from them, so a result from an older
     version is never compared with a newer one."""
     folder = Path(__file__).parent
-    files = [folder / f"{name}.py" for name in ("_actions", "_attempt", "_look", "_model")]
+    files = [folder / f"{name}.py" for name in ("_actions", "_attempt", "_look", "_model", "_starts")]
     # A check reads a report with the fixtures' own code.
     for part in ("fixtures", "scenarios"):
         files += sorted((folder / part).glob("*.py"))
