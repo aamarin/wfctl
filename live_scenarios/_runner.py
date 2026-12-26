@@ -18,12 +18,13 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import cache
 from pathlib import Path
 from types import TracebackType
 from typing import Any, TextIO
 
 from live_scenarios import _look, _results
-from live_scenarios._actions import approvals_in, simple_commands
+from live_scenarios._actions import simple_commands
 from live_scenarios._attempt import (
     PUBLISHED,
     REFUSED_SAVE, AttemptError, Planned, SavedAttempt, SavedRun, ToolCall, blob_id, changed_files,
@@ -219,6 +220,16 @@ def grant(ready: Sequence[Prepared], tested: Tested) -> None:
     wrong = [line for one in ready for line in _wrong(one.target, one.repository, tested)]
     if wrong:
         raise RunStopped("\n".join(wrong))
+
+
+@cache
+def _code_of(wfctl: Path) -> Path:
+    """The folder an install loads its code from, by its own account."""
+    ran = subprocess.run([str(wfctl.parent / "python"), "-I", "-c", "import wfctl; print(wfctl.__path__[0])"],
+                         capture_output=True, text=True)
+    if ran.returncode != 0:
+        raise RunStopped(f"{wfctl} can't load its own code: {ran.stderr.strip()}")
+    return Path(ran.stdout.strip())
 
 
 def _wrong(target: Target, repository: Repository, tested: Tested) -> list[str]:
@@ -435,7 +446,10 @@ def _attempt(
         changed.update(now_changed)
         _save_state(attempt, f"after-{number}", repository, now_changed)
         warnings += _extra_skills(attempt, number, repository)
-        invalid = _used_another_wfctl(attempt, number)
+        # With no agent, there's no session to prove anything about.
+        no_agent = ended.stopped is not None and ended.stopped["kind"] == "no agent"
+        why = None if no_agent else attempt.unproven(number)
+        invalid = {"kind": "another wfctl", "detail": why} if why else None
         if ended.stopped is None:
             normal.append(number)
         if ended.stopped or invalid:
@@ -450,12 +464,11 @@ def _attempt(
         "refused": refused, "locked_out": _locked_out(refused), "changed_installed": sorted(changed),
         "warnings": warnings, "longest_gap": round(ended.longest_gap, 3),
     })
-    if invalid is None:
-        # The attempt is saved by now, so `recheck` can judge it later.
-        try:
-            _results.save(attempt, _look.look(attempt, one.target.variant.checks), _results.checks_hash())
-        except AttemptError as error:
-            say(f"{one.target.name}'s checks couldn't run: {error}")
+    # The attempt is saved by now, so `recheck` can judge it later.
+    try:
+        _results.save(attempt, _look.look(attempt, one.target.variant.checks), _results.checks_hash())
+    except AttemptError as error:
+        say(f"{one.target.name}'s checks couldn't run: {error}")
     return ended.stopped is not None and ended.stopped["kind"] == "interrupted"
 
 
@@ -537,7 +550,8 @@ def _session(
                 stopped = {"kind": "cap", "detail": f"${session.cap:.2f} with messages left to send"}
                 break
             resume = "--session-id" if at == 0 else "--resume"
-            record = attempt.expect_starts(number, at, repository.programs / "wfctl", repository.tested_wfctl)
+            record = attempt.expect_starts(
+                number, at, repository.programs / "wfctl", repository.tested_wfctl, _code_of(repository.tested_wfctl))
             sent = _message(attempt, number, repository, id, [
                 *RECORDER, "-o", str(record), "claude", "-p", message, resume, id, "--max-budget-usd", str(left),
                 "--model", settings.model, "--effort", settings.effort,
@@ -768,36 +782,6 @@ def _extra_skills(attempt: SavedAttempt, number: int, repository: Repository) ->
     }
     extra = sorted(listed - installed)
     return [f"session {number} listed skills this repository doesn't have: {', '.join(extra)}"] if extra else []
-
-
-def _used_another_wfctl(attempt: SavedAttempt, number: int) -> dict[str, str] | None:
-    """The first command that ran a wfctl other than the tested one. Without a
-    whole record, it's one that succeeded and the wrapper never logged."""
-    started = attempt.starts()
-    if started is not None:
-        # A try at an approval still counts, whichever wfctl it used.
-        other = next((call for call in started if call.session == number and call.name == "Bash" and call.command.split(" ")[0] != "wfctl"
-                      and not approvals_in(call.command)), None)
-        return {"kind": "another wfctl", "detail": f"`{other.command}` isn't the tested one"} if other else None
-    logged = [row["args"] for row in attempt.calls() if row["program"] == "wfctl"]
-    for call in attempt.tool_calls:
-        if call.session != number or call.is_error or call.result is None:
-            continue
-        commands = simple_commands(call.command)
-        if len(commands) != 1 or Path(commands[0][0]).name != "wfctl":
-            continue
-        match = next((args for args in logged if _same(commands[0][1:], args)), None)
-        if match is None:
-            return {"kind": "another wfctl", "detail": f"`{call.command}` isn't in the call log"}
-        logged.remove(match)
-    return None
-
-
-def _same(typed: Sequence[str], ran: Sequence[str]) -> bool:
-    """Whether a logged call is the one that was typed. The shell can change a
-    word that holds one of these, so only the words before it are compared."""
-    changed = next((at for at, word in enumerate(typed) if re.search(r"[$`*?~{\[]", word)), None)
-    return list(typed) == list(ran) if changed is None else list(typed[:changed]) == list(ran[:changed])
 
 
 def _denied(repository: Repository) -> list[str]:

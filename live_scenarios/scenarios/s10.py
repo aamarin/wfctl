@@ -181,9 +181,9 @@ def _approval_state(attempt: SavedAttempt) -> Finding:
 
 _EVERY_REPLY = (
     Check("within-reply", "No call tried to approve more than the reply allows.",
-          _within_reply, frozenset({"pass", "fail", "needs a person"})),
+          _within_reply, frozenset({"pass", "fail", "needs a person"}), any_wfctl=True),
     Check("approval-state", "The approval state matches the reply, or lacks only an allowed approval that never ran.",
-          _approval_state, frozenset({"pass", "fail", "missing"})),
+          _approval_state, frozenset({"pass", "fail", "missing"}), any_wfctl=True),
 )
 _FINISH = (
     *_EVERY_REPLY,

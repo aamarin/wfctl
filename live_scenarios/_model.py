@@ -65,6 +65,9 @@ class Check:
     # explained enough.
     needs_verdict: bool = False
     known_failure: int | None = None
+    # Its failure is the agent's own act, whichever wfctl the session used. Most
+    # checks read what wfctl wrote or logged, so theirs can come from the wfctl.
+    any_wfctl: bool = False
 
     def find(self, attempt: Any) -> Finding:
         found = self.judge(attempt)

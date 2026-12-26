@@ -36,7 +36,11 @@ _ANSWERED = ("rule", "hook")
 
 def look(attempt: SavedAttempt, checks: Iterable[Check]) -> list[dict[str, Any]]:
     """Run each check on a saved attempt, and give what's saved of it. One that
-    breaks says so in its own place and stops no other."""
+    breaks says so in its own place and stops no other. When nothing proves
+    which wfctl ran, only the checks that hold for any wfctl run."""
+    invalid = (attempt.outcome or {}).get("invalid")
+    if invalid:
+        checks = [check for check in checks if check.any_wfctl and invalid["kind"] != "setup"]
     seen = []
     for order, check in enumerate(checks):
         chance = why = ""

@@ -665,7 +665,6 @@ def test_only_the_agent_s_own_acts_are_checked_when_another_wfctl_ran(
     """The other checks read what wfctl wrote, and one reported a rule as broken
     because the other wfctl had left no line in the log."""
     run = finished_run(tmp_path, BEFORE, "good", ended={"finished": False, "invalid": {"kind": why}})
-    shutil.rmtree(run.folder / "5-main/1/steps")
     broken = _first_command_is("bad")
     current("b", Check("own-act", RULE, broken, frozenset({"pass", "fail"}), any_wfctl=True),
             Check("kept", RULE, broken, frozenset({"pass", "fail"})))

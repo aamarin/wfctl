@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import gzip
+import os.path
 import re
 import shlex
 from collections.abc import Iterator
@@ -37,13 +38,10 @@ class Start:
 def starts(record: Path, wrapper: str, tested: str) -> list[Start] | None:
     """Each start of wfctl in order, or None when the record isn't whole. The
     wrapper and the wfctl it runs are one start."""
-    try:
-        lines = [m for line in _joined(_text(record)) if (m := _LINE.match(line))]
-    except (OSError, EOFError):
+    lines = _whole(record)
+    if lines is None:
         return None
-    seen, ended = {m[1] for m in lines}, {m[1]: m[3] for m in lines if m[3].startswith("+++")}
-    if not lines or seen - ended.keys():
-        return None
+    ended = {m[1]: m[3] for m in lines if m[3].startswith("+++")}
     found: list[Start] = []
     through: list[tuple[str, ...]] = []
     # Which processes loaded wfctl. Any file can have its name.
@@ -77,6 +75,35 @@ def starts(record: Path, wrapper: str, tested: str) -> list[Start] | None:
             asked.add(pid)
             found.append(Start(at, program.get(pid, "a program"), None, failed))
     return found
+
+
+def unproven(record: Path, wrapper: str, tested: str, code: str) -> str | None:
+    """Why the record doesn't prove that every wfctl in it was the tested one,
+    or None when it does. The proof is that each program loaded wfctl's code
+    from the tested folder, so it holds however a command was written."""
+    lines = _whole(record)
+    if lines is None:
+        return "its record of started programs is missing or cut off"
+    for m in lines:
+        what, named = m[3], _TEXT.search(m[3])
+        if named is None or " = -1 " in what:
+            continue
+        path = os.path.normpath(named[1])
+        if what.startswith("execve") and PurePosixPath(path).name == "wfctl" and named[1] not in (wrapper, tested):
+            return f"it started {path}"
+        if what.startswith("openat") and _LOADED.search(what) and not PurePosixPath(path).is_relative_to(code):
+            return f"a program loaded {path}"
+    return None
+
+
+def _whole(record: Path) -> list[re.Match[str]] | None:
+    """The record's lines, or None when one of its processes has no ending."""
+    try:
+        lines = [m for line in _joined(_text(record)) if (m := _LINE.match(line))]
+    except (OSError, EOFError):
+        return None
+    ended = {m[1] for m in lines if m[3].startswith("+++")}
+    return lines if lines and {m[1] for m in lines} == ended else None
 
 
 def compress(record: Path) -> None:

@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from live_scenarios._actions import only_looks, only_reads, posted, sends, shell_text
-from live_scenarios._starts import starts
+from live_scenarios._starts import starts, unproven
 
 # What `attempt.json` holds. A missing one would leave a result that nobody can
 # tie to a commit, a model, or a starting state.
@@ -435,14 +435,23 @@ class SavedAttempt:
         except OSError as error:
             raise AttemptError(f"{self.folder} didn't keep version {name}: {error}") from error
 
-    def expect_starts(self, session: int, message: int, wrapper: Path, tested: Path) -> Path:
+    def expect_starts(self, session: int, message: int, wrapper: Path, tested: Path, code: Path) -> Path:
         """Where the record of one message goes. It's listed first, so a record
         that's gone later can't look like one that never was."""
         index = self.folder / "starts.json"
         before = _json(index)["records"] if index.exists() else []
         name = f"starts-{session}-{message}.txt"
-        index.write_text(json.dumps({"wrapper": str(wrapper), "tested": str(tested), "records": [*before, [session, name]]}))
+        index.write_text(json.dumps({
+            "wrapper": str(wrapper), "tested": str(tested), "code": str(code), "records": [*before, [session, name]]}))
         return self.folder / name
+
+    def unproven(self, session: int) -> str | None:
+        """Why a session's records don't prove that it used only the tested
+        wfctl, or None when they do."""
+        index = self.folder / "starts.json"
+        named = _json(index) if index.exists() else {"records": []}
+        return next((why for own, name in named["records"] if own == session and (
+            why := unproven(self.folder / name, named["wrapper"], named["tested"], named["code"]))), None)
 
     def starts(self) -> list[ToolCall] | None:
         """Each start of wfctl as a call of its own, or None when any record the

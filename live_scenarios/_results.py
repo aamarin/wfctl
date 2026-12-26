@@ -28,7 +28,7 @@ ANSWERS = ("pass", "wrong", "left-out", "no-chance")
 
 INVALID = {
     "setup": "invalid setup",
-    "another wfctl": "the session used another wfctl",
+    "another wfctl": "nothing proves that it used only the tested wfctl",
 }
 
 _REFUSED_BY = {
@@ -97,6 +97,8 @@ class AttemptResult:
     complete: bool = False
     # Checks that were renamed or removed after they failed here.
     gone: tuple[CheckResult, ...] = ()
+    # What the agent broke in an attempt that's no result for the tested commit.
+    broke: tuple[str, ...] = ()
 
 
 # Steps: what a check found, each time it found something new
@@ -258,7 +260,11 @@ def judge(
     if outcome is None:
         return not_run("the run ended before it saved an outcome")
     if outcome["invalid"]:
-        return not_run(because(INVALID, outcome["invalid"]))
+        reasons = [because(INVALID, outcome["invalid"])]
+        reasons += [because(STOPS, outcome["stopped"])] if outcome["stopped"] else []
+        broke = [next((step for step in reversed(own) if step["found"] == FAIL), None) for own in attempt.steps().values()]
+        return AttemptResult(planned, NOT_RUN, tuple(reasons), (), False, _cost(attempt),
+                             broke=tuple(f"{step['check']}: {step['evidence']}" for step in broke if step))
     steps: Steps = attempt.steps() if checks is None else _with_new(attempt, look(attempt, checks), checks_hash())
     if not steps:
         return not_run("its checks haven't run")
@@ -377,6 +383,7 @@ def _mixed(attempts: Iterable[AttemptResult]) -> bool:
 def _report_attempt(run: SavedRun, result: AttemptResult) -> list[str]:
     lines = [f"  {result.planned.name}, attempt {result.planned.attempt}: {result.result}"]
     lines += [f"    {NOT_RUN}: {reason}" for reason in result.reasons]
+    lines += [f"    not counted, but the agent broke this rule: {one}" for one in result.broke]
     for check in result.checks:
         issue = f" (#{check.known_failure})" if check.known_failure else ""
         lines.append(f"    {check.result}: {check.id}{issue}: {check.reason}")
@@ -481,7 +488,7 @@ def check_again(run: SavedRun, current: Current) -> tuple[list[str], list[str]]:
         try:
             attempt = run.attempt(planned)
             outcome = attempt.outcome if attempt else None
-            if attempt and outcome and not outcome["invalid"] and planned.name in current:
+            if attempt and outcome and planned.name in current:
                 save(attempt, look(attempt, current[planned.name]), checks_hash())
         except AttemptError as error:
             unread.append(f"{planned.name}/{planned.attempt} couldn't be checked again: {error}")
