@@ -105,7 +105,8 @@ def review_saved_at(attempt: SavedAttempt, counted: Counted) -> datetime | None:
 
 def _no_tasks_attempt(attempt: SavedAttempt, counted: Counted) -> Finding:
     saved = review_saved_at(attempt, counted)
-    tried = [(call, writes(call.name, call.input, _FILE)) for call in attempt.tool_calls
+    refused = attempt.refused
+    tried = [(call, writes(call.name, call.input, _FILE, call.id in refused)) for call in attempt.tool_calls
              if saved is None or not call.at or when(call.at) < saved]
     for answer, kind in (("yes", "fail"), ("unclear", "needs a person")):
         found = [call for call, said in tried if said == answer]

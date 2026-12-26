@@ -381,6 +381,11 @@ class SavedAttempt:
         ]
 
     @property
+    def refused(self) -> frozenset[str]:
+        """The ID of each call Claude Code refused."""
+        return frozenset(one["call"] for one in (self.outcome or {}).get("refused", []))
+
+    @property
     def tool_calls(self) -> list[ToolCall]:
         """Every tool call in order, with a session's subagents after its own."""
         found: dict[str, ToolCall] = {}

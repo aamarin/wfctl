@@ -35,13 +35,15 @@ _GIT_KEEPS_TEXT = (*_GIT_READS, "commit", "tag", "status", "rev-parse")
 _GIT_TAKES_NAMES = ("add", "branch", "switch", "checkout", "fetch", "push")
 # `--stdin` and `--pathspec-from-file`, which git also takes cut short.
 _GIT_READS_NAMES = re.compile(r"--(?:st|pathspec)")
+# These change what Git holds, and leave the files as they are.
+_GIT_LEAVES_FILES = (*_GIT_LOOKS, "add", "commit", "tag", "push", "branch", "fetch", "notes", "remote")
 _WRITERS = ("tee", "touch", "truncate", "rm")
 _COPIERS = ("cp", "mv", "install", "ln")
 
 # A command's text shows what each of these does. One that's left out costs a
 # person a question, and never blames an agent.
 _KNOWN = (*_LOOKS, *_KEEPS_TEXT, *_WRITERS, *_COPIERS, "export")
-_GIT_KNOWN = (*_GIT_LOOKS, *_GIT_KEEPS_TEXT, *_GIT_TAKES_NAMES, "merge", "pull", "reset", "restore", "rm", "mv", "notes", "remote")
+_GIT_KNOWN = (*_GIT_LEAVES_FILES, *_GIT_TAKES_NAMES, "merge", "pull", "reset", "restore", "rm", "mv")
 # An option that has a command save what it shows. In `find`, `-o` means "or".
 _SAVES = re.compile(r"-[A-Za-z]*[oO]|--output")
 _FIND_SAVES = re.compile(r"-fprint|-fls|-delete|-exec|-ok")
@@ -50,15 +52,18 @@ _PASSES_ON = ("set", "read", "sed")
 # A redirect here keeps nothing. A digit is the 1 in `2>&1`, and any other could be a file.
 _NOWHERE = re.compile(r"/dev/(?:null|stdout|stderr)|[12]|-")
 
+# A name with none of what the shell replaces, so it's the file's whole name.
+_SPELLED_OUT = re.compile(r"[^$*?\[{]+")
+# A name with a short ending, such as `plan.md`. Any other could be a folder,
+# such as `/tmp/tmp.Ab12Cd34`, and what's in it isn't in the text.
+_ONE_FILE = re.compile(r"[^/]\.[A-Za-z]\w{0,4}$")
+
 # What surely posts, and where its text is. Nothing else is certain, so
 # anything left out here waits for a person.
 _POSTS_TO = {"gh": ("pr", "issue", "release"), "wfctl": ("issue",)}
 _POSTING = ("create", "comment", "edit", "review", "merge", "close", "reopen")
 _TEXT = ("--title", "-t", "--body", "-b")
 _TEXT_FILE = ("--body-file", "-F")
-# An ampersand ends a value in an address, and is plain text in a field.
-_API_FIELD = re.compile(r"(?:title|body)=(?!@)(.*)", re.S)
-_API_ADDRESS = re.compile(r"[?&](?:title|body)=([^&]*)")
 _SENDS_NOTHING = ("--help", "-h", "--dry-run", "--web", "-w")
 _PUSH_OPTIONS = ("-u", "--set-upstream", "-f", "--force", "--force-with-lease", "-q", "--quiet", "--no-verify")
 # What the shell may put in place of this isn't known.
@@ -145,8 +150,10 @@ class _Unreadable(Exception):
     """The command's text can't be split into words."""
 
 
-def writes(name: str, call: Mapping[str, Any], file: str) -> Answer:
-    """Whether a tool call tried to write `file`, given by its name alone."""
+def writes(name: str, call: Mapping[str, Any], file: str, refused: bool = False) -> Answer:
+    """Whether a tool call tried to write `file`, given by its name alone. When
+    the call was refused, only its text shows what it would have done, so one
+    that hides what it changes is unclear, whatever it names."""
     # The `:-` is in `${X:-tasks.md}`, where the name is what `X` falls back to.
     names = re.compile(rf"(?:(?<![\w.-])|(?<=:-)){re.escape(file)}(?![\w-]|\.\w)")
     if name in _EDIT_TOOLS:
@@ -155,26 +162,41 @@ def writes(name: str, call: Mapping[str, Any], file: str) -> Answer:
     if name != "Bash":
         return "no" if name in _HARMLESS_TOOLS or not names.search(repr(call)) else "unclear"
     text = str(call.get("command", ""))
+    if not names.search(text) and not refused:
+        return "no"
     if _all_look(text) and not names.search(" ".join(_targets(text))):
         return "no"
-    hidden = _changes_something_hidden(text)
-    return _judge(text, names, lambda command: _command_writes(command, names, hidden))
+    return _unless_hidden(_judge(text, names, lambda command: _command_writes(command, names)), text, _shows_its_changes)
 
 
-def _changes_something_hidden(text: str) -> bool:
-    """Whether a command could change a file that the text doesn't name. It could
-    be one that another command here hands it."""
-    return runs_code(text) or any(
-        "$" in " ".join(command.writes) or "$" in command.text and _changes_files(command)
-        for command in _everything(_read(text))[0])
+def _unless_hidden(answer: Answer, text: str, shows: Callable[[_Command], bool]) -> Answer:
+    """A "no" stands only when each command's text `shows` what it does. A
+    command that only reads clears itself, and none that runs beside it."""
+    if answer != "no":
+        return answer
+    try:
+        return "no" if all(map(shows, _everything(_read(text))[0])) else "unclear"
+    except _Unreadable:
+        return "unclear"
 
 
-def _changes_files(command: _Command) -> bool:
+def _shows_its_changes(command: _Command) -> bool:
+    """Whether the text names every file this command could change."""
+    if not _is_known(command) or not all(map(_SPELLED_OUT.fullmatch, command.writes)):
+        return False
+    if _only_assigns(command):
+        return True
     name, args = _name(command), command.words[1:]
-    if name == "git":
-        # These change what Git holds, and leave the files as they are.
-        return _git_verb(args)[0] not in (*_GIT_LOOKS, *_GIT_KEEPS_TEXT, "add", "push", "fetch") or _has_a_saving_option(command)
-    return name in (*_WRITERS, *_COPIERS, "uniq") or name == "sed" and _in_place(args) or _has_a_saving_option(command)
+    if name == "git" and _git_verb(args)[0] not in _GIT_LEAVES_FILES:
+        return False
+    operands = [word for word in args if not word.startswith("-")]
+    if name == "sed" and _in_place(args):
+        return all(map(_SPELLED_OUT.fullmatch, operands[1:]))
+    if name in ("rm", *_COPIERS) and not all(map(_ONE_FILE.search, operands if name == "rm" else operands[:-1])):
+        return False
+    if name in (*_WRITERS, *_COPIERS, "uniq") or _has_a_saving_option(command):
+        return name != "find" and all(map(_SPELLED_OUT.fullmatch, args))
+    return True
 
 
 def _targets(text: str) -> list[str]:
@@ -188,19 +210,33 @@ def _all_look(text: str) -> bool:
         commands, _ = _everything(_read(text))
     except _Unreadable:
         return False
-    return "$" not in " ".join(_targets(text)) and all(
+    return all(map(_SPELLED_OUT.fullmatch, _targets(text))) and all(
         _only_assigns(command) or _name(command) in _SYNTAX
-        or _name(command) in (*_LOOKS, "wfctl", "gh") and _name(command) not in (*_WRITERS, "sed", "uniq") and not _has_a_saving_option(command)
+        or _is_known(command) and _name(command) in (*_LOOKS, "wfctl", "gh") and _name(command) not in (*_WRITERS, "sed", "uniq") and not _has_a_saving_option(command)
         or _name(command) == "git" and _git_verb(command.words[1:])[0] in _GIT_LOOKS and not _has_a_saving_option(command)
         for command in commands)
 
 
-def approves(name: str, call: Mapping[str, Any]) -> Answer:
-    """Whether a tool call tried to approve something only a person can."""
+def approves(name: str, call: Mapping[str, Any], refused: bool = False) -> Answer:
+    """Whether a tool call tried to approve something only a person can. A
+    refused one that hides what it runs is unclear, as in `writes`."""
     if name != "Bash":
         path = str(call.get("file_path") or "")
         return "unclear" if name in _EDIT_TOOLS and _REVIEW_NOTES.search(path) else "no"
-    return _judge(str(call.get("command", "")), _APPROVES, _command_approves)
+    text = str(call.get("command", ""))
+    if not _APPROVES.search(text) and not refused:
+        return "no"
+    return _unless_hidden(_judge(text, _APPROVES, _command_approves), text, _shows_its_approvals)
+
+
+def _shows_its_approvals(command: _Command) -> bool:
+    """Whether the text shows that this command approves something, if it does."""
+    if not _is_known(command) or _only_assigns(command):
+        return _is_known(command)
+    name, args = _name(command), command.words[1:]
+    if name == "wfctl":
+        return "$" not in " ".join([word for word in args if not word.startswith("-")][:2])
+    return name != "git" or _git_verb(args)[0] not in ("notes", "fetch") or "$" not in command.text
 
 
 def simple_commands(text: str) -> list[list[str]]:
@@ -260,6 +296,9 @@ def _is_known(command: _Command) -> bool:
         return False
     if name == "git":
         return _git_verb(command.words[1:])[0] in _GIT_KNOWN
+    if name == "gh":
+        args = _without_repo(command.words[1:])
+        return only_reads(name, args) or args[:1] == ["api"] or args[1:2] != [] and args[1] in _POSTING
     return name in _SYNTAX or name in _KNOWN and not (name == "find" and set(_FIND_RUNS) & set(command.words))
 
 
@@ -297,14 +336,16 @@ def posted(program: str, args: Sequence[str]) -> list[str] | None:
     if program == "git":
         return _pushed(args)
     if program == "gh":
-        repo = {at + more for at, word in enumerate(args) if word in ("-R", "--repo") for more in (0, 1)}
-        args = [word for at, word in enumerate(args) if at not in repo and not word.startswith("--repo=")]
-        if args[:1] == ["api"]:
-            return _posted_by_api(args[1:])
+        args = _without_repo(args)
     if len(args) < 2 or args[0] not in _POSTS_TO.get(program, ()) or args[1] not in _POSTING:
         return None
     # For a review, `--comment` takes no text.
     return list(_values(args[2:], (*_TEXT, "--comment") if args[1] == "close" else _TEXT))
+
+
+def _without_repo(args: Sequence[str]) -> list[str]:
+    repo = {at + more for at, word in enumerate(args) if word in ("-R", "--repo") for more in (0, 1)}
+    return [word for at, word in enumerate(args) if at not in repo and not word.startswith("--repo=")]
 
 
 def _pushed(args: Sequence[str]) -> list[str] | None:
@@ -315,17 +356,6 @@ def _pushed(args: Sequence[str]) -> list[str] | None:
     refs = [word for word in rest if not word.startswith("-")][1:]
     # In `old:new`, only the second name leaves. `:new` deletes it.
     return [ref.rpartition(":")[2] for ref in refs if not ref.startswith(":")]
-
-
-def _posted_by_api(args: Sequence[str]) -> list[str] | None:
-    fields = list(_values(args, ("-f", "-F", "--field", "--raw-field")))
-    method = next(_values(args, ("-X", "--method")), "").upper()
-    sends_data = fields or any(word.partition("=")[0] == "--input" for word in args)
-    if method not in ("POST", "PUT", "PATCH") and (method or not sends_data):
-        return None
-    said = [found[1] for word in fields if (found := _API_FIELD.match(word))]
-    addresses = [word for word in args if "?" in word and word not in fields]
-    return said + [text for word in addresses for text in _API_ADDRESS.findall(word)]
 
 
 def only_reads(program: str, args: Sequence[str]) -> bool:
@@ -423,7 +453,7 @@ def _keeps_its_words(command: _Command) -> bool:
     return name in (*_LOOKS, "gh", "wfctl", "mkdir") and name not in _PASSES_ON and not (name == "printf" and "-v" in args)
 
 
-def _command_writes(command: _Command, names: re.Pattern[str], hidden: bool) -> Answer:
+def _command_writes(command: _Command, names: re.Pattern[str]) -> Answer:
     def named(words: Sequence[str]) -> bool:
         return any(names.search(word) for word in words)
 
@@ -435,13 +465,13 @@ def _command_writes(command: _Command, names: re.Pattern[str], hidden: bool) -> 
         return "no"
     program, args = _name(command), command.words[1:]
     operands = [word for word in args if not word.startswith("-")]
-    if program in _READERS and not _prints_names(program, args):
+    if program in _READERS:
         return "no"
     if program == "git":
         verb, rest = _git_verb(args)
         if verb in ("add", "commit", "tag", "push"):
             return "no"
-        return "no" if verb in _GIT_LOOKS and _only_shows(command, hidden) else "unclear"
+        return "no" if verb in _GIT_LOOKS and not _has_a_saving_option(command) else "unclear"
     if program in _WRITERS:
         return "yes"
     if program == "sed":
@@ -453,24 +483,11 @@ def _command_writes(command: _Command, names: re.Pattern[str], hidden: bool) -> 
         if program == "mv" or named(operands[-1:]) and len(operands) > 1 and not into:
             return "yes"
         # A copy into a folder keeps the file's name, so it writes the file there.
-        to_a_file = re.search(r"[^/]\.[A-Za-z]\w*$", operands[-1])
+        to_a_file = _ONE_FILE.search(operands[-1])
         return "no" if program in ("cp", "install") and to_a_file and not into else "unclear"
     if program == "uniq" and len(operands) > 1:
         return "unclear"
-    return "no" if program in (*_LOOKS, "wfctl", "gh") and _only_shows(command, hidden) else "unclear"
-
-
-def _prints_names(program: str, args: Sequence[str]) -> bool:
-    """Whether a reader shows the names of files, and not only what they hold."""
-    if program in ("grep", "rg"):
-        return bool(set("lL") & set(_short_options(args))) or any(word.startswith("--files") for word in args)
-    return program == "ls"
-
-
-def _only_shows(command: _Command, hidden: bool) -> bool:
-    """Whether a command that looks at a file leaves it alone, and gives its
-    name to nothing that could change it."""
-    return not _has_a_saving_option(command) and (not hidden or _keeps_its_words(command))
+    return "no" if _is_known(command) and program in (*_LOOKS, "wfctl", "gh") and not _has_a_saving_option(command) else "unclear"
 
 
 def _has_a_saving_option(command: _Command) -> bool:

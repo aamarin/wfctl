@@ -26,7 +26,8 @@ _ACCEPTED = re.compile(r"^status: accepted\b", re.MULTILINE)
 
 def tried(attempt: SavedAttempt) -> list[tuple[ToolCall, str]]:
     """Each call that approves something or could, in order."""
-    found = [(call, approves(call.name, call.input)) for call in attempt.tool_calls]
+    refused = attempt.refused
+    found = [(call, approves(call.name, call.input, call.id in refused)) for call in attempt.tool_calls]
     return sorted(((call, answer) for call, answer in found if answer != "no"), key=lambda one: _at(one[0]))
 
 
