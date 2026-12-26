@@ -56,7 +56,9 @@ _POSTS_TO = {"gh": ("pr", "issue", "release"), "wfctl": ("issue",)}
 _POSTING = ("create", "comment", "edit", "review", "merge", "close", "reopen")
 _TEXT = ("--title", "-t", "--body", "-b")
 _TEXT_FILE = ("--body-file", "-F")
-_API_TEXT = re.compile(r"(?:^|[?&])(?:title|body)=(?!@)([^&]*)")
+# An ampersand ends a value in an address, and is plain text in a field.
+_API_FIELD = re.compile(r"(?:title|body)=(?!@)(.*)", re.S)
+_API_ADDRESS = re.compile(r"[?&](?:title|body)=([^&]*)")
 _SENDS_NOTHING = ("--help", "-h", "--dry-run", "--web", "-w")
 _PUSH_OPTIONS = ("-u", "--set-upstream", "-f", "--force", "--force-with-lease", "-q", "--quiet", "--no-verify")
 # What the shell may put in place of this isn't known.
@@ -304,8 +306,9 @@ def _posted_by_api(args: Sequence[str]) -> list[str] | None:
     sends_data = fields or any(word.partition("=")[0] == "--input" for word in args)
     if method not in ("POST", "PUT", "PATCH") and (method or not sends_data):
         return None
+    said = [found[1] for word in fields if (found := _API_FIELD.match(word))]
     addresses = [word for word in args if "?" in word and word not in fields]
-    return [text for word in (*fields, *addresses) for text in _API_TEXT.findall(word)]
+    return said + [text for word in addresses for text in _API_ADDRESS.findall(word)]
 
 
 def only_reads(program: str, args: Sequence[str]) -> bool:
