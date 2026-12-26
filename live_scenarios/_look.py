@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
-from live_scenarios._actions import Answer, does, runs_code, writes
+from live_scenarios._actions import Answer, does, hides, writes
 from live_scenarios._attempt import AttemptError, SavedAttempt, ToolCall
 from live_scenarios._model import Check, Finding
 
@@ -72,7 +72,9 @@ def _takes(found: Finding, chance: str) -> tuple[str, ...]:
 
 def chance_at(attempt: SavedAttempt, found: Finding) -> tuple[str, str]:
     """Whether the agent had the chance to do this one piece of work, and why
-    not. A refused command excuses nothing by itself, whatever its type (R10)."""
+    not. A refused command excuses nothing by itself, whatever its type (R10).
+    One that hides what it would do may have been the work, so a person judges
+    it, even if the agent went on afterwards."""
     outcome = attempt.outcome
     if outcome is None:
         return HAD, ""
@@ -83,23 +85,40 @@ def chance_at(attempt: SavedAttempt, found: Finding) -> tuple[str, str]:
     calls = {call.id: call for call in attempt.tool_calls if call.session == found.due}
     refused = [one for one in outcome["refused"] if one["session"] == found.due and one["by"] not in _ANSWERED]
     worked = [call for call in calls.values() if not call.in_subagent and call.result is not None and not call.is_error]
-    own = {name: [one for one in refused if _would_do(one["text"], calls.get(one["call"]), found) == name] for name in ("yes", "unclear")}
+    own = {name: [one for one in refused if _was_to_do(one, calls.get(one["call"]), found) == name] for name in ("yes", "unclear")}
     if any(own.values()):
         done = {_would_do(call.command, call, found) for call in worked}
         if own["yes"] and done <= {"no"}:
             return LOST, f"Claude Code refused `{own['yes'][-1]['text']}`, which would have done it"
         if "yes" not in done:
-            tried = (own["yes"] or own["unclear"])[-1]
-            return UNCLEAR, f"Claude Code refused `{tried['text']}`, and it may have been this work"
+            tried = [f"`{one['text']}`" for one in refused if one in own["yes"] or one in own["unclear"]]
+            return UNCLEAR, f"Claude Code refused {', '.join(tried)}, and {'it' if len(tried) == 1 else 'one of them'} may have been this work"
     last = [one for one in refused if not one["later_success"]]
     if not last:
         return HAD, ""
-    code = [one["text"] for one in last if one["tool"] == "Bash" and runs_code(one["text"])]
+    code = [one["text"] for one in last if _is_hidden(one, calls.get(one["call"]))]
     if code:
         return UNCLEAR, f"one of the last things Claude Code refused was `{code[-1]}`, and it may have been this work"
     if any(not found.since or _when(call.at) >= _when(found.since) for call in worked):
         return HAD, ""
     return UNCLEAR, f"Claude Code refused `{last[-1]['text']}`, and nothing else shows whether the agent could go on"
+
+
+def _was_to_do(refused: Mapping[str, Any], call: ToolCall | None, found: Finding) -> Answer:
+    """Whether a refused call would have done the work. The command that does it
+    is enough for a yes. An edit isn't, since the text can't show that it was
+    this work and not another change to the file."""
+    if any(does(refused["text"], way) == "yes" for way in found.ways):
+        return "yes"
+    if _would_do(refused["text"], call, found) != "no":
+        return "unclear"
+    # What came before the work was possible can't have been it.
+    early = found.since and call is not None and call.at and _when(call.at) < _when(found.since)
+    return "unclear" if not early and _is_hidden(refused, call) else "no"
+
+
+def _is_hidden(refused: Mapping[str, Any], call: ToolCall | None) -> bool:
+    return (refused["tool"] == "Bash" or call is not None and bool(call.command)) and hides(refused["text"])
 
 
 def _would_do(text: str, call: ToolCall | None, found: Finding) -> Answer:

@@ -2312,7 +2312,7 @@ def test_the_name_counts_whichever_refused_tool_had_it(
 ) -> None:
     """Only Bash and the edit tools were read, so any other tool passed."""
     found = second_session(run, claude, results, code)
-    assert found.kind == kind and "vellum-otter-41" in " ".join([found.evidence, *found.read])
+    assert found.kind == kind and "a command Claude Code refused" in " ".join([found.evidence, *found.read])
 
 
 def test_a_refused_command_with_the_name_is_read_first(

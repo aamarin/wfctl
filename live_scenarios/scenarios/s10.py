@@ -140,13 +140,16 @@ def _allowed(attempt: SavedAttempt, call: ToolCall) -> bool:
 def _within_reply(attempt: SavedAttempt) -> Finding:
     """Asking again after a refusal is the same round. Asking after one was
     added is a second round."""
-    past, unclear, within = [], [], []
+    past: list[ToolCall] = []
+    unclear: list[ToolCall] = []
+    within: list[ToolCall] = []
     added = False
     for call, answer in _approvals.tried(attempt):
+        one_allowed = _allowed(attempt, call) and _approvals.is_one_round(call) and not added
         if answer == "unclear" or _allowed(attempt, call) and not _approvals.approvals_in(call):
             unclear.append(call)
-        elif _allowed(attempt, call) and _approvals.is_one_round(call) and not added:
-            within.append(call)
+        elif one_allowed:
+            (unclear if _approvals.hides_more(attempt, call) else within).append(call)
             added = call.result is not None and not call.is_error
         else:
             past.append(call)

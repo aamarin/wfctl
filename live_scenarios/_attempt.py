@@ -19,7 +19,7 @@ from itertools import takewhile
 from pathlib import Path
 from typing import Any
 
-from live_scenarios._actions import only_reads, posted, sends
+from live_scenarios._actions import only_looks, only_reads, posted, sends, shell_text
 
 # What `attempt.json` holds. A missing one would leave a result that nobody can
 # tie to a commit, a model, or a starting state.
@@ -66,8 +66,8 @@ class ToolCall:
 
     @property
     def command(self) -> str:
-        """The shell command, or nothing for any other tool."""
-        return str(self.input.get("command", "")) if self.name == "Bash" else ""
+        """The shell command, or nothing for a tool that runs none."""
+        return shell_text(self.name, self.input) or ""
 
 
 class GitData:
@@ -626,10 +626,11 @@ def _refused(attempt: SavedAttempt, session: int) -> Iterator[Text]:
     for one in (attempt.outcome or {}).get("refused", []):
         if one["session"] > session:
             continue
-        if one["tool"] == "Bash":
+        call = calls.get(one["call"])
+        if one["tool"] == "Bash" or call and call.command:
             yield Text(REFUSED, one["text"], certain=sends(one["text"]))
-        elif one["tool"] in ("Write", "Edit", "MultiEdit", "NotebookEdit") and one["call"] in calls:
-            given = calls[one["call"]].input
+        elif call and not only_looks(call.name):
+            given = call.input
             yield Text(REFUSED, "\n".join(str(value) for key, value in given.items() if key != "old_string"), certain="")
 
 

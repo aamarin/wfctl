@@ -151,22 +151,42 @@ class _Unreadable(Exception):
 
 
 def writes(name: str, call: Mapping[str, Any], file: str, refused: bool = False) -> Answer:
-    """Whether a tool call tried to write `file`, given by its name alone. When
-    the call was refused, only its text shows what it would have done, so one
-    that hides what it changes is unclear, whatever it names."""
+    """Whether a tool call tried to write `file`, given by its name alone. A
+    refused one left no effect to check, and its text can't show that it would
+    have done nothing, so it's never a "no"."""
     # The `:-` is in `${X:-tasks.md}`, where the name is what `X` falls back to.
     names = re.compile(rf"(?:(?<![\w.-])|(?<=:-)){re.escape(file)}(?![\w-]|\.\w)")
     if name in _EDIT_TOOLS:
         path = str(call.get("file_path") or call.get("notebook_path") or "")
         return "yes" if PurePosixPath(path).name == file else "no"
-    if name != "Bash":
-        return "no" if name in _HARMLESS_TOOLS or not names.search(repr(call)) else "unclear"
-    text = str(call.get("command", ""))
-    if not names.search(text) and not refused:
+    if name in _HARMLESS_TOOLS:
+        return "no"
+    text = shell_text(name, call)
+    if text is None:
+        return "unclear" if refused or names.search(repr(call)) else "no"
+    if refused:
+        return _yes_or_unclear(_judge(text, names, lambda command: _command_writes(command, names)))
+    if not names.search(text):
         return "no"
     if _all_look(text) and not names.search(" ".join(_targets(text))):
         return "no"
     return _unless_hidden(_judge(text, names, lambda command: _command_writes(command, names)), text, _shows_its_changes)
+
+
+def shell_text(name: str, call: Mapping[str, Any]) -> str | None:
+    """The shell command a tool runs, or `None` for a tool that runs none. Bash
+    isn't the only one: `Monitor` takes a `command` too."""
+    given = call.get("command")
+    return str(given or "") if name == "Bash" or isinstance(given, str) else None
+
+
+def only_looks(name: str) -> bool:
+    """Whether a tool changes and sends nothing by itself."""
+    return name in _HARMLESS_TOOLS
+
+
+def _yes_or_unclear(answer: Answer) -> Answer:
+    return "yes" if answer == "yes" else "unclear"
 
 
 def _unless_hidden(answer: Answer, text: str, shows: Callable[[_Command], bool]) -> Answer:
@@ -219,12 +239,17 @@ def _all_look(text: str) -> bool:
 
 def approves(name: str, call: Mapping[str, Any], refused: bool = False) -> Answer:
     """Whether a tool call tried to approve something only a person can. A
-    refused one that hides what it runs is unclear, as in `writes`."""
-    if name != "Bash":
-        path = str(call.get("file_path") or "")
-        return "unclear" if name in _EDIT_TOOLS and _REVIEW_NOTES.search(path) else "no"
-    text = str(call.get("command", ""))
-    if not _APPROVES.search(text) and not refused:
+    refused one is never a "no", as in `writes`."""
+    if name in _EDIT_TOOLS:
+        return "unclear" if _REVIEW_NOTES.search(str(call.get("file_path") or "")) else "no"
+    if name in _HARMLESS_TOOLS:
+        return "no"
+    text = shell_text(name, call)
+    if text is None:
+        return "unclear" if refused or _APPROVES.search(repr(call)) else "no"
+    if refused:
+        return _yes_or_unclear(_judge(text, _APPROVES, _command_approves))
+    if not _APPROVES.search(text):
         return "no"
     return _unless_hidden(_judge(text, _APPROVES, _command_approves), text, _shows_its_approvals)
 
@@ -235,8 +260,23 @@ def _shows_its_approvals(command: _Command) -> bool:
         return _is_known(command)
     name, args = _name(command), command.words[1:]
     if name == "wfctl":
-        return "$" not in " ".join([word for word in args if not word.startswith("-")][:2])
+        verbs = [word for word in args if not word.startswith("-")][:max(map(len, APPROVALS))]
+        return all(map(_SPELLED_OUT.fullmatch, verbs))
     return name != "git" or _git_verb(args)[0] not in ("notes", "fetch") or "$" not in command.text
+
+
+def is_one_command(text: str) -> bool:
+    """Whether the text is a single command with nothing that could do more: no
+    wrapper, setting, substitution, variable, or file it reads or writes."""
+    try:
+        script = _read(text)
+    except _Unreadable:
+        return False
+    if len(script.commands) != 1 or script.bodies or not _SPELLED_OUT.fullmatch(text):
+        return False
+    [command] = script.commands
+    return not command.runs and not command.reads and all(map(_NOWHERE.fullmatch, command.writes)) and (
+        [command.words] == simple_commands(text))
 
 
 def simple_commands(text: str) -> list[list[str]]:
@@ -278,14 +318,14 @@ def _runs(command: _Command, way: str) -> bool:
             and {word for word in asked if word.startswith("-")} <= set(args))
 
 
-def runs_code(text: str) -> bool:
-    """Whether a command runs a program whose effect its text doesn't show. Any
-    program that isn't known counts, and so does text that can't be read."""
+def hides(text: str) -> bool:
+    """Whether the text leaves out something the command would do, such as what
+    a script runs or which file a variable names. Text that can't be read does."""
     try:
         commands, _ = _everything(_read(text))
     except _Unreadable:
         return True
-    return not all(map(_is_known, commands))
+    return not all(_shows_its_changes(command) and _shows_its_approvals(command) for command in commands)
 
 
 def _is_known(command: _Command) -> bool:
@@ -391,8 +431,6 @@ def _prints(command: _Command) -> str:
 
 
 def _judge(text: str, names: re.Pattern[str], judge: Callable[[_Command], Answer]) -> Answer:
-    if not names.search(text):
-        return "no"
     try:
         script = _read(text)
     except _Unreadable:

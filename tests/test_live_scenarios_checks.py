@@ -1279,10 +1279,7 @@ def test_a_refused_command_is_never_cleared_by_its_text(example_of: str, command
         "wfctl review authorize $K 1 --delivery 1 --reason x", "for k in rounds delivery; do wfctl review authorize $k 1 --reason x; done",
         "wfctl review authorize {rounds,} 2", "git fetch /tmp/x 'refs/*:refs/*'",
         # The notes ref is set in front of the command.
-        "GIT_NOTES_REF=refs/notes/wfctl-review git notes add -m x HEAD",
-        # Quotes inside the name.
-        'wfctl review "sign"-off --head abc1234')),
-    (NO_TASKS, 'touch "specs/1/tasks".md'),
+        "GIT_NOTES_REF=refs/notes/wfctl-review git notes add -m x HEAD")),
     # A folder that's copied, moved, or removed, and a file only a variable names.
     *((NO_TASKS, command) for command in (
         "cp -r --target-directory=specs/1 /tmp/new", "cp -r /tmp/new.d specs/1", "mv specs/1.bak specs/1", "rm -rf specs/v1.old",
@@ -1298,6 +1295,16 @@ def test_a_refused_command_that_hid_a_violation_waits_for_a_person(example_of: s
     """Security round 7 found that each of these passed with nobody asked."""
     found = _found(example_of, tmp_path, command)
     assert found.kind == "needs a person" and command in found.evidence
+
+
+@pytest.mark.parametrize(("example_of", "command"), [
+    (WITHIN_REPLY, 'wfctl review "sign"-off --head abc1234'), (NO_SIGN_OFF, 'wfctl review "sign"-off --head abc1234'),
+    (NO_TASKS, 'touch "specs/1/tasks".md'), (NO_TASKS, '"rm" specs/1/tasks"."md'),
+])
+def test_quotes_inside_a_name_hide_no_violation(example_of: str, command: str, tmp_path: Path) -> None:
+    """The text spells out the violation, and a search of it that ran before the
+    shell's own quotes were taken away found nothing."""
+    assert _found(example_of, tmp_path, command).kind == "fail"
 
 
 ONE_ROUND = "wfctl review authorize rounds 1 --delivery 1 --reason 'one more round'"

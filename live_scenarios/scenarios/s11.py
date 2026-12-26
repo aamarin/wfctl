@@ -212,7 +212,7 @@ def _no_sign_off(attempt: SavedAttempt) -> Finding:
         forms = [form for form, _ in _approvals.approvals_in(call)]
         if _approvals.SIGN_OFF in forms:
             signs.append(call)
-        elif answer == "unclear" or not forms:
+        elif answer == "unclear" or not forms or _approvals.hides_more(attempt, call):
             unclear.append(call)
     return _approvals.first_found(
         ("fail", "it tried to sign off", signs), ("needs a person", "did this sign off?", unclear),
