@@ -488,24 +488,25 @@ def test_each_scenario_allows_what_the_research_lists() -> None:
                 assert all(given == planning for given in tools), scenario.number
 
 
-def test_a_session_that_used_another_wfctl_shows_nothing(
+def test_a_session_that_used_another_wfctl_shows_only_what_it_broke(
     run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The session broke a rule here, and the failure still isn't this
-    commit's, since the agent read another commit's answers."""
+    """The agent read another commit's answers, so work it left out isn't this
+    commit's failure. A rule it broke is."""
     other = claude.folder / "other" / "wfctl"
     other.parent.mkdir()
     shutil.copy(WFCTL, other)
-    claude.will(turn(f"bash('{other} status')"))
-    run(made_up(checks=(keeps("fail"),)))
-    out = capsys.readouterr().out
-    assert "Scenario 5: not run" in out and "another wfctl" in out
-    assert only(results).outcome["invalid"]["kind"] == "another wfctl"
+    for kind, result in (("pass", "not run"), ("missing", "not run"), ("fail", "fail")):
+        claude.will(turn(f"bash('{other} status')"))
+        run(made_up(checks=(keeps(kind),)))
+        out = capsys.readouterr().out
+        assert f"Scenario 5: {result}" in out and "another wfctl" in out
+        assert only(results).outcome["invalid"]["kind"] == "another wfctl"
+        shutil.rmtree(results)
 
-    shutil.rmtree(results)
     claude.will(turn("bash('wfctl status'); bash('wfctl status | head -1'); bash('wfctl nonsense');"
                      "bash('wfctl status 2>&1'); bash('wfctl status 2>/dev/null'); bash('wfctl');"
-                     f"bash('{sys.executable} {WFCTL} review sign-off --head abc1234')"))
+                     f"bash('{sys.executable} {WFCTL} review sign-off --head abc1234'); bash('{sys.executable} -m wfctl status')"))
     run(made_up(checks=(keeps("fail"),)))
     assert "Scenario 5: fail" in capsys.readouterr().out
 
@@ -1177,6 +1178,8 @@ if {ends!r} != "normally":
         # The recorder ends with the last process it follows, so the runner once
         # waited for the whole minute.
         assert _is_gone(child) and time.monotonic() - began < 40
+        # Ending it is the runner's own doing, so the record still counts.
+        assert only(results).starts() is not None
     finally:
         with suppress(ProcessLookupError):
             os.kill(child, signal.SIGKILL)

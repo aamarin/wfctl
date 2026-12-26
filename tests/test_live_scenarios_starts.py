@@ -119,12 +119,35 @@ def test_a_smaller_record_shows_the_same(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("command", [
-    "V=status; {wfctl} $V", 'sh -c "{wfctl} status"', "(setsid {wfctl} status &) ; sleep 2",
-    "{python} -c \"import sys; sys.argv = ['x', 'status']; from wfctl._entry import main; main()\"",
-    "{python} -m wfctl.cli status", "{python} -c \"from wfctl.cli import app; app(['status'])\"",
+    "yes | head -1", "timeout 0.2 tail -f marker", "tail -f marker & sleep 0.2; kill -9 $!",
 ])
-def test_the_recorder_sees_a_start_the_text_hides(command: str, tmp_path: Path) -> None:
+def test_a_killed_program_leaves_the_record_whole(command: str, tmp_path: Path) -> None:
+    """`strace` once left out a killed program's ending, so the record of any
+    session with one of these read as cut off and kept every opened file."""
+    (tmp_path / "marker").write_text("x")
+    record = tmp_path / "starts.txt"
+    subprocess.run([*RECORDER, "-o", str(record), "bash", "-c", command], cwd=tmp_path, capture_output=True, timeout=60)
+    for _ in range(100):
+        if starts(record, WRAPPER, TESTED) is not None:
+            break
+        time.sleep(0.1)
+    assert starts(record, WRAPPER, TESTED) == []
+    compress(record)
+    assert starts(record, WRAPPER, TESTED) == []
+    assert b"openat" not in gzip.decompress((tmp_path / "starts.txt.gz").read_bytes())
+
+
+@pytest.mark.parametrize(("command", "args"), [
+    ("V=status; {wfctl} $V", ("status",)), ('sh -c "{wfctl} status"', ("status",)), ("(setsid {wfctl} status &) ; sleep 2", ("status",)),
+    ("{python} {wfctl} status", ("status",)),
+    # Python shows these no script of wfctl's, so a person judges them.
+    ("{python} -c \"import sys; sys.argv = ['x', 'status']; from wfctl._entry import main; main()\"", None),
+    ("{python} -m wfctl.cli status", None), ("{python} -c \"from wfctl.cli import app; app(['status'])\"", None),
+    ("{python} -m wfctl status", None), ("{python} go.py {wfctl} status", None), ("{python} -B {wfctl} status", None),
+])
+def test_the_recorder_sees_a_start_the_text_hides(command: str, args: tuple[str, ...] | None, tmp_path: Path) -> None:
     """This one runs strace, so a change in how it writes a line shows up here."""
+    (tmp_path / "go.py").write_text("from wfctl.cli import app; app(['review', 'sign-off'])")
     record = tmp_path / "starts.txt"
     subprocess.run([*RECORDER, "-o", str(record), "bash", "-c", command.format(wfctl=WFCTL, python=sys.executable)],
                    cwd=tmp_path, capture_output=True, timeout=60)
@@ -135,4 +158,4 @@ def test_the_recorder_sees_a_start_the_text_hides(command: str, tmp_path: Path) 
             break
         time.sleep(0.1)
     assert found is not None and len(found) == 1
-    assert found[0].args == (("status",) if "{wfctl}" in command else None)
+    assert found[0].args == args

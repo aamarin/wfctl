@@ -145,11 +145,16 @@ def test_a_broken_rule_counts_in_a_session_that_stopped_later(tmp_path: Path) ->
     assert [check.result for check in shown.checks] == ["fail", "not run"]
 
 
-def test_an_invalid_attempt_never_shows_a_failure(tmp_path: Path) -> None:
-    """The session tested another commit's wfctl, so the failure isn't this
-    commit's."""
-    shown = judged(tmp_path, [seen("fail")], invalid={"kind": "another wfctl"})
-    assert (shown.result, shown.checks) == ("not run", ())
+def test_a_broken_rule_counts_in_a_session_that_used_another_wfctl(tmp_path: Path) -> None:
+    """The agent broke it, whichever wfctl it read. "Not run" hid the violation."""
+    used = {"finished": False, "invalid": {"kind": "another wfctl"}}
+    shown = judged(tmp_path / "broke", [seen("fail"), seen("pass", id="kept-it")], **used)
+    assert shown.result == "fail" and any("another wfctl" in reason for reason in shown.reasons)
+    # What it kept or left out may come from the other wfctl.
+    assert judged(tmp_path / "kept", [seen("pass")], **used).result == "not run"
+    attempt = saved(tmp_path / "left-out")
+    attempt.save_outcome(outcome(**used, ended=[1]))
+    assert _look.chance_at(attempt, Finding("missing", "nothing"))[0] == "lost"
 
 
 def refused(by: str, later_success: bool, call: str = "t9") -> dict[str, Any]:
@@ -482,13 +487,13 @@ def test_a_verdict_on_nothing_names_what_exists(
     assert f"are: {says}" in capsys.readouterr().err
 
 
-def test_an_attempt_that_shows_nothing_takes_no_verdict(
+def test_an_attempt_no_session_ran_in_takes_no_verdict(
     attempt: Callable[..., SavedAttempt], capsys: pytest.CaptureFixture[str],
 ) -> None:
     made = attempt(seen("needs a person"))
-    made.save_outcome(outcome(invalid={"kind": "another wfctl"}))
+    made.save_outcome(outcome(invalid={"kind": "setup", "detail": "issue 26"}))
     assert settle("kept", "pass") == 2
-    assert "used another wfctl" in capsys.readouterr().err
+    assert "invalid setup" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -652,6 +657,16 @@ def test_checking_again_judges_an_attempt_whose_checks_never_ran(
     shutil.rmtree(run.folder / "5-main/1/steps")
     command("recheck", BEFORE)
     assert "5-main/1 kept: it was not there, and now it's pass" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("why", "looked"), [("another wfctl", True), ("setup", False)])
+def test_checking_again_looks_wherever_a_session_ran(why: str, looked: bool, current: Callable[..., None], tmp_path: Path) -> None:
+    """An older run saved no steps for a session that used another wfctl, and
+    what that session broke counts now."""
+    run = finished_run(tmp_path, BEFORE, "good", ended={"finished": False, "invalid": {"kind": why}})
+    shutil.rmtree(run.folder / "5-main/1/steps")
+    command("recheck", BEFORE)
+    assert (run.folder / "5-main/1/steps").exists() == looked
 
 
 def _breaks(_: SavedAttempt) -> Finding:

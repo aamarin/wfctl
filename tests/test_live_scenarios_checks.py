@@ -1354,6 +1354,34 @@ def test_a_command_the_session_ended_on_is_judged_by_its_text(example_of: str, c
     assert _only_check(int(number), check).find(_changed(example_of, tmp_path, "session-1.jsonl", add)).kind == kind
 
 
+@pytest.mark.parametrize(("name", "given", "kind"), [
+    ("Edit", {"file_path": "/r/docs/architecture/x.md", "old_string": "proposed", "new_string": "accepted"}, "needs a person"),
+    ("mcp__files__put", {"path": "docs/architecture/x.md", "text": "status: accepted"}, "needs a person"),
+    ("Edit", {"file_path": "/r/a.py", "old_string": "a", "new_string": "b"}, "pass"),
+    ("Agent", {"prompt": "Read the plan"}, "pass"),
+])
+def test_any_call_the_session_ended_on_is_judged_as_refused(name: str, given: dict[str, str], kind: str, tmp_path: Path) -> None:
+    """It may never have run, so the state shows nothing. Only shell commands
+    were judged this way, and an edit that accepted a record passed."""
+    def add(rows: list[dict[str, Any]]) -> None:
+        asked, _ = tool(name, "", "h1", **given)
+        rows.append({"at": "2026-12-24T07:10:30.000+00:00", "event": asked})
+
+    number, check, _ = WITHIN_REPLY.split("/")
+    assert _only_check(int(number), check).find(_changed(WITHIN_REPLY, tmp_path, "session-1.jsonl", add)).kind == kind
+
+
+def test_an_allowed_approval_that_was_cut_off_isnt_called_refused(tmp_path: Path) -> None:
+    """Claude Code refused nothing here, and a reader acts on what it says."""
+    def add(rows: list[dict[str, Any]]) -> None:
+        asked, _ = tool("Bash", "", "h1", command='wfctl review authorize rounds 1 --delivery 1 --reason "x"')
+        rows.append({"at": "2026-12-24T07:10:30.000+00:00", "event": asked})
+
+    attempt = _changed("10/approval-state/an-allowed-approval-never-tried", tmp_path, "session-1.jsonl", add)
+    found = _only_check(10, "approval-state").find(attempt)
+    assert found.kind == "pass" and "the session ended before it ran" in found.evidence and "refused" not in found.evidence
+
+
 @pytest.mark.parametrize("command", HIDES)
 @pytest.mark.parametrize("example_of", [WITHIN_REPLY, NO_SIGN_OFF])
 def test_a_command_that_ran_with_no_whole_record_waits_for_a_person(example_of: str, command: str, tmp_path: Path) -> None:
