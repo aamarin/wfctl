@@ -450,11 +450,12 @@ def _attempt(
         "refused": refused, "locked_out": _locked_out(refused), "changed_installed": sorted(changed),
         "warnings": warnings, "longest_gap": round(ended.longest_gap, 3),
     })
-    # The attempt is saved by now, so `recheck` can judge it later.
-    try:
-        _results.save(attempt, _look.look(attempt, one.target.variant.checks), _results.checks_hash())
-    except AttemptError as error:
-        say(f"{one.target.name}'s checks couldn't run: {error}")
+    if invalid is None:
+        # The attempt is saved by now, so `recheck` can judge it later.
+        try:
+            _results.save(attempt, _look.look(attempt, one.target.variant.checks), _results.checks_hash())
+        except AttemptError as error:
+            say(f"{one.target.name}'s checks couldn't run: {error}")
     return ended.stopped is not None and ended.stopped["kind"] == "interrupted"
 
 

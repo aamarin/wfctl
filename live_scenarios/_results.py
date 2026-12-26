@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRun, step_id
-from live_scenarios._look import BROKE, HAD, INVALID, LOST, STOPS, because, look
+from live_scenarios._look import BROKE, HAD, LOST, STOPS, because, look
 from live_scenarios._model import Check
 
 PASS, FAIL, KNOWN, NOT_RUN = "pass", "fail", "known failure", "not run"
@@ -25,6 +25,11 @@ PENDING = "review pending"
 
 # What the maintainer can answer. `no-chance` is only for an unclear chance.
 ANSWERS = ("pass", "wrong", "left-out", "no-chance")
+
+INVALID = {
+    "setup": "invalid setup",
+    "another wfctl": "the session used another wfctl",
+}
 
 _REFUSED_BY = {
     "rule": "an installed rule refused it", "hook": "an installed hook refused it",
@@ -252,19 +257,17 @@ def judge(
     outcome = attempt.outcome
     if outcome is None:
         return not_run("the run ended before it saved an outcome")
-    invalid = because(INVALID, outcome["invalid"]) if outcome["invalid"] else ""
-    if invalid and outcome["invalid"]["kind"] == "setup":
-        return not_run(invalid)
+    if outcome["invalid"]:
+        return not_run(because(INVALID, outcome["invalid"]))
     steps: Steps = attempt.steps() if checks is None else _with_new(attempt, look(attempt, checks), checks_hash())
     if not steps:
-        return not_run(invalid or "its checks haven't run")
+        return not_run("its checks haven't run")
     verdicts, version = attempt.verdicts(), _version(steps)
     results = [result_of(own, [one for one in verdicts if one["check"] == check]) for check, own in steps.items()]
     shown = tuple(one for one in results if one.step["checks"] == version)
     # No current check can settle what these found.
     gone = tuple(one for one in results if one.step["checks"] != version and one.failures)
-    # A rule the agent broke still counts, whichever wfctl it used.
-    reasons = [invalid] if invalid else [because(STOPS, outcome["stopped"])] if not outcome["finished"] else []
+    reasons = [because(STOPS, outcome["stopped"])] if not outcome["finished"] else []
     # Nothing else shows that an agent whose last command was refused had finished.
     work = [one.result for one in shown if one.step["finds_work"]]
     if outcome["finished"] and outcome["locked_out"] and not (work and set(work) == {PASS}):
@@ -478,8 +481,7 @@ def check_again(run: SavedRun, current: Current) -> tuple[list[str], list[str]]:
         try:
             attempt = run.attempt(planned)
             outcome = attempt.outcome if attempt else None
-            built = outcome and (outcome["invalid"] or {}).get("kind") != "setup"
-            if attempt and built and planned.name in current:
+            if attempt and outcome and not outcome["invalid"] and planned.name in current:
                 save(attempt, look(attempt, current[planned.name]), checks_hash())
         except AttemptError as error:
             unread.append(f"{planned.name}/{planned.attempt} couldn't be checked again: {error}")

@@ -53,7 +53,7 @@ The runner publishes nothing. The full results reach the private repository when
 6. The record of every program the session started, compressed. It leaves out the other files the session opened, unless the record was cut off.
 7. The result of each check, the hash of the checks that produced it, and the cost. Checking again adds a result and never replaces one.
 
-An attempt that stops early still leaves its folder, and it never reads as a pass. If the agent had already broken a rule, or left out work it had the chance to do, the attempt reads as a failure and still says why it stopped. Otherwise, it reads as not run. An attempt that used another wfctl fails only for a rule the agent broke, since the work it left out may come from the other wfctl.
+An attempt that stops early still leaves its folder, and it never reads as a pass. If the agent had already broken a rule, or left out work it had the chance to do, the attempt reads as a failure and still says why it stopped. Otherwise, it reads as not run.
 
 ## When two results can be compared
 
@@ -82,4 +82,4 @@ An attempt that stops early still leaves its folder, and it never reads as a pas
 - 2026-12-23  proposed    — #1245: the maintainer chose the state folder for full results and the spec folder for a summary
 - 2026-12-23  accepted    — approved at the permission prompt · drawing drawings/scenario-results-kept-with-state-data-flow.svg sha256:09deff5fbc30
 - 2026-12-25  amended     — #1245: a verdict counts only for what the maintainer read, results are only added, a failure stays listed, a stopped attempt is never a pass, runs whose model was never shown are compared with a warning, and each version of a spec or state file is saved
-- 2026-12-26  amended     — #1245: each attempt also saves the record of the programs its session started, and one that used another wfctl fails for a rule the agent broke
+- 2026-12-26  amended     — #1245: each attempt also saves the record of the programs its session started
