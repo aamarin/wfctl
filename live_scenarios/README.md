@@ -55,7 +55,7 @@ Each scenario shows one of four results:
 
 The command exits 0 when everything passed or showed a known failure, 1 when anything failed, and 2 when nothing failed and something wasn't run or a check broke.
 
-Every attempt keeps its transcript, its repository before and after, each `gh` and `wfctl` call, and `strace`'s record of the programs it started, in the results folder the command prints. A ten-minute session's record is about 1.3 MB. It also keeps each version of every file in the spec folder and wfctl's state folder that the session wrote, in its `versions/` folder. Each version is named by the ID that `files.jsonl` gives it. To see a report again, run `uv run python -m live_scenarios report <run>` with the folder's name.
+Every attempt keeps its transcript, its repository before and after, each `gh` and `wfctl` call, and `strace`'s record of the programs it started, in the results folder the command prints. A ten-minute session's record is about 0.2 MB. It also keeps each version of every file in the spec folder and wfctl's state folder that the session wrote, in its `versions/` folder. Each version is named by the ID that `files.jsonl` gives it. To see a report again, run `uv run python -m live_scenarios report <run>` with the folder's name.
 
 Each run also adds a section to `live-scenarios.md` in the branch's spec folder. The section has only numbers, fixed words, and scenario names, so it's safe to publish.
 

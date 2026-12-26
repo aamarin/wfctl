@@ -78,9 +78,15 @@ def starts(record: Path, wrapper: str, tested: str) -> list[Start] | None:
 
 
 def compress(record: Path) -> None:
-    """Shrink a record nothing writes to any more, to about a fourteenth."""
+    """Shrink a record nothing writes to any more. It leaves out the files the
+    session opened, which can be the maintainer's own, except wfctl's code. A
+    process with no ending keeps them all, so the record still shows it was cut off."""
     with suppress(FileNotFoundError):
-        _compressed(record).write_bytes(gzip.compress(record.read_bytes()))
+        lines = list(_joined(_text(record)))
+        ended = {m[1] for line in lines if (m := _LINE.match(line)) and m[3].startswith("+++")}
+        kept = [line for line in lines if not (m := _LINE.match(line)) or not m[3].startswith("openat(")
+                or m[1] not in ended or _LOADED.search(m[3])]
+        _compressed(record).write_bytes(gzip.compress("\n".join(kept).encode()))
         record.unlink()
 
 

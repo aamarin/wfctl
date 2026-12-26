@@ -50,7 +50,7 @@ The runner publishes nothing. The full results reach the private repository when
 3. The model and settings requested, the model the transcript shows, and the Claude Code version.
 4. The attempt's number, and how many attempts were planned.
 5. The transcript, the starting state, the archive of changed files, and each version of the files in the test repository's spec and state folders. The files at the end can't show text that was written and then removed.
-6. The record of every program the session started, compressed.
+6. The record of every program the session started, compressed. It leaves out the other files the session opened, unless the record was cut off.
 7. The result of each check, the hash of the checks that produced it, and the cost. Checking again adds a result and never replaces one.
 
 An attempt that stops early still leaves its folder, and it never reads as a pass. If the agent had already broken a rule, or left out work it had the chance to do, the attempt reads as a failure and still says why it stopped. Otherwise, it reads as not run.
@@ -74,7 +74,7 @@ An attempt that stops early still leaves its folder, and it never reads as a pas
 1. A transcript that's been pushed stays in the state repository's history, even if its folder is deleted later.
 2. A user whose state folder isn't a Git repository has the full results on one machine only.
 3. The archive can hold review reports, which `review-reports-stay-local.md` keeps on the machine. The scenarios' reports describe made-up defects in test repositories, so pushing them reveals nothing about a real one. The runner archives only the repositories it built, never a real project's reports.
-4. Nothing deletes old attempts. #1190's seven saved transcripts take 5.3 MB, and the record of started programs adds about 1.3 MB for a ten-minute session, so growth is slow.
+4. Nothing deletes old attempts. #1190's seven saved transcripts take 5.3 MB, and the record of started programs adds about 0.2 MB for a ten-minute session, so growth is slow.
 5. The files aren't protected from an agent that sets out to edit them, like the rest of wfctl's state.
 
 ## Log
