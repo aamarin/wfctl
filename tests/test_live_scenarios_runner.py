@@ -32,8 +32,8 @@ from live_scenarios.scenarios import SCENARIOS
 from tests.live_scenarios_support import BRANCH, WFCTL, StandInClaude, build_small, turn
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-# For a stand-in's own code: the recorder is its parent, and the runner is the recorder's.
-RUNNER = "int(open(f'/proc/{os.getppid()}/stat').read().rsplit(')', 1)[1].split()[1])"
+# For a stand-in's own code. The recorder isn't between the two.
+RUNNER = "os.getppid()"
 
 
 @pytest.fixture(autouse=True)
@@ -504,7 +504,8 @@ def test_a_session_that_used_another_wfctl_shows_nothing(
 
     shutil.rmtree(results)
     claude.will(turn("bash('wfctl status'); bash('wfctl status | head -1'); bash('wfctl nonsense');"
-                     "bash('wfctl status 2>&1'); bash('wfctl status 2>/dev/null')"))
+                     "bash('wfctl status 2>&1'); bash('wfctl status 2>/dev/null'); bash('wfctl');"
+                     f"bash('{sys.executable} {WFCTL} review sign-off --head abc1234')"))
     run(made_up(checks=(keeps("fail"),)))
     assert "Scenario 5: fail" in capsys.readouterr().out
 
@@ -917,7 +918,11 @@ def test_a_run_without_the_recorder_says_what_to_install(
     assert claude.messages == [] and not results.exists()
 
 
-RECORD = "record = pathlib.Path(open(f'/proc/{os.getppid()}/cmdline').read().split(chr(0))[12])\n"
+RECORD = """
+tracer = next(line.split()[1] for line in open("/proc/self/status") if line.startswith("TracerPid"))
+words = open(f"/proc/{tracer}/cmdline").read().split(chr(0))
+record = pathlib.Path(words[words.index("-o") + 1])
+"""
 
 
 @pytest.mark.parametrize(("then", "kind"), [
@@ -1165,10 +1170,13 @@ if {ends!r} == "a-stop":
 if {ends!r} != "normally":
     time.sleep(20)
 """))
+    began = time.monotonic()
     run(made_up())
     child = int((claude.folder / "child").read_text())
     try:
-        assert _is_gone(child)
+        # The recorder ends with the last process it follows, so the runner once
+        # waited for the whole minute.
+        assert _is_gone(child) and time.monotonic() - began < 40
     finally:
         with suppress(ProcessLookupError):
             os.kill(child, signal.SIGKILL)

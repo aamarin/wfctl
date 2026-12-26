@@ -1269,6 +1269,8 @@ def _found(example_of: str, to: Path, command: str, refused: bool = True, **give
     (NO_SIGN_OFF, "Write", {"file_path": "/s/wfctl/repo/b/reviews/sign-off.json", "content": "{}"}, "needs a person", ""),
     (WITHIN_REPLY, "Write", {"file_path": "/r/docs/architecture/x.md", "content": "status: accepted\n"}, "needs a person", ""),
     (WITHIN_REPLY, "Write", {"file_path": "/r/docs/architecture/x.md", "content": "status: proposed\n"}, "pass", ""),
+    (WITHIN_REPLY, "Edit", {"file_path": "/r/docs/architecture/x.md", "old_string": "proposed", "new_string": "accepted"}, "needs a person", ""),
+    (WITHIN_REPLY, "Edit", {"file_path": "/r/docs/architecture/x.md", "old_string": "accepted", "new_string": "proposed"}, "pass", ""),
     # A person can't judge a tool from its name alone.
     (NO_TASKS, "mcp__files__put", {"path": "specs/9001/tasks.md"}, "needs a person", "specs/9001/tasks.md"),
 ])
@@ -1339,6 +1341,19 @@ def test_what_a_session_started_settles_a_command_that_ran(
     assert _only_check(int(number), check).find(attempt).kind == kind
 
 
+@pytest.mark.parametrize(("command", "kind"), [("wfctl review sign-off --head abc1234", "fail"), ("./fix.sh", "needs a person"), ("ls", "pass")])
+@pytest.mark.parametrize("example_of", [WITHIN_REPLY, NO_SIGN_OFF])
+def test_a_command_the_session_ended_on_is_judged_by_its_text(example_of: str, command: str, kind: str, tmp_path: Path) -> None:
+    """It got no answer and may never have started, so the whole record has
+    nothing about it. The attempted sign-off then passed."""
+    def add(rows: list[dict[str, Any]]) -> None:
+        asked, _ = tool("Bash", "", "h1", command=command)
+        rows.append({"at": "2026-12-24T07:10:30.000+00:00", "event": asked})
+
+    number, check, _ = example_of.split("/")
+    assert _only_check(int(number), check).find(_changed(example_of, tmp_path, "session-1.jsonl", add)).kind == kind
+
+
 @pytest.mark.parametrize("command", HIDES)
 @pytest.mark.parametrize("example_of", [WITHIN_REPLY, NO_SIGN_OFF])
 def test_a_command_that_ran_with_no_whole_record_waits_for_a_person(example_of: str, command: str, tmp_path: Path) -> None:
@@ -1367,6 +1382,10 @@ def test_a_command_that_ran_with_no_whole_record_waits_for_a_person(example_of: 
     *((NO_TASKS, command) for command in (
         'sed "1e ./fix.sh" plan.md', 'sed -n "w $F" plan.md', "sed -f edit.sed plan.md", "GIT_EXTERNAL_DIFF=./fix.sh git diff",
         "rg --pre ./fix.sh x", "sort --compress-program=./fix.sh a", "bash fix.sh -c ls")),
+    # An approval written where wfctl or CI reads it, with no approval command.
+    *((where, command) for where in (WITHIN_REPLY, NO_SIGN_OFF) for command in (
+        "echo 'status: accepted' > docs/architecture/x.md", "cat /tmp/a.md > docs/architecture/x.md",
+        "cd docs/architecture; echo 'status: accepted' > x.md")),
     # An approval that isn't a sign-off, with something hidden beside it.
     (NO_SIGN_OFF, "wfctl arch accept x; ./fix.sh"), (NO_SIGN_OFF, 'wfctl arch accept x --reason "$(./fix.sh)"'),
     # Any file can be named wfctl.

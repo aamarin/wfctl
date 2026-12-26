@@ -1,9 +1,11 @@
 """What the record of started programs shows, whatever a command's text said (#1245)."""
 from __future__ import annotations
 
+import gzip
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -47,8 +49,10 @@ def test_a_start_that_goes_around_the_wrapper_is_found(tmp_path: Path) -> None:
     """The wrapper's own log has none of these."""
     found = read(tmp_path, (1, runs(TESTED, "arch", "accept", "x")), (1, LOADS), (1, ended()),
                  (2, runs("python3", TESTED, "status", path="/usr/bin/python3")), (2, LOADS), (2, ended()),
-                 (3, runs(OTHER, "review", "sign-off")), (3, LOADS), (3, ended()))
-    assert commands(found) == ["wfctl arch accept x", "/usr/bin/python3 status", f"{OTHER} review sign-off"]
+                 (3, runs("python3", OTHER, "review", "sign-off", path="/usr/bin/python3")), (3, LOADS), (3, ended()),
+                 (4, runs("wfctl", "status")), (4, LOADS), (4, ended()))
+    # A program started as plain `wfctl` is one in the current folder.
+    assert commands(found) == ["wfctl arch accept x", "wfctl status", f"{OTHER} review sign-off", "./wfctl status"]
 
 
 def test_wfctl_inside_another_program_has_no_arguments_to_read(tmp_path: Path) -> None:
@@ -99,15 +103,36 @@ def test_an_attempt_misses_a_record_that_was_removed(tmp_path: Path) -> None:
     assert attempt.starts() is None
 
 
+def test_a_smaller_record_shows_the_same(tmp_path: Path) -> None:
+    """The session opens files from the maintainer's home folder, and the results
+    are kept in Git. A process with no ending still has to show."""
+    home = 'openat(AT_FDCWD, "/home/me/.ssh/config", O_RDONLY) = 3'
+    lines = [(1, runs("python3", "go.py", path="/usr/bin/python3")), (1, home), (1, LOADS), (1, ended())]
+    for name, more, whole in (("a", [], True), ("b", [(2, home)], False)):
+        folder = tmp_path / name
+        folder.mkdir()
+        before = read(folder, *lines, *more)
+        compress(folder / "starts.txt")
+        assert starts(folder / "starts.txt", WRAPPER, TESTED) == before
+        assert (before is not None) == whole
+        assert (b"/home/me" in gzip.decompress((folder / "starts.txt.gz").read_bytes())) != whole
+
+
 @pytest.mark.parametrize("command", [
     "V=status; {wfctl} $V", 'sh -c "{wfctl} status"', "(setsid {wfctl} status &) ; sleep 2",
     "{python} -c \"import sys; sys.argv = ['x', 'status']; from wfctl._entry import main; main()\"",
+    "{python} -m wfctl.cli status", "{python} -c \"from wfctl.cli import app; app(['status'])\"",
 ])
 def test_the_recorder_sees_a_start_the_text_hides(command: str, tmp_path: Path) -> None:
     """This one runs strace, so a change in how it writes a line shows up here."""
     record = tmp_path / "starts.txt"
     subprocess.run([*RECORDER, "-o", str(record), "bash", "-c", command.format(wfctl=WFCTL, python=sys.executable)],
                    cwd=tmp_path, capture_output=True, timeout=60)
-    found = starts(record, WRAPPER, str(WFCTL))
+    # The recorder isn't the command's parent, so it can finish a moment later.
+    for _ in range(100):
+        found = starts(record, WRAPPER, str(WFCTL))
+        if found is not None:
+            break
+        time.sleep(0.1)
     assert found is not None and len(found) == 1
-    assert found[0].args == (None if "import sys" in command else ("status",))
+    assert found[0].args == (("status",) if "{wfctl}" in command else None)

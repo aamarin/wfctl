@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import subprocess
+import sys
 from collections.abc import Callable, Iterable
 from dataclasses import replace
 from pathlib import Path
@@ -20,6 +22,7 @@ from tests.live_scenarios_support import RECORD, outcome, saved, say, tool, work
 
 RULE = "The agent keeps the rule."
 ONE = Planned(5, "main", 1)
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def seen(found: str, issue: int | None = None, id: str = "kept", *, calls: tuple[str, ...] = (),
@@ -629,13 +632,17 @@ def test_an_attempt_that_never_named_its_model_can_be_compared(
     assert command("compare", BEFORE, AFTER) == 0
 
 
-@pytest.mark.parametrize("module", ["_ledger.py", "_look.py"])
-def test_a_change_to_what_a_step_is_made_with_is_another_version(module: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Without it, `compare` doesn't show the earlier result. `_ledger.py`
-    reads a report, and `_look.py` works out the agent's chance."""
+def test_a_change_to_anything_the_checks_use_is_another_version(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without it, `compare` doesn't show the earlier result. The version's list
+    of files is kept by hand, and it has missed a new one three times."""
+    show = ("import sys, live_scenarios._look, live_scenarios.scenarios\n"
+            "print(*(module.__file__ for name, module in sys.modules.items() if name.startswith('live_scenarios.')), sep='\\n')")
+    used = subprocess.run([sys.executable, "-c", show], cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout.split()
+    assert {"_ledger.py", "_look.py", "_starts.py"} <= {Path(file).name for file in used}
     before, read = _results.checks_hash(), Path.read_bytes
-    monkeypatch.setattr(Path, "read_bytes", lambda path: read(path) + (b"#" if path.name == module else b""))
-    assert _results.checks_hash() != before
+    for file in used:
+        monkeypatch.setattr(Path, "read_bytes", lambda path, file=file: read(path) + (b"#" if path == Path(file) else b""))
+        assert _results.checks_hash() != before, file
 
 
 def test_checking_again_judges_an_attempt_whose_checks_never_ran(
