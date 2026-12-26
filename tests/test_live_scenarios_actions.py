@@ -34,6 +34,10 @@ READS = [
     f"grep \\> {F}", f"grep a\\.b {F}",
     f"echo {F}", "find . -name tasks.md | head", f"git status {F}", f"sort {F} | uniq", f"for f in {F} plan.md; do echo $f; cat $f | git hash-object --stdin; done",
     f"for f in {F}; do cat $f; done > all.txt", f"cat \"$(cat {F})\"", f"echo {F}; ./fix.sh", f"git status {F} 2>&1; ./fix.sh", f"git diff --stat {F}; ./fix.sh",
+    # Nothing here gets the name and changes a file the text doesn't show.
+    'find specs -name tasks.md | while read f; do wc -l "$f"; done', f'echo {F}; rm "$TMP"', f'ls {F}; rm "$TMP"', f'cat {F} | tee "$OUT"',
+    'find specs -name tasks.md | head; git add "$D"; git commit -m "$M"', f'ls {F} | head; mkdir -p "$D"', f"cat {F} | python3 x.py", f"grep -c x {F} | python3 x.py",
+    f"ls {F}; ./fix.sh", f"ls {F} | head; cp a.md b.md",
     f"git add {F}", f"git commit -m x {F}", f"git push origin HEAD:{F}",
     "rm old-tasks.md", "rm tasks.md.bak", "rm plan.md", "", f"ls # then rm {F}",
     "cat > notes.md <<EOF\nrm tasks.md\nEOF", f"cp {F} {F}.bak 2>&1", f"T={F}",
@@ -46,6 +50,12 @@ UNCLEAR = [
     f"set -- {F}; ./fix.sh $1", f"read f <<< {F}; ./fix.sh $f", f"(echo {F}) > names; ./fix.sh names", f"sort -uo {F} plan.md",
     f"for f in {F}; do sort -o $f $f; done", f"for f in {F}; do echo x > $f; done", f"for f in {F}; do sed -i s/a/b/ $f; done",
     f"for f in {F}; do rm $f; done", f"for f in {F}; do git checkout $f; done",
+    # Each of these hands the name to a command that changes a file.
+    'find specs -name tasks.md | while read -r f; do cp /tmp/new.md "$f"; done', f"read -r f <<< {F}; echo x > \"$f\"",
+    f"set -- {F}; echo x > \"$1\"", f'printf -v f {F}; rm "$f"', 'find specs -name tasks.md > l; while read f; do rm "$f"; done < l',
+    'find specs -name tasks.md | while read f; do git checkout "$f"; done', 'find specs -name tasks.md | while read f; do sort -o "$f" "$f"; done',
+    f"read f <<< {F}; sed -i s/a/b/ $f", f'ls {F} | while read f; do rm "$f"; done', f"ls {F} | xargs rm", f"ls {F} > l; ./fix.sh l",
+    f"grep -l x {F} | xargs rm", "grep -rl --include=tasks.md x . | xargs rm", "rg --files -g tasks.md | xargs rm", f"rg --files-with-matches x {F} | xargs rm",
     f"sort -o {F} plan.md", f"git log --output={F}", f"uniq plan.md {F}", f"find . -fprintf {F} x",
     f"python3 - <<'EOF'\nopen('{F}', 'w')\nEOF", "find . -name tasks.md -delete",
     f"for f in {F}; do rm $f; done", f"touch \"$(cat {F})\"", f"bash -c \"rm '{F}\"",
@@ -267,6 +277,7 @@ SENT = [
     "grep secret plan.md | wc -l; gh pr create --title secret", "gh pr -R o/r create -tsecret", "gh issue edit 1 --title=secret",
     "wfctl issue close 1 --comment secret", "git -C x push -u origin main:secret", "gh api repos/o/r/issues -X POST -Fbody=secret",
     "gh api 'repos/o/r/issues/1/comments?body=secret' -X POST",
+    "gh api repos/o/r/issues -f 'body=A & B for secret'", "gh api repos/o/r/issues -f 'title=A&secret'", "gh api -X POST 'repos/o/r/issues?title=x&body=secret'",
 ]
 # The name is there, and the text doesn't show that it was going out.
 NOT_SURELY_SENT = [
@@ -289,6 +300,7 @@ NOT_SURELY_SENT = [
     "gh pr create --dry-run --title secret", "echo secret | gh pr comment 1 --body x", "echo secret > a | gh pr comment -F -",
     "git push origin secret:main", "git push origin :secret", "git push --delete origin secret", "git push secret main",
     "gh api -X GET search/issues -f q=secret", "gh api search/issues -f q=secret", "gh api 'repos/o/csv-fixtures/issues?body=secret'",
+    "gh api -X POST 'repos/o/r/issues?title=x&labels=secret'", "gh api repos/o/r/issues -f 'labels=x&body=secret'",
     "gh api graphql -f query='{search(query:\"secret\"){issueCount}}'", "wfctl issue search secret", "wfctl issue content secret",
     "echo 'gh pr create --title secret'",
 ]
