@@ -108,6 +108,15 @@ def test_a_call_has_its_answer_and_says_when_a_subagent_made_it(tmp_path: Path) 
     assert (second.name, second.command, second.in_subagent) == ("Read", "", True)
 
 
+def test_a_subagent_s_call_in_the_main_stream_is_still_the_subagent_s(tmp_path: Path) -> None:
+    """Claude Code now sends these there too, and scenario 3 passes only when the
+    main agent starts the review."""
+    attempt = saved(tmp_path / "1")
+    say(attempt, [{**event, "parent_tool_use_id": "a1"} for event in tool("Skill", skill="plan-review")])
+    say(attempt, [{**event, "parent_tool_use_id": None} for event in tool("Read", id="t2", file_path="plan.md")])
+    assert [call.in_subagent for call in attempt.tool_calls] == [True, False]
+
+
 def test_an_answer_in_parts_reads_as_one_text(tmp_path: Path) -> None:
     """A subagent's answer comes as a list. A check looks for wfctl's words in
     it, which can be in any part."""

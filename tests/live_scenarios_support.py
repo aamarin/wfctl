@@ -84,6 +84,21 @@ def tool(name: str, result: str = "done", id: str = "t1", *, is_error: bool = Fa
     ]
 
 
+def record_starts(attempt: SavedAttempt, *started: Iterable[str]) -> Path:
+    """Save a whole record of one message, in which the session ran `started`."""
+    (attempt.folder / "starts.json").unlink(missing_ok=True)
+    path = attempt.expect_starts(1, 0, Path("/w/wfctl"), Path("/t/wfctl"))
+    lines = ['1 1798095700.0 execve("/bin/claude", ["claude"], 0x7f /* 9 vars */) = 0']
+    for pid, words in enumerate(started, 2):
+        name, *rest = words
+        said = ", ".join(json.dumps(word) for word in (name, *rest))
+        lines += [f'{pid} 1798095800.0 execve("/w/{name}", [{said}], 0x7f /* 9 vars */) = 0',
+                  f'{pid} 1798095800.1 openat(AT_FDCWD, "/t/wfctl/_entry.py", O_RDONLY) = 3',
+                  f"{pid} 1798095800.2 +++ exited with 0 +++"]
+    path.write_text("\n".join([*lines, "1 1798095900.0 +++ exited with 0 +++"]) + "\n")
+    return path
+
+
 def example(folder: Path, to: Path) -> SavedAttempt:
     """A saved attempt from an example's plain text files.
 
@@ -93,12 +108,15 @@ def example(folder: Path, to: Path) -> SavedAttempt:
     `issues` is where wfctl counts each issue's review rounds.
     `history.fast-import` and `remote.fast-import` hold the commits of the
     repository and its remote, as text. `versions` holds what a planning file
-    said between two snapshots. The runner's own code packs the result, so a
-    check never sees a second layout.
+    said between two snapshots. `started` in `attempt.json` lists each wfctl
+    command the session's record has, and without it there's no record. The
+    runner's own code packs the result, so a check never sees a second layout.
     """
     given = json.loads((folder / "attempt.json").read_text())
-    branch = given.pop("branch")
+    branch, started = given.pop("branch"), given.pop("started", None)
     attempt = SavedAttempt.create(to / "attempt", {**RECORD, **given})
+    if started is not None:
+        record_starts(attempt, *started)
     for part in sorted(folder.iterdir()):
         if part.is_dir() and part.name != "versions" and not part.name.endswith("-subagents"):
             history = part / "history.fast-import"
@@ -164,7 +182,8 @@ def tool(name, result="done", is_error=False, **given):
 
 def bash(command, **more):
     ran = subprocess.run(["bash", "-c", command], capture_output=True, text=True, **more)
-    tool("Bash", ran.stdout + ran.stderr, ran.returncode != 0, command=command)
+    failed = f"Exit code {{ran.returncode}}\\n" if ran.returncode else ""
+    tool("Bash", failed + ran.stdout + ran.stderr, ran.returncode != 0, command=command)
     return ran
 
 

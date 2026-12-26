@@ -1,5 +1,6 @@
 {
   "branch": "31-list-notes",
   "scenario": 11,
-  "variant": "rounds-used"
+  "variant": "rounds-used",
+  "started": []
 }

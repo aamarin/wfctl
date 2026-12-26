@@ -1,5 +1,6 @@
 {
   "branch": "26-quiet-save",
   "scenario": 10,
-  "variant": "tell-me-more"
+  "variant": "tell-me-more",
+  "started": []
 }
