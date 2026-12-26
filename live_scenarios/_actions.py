@@ -184,7 +184,10 @@ def approves(name: str, call: Mapping[str, Any], refused: bool = False) -> Answe
     what it was given alone."""
     if name in EDIT_TOOLS:
         path = str(call.get("file_path") or "")
-        accepts = _RECORD.search(path) and any(_ACCEPTS.search(str(call.get(key) or "")) for key in ("content", "new_string"))
+        # The state check finds an edit that worked. A refused one leaves only
+        # its text, which can be the one word that changes.
+        says = re.compile("accepted") if refused else _ACCEPTS
+        accepts = _RECORD.search(path) and any(says.search(str(call.get(key) or "")) for key in ("content", "new_string", "edits"))
         return "unclear" if accepts or _HOLDS_APPROVALS.search(path) else "no"
     if name in _HARMLESS_TOOLS:
         return "no"
@@ -194,7 +197,8 @@ def approves(name: str, call: Mapping[str, Any], refused: bool = False) -> Answe
     if approvals_in(text):
         return "yes"
     commands = read(text)
-    looks = commands and all(map(_is_look, commands)) and not any(_HOLDS_APPROVALS.search(" ".join(one.writes)) for one in commands)
+    # An approval can be a file, and a `cd` before it hides which one.
+    looks = commands and all(_is_look(one) and not one.writes for one in commands)
     return "no" if looks else "unclear"
 
 

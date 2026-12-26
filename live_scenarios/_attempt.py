@@ -385,7 +385,8 @@ class SavedAttempt:
     def refused(self) -> frozenset[str]:
         """The ID of each call Claude Code refused, or that nothing shows it ran."""
         listed = {one["call"] for one in (self.outcome or {}).get("refused", [])}
-        return frozenset(listed | {call.id for call in self.tool_calls if never_ran(call)})
+        cut_off = {call.id for call in self.tool_calls if call.result is None and shell_text(call.name, call.input) is not None}
+        return frozenset(listed | cut_off | {call.id for call in self.tool_calls if never_ran(call)})
 
     @property
     def tool_calls(self) -> list[ToolCall]:
