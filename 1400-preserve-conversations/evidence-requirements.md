@@ -1,6 +1,6 @@
 # Evidence requirements for #1400
 
-Status: revised on 2026-12-26 to match the updated #1400 and #1403. The approval covers the design and synthetic testing only. It doesn't cover implementation, paid runs, infrastructure, or opening, copying, or moving real conversations. This isn't `design.md`, and it chooses no storage provider. It holds counts and documented behavior only, with no conversation text.
+Status: public version, revised on 2026-12-26. The approval covers the design and synthetic testing only. It doesn't cover implementation, paid runs, infrastructure, or opening, copying, or moving real conversations. This isn't `design.md`, and it chooses no storage provider. The counts and measurements taken on the maintainer's machine are kept privately, so this file gives only the conclusions drawn from them.
 
 ## Recommendation
 
@@ -31,7 +31,7 @@ Step 2 protects against a CLI deleting its own history. Only step 3 protects aga
 
 **What counts as eligible.** Every main conversation in an authorized repository counts, whatever its outcome. That includes merged, abandoned, interrupted, and resumed work, and sessions on `main` that belong to no delivery. wfctl never filters by outcome, since a sample of failures alone would bias the analysis. It matches the repository itself, not a folder name, so similarly named projects stay out.
 
-**When a copy expires.** The clock starts at the session's last message. We didn't use the merge date because abandoned work never merges. An expired session stays in the list as expired, so a gap is never mistaken for a session that didn't happen. The number of days is a setting, and 90 is the design assumption until the maintainer decides.
+**When a copy expires.** The clock starts at the session's last message. We didn't use the merge date because abandoned work never merges. An expired session stays in the list as expired, so a gap is never mistaken for a session that didn't happen. The number of days is a setting, and the default is 90.
 
 **Keeping evidence longer.** The maintainer can hold named sessions past 90 days for an active investigation. A hold records the question, the sessions, who authorized it, and when to review it. Ending the hold returns the sessions to the normal clock. A hold extends retention only, and doesn't permit analysis.
 
@@ -45,7 +45,7 @@ Step 2 protects against a CLI deleting its own history. Only step 3 protects aga
 | Which planning or late security reviews changed the work, and at what cost? | #1039, #696, #1045, #1038, #1062 | Review rounds, findings, commits, and token measurements | Little. Existing records come first here, and the conversation settles only unclear causes |
 | Did a resumed session understand what came before? | #434, #619, #1181 | The latest handoff, session starts, restarts, and the next command | What the new session read, what it said, and what it did first |
 
-One gap can't be closed. The maintainer sometimes discusses a question in ChatGPT and returns with an answer (#1181). That exchange is in neither CLI's history, so it stays Unknown.
+One gap can't be closed. An exchange the maintainer had in another tool is in neither CLI's history, so it stays Unknown.
 
 ## What to preserve
 
@@ -63,20 +63,9 @@ The copy keeps each CLI's own file unchanged. The readable version is built from
 
 ## What wfctl can already find
 
-Counted on this machine on 2026-12-25 from wfctl's event logs and transcript file names. No transcript was opened for these counts.
+wfctl's event logs already record the session IDs of most branches for Claude Code. Many of the older conversations are gone, because Claude Code deletes them on a schedule. The missing piece is a check of whether each conversation still exists.
 
-| Measure | Count |
-| --- | ---: |
-| Branches with an event log | 345 |
-| Branches with at least one recorded session ID | 217 |
-| Recorded sessions | 1,219 |
-| Recorded sessions whose transcript is still here | 622 |
-| Recorded in September - November, and still here | 0 of 454 |
-| First recorded since 2026-12-04, and still here | 622 of 738 |
-
-The 116 recent sessions with no file here are Unknown. They may have run on another host, in a test, or without saving a transcript, and nobody has checked. The main logs of wfctl's sessions take about 3.4 GB. `1062-evaluation.md` had already found 68 branches with review records and no transcript folder.
-
-As a result, a branch's session IDs are mostly known for Claude Code, and the missing piece is a check of whether each conversation still exists. wfctl records no session ID for Bob Shell.
+wfctl records no session ID for Bob Shell.
 
 ## Claude Code
 
@@ -88,13 +77,13 @@ Sources: the [sessions](https://code.claude.com/docs/en/sessions), [.claude dire
    1. The file format is internal and changes between versions.
    2. The file is written with a delay, so the last messages can be missing when a hook runs.
    3. If two terminals resume one session, messages can be missing.
-   4. Files are deleted after 30 days by default. This machine keeps them for 90.
+   4. Files are deleted after 30 days by default.
    5. Users have reported deletions before the limit ([claude-code#62272](https://github.com/anthropics/claude-code/issues/62272), closed 2026-08-19). We haven't confirmed that here.
    6. Files are plain text and can hold any secret a tool printed.
 
 ## IBM Bob Shell
 
-Sources: the [interactive](https://bob.ibm.com/docs/shell/getting-started/start-bobshell-interactive), [non-interactive](https://bob.ibm.com/docs/shell/getting-started/start-bobshell-non-interactive), [configuring](https://bob.ibm.com/docs/shell/configuration/configuring), [lifecycle hooks](https://bob.ibm.com/docs/shell/configuration/lifecycle-hooks), [subagents](https://bob.ibm.com/docs/shell/features/subagents), and [changelog](https://bob.ibm.com/docs/shell/changelog) pages, read on 2026-12-25. Bob Shell isn't installed on this machine, so nothing here has been tested.
+Sources: the [interactive](https://bob.ibm.com/docs/shell/getting-started/start-bobshell-interactive), [non-interactive](https://bob.ibm.com/docs/shell/getting-started/start-bobshell-non-interactive), [configuring](https://bob.ibm.com/docs/shell/configuration/configuring), [lifecycle hooks](https://bob.ibm.com/docs/shell/configuration/lifecycle-hooks), [subagents](https://bob.ibm.com/docs/shell/features/subagents), and [changelog](https://bob.ibm.com/docs/shell/changelog) pages, read on 2026-12-25. Nothing here has been tested.
 
 Documented:
 
@@ -124,9 +113,7 @@ This means Bob support is plausible and unproven. Automatic capture may not be p
 | Version | 2.1.0, the first with a `SessionEnd` hook. We recommend 2.2.0, the version these docs describe |
 | Account | An IBMid login, or an API key for non-interactive runs |
 | Setup | A separate user account with no earlier Bob history, and an empty synthetic repository marked as trusted, since project hooks don't run in an untrusted folder |
-| Bobcoins | Unknown, since IBM publishes no cost for each prompt. We propose a cap of 10. `bob run --max-cost` enforces a limit on non-interactive runs, and the balance is checked by hand between interactive ones |
-
-The Pro plan is $20 a month with 50 Bobcoins, and the pricing page offers the first month free. Overage should stay off, since it can't be turned off again until the month ends.
+| Bobcoins | Unknown, since IBM publishes no cost for each prompt. `bob run --max-cost` enforces a limit on non-interactive runs. The maintainer approves any spending first |
 
 About six short synthetic conversations would settle the unknowns above: a normal one, a resumed one, an interrupted one, a compacted one, one with a subagent, and one whose worktree is removed.
 
@@ -145,7 +132,7 @@ It does for one question in #1038. For the other three issues, the main conversa
 
 Even a complete copy has a limit. It shows the reasons an agent stated, and those may not be all of its reasoning.
 
-We recommend deferring subagent conversations, with one exception. An investigation hold can include the subagents of the sessions it names, while the originals still exist. On this machine, Claude Code keeps them for 90 days. If #1038 needs to explain missed defects across many deliveries, we should revisit this choice. Including every subagent would roughly double the storage.
+We recommend deferring subagent conversations, with one exception. An investigation hold can include the subagents of the sessions it names, while the originals still exist. If #1038 needs to explain missed defects across many deliveries, we should revisit this choice. Including every subagent would roughly double the storage.
 
 ## Removing a worktree
 
@@ -154,39 +141,46 @@ A warning is enough only when the removal can't destroy the last recoverable evi
 | Case | What removal can destroy | Behavior |
 | --- | --- | --- |
 | Claude Code, normal setup | Nothing. The conversation is outside the worktree | Warn, record the gap, and retry before Claude Code's own deletion date |
-| Claude Code, with `CLAUDE_CONFIG_DIR` inside the worktree | The only copy | Refuse until a checked copy exists outside |
-| Bob Shell, session recorded on the branch | Unknown. We don't know where tasks are stored or whether they can be listed once the folder is gone. An exported file is saved in the worktree by default | Refuse until a checked export exists outside the worktree, or the maintainer accepts the loss |
+| Claude Code, with `CLAUDE_CONFIG_DIR` inside the worktree | The only copy | Refuse until the session has ended and a checked copy exists outside, or the maintainer accepts the loss |
+| Bob Shell, session recorded on the branch | Unknown. We don't know where tasks are stored or whether they can be listed once the folder is gone. An exported file is saved in the worktree by default | Refuse until the maintainer accepts the loss, since wfctl can't check a Bob Shell copy yet |
+| Codex, Copilot, or another unsupported CLI | Not checked, since #1400 leaves these CLIs out | Warn in one line and continue |
 | Either CLI, on a machine about to be retired | Everything on that machine | wfctl can't detect this. The removal says the copies are on this machine only, and step 3 adds the protection |
 
 The Bob rule applies only when wfctl recorded a Bob session on that branch, so nobody else's removal is held up. wfctl records no Bob session today, and step 1 adds that. If a live check shows that Bob tasks survive a removal, the rule can relax to a warning.
 
 wfctl finishes its checks before the removal, because workmux has no hook that runs after one. If a session is still writing, its copy is incomplete. That's a warning when the original is outside the worktree, and it stops the removal otherwise. What's left can be saved when a session starts, when another worktree is removed, or with `wfctl conversations save`. Deleting a branch's saved state checks again, and it's refused for both CLIs until the copy is checked or the maintainer accepts the loss. wfctl has no command that deletes it today, and #932 owns adding one.
 
+### What each CLI can report about a session
+
+One policy decides every removal, and each CLI only supplies the facts. A file that stopped changing isn't evidence that a session ended, because an open session can wait for hours and then write again. This table comes from the documentation read on 2026-12-26: Claude Code's [agent view](https://code.claude.com/docs/en/agent-view), [sessions](https://code.claude.com/docs/en/sessions), and [hooks](https://code.claude.com/docs/en/hooks) pages, and Bob Shell's [non-interactive](https://bob.ibm.com/docs/shell/getting-started/start-bobshell-non-interactive), [lifecycle hooks](https://bob.ibm.com/docs/shell/configuration/lifecycle-hooks), and [changelog](https://bob.ibm.com/docs/shell/changelog) pages.
+
+| Fact | Claude Code | IBM Bob Shell |
+| --- | --- | --- |
+| Where a conversation is kept | Documented. It's in `~/.claude/projects/`, or `projects/` inside `CLAUDE_CONFIG_DIR` | Unknown. No page gives the path |
+| Whether a session is active | Documented. `claude agents --json` is the supported way to read session state, and it lists every session with a running process | Unverified. `bob --list-tasks` gives `active`, `completed`, or `paused`, and no page says whether `completed` means the session closed |
+| When a session ends | A `SessionEnd` hook runs. It also runs on `/clear` and when switching sessions, and a crash can skip it | Unverified. The changelog describes a `SessionEnd` hook, and the hooks page doesn't list it |
+| Which conversation a session ID names | Documented. The file is named after the session ID | Unverified. No page says a hook's session ID is the task ID |
+| A complete copy | wfctl can copy and check the file. Its format is internal and can change in any release | Unverified. No documented command exports a saved task without opening it |
+
+What we checked with Claude Code 2.1.358:
+
+1. `claude agents --json` listed the running sessions with a session ID, working folder, and status.
+2. With `CLAUDE_CONFIG_DIR` set to an empty folder, the list was empty. As a result, asking about the wrong folder looks the same as an ended session, so wfctl has to pass the folder that holds the conversation.
+
+Still unverified for Claude Code:
+
+1. Whether a session kept in a config folder inside a worktree appears in the list and leaves it after a normal exit and after a crash. A synthetic session can show this.
+2. What happens when several machines or containers share one config folder. The documentation says a running session can be missing from the list, and wfctl can't detect that setup.
+
+We add nothing to work around what Bob Shell doesn't report. It stays Unknown, and the policy handles Unknown.
+
 ## Exported conversations and the state repository
 
-Confirmed, and tracked in #1404. A conversation exported into a worktree can reach the state repository when that worktree is removed. Three existing tests with synthetic files show the steps: the removal copies untracked files into the state folder, and then commits and pushes it. We didn't run a real export.
-
-#1404 can ship before #1400. Until it does, exports shouldn't be saved inside a worktree. This design keeps its own copies outside the state repository.
+#1404 covers what happens to a conversation exported into a worktree. Until it ships, exports shouldn't be saved inside a worktree. This design keeps its own copies outside the state repository.
 
 ## How much storage this needs
 
-These figures come from file sizes and dates only, for this repository's 89 conversation folders on 2026-12-25. They cover 2026-12-04 to 2026-12-25.
-
-| Material | Files | Size |
-| --- | ---: | ---: |
-| Main conversations | 661 | 3.3 GB |
-| Large tool results | 6,960 | 0.7 GB |
-| Subagent conversations (deferred) | 5,806 | 3.4 GB |
-
-| 90-day estimate | Before compression | Compressed about 4 times |
-| --- | ---: | ---: |
-| At the September - November pace | About 3 GB | Under 1 GB |
-| At December's pace | About 17 GB | About 4 GB |
-| At December's pace, with subagents | About 31 GB | About 8 GB |
-
-The slower pace uses the 454 sessions wfctl recorded over those three months at December's average size, so it's rough. The compression ratio was measured on one folder. Investigation holds add to these totals. The largest conversation file is about 60 MB.
-
-Plan for about 5 GB compressed for wfctl alone. The earlier estimate of 30 MB covered one delivery and no longer applies. This machine has 133 GB free, so step 2 fits.
+Plan for a few gigabytes of compressed copies for a repository in heavy use over 90 days. Doubling the window doubles the storage, and including subagent conversations roughly doubles it again. Holds add to the total. A single conversation file can reach tens of megabytes, so the startup limit has to work with files of that size.
 
 ## What changes in the design
 
@@ -217,16 +211,25 @@ Deferred: comprehensive subagent preservation, searching several hosts from one 
 | #1358 | It owns the check that a destination is private, which step 3 needs |
 | #932 | Its cleanup calls the check from this work before it deletes saved state |
 
-Two proposed records follow from this:
+Two records follow from this:
 
 1. `conversation-copies-need-permission` covers who turns preservation on, where copies live, and when they expire. It carries the threat model.
 2. `removal-keeps-last-evidence` covers when a worktree removal has to stop.
 
-Neither is in force until the maintainer accepts it.
+The maintainer accepted both on 2026-12-26.
 
 ## 90 or 180 days
 
-90 days stays provisional until the maintainer decides. The comparison below supports it as the shortest window that covers the planned research, with a hold for any planned comparison that runs longer.
+The maintainer accepted 90 days as the initial default on 2026-12-26, and the user can change it. The comparison below supports it as the shortest window that covers the planned research, with a hold for any planned comparison that runs longer.
+
+The evidence has four limits:
+
+1. The repository is about five months old, so no record shows how often work needs older evidence.
+2. The defect catalog names a cause for 21 of its 66 defects, and it covers 90 days, so it couldn't show a longer gap.
+3. Claude Code had already deleted the older conversations, so no investigation could have used one.
+4. #1038 hasn't set its observation window, so the 104-day comparison below is our example.
+
+We revisit the default through #1038 once it sets that window.
 
 What the records show about timing:
 
@@ -255,11 +258,11 @@ How each window handles the planned research:
 
 The 104-day comparison is the only one here that 90 days would lose. #1038 hasn't set its window, so 104 days is our example, not its plan. A hold prevents the loss, because the comparison's dates are known before it starts, so the "before" sessions can be held then.
 
-A hold can't help with the last row. We don't know how often it comes up. No recorded investigation has needed a conversation that old, but none could have used one either, since the oldest on this machine is from 2026-12-04. The December retrospective also found that a small historical baseline was enough for its questions.
+A hold can't help with the last row. We don't know how often it comes up. No recorded investigation has needed a conversation that old, but none could have used one either, since Claude Code had already deleted them. The December retrospective also found that a small historical baseline was enough for its questions.
 
-The longer window costs twice as much storage: about 8 GB compressed at December's pace, compared with 4 GB. The larger cost is privacy. Every secret that a tool printed would stay in the copies for twice as long.
+The longer window costs twice as much storage. The larger cost is privacy. Every secret that a tool printed would stay in the copies for twice as long.
 
-We would reconsider 180 days if either of these happens:
+We would reconsider 180 days if any of these happens:
 
 1. An investigation needs a conversation that has already expired.
 2. A planned comparison loses evidence because nobody placed a hold in time.
@@ -317,13 +320,13 @@ A destination has to meet these before we compare providers:
 3. An interrupted transfer can be repeated without duplicates, and each copy can be checked.
 4. A second authorized machine can read it while the first is offline.
 5. The maintainer controls who can read it.
-6. It holds about 5 GB that turns over every 90 days, with single files of about 60 MB before compression.
+6. It holds several gigabytes that turn over every 90 days, with single files of tens of megabytes before compression.
 
 The rolling window makes the second point matter more, since copies expire continuously. A Git repository is weak there, because its history keeps deleted files. No provider has been evaluated.
 
 ## Decisions for later
 
-1. Before preservation is turned on: whether to import the 622 recorded sessions already on this machine. The design starts from the moment of permission, so importing them needs its own approval.
-2. Before the first release: the default retention period.
-3. Before step 3: the destination, and whether conversations that quote private review reports may leave the machine.
+1. Before preservation is turned on: whether to import earlier sessions. The design starts from the moment of permission, so importing them needs its own approval.
+2. When #1038 sets its observation window: whether 90 days is still the right default.
+3. In #1406, which owns step 3: the destination, and whether conversations that quote private review reports may leave the machine.
 4. For Bob Shell: a paid live check, and the machine to run it on.

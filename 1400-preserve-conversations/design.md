@@ -16,9 +16,9 @@ The work ships in three steps:
 
 1. **Find.** wfctl lists every session and says what it knows about each one.
 2. **Save and read back.** wfctl keeps checked copies, expires them, and shows a conversation in order.
-3. **Move off the machine.** This waits for its own decision record and a destination.
+3. **Move off the machine.** This is a separate delivery, #1406. It waits for its own decision record and a destination.
 
-This design covers steps 1 and 2. #1400 stays open until step 3 ships.
+This design covers steps 1 and 2. #1400 stays open until its own acceptance criteria are met, which needs #1406.
 
 ## Behavior
 
@@ -45,7 +45,7 @@ $ wfctl conversations on
   copies: ~/.local/state/wfctl-private/wfctl/.conversations/
   each copy is deleted 90 days after the session's last message
   copies can hold any secret a tool printed. Leave this folder out of your backups to let them expire
-  1,219 earlier sessions are not imported
+  120 earlier sessions are not imported
 ```
 
 ### The list
@@ -53,7 +53,7 @@ $ wfctl conversations on
 ```
 $ wfctl conversations list
 1400-preserve-conversations
-  7a5d49e5  claude  saved, expires 2027-03-26
+  3f0a11d2  claude  saved, expires 2027-03-26
   91c0be12  claude  saved from 2026-12-26 on, earlier messages not saved
   c44d0a7f  claude  saved in part, 3 lines couldn't be read
 40-example
@@ -79,6 +79,14 @@ A session start prints nothing when every save worked. A failure prints one line
 ⚠ 1 conversation couldn't be saved: disk full. Run `wfctl conversations list`
 ```
 
+Saving adds at most 2 seconds to a session start. That's an upper bound, not a target, so a start with nothing new to save reads no conversation again. When the time runs out, the rest waits:
+
+```
+⚠ 14 conversations are waiting to be saved. The next session start continues, or run `wfctl conversations save`
+```
+
+The list shows each waiting conversation with the reason. wfctl saves the one with the oldest last message first, since the CLI deletes that one soonest. The limit applies only to a session start. A removal, the save command, and the check before state deletion finish their work, and they treat a waiting conversation as unsaved.
+
 ### Removing a worktree
 
 | Copying | Conversation | Save | What happens |
@@ -86,14 +94,23 @@ A session start prints nothing when every save worked. A failure prints one line
 | Off | Any | Not tried | Nothing changes from today |
 | On | Outside the worktree | Works | The removal continues |
 | On | Outside the worktree | Fails, or the session is still being written | It warns, names what isn't saved, and continues |
-| On | Could be destroyed, or wfctl can't tell | Works | The removal continues |
-| On | Could be destroyed, or wfctl can't tell where it is | Fails, or the session is still being written | The removal stops |
+| On | Could be destroyed, or wfctl can't tell where it is | Works, and the session has ended | The removal continues |
+| On | Could be destroyed, or wfctl can't tell where it is | Fails, or the session is active or can't be checked | The removal stops |
+| On | From an unsupported CLI, such as Codex or Copilot | Not tried | It warns in one line and continues |
+
+One policy produces these results for every CLI. Each supported CLI's integration only reports where the conversation is, whether the session is active, and whether a complete checked copy exists. A file that stopped changing never counts as an ended session.
 
 ```
 ✗ removal stopped — this could destroy the last copy of a conversation
     bob, session ID unknown: wfctl can't save Bob Shell conversations yet
   To keep it, export it to a folder outside this worktree first. wfctl can't check that export, so then run:
     wfctl conversations accept-loss 40-example
+```
+
+An unsupported session gets one line:
+
+```
+⚠ codex session on this branch: wfctl doesn't save Codex conversations
 ```
 
 A removal that only warns names the session and the command that saves the rest:
@@ -118,7 +135,7 @@ If someone removes a worktree without workmux, no hook runs. A Claude Code conve
 
 ## Boundaries and Ownership
 
-Two accepted records settle who decides what:
+Two records settle who decides what:
 
 1. `docs/architecture/conversation-copies-need-permission.md`: the user decides whether wfctl may copy, and wfctl computes when a copy has expired.
 2. `docs/architecture/removal-keeps-last-evidence.md`: wfctl decides whether a removal could destroy the last copy, and the user decides whether a conversation is worth losing.
@@ -148,9 +165,10 @@ Three contexts take on no new decision. The worktree guard and the install get t
 
 - [ ] A forked Claude Code session keeps each message's original ID and time. Test it with a synthetic session.
 - [ ] A line names its separate tool result file. Test it with a synthetic large result.
-- [ ] A session start stays fast with 661 conversation files on the machine. Time it with synthetic files of the same sizes.
+- [ ] A session start stays within the 2-second limit with a large backlog. Measure it before and after the change with synthetic files.
 - [ ] macOS and Linux both give a machine ID wfctl can read. A machine without one can't turn copying on.
-- [ ] Bob Shell's session ID, format, and storage. These stay Unknown until the live check.
+- [ ] `claude agents --json` lists a synthetic session kept in a `CLAUDE_CONFIG_DIR` inside a worktree, and stops listing it after it ends. We confirmed only that an empty config folder gives an empty list, on version 2.1.358.
+- [ ] Bob Shell's session ID, format, storage, and how it reports an ended session. These stay Unknown until the live check.
 
 ## MVP Scope
 
@@ -173,8 +191,8 @@ Out: step 3, and saving Bob Shell conversations.
 
 ## Open Questions
 
-1. The amendment to `removal-keeps-last-evidence` waits for the maintainer's review and a new acceptance. workmux 0.1.286 documents no hook that runs after a removal, so the hook now finishes its checks before it. Decides: maintainer.
-2. The default number of days, before the first release. 90 is provisional. The comparison with 180 is in `evidence-requirements.md`. Decides: maintainer.
+1. Settled on 2026-12-26: the maintainer accepted `removal-keeps-last-evidence`, and set 2 seconds as the most that saving may add to a session start.
+2. Settled on 2026-12-26: the default is 90 days, and the user can change it. #1038 revisits it once its observation window is set.
 3. Whether to import the earlier sessions, before copying is turned on. Decides: maintainer.
 4. The Bob Shell live check and its cost. Decides: maintainer.
-5. The destination, and whether a conversation that quotes a review report may leave the machine, before step 3. Decides: maintainer.
+5. The destination, and whether a conversation that quotes a review report may leave the machine, in #1406. Decides: maintainer.

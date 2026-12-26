@@ -7,13 +7,13 @@ Depth: full
 
 | Input | Identity |
 | --- | --- |
-| design.md | 27f4941a9d68b575b629403575555c2373c6a8ef |
-| spec.md | aa80db798d68522e5dbf0ad4f99d31eb75f22c3b |
+| design.md | d54b11a3303deefc40c83520bc920adc7be5a6a8 |
+| spec.md | ce0331657cd4e8add0c40d6c7c2c53e0e160a575 |
 | agreed-scope.md | ffc477c1249e0b7861cb92bb75f137db44e022c5 |
 | docs/architecture/conversation-copies-need-permission.md | f580e4566a02308aa801be6f8ec7c6f0ac4f9775 |
-| docs/architecture/removal-keeps-last-evidence.md | d6ac7b57581c3e5c14ee09912ddbdc423ac7e64b |
+| docs/architecture/removal-keeps-last-evidence.md | 5e1de7a58bb2df1381d458f631876d9a03fdb10c |
 | docs/architecture/design/1400-copy-keeps-raw-lines.md | 516a2c68d4b7ad42edae262d8646f5de056cb2b0 |
-| docs/architecture/design/1400-one-reader-per-cli.md | 0564af62183f5c5ff41262506184bd6d1ccc2de8 |
+| docs/architecture/design/1400-one-reader-per-cli.md | 4d76d7aadae24da4059677b576b3703f5d887879 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 
 ## Policy
@@ -31,7 +31,7 @@ Depth: full
 | O5 | FR-001, FR-005, conversation-copies-need-permission E1 to E3 | The three commands get ask rules, and every wrapped or `uv run` form, and every host that can't ask, is refused | unit | planned | C6, C7 |
 | O6 | FR-006 | With no readable machine ID, turning on is refused with the reason | unit | planned | C8 |
 | O7 | FR-007 | Turning on prints the folder, the expiry, the secrets warning, the backup warning, and that earlier sessions aren't imported | unit | planned | C9 |
-| O8 | FR-008 | The default is 90, a whole number above zero is accepted, anything else is refused, and changing it needs approval | unit | planned | C10, C6 |
+| O8 | FR-008, Q1 answered (maintainer, session 2026-12-26) | The default is 90, a whole number above zero is accepted, anything else is refused, and changing it needs approval | unit | planned | C10, C6 |
 | O9 | FR-009, FR-012, AC2 | Merged, failed, interrupted, resumed, and trunk sessions are all saved at a session start | integration | planned | C11 |
 | O10 | FR-010, FR-034, AC1, AC2 | Every saved line equals the original byte for byte, reads back in order with its speaker, and includes its separate tool result | integration | planned | C12, C13 |
 | O11 | FR-011, AC6 | A session that spans the permission is saved from that point, and the list says so | unit | planned | C14 |
@@ -48,7 +48,7 @@ Depth: full
 | O22 | FR-022, AC6 | Turning off stops new copies, existing ones expire, and turning on again doesn't import the gap | integration | planned | C27 |
 | O23 | FR-023, AC6 | A finding and a measurement are unchanged after the copy they came from expires | integration | planned | C28 |
 | O24 | FR-024, FR-026, removal-keeps-last-evidence, AC4 | Outside the worktree, a failed save, an incomplete copy, or a session still being written warns, names the save command, and exits 0 | integration | planned | C29, C30 |
-| O25 | FR-024, FR-027, removal-keeps-last-evidence, AC4 | Inside the worktree, each of the same three exits 1, and a retry with a checked copy exits 0 | integration | planned | C31, C32 |
+| O25 | FR-024, FR-027, removal-keeps-last-evidence, AC4 | Inside the worktree, a failed save, an incomplete copy, or a session that is active or can't be checked exits 1, and a retry with an ended session and a checked copy exits 0 | integration | planned | C31, C32, C49 |
 | O26 | FR-025, FR-027, removal-keeps-last-evidence | A failure before the location is known stops the removal, and one after it's known to be outside only warns | integration | planned | C33 |
 | O27 | FR-025, AC4 | A branch with a Claude Code session outside and a Bob Shell session gets a warning or a save for one and a stop for the other | integration | planned | C34 |
 | O28 | FR-012, removal-keeps-last-evidence, AC4 | After a removal, with no session ever started again, the save command run from the main checkout saves the rest with no duplicate | integration | planned | C35 |
@@ -64,6 +64,20 @@ Depth: full
 | O38 | 1400-one-reader-per-cli | Every agent wfctl installs for has a reader entry, and the store works with a made-up reader | unit | planned | C45 |
 | O39 | design.md, first two assumptions to validate | A synthetic Claude Code fork keeps message IDs and times, and a line names its separate tool result | walkthrough | planned | C46 |
 | O40 | FR-026, design.md | An export left inside the worktree never counts as a checked copy | integration | planned | C32 |
+| O43 | FR-025, FR-027, SC-008, removal-keeps-last-evidence, AC4 | The policy gives the record's result for every combination of location, activity, copy, and accepted loss, with no CLI integration loaded | unit | planned | C47 |
+| O44 | FR-037, FR-039, SC-008, removal-keeps-last-evidence, AC4 | The Claude Code integration reports the location inside, outside, and through a link, and reports active, ended, or Unknown from `claude agents --json`. It never returns a removal result | unit | planned | C48 |
+| O45 | FR-038, removal-keeps-last-evidence | A session that is still listed counts as active however old its file is, and an old file with an unreadable list is Unknown | unit | planned | C48, C49 |
+| O46 | FR-024, removal-keeps-last-evidence | A session resumed after its copy passed the check makes the copy incomplete, and the removal stops if the conversation is inside the worktree | integration | planned | C50 |
+| O47 | FR-036, FR-037, SC-008, removal-keeps-last-evidence, AC4 | The Bob Shell integration reports Unknown for the location, the activity, and the copy, and nothing it could read from `bob --list-tasks` changes that | unit | planned | C51 |
+| O48 | FR-040, E3 answered (maintainer, session 2026-12-26) | A Codex, Copilot, or unnamed session prints one warning line, saves nothing, and exits 0, also beside a Claude Code session that is saved | integration | planned | C52 |
+| O49 | FR-041 | A session start records the CLI and, for Claude Code, its conversation folder, including one set by `CLAUDE_CONFIG_DIR` | integration | planned | C53 |
+| O50 | spec.md assumptions, FR-039 | A real synthetic session in a `CLAUDE_CONFIG_DIR` inside a worktree is listed while open and idle, and isn't listed after a normal exit or after its process is killed | walkthrough | planned | C54 |
+| O51 | FR-042, E4 answered (maintainer, session 2026-12-26) | With a large backlog, a full disk, or a read or a write that never returns, saving adds at most 2 seconds of elapsed time, and the session starts | integration | planned | C55, C56 |
+| O52 | FR-042 | A session start with nothing new reads no conversation again | integration | planned | C57 |
+| O53 | FR-043, SC-010, AC4 | Work left at the limit is listed with its reason and counted in one line. A second start, a removal, and the save command each continue it with no duplicate, until nothing waits | integration | planned | C58 |
+| O54 | FR-044 | The oldest conversation is saved first, and one too large to finish in the time doesn't keep the others waiting | integration | planned | C59 |
+| O55 | FR-045, FR-027, FR-030, removal-keeps-last-evidence, AC4 | A removal and the state deletion check take longer than 2 seconds when they need to. A conversation still waiting stops a removal that could destroy it, and stops the state deletion | integration | planned | C60 |
+| O56 | FR-042, SC-009, E4 answered (maintainer, session 2026-12-26) | Measured startup times before and after the change show at most 2 seconds added in every workload | walkthrough | planned | C61 |
 | O41 | AC7, AC5 | — | end-to-end | escalated | E1 |
 | O42 | AC1 | — | walkthrough | escalated | E2 |
 
@@ -117,19 +131,50 @@ Depth: full
 | C44 | new: hashes of the CLI's files match before and after each action | O37 | |
 | C45 | new: a reader entry for every agent, and the store with a made-up reader | O38 | yes |
 | C46 | walkthrough: inspect a fork and a large tool result from a synthetic Claude Code session | O39 | |
+| C47 | new: one row for each combination of the three facts, with and without an accepted loss, and no reader imported | O43 | yes |
+| C48 | new: a stand-in `claude` command that lists the session, omits it, lists a session with no ID, fails, times out, prints text that isn't JSON, or is missing, and a check that it was asked about the conversation's own folder | O44, O45 | yes |
+| C49 | new: inside the worktree, a file untouched for a day whose session is still listed stops the removal | O25, O45 | yes |
+| C50 | new: the session is absent before the copy and listed after it | O46 | yes |
+| C51 | new: a recorded Bob Shell session, with a stand-in `bob` that reports its task as `completed` | O47 | yes |
+| C52 | new: Codex, Copilot, and unnamed sessions, alone and beside a Claude Code session | O48 | yes |
+| C53 | new: session starts under each CLI name, with and without `CLAUDE_CONFIG_DIR` | O49 | yes |
+| C54 | walkthrough: open, exit, and kill a synthetic Claude Code session, and read the list each time | O50 | |
+| C55 | new: a session start with a large synthetic backlog stays within the limit and starts the session | O51 | yes |
+| C56 | new: a full disk, a read that never returns, and a write that never returns each stay within the limit, and no partial copy reads as saved | O51 | yes |
+| C57 | new: a second start with no change opens no conversation file | O52 | yes |
+| C58 | new: a start that runs out of time, then a second start, a removal, and the save command (one row for each) | O53 | yes |
+| C59 | new: conversations with different last messages, with one too large to finish | O54 | yes |
+| C60 | new: a removal and a state deletion check with a conversation left waiting, inside and outside the worktree, and a save slower than the limit | O55 | yes |
+| C61 | walkthrough: measure `wfctl start` before and after the change, as "Startup measurements" below says | O56 | |
+
+### Startup measurements
+
+C61 compares the commit the branch started from with the finished branch, on the same machine and with the same synthetic files. Each workload runs 20 times on each version, alternating between the two. The evidence gives the median and the slowest time for each version, and the time added.
+
+| Workload | Synthetic setup |
+| --- | --- |
+| Copying off | 50 conversations, and copying never turned on |
+| Typical, nothing new | 50 conversations, all saved |
+| Typical, some new | 50 conversations, 3 of them with new messages |
+| Large backlog | 1,000 unsaved conversations, 2 GB in total, the largest 60 MB. Also counts how many starts it takes until nothing waits |
+| Failed saves | A full disk, an unreadable conversation, and a read that never returns, each measured on its own |
+
+1. The measurement passes if the slowest start after the change is at most 2 seconds slower than the median before it, in every workload.
+2. Staying under 2 seconds isn't enough by itself. If "Copying off" or "Typical, nothing new" is measurably slower, the evidence explains what the time is spent on, and avoidable work is removed.
+3. The published evidence holds times only, with no host name, path, or other detail of the machine.
 
 ## Failure families
 
 | Family | Applies |
 | --- | --- |
 | P1 text check misses alternate forms | C7, C18 |
-| P2 silence reads as success | C13, C17, C29, C33 |
-| P3 presence or a count stands in for the condition | C15, C32, C39 |
-| P4 two components compute one fact | C6, C18 |
+| P2 silence reads as success | C13, C17, C29, C33, C48, C56, C58 |
+| P3 presence or a count stands in for the condition | C15, C32, C39, C49, C60 |
+| P4 two components compute one fact | C6, C18, C47 |
 | P5 a gate trusts input its actor can change | C3, C5, C32 |
 | P6 a fallback inherits another's state | C4, C18 |
 | P7 a shipped step can't be invoked | C7, C42 |
-| P8 a second host behaves like the first | C7, C34, C43 |
+| P8 a second host behaves like the first | C7, C34, C43, C51, C52 |
 | P9 an install leaves state behind | C6, with the existing tests in `tests/test_prompted_rules.py` |
 | P10 a wrongly typed value crashes | C10 |
 | P11 instructions contradict the environment | C42 |
@@ -139,20 +184,22 @@ Depth: full
 - E1  This delivery covers one machine, so it can't show recovery on a second host (AC7) or check a destination before a transfer (part of AC5). No issue of its own tracks the off-machine step. Decides: maintainer. Held: #1400 stays open, and the PR doesn't close it.
 - E2  Finding and reading a Bob Shell conversation (part of AC1) needs a paid live check that isn't authorized. Decides: maintainer. Held: Bob Shell is listed as Unknown.
 - E3  No source says whether a Codex or Copilot session on the branch stops a removal. #1400 covers two CLIs, and the removal record says to stop when wfctl can't tell. Decides: maintainer. Held: no test states an outcome.
-- E4  No source says how much time saving may add to a session start. Decides: maintainer. Held: the plan measures it on 661 synthetic files and sets no limit.
+- E4  No source says how much time saving may add to a session start. Decides: maintainer. Held: the plan measures it with a large synthetic backlog and sets no limit.
 
 ## Assumptions
 
-- The amendment to `removal-keeps-last-evidence` is a draft. O24 to O32 follow it. Accepting it adds a line to its `Log`, so its row in `Inputs` is refreshed then.
+- The maintainer accepted `removal-keeps-last-evidence` on 2026-12-26. O24 to O32 and O43 to O48 follow it.
+- Policy tests and integration tests share no fixtures that decide a result, so a mistake in one can't hide in the other.
 - Tests set the clock, the machine ID, the account, and each CLI's folder, so none of them needs a second machine or reads the user's real history.
-- C46 runs Claude Code, which can cost money. It waits for the maintainer's approval, and until then O39 stays an assumption.
+- C46 and C54 run Claude Code, which can cost money. They wait for the maintainer's approval, and until then O39 and O50 stay assumptions.
 
 ## Completion criteria
 
 1. Every `planned` and `reused` case passes, and each case marked `yes` was seen failing first.
-2. Both walkthroughs ran, or the maintainer accepted the risk.
-3. E3 and E4 are answered before the code they affect. E1 and E2 are answered or named in the PR.
+2. Every walkthrough ran, or the maintainer accepted the risk.
+3. E1 and E2 are answered or named in the PR.
 4. No case opened a real conversation.
+5. The startup measurements in C61 are recorded for every workload, and none adds more than 2 seconds.
 
 ## Assessment
 
@@ -161,6 +208,10 @@ Pending: plan review hasn't assessed this plan yet.
 ## Open clarifications
 
 - Q1  The final default number of days. 90 is provisional, and the tests run at 90 and 180. Decides: maintainer.
+- Q1 answered: maintainer: 90 days is the initial default, the user can change it, and #1038 revisits it once its observation window is set (session 2026-12-26)
+- E1 answered: maintainer deferred to #1406, and #1400 stays open until its own acceptance criteria are met (session 2026-12-26)
+- E3 answered: maintainer: an unsupported CLI doesn't stop a removal, and gets a short warning when its session is identified (session 2026-12-26)
+- E4 answered: maintainer: saving adds at most 2 seconds to a session start, as an upper bound and not a target. What's left stays listed and is retried, the removal and state deletion checks aren't weakened, and startup is measured before and after the change for typical workloads, large backlogs, and failed saves (session 2026-12-26)
 
 ## Implementation
 
