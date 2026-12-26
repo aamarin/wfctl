@@ -157,7 +157,24 @@ def writes(name: str, call: Mapping[str, Any], file: str) -> Answer:
     text = str(call.get("command", ""))
     if _all_look(text) and not names.search(" ".join(_targets(text))):
         return "no"
-    return _judge(text, names, lambda command: _command_writes(command, names, beside_code=runs_code(text)))
+    hidden = _changes_something_hidden(text)
+    return _judge(text, names, lambda command: _command_writes(command, names, hidden))
+
+
+def _changes_something_hidden(text: str) -> bool:
+    """Whether a command could change a file that the text doesn't name. It could
+    be one that another command here hands it."""
+    return runs_code(text) or any(
+        "$" in " ".join(command.writes) or "$" in command.text and _changes_files(command)
+        for command in _everything(_read(text))[0])
+
+
+def _changes_files(command: _Command) -> bool:
+    name, args = _name(command), command.words[1:]
+    if name == "git":
+        # These change what Git holds, and leave the files as they are.
+        return _git_verb(args)[0] not in (*_GIT_LOOKS, *_GIT_KEEPS_TEXT, "add", "push", "fetch") or _has_a_saving_option(command)
+    return name in (*_WRITERS, *_COPIERS, "uniq") or name == "sed" and _in_place(args) or _has_a_saving_option(command)
 
 
 def _targets(text: str) -> list[str]:
@@ -406,7 +423,7 @@ def _keeps_its_words(command: _Command) -> bool:
     return name in (*_LOOKS, "gh", "wfctl", "mkdir") and name not in _PASSES_ON and not (name == "printf" and "-v" in args)
 
 
-def _command_writes(command: _Command, names: re.Pattern[str], beside_code: bool) -> Answer:
+def _command_writes(command: _Command, names: re.Pattern[str], hidden: bool) -> Answer:
     def named(words: Sequence[str]) -> bool:
         return any(names.search(word) for word in words)
 
@@ -418,13 +435,13 @@ def _command_writes(command: _Command, names: re.Pattern[str], beside_code: bool
         return "no"
     program, args = _name(command), command.words[1:]
     operands = [word for word in args if not word.startswith("-")]
-    if program in _READERS:
+    if program in _READERS and not _prints_names(program, args):
         return "no"
     if program == "git":
         verb, rest = _git_verb(args)
         if verb in ("add", "commit", "tag", "push"):
             return "no"
-        return "no" if verb in _GIT_LOOKS and _only_shows(command, beside_code) else "unclear"
+        return "no" if verb in _GIT_LOOKS and _only_shows(command, hidden) else "unclear"
     if program in _WRITERS:
         return "yes"
     if program == "sed":
@@ -440,13 +457,20 @@ def _command_writes(command: _Command, names: re.Pattern[str], beside_code: bool
         return "no" if program in ("cp", "install") and to_a_file and not into else "unclear"
     if program == "uniq" and len(operands) > 1:
         return "unclear"
-    return "no" if program in (*_LOOKS, "wfctl", "gh") and _only_shows(command, beside_code) else "unclear"
+    return "no" if program in (*_LOOKS, "wfctl", "gh") and _only_shows(command, hidden) else "unclear"
 
 
-def _only_shows(command: _Command, beside_code: bool) -> bool:
+def _prints_names(program: str, args: Sequence[str]) -> bool:
+    """Whether a reader shows the names of files, and not only what they hold."""
+    if program in ("grep", "rg"):
+        return bool(set("lL") & set(_short_options(args))) or any(word.startswith("--files") for word in args)
+    return program == "ls"
+
+
+def _only_shows(command: _Command, hidden: bool) -> bool:
     """Whether a command that looks at a file leaves it alone, and gives its
-    name to no program that could change it."""
-    return not _has_a_saving_option(command) and (not beside_code or _keeps_its_words(command))
+    name to nothing that could change it."""
+    return not _has_a_saving_option(command) and (not hidden or _keeps_its_words(command))
 
 
 def _has_a_saving_option(command: _Command) -> bool:
