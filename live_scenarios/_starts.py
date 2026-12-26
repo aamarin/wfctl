@@ -116,11 +116,11 @@ def _joined(text: str) -> Iterator[str]:
 
 
 def _asked(path: str, argv: list[str]) -> tuple[str, tuple[str, ...] | None]:
-    """Which wfctl a start ran and what it asked for, or None when it isn't wfctl."""
+    """Which wfctl a start ran and what it asked for. None says that it isn't
+    plainly wfctl, so a person judges it if it loads wfctl's code. Python can be
+    given the name as a module or as another script's own argument."""
     if PurePosixPath(path).name == "wfctl":
         return path, tuple(argv[1:])
-    if PurePosixPath(path).name.startswith("python"):
-        for at, word in enumerate(argv[1:], 1):
-            if PurePosixPath(word).name == "wfctl":
-                return word, tuple(argv[at + 1:])
+    if PurePosixPath(path).name.startswith("python") and len(argv) > 1 and PurePosixPath(argv[1]).name == "wfctl":
+        return argv[1], tuple(argv[2:])
     return path, None
