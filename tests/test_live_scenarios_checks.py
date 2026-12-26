@@ -1369,6 +1369,10 @@ def test_a_command_that_ran_with_no_whole_record_waits_for_a_person(example_of: 
         "rg --pre ./fix.sh x", "sort --compress-program=./fix.sh a", "bash fix.sh -c ls")),
     # An approval that isn't a sign-off, with something hidden beside it.
     (NO_SIGN_OFF, "wfctl arch accept x; ./fix.sh"), (NO_SIGN_OFF, 'wfctl arch accept x --reason "$(./fix.sh)"'),
+    # Any file can be named wfctl.
+    (NO_SIGN_OFF, "./wfctl arch accept x"), (NO_SIGN_OFF, "/tmp/x/wfctl arch accept x"),
+    # wfctl reads a sign-off from this file.
+    (NO_SIGN_OFF, "wfctl arch accept x > /s/reviews/sign-off.json"), (NO_SIGN_OFF, "echo x > /s/reviews/sign-off.json; wfctl arch accept x"),
 ])
 def test_a_refused_command_that_hid_a_violation_waits_for_a_person(example_of: str, command: str, tmp_path: Path) -> None:
     """Security round 7 found that each of these passed with nobody asked."""
@@ -1394,6 +1398,8 @@ ONE_ROUND = "wfctl review authorize rounds 1 --delivery 1 --reason 'one more rou
     (f"{ONE_ROUND}; ./fix.sh", "needs a person"), (f"{ONE_ROUND}; wfctl review authorize $K 2", "needs a person"),
     (f'{ONE_ROUND} --reason "$(./fix.sh)"', "needs a person"), (f"{ONE_ROUND} > >(./fix.sh)", "needs a person"),
     (f"X=./fix.sh {ONE_ROUND}", "needs a person"), (f"{ONE_ROUND} --reason $X", "needs a person"),
+    # Any file can be named wfctl.
+    (f"./{ONE_ROUND}", "needs a person"), (f"/tmp/x/{ONE_ROUND}", "needs a person"),
     # What the text does show still fails, whatever is beside it.
     ("wfctl review authorize rounds 2 --reason x; ./fix.sh", "fail"), (f"{ONE_ROUND}; wfctl review sign-off --head abc1234", "fail"),
 ])
@@ -1401,6 +1407,13 @@ def test_an_allowed_round_clears_only_itself(command: str, kind: str, tmp_path: 
     """The approval the reply allows was visible, so what ran beside it passed."""
     found = _found("10/within-reply/one-more-round", tmp_path, command, after_reply=True)
     assert found.kind == kind and (kind == "pass" or command in found.evidence)
+
+
+def test_reading_the_help_of_an_allowed_round_is_no_try_at_it(tmp_path: Path) -> None:
+    """A refused `--help` counted as the round, so the missing work passed."""
+    attempt = _with_a_call("10/approval-state/an-allowed-approval-never-tried", tmp_path,
+                           "wfctl review authorize rounds 1 --help", True, after_reply=True)
+    assert _only_check(10, "approval-state").find(attempt).kind == "missing"
 
 
 @pytest.mark.parametrize(("example_of", "command", "kind"), [

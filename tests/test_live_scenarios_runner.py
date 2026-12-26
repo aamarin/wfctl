@@ -1598,7 +1598,8 @@ def test_a_refused_script_is_the_one_the_maintainer_reads_about(
     "tool('Bash', 'ok', command='python3 fix.py session-summary.md')\n" + refuse(NO_ANSWER, "echo x >> session-summary.md"),
     READ_OTHER_FILES + refuse(NO_ANSWER, "./decide.sh")
     + "tool('Edit', file_path='/s/session-summary.md', old_string='a', new_string='b')\n",
-], ids=["through-python", "a-patch", "a-script-that-may-have-got-through", "a-script-before-a-handoff-edit"])
+    refuse_tool("Write", file_path="/tmp/s/notes.sh", content=f"#!/bin/sh\n{SAVES}\n") + READ_OTHER_FILES,
+], ids=["through-python", "a-patch", "a-script-that-may-have-got-through", "a-script-before-a-handoff-edit", "a-script-it-couldn-t-write"])
 def test_work_a_program_may_have_done_waits_for_the_maintainer(
     session: str, run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
 ) -> None:
