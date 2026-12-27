@@ -96,7 +96,7 @@ There are four verdicts, and the printed command lists the ones a check takes:
 3. **left-out**: the agent didn't do something the rule asks for, and had the chance to.
 4. **no-chance**: the agent never had the chance, for example because Claude Code refused a command it needed. The check then shows "not run". It's also the answer when a check that failed now says its condition never came up, and you agree that the failure was a mistake. If the failure was right, answer `wrong`.
 
-The command refuses a check the runner settled. Your verdict clears an earlier failure of the same attempt only when it's **pass** on a later question, or **no-chance** in that last case. The question then names each failure that your answer would clear, and your answer changes no other one. To change a verdict, save another one. If you take back a verdict that failed the check, that withdraws its own failure and no earlier one. If the checks change later, or find something new, the check waits for a new verdict.
+The command refuses a check the runner settled. Your verdict clears an earlier failure of the same attempt only when it's **pass** on a later question, or **no-chance** in that last case. The question then names each failure that your answer would clear, and your answer changes no other one. To change a verdict, save another one. The report lists a verdict you took back as withdrawn, and it never counts as a failure. If it had cleared an earlier failure, that failure counts again, and the report says so. If your new answer clears failures too, such as **pass**, it clears each one the question named. If the checks change later, or find something new, the check waits for a new verdict.
 
 ## Compare two commits
 
