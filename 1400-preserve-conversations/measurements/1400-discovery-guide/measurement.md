@@ -33,7 +33,7 @@ Left out: 4 review passes and 8 rounds recorded in the shared spec folder before
 | security 5 | 1 medium, 1 low | unavailable | completed |
 
 - Verify runs: 8, of which 8 passed
-- Sign-offs: 1
+- Sign-offs: 2
 - PR: 1,409
 
 ### More review
@@ -59,35 +59,35 @@ Left out: 4 review passes and 8 rounds recorded in the shared spec folder before
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 704 | measured |
-| tokens.cache_write | 3,782,906 | measured |
-| tokens.cache_read | 54,048,757 | measured |
-| tokens.output | 410,909 | measured |
-| calls | 346 | measured |
-| agent_time | 7,573 | measured |
-| agent_effort | 9,918 | measured |
+| tokens.input | 734 | measured |
+| tokens.cache_write | 4,043,008 | measured |
+| tokens.cache_read | 57,661,743 | measured |
+| tokens.output | 420,381 | measured |
+| calls | 361 | measured |
+| agent_time | 8,050 | measured |
+| agent_effort | 10,394 | measured |
 | uncertain_effort | 0 | measured |
 | measuring_time | 0 | measured |
-| waiting_time | 31,599 | measured |
-| prompts | 10 | measured |
-| compactions | 3 | measured |
+| waiting_time | 35,121 | measured |
+| prompts | 15 | measured |
+| compactions | 4 | measured |
 | review_time | 1,586 | measured |
 | restarts | 0 | measured |
 | pr_opened | 1,409 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 21 | 28317 | — | — | 789 |
+| unattributed | 36 | 37789 | — | — | 1257 |
 | review | 234 | 277726 | 0 | 277726 | 2847 |
 | correction | 91 | 104866 | 0 | 104866 | 6145 |
 
-- Attributed: 93% of output tokens (0% recorded, 93% inferred)
-- Unattributed: no-step-event 28,317
+- Attributed: 91% of output tokens (0% recorded, 91% inferred)
+- Unattributed: no-step-event 37,789
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
-| unknown | 346 | 410909 | 9781 |
+| unknown | 361 | 420381 | 10249 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
