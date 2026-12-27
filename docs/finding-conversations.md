@@ -38,7 +38,7 @@ Each list below can leave sessions out, so a short one doesn't show that there w
 
 **Claude Code.** Run `claude --resume` in the repository. In the list, `Ctrl+W` shows every worktree and `Ctrl+B` keeps only the current branch. The list leaves out sessions started with `claude -p`, the Agent SDK, or `/loop`. `claude --from-pr <number>` lists the sessions linked to a PR. Claude Code links the session that created the PR, so earlier sessions usually aren't there.
 
-Use the list only to identify a session. `Space` previews a conversation, and choosing one resumes it, so your next message sends it to the model provider. Do neither until you've checked the session's branches. The list also shows session titles, so press `Ctrl+W` only if your approval covers the other worktrees.
+The list opens conversations, so use it only for sessions your approval covers. `Space` previews one, and choosing one resumes it, so your next message sends it to the model provider. The list also shows titles from every branch used in the worktree, and `Ctrl+W` adds the other worktrees. If you can't tell which branches a session covers, use the file checks below, which print no conversation text, or ask the maintainer.
 
 **From wfctl's event log.** This prints each session wfctl logged for a branch and whether its file is in the current Claude Code folder. It prints only IDs and paths, and opens no conversation:
 
@@ -56,11 +56,17 @@ grep -hoE '"session(_id)?": *"[0-9a-f-]{36}"' "$state/events.jsonl" |
 An ID that isn't found there can still be on this machine. Before you call it missing:
 
 1. Repeat the check for each `CLAUDE_CONFIG_DIR` you've used.
-2. Run `find "$projects/" "$state" -name '<session-id>*'`. It also finds a file Claude Code renamed, and a copy wfctl saved when it removed the worktree.
+2. In the same shell, run `find "$projects/" "$state" -name '<session-id>*'`. It also finds a file Claude Code renamed, and a copy wfctl saved when it removed the worktree.
 
 The log can be incomplete too. wfctl logs a session only when it knows the session's ID, and work done on another branch is in that branch's log. If the check says `events.jsonl` doesn't exist, wfctl has no log for that branch name on this machine. Note each of these as a gap.
 
-**Bob Shell.** `bob --list-tasks all` lists the current workspace's saved tasks, and `/export` saves the open one. Bob Shell and Bob IDE share task history, so a task may have started in either one. This comes from IBM's published pages, and we haven't tested it. If wfctl's Bob Shell hooks are installed, the event log can hold Bob Shell session IDs too. The check above looks only in Claude Code's folder, so an ID it can't find may be a Bob Shell session.
+**From the files.** In the same shell, this prints the name of each Claude Code file that records the branch, including sessions wfctl didn't log. It matches that branch name in every repository on the machine, so check the folder in each path:
+
+```bash
+grep -lE '"gitBranch": *"<branch>"' "$projects"/*/*.jsonl
+```
+
+**Bob Shell.** `bob --list-tasks all` lists the current workspace's saved tasks, and `/export` saves the open one. Bob Shell and Bob IDE share task history, so a task may have started in either one. This comes from IBM's published pages, and we haven't tested it. If wfctl's Bob Shell hooks are installed, the event log can hold Bob Shell session IDs too. The event log check looks only in Claude Code's folder, so an ID it can't find may be a Bob Shell session.
 
 ### Check a file's branches
 
@@ -101,11 +107,13 @@ wfctl doesn't support these setups, and it doesn't warn you about them.
 | Setup | What happens |
 | --- | --- |
 | `CLAUDE_CONFIG_DIR` points inside a worktree, and Git ignores that folder | Removing the worktree deletes the conversations. Don't list the folder under `save_on_remove` in `wfctl.json` to keep them, since a listed folder is copied and pushed as in the next row |
-| `CLAUDE_CONFIG_DIR` points inside a worktree, and Git doesn't ignore the folder | wfctl's removal hook copies the whole folder to the state folder, and pushes it if the state folder has a remote. That includes the conversations, `settings.json`, and `.credentials.json` if your login is saved there. #1404 covers the conversations |
+| `CLAUDE_CONFIG_DIR` points inside a worktree, and Git doesn't ignore the folder | wfctl's removal hook copies the whole folder to the state folder, and pushes it if the state folder has a remote. That's everything Claude Code keeps there, such as conversations, settings, tokens, and a saved login. #1404 covers only the conversations |
 | A conversation is exported into a worktree | The same two outcomes, depending on whether Git ignores the file. Bob Shell's `/export` saves to the workspace by default, so give it a path outside |
 | A machine is retired | Every conversation kept only there is lost. #1406 covers recovery, and nothing protects against this today |
 
-Before you remove a worktree, run `echo "$CLAUDE_CONFIG_DIR"` in the shell its sessions used. If it prints a path inside the worktree, move that folder out first. If a folder with a saved login was already pushed, treat the login as exposed and revoke it, since deleting the file leaves it in the Git history.
+Before you remove a worktree, run `echo "$CLAUDE_CONFIG_DIR"` in the shell its sessions used. If it prints a path inside the worktree, move that folder out first.
+
+If the folder was already pushed, treat every secret in it as exposed, and revoke or replace each one. That covers a saved login, any token in its settings, and any secret a conversation printed. Deleting the files leaves them in the Git history.
 
 ## What this guide is based on
 
