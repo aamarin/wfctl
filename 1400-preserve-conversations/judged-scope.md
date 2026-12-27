@@ -6,6 +6,17 @@ A maintainer can reconstruct how a recent wfctl delivery unfolded across session
 
 The first release covers **Claude Code and IBM Bob Shell**. Keep each CLI’s discovery and recovery rules separate so another CLI can be added later (#883). Defer other runtimes and a general plugin framework.
 
+## Current direction: assess discovery before building an archive
+
+Pause the previous automatic-copy plan and further reviews of that plan. Preserve the criteria below for comparison. The next deliverable is a reduced scope proposal for maintainer review. No deferred criterion counts as delivered.
+
+1. Use the #1181 review of two recent merged PRs to identify what the existing evidence can answer. Reuse its results if available. Record only the gaps that affect a decision. Respect the separate authorization for any local transcript access.
+2. Compare native history and `wfctl measure` with the discovery options in #1156. Check whether CASS or Entire can identify the correct branch, session, continuation, and missing evidence. Check whether Claude Code insights or IBM Labs Bob Insights can help locate the relevant exchanges. Verify Bob **Shell** support separately from IDE support. A friction score alone cannot establish a cause.
+3. Recommend the smallest approach, including no new command if existing tools suffice. Separate confirmed expiry from unavailable hosts and unknown causes. Note any risk before retiring a host. Give #1406 the minimum evidence needed for recovery and leave reviewer capture to #1407.
+4. Map every existing criterion to retained, proposed for deferral, or proposed for removal, with the consequence and owner. Record what finding would justify revisiting automatic copies. Submit the proposal before rewriting accepted records or resuming implementation planning.
+
+#1156 owns the broader comparison. This branch need not wait for it or repeat it. Use documentation and synthetic examples for third-party comparisons. Do not expose private histories to new tools or change retention settings.
+
 ## What the evidence must let us answer
 
 | Question | Evidence to recover or link | Existing work |
