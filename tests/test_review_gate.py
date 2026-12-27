@@ -26,7 +26,14 @@ from wfctl.guard import _hook
 from wfctl.core._paths import resolve_agent_dir
 from wfctl.evidence import review_folders
 
-from tests.conftest import BRANCH_ID, cpu_time_under, from_template, git_repo, give_id
+from tests.conftest import (
+    BRANCH_ID,
+    TEMPLATE_CONFIG,
+    cpu_time_under,
+    from_template,
+    git_repo,
+    give_id,
+)
 
 REPO = Path(__file__).resolve().parent.parent
 THIS_REPO = "acme/widgets"
@@ -120,9 +127,12 @@ def _build_repos(tmp_path: Path) -> None:
     tmp_path.mkdir()
     origin = tmp_path / "origin.git"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    # A push starts maintenance in the repository it reaches, and an older Git
+    # reads only this setting there, not `maintenance.auto`.
+    git(origin, "config", "receive.autogc", "false")
     main = tmp_path / "widgets"
     subprocess.run(["git", "init", "-q", "-b", "main", str(main)], check=True)
-    for key, val in (("user.email", "test@test.com"), ("user.name", "Test")):
+    for key, val in TEMPLATE_CONFIG:
         git(main, "config", key, val)
     commit(main, "init")
     git(main, "remote", "add", "origin", str(origin))
