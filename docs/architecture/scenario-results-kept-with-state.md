@@ -92,3 +92,4 @@ If nothing proves that the session used only the tested wfctl, the attempt reads
 - 2026-12-27  amended     — #1245: a pass clears an earlier failure of the same attempt for good, a condition that never came up doesn't clear one, and the maintainer can correct a mistaken failure to not run
 - 2026-12-27  amended     — #1245: a question names each failure its answer would clear, a verdict clears no other one, a verdict that was taken back stays listed without counting as a failure, and an earlier failure it had cleared counts again
 - 2026-12-27  amended     — #1245: an answer an agent saves is a recommendation that changes no result, only a check's own pass clears a failure, and a check that needs the maintainer stays pending until their decision can be recorded
+- 2026-12-27  accepted    — approved at the permission prompt · drawing drawings/scenario-results-kept-with-state-data-flow.svg sha256:274057c54af7
