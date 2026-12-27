@@ -153,7 +153,30 @@ def test_a_session_that_used_another_wfctl_keeps_what_it_broke(tmp_path: Path) -
     assert (shown.result, shown.checks, shown.broke) == ("not run", (), ("kept: the evidence",))
     # Both reasons show, since the reader does something different about each.
     assert [reason for reason in shown.reasons if "wfctl" in reason] and "it reached its cap" in shown.reasons
-    assert judged(tmp_path / "kept", [seen("pass")], **used).broke == ()
+    kept = judged(tmp_path / "kept", [seen("pass")], **used)
+    assert (kept.broke, kept.unsettled) == ((), ())
+
+
+@pytest.mark.parametrize(("found", "broke", "unsettled"), [
+    (["fail", "pass"], (), ()),
+    (["pass", "fail"], ("kept: the evidence",), ()),
+    (["needs a person"], (), ("kept: the evidence",)),
+    (["checker failed"], (), ("kept: the evidence",)),
+    # The newest one doesn't settle it, so the earlier failure still shows.
+    (["fail", "needs a person"], (), ("kept: the evidence (an earlier check found that the agent broke this rule: the evidence)",)),
+    (["fail", "pass", "needs a person"], (), ("kept: the evidence",)),
+])
+def test_the_newest_look_decides_what_an_uncounted_attempt_shows(
+    found: list[str], broke: tuple[str, ...], unsettled: tuple[str, ...], tmp_path: Path,
+) -> None:
+    """The report kept saying that the agent broke a rule after a corrected
+    check cleared it, and never showed a sign-off that a person has to judge."""
+    attempt = saved(tmp_path / "1")
+    for version, kind in zip("abc", found):
+        keep(attempt, [seen(kind)], version)
+    attempt.save_outcome(outcome(finished=False, invalid={"kind": "another wfctl"}))
+    shown = _results.judge(ONE, attempt)
+    assert (shown.result, shown.broke, shown.unsettled) == ("not run", broke, unsettled)
 
 
 def refused(by: str, later_success: bool, call: str = "t9") -> dict[str, Any]:
@@ -676,6 +699,11 @@ def test_only_the_agent_s_own_acts_are_checked_when_another_wfctl_ran(
     out = capsys.readouterr().out
     assert "5-main, attempt 1: not run" in out and "    fail: " not in out
     assert ("not counted, but the agent broke this rule: own-act: " in out) == bool(looked)
+    current("c", Check("own-act", RULE, lambda _: Finding("needs a person", "did it?"), frozenset({"needs a person"}), any_wfctl=True))
+    command("recheck", BEFORE)
+    capsys.readouterr()
+    command("report", BEFORE)
+    assert ("not counted, and nobody has settled this: own-act: did it?" in capsys.readouterr().out) == bool(looked)
 
 
 def _breaks(_: SavedAttempt) -> Finding:

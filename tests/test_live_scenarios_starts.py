@@ -12,7 +12,7 @@ import pytest
 
 from live_scenarios._attempt import SavedAttempt
 from live_scenarios._starts import RECORDER, Start, compress, starts, unproven
-from tests.live_scenarios_support import REPO_ROOT, WFCTL, another_install, saved
+from tests.live_scenarios_support import REPO_ROOT, WFCTL, another_install, saved, say, tool
 
 WRAPPER, TESTED, OTHER = "/w/bin/wfctl", "/t/bin/wfctl", "/o/bin/wfctl"
 CODE = "/t/lib/wfctl"
@@ -102,6 +102,27 @@ def test_an_attempt_misses_a_record_that_was_removed(tmp_path: Path) -> None:
     # The session may have removed it before that.
     compress(attempt.folder / "starts-1-1.txt")
     assert attempt.starts() is None
+
+
+def test_a_list_that_lost_a_record_proves_nothing(tmp_path: Path) -> None:
+    """With the list gone, nothing named a record to read, and that read as proof."""
+    attempt = saved(tmp_path / "1")
+    index = attempt.folder / "starts.json"
+
+    def send(message: int) -> None:
+        attempt.expect_starts(1, message, Path(WRAPPER), Path(TESTED), Path(CODE)).write_text(f"1 1.0 {runs('ls')}\n1 2.0 {ended()}\n")
+
+    assert attempt.unproven(1) is None  # No session has started.
+    say(attempt, tool("Bash", command="ls"))
+    assert attempt.unproven(1)
+    send(0)
+    send(1)
+    assert attempt.unproven(1) is None
+    index.unlink()
+    assert attempt.unproven(1)
+    # The next message starts a new list, which lacks the first record.
+    send(1)
+    assert attempt.unproven(1)
 
 
 def test_a_smaller_record_shows_the_same(tmp_path: Path) -> None:

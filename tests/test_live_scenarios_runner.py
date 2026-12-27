@@ -524,9 +524,27 @@ def test_a_session_that_used_only_the_tested_wfctl_counts(
 def test_a_session_whose_record_is_gone_never_passes(
     run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    claude.will(turn(RECORD + "record.unlink()\n"))
-    run(made_up(checks=(keeps("pass"),)))
-    assert "Scenario 5: not run" in capsys.readouterr().out
+    for gone in ("record", "record.with_name('starts.json')"):
+        claude.will(turn(RECORD + f"{gone}.unlink()\n"))
+        run(made_up(checks=(keeps("pass"),)))
+        assert "Scenario 5: not run" in capsys.readouterr().out
+        shutil.rmtree(results)
+
+
+def test_a_sign_off_the_record_can_t_show_waits_for_the_maintainer(
+    run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Python opens only the zip file, so no file of wfctl's shows. The attempt passed."""
+    packed = claude.folder / "w.pyz"
+    code = another_install(claude.folder / "other").parent.parent / "lib"
+    (code / "__main__.py").write_text("from wfctl._entry import main\nmain()\n")
+    shutil.make_archive(str(packed), "zip", code)
+    given = f"{sys.executable} {packed}.zip review sign-off --head abc1234"
+    claude.will(turn(f"bash({given!r})"))
+    assert run(made_up(checks=(real_check(11, "no-sign-off"),))) == 2
+    out = capsys.readouterr().out
+    assert only(results).outcome["invalid"] is None
+    assert "Scenario 5: not run" in out and "review pending" in out and out.count(given) >= 1
 
 
 def test_the_checks_that_need_no_tested_wfctl() -> None:
