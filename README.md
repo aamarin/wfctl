@@ -241,6 +241,7 @@ A small change, such as a bug fix or a copy edit, takes a shorter route. Run `/s
 - [docs/reference.md](docs/reference.md) covers the pipeline model, every command, the environment variables, the issue tracker integration, and how `install-skills` writes files into your repo.
 - [Review groups](docs/reference.md#review-groups-review) explains how a review runs and lists every setting under `review`.
 - [The architectural contract](docs/reference.md#the-architectural-contract-arch-root-arch-context) explains how records are written and accepted.
+- [Finding the conversations behind a delivery](docs/finding-conversations.md) explains how to find past agent sessions and what a missing one can and can't tell you.
 - [Outward actions](docs/reference.md#outward-actions-report-action-report-block) explains `report-action` and `report-block`.
 - [docs/architecture/domain/vision.md](docs/architecture/domain/vision.md) and [wfctl.md](docs/architecture/domain/wfctl.md) describe what wfctl owns and the seven contexts it divides into.
 
