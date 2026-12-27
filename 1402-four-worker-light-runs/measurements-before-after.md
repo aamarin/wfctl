@@ -82,6 +82,8 @@ Clean batches only, in seconds.
 - **Small selections pay first.** The two 3-file selections go from 10 to 17
   seconds at three worktrees, from 11 to 26 at five, and from 15 to 44 at eight.
   Alone, they stay at about 8.
+- **At eight worktrees, every size pays.** All 16 selections have a slower median,
+  from under 1 second for a 19-file one to about 180 seconds for a 10-file one.
 
 Disturbed batches, which show the change beside other sessions' work:
 
