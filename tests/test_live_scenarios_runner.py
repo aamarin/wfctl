@@ -2209,14 +2209,14 @@ def test_one_check_never_changes_what_another_shows(
 def test_a_second_verdict_corrects_the_first_and_both_stay(
     again: Callable[..., tuple[int, str]], results: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The maintainer can change their mind about the same evidence, and a
-    failure they reported stays in the history."""
+    """The maintainer can change their mind about the same evidence, and the
+    history shows both answers."""
     _, first = again("a", finds("needs a person", "a reply"))
     assert [judge_step(first, said, results) for said in ("wrong", "pass")] == [0, 0]
     capsys.readouterr()
     code, out = again("a", finds("needs a person", "a reply"))
     assert (shown(out, "made-up")[0], code) == ("pass", 0)
-    assert "failed in step 1: the maintainer said wrong" in out
+    assert "withdrawn in step 1: the maintainer said wrong" in out and "failed in" not in out
     code, out = again("b", breaks())
     assert (shown(out, "made-up")[0], code) == ("not run", 2)
 

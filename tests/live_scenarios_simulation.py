@@ -88,7 +88,7 @@ LOOKS = ("sees it", "asks", "asks with more", "crashes", "mistaken", "says it ne
 ANSWERS = ("", "pass", "blame", "late pass", "late blame", "blame, then pass")
 # The maintainer takes their own verdict back, which settles nothing.
 TAKEN_BACK = "blame, then no chance"
-PASS_TAKEN_BACK = "pass, then no chance"
+PASSES_TAKEN_BACK = ("pass, then no chance", "pass, then blame")
 
 
 def found(facts: Facts, look: str, at: int) -> dict[str, Any]:
@@ -521,7 +521,7 @@ def attempts(steps: int, paired: int) -> Iterable[tuple[Setting, tuple[Facts, ..
     # The shortest histories come first, so a defect is noticed early. Telling a failure that counts from a verdict that
     # was taken back needs three steps, so those few looks are always tried.
     taken_back = product(product(("sees it", "asks", "says it never came up"), ("", TAKEN_BACK)), repeat=3)
-    pass_taken_back = product(product(("sees it", "asks", "says it never came up"), ("", PASS_TAKEN_BACK)), repeat=2)
+    pass_taken_back = product(product(("sees it", "asks", "says it never came up"), ("", "blame", *PASSES_TAKEN_BACK)), repeat=2)
     for history, setting in product([*histories(steps), *taken_back, *pass_taken_back], SETTINGS):
         for facts in possible_facts(setting):
             yield setting, (facts,), (history,)
