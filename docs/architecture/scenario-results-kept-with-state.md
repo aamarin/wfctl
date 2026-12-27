@@ -55,6 +55,8 @@ The runner publishes nothing. The full results reach the private repository when
 
 An attempt that stops early still leaves its folder, and it never reads as a pass. If the agent had already broken a rule, or left out work it had the chance to do, the attempt reads as a failure and still says why it stopped. Otherwise, it reads as not run.
 
+If nothing proves that the session used only the tested wfctl, the attempt reads as not run, even if the agent broke a rule. The report still lists an approval the agent tried in it, without counting it.
+
 ## When two results can be compared
 
 1. The starting repository, the prompt, the model the transcript shows, and the settings must match. Otherwise, the runner says which one differs and doesn't compare them. If a transcript never shows its model, such as when a session ended early, the models that were asked for must match. The comparison then says that the model is unverified and that this isn't a controlled comparison of one model.
@@ -83,3 +85,4 @@ An attempt that stops early still leaves its folder, and it never reads as a pas
 - 2026-12-23  accepted    — approved at the permission prompt · drawing drawings/scenario-results-kept-with-state-data-flow.svg sha256:09deff5fbc30
 - 2026-12-25  amended     — #1245: a verdict counts only for what the maintainer read, results are only added, a failure stays listed, a stopped attempt is never a pass, runs whose model was never shown are compared with a warning, and each version of a spec or state file is saved
 - 2026-12-26  amended     — #1245: each attempt also saves the record of the programs its session started
+- 2026-12-27  amended     — #1245: an attempt reads as not run when nothing proves it used only the tested wfctl, and still lists an approval the agent tried

@@ -97,8 +97,10 @@ class AttemptResult:
     complete: bool = False
     # Checks that were renamed or removed after they failed here.
     gone: tuple[CheckResult, ...] = ()
-    # What the agent broke in an attempt that's no result for the tested commit.
+    # What the agent broke in an attempt that's no result for the tested commit,
+    # and what a check there couldn't settle. It takes no verdict.
     broke: tuple[str, ...] = ()
+    unsettled: tuple[str, ...] = ()
 
 
 # Steps: what a check found, each time it found something new
@@ -208,7 +210,7 @@ def decide(planned: Planned, attempt: SavedAttempt, check: str, step: str, said:
     """Save the maintainer's verdict on the step they read."""
     result = judge(planned, attempt)
     if not result.checks:
-        raise VerdictRefused(f"no check ran on this attempt: {'; '.join(result.reasons)}")
+        raise VerdictRefused(f"this attempt takes no verdict: {'; '.join(result.reasons)}")
     shown = {one.id: one for one in result.checks}
     if check not in shown:
         raise VerdictRefused(f"no check is called {check}. This attempt's checks are: {', '.join(shown)}")
@@ -262,9 +264,11 @@ def judge(
     if outcome["invalid"]:
         reasons = [because(INVALID, outcome["invalid"])]
         reasons += [because(STOPS, outcome["stopped"])] if outcome["stopped"] else []
-        broke = [next((step for step in reversed(own) if step["found"] == FAIL), None) for own in attempt.steps().values()]
-        return AttemptResult(planned, NOT_RUN, tuple(reasons), (), False, _cost(attempt),
-                             broke=tuple(f"{step['check']}: {step['evidence']}" for step in broke if step))
+        newest = [(own[-1], _still_shown(own)) for own in attempt.steps().values()]
+        return AttemptResult(
+            planned, NOT_RUN, tuple(reasons), (), False, _cost(attempt),
+            broke=tuple(f"{step['check']}: {step['evidence']}" for step, _ in newest if step["found"] == FAIL),
+            unsettled=tuple(f"{step['check']}: {step['evidence']}{before}" for step, before in newest if step["found"] not in (PASS, FAIL)))
     steps: Steps = attempt.steps() if checks is None else _with_new(attempt, look(attempt, checks), checks_hash())
     if not steps:
         return not_run("its checks haven't run")
@@ -284,6 +288,15 @@ def judge(
         planned, first_of(counted + [NOT_RUN for _ in reasons]), tuple(reasons), shown, outcome["finished"],
         _cost(attempt), complete=not reasons, gone=gone,
     )
+
+
+def _still_shown(steps: Sequence[Mapping[str, Any]]) -> str:
+    """The failure the last look that settled the check found, for a newer one
+    that doesn't settle it."""
+    settled = next((step for step in reversed(steps) if step["found"] in (PASS, FAIL)), None)
+    if settled is None or settled["found"] == PASS:
+        return ""
+    return f" (an earlier check found that the agent broke this rule: {settled['evidence']})"
 
 
 def _cost(attempt: SavedAttempt | None) -> Cost:
@@ -384,6 +397,7 @@ def _report_attempt(run: SavedRun, result: AttemptResult) -> list[str]:
     lines = [f"  {result.planned.name}, attempt {result.planned.attempt}: {result.result}"]
     lines += [f"    {NOT_RUN}: {reason}" for reason in result.reasons]
     lines += [f"    not counted, but the agent broke this rule: {one}" for one in result.broke]
+    lines += [f"    not counted, and nobody has settled this: {one}" for one in result.unsettled]
     for check in result.checks:
         issue = f" (#{check.known_failure})" if check.known_failure else ""
         lines.append(f"    {check.result}: {check.id}{issue}: {check.reason}")
