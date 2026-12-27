@@ -14,7 +14,7 @@ The live scenario runner saves each attempt in full, transcript included, in one
 
 ![The state folder keeps the full results, and the public spec folder gets only a summary.](drawings/scenario-results-kept-with-state-data-flow.svg)
 
-A solid arrow is a write, and a dotted arrow is a file read later. The red edge is what the runner refuses.
+A solid arrow is a write, and a dotted arrow is a file read later. The red edge is what the runner refuses. The maintainer isn't shown, since nothing here can record their decision yet.
 
 ## Context
 

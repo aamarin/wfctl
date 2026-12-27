@@ -51,7 +51,7 @@
   <rect x="330" y="240" width="170" height="54" rx="6" class="box"/>
   <text x="415" y="263" text-anchor="middle" class="name"><tspan x="415">summary in the</tspan><tspan x="415" dy="1.3em">spec folder</tspan></text>
   <rect x="650" y="240" width="190" height="54" rx="6" class="box"/>
-  <text x="745" y="272" text-anchor="middle" class="name">maintainer</text>
+  <text x="745" y="272" text-anchor="middle" class="name">agent that ran it</text>
   <path d="M190,87 H328" class="edge later" marker-end="url(#arrow)"/>
   <text x="259" y="78" text-anchor="middle" class="label">transcript, files</text>
   <path d="M500,76 H648" class="edge" marker-end="url(#arrow)"/>
@@ -61,7 +61,7 @@
   <path d="M415,114 V238" class="edge" marker-end="url(#arrow)"/>
   <text x="405" y="180" text-anchor="end" class="label">writes counts, cost</text>
   <path d="M745,240 V116" class="edge" marker-end="url(#arrow)"/>
-  <text x="735" y="190" text-anchor="end" class="label">saves a verdict</text>
+  <text x="735" y="190" text-anchor="end" class="label">recommends an answer</text>
   <path d="M105,114 V267 H328" class="refused-edge"/>
   <text x="322" y="272" text-anchor="middle" class="refused-label">✗</text>
   <text x="115" y="256" text-anchor="start" class="refused-label">transcript text made public</text>
