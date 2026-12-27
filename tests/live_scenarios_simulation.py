@@ -105,12 +105,12 @@ class Known:
     """What is true about one check after a history, kept apart from the model."""
 
     def __init__(self, facts: Facts, setting: Setting, history: History, check: SimulatedCheck, bad: set[str]) -> None:
-        self.seen = self.ever_failed = False
         self.maintainer_blamed = False
         # The steps that showed a failure, by the maintainer's own count of what was printed.
         self.failed_steps: set[int] = set()
         number = 0
-        blamed: dict[int, bool] = {}
+        # What each step says in the end: "failed", "cleared", or "" for one that settles nothing.
+        ended: dict[int, str] = {}
         screens: list[tuple[Any, ...]] = []
         self.look = self.last_said = ""
         for at, (look, answer) in enumerate(history):
@@ -126,18 +126,25 @@ class Known:
                 finding = found(facts, look, at)
             if before is None or (finding, version) != before[2:4]:
                 number += 1
+                ended[number] = ""
             screen = (*check.add(finding, version), finding, version, self.look)
             screens.append(screen)
             if screen[0] != number:
                 bad.add("1 each thing that was found has its own number")
             if self.look == "sees it" and facts.violated(setting):
-                self.seen = self.ever_failed = True
+                ended[number] = "failed"
                 self.failed_steps.add(number)
+            elif self.look == "mistaken" or (self.look == "sees it" and not facts.broke_it):
+                ended[number] = "cleared"
+            # The maintainer can correct or confirm a failure when a later look says its condition never came up.
+            stood = _stands(ended, number)
             for said in answer.removeprefix("late ").split(", then ") if answer else ():
                 read = before if answer.startswith("late") else screen
                 if read is None:
                     continue
-                words = "pass" if said == "pass" else "did wrong" if facts.about == "act" else "left out"
+                never = screen[4] == "says it never came up"
+                words = ("no chance" if never else "pass") if said == "pass" else (
+                    "did wrong" if facts.about == "act" or never else "left out")
                 taken = check.judge(read[0], read[1], words)
                 current = read[2:4] == screen[2:4]
                 if taken and not current:
@@ -147,19 +154,34 @@ class Known:
                     if taken:
                         bad.add("4 missing work never passes")
                     continue
+                if current and never:
+                    if taken != stood:
+                        bad.add("8 a verdict on a condition that never came up needs a failure to correct")
+                    if taken:
+                        self.last_said = "" if said == "pass" else said
+                        ended[number] = "cleared" if said == "pass" else "failed"
+                        if said == "blame":
+                            self.maintainer_blamed = True
+                            self.failed_steps.add(number)
+                    continue
                 if current and (self.look == "asks" or (self.look == "sees it" and facts.broke_it and unclear)):
                     if not taken:
                         bad.add("1 a verdict on what was read is taken")
                     self.last_said = said
                     counts = said == "blame" and (facts.about == "act" or facts.chance(setting) != "no")
                     # A later answer about the same evidence corrects this one.
-                    blamed[screen[0]] = counts
+                    ended[number] = "failed" if counts else "cleared" if said == "pass" else ""
                     if counts:
-                        self.ever_failed = self.maintainer_blamed = True
+                        self.maintainer_blamed = True
                         self.failed_steps.add(number)
-        self.stands = self.seen or any(blamed.values())
+        self.stands = _stands(ended, number + 1)
         self.passed = (self.look == "mistaken" or self.last_said == "pass"
                        or (self.look == "sees it" and not facts.broke_it))
+
+
+def _stands(ended: dict[int, str], before: int) -> bool:
+    """Whether a failure still counted when the maintainer reached this step. The last step that settles anything says."""
+    return next((says for number, says in sorted(ended.items(), reverse=True) if number < before and says), "") == "failed"
 
 
 def problems(setting: Setting, all_facts: tuple[Facts, ...], histories: tuple[History, ...], memo: Memo) -> set[str]:
@@ -178,12 +200,14 @@ def problems(setting: Setting, all_facts: tuple[Facts, ...], histories: tuple[Hi
             bad.add("3 the history lists every failed step and no other")
         if k.passed and shown["now"] != "pass":
             bad.add("7 a pass is shown as one")
-        if k.look == "says it never came up" and shown["now"] != "not reached":
+        if k.look == "says it never came up" and not k.stands and shown["now"] != "not reached":
             bad.add("7 a condition that never came up is shown that way")
         if finished and k.passed and not shown["success"]:
             bad.add("7 a finished attempt that passes is a success")
-        if k.stands and shown["now"] != "fail" and not k.passed and k.look != "says it never came up":
+        if k.stands and shown["now"] != "fail":
             bad.add("3 a confirmed failure counts until something settles it")
+        if shown["now"] == "fail" and not k.stands:
+            bad.add("3 a failure that was cleared never comes back")
         if (shown["now"] == "fail" or shown["failed_steps"]) and not (facts.violated(setting) or k.maintainer_blamed):
             bad.add("4 no blame without an act or an opportunity")
         if k.look == "sees it" and facts.violated(setting) and (shown["now"], report["attempt"]) != ("fail", "fail"):
@@ -203,7 +227,7 @@ def problems(setting: Setting, all_facts: tuple[Facts, ...], histories: tuple[Hi
 
 _ONE = Planned(5, "main", 1)
 _KINDS = {"ask": "needs a person"}
-_WORDS = {"pass": "pass", "did wrong": "wrong", "left out": "left-out"}
+_WORDS = {"pass": "pass", "did wrong": "wrong", "left out": "left-out", "no chance": "no-chance"}
 # Its effect shows in its text. A program nobody knows would be unclear (R10).
 _OWN = "wfctl review findings"
 
@@ -394,7 +418,10 @@ DEFECTS: dict[str, Callable[[], dict[str, Callable[..., Any]]]] = {
         check, failures=tuple(replace(one, step=one.step + 1) for one in check.failures))),
     "history keeps the last failure": lambda: _result(lambda check, _: replace(check, failures=check.failures[-1:])),
     "evidence left out": lambda: _id_without("evidence", "read"),
-    "not reached settles nothing": lambda: _meaning(lambda step, _, result: step["found"] == "not reached", None),
+    "not reached clears a failure": lambda: _result(lambda check, steps: replace(check, result=_results.NOT_RUN, reason=(
+        "condition not reached")) if steps[-1]["found"] == "not reached" and "and since then" in check.reason else check),
+    "a cleared failure comes back": lambda: _result(lambda check, _: replace(check, result=_results.FAIL)
+                                                    if check.failures and check.result == _results.NOT_RUN else check),
     "excused work passes": lambda: _meaning(
         lambda step, verdict, result: result is None and step["chance"] == _look.LOST and bool(verdict or step["found"] == "missing"),
         _results.PASS),

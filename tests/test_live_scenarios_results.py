@@ -157,10 +157,10 @@ def _history_of(tmp_path: Path, steps: list[dict[str, Any]], valid: str, newest:
     shutil.rmtree(run.folder_of(ONE) / "steps")
     attempt = run.attempt(ONE)
     assert attempt is not None
-    for version, one in zip("abc", steps):
+    for version, one in zip("abcd", steps):
         keep(attempt, [one], version)
     if newest != "kept":
-        keep(attempt, [seen("pass", id=newest)], "d")
+        keep(attempt, [seen("pass", id=newest)], "e")
     return run
 
 
@@ -176,16 +176,33 @@ def _history_of(tmp_path: Path, steps: list[dict[str, Any]], valid: str, newest:
     # The newest look settles nothing, so the failure stands.
     ([seen("fail"), seen("checker failed")], "fail",
      ["fail: kept: the evidence (step 1, and since then checker failure: the evidence)", "failed in step 1: the evidence"]),
-    # It stands again here, and the line has to say that a check had cleared it.
-    ([seen("fail"), seen("pass"), seen("checker failed")], "fail",
-     ["fail: kept: the evidence (step 1, though step 2 passed, and since then checker failure: the evidence)",
+    # A pass clears it for good, whatever the next look can't tell.
+    ([seen("fail"), seen("pass"), seen("checker failed")], "not run",
+     ["not run: kept: checker failure: the evidence", "failed in step 1: the evidence", "cleared in step 2: the evidence"]),
+    ([seen("fail"), seen("pass"), seen("not reached")], "not run",
+     ["not run: kept: condition not reached: the evidence", "failed in step 1: the evidence", "cleared in step 2: the evidence"]),
+    # Only a new failure counts again.
+    ([seen("fail"), seen("pass"), seen("fail"), seen("checker failed")], "fail",
+     ["fail: kept: the evidence (step 3, and since then checker failure: the evidence)", "failed in step 1: the evidence",
+      "cleared in step 2: the evidence", "failed in step 3: the evidence"]),
+    # A condition that never came up says nothing about what failed.
+    ([seen("fail"), seen("not reached")], "fail",
+     ["fail: kept: the evidence (step 1, and since then condition not reached: the evidence, which doesn't clear it)",
       "failed in step 1: the evidence"]),
+    ([seen("missing"), seen("not reached")], "fail",
+     ["fail: kept: the evidence (step 1, and since then condition not reached: the evidence, which doesn't clear it)",
+      "failed in step 1: the evidence"]),
+    ([seen("fail"), seen("not reached"), seen("checker failed")], "fail",
+     ["fail: kept: the evidence (step 1, and since then checker failure: the evidence)", "failed in step 1: the evidence"]),
+    ([seen("fail"), seen("not reached"), seen("pass")], "pass", ["pass: kept: the evidence", "failed in step 1: the evidence"]),
     ([seen("missing")], "fail", ["fail: kept: the evidence"]),
     ([seen("missing", chance="lost", why="it stopped")], "not run", ["not run: kept: it stopped, and the evidence"]),
     ([seen("checker failed")], "not run", ["not run: kept: checker failure: the evidence"]),
     ([seen("not reached")], "not run", ["not run: kept: condition not reached: the evidence"]),
     ([seen("fail", 912)], "known failure", ["known failure: kept (#912): the evidence"]),
-], ids=["failed", "passed", "resolved", "resolved-twice", "fails-now", "stands", "stands-again", "left-out", "excused", "broke",
+], ids=["failed", "passed", "resolved", "resolved-twice", "fails-now", "stands", "cleared-then-broke",
+        "cleared-then-never-came-up", "failed-again", "never-came-up-after", "left-out-then-never-came-up",
+        "never-came-up-then-broke", "never-came-up-then-passed", "left-out", "excused", "broke",
         "never-came-up", "known"])
 def test_a_check_reads_the_same_whether_or_not_its_attempt_counts(
     steps: list[dict[str, Any]], result: str, lines: list[str], valid: str, tmp_path: Path,
@@ -196,7 +213,7 @@ def test_a_check_reads_the_same_whether_or_not_its_attempt_counts(
     report = [line.strip() for line in _results.report(run).splitlines()]
     at = report.index(lines[0])
     assert report[at:at + len(lines)] == lines
-    assert not report[at + len(lines)].startswith("failed in step")
+    assert not report[at + len(lines)].startswith(("failed in step", "cleared in step"))
     (shown, *_) = _results.judge_run(run)
     # Only a valid attempt makes it a result.
     assert (shown.result, len(shown.checks)) == ((result, 1) if valid == "counted" else ("not run", 0))
@@ -1000,6 +1017,151 @@ def test_a_verdict_is_saved_when_its_summary_is_gone(
     assert summary.exists() == (gone == "section")
     if gone == "section":
         assert summary.read_text() == "## Run b-run\n"
+
+
+# A failure that a later look clears, or doesn't
+#
+# The maintainer set these rules on 2026-12-27. They hold for looks at one saved
+# attempt, wherever its result is shown.
+
+
+def looks(kind: str) -> Check:
+    """A check that gives this for every attempt."""
+    def judge(_: SavedAttempt) -> Finding:
+        if kind == "breaks":
+            raise AttemptError("it broke")
+        return Finding(kind, f"it says {kind}")
+
+    return Check("made-up", RULE, judge, frozenset({"pass", "fail", "needs a person", "not reached"}))
+
+
+def one_attempt(tmp_path: Path, name: str) -> SavedRun:
+    run = finished_run(tmp_path, name, "ls")
+    shutil.rmtree(run.folder / "5-main/1/steps")
+    return run
+
+
+@pytest.mark.parametrize(("kinds", "result", "counts"), [
+    (("fail", "pass"), "pass", "1 pass, 1 failed in an earlier step"),
+    (("fail", "pass", "breaks"), "not run", "1 not run (1 checker failure), 1 failed in an earlier step"),
+    (("fail", "pass", "needs a person"), "not run", "1 not run (1 review pending), 1 failed in an earlier step"),
+    (("fail", "pass", "not reached"), "not run", "1 not run, 1 failed in an earlier step"),
+    (("fail", "pass", "fail"), "fail", "1 fail"),
+    (("fail", "not reached"), "fail", "1 fail"),
+    (("fail", "not reached", "needs a person"), "fail", "1 fail"),
+    (("not reached",), "not run", "1 not run"),
+], ids=["passed", "passed-then-broke", "passed-then-asks", "passed-then-never-came-up", "failed-again", "never-came-up",
+        "never-came-up-then-asks", "only-never-came-up"])
+def test_every_command_agrees_on_whether_a_failure_was_cleared(
+    kinds: tuple[str, ...], result: str, counts: str, current: Callable[..., None], tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = one_attempt(tmp_path, BEFORE)
+    for version, kind in zip("bcd", kinds):
+        current(version, looks(kind))
+        # A comparison looks with the current checks and saves nothing.
+        command("compare", BEFORE, BEFORE)
+        compared = capsys.readouterr().out
+        checked = command("recheck", BEFORE)
+        capsys.readouterr()
+    code = command("report", BEFORE)
+    assert f"    {result}: made-up: " in capsys.readouterr().out
+    assert checked == code == {"fail": 1, "not run": 2, "pass": 0}[result]
+    assert re.search(rf"^    {BEFORE}: {re.escape(counts)} \(.* with the checks it had then\)$", compared, re.M) or len(kinds) == 1
+    command("compare", BEFORE, BEFORE)
+    assert f"{BEFORE}: {counts}\n" in capsys.readouterr().out
+    assert f"| 5 | {result} |" in _results._section(run)
+
+
+def test_the_maintainer_corrects_a_mistaken_failure_and_the_reason_stays(
+    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The runner refused every verdict here, so a failure that a corrected
+    check no longer finds could only be cleared by paying for a new session."""
+    run = one_attempt(tmp_path, BEFORE)
+    for version, kind in zip("bc", ("fail", "not reached")):
+        current(version, looks(kind))
+        command("recheck", BEFORE)
+    capsys.readouterr()
+    assert command("report", BEFORE) == 1
+    out = capsys.readouterr().out
+    pending = out[out.index("Reviews pending"):]
+    assert "it says fail" in pending and "it says not reached" in pending
+    assert re.search(r"verdict \S+ made-up 2-\w+ wrong\|no-chance ", pending)
+    # It never makes a pass.
+    assert settle("made-up", "pass", f"{BEFORE}/5-main/1") == 2
+    assert settle("made-up", "no-chance", f"{BEFORE}/5-main/1", "No save was refused.") == 0
+    capsys.readouterr()
+    said = "the maintainer said no-chance: No save was refused."
+    assert command("report", BEFORE) == 2
+    out = capsys.readouterr().out
+    assert f"    not run: made-up: condition not reached: it says not reached, and {said}\n      failed in step 1: it says fail\n" in out
+    assert "Reviews pending: none" in out
+    # Later uncertainty doesn't bring it back, and the reason is still there.
+    current("d", looks("breaks"))
+    command("recheck", BEFORE)
+    capsys.readouterr()
+    assert command("report", BEFORE) == 2
+    assert (f"      failed in step 1: it says fail\n      cleared in step 2: condition not reached: it says not reached, and {said}\n"
+            in capsys.readouterr().out)
+    assert [path.name for path in sorted((run.folder / "5-main/1/steps/made-up").iterdir())] == ["1.json", "2.json", "3.json"]
+    # A new failure still counts.
+    current("e", looks("fail"))
+    assert command("recheck", BEFORE) == 1
+
+
+def test_the_maintainer_can_confirm_a_failure_or_change_the_answer(
+    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    one_attempt(tmp_path, BEFORE)
+    for version, kind in zip("bc", ("fail", "not reached")):
+        current(version, looks(kind))
+        command("recheck", BEFORE)
+    for said, code in (("wrong", 1), ("no-chance", 2), ("wrong", 1)):
+        assert settle("made-up", said, f"{BEFORE}/5-main/1", f"I say {said}.") == 0
+        capsys.readouterr()
+        assert command("report", BEFORE) == code
+        assert "Reviews pending: none" in capsys.readouterr().out
+
+
+def test_a_corrected_verdict_keeps_its_reason_after_a_later_look(
+    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The step's own second verdict is the only thing that cleared it."""
+    one_attempt(tmp_path, BEFORE)
+    current("b", looks("needs a person"))
+    command("recheck", BEFORE)
+    for said in ("wrong", "pass"):
+        assert settle("made-up", said, f"{BEFORE}/5-main/1", f"I say {said}.") == 0
+    current("c", looks("breaks"))
+    capsys.readouterr()
+    assert command("recheck", BEFORE) == 2
+    command("report", BEFORE)
+    out = capsys.readouterr().out
+    assert "failed in step 1: the maintainer said wrong: I say wrong." in out
+    assert "cleared in step 1: the maintainer said pass: I say pass." in out
+
+
+def test_clearing_a_failure_changes_no_other_attempt(
+    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A later pass is about the attempt it looked at. A new session that kept
+    the rule doesn't take back what another one did."""
+    finished_run(tmp_path, BEFORE, "good", "bad")
+    current("b", Check("own-act", RULE, lambda _: Finding("fail", "it broke it"), frozenset({"fail"})))
+    command("recheck", BEFORE)
+
+    def only_good(attempt: SavedAttempt) -> Finding:
+        if attempt.tool_calls[0].command != "good":
+            raise AttemptError("it broke")
+        return Finding("pass", "it kept it")
+
+    current("c", Check("own-act", RULE, only_good, frozenset({"pass"})))
+    assert command("recheck", BEFORE) == 1
+    capsys.readouterr()
+    command("report", BEFORE)
+    out = capsys.readouterr().out
+    assert "5-main, attempt 1: pass" in out and "5-main, attempt 2: fail" in out and "Scenario 5: fail" in out
 
 
 # Every short history of steps and verdicts

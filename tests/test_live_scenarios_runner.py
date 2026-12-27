@@ -1945,20 +1945,27 @@ def test_an_old_verdict_never_comes_back(
         ([finds("fail"), breaks()], "fail", 1, [1]),
         ([finds("fail"), breaks(), breaks()], "fail", 1, [1]),
         ([finds("missing"), breaks()], "fail", 1, [1]),
-        ([finds("fail"), finds("pass"), breaks()], "fail", 1, [1]),
+        ([finds("fail"), finds("pass"), breaks()], "not run", 2, [1]),
+        ([finds("fail"), finds("pass"), finds("needs a person")], "not run", 2, [1]),
+        ([finds("fail"), finds("pass"), finds("not reached")], "not run", 2, [1]),
+        ([finds("fail"), finds("not reached")], "fail", 1, [1]),
+        ([finds("fail"), finds("not reached"), breaks()], "fail", 1, [1]),
         ([finds("fail"), finds("needs a person")], "fail", 1, [1]),
         ([finds("pass"), breaks()], "not run", 2, []),
         ([finds("pass"), finds("needs a person")], "not run", 2, []),
         ([finds("pass"), finds("not reached")], "not run", 2, []),
     ],
-    ids=["fixed", "two-failures", "broke", "broke-twice", "left-out-then-broke", "passed-then-broke", "asks-now",
+    ids=["fixed", "two-failures", "broke", "broke-twice", "left-out-then-broke", "passed-then-broke",
+         "passed-then-asks", "passed-then-not-reached", "not-reached", "not-reached-then-broke", "asks-now",
          "pass-broke", "pass-asks-now", "pass-not-reached"],
 )
 def test_a_failure_stands_until_something_settles_it_and_stays_listed(
     steps: list[Check], result: str, code: int, failed: list[int], again: Callable[..., tuple[int, str]],
 ) -> None:
     """"A later pass never erases or conceals a confirmed failure", and an
-    earlier pass never stands in for a check that has to be judged again."""
+    earlier pass never stands in for a check that has to be judged again. That
+    pass still settles the failure before it: "Subsequent uncertainty cannot
+    resurrect it.\""""
     for version, check in zip("abc", steps):
         ended, out = again(version, check)
     assert (shown(out, "made-up")[0], ended) == (result, code)
