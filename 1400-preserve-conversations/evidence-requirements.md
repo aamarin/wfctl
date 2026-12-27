@@ -1,5 +1,9 @@
 # Evidence requirements for #1400
 
+On 2026-12-27 the maintainer ended this delivery without building the design below. `existing-tools-proposal.md` has the outcome. An earlier version of this file said that Claude Code had deleted the older conversations. That was never confirmed, and it's corrected here.
+
+The maintainer approved a smaller first delivery on 2026-12-26, after this file was written. Where it describes holds, a check before a state deletion, or whether a session is open, `spec.md` and `scope-reassessment.md` are current. The evidence and the comparison of 90 and 180 days still apply.
+
 Status: public version, revised on 2026-12-26. The approval covers the design and synthetic testing only. It doesn't cover implementation, paid runs, infrastructure, or opening, copying, or moving real conversations. This isn't `design.md`, and it chooses no storage provider. The counts and measurements taken on the maintainer's machine are kept privately, so this file gives only the conclusions drawn from them.
 
 ## Recommendation
@@ -63,7 +67,7 @@ The copy keeps each CLI's own file unchanged. The readable version is built from
 
 ## What wfctl can already find
 
-wfctl's event logs already record the session IDs of most branches for Claude Code. Many of the older conversations are gone, because Claude Code deletes them on a schedule. The missing piece is a check of whether each conversation still exists.
+wfctl's event logs already record the session IDs of most branches for Claude Code. Many of the older conversations aren't on the machine we checked, and we don't know why. The missing piece is a check of whether each conversation still exists.
 
 wfctl records no session ID for Bob Shell.
 
@@ -132,7 +136,7 @@ It does for one question in #1038. For the other three issues, the main conversa
 
 Even a complete copy has a limit. It shows the reasons an agent stated, and those may not be all of its reasoning.
 
-We recommend deferring subagent conversations, with one exception. An investigation hold can include the subagents of the sessions it names, while the originals still exist. If #1038 needs to explain missed defects across many deliveries, we should revisit this choice. Including every subagent would roughly double the storage.
+The maintainer deferred subagent conversations to #1407, including under a hold. #1407 first works out what evidence the existing research needs, together with #1038, #1062, and #1155. Including every subagent would roughly double the storage.
 
 ## Removing a worktree
 
@@ -226,7 +230,7 @@ The evidence has four limits:
 
 1. The repository is about five months old, so no record shows how often work needs older evidence.
 2. The defect catalog names a cause for 21 of its 66 defects, and it covers 90 days, so it couldn't show a longer gap.
-3. Claude Code had already deleted the older conversations, so no investigation could have used one.
+3. We don't know why older conversations weren't available. Nothing confirms that Claude Code deleted them. Others may be on another machine. So the lack of an investigation that used one doesn't show whether anyone needed it.
 4. #1038 hasn't set its observation window, so the 104-day comparison below is our example.
 
 We revisit the default through #1038 once it sets that window.
@@ -258,7 +262,7 @@ How each window handles the planned research:
 
 The 104-day comparison is the only one here that 90 days would lose. #1038 hasn't set its window, so 104 days is our example, not its plan. A hold prevents the loss, because the comparison's dates are known before it starts, so the "before" sessions can be held then.
 
-A hold can't help with the last row. We don't know how often it comes up. No recorded investigation has needed a conversation that old, but none could have used one either, since Claude Code had already deleted them. The December retrospective also found that a small historical baseline was enough for its questions.
+A hold can't help with the last row. We don't know how often it comes up. No recorded investigation has needed a conversation that old. That proves little, since we can't tell whether one was available. The December retrospective also found that a small historical baseline was enough for its questions.
 
 The longer window costs twice as much storage. The larger cost is privacy. Every secret that a tool printed would stay in the copies for twice as long.
 
@@ -303,7 +307,7 @@ A throwaway model ran these rules on made-up conversation files, at 90 and at 18
 
 1. **Permission.** Messages from before permission aren't saved. A session that spans the start is saved from that point.
 2. **Expiry.** Merged, abandoned, and resumed sessions follow the same clock. A new message restarts it, and reading a copy doesn't.
-3. **Resuming after expiry.** Only new messages are saved. A copy of the session made under a new ID (a fork) doesn't bring the old messages back.
+3. **Resuming after expiry.** Only new messages are saved. A copy of the session made under a new ID (a fork) after the expiry doesn't bring the old messages back. The model didn't cover a fork made before it.
 4. **Holds.** A held session stays past the window. Releasing it applies the original clock, so an overdue copy is deleted on the next run.
 5. **Failed deletion.** The session shows as pending, and the retry deletes it once.
 6. **Turning off.** Nothing new is saved, copies still expire, and turning it back on doesn't import what was missed.
