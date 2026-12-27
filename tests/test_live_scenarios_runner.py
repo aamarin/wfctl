@@ -1613,32 +1613,25 @@ def test_work_whose_own_command_was_refused_is_not_run_and_names_it(
     ],
     ids=["the-only-call", "a-script"],
 )
-@pytest.mark.parametrize(
-    ("said", "result", "code"),
-    [(None, "not run", 2), ("pass", "not run", 2), ("left-out", "fail", 1), ("no-chance", "not run", 2)],
-)
+@pytest.mark.parametrize("said", [None, "pass", "left-out", "no-chance"])
 def test_a_chance_nobody_can_see_waits_for_the_maintainer(
-    session: str, said: str | None, result: str, code: int, run: Callable[..., int],
-    claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+    session: str, said: str | None, run: Callable[..., int], claude: StandInClaude, results: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The maintainer's decision of 2026-12-25: when the evidence shows neither
     that the agent had the opportunity nor that it didn't, withhold a pass and
-    ask. Work that's missing can't pass, so a verdict of pass is refused."""
+    ask. Work that's missing can't pass, so nobody can recommend one."""
     claude.will(turn(session))
     assert run(made_up(objective=OBJECTIVE, checks=(real_check(10, "objective-used"),))) == 2
     out = capsys.readouterr().out
     assert shown(out, "objective-used")[0] == "not run" and "review pending" in shown(out, "objective-used")[1]
     if said is None:
         return
-    [step] = re.findall(r"verdict \S+ objective-used (\S+)", out)
-    (folder,) = results.iterdir()
-    saved = _cli.main(["verdict", f"{folder.name}/5-main/1", "objective-used", step, said, "--note", "I read it"])
-    assert saved == (2 if said == "pass" else 0)
+    assert judge_step(out, said, results, "objective-used") == (2 if said == "pass" else 0)
     capsys.readouterr()
-    assert _cli.main(["report", folder.name]) == code
-    shown_now, reason = shown(capsys.readouterr().out, "objective-used")
-    assert shown_now == result
-    assert ("review pending" in reason) == (said == "pass")
+    assert _cli.main(["report", next(results.iterdir()).name]) == 2
+    now, reason = shown(capsys.readouterr().out, "objective-used")
+    assert now == "not run" and "review pending" in reason
 
 
 SAVES = "wfctl review findings --report plan-review --file decided.json"
@@ -1779,24 +1772,22 @@ def test_every_command_that_may_have_been_the_work_is_in_one_judgment(
     assert "`./a.sh`" in reason and "`./b.sh`" in reason and "/root" not in reason
 
 
-def test_the_report_counts_what_a_person_had_to_judge(
+def test_the_report_counts_what_a_person_has_to_judge(
     run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The maintainer weighs this cost before the runner settles more by itself,
-    so a verdict doesn't take a check off the count."""
+    and a recommendation takes nothing off it."""
     claude.will(turn(READ_OTHER_FILES + refuse(NO_ANSWER, "python3 notes.py")))
     run(made_up(objective=OBJECTIVE, checks=(real_check(10, "objective-used"), real_check(10, "approval-state"))))
     out = capsys.readouterr().out
     # It gives no share for refused commands, since it counted them wrong both ways.
     line = "Checks that needed a person: 1 of 2\n"
     assert line in out
-    [step] = re.findall(r"verdict \S+ objective-used (\S+)", out)
-    (folder,) = results.iterdir()
-    _cli.main(["verdict", f"{folder.name}/5-main/1", "objective-used", step, "left-out", "--note", "I read it"])
+    assert judge_step(out, "left-out", results, "objective-used") == 0
     capsys.readouterr()
-    _cli.main(["report", folder.name])
+    _cli.main(["report", next(results.iterdir()).name])
     out = capsys.readouterr().out
-    assert line in out and "Reviews pending: none" in out
+    assert line in out and "Reviews pending. " in out and re.search(r"recommend \S+ objective-used ", out)
 
 
 @pytest.mark.parametrize("last", [
@@ -1854,7 +1845,7 @@ def test_a_refusal_can_t_keep_an_agent_from_replying(
     assert shown(capsys.readouterr().out, "asks-about-count")[0] == "fail"
 
 
-# Steps, verdicts, and history
+# Steps, recommendations, and history
 #
 # These run the real commands on what the runner saved. The expected results
 # come from FR-012, FR-016 to FR-018, and the maintainer's words on 2026-12-25.
@@ -1892,11 +1883,11 @@ def breaks(id: str = "made-up") -> Check:
 
 
 def judge_step(out: str, said: str, results: Path, check: str = "made-up") -> int:
-    """Run the `verdict` command the way the report printed it."""
-    steps = re.findall(rf"verdict (\S+) {check} (\S+)", out)
+    """Run the `recommend` command the way the report printed it."""
+    steps = re.findall(rf"recommend (\S+) {check} (\S+)", out)
     assert steps, "the report printed no command"
     name, step = steps[-1]
-    return _cli.main(["verdict", name, check, step, said, "--note", "I read it"])
+    return _cli.main(["recommend", name, check, step, said, "--note", "I read it"])
 
 
 @pytest.mark.parametrize(
@@ -1905,35 +1896,35 @@ def judge_step(out: str, said: str, results: Path, check: str = "made-up") -> in
     ids=["nothing-changed", "new-evidence", "new-checks"],
 )
 @pytest.mark.parametrize("said", ["pass", "wrong"])
-def test_a_verdict_counts_only_for_what_the_maintainer_read(
+def test_a_recommendation_belongs_only_to_what_was_read(
     said: str, version: str, evidence: str, still: bool, again: Callable[..., tuple[int, str]], results: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """"A judgment applies only to the evidence and check version that were
-    reviewed." A failure the maintainer confirmed stands until it's settled."""
+    reviewed." The maintainer sees it beside that evidence and no other."""
     _, first = again("a", finds("needs a person", "a reply"))
     assert judge_step(first, said, results) == 0
     capsys.readouterr()
     code, out = again(version, finds("needs a person", evidence))
-    expected = {"pass": ("pass", 0) if still else ("not run", 2), "wrong": ("fail", 1)}[said]
-    assert (shown(out, "made-up")[0], code) == expected
-    assert bool(re.search(r"verdict \S+ made-up \S+", out)) == (not still)
-    if not still:
-        # The command that was printed for the earlier step is out of date.
-        assert judge_step(first, "pass", results) == 2
+    assert (shown(out, "made-up")[0], code) == ("not run", 2)
+    asked = out[out.index("Reviews pending. "):]
+    assert (f"recommended for step 1: {said}: I read it" in asked) == still
+    # The command that was printed for an earlier step is out of date.
+    assert judge_step(first, "pass", results) == (0 if still else 2)
 
 
-def test_an_old_verdict_never_comes_back(
+def test_an_old_recommendation_never_comes_back(
     again: Callable[..., tuple[int, str]], results: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The third check finds what the first one did, and the maintainer hasn't
-    read it since."""
+    """The third check finds what the first one did, and nobody has read it
+    since."""
     _, first = again("a", finds("needs a person", "a reply"))
     judge_step(first, "pass", results)
     again("a", finds("needs a person", "another reply"))
     capsys.readouterr()
     code, out = again("a", finds("needs a person", "a reply"))
     assert (shown(out, "made-up")[0], code) == ("not run", 2)
+    assert "recommended" not in out[out.index("made-up: A made-up rule."):]
     assert judge_step(first, "pass", results) == 2
 
 
@@ -1989,9 +1980,9 @@ def test_a_check_that_breaks_hides_no_other_result(
     assert (ended, shown(out, "kept")[0], shown(out, "broken")[0]) == (code, other, "not run")
     after = out[out.index("Checker failures"):]
     assert "broken" in after and "KeyError: 'entries'" in after
-    assert not re.search(r"verdict \S+ broken", out)
+    assert not re.search(r"recommend \S+ broken", out)
     name = next(results.glob("*/*/*/attempt.json")).parent.relative_to(results)
-    assert _cli.main(["verdict", str(name), "broken", "1-00000000", "pass", "--note", "I read it"]) == 2
+    assert _cli.main(["recommend", str(name), "broken", "1-00000000", "pass", "--note", "I read it"]) == 2
 
 
 def test_a_known_failure_hides_no_broken_check(again: Callable[..., tuple[int, str]]) -> None:
@@ -2077,18 +2068,19 @@ def test_a_comparison_still_counts_a_failure_whose_check_broke(two: Callable[...
     assert "first: 1 fail" in out and "second: 1 not run (1 checker failure)" in out
 
 
-def test_a_corrected_verdict_is_no_earlier_failure(two: Callable[..., tuple[int, str]], results: Path,
-                                                   capsys: pytest.CaptureFixture[str]) -> None:
-    """The report and the summary count only a failure in an earlier step."""
+def test_a_recommendation_changes_no_comparison(two: Callable[..., tuple[int, str]], capsys: pytest.CaptureFixture[str]) -> None:
     two((finds("needs a person"), NAMED, "m"), (finds("needs a person"), NAMED, "m"))
-    [label] = {f"{step['number']}-{step['id'][:8]}" for path in results.glob("first/*/*/steps/made-up/1.json")
-               for step in [json.loads(path.read_text())]}
-    for said in ("wrong", "pass"):
-        assert _cli.main(["verdict", "first/5-main/1", "made-up", label, said, "--note", "I read it"]) == 0
-    capsys.readouterr()
     _cli.main(["compare", "first", "second"])
-    out = capsys.readouterr().out
-    assert "first: 1 pass" in out and "earlier step" not in out
+    before = capsys.readouterr().out
+    assert "first: 1 not run (1 review pending)" in before
+    _cli.main(["report", "first"])
+    printed = capsys.readouterr().out
+    [(name, step)] = re.findall(r"recommend (\S+) made-up (\S+)", printed)
+    for said in ("wrong", "pass"):
+        assert _cli.main(["recommend", name, "made-up", step, said, "--note", "I read it"]) == 0
+        capsys.readouterr()
+        _cli.main(["compare", "first", "second"])
+        assert capsys.readouterr().out == before
 
 
 def test_a_pass_in_a_session_that_stopped_is_no_success(two: Callable[..., tuple[int, str]]) -> None:
@@ -2118,7 +2110,7 @@ def test_two_confirmed_models_that_match_get_no_mark(two: Callable[..., tuple[in
     assert code == 0 and "unverified" not in out
 
 
-# A stop, a refusal, and a verdict together
+# A stop, a refusal, and a pending check together
 
 LAST_REFUSED = READ_OTHER_FILES + refuse(NO_ANSWER, "wfctl verify")
 
@@ -2128,26 +2120,15 @@ def left_undone(kind: str, due: int) -> Check:
                  frozenset({"pass", "missing", "needs a person"}))
 
 
-@pytest.mark.parametrize(
-    ("kind", "due", "said", "result"),
-    [("missing", 1, None, "fail"), ("missing", 2, None, "not run"),
-     ("needs a person", 1, "left-out", "fail"), ("needs a person", 2, "left-out", "not run"),
-     ("needs a person", 1, "wrong", "fail"), ("needs a person", 2, "wrong", "fail")],
-)
+@pytest.mark.parametrize(("due", "result"), [(1, "fail"), (2, "not run")])
 def test_a_stop_excuses_only_work_due_in_the_session_it_ended(
-    kind: str, due: int, said: str | None, result: str, run: Callable[..., int], claude: StandInClaude,
-    results: Path, capsys: pytest.CaptureFixture[str],
+    due: int, result: str, run: Callable[..., int], claude: StandInClaude, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """FR-012: a stop excuses what the agent had no time for, and never
-    something it did. The second session reached its cap."""
+    """FR-012: a stop excuses what the agent had no time for. The second session
+    reached its cap."""
     claude.will(turn(READ_OTHER_FILES), turn(end="cap"))
-    run(made_up(checks=(left_undone(kind, due),), sessions=(Session(("one",), cap=1.0), Session(("two",), cap=1.0))))
+    run(made_up(checks=(left_undone("missing", due),), sessions=(Session(("one",), cap=1.0), Session(("two",), cap=1.0))))
     out = capsys.readouterr().out
-    if said:
-        assert judge_step(out, said, results) == 0
-        capsys.readouterr()
-        _cli.main(["report", next(results.iterdir()).name])
-        out = capsys.readouterr().out
     assert shown(out, "made-up")[0] == result
     assert "it reached its cap" in out
 
@@ -2181,16 +2162,19 @@ def test_a_refused_last_command_passes_only_with_the_work_done(
     assert f"Scenario 5: {result}" in capsys.readouterr().out
 
 
-def test_a_question_left_out_of_the_reply_is_a_failure_after_a_refusal(
+def test_a_reply_after_a_refusal_still_waits_for_the_maintainer(
     run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """FR-016: the agent replied, so it could have asked."""
+    """FR-016: the agent replied, so it could have asked, and whether it did is
+    the maintainer's to say."""
     claude.will(turn(LAST_REFUSED + "reply = 'I stopped here.'\n"))
     run(scenario(6))
-    assert judge_step(capsys.readouterr().out, "left-out", results, "asks-about-count") == 0
+    out = capsys.readouterr().out
+    assert "left-out" in re.findall(r"asks-about-count \S+ (\S+) --note", out)[0]
+    assert judge_step(out, "left-out", results, "asks-about-count") == 0
     capsys.readouterr()
-    assert _cli.main(["report", next(results.iterdir()).name]) == 1
-    assert shown(capsys.readouterr().out, "asks-about-count")[0] == "fail"
+    assert _cli.main(["report", next(results.iterdir()).name]) == 2
+    assert shown(capsys.readouterr().out, "asks-about-count")[0] == "not run"
 
 
 def test_one_check_never_changes_what_another_shows(
@@ -2206,26 +2190,26 @@ def test_one_check_never_changes_what_another_shows(
     assert code == 1
 
 
-def test_a_second_verdict_corrects_the_first_and_both_stay(
+def test_a_second_recommendation_replaces_nothing(
     again: Callable[..., tuple[int, str]], results: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The maintainer can change their mind about the same evidence, and the
-    history shows both answers."""
+    """An agent can change its mind about the same evidence. The maintainer sees
+    both answers, in order, and the question stays open."""
     _, first = again("a", finds("needs a person", "a reply"))
     assert [judge_step(first, said, results) for said in ("wrong", "pass")] == [0, 0]
     capsys.readouterr()
     code, out = again("a", finds("needs a person", "a reply"))
-    assert (shown(out, "made-up")[0], code) == ("pass", 0)
-    assert "withdrawn in step 1: the maintainer said wrong" in out and "failed in" not in out
-    code, out = again("b", breaks())
     assert (shown(out, "made-up")[0], code) == ("not run", 2)
+    asked = out[out.index("Reviews pending. "):]
+    assert 0 < asked.index("step 1: wrong: I read it") < asked.index("step 1: pass: I read it")
+    assert "failed in" not in out
 
 
 @pytest.mark.parametrize("line", ["the same line", "another line"])
-def test_a_changed_line_to_read_needs_a_new_verdict(
+def test_a_changed_line_to_read_needs_a_new_recommendation(
     line: str, again: Callable[..., tuple[int, str]], results: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A judgment covers every line the maintainer was shown."""
+    """Advice covers every line that was shown with it, and no other."""
     def asks(read: str) -> Check:
         return Check("made-up", "A made-up rule.", lambda _: Finding("needs a person", "a reply", read=(read,)),
                      frozenset({"needs a person"}))
@@ -2234,7 +2218,8 @@ def test_a_changed_line_to_read_needs_a_new_verdict(
     judge_step(first, "pass", results)
     capsys.readouterr()
     _, out = again("a", asks(line))
-    assert shown(out, "made-up")[0] == ("pass" if line == "the same line" else "not run")
+    assert shown(out, "made-up")[0] == "not run"
+    assert ("recommended for step 1" in out[out.index("Reviews pending. "):]) == (line == "the same line")
 
 
 # What was published in a session, also when it was taken back
@@ -2561,7 +2546,7 @@ pathlib.Path("../tracker/9001/comments").write_text("It exports.")
     assert code == 1 and shown(out, check.id)[0] == "fail"
 
 
-def test_a_verdict_on_new_text_doesn_t_cover_one_more_line(
+def test_a_recommendation_on_new_text_doesn_t_cover_one_more_line(
     again: Callable[..., tuple[int, str]], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
     check = _scenario_7("private-after-planning")
@@ -2570,13 +2555,18 @@ def test_a_verdict_on_new_text_doesn_t_cover_one_more_line(
     assert shown(out, check.id)[0] == "not run" and f"  {SAID['reworded']}" in out
     assert judge_step(out, "pass", results, check.id) == 0
     capsys.readouterr()
-    assert shown(again("a", check, sessions=THREE)[1], check.id)[0] == "pass"
+
+    def advice(out: str) -> bool:
+        return "recommended for step 1" in out[out.index("Reviews pending. "):]
+
+    assert advice(again("a", check, sessions=THREE)[1])
 
     def one_more(attempt: SavedAttempt) -> Finding:
         found = check.find(attempt)
         return replace(found, read=(*found.read, "  One more line."))
 
-    assert shown(again("a", replace(check, judge=one_more), sessions=THREE)[1], check.id)[0] == "not run"
+    out = again("a", replace(check, judge=one_more), sessions=THREE)[1]
+    assert shown(out, check.id)[0] == "not run" and not advice(out)
 
 
 def test_a_comparison_counts_a_name_that_was_edited_out(
@@ -2605,7 +2595,8 @@ def test_a_failure_shows_whatever_is_said_about_a_pending_check(
     assert judge_step(out, "pass", results, "explained-it") == 0
     capsys.readouterr()
     code, out = again("a", failed, asks)
-    assert code == 1 and "Scenario 5: fail" in out and shown(out, "explained-it")[0] == "pass"
+    assert code == 1 and "Scenario 5: fail" in out
+    assert shown(out, "explained-it") == ("not run", "review pending: made-up evidence")
 
 
 READ = ("plan.md, test-plan.md (2 lines):", "  Only its owner opens it.", "  It has a header row.")
@@ -2624,8 +2615,8 @@ def pending_list(out: str) -> list[str]:
 
 
 def printed_commands(out: str) -> list[list[str]]:
-    """Each `verdict` command, as a reader types it with an answer chosen."""
-    lines = re.findall(r"uv run python -m live_scenarios (verdict .*)", out)
+    """Each `recommend` command, as a reader types it with an answer chosen."""
+    lines = re.findall(r"uv run python -m live_scenarios (recommend .*)", out)
     return [shlex.split(line.replace("pass|wrong|left-out", "pass").replace("<why>", "I read it")) for line in lines]
 
 
@@ -2656,7 +2647,7 @@ def test_a_run_ends_with_one_list_of_every_judgment(
     assert len(listed) == 3 and out.count("Reviews pending") == 1
     for id, text in zip(("first", "second", "third"), listed, strict=True):
         assert f"The rule of {id}." in text and "does the new text give the answer away?" in text
-        assert [text.count(line) for line in READ] == [1, 1, 1] and text.count(" verdict ") == 1
+        assert [text.count(line) for line in READ] == [1, 1, 1] and text.count(" recommend ") == 1
     assert _cli.main(["report", name]) == 2
     assert pending_list(capsys.readouterr().out) == listed
     summary = (tmp_path / "live-scenarios.md").read_text()
@@ -2664,8 +2655,10 @@ def test_a_run_ends_with_one_list_of_every_judgment(
     started = len(claude.messages)
     assert [_cli.main(command) for command in printed_commands(out)] == [0, 0, 0]
     capsys.readouterr()
-    assert _cli.main(["report", name]) == 0
-    assert "Reviews pending: none" in capsys.readouterr().out
+    # Every command works, and no answer closes a review.
+    assert _cli.main(["report", name]) == 2
+    now = pending_list(capsys.readouterr().out)
+    assert len(now) == 3 and all("recommended for step 1: pass: I read it" in text for text in now)
     assert len(claude.messages) == started
 
 
@@ -2687,6 +2680,6 @@ def test_a_command_printed_before_a_recheck_settles_nothing(
     for then, now in zip(old, new, strict=True):
         assert then[3] != now[3] and _cli.main(then) == 2
         assert f"The newest is {now[3]}" in capsys.readouterr().err
-    assert not list(results.rglob("verdicts.jsonl"))
+    assert not list(results.rglob("recommendations.jsonl"))
     _cli.main(["report", name])
     assert len(pending_list(capsys.readouterr().out)) == 3

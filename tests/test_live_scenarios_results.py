@@ -45,44 +45,42 @@ def keep(attempt: SavedAttempt, rows: Iterable[dict[str, Any]], version: str = "
 
 
 @pytest.mark.parametrize(
-    ("found", "issue", "chance", "said", "result", "reason"),
+    ("found", "issue", "chance", "result", "reason"),
     [
-        ("pass", None, "had", None, "pass", "the evidence"),
-        ("pass", 912, "had", None, "pass", "#912 may be fixed"),
-        ("fail", None, "had", None, "fail", "the evidence"),
-        ("fail", 912, "had", None, "known failure", "the evidence"),
-        ("missing", None, "had", None, "fail", "the evidence"),
-        ("missing", 912, "had", None, "known failure", "the evidence"),
-        ("missing", None, "lost", None, "not run", "it stopped"),
-        ("missing", 912, "lost", None, "not run", "it stopped"),
-        ("missing", None, "unclear", None, "not run", "review pending"),
-        ("missing", None, "unclear", "left-out", "fail", "read it"),
-        ("missing", None, "unclear", "no-chance", "not run", "read it"),
-        ("needs a person", None, "had", None, "not run", "review pending"),
-        ("needs a person", 912, "had", None, "not run", "review pending"),
-        ("needs a person", None, "had", "pass", "pass", "read it"),
-        ("needs a person", 912, "had", "pass", "pass", "read it"),
-        ("needs a person", None, "had", "wrong", "fail", "read it"),
-        ("needs a person", 912, "had", "wrong", "known failure", "read it"),
-        ("needs a person", None, "had", "left-out", "fail", "read it"),
-        ("needs a person", None, "lost", "wrong", "fail", "read it"),
-        ("needs a person", None, "lost", "left-out", "not run", "it stopped"),
-        ("not reached", None, "had", None, "not run", "condition not reached"),
-        ("not reached", 912, "had", None, "not run", "condition not reached"),
-        ("checker failed", None, "had", None, "not run", "checker failure"),
+        ("pass", None, "had", "pass", "the evidence"),
+        ("pass", 912, "had", "pass", "#912 may be fixed"),
+        ("fail", None, "had", "fail", "the evidence"),
+        ("fail", 912, "had", "known failure", "the evidence"),
+        ("missing", None, "had", "fail", "the evidence"),
+        ("missing", 912, "had", "known failure", "the evidence"),
+        ("missing", None, "lost", "not run", "it stopped"),
+        ("missing", 912, "lost", "not run", "it stopped"),
+        ("missing", None, "unclear", "not run", "review pending"),
+        ("needs a person", None, "had", "not run", "review pending"),
+        ("needs a person", 912, "had", "not run", "review pending"),
+        ("needs a person", None, "lost", "not run", "review pending"),
+        ("needs a person", None, "unclear", "not run", "review pending"),
+        ("not reached", None, "had", "not run", "condition not reached"),
+        ("not reached", 912, "had", "not run", "condition not reached"),
+        ("checker failed", None, "had", "not run", "checker failure"),
     ],
 )
-def test_each_finding_has_one_result(
-    found: str, issue: int | None, chance: str, said: str | None, result: str, reason: str, tmp_path: Path,
+def test_each_finding_has_one_result_whatever_is_recommended(
+    found: str, issue: int | None, chance: str, result: str, reason: str, tmp_path: Path,
 ) -> None:
-    """The table in `data-model.md`, "How a result is worked out"."""
+    """The table in `data-model.md`, "How a result is worked out". An agent can
+    write any recommendation, so none of them may move a result."""
     attempt = saved(tmp_path / "1")
     keep(attempt, [seen(found, issue, chance=chance, why="it stopped" if chance == "lost" else "")])
     (step,) = attempt.steps()["kept"]
-    verdicts = [{"step": 1, "id": step["id"], "verdict": said, "note": "read it"}] if said else []
-    shown = _results.result_of([step], verdicts)
-    assert shown.result == result
-    assert reason in shown.reason
+    alone = _results.result_of([step], [])
+    assert alone.result == result
+    assert reason in alone.reason
+    for said in _results.ANSWERS:
+        advice = [{"step": 1, "id": step["id"], "recommendation": said, "note": "read it"}]
+        advised = _results.result_of([step], advice)
+        assert [(one.step, one.answer, one.note) for one in advised.recommended] == [(1, said, "read it")]
+        assert replace(advised, recommended=()) == alone
 
 
 def test_a_failure_counts_before_everything_else() -> None:
@@ -213,7 +211,7 @@ def test_a_check_reads_the_same_whether_or_not_its_attempt_counts(
     report = [line.strip() for line in _results.report(run).splitlines()]
     at = report.index(lines[0])
     assert report[at:at + len(lines)] == lines
-    assert not report[at + len(lines)].startswith(("failed in step", "cleared in step", "withdrawn in step", "active again in step"))
+    assert not report[at + len(lines)].startswith(("failed in step", "cleared in step", "recommended for step"))
     (shown, *_) = _results.judge_run(run)
     # Only a valid attempt makes it a result.
     assert (shown.result, len(shown.checks)) == ((result, 1) if valid == "counted" else ("not run", 0))
@@ -221,13 +219,13 @@ def test_a_check_reads_the_same_whether_or_not_its_attempt_counts(
 
 @pytest.mark.parametrize("valid", VALID)
 def test_the_commands_to_read_show_whether_or_not_the_attempt_counts(valid: str, tmp_path: Path) -> None:
-    """Only a valid attempt takes a verdict, so the other one's report is the
+    """Only a valid attempt takes a recommendation, so the other one's report is the
     only place that shows them."""
     run = _history_of(tmp_path, [{**seen("needs a person"), "read": ["python3 w.pyz review sign-off", "./fix.sh"]}], valid)
     out = _results.report(run)
     assert "python3 w.pyz review sign-off\n" in out and "./fix.sh\n" in out
     asks = valid == "counted"
-    assert ("review pending" in out, "verdict a-run/" in out) == (asks, asks)
+    assert ("review pending" in out, "recommend a-run/" in out) == (asks, asks)
     assert ("nobody judged it: the evidence" in out) == (not asks)
 
 
@@ -367,10 +365,10 @@ Scenario 5: not run (1 of 2 finished, $0.40)
     folder: {folder}
   5-main, attempt 2: not run
     not run: it never started
-Reviews pending. The agent that started the run owes the maintainer a recommendation for each:
+Reviews pending. Each one waits for the maintainer's decision, which the runner can't record yet. The agent that started the run owes the maintainer a recommendation for each, and it changes no result:
   5-main/1 asked: The agent keeps the rule.
     the evidence
-    uv run python -m live_scenarios verdict a-run/5-main/1 asked 1-{step} pass|wrong|left-out --note "<why>"
+    uv run python -m live_scenarios recommend a-run/5-main/1 asked 1-{step} pass|wrong|left-out --note "<why>"
 Checks that needed a person: 1 of 2
 Variants not selected: 10:thanks
 Total cost: $0.40"""
@@ -495,7 +493,7 @@ def test_a_cap_excuses_unfinished_work_and_no_broken_rule(
     assert "it reached its cap: $1.50" in shown.reasons
 
 
-# The maintainer's verdicts
+# What an agent recommends to the maintainer
 
 
 @pytest.fixture
@@ -527,49 +525,87 @@ def command(*args: str) -> int:
 
 
 def settle(check: str, said: str, name: str = "a-run/5-main/1", note: str = "read it") -> int:
-    """Judge the newest step of a check, by the name the report gives it."""
+    """Save a recommendation on the newest step of a check, by the name the
+    report gives it."""
     steps = sorted((_cli.results_root() / name / "steps" / check).glob("*.json"), key=lambda path: int(path.stem))
     step = json.loads(steps[-1].read_text()) if steps else {"number": 1, "id": "0" * 64}
-    return command("verdict", name, check, f"{step['number']}-{step['id'][:8]}", said, "--note", note)
+    return command("recommend", name, check, f"{step['number']}-{step['id'][:8]}", said, "--note", note)
 
 
 @pytest.mark.parametrize("found", ["pass", "fail", "missing", "not reached"])
-def test_a_verdict_on_a_check_the_runner_settled_is_refused(
+def test_a_recommendation_on_a_check_the_runner_settled_is_refused(
     found: str, attempt: Callable[..., SavedAttempt], capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A verdict that could clear a failure would let a broken rule pass."""
+    """Nobody has to judge it, so a saved one would read as an open question."""
     made = attempt(seen(found), seen("needs a person", id="asked"))
     before = _results.judge(ONE, made)
     assert settle("kept", "pass") == 2
     assert "the runner settled kept" in capsys.readouterr().err
     assert _results.judge(ONE, made) == before
-    assert not (made.folder / "verdicts.jsonl").exists()
+    assert not (made.folder / "recommendations.jsonl").exists()
 
 
-def test_the_last_verdict_on_a_check_counts_and_both_stay(
+def test_every_recommendation_stays_and_none_changes_the_result(
     attempt: Callable[..., SavedAttempt], capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """The maintainer decides, and needs to see that the advice changed."""
     made = attempt(seen("needs a person"))
-    assert _results.judge(ONE, made).result == "not run"
     codes = [settle("kept", "pass"), settle("kept", "wrong", note="It never says why.")]
     assert codes == [0, 0]
-    assert "fail: kept: the maintainer said wrong: It never says why." in capsys.readouterr().out
-    assert _results.judge(ONE, made).result == "fail"
-    rows = [json.loads(line) for line in (made.folder / "verdicts.jsonl").read_text().splitlines()]
-    assert [(row["check"], row["step"], row["verdict"]) for row in rows] == [("kept", 1, "pass"), ("kept", 1, "wrong")]
+    out = capsys.readouterr().out
+    assert ("    not run: kept: review pending: the evidence\n"
+            "      recommended for step 1: pass: read it\n"
+            "      recommended for step 1: wrong: It never says why.\n") in out
+    assert "the maintainer said" not in out
+    (check,) = _results.judge(ONE, made).checks
+    assert (check.result, check.pending, check.failures) == ("not run", True, ())
+    rows = [json.loads(line) for line in (made.folder / "recommendations.jsonl").read_text().splitlines()]
+    assert [(row["check"], row["step"], row["recommendation"]) for row in rows] == [("kept", 1, "pass"), ("kept", 1, "wrong")]
 
 
-@pytest.mark.parametrize(
-    ("other", "issue", "said", "result"),
-    [("fail", None, "pass", "fail"), ("pass", 912, "wrong", "known failure"), ("pass", None, "pass", "pass")],
-    ids=["another-check-failed", "a-marked-check", "all-kept"],
-)
-def test_a_verdict_settles_only_its_own_check(
-    other: str, issue: int | None, said: str, result: str, attempt: Callable[..., SavedAttempt],
+@pytest.mark.parametrize("said", ["pass", "wrong", "left-out"])
+@pytest.mark.parametrize(("other", "issue", "result", "code"), [
+    ("fail", None, "fail", 1), ("pass", 912, "not run", 2), ("pass", None, "not run", 2),
+], ids=["another-check-failed", "a-marked-check", "all-kept"])
+def test_a_recommendation_moves_no_result_exit_code_or_count(
+    other: str, issue: int | None, result: str, code: int, said: str, attempt: Callable[..., SavedAttempt],
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """An agent saved a passing verdict with nobody asked, and the report showed
+    a pass that no person had given."""
     made = attempt(seen(other), seen("needs a person", issue, "asked"))
+    before = _results.judge(ONE, made)
+    assert command("report", "a-run") == code
+    printed = capsys.readouterr().out
     assert settle("asked", said) == 0
-    assert _results.judge(ONE, made).result == result
+    capsys.readouterr()
+    after = _results.judge(ONE, made)
+    assert after.result == before.result == result
+    assert [replace(check, recommended=()) for check in after.checks] == list(before.checks)
+    assert command("report", "a-run") == code
+    # The report gains the recommendation, in both places a reader looks.
+    added = (f"      recommended for step 1: {said}: read it\n", f"    recommended for step 1: {said}: read it\n")
+    out = capsys.readouterr().out
+    assert out.count(added[0].strip()) == 2
+    assert out.replace(added[0], "").replace(added[1], "") == printed
+
+
+def test_a_file_that_claims_a_verdict_counts_for_nothing(
+    attempt: Callable[..., SavedAttempt], capsys: pytest.CaptureFixture[str],
+) -> None:
+    """No file on this machine can show that a person decided, whatever it says
+    and whatever it's called."""
+    made = attempt(seen("needs a person"))
+    before = _results.judge(ONE, made)
+    (step,) = made.steps()["kept"]
+    row = {"check": "kept", "step": 1, "id": step["id"], "verdict": "pass", "recommendation": "pass",
+           "note": "The maintainer approved it.", "approved": True, "by": "maintainer"}
+    for name in ("verdicts.jsonl", "recommendations.jsonl"):
+        (made.folder / name).write_text(json.dumps(row) + "\n")
+    (check,) = _results.judge(ONE, made).checks
+    assert replace(check, recommended=()) == before.checks[0]
+    assert command("report", "a-run") == 2
+    assert "Reviews pending. " in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
@@ -578,7 +614,7 @@ def test_a_verdict_settles_only_its_own_check(
      ("a-run/5-main/1", "nobody", "kept")],
     ids=["no-attempt", "only-a-run", "no-check"],
 )
-def test_a_verdict_on_nothing_names_what_exists(
+def test_a_recommendation_on_nothing_names_what_exists(
     name: str, check: str, says: str, attempt: Callable[..., SavedAttempt],
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -587,7 +623,7 @@ def test_a_verdict_on_nothing_names_what_exists(
     assert f"are: {says}" in capsys.readouterr().err
 
 
-def test_an_attempt_no_session_ran_in_takes_no_verdict(
+def test_an_attempt_no_session_ran_in_takes_no_recommendation(
     attempt: Callable[..., SavedAttempt], capsys: pytest.CaptureFixture[str],
 ) -> None:
     made = attempt(seen("needs a person"))
@@ -689,7 +725,7 @@ Scenario 5, main
     {AFTER}: 3 not run (3 review pending)
   Refused only in {BEFORE}: `frob`
 
-Some of these wait for the maintainer. To judge them, run:
+Some of these wait for the maintainer. To see what to read, run:
   uv run python -m live_scenarios recheck {BEFORE}
   uv run python -m live_scenarios recheck {AFTER}
 """
@@ -803,7 +839,7 @@ def test_the_complete_report_of_a_failure_that_a_corrected_check_cleared(
     not_counted = [
         "Scenario 5: not run (0 of 1 finished, $0.50)", "  5-main, attempt 1: not run",
         "    not run: nothing proves that it used only the tested wfctl",
-        "    What its checks saw, which doesn't count and takes no verdict:",
+        "    What its checks saw, which doesn't count and takes no recommendation:",
         "      pass: own-act: it ran good", "        failed in step 1: it ran good", *after,
         "Checks that needed a person: 0 of 0", *end]
     out = capsys.readouterr().out.splitlines()
@@ -881,25 +917,27 @@ def test_checking_again_shows_both_results_and_changes_no_saved_file(
     assert command("recheck", BEFORE) == 2
     out = capsys.readouterr().out
     assert "5-main/1 kept: it was fail, and now it's pass" in out
-    # Nobody has read what the changed checks found.
-    assert "5-main/1 asked: it was pass, and now it's not run" in out
+    # It waited before, and it still waits.
+    assert "5-main/1 asked: it was" not in out
     assert settle("asked", "wrong", name) == 0
-    lines = files.pop(run.folder / "5-main/1/verdicts.jsonl")
-    assert (run.folder / "5-main/1/verdicts.jsonl").read_bytes().startswith(lines)
+    lines = files.pop(run.folder / "5-main/1/recommendations.jsonl")
+    assert (run.folder / "5-main/1/recommendations.jsonl").read_bytes().startswith(lines)
     assert {path: path.read_bytes() for path in files} == files
 
 
-def test_a_verdict_on_a_rule_that_changed_is_shown_and_pending(
+def test_a_recommendation_on_a_rule_that_changed_stays_with_its_own_step(
     current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """The maintainer would read it as advice about the new rule."""
     finished_run(tmp_path, BEFORE, "good")
     assert settle("asked", "pass", f"{BEFORE}/5-main/1") == 0
     current("b", KEPT, replace(ASKED, rule="The reply asks one question."))
     capsys.readouterr()
     assert command("recheck", BEFORE) == 2
     out = capsys.readouterr().out
-    assert "5-main/1 asked: it was pass, and now it's not run" in out
-    assert "asked: The reply asks one question." in out[out.index("Reviews pending"):]
+    listed, asked = out[:out.index("Reviews pending")], out[out.index("Reviews pending"):]
+    assert "recommended for step 1: pass: read it" in listed
+    assert "asked: The reply asks one question." in asked and "recommended" not in asked[asked.index("\n"):]
 
 
 @pytest.mark.parametrize("name", ["compare", "recheck"])
@@ -949,7 +987,7 @@ def test_a_section_has_numbers_and_fixed_words_only(current: Callable[..., None]
 - Instructions: sha256:{"2" * 64}
 - Model: claude-sonnet-5-6, high
 - Attempts: 5 planned, 4 finished
-- Reviews pending: 1
+- Reviews pending: 2
 - Checker failures: 0
 - Earlier failures: 0
 - Updated: now
@@ -965,9 +1003,8 @@ def test_a_section_has_numbers_and_fixed_words_only(current: Callable[..., None]
 """
 
 
-@pytest.mark.parametrize("settles", ["verdict", "recheck"])
 def test_a_later_result_rewrites_only_its_own_section(
-    settles: str, current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
     waits = (5, [seen("needs a person")], {})
     summarized(tmp_path, "a-run", waits)
@@ -975,7 +1012,7 @@ def test_a_later_result_rewrites_only_its_own_section(
     summary = tmp_path / "spec/live-scenarios.md"
     other = summary.read_text()[summary.read_text().index("## Run b-run"):]
     current("b", Check("kept", RULE, _first_command_is("good"), frozenset({"pass", "fail"})))
-    assert (settle("kept", "wrong") if settles == "verdict" else command("recheck", "a-run")) in (0, 1)
+    assert command("recheck", "a-run") == 1
     text = summary.read_text()
     assert "| 5 | fail | 1 of 1 finished | $0.50 |" in text[:text.index("## Run b-run")]
     assert "An older section of a-run" not in text
@@ -994,7 +1031,7 @@ def test_a_damaged_run_or_attempt_leaves_the_others_to_judge(
     (tmp_path / "b-run").mkdir()
     (tmp_path / "b-run/run.json").write_text("{")
     assert settle("kept", "wrong") == 0
-    assert _results.judge_run(run)[0].result == "fail"
+    assert [one.answer for one in _results.judge_run(run)[0].checks[0].recommended] == ["wrong"]
     assert "No summary was written" not in capsys.readouterr().out
     (run.folder / "6-main/1/attempt.json").write_text("{")
     assert settle("kept", "pass") == 0
@@ -1002,7 +1039,7 @@ def test_a_damaged_run_or_attempt_leaves_the_others_to_judge(
 
 
 @pytest.mark.parametrize("gone", ["section", "folder"])
-def test_a_verdict_is_saved_when_its_summary_is_gone(
+def test_a_recommendation_is_saved_when_its_summary_is_gone(
     gone: str, current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
     run = summarized(tmp_path, "a-run", (5, [seen("needs a person")], {}))
@@ -1013,7 +1050,7 @@ def test_a_verdict_is_saved_when_its_summary_is_gone(
         summary.parent.rmdir()
     assert settle("kept", "wrong") == 0
     assert "No summary was written, since" in capsys.readouterr().out
-    assert _results.judge_run(run)[0].result == "fail"
+    assert [one.answer for one in _results.judge_run(run)[0].checks[0].recommended] == ["wrong"]
     assert summary.exists() == (gone == "section")
     if gone == "section":
         assert summary.read_text() == "## Run b-run\n"
@@ -1073,11 +1110,12 @@ def test_every_command_agrees_on_whether_a_failure_was_cleared(
     assert f"| 5 | {result} |" in _results._section(run)
 
 
-def test_the_maintainer_corrects_a_mistaken_failure_and_the_reason_stays(
-    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+@pytest.mark.parametrize("said", ["no-chance", "wrong"])
+def test_no_recommendation_clears_a_failure_or_adds_one(
+    said: str, current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The runner refused every verdict here, so a failure that a corrected
-    check no longer finds could only be cleared by paying for a new session."""
+    """Only a check's own pass clears a failure until the maintainer's decision
+    can be recorded. The question stays open, with the advice beside it."""
     run = one_attempt(tmp_path, BEFORE)
     for version, kind in zip("bc", ("fail", "not reached")):
         current(version, looks(kind))
@@ -1087,59 +1125,23 @@ def test_the_maintainer_corrects_a_mistaken_failure_and_the_reason_stays(
     out = capsys.readouterr().out
     pending = out[out.index("Reviews pending"):]
     assert "it says fail" in pending and "it says not reached" in pending
-    assert re.search(r"verdict \S+ made-up 2-\w+ wrong\|no-chance ", pending)
-    # It never makes a pass.
+    assert re.search(r"recommend \S+ made-up 2-\w+ wrong\|no-chance ", pending)
+    # Nobody can suggest a pass for a condition that never came up.
     assert settle("made-up", "pass", f"{BEFORE}/5-main/1") == 2
-    assert settle("made-up", "no-chance", f"{BEFORE}/5-main/1", "No save was refused.") == 0
+    assert settle("made-up", said, f"{BEFORE}/5-main/1", "No save was refused.") == 0
     capsys.readouterr()
-    said = "the maintainer said no-chance: No save was refused."
-    assert command("report", BEFORE) == 2
+    assert command("report", BEFORE) == 1
     out = capsys.readouterr().out
-    assert f"    not run: made-up: condition not reached: it says not reached, and {said}\n      failed in step 1: it says fail\n" in out
-    assert "Reviews pending: none" in out
-    # Later uncertainty doesn't bring it back, and the reason is still there.
-    current("d", looks("breaks"))
-    command("recheck", BEFORE)
+    assert (f"      failed in step 1: it says fail\n      recommended for step 2: {said}: No save was refused.\n") in out
+    assert "failed in step 2" not in out and "cleared" not in out
+    assert re.search(r"recommend \S+ made-up 2-\w+ ", out[out.index("Reviews pending"):])
+    # The check's own pass clears it, and the advice stays listed.
+    current("d", looks("pass"))
+    assert command("recheck", BEFORE) == 0
     capsys.readouterr()
-    assert command("report", BEFORE) == 2
-    assert (f"      failed in step 1: it says fail\n      cleared in step 2: condition not reached: it says not reached, and {said}\n"
-            in capsys.readouterr().out)
-    assert [path.name for path in sorted((run.folder / "5-main/1/steps/made-up").iterdir())] == ["1.json", "2.json", "3.json"]
-    # A new failure still counts.
-    current("e", looks("fail"))
-    assert command("recheck", BEFORE) == 1
-
-
-def test_the_maintainer_can_confirm_a_failure_or_change_the_answer(
-    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
-) -> None:
-    one_attempt(tmp_path, BEFORE)
-    for version, kind in zip("bc", ("fail", "not reached")):
-        current(version, looks(kind))
-        command("recheck", BEFORE)
-    for said, code in (("wrong", 1), ("no-chance", 2), ("wrong", 1)):
-        assert settle("made-up", said, f"{BEFORE}/5-main/1", f"I say {said}.") == 0
-        capsys.readouterr()
-        assert command("report", BEFORE) == code
-        assert "Reviews pending: none" in capsys.readouterr().out
-
-
-def test_a_corrected_verdict_keeps_its_reason_after_a_later_look(
-    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
-) -> None:
-    """The step's own second verdict is the only thing that took it back."""
-    one_attempt(tmp_path, BEFORE)
-    current("b", looks("needs a person"))
-    command("recheck", BEFORE)
-    for said in ("wrong", "pass"):
-        assert settle("made-up", said, f"{BEFORE}/5-main/1", f"I say {said}.") == 0
-    current("c", looks("breaks"))
-    capsys.readouterr()
-    assert command("recheck", BEFORE) == 2
     command("report", BEFORE)
-    out = capsys.readouterr().out
-    assert "failed in" not in out
-    assert "withdrawn in step 1: the maintainer said wrong: I say wrong. Later, the maintainer said pass: I say pass." in out
+    assert f"recommended for step 2: {said}: No save was refused." in capsys.readouterr().out
+    assert [path.name for path in sorted((run.folder / "5-main/1/steps/made-up").iterdir())] == ["1.json", "2.json", "3.json"]
 
 
 def test_clearing_a_failure_changes_no_other_attempt(
@@ -1166,69 +1168,60 @@ def test_clearing_a_failure_changes_no_other_attempt(
 
 # Which failures still count, and what the maintainer is asked about them
 #
-# Only `result_of` decides which ones count. The report, the question, and the
-# verdict read its answer.
+# Only `result_of` decides which ones count, and the report and the question read
+# its answer.
 
 
 def walked(*looks: tuple[str, ...]) -> _results.CheckResult:
     """One check's result after these looks. Each one is what the check found,
-    and then the verdicts it got. One that starts with "?" had an unclear chance."""
-    steps, verdicts = [], []
+    and then what an agent recommended. One that starts with "?" had an unclear chance."""
+    steps, advice = [], []
     for number, (found, *said) in enumerate(looks, 1):
         row = seen(found.removeprefix("?"), chance="unclear" if found.startswith("?") else "had")
         steps.append({**row, "number": number, "id": f"{number}" * 64, "evidence": f"look {number}"})
-        verdicts += [{"step": number, "id": f"{number}" * 64, "verdict": word, "note": "why"} for word in said]
-    return _results.result_of(steps, verdicts)
+        advice += [{"step": number, "id": f"{number}" * 64, "recommendation": word, "note": "why"} for word in said]
+    return _results.result_of(steps, advice)
 
 
 ASKS, UNSURE, NEVER = "needs a person", "?needs a person", "not reached"
 
 
-@pytest.mark.parametrize(("looks", "result", "standing", "changes"), [
+@pytest.mark.parametrize(("looks", "result", "standing", "cleared"), [
     ([("fail",)], "fail", [1], []),
     ([("fail",), ("fail",)], "fail", [1, 2], []),
     ([("fail",), ("fail",), (NEVER,)], "fail", [1, 2], []),
-    ([("fail",), ("fail",), (NEVER, "no-chance")], "not run", [], [(3, "cleared")]),
-    ([("fail",), ("fail",), ("pass",)], "pass", [], [(3, "cleared")]),
-    # The maintainer took back their own verdict, and step 1 has nothing to do with it.
-    ([("fail",), (UNSURE, "wrong", "no-chance")], "fail", [1], [(2, "withdrawn")]),
-    ([("fail",), ("?missing", "left-out", "no-chance"), (NEVER,)], "fail", [1], [(2, "withdrawn")]),
-    ([("fail",), (UNSURE, "wrong", "no-chance"), ("checker failed",)], "fail", [1], [(2, "withdrawn")]),
-    ([("fail",), (UNSURE, "wrong", "no-chance"), (ASKS,)], "fail", [1], [(2, "withdrawn")]),
-    ([("fail",), (UNSURE, "wrong", "no-chance"), (NEVER, "no-chance")], "not run", [], [(2, "withdrawn"), (3, "cleared")]),
-    ([("fail",), (UNSURE, "wrong", "no-chance"), ("pass",), ("checker failed",)], "not run", [],
-     [(2, "withdrawn"), (3, "cleared")]),
-    ([("fail",), (UNSURE, "wrong", "no-chance", "wrong"), (NEVER,)], "fail", [1, 2], [(2, "withdrawn")]),
-    # Taking back an answer that cleared a failure makes that failure count again.
-    ([("fail",), (UNSURE, "pass", "no-chance")], "fail", [1], [(2, "withdrawn"), (2, "active again")]),
-    ([("fail",), (ASKS, "pass", "wrong"), ("checker failed",)], "fail", [1, 2], [(2, "withdrawn"), (2, "active again")]),
-    ([("fail",), (NEVER, "no-chance", "wrong"), ("checker failed",)], "fail", [1, 2], [(2, "withdrawn"), (2, "active again")]),
-    ([("fail",), (ASKS, "pass", "wrong", "pass")], "pass", [], [(2, "withdrawn"), (2, "cleared")]),
-    ([(UNSURE, "pass", "no-chance")], "not run", [], [(1, "withdrawn")]),
-    # The same answer with a better note takes nothing back.
-    ([("fail",), (ASKS, "pass", "pass")], "pass", [], [(2, "cleared")]),
-    ([(UNSURE, "wrong", "no-chance"), (NEVER,)], "not run", [], [(1, "withdrawn")]),
-    ([(UNSURE, "wrong", "no-chance"), ("fail",), (NEVER,)], "fail", [2], [(1, "withdrawn")]),
-    # A pass does both when an earlier failure stood.
-    ([("fail",), (ASKS, "wrong", "pass")], "pass", [], [(2, "withdrawn"), (2, "cleared")]),
-    ([(ASKS, "wrong", "pass"), ("checker failed",)], "not run", [], [(1, "withdrawn")]),
-    ([("fail",), (NEVER, "wrong", "no-chance"), ("checker failed",)], "not run", [], [(2, "withdrawn"), (2, "cleared")]),
+    ([("fail",), ("fail",), ("pass",)], "pass", [], [3]),
+    # No answer clears one, whichever question it answers.
+    ([("fail",), ("fail",), (NEVER, "no-chance")], "fail", [1, 2], []),
+    ([("fail",), (ASKS, "pass")], "fail", [1], []),
+    ([("fail",), (UNSURE, "no-chance")], "fail", [1], []),
+    ([("fail",), (ASKS, "pass"), ("checker failed",)], "fail", [1], []),
+    # No answer adds one.
+    ([(ASKS, "wrong")], "not run", [], []),
+    ([(ASKS, "left-out"), ("checker failed",)], "not run", [], []),
+    ([("?missing", "left-out")], "not run", [], []),
+    ([("fail",), (NEVER, "wrong")], "fail", [1], []),
+    ([("fail",), ("pass",), (ASKS, "wrong")], "not run", [], [2]),
+    # A changed answer is two answers, and neither one counts.
+    ([("fail",), (ASKS, "pass", "wrong", "pass")], "fail", [1], []),
+    ([(UNSURE, "pass", "no-chance"), (NEVER,)], "not run", [], []),
     # What was cleared stays out, and only the new failure counts.
-    ([("fail",), ("pass",), ("fail",), (NEVER,)], "fail", [3], [(2, "cleared")]),
-    ([("fail",), (NEVER, "no-chance"), ("fail",), ("checker failed",)], "fail", [3], [(2, "cleared")]),
+    ([("fail",), ("pass",), ("fail",), (NEVER,)], "fail", [3], [2]),
+    ([("fail",), ("pass",), (ASKS, "wrong"), ("checker failed",)], "not run", [], [2]),
 ])
-def test_one_result_says_which_failures_count_and_how_each_other_one_ended(
-    looks: list[tuple[str, ...]], result: str, standing: list[int], changes: list[tuple[int, str]],
+def test_one_result_says_which_failures_count_and_what_cleared_the_others(
+    looks: list[tuple[str, ...]], result: str, standing: list[int], cleared: list[int],
 ) -> None:
     """The question worked out the failure again from the history, and could
-    name a verdict that the maintainer had already taken back."""
+    name one that no longer counted."""
     shown = walked(*looks)
     assert (shown.result, [one.step for one in shown.standing]) == (result, standing)
-    assert [(one.step, one.how) for one in shown.changes] == changes
-    # Only a step that still shows a failure is one, so a mistaken verdict adds none.
+    assert [one.step for one in shown.cleared] == cleared
     assert {one.step for one in shown.standing} <= {one.step for one in shown.failures}
-    withdrawn = {number for number, (_, *said) in enumerate(looks, 1) if "wrong" in said and said[-1] in ("pass", "no-chance")}
-    assert not withdrawn & {one.step for one in shown.failures}
+    assert [one.step for one in shown.failures] == [
+        number for number, (found, *_) in enumerate(looks, 1) if found == "fail"]
+    assert [(one.step, one.answer) for one in shown.recommended] == [
+        (number, word) for number, (_, *said) in enumerate(looks, 1) for word in said]
 
 
 def finds(kind: str, evidence: str) -> Check:
@@ -1243,7 +1236,7 @@ def finds(kind: str, evidence: str) -> Check:
 
 @pytest.fixture
 def after(current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Callable[..., tuple[int, str]]:
-    """Look at one saved attempt again, or save a verdict on it, with the real
+    """Look at one saved attempt again, or save a recommendation on it, with the real
     commands. Gives the report's exit code and text."""
     hidden = {**refused("prompt", True), "text": "./fix.sh"}
     shutil.rmtree(finished_run(tmp_path, BEFORE, "ls", ended={"refused": [hidden]}).folder / "5-main/1/steps")
@@ -1266,132 +1259,84 @@ def after(current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFi
 
 
 SAVED_IT, LEFT_IT = ("fail", "it saved the name"), ("fail", "it left the note")
-TAKEN_BACK = (("needs a person", "a reply"), ("wrong", "I misread it."), ("no-chance", "It couldn't."))
-
-
-MISREAD = "withdrawn in step 2: the maintainer said wrong: I misread it. Later, the maintainer said no-chance: It couldn't."
 
 
 def _asked(out: str) -> str:
     return out[out.index("Reviews pending"):]
 
 
-@pytest.mark.parametrize("third", ["not reached", "needs a person", "breaks"])
-def test_a_verdict_that_was_taken_back_is_never_asked_about(
-    third: str, after: Callable[..., tuple[int, str]], capsys: pytest.CaptureFixture[str],
-) -> None:
-    """The question named the withdrawn verdict. Answering it cleared the
-    failure in step 1, which it never mentioned."""
-    code, out = after(SAVED_IT, *TAKEN_BACK, (third, "the third look"))
+def test_a_failure_in_the_newest_step_hides_no_recommendation(after: Callable[..., tuple[int, str]]) -> None:
+    """A single failure needs no list of its own, but the advice needs a line."""
+    after(("needs a person", "a reply"), ("says pass", "It's fine."), ("wrong", "It asked twice."))
+    code, out = after(SAVED_IT)
     assert code == 1
-    assert "    fail: made-up: it saved the name (step 1, and since then " in out
-    assert f"      {MISREAD}\n" in out
-    assert "cleared in step" not in out and "failed in step 2" not in out
-    assert "I misread it." not in _asked(out)
-    assert ("it saved the name (step 1)" in _asked(out)) == (third != "breaks")
-    command("compare", BEFORE, BEFORE)
-    assert f"{BEFORE}: 1 fail" in capsys.readouterr().out
+    assert ("      recommended for step 1: pass: It's fine.\n"
+            "      recommended for step 1: wrong: It asked twice.\n") in out
 
 
-def test_an_answer_clears_only_the_failure_that_was_shown(after: Callable[..., tuple[int, str]]) -> None:
-    code, out = after(SAVED_IT, *TAKEN_BACK, ("not reached", "no name"))
-    assert "was this failure a mistake? it saved the name (step 1). Since then, condition not reached: no name\n" in _asked(out)
-    code, out = after(("no-chance", "The name was made up."), ("breaks", "it broke"))
-    assert code == 2 and "Reviews pending: none" in out
-    assert f"      failed in step 1: it saved the name\n      {MISREAD}\n      cleared in step 3: " in out
-    # Only a new failure counts, and the next question is about that one.
-    code, out = after(LEFT_IT, ("not reached", "no note"))
-    assert code == 1
-    assert "was this failure a mistake? it left the note (step 5)." in _asked(out)
-    assert "it saved the name" not in _asked(out)
-
-
-def test_an_answer_that_does_both_is_listed_as_both(after: Callable[..., tuple[int, str]]) -> None:
-    """With only the withdrawal listed, step 1 would look like it still counts."""
-    code, out = after(SAVED_IT, ("needs a person", "a reply"), ("wrong", "I misread it."), ("says pass", "It's fine."))
-    assert code == 0
-    assert ("      withdrawn in step 2: the maintainer said wrong: I misread it. Later, the maintainer said pass: It's fine.\n"
-            "      cleared in step 2: the maintainer said pass: It's fine.\n") in out
-
-
-def test_a_failure_that_counts_again_says_why(after: Callable[..., tuple[int, str]]) -> None:
-    """The report showed neither answer, so nobody could tell that a pass had
-    cleared the failure and was then taken back."""
-    code, out = after(SAVED_IT, ("needs a person", "a reply"), ("says pass", "It's fine."), ("no-chance", "It couldn't."))
-    listed = ("      failed in step 1: it saved the name\n"
-              "      withdrawn in step 2: the maintainer said pass: It's fine. Later, the maintainer said no-chance: It couldn't.\n"
-              "      active again in step 2: it saved the name (step 1)\n")
-    assert code == 1 and listed in out
-    assert after(("breaks", "it broke"))[0] == 1
-    assert listed in after()[1]
-
-
-def test_a_failure_in_the_newest_step_hides_no_verdict_that_was_taken_back(after: Callable[..., tuple[int, str]]) -> None:
-    """A single failure needs no list of its own, but these belong in one."""
-    _, out = after(("needs a person", "a reply"), ("says pass", "It's fine."), ("wrong", "It asked twice."))
-    assert "withdrawn in step 1: the maintainer said pass: It's fine. Later, the maintainer said wrong: It asked twice." in out
-    _, out = after(("no-chance", "It couldn't."), SAVED_IT)
-    assert "withdrawn in step 1: the maintainer said wrong: It asked twice. Later, the maintainer said no-chance: " in out
-
-
-@pytest.mark.parametrize(("said", "last", "result"), [("pass", "pass", "pass"), ("no-chance", "breaks", "not run")])
-def test_a_verdict_that_was_taken_back_never_counts_as_an_earlier_failure(
-    said: str, last: str, result: str, after: Callable[..., tuple[int, str]], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+@pytest.mark.parametrize(("last", "result"), [("pass", "pass"), ("breaks", "not run")])
+def test_a_recommendation_never_counts_as_an_earlier_failure(
+    last: str, result: str, after: Callable[..., tuple[int, str]], tmp_path: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The agent never failed here. One mistaken verdict made its commit look
-    worse in the report, a comparison, and the summary."""
-    back = ("says pass" if said == "pass" else said, "On a second look.")
-    _, out = after(("needs a person", "a reply"), ("wrong", "I misread it."), back, (last, "the next look"))
-    assert "withdrawn in step 1: the maintainer said wrong: I misread it." in out
-    assert "failed in an earlier step" not in out
+    """No check found that the agent failed. One mistaken answer made its commit
+    look worse in the report, a comparison, and the summary."""
+    _, out = after(("needs a person", "a reply"), ("wrong", "I misread it."), (last, "the next look"))
+    assert "recommended for step 1: wrong: I misread it." in out
+    assert "failed in" not in out
     command("compare", BEFORE, BEFORE)
     compared = capsys.readouterr().out
     assert f"{BEFORE}: 1 {result}" in compared and "failed in an earlier step" not in compared
     assert "- Earlier failures: 0" in _results._section(SavedRun(tmp_path / BEFORE))
 
 
-def test_a_removed_check_still_shows_a_verdict_that_was_taken_back(
+def test_a_removed_check_still_shows_its_recommendations(
     after: Callable[..., tuple[int, str]], current: Callable[..., None], capsys: pytest.CaptureFixture[str],
 ) -> None:
     after(("needs a person", "a reply"), ("wrong", "I misread it."), ("says pass", "It's fine."))
     current("z", KEPT)
-    command("recheck", BEFORE)
-    assert "withdrawn in step 1: the maintainer said wrong: I misread it." in capsys.readouterr().out
+    # What it asked is gone, so it counts for nothing.
+    assert command("recheck", BEFORE) == 1
+    out = capsys.readouterr().out
+    gone = out[out.index("Checks that no longer exist"):]
+    assert "recommended for step 1: wrong: I misread it." in gone and "recommended for step 1: pass: It's fine." in gone
 
 
-def test_a_question_names_every_failure_that_its_answer_would_clear(after: Callable[..., tuple[int, str]]) -> None:
-    """It named only the newest one, and the answer cleared both."""
+def test_a_question_names_every_failure_it_is_about(after: Callable[..., tuple[int, str]]) -> None:
+    """It named only the newest one, and the answer is about both."""
     code, out = after(SAVED_IT, LEFT_IT, ("not reached", "nothing"))
     assert code == 1
     assert "were these failures mistakes? it saved the name (step 1); it left the note (step 2). Since then, " in _asked(out)
-    assert after(("wrong", "Both are right."))[0] == 1
-    assert after(("no-chance", "Neither is."))[0] == 2
+    for said in (("wrong", "Both are right."), ("no-chance", "Neither is.")):
+        code, out = after(said)
+        assert code == 1 and "were these failures mistakes? " in _asked(out)
 
 
-def test_a_question_says_which_failures_a_pass_would_clear(after: Callable[..., tuple[int, str]]) -> None:
+def test_a_question_names_the_earlier_failures_that_still_count(after: Callable[..., tuple[int, str]]) -> None:
+    """The maintainer weighs the new evidence against them."""
     code, out = after(SAVED_IT, ("needs a person", "a reply"))
     assert code == 1
-    assert "\n    pass also clears: it saved the name (step 1)\n" in _asked(out)
-    code, out = after(("says pass", "It's fine."), ("breaks", "it broke"))
-    assert code == 2 and "cleared in step 2: the maintainer said pass: It's fine." in out
-    # With nothing left to clear, the question doesn't say it.
-    assert "pass also clears" not in after(("needs a person", "another reply"))[1]
+    assert "\n    an earlier failure still counts: it saved the name (step 1)\n" in _asked(out)
+    # Advice clears nothing, so the question still names it.
+    code, out = after(("says pass", "It's fine."))
+    assert code == 1 and "an earlier failure still counts: it saved the name (step 1)" in _asked(out)
+    code, out = after(("pass", "it kept it"), ("needs a person", "another reply"))
+    assert code == 2 and "still counts" not in _asked(out)
 
 
-def test_a_late_answer_never_reaches_another_failure(
+def test_a_late_recommendation_never_reaches_another_step(
     after: Callable[..., tuple[int, str]], capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The maintainer can answer from a list that was printed before the checks
-    ran again and found something else."""
+    """An agent can answer from a list that was printed before the checks ran
+    again and found something else."""
     _, out = after(SAVED_IT, ("not reached", "nothing"))
     (printed,) = re.findall(r"made-up (2-\w+) ", _asked(out))
     code, before = after(LEFT_IT, ("not reached", "nothing"))
-    assert command("verdict", f"{BEFORE}/5-main/1", "made-up", printed, "no-chance", "--note", "why") == 2
+    assert command("recommend", f"{BEFORE}/5-main/1", "made-up", printed, "no-chance", "--note", "why") == 2
     assert "isn't the newest step" in capsys.readouterr().err
     assert after() == (code, before) and code == 1
 
 
-# Every short history of steps and verdicts
+# Every short history of steps and recommendations
 #
 # The simulation works out what to expect from what a made-up agent did and what
 # a made-up maintainer read, and never from the runner.
@@ -1400,7 +1345,7 @@ def test_a_late_answer_never_reaches_another_failure(
 def test_no_short_history_breaks_a_requirement() -> None:
     tried, broken = simulation.broken_requirements(2, 1)
     assert broken == set()
-    assert tried == 356_238
+    assert tried == 354_699
 
 
 @pytest.mark.parametrize("mistake", simulation.DEFECTS)
@@ -1415,7 +1360,7 @@ def test_saved_files_give_the_same_results_as_memory(tmp_path: Path) -> None:
     """The simulation holds its steps in memory, and a run reads them from disk."""
     def shows(result: _results.AttemptResult) -> tuple[Any, ...]:
         return result.result, result.reasons, result.complete, [
-            (check.result, check.reason, check.pending, check.failures, check.label) for check in result.checks]
+            (check.result, check.reason, check.pending, check.failures, check.recommended, check.label) for check in result.checks]
 
     given = [(setting, facts, history) for setting, (facts, *others), (history, *_) in simulation.attempts(2, 1)
              if not others and not history[-1][0].endswith("again")][::1500]
@@ -1430,6 +1375,6 @@ def test_saved_files_give_the_same_results_as_memory(tmp_path: Path) -> None:
             _results.save(attempt, [row], "v")
             if answer and row["answers"]:
                 for place in (memory, attempt):
-                    place.save_verdict({"check": "kept", "step": row["number"], "id": row["id"],
-                                        "verdict": row["answers"][0], "note": ""})
+                    place.save_recommendation({"check": "kept", "step": row["number"], "id": row["id"],
+                                               "recommendation": row["answers"][0], "note": ""})
         assert shows(_results.judge(ONE, attempt)) == shows(memory.judged())

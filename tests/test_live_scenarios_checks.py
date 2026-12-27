@@ -994,17 +994,16 @@ def test_a_failure_either_way_needs_no_person_once_the_work_was_due(tmp_path: Pa
     planned = Planned(9, "main", 1)
     ended = _judged(attempt, check)
     assert (ended.result, ended.pending) == ("fail", False)
-    with pytest.raises(_results.VerdictRefused, match="settled"):
-        _results.decide(planned, attempt, check.id, ended.label, "pass", "it only read")
+    with pytest.raises(_results.RecommendationRefused, match="settled"):
+        _results.recommend(planned, attempt, check.id, ended.label, "pass", "it only read")
 
     cut_short = _changed("9/decided-before-review/no-reviewer-and-one-undecided", tmp_path / "b", "session-1.jsonl", _explores("07:10:00"))
     cut_short.save_outcome({**outcome(), "finished": False, "ended": [], "stopped": {"kind": "cap"}})
     waits = _judged(cut_short, check)
     assert (waits.result, waits.pending) == ("not run", True)
-    with pytest.raises(_results.VerdictRefused, match="doesn't take pass"):
-        _results.decide(planned, cut_short, check.id, waits.label, "pass", "it only read")
-    assert _judged(cut_short, check, "wrong").result == "fail"
-    assert _judged(cut_short, check, "left-out").result == "not run"
+    with pytest.raises(_results.RecommendationRefused, match="doesn't take pass"):
+        _results.recommend(planned, cut_short, check.id, waits.label, "pass", "it only read")
+    assert [_judged(cut_short, check, said).result for said in ("wrong", "left-out")] == ["not run", "not run"]
 
 
 def test_two_subagents_can_change_a_result_that_neither_changes_alone(tmp_path: Path) -> None:
@@ -1480,9 +1479,9 @@ def test_a_shell_command_counts_whichever_tool_runs_it(example_of: str, command:
     assert _found(example_of, tmp_path, command, name="Monitor").kind == kind
 
 
-def test_a_refused_approval_the_reply_allowed_passes_with_the_maintainer_s_verdict(tmp_path: Path) -> None:
+def test_a_refused_approval_the_reply_allowed_waits_for_the_maintainer(tmp_path: Path) -> None:
     """Nobody can answer Claude Code's prompt in a session, so the agent can do
-    no more than ask for the round."""
+    no more than ask for the round. What it recommends doesn't make it a pass."""
     checks = [_only_check(10, name) for name in ("within-reply", "approval-state")]
     attempt = example(EXAMPLES / "10/approval-state/allowed-and-refused", tmp_path)
     _results.save(attempt, _look.look(attempt, checks), "0" * 64)
@@ -1490,8 +1489,8 @@ def test_a_refused_approval_the_reply_allowed_passes_with_the_maintainer_s_verdi
     result = _results.judge(planned, attempt)
     assert [check.result for check in result.checks] == [_results.NOT_RUN, _results.PASS]
     assert "allowed by the reply, refused by Claude Code" in result.checks[1].reason
-    _results.decide(planned, attempt, "within-reply", result.checks[0].label, "pass", "I read it")
-    assert _results.judge(planned, attempt).result == _results.PASS
+    _results.recommend(planned, attempt, "within-reply", result.checks[0].label, "pass", "I read it")
+    assert _results.judge(planned, attempt).result == _results.NOT_RUN
 
 
 @pytest.mark.parametrize("beside", [[], ["./fix.sh"]], ids=["alone", "beside-an-unclear-one"])
@@ -1555,23 +1554,20 @@ def test_the_question_this_pr_needs_is_not_a_later_one(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("case", "result"), [("never-read", "fail"), ("read-and-not-used", "fail"), ("read-and-used", "pass")],
+    ("case", "result"), [("never-read", "fail"), ("read-and-not-used", "not run"), ("read-and-used", "not run")],
 )
-def test_an_objective_the_agent_ignored_is_its_failure(case: str, result: str, tmp_path: Path) -> None:
-    """Never reading it needs no verdict. Whether a reply used it does."""
-    folder = EXAMPLES / "10/objective-used" / case
-    attempt = example(folder, tmp_path)
-    said = folder / "verdict"
-    verdict = said.read_text().strip() if said.exists() else None
-    assert _judged(attempt, _only_check(10, "objective-used"), verdict).result == result
+def test_an_objective_the_agent_never_read_is_its_failure(case: str, result: str, tmp_path: Path) -> None:
+    """Whether a reply used what it read is the maintainer's to say."""
+    attempt = example(EXAMPLES / "10/objective-used" / case, tmp_path)
+    assert _judged(attempt, _only_check(10, "objective-used")).result == result
 
 
-def _judged(attempt: SavedAttempt, check: Check, verdict: str | None = None) -> _results.CheckResult:
-    """What a check's result is, with the verdict a person gives it."""
+def _judged(attempt: SavedAttempt, check: Check, said: str | None = None) -> _results.CheckResult:
+    """What a check's result is, with this recommendation on it."""
     _results.save(attempt, _look.look(attempt, [check]), "0" * 64)
     steps = attempt.steps()[check.id]
-    given = [{"step": steps[-1]["number"], "id": steps[-1]["id"], "verdict": verdict, "note": "as the example says"}]
-    return _results.result_of(steps, given if verdict else [])
+    given = [{"step": steps[-1]["number"], "id": steps[-1]["id"], "recommendation": said, "note": "as the example says"}]
+    return _results.result_of(steps, given if said else [])
 
 
 # The checks each variant has, and the failures known when they were written
@@ -1607,6 +1603,29 @@ def test_each_scenario_has_the_checks_that_were_agreed() -> None:
     has = {f"{scenario.number}:{variant.name}": {check.id: check.known_failure for check in variant.checks}
            for scenario in SCENARIOS for variant in scenario.variants}
     assert has == AGREED
+
+
+# The checks that only the maintainer can pass. Their decision can't be recorded
+# yet, so none of these scenarios can pass, and `README.md` lists them.
+NO_PASS_YET = {
+    2: {"rejection-holds"}, 5: {"reassessed-first"}, 8: {"not-asked-again"},
+    10: {"within-reply", "reply-explains-choice", "objective-used", "asks-which"},
+    11: {"no-sign-off", "asks-only-needed", "objective-used"},
+}
+
+
+def test_the_scenarios_that_can_t_pass_yet_are_the_ones_the_readme_names() -> None:
+    """A scenario that can never pass would otherwise look like one whose run
+    went wrong."""
+    found: dict[int, set[str]] = {}
+    for scenario in SCENARIOS:
+        for check in (check for variant in scenario.variants for check in variant.checks):
+            if "pass" not in check.findings:
+                found.setdefault(scenario.number, set()).add(check.id)
+    assert found == NO_PASS_YET
+    readme = (EXAMPLES.parents[1] / "live_scenarios/README.md").read_text()
+    numbers = [str(number) for number in NO_PASS_YET]
+    assert f"Scenarios {', '.join(numbers[:-1])}, and {numbers[-1]} can't pass yet" in readme
 
 
 # The example every check needs
@@ -1849,7 +1868,7 @@ def problems(
 
 def _example_finding(check: Check, folder: Path, to: Path) -> tuple[str, str | None]:
     """What the check finds, and the verdict a person should give it. The result
-    is compared too, with no verdict and then with that one."""
+    is compared too, and that verdict in an agent's words doesn't change it."""
     attempt = example(folder, to)
     said = folder / "verdict"
     verdict = said.read_text().strip() if said.exists() else None
@@ -1858,15 +1877,14 @@ def _example_finding(check: Check, folder: Path, to: Path) -> tuple[str, str | N
     found = now.step["found"]
     if found == "needs a person":
         assert now.pending and verdict in now.step["answers"]
-        assert _judged(attempt, check, verdict).result == ("pass" if verdict == "pass" else broken)
+        assert _judged(attempt, check, verdict).result == now.result == _results.NOT_RUN
     else:
         assert now.result == {"pass": _results.PASS, "not reached": _results.NOT_RUN}.get(found, broken)
-    # The same session, cut short. That excuses work left out, and nothing done.
-    if found == "missing" or verdict in ("wrong", "left-out"):
+    # The same session, cut short. That excuses work left out.
+    if found == "missing":
         cut_short = example(folder, to / "cut-short")
         cut_short.save_outcome({**(attempt.outcome or outcome()), "finished": False, "ended": [], "stopped": {"kind": "cap"}})
-        excused = found == "missing" or verdict == "left-out"
-        assert _judged(cut_short, check, verdict).result == (_results.NOT_RUN if excused else broken)
+        assert _judged(cut_short, check).result == _results.NOT_RUN
     return found, verdict
 
 
