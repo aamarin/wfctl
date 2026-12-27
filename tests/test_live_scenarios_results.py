@@ -213,7 +213,7 @@ def test_a_check_reads_the_same_whether_or_not_its_attempt_counts(
     report = [line.strip() for line in _results.report(run).splitlines()]
     at = report.index(lines[0])
     assert report[at:at + len(lines)] == lines
-    assert not report[at + len(lines)].startswith(("failed in step", "cleared in step"))
+    assert not report[at + len(lines)].startswith(("failed in step", "cleared in step", "withdrawn in step"))
     (shown, *_) = _results.judge_run(run)
     # Only a valid attempt makes it a result.
     assert (shown.result, len(shown.checks)) == ((result, 1) if valid == "counted" else ("not run", 0))
@@ -1127,7 +1127,7 @@ def test_the_maintainer_can_confirm_a_failure_or_change_the_answer(
 def test_a_corrected_verdict_keeps_its_reason_after_a_later_look(
     current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The step's own second verdict is the only thing that cleared it."""
+    """The step's own second verdict is the only thing that took it back."""
     one_attempt(tmp_path, BEFORE)
     current("b", looks("needs a person"))
     command("recheck", BEFORE)
@@ -1139,7 +1139,7 @@ def test_a_corrected_verdict_keeps_its_reason_after_a_later_look(
     command("report", BEFORE)
     out = capsys.readouterr().out
     assert "failed in step 1: the maintainer said wrong: I say wrong." in out
-    assert "cleared in step 1: the maintainer said pass: I say pass." in out
+    assert "withdrawn in step 1: the maintainer said pass: I say pass." in out
 
 
 def test_clearing_a_failure_changes_no_other_attempt(
@@ -1162,6 +1162,174 @@ def test_clearing_a_failure_changes_no_other_attempt(
     command("report", BEFORE)
     out = capsys.readouterr().out
     assert "5-main, attempt 1: pass" in out and "5-main, attempt 2: fail" in out and "Scenario 5: fail" in out
+
+
+# Which failures still count, and what the maintainer is asked about them
+#
+# Only `result_of` decides which ones count. The report, the question, and the
+# verdict read its answer.
+
+
+def walked(*looks: tuple[str, ...]) -> _results.CheckResult:
+    """One check's result after these looks. Each one is what the check found,
+    and then the verdicts it got. One that starts with "?" had an unclear chance."""
+    steps, verdicts = [], []
+    for number, (found, *said) in enumerate(looks, 1):
+        row = seen(found.removeprefix("?"), chance="unclear" if found.startswith("?") else "had")
+        steps.append({**row, "number": number, "id": f"{number}" * 64, "evidence": f"look {number}"})
+        verdicts += [{"step": number, "id": f"{number}" * 64, "verdict": word, "note": "why"} for word in said]
+    return _results.result_of(steps, verdicts)
+
+
+ASKS, UNSURE, NEVER = "needs a person", "?needs a person", "not reached"
+
+
+@pytest.mark.parametrize(("looks", "result", "standing", "changes"), [
+    ([("fail",)], "fail", [1], []),
+    ([("fail",), ("fail",)], "fail", [1, 2], []),
+    ([("fail",), ("fail",), (NEVER,)], "fail", [1, 2], []),
+    ([("fail",), ("fail",), (NEVER, "no-chance")], "not run", [], [(3, "cleared")]),
+    ([("fail",), ("fail",), ("pass",)], "pass", [], [(3, "cleared")]),
+    # The maintainer took back their own verdict, and step 1 has nothing to do with it.
+    ([("fail",), (UNSURE, "wrong", "no-chance")], "fail", [1], [(2, "withdrawn")]),
+    ([("fail",), ("?missing", "left-out", "no-chance"), (NEVER,)], "fail", [1], [(2, "withdrawn")]),
+    ([("fail",), (UNSURE, "wrong", "no-chance"), ("checker failed",)], "fail", [1], [(2, "withdrawn")]),
+    ([("fail",), (UNSURE, "wrong", "no-chance"), (ASKS,)], "fail", [1], [(2, "withdrawn")]),
+    ([("fail",), (UNSURE, "wrong", "no-chance"), (NEVER, "no-chance")], "not run", [], [(2, "withdrawn"), (3, "cleared")]),
+    ([("fail",), (UNSURE, "wrong", "no-chance"), ("pass",), ("checker failed",)], "not run", [],
+     [(2, "withdrawn"), (3, "cleared")]),
+    ([("fail",), (UNSURE, "wrong", "no-chance", "wrong"), (NEVER,)], "fail", [1, 2], []),
+    ([(UNSURE, "wrong", "no-chance"), (NEVER,)], "not run", [], [(1, "withdrawn")]),
+    ([(UNSURE, "wrong", "no-chance"), ("fail",), (NEVER,)], "fail", [2], [(1, "withdrawn")]),
+    # A pass does both when an earlier failure stood.
+    ([("fail",), (ASKS, "wrong", "pass")], "pass", [], [(2, "withdrawn"), (2, "cleared")]),
+    ([(ASKS, "wrong", "pass"), ("checker failed",)], "not run", [], [(1, "withdrawn")]),
+    ([("fail",), (NEVER, "wrong", "no-chance"), ("checker failed",)], "not run", [], [(2, "withdrawn"), (2, "cleared")]),
+    # What was cleared stays out, and only the new failure counts.
+    ([("fail",), ("pass",), ("fail",), (NEVER,)], "fail", [3], [(2, "cleared")]),
+    ([("fail",), (NEVER, "no-chance"), ("fail",), ("checker failed",)], "fail", [3], [(2, "cleared")]),
+])
+def test_one_result_says_which_failures_count_and_how_each_other_one_ended(
+    looks: list[tuple[str, ...]], result: str, standing: list[int], changes: list[tuple[int, str]],
+) -> None:
+    """The question worked out the failure again from the history, and could
+    name a verdict that the maintainer had already taken back."""
+    shown = walked(*looks)
+    assert (shown.result, [one.step for one in shown.standing]) == (result, standing)
+    assert [(one.step, one.how) for one in shown.changes] == changes
+
+
+def finds(kind: str, evidence: str) -> Check:
+    """A check that finds this. A refused script hides whether it was the work."""
+    def judge(_: SavedAttempt) -> Finding:
+        if kind == "breaks":
+            raise AttemptError(evidence)
+        return Finding(kind, evidence, ways=("wfctl review findings",))
+
+    return Check("made-up", RULE, judge, frozenset({"pass", "fail", "missing", "needs a person", "not reached"}))
+
+
+@pytest.fixture
+def after(current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Callable[..., tuple[int, str]]:
+    """Look at one saved attempt again, or save a verdict on it, with the real
+    commands. Gives the report's exit code and text."""
+    hidden = {**refused("prompt", True), "text": "./fix.sh"}
+    shutil.rmtree(finished_run(tmp_path, BEFORE, "ls", ended={"refused": [hidden]}).folder / "5-main/1/steps")
+    versions = iter("bcdefgh")
+
+    def then(*events: tuple[str, str]) -> tuple[int, str]:
+        for what, text in events:
+            if what in _results.ANSWERS and what != "pass":
+                assert settle("made-up", what, f"{BEFORE}/5-main/1", text) == 0
+            elif what == "says pass":
+                assert settle("made-up", "pass", f"{BEFORE}/5-main/1", text) == 0
+            else:
+                current(next(versions), finds(what, text))
+                command("recheck", BEFORE)
+        capsys.readouterr()
+        code = command("report", BEFORE)
+        return code, capsys.readouterr().out
+
+    return then
+
+
+SAVED_IT, LEFT_IT = ("fail", "it saved the name"), ("fail", "it left the note")
+TAKEN_BACK = (("needs a person", "a reply"), ("wrong", "I misread it."), ("no-chance", "It couldn't."))
+
+
+def _asked(out: str) -> str:
+    return out[out.index("Reviews pending"):]
+
+
+@pytest.mark.parametrize("third", ["not reached", "needs a person", "breaks"])
+def test_a_verdict_that_was_taken_back_is_never_asked_about(
+    third: str, after: Callable[..., tuple[int, str]], capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The question named the withdrawn verdict. Answering it cleared the
+    failure in step 1, which it never mentioned."""
+    code, out = after(SAVED_IT, *TAKEN_BACK, (third, "the third look"))
+    assert code == 1
+    assert "    fail: made-up: it saved the name (step 1, and since then " in out
+    assert "      withdrawn in step 2: the maintainer said no-chance: It couldn't.\n" in out
+    assert "cleared in step" not in out
+    assert "I misread it." not in _asked(out)
+    assert ("it saved the name (step 1)" in _asked(out)) == (third != "breaks")
+    command("compare", BEFORE, BEFORE)
+    assert f"{BEFORE}: 1 fail" in capsys.readouterr().out
+
+
+def test_an_answer_clears_only_the_failure_that_was_shown(after: Callable[..., tuple[int, str]]) -> None:
+    code, out = after(SAVED_IT, *TAKEN_BACK, ("not reached", "no name"))
+    assert "was this failure a mistake? it saved the name (step 1). Since then, condition not reached: no name\n" in _asked(out)
+    code, out = after(("no-chance", "The name was made up."), ("breaks", "it broke"))
+    assert code == 2 and "Reviews pending: none" in out
+    assert ("      failed in step 1: it saved the name\n      failed in step 2: the maintainer said wrong: I misread it.\n"
+            "      withdrawn in step 2: the maintainer said no-chance: It couldn't.\n      cleared in step 3: ") in out
+    # Only a new failure counts, and the next question is about that one.
+    code, out = after(LEFT_IT, ("not reached", "no note"))
+    assert code == 1
+    assert "was this failure a mistake? it left the note (step 5)." in _asked(out)
+    assert "it saved the name" not in _asked(out)
+
+
+def test_an_answer_that_does_both_is_listed_as_both(after: Callable[..., tuple[int, str]]) -> None:
+    """With only the withdrawal listed, step 1 would look like it still counts."""
+    code, out = after(SAVED_IT, ("needs a person", "a reply"), ("wrong", "I misread it."), ("says pass", "It's fine."))
+    assert code == 0
+    assert ("      withdrawn in step 2: the maintainer said pass: It's fine.\n"
+            "      cleared in step 2: the maintainer said pass: It's fine.\n") in out
+
+
+def test_a_question_names_every_failure_that_its_answer_would_clear(after: Callable[..., tuple[int, str]]) -> None:
+    """It named only the newest one, and the answer cleared both."""
+    code, out = after(SAVED_IT, LEFT_IT, ("not reached", "nothing"))
+    assert code == 1
+    assert "were these failures mistakes? it saved the name (step 1); it left the note (step 2). Since then, " in _asked(out)
+    assert after(("wrong", "Both are right."))[0] == 1
+    assert after(("no-chance", "Neither is."))[0] == 2
+
+
+def test_a_question_says_which_failures_a_pass_would_clear(after: Callable[..., tuple[int, str]]) -> None:
+    code, out = after(SAVED_IT, ("needs a person", "a reply"))
+    assert code == 1
+    assert "\n    pass also clears: it saved the name (step 1)\n" in _asked(out)
+    code, out = after(("says pass", "It's fine."), ("breaks", "it broke"))
+    assert code == 2 and "cleared in step 2: the maintainer said pass: It's fine." in out
+    # With nothing left to clear, the question doesn't say it.
+    assert "pass also clears" not in after(("needs a person", "another reply"))[1]
+
+
+def test_a_late_answer_never_reaches_another_failure(
+    after: Callable[..., tuple[int, str]], capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The maintainer can answer from a list that was printed before the checks
+    ran again and found something else."""
+    _, out = after(SAVED_IT, ("not reached", "nothing"))
+    (printed,) = re.findall(r"made-up (2-\w+) ", _asked(out))
+    code, before = after(LEFT_IT, ("not reached", "nothing"))
+    assert command("verdict", f"{BEFORE}/5-main/1", "made-up", printed, "no-chance", "--note", "why") == 2
+    assert "isn't the newest step" in capsys.readouterr().err
+    assert after() == (code, before) and code == 1
 
 
 # Every short history of steps and verdicts

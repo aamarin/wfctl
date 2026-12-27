@@ -10,10 +10,12 @@ To try up to three steps, run `uv run python -m tests.live_scenarios_simulation`
 from __future__ import annotations
 
 import contextlib
+import re
 import sys
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, replace
 from itertools import product
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
@@ -84,6 +86,8 @@ def possible_facts(setting: Setting) -> list[Facts]:
 LOOKS = ("sees it", "asks", "asks with more", "crashes", "mistaken", "says it never came up", "same again", "first again")
 # What the maintainer does next. "late" answers from the list that was printed before this check ran.
 ANSWERS = ("", "pass", "blame", "late pass", "late blame", "blame, then pass")
+# The maintainer takes their own verdict back, which settles nothing.
+TAKEN_BACK = "blame, then no chance"
 
 
 def found(facts: Facts, look: str, at: int) -> dict[str, Any]:
@@ -109,6 +113,8 @@ class Known:
         # The steps that showed a failure, by the maintainer's own count of what was printed.
         self.failed_steps: set[int] = set()
         number = 0
+        # Whether the newest step has a verdict.
+        answered = False
         # What each step says in the end: "failed", "cleared", or "" for one that settles nothing.
         ended: dict[int, str] = {}
         screens: list[tuple[Any, ...]] = []
@@ -119,9 +125,9 @@ class Known:
                 old = screens[-1 if look == "same again" else 0]
                 self.look, finding, version = old[4], old[2], old[3]
                 if finding != before[2] or version != before[3]:
-                    self.last_said = ""
+                    self.last_said, answered = "", False
             else:
-                self.look, self.last_said = "asks" if look == "asks with more" else look, ""
+                self.look, self.last_said, answered = "asks" if look == "asks with more" else look, "", False
                 version = before[3] if look == "asks with more" and before else f"v{at}"
                 finding = found(facts, look, at)
             if before is None or (finding, version) != before[2:4]:
@@ -137,19 +143,28 @@ class Known:
             elif self.look == "mistaken" or (self.look == "sees it" and not facts.broke_it):
                 ended[number] = "cleared"
             # The maintainer can correct or confirm a failure when a later look says its condition never came up.
-            stood = _stands(ended, number)
+            stood = bool(_counted(ended, number)[0])
             for said in answer.removeprefix("late ").split(", then ") if answer else ():
                 read = before if answer.startswith("late") else screen
                 if read is None:
                     continue
                 never = screen[4] == "says it never came up"
-                words = ("no chance" if never else "pass") if said == "pass" else (
+                if never and said == "no chance":
+                    said = "pass"
+                words = ("no chance" if never else "pass") if said == "pass" else said if said == "no chance" else (
                     "did wrong" if facts.about == "act" or never else "left out")
                 taken = check.judge(read[0], read[1], words)
                 current = read[2:4] == screen[2:4]
                 if taken and not current:
                     bad.add("1 a verdict counts only for what was read")
+                answered = answered or (taken and current)
                 unclear = facts.about == "work" and facts.chance(setting) == "can't tell"
+                if said == "no chance":
+                    if taken != (unclear and (self.look == "asks" or (self.look == "sees it" and facts.broke_it))):
+                        bad.add("1 only an unclear chance can be called none")
+                    if taken:
+                        self.last_said, ended[number] = said, ""
+                    continue
                 if current and self.look == "sees it" and facts.broke_it and unclear and said == "pass":
                     if taken:
                         bad.add("4 missing work never passes")
@@ -174,14 +189,26 @@ class Known:
                     if counts:
                         self.maintainer_blamed = True
                         self.failed_steps.add(number)
-        self.stands = _stands(ended, number + 1)
+        self.standing, self.cleared_in = _counted(ended, number + 1)
+        self.stands = bool(self.standing)
+        # The failures that an answer to this question would clear, or None when nothing is left to ask about them.
+        asks = self.look == "asks" or (self.look == "says it never came up" and self.stands)
+        self.asked_about = self.standing if asks and not answered else None
         self.passed = (self.look == "mistaken" or self.last_said == "pass"
                        or (self.look == "sees it" and not facts.broke_it))
 
 
-def _stands(ended: dict[int, str], before: int) -> bool:
-    """Whether a failure still counted when the maintainer reached this step. The last step that settles anything says."""
-    return next((says for number, says in sorted(ended.items(), reverse=True) if number < before and says), "") == "failed"
+def _counted(ended: dict[int, str], before: int) -> tuple[set[int], set[int]]:
+    """The failed steps that still counted when the maintainer reached this step, and the steps that cleared any."""
+    standing: set[int] = set()
+    cleared: set[int] = set()
+    for number in range(1, before):
+        if ended[number] == "failed":
+            standing.add(number)
+        elif ended[number] == "cleared" and standing:
+            cleared.add(number)
+            standing = set()
+    return standing, cleared
 
 
 def problems(setting: Setting, all_facts: tuple[Facts, ...], histories: tuple[History, ...], memo: Memo) -> set[str]:
@@ -204,6 +231,10 @@ def problems(setting: Setting, all_facts: tuple[Facts, ...], histories: tuple[Hi
             bad.add("7 a condition that never came up is shown that way")
         if finished and k.passed and not shown["success"]:
             bad.add("7 a finished attempt that passes is a success")
+        if set(shown["cleared_in"]) != k.cleared_in:
+            bad.add("3 the history says a failure was cleared only when one was")
+        if k.asked_about is not None and shown["asked_about"] != k.asked_about:
+            bad.add("9 a question names each failure that its answer would clear and no other")
         if k.stands and shown["now"] != "fail":
             bad.add("3 a confirmed failure counts until something settles it")
         if shown["now"] == "fail" and not k.stands:
@@ -289,8 +320,17 @@ class Attempt:
         result = self.judged()
         return {"attempt": result.result, "stopped": not result.finished, "checks": {
             check.id: {"now": _shown(check), "failed_steps": [failure.step for failure in check.failures],
+                       "cleared_in": [one.step for one in check.changes if one.how == "cleared"], "asked_about": _asked(result, check),
                        "success": check.result == _results.PASS and result.complete}
             for check in result.checks}}
+
+
+def _asked(result: _results.AttemptResult, check: _results.CheckResult) -> set[int] | None:
+    """The failures that the printed question names, by their steps."""
+    if not check.pending:
+        return None
+    lines = _results._pending(SimpleNamespace(folder=SimpleNamespace(name="a-run")), result, check)  # type: ignore[arg-type]
+    return {int(step) for step in re.findall(r"\(step (\d+)\)", "\n".join(lines))}
 
 
 def _shown(check: _results.CheckResult) -> str:
@@ -395,6 +435,10 @@ def _not_carried(check: _results.CheckResult, steps: Any) -> _results.CheckResul
     return replace(check, result=_results.NOT_RUN) if "and since then" in check.reason else check
 
 
+def _asks_about(which: Callable[[_results.CheckResult], Any]) -> dict[str, Callable[..., Any]]:
+    return _wrapped("_pending", lambda real, run, result, check: real(run, result, replace(check, standing=tuple(which(check)))))
+
+
 def _refused_here(attempt: Any, found: Finding) -> bool:
     return found.due in attempt.outcome["locked_out"]
 
@@ -422,6 +466,11 @@ DEFECTS: dict[str, Callable[[], dict[str, Callable[..., Any]]]] = {
         "condition not reached")) if steps[-1]["found"] == "not reached" and "and since then" in check.reason else check),
     "a cleared failure comes back": lambda: _result(lambda check, _: replace(check, result=_results.FAIL)
                                                     if check.failures and check.result == _results.NOT_RUN else check),
+    "a question names the last failure listed": lambda: _asks_about(lambda check: check.failures[-1:]),
+    "a question names one failure of several": lambda: _asks_about(lambda check: check.standing[-1:]),
+    "a question names no failure": lambda: _asks_about(lambda _: ()),
+    "a withdrawn verdict reads as cleared": lambda: _result(lambda check, _: replace(
+        check, changes=tuple(replace(one, how="cleared") for one in check.changes))),
     "excused work passes": lambda: _meaning(
         lambda step, verdict, result: result is None and step["chance"] == _look.LOST and bool(verdict or step["found"] == "missing"),
         _results.PASS),
@@ -456,8 +505,10 @@ def attempts(steps: int, paired: int) -> Iterable[tuple[Setting, tuple[Facts, ..
     """Attempts with one check, and then with two."""
     few = ("", "pass", "blame")
     beside = [history for history in histories(1, few) if history[0][0] in ("sees it", "asks", "crashes")]
-    # The shortest histories come first, so a defect is noticed early.
-    for history, setting in product(histories(steps), SETTINGS):
+    # The shortest histories come first, so a defect is noticed early. Telling a failure that counts from a verdict that
+    # was taken back needs three steps, so those few looks are always tried.
+    taken_back = product(product(("sees it", "asks", "says it never came up"), ("", TAKEN_BACK)), repeat=3)
+    for history, setting in product([*histories(steps), *taken_back], SETTINGS):
         for facts in possible_facts(setting):
             yield setting, (facts,), (history,)
     for setting in SETTINGS:
