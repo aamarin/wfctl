@@ -11,6 +11,7 @@ import re
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -79,6 +80,28 @@ def test_a_fixture_copies_its_repository_instead_of_building_one(
 
     monkeypatch.setattr(subprocess, "Popen", refuse_a_build)
     request.getfixturevalue(name)
+
+
+@pytest.mark.parametrize("name", _REPOSITORIES)
+def test_git_never_tidies_a_repository_a_test_copies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str,
+) -> None:
+    """Since Git 2.47, `git commit` returns while maintenance is still running,
+    so the copy listed `maintenance.lock` and then couldn't read it (#1413).
+
+    Checks that maintenance never starts, since a test that waited for the lock
+    would pass whenever Git finished first. A push starts `git gc` in the bare
+    `origin` on an older Git, so both commands count."""
+    templates, trace = tmp_path / "templates", tmp_path / "trace"
+    templates.mkdir()
+    monkeypatch.setattr(conftest, "_TEMPLATES", SimpleNamespace(name=str(templates)))
+    monkeypatch.setenv("GIT_TRACE", str(trace))
+
+    _REPOSITORIES[name](tmp_path / "copy")
+
+    ran = trace.read_text()
+    assert "git init" in ran, "the trace doesn't cover the build, so it can't show what the build started"
+    assert re.findall(r"git (?:maintenance|gc)\b.*", ran) == []
 
 
 def test_the_review_repositories_lead_only_to_their_own_copy(repos: Repos) -> None:
