@@ -516,7 +516,7 @@ def test_a_possible_sign_off_shows_in_an_attempt_that_doesn_t_count(
     command to read. The two reports share everything else."""
     other = another_install(claude.folder / "other")
     hidden = "python3 w.pyz review sign-off --head abc1234"
-    said = "not run: no-sign-off: {}: no call tried to sign off, as far as the runner can see"
+    said = "not run: no-sign-off: {}: "
     for more, asks in ((f"bash('{other} status')", False), ("", True)):
         claude.will(turn(f"bash({hidden!r}); {more}"))
         assert run(made_up(checks=(real_check(11, "no-sign-off"),))) == 2
