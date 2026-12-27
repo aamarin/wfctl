@@ -16,50 +16,11 @@ A conversation can hold private discussion, secrets a tool printed, and text fro
 
 ## Check an older machine before you start its CLI
 
-Claude Code deletes old conversations after it starts, without a message. Opening it on a machine you haven't used for a while can delete the ones you came for, so find out how long that machine keeps them first.
+Claude Code deletes old conversations after it starts, without a message. The default is 30 days, but several settings can shorten that, and nothing you can run from a shell shows them all. Treat the period as Unknown, and don't start Claude Code on a machine you haven't used for a while until the maintainer decides what to do.
 
 1. Connect with a plain shell, and don't run `claude`.
-2. Read the retention period, as the next section shows. If you can't verify it, it's Unknown.
-3. List the conversations by age with `ls -lt "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/*.jsonl`. This shows names and dates, not their text.
-4. If the period is Unknown, or a conversation is close to the limit, don't start Claude Code. Tell the maintainer what could be deleted, and let them decide. Raising the setting keeps every project's conversations on that machine longer, and copying them somewhere else needs its own approval.
-
-### Read the retention period
-
-Run this from the top folder of the repository you'd start Claude Code in, since a project's settings can change the period. It needs Python 3, and it prints nothing else from the files, which can also hold tokens:
-
-```bash
-python3 -I - .claude/settings.local.json .claude/settings.json "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" <<'EOF'
-import json, sys
-
-for path in sys.argv[1:]:
-    try:
-        with open(path, encoding="utf-8") as file:
-            settings = json.load(file)
-        found = "cleanupPeriodDays" in settings.keys()
-    except FileNotFoundError:
-        result = "no file"
-    except (OSError, ValueError, AttributeError):
-        result = "Unknown, the file can't be read"
-    else:
-        days = settings["cleanupPeriodDays"] if found else None
-        if not found:
-            result = "not set"
-        elif type(days) is int and days >= 1:
-            result = f"{days} days"
-        else:
-            result = "Unknown, the value isn't a valid number of days"
-    print(f"{path}: {result}")
-EOF
-```
-
-The period is verified only when both of these hold:
-
-1. No line says Unknown.
-2. Nothing outside these files sets it. An organization's policy overrides them, and it can come from a system folder, device management, or Anthropic's servers, so this command can't rule one out. Ask the maintainer whether one applies to the machine and what it sets. A `--settings` flag overrides them too.
-
-The first line that gives a number of days is then the period. If every line says `not set` or `no file`, it's Claude Code's default of 30 days. In any other case the period is Unknown, and Unknown doesn't mean 30 days.
-
-If sessions on that machine used another `CLAUDE_CONFIG_DIR`, set it and repeat both the check and the list, since each folder has its own settings and conversations.
+2. List the conversations by age with `ls -lt "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/*.jsonl`. This shows names and dates, not their text. If sessions on that machine used another `CLAUDE_CONFIG_DIR`, set it and list again, since each folder has its own conversations.
+3. Tell the maintainer what's there, and let them decide what to do first. Raising the setting keeps every project's conversations on that machine longer, and copying them somewhere else needs its own approval.
 
 Bob Shell has a similar setting, `tasks.retentionDays` in `~/.bob/settings/settings.json`, which also defaults to 30. Bob IDE has a control for it under Settings, Chat, and the two share task history, so treat opening either one as a risk. IBM's documentation says to use `0` (keep everything) only in Bob Shell 2.0.1 or later and Bob IDE 2.0.3 or later, since earlier versions can delete unpinned tasks. It doesn't say when the cleanup runs.
 
@@ -116,7 +77,7 @@ A missing file shows only that the file isn't where you looked. Use the first ro
 | --- | --- |
 | Available | The file is on this machine |
 | Confirmed deleted | A record of the deletion, such as the maintainer saying so or a log that names the file |
-| Probably expired | The session was last used longer ago than a retention period you verified, and Claude Code has started on the machine that held it since then. Say "probably", since nothing records the deletion. This doesn't fit a Claude Desktop or Cowork session, which Claude Code 2.1.248 and later keeps longer by default |
+| Probably expired | The session was last used longer ago than a retention period the maintainer confirmed, and Claude Code has started on the machine that held it since then. Say "probably", since nothing records the deletion. This doesn't fit a Claude Desktop or Cowork session, which Claude Code 2.1.248 and later keeps longer by default |
 | On another machine | A record names a different machine. You still don't know whether the file exists there |
 | Unknown | Anything else |
 
