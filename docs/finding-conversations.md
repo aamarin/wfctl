@@ -8,7 +8,7 @@ Start with the records: the issue, the PR, the commits, the review findings, and
 
 A conversation can hold private discussion, secrets a tool printed, and text from review reports.
 
-1. **Name what you may read.** Write down the question and the exact branches or PRs, and get the maintainer's approval for that list. A parent issue, a sibling branch, or a session on `main` isn't covered unless the list names it, even if the work started there. If you need one, ask first. Before you open a file, check which branches it covers, as [Check a file's branches](#check-a-files-branches) shows, and don't use a wildcard that matches other branches.
+1. **Name what you may read.** Write down the question and the exact branches or PRs, and get the maintainer's approval for that list. A parent issue, a sibling branch, or a session on `main` isn't covered unless the list names it, even if the work started there. If you need one, ask first. Before you open a file, check which branches it covers, as [Check a file's branches](#check-a-files-branches) shows. Don't open or print files with a wildcard that matches other branches.
 2. **Remember that an agent sends what it reads to its model provider.** Approval to preserve or list conversations isn't approval to analyze them.
 3. **Keep the text local.** Don't copy it into a spec folder, an issue, a PR, or a commit. `wfctl store specs` pushes the whole spec folder, and the state folder may sync to a remote.
 4. **Write findings in your own words.** Leave out quotes, machine names, and personal details. A finding should still make sense after the conversation is gone.
@@ -30,43 +30,44 @@ Claude Code deletes old conversations when it starts. The default is 30 days, so
 3. List the conversations by age with `ls -lt "$config"/projects/*/*.jsonl`. This shows names and dates, not their text.
 4. If any are close to the limit, ask the maintainer before you go on. Raising the setting keeps every project's conversations on that machine longer, and copying them somewhere else needs its own approval.
 
-Bob Shell has a similar setting, `tasks.retentionDays` in `~/.bob/settings/settings.json`, which also defaults to 30. Bob IDE has its own setting, and the two share task history, so treat opening either one as a risk. IBM's documentation says to use `0` (keep everything) only in Bob Shell 2.0.1 or later and Bob IDE 2.0.3 or later, since earlier versions can delete unpinned tasks. It doesn't say when the cleanup runs.
+Bob Shell has a similar setting, `tasks.retentionDays` in `~/.bob/settings/settings.json`, which also defaults to 30. Bob IDE has a control for it under Settings, Chat, and the two share task history, so treat opening either one as a risk. IBM's documentation says to use `0` (keep everything) only in Bob Shell 2.0.1 or later and Bob IDE 2.0.3 or later, since earlier versions can delete unpinned tasks. It doesn't say when the cleanup runs.
 
 ## Find a delivery's conversations
 
-Each list below can leave sessions out, so a short one doesn't show that there were no others.
-
-**Claude Code.** Run `claude --resume` in the repository. In the list, `Ctrl+W` shows every worktree and `Ctrl+B` keeps only the current branch. The list leaves out sessions started with `claude -p`, the Agent SDK, or `/loop`. `claude --from-pr <number>` lists the sessions linked to a PR. Claude Code links the session that created the PR, so earlier sessions usually aren't there.
-
-The list opens conversations, so use it only for sessions your approval covers. `Space` previews one, and choosing one resumes it, so your next message sends it to the model provider. The list also shows titles from every branch used in the worktree, and `Ctrl+W` adds the other worktrees. If you can't tell which branches a session covers, use the file checks below, which print no conversation text, or ask the maintainer.
-
-**From wfctl's event log.** This prints each session wfctl logged for a branch and whether its file is in the current Claude Code folder. It prints only IDs and paths, and opens no conversation:
+Run these commands in the delivery's repository, all in one shell. Check the branch name first, since a mistyped one finds nothing. Each search covers one Claude Code folder, so repeat it for every `CLAUDE_CONFIG_DIR` you've used. An empty or short result doesn't show that there were no other sessions.
 
 ```bash
-state=$(wfctl state-dir --branch <branch>)
+branch='<branch>'
+state=$(wfctl state-dir --branch "$branch")
 projects="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects"
+```
+
+**From the files.** This prints the name of each file that records the branch, and no conversation text. It includes subagent files, files Claude Code renamed, and copies wfctl saved when it removed the worktree. It matches the branch name in any repository, so check the folder in each path:
+
+```bash
+grep -rlE --include='*.jsonl*' "\"gitBranch\": *\"$branch\"" "$projects/" "$state"
+```
+
+Claude Code doesn't document the `gitBranch` field, so a new version may change it.
+
+**From wfctl's event log.** This prints each session wfctl logged for the branch and where its file is. It can show a session whose file is gone, which the search above can't:
+
+```bash
 grep -hoE '"session(_id)?": *"[0-9a-f-]{36}"' "$state/events.jsonl" |
   grep -oE '[0-9a-f-]{36}' | sort -u |
   while read -r id; do
-    file=$(find "$projects/" -maxdepth 2 -name "$id.jsonl" | head -n 1)
-    echo "$id ${file:-not found in $projects}"
+    file=$(find "$projects/" "$state" -type f -name "$id.*" | head -n 1)
+    echo "$id ${file:-not found in $projects or $state}"
   done
 ```
 
-An ID that isn't found there can still be on this machine. Before you call it missing:
+wfctl logs a session only when it knows the session's ID, and work done on another branch is in that branch's log. If the command says `events.jsonl` doesn't exist, wfctl has no log for that branch on this machine. Note each of these as a gap.
 
-1. Repeat the check for each `CLAUDE_CONFIG_DIR` you've used.
-2. In the same shell, run `find "$projects/" "$state" -name '<session-id>*'`. It also finds a file Claude Code renamed, and a copy wfctl saved when it removed the worktree.
+**From Claude Code's session list.** Run `claude --resume`. The list opens conversations, so use it only for sessions your approval covers. `Space` previews one, and choosing one resumes it, so your next message sends it to the model provider. The list also shows titles from every branch used in the worktree. `Ctrl+B` keeps only the current branch, and `Ctrl+W` adds the other worktrees. The list leaves out some sessions, such as those started with `claude -p`, the Agent SDK, or `/loop`.
 
-The log can be incomplete too. wfctl logs a session only when it knows the session's ID, and work done on another branch is in that branch's log. If the check says `events.jsonl` doesn't exist, wfctl has no log for that branch name on this machine. Note each of these as a gap.
+`claude --from-pr <number>` opens the same list with only the sessions linked to a PR. Claude Code links the session that created the PR, so earlier sessions usually aren't there.
 
-**From the files.** In the same shell, this prints the name of each Claude Code file that records the branch, including sessions wfctl didn't log. It matches that branch name in every repository on the machine, so check the folder in each path:
-
-```bash
-grep -lE '"gitBranch": *"<branch>"' "$projects"/*/*.jsonl
-```
-
-**Bob Shell.** `bob --list-tasks all` lists the current workspace's saved tasks, and `/export` saves the open one. Bob Shell and Bob IDE share task history, so a task may have started in either one. This comes from IBM's published pages, and we haven't tested it. If wfctl's Bob Shell hooks are installed, the event log can hold Bob Shell session IDs too. The event log check looks only in Claude Code's folder, so an ID it can't find may be a Bob Shell session.
+**Bob Shell.** `bob --list-tasks all` lists the current workspace's saved tasks, and `/export` saves the open one. Bob Shell and Bob IDE share task history, so a task may have started in either one. This comes from IBM's published pages, and we haven't tested it. The searches above don't look in Bob Shell's history. If wfctl's Bob Shell hooks are installed, the event log can hold Bob Shell session IDs, so an ID with no file may be one of those.
 
 ### Check a file's branches
 
@@ -86,11 +87,11 @@ A missing file shows only that the file isn't where you looked. Use the first ro
 | --- | --- |
 | Available | The file is on this machine |
 | Confirmed deleted | A record of the deletion, such as the maintainer saying so or a log that names the file |
-| Probably expired | The session was last used longer ago than the retention setting, and Claude Code has started on the machine that held it since then. Say "probably", since nothing records the deletion. This doesn't fit a Claude Desktop or Cowork session, which Claude Code keeps longer by default |
+| Probably expired | The session was last used longer ago than the retention setting, and Claude Code has started on the machine that held it since then. Say "probably", since nothing records the deletion. This doesn't fit a Claude Desktop or Cowork session, which Claude Code 2.1.248 and later keeps longer by default |
 | On another machine | A record names a different machine. You still don't know whether the file exists there |
 | Unknown | Anything else |
 
-If your state folder is a Git repository that syncs between machines, its history can name the machine that first sent a session's log:
+If your state folder is a Git repository that syncs between machines, its history can name the machine that first sent a session's log. Run this in the same shell as the searches above:
 
 ```bash
 git -C "$state" log --reverse --format='%cI %s' -S'<session-id>' -- events.jsonl | head -n 1
