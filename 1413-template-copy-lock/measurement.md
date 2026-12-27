@@ -20,7 +20,7 @@
 
 - Verify runs: 3, of which 3 passed
 - Sign-offs: 0
-- PR: unavailable
+- PR: 1,417
 
 ## What it cost
 
@@ -33,13 +33,13 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 354 | measured |
-| tokens.cache_write | 1,570,222 | measured |
-| tokens.cache_read | 21,959,557 | measured |
-| tokens.output | 155,942 | measured |
-| calls | 174 | measured |
-| agent_time | 2,612 | measured |
-| agent_effort | 5,675 | partial |
+| tokens.input | 364 | measured |
+| tokens.cache_write | 1,579,541 | measured |
+| tokens.cache_read | 22,952,192 | measured |
+| tokens.output | 157,619 | measured |
+| calls | 179 | measured |
+| agent_time | 2,667 | measured |
+| agent_effort | 5,730 | partial |
 | uncertain_effort | 260 | measured |
 | measuring_time | 0 | measured |
 | waiting_time | 340 | measured |
@@ -49,13 +49,14 @@
 | restarts | 1 | measured |
 | session_start | 2026-12-27T18:00:55Z | measured |
 | session_end | 2026-12-27T18:23:31Z | measured |
+| pr_opened | 1,417 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
 | unattributed | 3 | 778 | — | — | 9 |
 | planning | 17 | 19910 | 0 | 19910 | 307 |
 | review | 147 | 131209 | 0 | 131209 | 4380 |
-| correction | 7 | 4045 | 0 | 4045 | 899 |
+| correction | 12 | 5722 | 0 | 5722 | 952 |
 
 - Attributed: 100% of output tokens (0% recorded, 100% inferred)
 - Unattributed: no-step-event 778
@@ -65,12 +66,11 @@
 | --- | --- | --- | --- |
 | unknown | 3 | 778 | 9 |
 | planning | 106 | 100603 | 2433 |
-| implementation | 65 | 54561 | 3153 |
+| implementation | 70 | 56238 | 3206 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
 ## Unavailable
 
-- pr_opened: no-open-pr-found
 - context_split: not-attributable
 - active_effort: not-recorded
