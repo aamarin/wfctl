@@ -1,0 +1,368 @@
+{
+ "attribution": {
+  "calls": {
+   "inferred": 0,
+   "recorded": 0,
+   "unattributed": 0
+  },
+  "output": {
+   "inferred": 0,
+   "recorded": 0,
+   "unattributed": 0
+  },
+  "usage": "unavailable"
+ },
+ "branch": "1402-bench-7",
+ "breakdowns": {
+  "compaction": {},
+  "iteration": {},
+  "measuring": {},
+  "model": {},
+  "position": {},
+  "role": {},
+  "stage": {}
+ },
+ "digest": "e29ac71101a54c29c023ab47228c8406fc37bf80890438362f3c5947aa32d2fb",
+ "extractor": "wfctl 0.36.0",
+ "findings": {
+  "effort": [],
+  "groups": {},
+  "security": {
+   "by_disposition": {},
+   "by_evidence": {},
+   "confirmed": 0,
+   "raised": {
+    "per_run": {},
+    "per_slot": {}
+   },
+   "unknown_classification": 0
+  }
+ },
+ "head": "a7a4be59706e4d6ad72e1a0de50e67488bcc5c7c",
+ "identity": {
+  "agents": [],
+  "extractor": "wfctl 0.36.0",
+  "installs": [
+   {
+    "hash": "85d7c67cce44fce15986ffd008dc7580c705c708f520ce07ae3a8bc03bcabefd",
+    "layer": "base",
+    "source": "event",
+    "ts": "2026-12-27T01:50:26Z",
+    "version": "0.36.0"
+   },
+   {
+    "hash": "85d7c67cce44fce15986ffd008dc7580c705c708f520ce07ae3a8bc03bcabefd",
+    "layer": "claude",
+    "source": "event",
+    "ts": "2026-12-27T01:50:26Z",
+    "version": "0.36.0"
+   }
+  ],
+  "models": {
+   "changes": [],
+   "observed": {},
+   "requested": {},
+   "reviewer_mismatches": []
+  },
+  "skills": {
+   "attribution": "recorded",
+   "availability": "measured",
+   "source": "wfctl",
+   "unit": "hash",
+   "value": "85d7c67cce44fce15986ffd008dc7580c705c708f520ce07ae3a8bc03bcabefd"
+  },
+  "trunk_config": {
+   "attribution": "recorded",
+   "availability": "measured",
+   "source": "git",
+   "unit": "blob",
+   "value": "90df04f99f6855275f3f92aa26d124ee75054ff7"
+  }
+ },
+ "inherited": {
+  "passes": 0,
+  "rounds": 2
+ },
+ "intervals": [
+  {
+   "calls": 0,
+   "cutoff": "2026-12-27T17:24:35Z",
+   "end": null,
+   "source": "recovery",
+   "start": null
+  }
+ ],
+ "outcome": {
+  "authorizations": [],
+  "pr": {
+   "availability": "unavailable",
+   "value": null
+  },
+  "sign_offs": [],
+  "verdicts": [],
+  "verify": []
+ },
+ "ownership": {
+  "confirmed": {
+   "by_disposition": {},
+   "findings": 0,
+   "reviews": 0,
+   "rounds": 0,
+   "tokens": {
+    "complete": true,
+    "value": 0
+   }
+  },
+  "range": {
+   "findings": [
+    0,
+    0
+   ],
+   "reviews": [
+    0,
+    0
+   ],
+   "rounds": [
+    0,
+    0
+   ]
+  },
+  "shared": true,
+  "unknown": {
+   "reviews": 0,
+   "rounds": 0
+  }
+ },
+ "records": {
+  "file": "measurement-records.jsonl",
+  "format": "measure-records 2",
+  "sha256": "d8713d52c341be3e89eb9a2b27bfe71fa807171c082096cb47877401f1706c38"
+ },
+ "reviews": [],
+ "rounds": [],
+ "rules": "classify 4",
+ "schema": 2,
+ "unavailable": [
+  {
+   "name": "tokens.input",
+   "reason": "no-log-of-branch"
+  },
+  {
+   "name": "tokens.cache_write",
+   "reason": "no-log-of-branch"
+  },
+  {
+   "name": "tokens.cache_read",
+   "reason": "no-log-of-branch"
+  },
+  {
+   "name": "tokens.output",
+   "reason": "no-log-of-branch"
+  },
+  {
+   "name": "calls",
+   "reason": "no-log-of-branch"
+  },
+  {
+   "name": "agent_time",
+   "reason": "no-log-of-branch"
+  },
+  {
+   "name": "agent_effort",
+   "reason": "no-log-of-branch"
+  },
+  {
+   "name": "uncertain_effort",
+   "reason": "no-log-of-branch"
+  },
+  {
+   "name": "measuring_time",
+   "reason": "no-log-of-branch"
+  },
+  {
+   "name": "waiting_time",
+   "reason": "no-log-of-branch"
+  },
+  {
+   "name": "prompts",
+   "reason": "no-log-of-branch"
+  },
+  {
+   "name": "compactions",
+   "reason": "no-log-of-branch"
+  },
+  {
+   "name": "session_start",
+   "reason": "not-recorded"
+  },
+  {
+   "name": "session_end",
+   "reason": "not-recorded"
+  },
+  {
+   "name": "pr_opened",
+   "reason": "no-open-pr-found"
+  },
+  {
+   "name": "context_split",
+   "reason": "not-attributable"
+  },
+  {
+   "name": "active_effort",
+   "reason": "not-recorded"
+  }
+ ],
+ "uncertain": false,
+ "values": {
+  "active_effort": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "not-recorded",
+   "source": "agent",
+   "unit": "seconds",
+   "value": null
+  },
+  "agent_effort": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "no-log-of-branch",
+   "source": "agent",
+   "unit": "seconds",
+   "value": null
+  },
+  "agent_time": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "no-log-of-branch",
+   "source": "agent",
+   "unit": "seconds",
+   "value": null
+  },
+  "calls": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "no-log-of-branch",
+   "source": "agent",
+   "unit": "calls",
+   "value": null
+  },
+  "compactions": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "no-log-of-branch",
+   "source": "agent",
+   "unit": "compactions",
+   "value": null
+  },
+  "context_split": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "not-attributable",
+   "source": "agent",
+   "unit": "tokens",
+   "value": null
+  },
+  "measuring_time": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "no-log-of-branch",
+   "source": "agent",
+   "unit": "seconds",
+   "value": null
+  },
+  "pr_opened": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "no-open-pr-found",
+   "source": "tracker",
+   "unit": "pr",
+   "value": null
+  },
+  "prompts": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "no-log-of-branch",
+   "source": "agent",
+   "unit": "prompts",
+   "value": null
+  },
+  "restarts": {
+   "attribution": "recorded",
+   "availability": "measured",
+   "source": "wfctl",
+   "unit": "restarts",
+   "value": 0
+  },
+  "review_time": {
+   "attribution": "recorded",
+   "availability": "measured",
+   "source": "review",
+   "unit": "seconds",
+   "value": 0
+  },
+  "session_end": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "not-recorded",
+   "source": "wfctl",
+   "unit": "time",
+   "value": null
+  },
+  "session_start": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "not-recorded",
+   "source": "wfctl",
+   "unit": "time",
+   "value": null
+  },
+  "tokens.cache_read": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "no-log-of-branch",
+   "source": "agent",
+   "unit": "tokens",
+   "value": null
+  },
+  "tokens.cache_write": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "no-log-of-branch",
+   "source": "agent",
+   "unit": "tokens",
+   "value": null
+  },
+  "tokens.input": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "no-log-of-branch",
+   "source": "agent",
+   "unit": "tokens",
+   "value": null
+  },
+  "tokens.output": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "no-log-of-branch",
+   "source": "agent",
+   "unit": "tokens",
+   "value": null
+  },
+  "uncertain_effort": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "no-log-of-branch",
+   "source": "agent",
+   "unit": "seconds",
+   "value": null
+  },
+  "waiting_time": {
+   "attribution": "recorded",
+   "availability": "unavailable",
+   "reason": "no-log-of-branch",
+   "source": "agent",
+   "unit": "seconds",
+   "value": null
+  }
+ }
+}
