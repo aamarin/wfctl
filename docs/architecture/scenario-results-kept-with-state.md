@@ -8,7 +8,7 @@ governs: design-method, session-continuity
 
 ## Decision
 
-The live scenario runner saves each attempt in full, transcript included, in one folder in the project's state folder, shared by every branch. It also writes a short summary to the tested branch's spec folder, with no transcript text in it. The runner works out every result and comparison from the saved evidence, and the maintainer's verdict on a reply can't clear a failure the runner found.
+The live scenario runner saves each attempt in full, transcript included, in one folder in the project's state folder, shared by every branch. It also writes a short summary to the tested branch's spec folder, with no transcript text in it. The runner works out every result and comparison from the saved evidence, and the maintainer's verdict on a reply can't clear a failure the runner found. The one exception is a failure that a later look at the same attempt no longer supports, because the condition it depends on never came up. The maintainer can then say it was a mistake, and the check reads as not run.
 
 ## Boundary
 
@@ -60,7 +60,7 @@ If nothing proves that the session used only the tested wfctl, the attempt reads
 ## When two results can be compared
 
 1. The starting repository, the prompt, the model the transcript shows, and the settings must match. Otherwise, the runner says which one differs and doesn't compare them. If a transcript never shows its model, such as when a session ended early, the models that were asked for must match. The comparison then says that the model is unverified and that this isn't a controlled comparison of one model.
-2. If the checks changed between the runs, the runner checks both sets of saved evidence again with the current checks. This starts no agent session, and the earlier result stays visible beside the new one. An earlier failure still counts until the current check, or a verdict on what it found, settles it. It stays listed after that, also beside a pass.
+2. If the checks changed between the runs, the runner checks both sets of saved evidence again with the current checks. This starts no agent session, and the earlier result stays visible beside the new one. An earlier failure still counts until a later pass, or the maintainer's verdict, clears it. If the later check says that its condition never came up, that alone doesn't clear the failure. Once it's cleared, only a new failure counts, even if a later check can't tell. The failure and the reason it was cleared both stay listed. This covers looks at one saved attempt, so a pass in another attempt clears nothing.
 3. If only the Claude Code version differs, the runner compares them and prints a warning. Claude Code updates often, so refusing would rule out most comparisons made on different days.
 4. The comparison shows counts for each scenario, such as 0 of 3 and 3 of 3. It never turns a mixed result into a pass, and an attempt that stopped early never counts as one.
 
@@ -86,3 +86,4 @@ If nothing proves that the session used only the tested wfctl, the attempt reads
 - 2026-12-25  amended     — #1245: a verdict counts only for what the maintainer read, results are only added, a failure stays listed, a stopped attempt is never a pass, runs whose model was never shown are compared with a warning, and each version of a spec or state file is saved
 - 2026-12-26  amended     — #1245: each attempt also saves the record of the programs its session started
 - 2026-12-27  amended     — #1245: an attempt reads as not run when nothing proves it used only the tested wfctl, and still lists an approval the agent tried
+- 2026-12-27  amended     — #1245: a pass clears an earlier failure of the same attempt for good, a condition that never came up doesn't clear one, and the maintainer can correct a mistaken failure to not run
