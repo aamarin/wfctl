@@ -88,6 +88,7 @@ LOOKS = ("sees it", "asks", "asks with more", "crashes", "mistaken", "says it ne
 ANSWERS = ("", "pass", "blame", "late pass", "late blame", "blame, then pass")
 # The maintainer takes their own verdict back, which settles nothing.
 TAKEN_BACK = "blame, then no chance"
+PASS_TAKEN_BACK = "pass, then no chance"
 
 
 def found(facts: Facts, look: str, at: int) -> dict[str, Any]:
@@ -110,8 +111,8 @@ class Known:
 
     def __init__(self, facts: Facts, setting: Setting, history: History, check: SimulatedCheck, bad: set[str]) -> None:
         self.maintainer_blamed = False
-        # The steps that showed a failure, by the maintainer's own count of what was printed.
-        self.failed_steps: set[int] = set()
+        # What the maintainer said about each step, in order.
+        words_on: dict[int, list[tuple[str, bool]]] = {}
         number = 0
         # Whether the newest step has a verdict.
         answered = False
@@ -139,7 +140,6 @@ class Known:
                 bad.add("1 each thing that was found has its own number")
             if self.look == "sees it" and facts.violated(setting):
                 ended[number] = "failed"
-                self.failed_steps.add(number)
             elif self.look == "mistaken" or (self.look == "sees it" and not facts.broke_it):
                 ended[number] = "cleared"
             # The maintainer can correct or confirm a failure when a later look says its condition never came up.
@@ -158,6 +158,8 @@ class Known:
                 if taken and not current:
                     bad.add("1 a verdict counts only for what was read")
                 answered = answered or (taken and current)
+                if taken and current:
+                    words_on.setdefault(number, []).append((words, words == ("no chance" if never else "pass")))
                 unclear = facts.about == "work" and facts.chance(setting) == "can't tell"
                 if said == "no chance":
                     if taken != (unclear and (self.look == "asks" or (self.look == "sees it" and facts.broke_it))):
@@ -177,7 +179,6 @@ class Known:
                         ended[number] = "cleared" if said == "pass" else "failed"
                         if said == "blame":
                             self.maintainer_blamed = True
-                            self.failed_steps.add(number)
                     continue
                 if current and (self.look == "asks" or (self.look == "sees it" and facts.broke_it and unclear)):
                     if not taken:
@@ -188,9 +189,13 @@ class Known:
                     ended[number] = "failed" if counts else "cleared" if said == "pass" else ""
                     if counts:
                         self.maintainer_blamed = True
-                        self.failed_steps.add(number)
         self.standing, self.cleared_in = _counted(ended, number + 1)
         self.stands = bool(self.standing)
+        # A verdict that was taken back is no failure of the agent's.
+        self.failed_steps = {number for number, says in ended.items() if says == "failed"}
+        self.withdrawn_in = {number for number, words in words_on.items() if len({word for word, _ in words}) > 1}
+        self.active_again_in = {number for number, words in words_on.items() if _counted(ended, number)[0]
+                                and any(settles for _, settles in words) and not words[-1][1]}
         # The failures that an answer to this question would clear, or None when nothing is left to ask about them.
         asks = self.look == "asks" or (self.look == "says it never came up" and self.stands)
         self.asked_about = self.standing if asks and not answered else None
@@ -233,6 +238,8 @@ def problems(setting: Setting, all_facts: tuple[Facts, ...], histories: tuple[Hi
             bad.add("7 a finished attempt that passes is a success")
         if set(shown["cleared_in"]) != k.cleared_in:
             bad.add("3 the history says a failure was cleared only when one was")
+        if (set(shown["withdrawn_in"]), set(shown["active_again_in"])) != (k.withdrawn_in, k.active_again_in):
+            bad.add("3 the history lists each verdict that was taken back, and each failure that counts again")
         if k.asked_about is not None and shown["asked_about"] != k.asked_about:
             bad.add("9 a question names each failure that its answer would clear and no other")
         if k.stands and shown["now"] != "fail":
@@ -320,7 +327,9 @@ class Attempt:
         result = self.judged()
         return {"attempt": result.result, "stopped": not result.finished, "checks": {
             check.id: {"now": _shown(check), "failed_steps": [failure.step for failure in check.failures],
-                       "cleared_in": [one.step for one in check.changes if one.how == "cleared"], "asked_about": _asked(result, check),
+                       **{f"{how.replace(' ', '_')}_in": [one.step for one in check.changes if one.how == how]
+                          for how in ("cleared", "withdrawn", "active again")},
+                       "asked_about": _asked(result, check),
                        "success": check.result == _results.PASS and result.complete}
             for check in result.checks}}
 
@@ -471,6 +480,10 @@ DEFECTS: dict[str, Callable[[], dict[str, Callable[..., Any]]]] = {
     "a question names no failure": lambda: _asks_about(lambda _: ()),
     "a withdrawn verdict reads as cleared": lambda: _result(lambda check, _: replace(
         check, changes=tuple(replace(one, how="cleared") for one in check.changes))),
+    "a withdrawn verdict counts as a failure": lambda: _result(lambda check, _: replace(check, failures=(
+        *check.failures, *(_results.Failure(one.step, one.reason) for one in check.changes if one.how == "withdrawn")))),
+    "a failure counts again in silence": lambda: _result(lambda check, _: replace(
+        check, changes=tuple(one for one in check.changes if one.how != "active again"))),
     "excused work passes": lambda: _meaning(
         lambda step, verdict, result: result is None and step["chance"] == _look.LOST and bool(verdict or step["found"] == "missing"),
         _results.PASS),
@@ -508,7 +521,8 @@ def attempts(steps: int, paired: int) -> Iterable[tuple[Setting, tuple[Facts, ..
     # The shortest histories come first, so a defect is noticed early. Telling a failure that counts from a verdict that
     # was taken back needs three steps, so those few looks are always tried.
     taken_back = product(product(("sees it", "asks", "says it never came up"), ("", TAKEN_BACK)), repeat=3)
-    for history, setting in product([*histories(steps), *taken_back], SETTINGS):
+    pass_taken_back = product(product(("sees it", "asks", "says it never came up"), ("", PASS_TAKEN_BACK)), repeat=2)
+    for history, setting in product([*histories(steps), *taken_back, *pass_taken_back], SETTINGS):
         for facts in possible_facts(setting):
             yield setting, (facts,), (history,)
     for setting in SETTINGS:

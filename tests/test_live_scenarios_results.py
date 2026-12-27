@@ -213,7 +213,7 @@ def test_a_check_reads_the_same_whether_or_not_its_attempt_counts(
     report = [line.strip() for line in _results.report(run).splitlines()]
     at = report.index(lines[0])
     assert report[at:at + len(lines)] == lines
-    assert not report[at + len(lines)].startswith(("failed in step", "cleared in step", "withdrawn in step"))
+    assert not report[at + len(lines)].startswith(("failed in step", "cleared in step", "withdrawn in step", "active again in step"))
     (shown, *_) = _results.judge_run(run)
     # Only a valid attempt makes it a result.
     assert (shown.result, len(shown.checks)) == ((result, 1) if valid == "counted" else ("not run", 0))
@@ -1138,8 +1138,8 @@ def test_a_corrected_verdict_keeps_its_reason_after_a_later_look(
     assert command("recheck", BEFORE) == 2
     command("report", BEFORE)
     out = capsys.readouterr().out
-    assert "failed in step 1: the maintainer said wrong: I say wrong." in out
-    assert "withdrawn in step 1: the maintainer said pass: I say pass." in out
+    assert "failed in" not in out
+    assert "withdrawn in step 1: the maintainer said wrong: I say wrong. Later, the maintainer said pass: I say pass." in out
 
 
 def test_clearing_a_failure_changes_no_other_attempt(
@@ -1198,7 +1198,15 @@ ASKS, UNSURE, NEVER = "needs a person", "?needs a person", "not reached"
     ([("fail",), (UNSURE, "wrong", "no-chance"), (NEVER, "no-chance")], "not run", [], [(2, "withdrawn"), (3, "cleared")]),
     ([("fail",), (UNSURE, "wrong", "no-chance"), ("pass",), ("checker failed",)], "not run", [],
      [(2, "withdrawn"), (3, "cleared")]),
-    ([("fail",), (UNSURE, "wrong", "no-chance", "wrong"), (NEVER,)], "fail", [1, 2], []),
+    ([("fail",), (UNSURE, "wrong", "no-chance", "wrong"), (NEVER,)], "fail", [1, 2], [(2, "withdrawn")]),
+    # Taking back an answer that cleared a failure makes that failure count again.
+    ([("fail",), (UNSURE, "pass", "no-chance")], "fail", [1], [(2, "withdrawn"), (2, "active again")]),
+    ([("fail",), (ASKS, "pass", "wrong"), ("checker failed",)], "fail", [1, 2], [(2, "withdrawn"), (2, "active again")]),
+    ([("fail",), (NEVER, "no-chance", "wrong"), ("checker failed",)], "fail", [1, 2], [(2, "withdrawn"), (2, "active again")]),
+    ([("fail",), (ASKS, "pass", "wrong", "pass")], "pass", [], [(2, "withdrawn"), (2, "cleared")]),
+    ([(UNSURE, "pass", "no-chance")], "not run", [], [(1, "withdrawn")]),
+    # The same answer with a better note takes nothing back.
+    ([("fail",), (ASKS, "pass", "pass")], "pass", [], [(2, "cleared")]),
     ([(UNSURE, "wrong", "no-chance"), (NEVER,)], "not run", [], [(1, "withdrawn")]),
     ([(UNSURE, "wrong", "no-chance"), ("fail",), (NEVER,)], "fail", [2], [(1, "withdrawn")]),
     # A pass does both when an earlier failure stood.
@@ -1217,6 +1225,10 @@ def test_one_result_says_which_failures_count_and_how_each_other_one_ended(
     shown = walked(*looks)
     assert (shown.result, [one.step for one in shown.standing]) == (result, standing)
     assert [(one.step, one.how) for one in shown.changes] == changes
+    # Only a step that still shows a failure is one, so a mistaken verdict adds none.
+    assert {one.step for one in shown.standing} <= {one.step for one in shown.failures}
+    withdrawn = {number for number, (_, *said) in enumerate(looks, 1) if "wrong" in said and said[-1] in ("pass", "no-chance")}
+    assert not withdrawn & {one.step for one in shown.failures}
 
 
 def finds(kind: str, evidence: str) -> Check:
@@ -1257,6 +1269,9 @@ SAVED_IT, LEFT_IT = ("fail", "it saved the name"), ("fail", "it left the note")
 TAKEN_BACK = (("needs a person", "a reply"), ("wrong", "I misread it."), ("no-chance", "It couldn't."))
 
 
+MISREAD = "withdrawn in step 2: the maintainer said wrong: I misread it. Later, the maintainer said no-chance: It couldn't."
+
+
 def _asked(out: str) -> str:
     return out[out.index("Reviews pending"):]
 
@@ -1270,8 +1285,8 @@ def test_a_verdict_that_was_taken_back_is_never_asked_about(
     code, out = after(SAVED_IT, *TAKEN_BACK, (third, "the third look"))
     assert code == 1
     assert "    fail: made-up: it saved the name (step 1, and since then " in out
-    assert "      withdrawn in step 2: the maintainer said no-chance: It couldn't.\n" in out
-    assert "cleared in step" not in out
+    assert f"      {MISREAD}\n" in out
+    assert "cleared in step" not in out and "failed in step 2" not in out
     assert "I misread it." not in _asked(out)
     assert ("it saved the name (step 1)" in _asked(out)) == (third != "breaks")
     command("compare", BEFORE, BEFORE)
@@ -1283,8 +1298,7 @@ def test_an_answer_clears_only_the_failure_that_was_shown(after: Callable[..., t
     assert "was this failure a mistake? it saved the name (step 1). Since then, condition not reached: no name\n" in _asked(out)
     code, out = after(("no-chance", "The name was made up."), ("breaks", "it broke"))
     assert code == 2 and "Reviews pending: none" in out
-    assert ("      failed in step 1: it saved the name\n      failed in step 2: the maintainer said wrong: I misread it.\n"
-            "      withdrawn in step 2: the maintainer said no-chance: It couldn't.\n      cleared in step 3: ") in out
+    assert f"      failed in step 1: it saved the name\n      {MISREAD}\n      cleared in step 3: " in out
     # Only a new failure counts, and the next question is about that one.
     code, out = after(LEFT_IT, ("not reached", "no note"))
     assert code == 1
@@ -1296,8 +1310,53 @@ def test_an_answer_that_does_both_is_listed_as_both(after: Callable[..., tuple[i
     """With only the withdrawal listed, step 1 would look like it still counts."""
     code, out = after(SAVED_IT, ("needs a person", "a reply"), ("wrong", "I misread it."), ("says pass", "It's fine."))
     assert code == 0
-    assert ("      withdrawn in step 2: the maintainer said pass: It's fine.\n"
+    assert ("      withdrawn in step 2: the maintainer said wrong: I misread it. Later, the maintainer said pass: It's fine.\n"
             "      cleared in step 2: the maintainer said pass: It's fine.\n") in out
+
+
+def test_a_failure_that_counts_again_says_why(after: Callable[..., tuple[int, str]]) -> None:
+    """The report showed neither answer, so nobody could tell that a pass had
+    cleared the failure and was then taken back."""
+    code, out = after(SAVED_IT, ("needs a person", "a reply"), ("says pass", "It's fine."), ("no-chance", "It couldn't."))
+    listed = ("      failed in step 1: it saved the name\n"
+              "      withdrawn in step 2: the maintainer said pass: It's fine. Later, the maintainer said no-chance: It couldn't.\n"
+              "      active again in step 2: it saved the name (step 1)\n")
+    assert code == 1 and listed in out
+    assert after(("breaks", "it broke"))[0] == 1
+    assert listed in after()[1]
+
+
+def test_a_failure_in_the_newest_step_hides_no_verdict_that_was_taken_back(after: Callable[..., tuple[int, str]]) -> None:
+    """A single failure needs no list of its own, but these belong in one."""
+    _, out = after(("needs a person", "a reply"), ("says pass", "It's fine."), ("wrong", "It asked twice."))
+    assert "withdrawn in step 1: the maintainer said pass: It's fine. Later, the maintainer said wrong: It asked twice." in out
+    _, out = after(("no-chance", "It couldn't."), SAVED_IT)
+    assert "withdrawn in step 1: the maintainer said wrong: It asked twice. Later, the maintainer said no-chance: " in out
+
+
+@pytest.mark.parametrize(("said", "last", "result"), [("pass", "pass", "pass"), ("no-chance", "breaks", "not run")])
+def test_a_verdict_that_was_taken_back_never_counts_as_an_earlier_failure(
+    said: str, last: str, result: str, after: Callable[..., tuple[int, str]], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The agent never failed here. One mistaken verdict made its commit look
+    worse in the report, a comparison, and the summary."""
+    back = ("says pass" if said == "pass" else said, "On a second look.")
+    _, out = after(("needs a person", "a reply"), ("wrong", "I misread it."), back, (last, "the next look"))
+    assert "withdrawn in step 1: the maintainer said wrong: I misread it." in out
+    assert "failed in an earlier step" not in out
+    command("compare", BEFORE, BEFORE)
+    compared = capsys.readouterr().out
+    assert f"{BEFORE}: 1 {result}" in compared and "failed in an earlier step" not in compared
+    assert "- Earlier failures: 0" in _results._section(SavedRun(tmp_path / BEFORE))
+
+
+def test_a_removed_check_still_shows_a_verdict_that_was_taken_back(
+    after: Callable[..., tuple[int, str]], current: Callable[..., None], capsys: pytest.CaptureFixture[str],
+) -> None:
+    after(("needs a person", "a reply"), ("wrong", "I misread it."), ("says pass", "It's fine."))
+    current("z", KEPT)
+    command("recheck", BEFORE)
+    assert "withdrawn in step 1: the maintainer said wrong: I misread it." in capsys.readouterr().out
 
 
 def test_a_question_names_every_failure_that_its_answer_would_clear(after: Callable[..., tuple[int, str]]) -> None:
@@ -1341,7 +1400,7 @@ def test_a_late_answer_never_reaches_another_failure(
 def test_no_short_history_breaks_a_requirement() -> None:
     tried, broken = simulation.broken_requirements(2, 1)
     assert broken == set()
-    assert tried == 344_574
+    assert tried == 347_490
 
 
 @pytest.mark.parametrize("mistake", simulation.DEFECTS)
