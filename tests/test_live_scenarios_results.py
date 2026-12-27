@@ -1341,7 +1341,7 @@ def test_a_late_answer_never_reaches_another_failure(
 def test_no_short_history_breaks_a_requirement() -> None:
     tried, broken = simulation.broken_requirements(2, 1)
     assert broken == set()
-    assert tried == 327_078
+    assert tried == 344_574
 
 
 @pytest.mark.parametrize("mistake", simulation.DEFECTS)
