@@ -63,7 +63,7 @@ grep -hoE '"session(_id)?": *"[0-9a-f-]{36}"' "$state/events.jsonl" |
 
 wfctl logs a session only when it knows the session's ID, and work done on another branch is in that branch's log. If the command says `events.jsonl` doesn't exist, wfctl has no log for that branch on this machine. Note each of these as a gap.
 
-**From Claude Code's session list.** Run `claude --resume`. The list opens conversations, so use it only for sessions your approval covers. `Space` previews one, and choosing one resumes it, so your next message sends it to the model provider. The list also shows titles from every branch used in the worktree. `Ctrl+B` keeps only the current branch, and `Ctrl+W` adds the other worktrees. The list leaves out some sessions, such as those started with `claude -p`, the Agent SDK, or `/loop`.
+**From Claude Code's session list.** Run `claude --resume`. The list opens conversations, so use it only for sessions your approval covers. To check that first, find the session's file with the searches above, [check its branches](#check-a-files-branches), and then open it with `claude --resume <session-id>`. If you can't find the file, ask the maintainer. In the list, `Space` previews a conversation, and choosing one resumes it, so your next message sends it to the model provider. The list also shows titles from every branch used in the worktree. `Ctrl+B` keeps only the current branch, and `Ctrl+W` adds the other worktrees. The list leaves out some sessions, such as those started with `claude -p`, the Agent SDK, or `/loop`.
 
 `claude --from-pr <number>` opens the same list with only the sessions linked to a PR. Claude Code links the session that created the PR, so earlier sessions usually aren't there.
 
