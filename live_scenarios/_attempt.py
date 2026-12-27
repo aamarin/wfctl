@@ -450,7 +450,13 @@ class SavedAttempt:
         wfctl, or None when they do."""
         index = self.folder / "starts.json"
         named = _json(index) if index.exists() else {"records": []}
-        return next((why for own, name in named["records"] if own == session and (
+        names = [name for own, name in named["records"] if own == session]
+        if not names and session not in self.sessions:
+            return None
+        # A list that was removed starts again with the next message.
+        if not names or names != [f"starts-{session}-{message}.txt" for message in range(len(names))]:
+            return "its list of records is missing or incomplete"
+        return next((why for name in names if (
             why := unproven(self.folder / name, named["wrapper"], named["tested"], named["code"]))), None)
 
     def starts(self) -> list[ToolCall] | None:
