@@ -119,7 +119,7 @@ class Env:
     def bare(self, name: str) -> Path:
         path = self.tmp / name
         path.parent.mkdir(exist_ok=True)
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(path)], check=True)
+        _init_bare(path)
         return path
 
     def recreate_remote(self) -> None:
@@ -174,11 +174,18 @@ class Env:
         assert done.returncode == -9, done.stdout + done.stderr
 
 
+def _init_bare(path: Path) -> None:
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(path)], check=True)
+    # A push would start maintenance here, and a test that copies this folder
+    # next could fail on the lock file maintenance deletes (#1413).
+    git(path, "config", "receive.autogc", "false")
+
+
 def make_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Env:
     repo = review_repo(tmp_path, monkeypatch)
     commit(repo, "change")
     remote = tmp_path / "state-remote.git"
-    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
+    _init_bare(remote)
     state = init_git(tmp_path / "xdg" / "wfctl")
     (state / "README.md").write_text("state\n")
     git(state, "add", "-A")

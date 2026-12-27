@@ -66,6 +66,18 @@ def as_another_program() -> Iterator[None]:
 _TEMPLATES = tempfile.TemporaryDirectory(prefix="wfctl-templates-")
 
 
+# The settings of every repository a test copies: a committer, since `git commit`
+# fails without one, and no automatic maintenance. Since Git 2.47, a commit
+# returns while maintenance is still running, and a copy made then fails on the
+# lock file maintenance deletes (#1413). Skipping lock files in the copy would
+# hide that and still copy a repository Git is halfway through changing.
+TEMPLATE_CONFIG = (
+    ("user.email", "test@test.com"),
+    ("user.name", "Test"),
+    ("maintenance.auto", "false"),
+)
+
+
 def from_template(build: Callable[[Path], object], dest: Path) -> Path:
     """Put what `build` makes at `dest`, building it once per process and copying
     it after that.
@@ -123,7 +135,7 @@ def init_git(path: Path) -> Path:
 def _build_empty(path: Path) -> None:
     path.mkdir(parents=True)
     subprocess.run(["git", "init", "-b", "main", str(path)], check=True, capture_output=True)
-    for key, val in (("user.email", "test@test.com"), ("user.name", "Test")):
+    for key, val in TEMPLATE_CONFIG:
         subprocess.run(["git", "-C", str(path), "config", key, val],
                        check=True, capture_output=True)
 
@@ -151,7 +163,7 @@ def _build_one_commit(path: Path) -> None:
 def build_host_branch(path: Path) -> None:
     """One commit on whatever branch this machine's git starts a repository on."""
     subprocess.run(["git", "init", str(path)], check=True, capture_output=True)
-    for key, val in (("user.email", "test@test.com"), ("user.name", "Test")):
+    for key, val in TEMPLATE_CONFIG:
         subprocess.run(["git", "-C", str(path), "config", key, val],
                        check=True, capture_output=True)
     (path / "README.md").write_text("test\n")

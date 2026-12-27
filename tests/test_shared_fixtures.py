@@ -11,11 +11,13 @@ import re
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from tests import conftest, test_review_gate
 from tests.conftest import from_template
+from tests.state_repo import make_env
 from tests.test_review_gate import Repos, git
 
 repos = test_review_gate.repos
@@ -31,6 +33,11 @@ _REPOSITORIES: dict[str, Callable[[Path], object]] = {
 
 def _files(root: Path) -> dict[str, bytes]:
     return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def _tidying(trace: str) -> list[str]:
+    """The maintenance commands in what `GIT_TRACE` wrote."""
+    return re.findall(r"git (?:maintenance|gc)\b.*", trace)
 
 
 @pytest.mark.parametrize("name", _REPOSITORIES)
@@ -79,6 +86,44 @@ def test_a_fixture_copies_its_repository_instead_of_building_one(
 
     monkeypatch.setattr(subprocess, "Popen", refuse_a_build)
     request.getfixturevalue(name)
+
+
+@pytest.mark.parametrize("name", _REPOSITORIES)
+def test_git_never_tidies_a_repository_a_test_copies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str,
+) -> None:
+    """Since Git 2.47, `git commit` returns while maintenance is still running,
+    so the copy listed `maintenance.lock` and then couldn't read it (#1413).
+
+    Checks that maintenance never starts, since a test that waited for the lock
+    would pass whenever Git finished first. A push starts `git gc` in the bare
+    `origin` on an older Git, so both commands count."""
+    templates, trace = tmp_path / "templates", tmp_path / "trace"
+    templates.mkdir()
+    monkeypatch.setattr(conftest, "_TEMPLATES", SimpleNamespace(name=str(templates)))
+    monkeypatch.setenv("GIT_TRACE", str(trace))
+
+    _REPOSITORIES[name](tmp_path / "copy")
+
+    ran = trace.read_text()
+    assert "git init" in ran, "the trace doesn't cover the build, so it can't show what the build started"
+    assert _tidying(ran) == []
+
+
+def test_git_never_tidies_the_state_repository_a_push_reaches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`test_store_terminal.py` copies the bare repository right after a push to
+    it, and doesn't use `from_template`, so the test above says nothing about it."""
+    env, trace = make_env(tmp_path, monkeypatch), tmp_path / "trace"
+    env.committed("later.md")
+    monkeypatch.setenv("GIT_TRACE", str(trace))
+
+    env.push()
+
+    ran = trace.read_text()
+    assert "receive-pack" in ran, "the trace doesn't reach the bare repository, so it can't show what ran there"
+    assert _tidying(ran) == []
 
 
 def test_the_review_repositories_lead_only_to_their_own_copy(repos: Repos) -> None:
