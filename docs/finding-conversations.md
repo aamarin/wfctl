@@ -16,11 +16,11 @@ A conversation can hold private discussion, secrets a tool printed, and text fro
 
 ## Check an older machine before you start its CLI
 
-Claude Code deletes old conversations after it starts, without a message. The default is 30 days, but several settings can shorten that, and nothing you can run from a shell shows them all. Treat the period as Unknown, and don't start Claude Code on a machine you haven't used for a while until the maintainer decides what to do.
+Claude Code deletes old conversations after it starts, without a message. Claude Code defaults to 30 days, but project settings and organizational policies can change the effective retention period. Treat it as unknown until verified. Don't start Claude Code on a machine you haven't used for a while until the maintainer decides what to do.
 
 1. Connect with a plain shell, and don't run `claude`.
 2. List the conversations by age with `ls -lt "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/*.jsonl`. This shows names and dates, not their text. If sessions on that machine used another `CLAUDE_CONFIG_DIR`, set it and list again, since each folder has its own conversations.
-3. Tell the maintainer what's there, and let them decide what to do first. Raising the setting keeps every project's conversations on that machine longer, and copying them somewhere else needs its own approval.
+3. Tell the maintainer what's there, and let them decide what to do first. Changing the retention setting or copying the conversations needs its own approval.
 
 Bob Shell has a similar setting, `tasks.retentionDays` in `~/.bob/settings/settings.json`, which also defaults to 30. Bob IDE has a control for it under Settings, Chat, and the two share task history, so treat opening either one as a risk. IBM's documentation says to use `0` (keep everything) only in Bob Shell 2.0.1 or later and Bob IDE 2.0.3 or later, since earlier versions can delete unpinned tasks. It doesn't say when the cleanup runs.
 
