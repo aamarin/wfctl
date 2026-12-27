@@ -13,14 +13,23 @@ files by name (`docs/architecture/design/935-light-list-matches-test-names.md`):
    `.github/scripts/<name>.py`, runs
    `tests/test_<name>.py` and `tests/test_<name>_*.py`.
 4. A change to `tests/conftest.py`, `pyproject.toml`, or `uv.lock` runs the
-   whole suite, since it can change any test. Only then does pytest get four
-   workers, as in the full `verify` list, since starting them costs a few files
-   more time than it saves.
+   whole suite, since it can change any test.
 5. Anything under `live_scenarios/`, a saved example under
    `tests/live_scenarios_examples/`, or the helper those tests share runs
    `tests/test_live_scenarios_*.py`. Each check is tested on its examples, and
    neither one has a test file named for it.
 6. Any other file selects no tests.
+
+The whole suite, and any selection of two or more files, runs on four workers,
+as in the full `verify` list. One file runs without workers. Starting them adds
+2 - 3 seconds, so when nothing else is running, they save time once a selection
+takes about 7 seconds on one worker (#1402). That limit is higher while other
+worktrees run tests, and at eight worktrees every selection timed got slower. The
+script can't know a selection's time before pytest starts, and the number of files
+tracks it as well as the number of tests or their size does. A quick selection of
+two or three files gets a few seconds slower, and a slow single file misses the
+speedup. The benchmark couldn't separate a cutoff of two files from one of five, so
+it supports two but doesn't prove it's the best.
 
 It measures from where the branch left `main`, not from the last light run, so
 it keeps no state between runs. A test it skips is caught by the full run
@@ -41,6 +50,7 @@ _SKILLS = "wfctl/agents/skills/"
 _CROSS_REFERENCES = "tests/test_skill_cross_references.py"
 _SCENARIOS = ("live_scenarios/", "tests/live_scenarios_examples/", "tests/live_scenarios_support.py")
 _SCENARIO_TESTS = "tests/test_live_scenarios_*.py"
+_FILES_FOR_WORKERS = 2
 
 
 def changed_paths(base: str) -> list[str] | None:
@@ -124,7 +134,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         print(WHOLE_SUITE if selection is None else "\n".join(selection))
         return 0
-    command = [sys.executable, "-m", "pytest", "-q", *(["-n", "4"] if selection is None else selection)]
+    parallel = selection is None or len(selection) >= _FILES_FOR_WORKERS
+    workers = ["-n", "4"] if parallel else []
+    command = [sys.executable, "-m", "pytest", "-q", *workers, *(selection or [])]
     return subprocess.run(command).returncode
 
 
