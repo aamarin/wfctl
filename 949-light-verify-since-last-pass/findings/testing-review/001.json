@@ -1,0 +1,25 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-25T19:07:18Z",
+  "reports": {
+    "testing-review.md": "3ada4cde125144d68d4290f86581145525efa53907630059c78e2f39ef2bbed2"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/001/TR-001",
+      "finding": "TR-001",
+      "severity": "blocker",
+      "status": "open"
+    },
+    {
+      "id": "testing-review.md/001/TR-002",
+      "finding": "TR-002",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "245964ee9911ced0fcbced1ae384c356eaf5e264"
+    }
+  ]
+}
