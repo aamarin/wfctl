@@ -8,18 +8,19 @@ Start with the records: the issue, the PR, the commits, the review findings, and
 
 A conversation can hold private discussion, secrets a tool printed, and text from review reports.
 
-1. **Name what you may read.** Write down the question and the exact branches or PRs, and get the maintainer's approval for that list. A parent issue, a sibling branch, or a session on `main` isn't covered unless the list names it, even if the work started there. If you need one, ask first. Before you open a file, check which branches it covers, as [Check the file before you open it](#check-the-file-before-you-open-it) shows. Don't open or print files with a wildcard that matches other branches.
-2. **Remember that an agent sends what it reads to its model provider.** Approval to preserve or list conversations isn't approval to analyze them.
-3. **Keep the text local.** Don't copy it into a spec folder, an issue, a PR, or a commit. `wfctl store specs` pushes the whole spec folder, and the state folder may sync to a remote.
-4. **Write findings in your own words.** Leave out quotes, machine names, and personal details. A finding should still make sense after the conversation is gone.
-5. **Delete any extract you made** once you've written the finding.
+1. **Get approval to look for sessions.** Write down the question and the exact branches or PRs, and ask the maintainer before you inspect any conversation file. This approval covers session IDs, file paths, dates, and branch names, not what a conversation says. A parent issue, a sibling branch, or a session on `main` isn't covered unless the list names it, even if the work started there.
+2. **Get approval to read.** Show the maintainer the sessions you found, as [Check the file before you open it](#check-the-file-before-you-open-it) describes. They can approve a named group of sessions for one research purpose in a single decision. A session outside that group, or a new purpose, needs a new approval. Don't open or print files with a wildcard that matches other sessions.
+3. **Remember that an agent sends what it reads to its model provider.** Approval to preserve or list conversations isn't approval to analyze them.
+4. **Keep the text local.** Don't copy it into a spec folder, an issue, a PR, or a commit. `wfctl store specs` pushes the whole spec folder, and the state folder may sync to a remote.
+5. **Write findings in your own words.** Leave out quotes, machine names, and personal details. A finding should still make sense after the conversation is gone.
+6. **Delete any extract you made** once you've written the finding.
 
 ## Check an older machine before you start its CLI
 
 Claude Code deletes old conversations after it starts, without a message. Claude Code defaults to 30 days, but project settings and organizational policies can change the effective retention period. Treat it as unknown until verified. Don't start Claude Code on a machine you haven't used for a while until the maintainer decides what to do.
 
 1. Connect with a plain shell, and don't run `claude`.
-2. List the conversations by age with `ls -lt "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/*.jsonl`. This shows names and dates, not their text. If sessions on that machine used another `CLAUDE_CONFIG_DIR`, set it and list again, since each folder has its own conversations.
+2. Get the maintainer's approval, since the next command lists every project's conversations. Then list them by age with `ls -lt "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/*.jsonl`. This shows names and dates, not their text. If sessions on that machine used another `CLAUDE_CONFIG_DIR`, set it and list again, since each folder has its own conversations.
 3. Tell the maintainer what's there, and let them decide what to do first. Changing the retention setting or copying the conversations needs its own approval.
 
 Bob Shell has a similar setting, `tasks.retentionDays` in `~/.bob/settings/settings.json`, which also defaults to 30. Bob IDE has a control for it under Settings, Chat, and the two share task history, so treat opening either one as a risk. IBM's documentation says to use `0` (keep everything) only in Bob Shell 2.0.1 or later and Bob IDE 2.0.3 or later, since earlier versions can delete unpinned tasks. It doesn't say when the cleanup runs.
@@ -53,15 +54,17 @@ The result can be incomplete, so note each of these as a gap:
 
 ### Check the file before you open it
 
-One session can cover several branches. This prints the branch names in a file and nothing else:
+One session can cover several branches. Once you have approval to inspect the file, this prints the branch names it finds and no conversation text:
 
 ```bash
 grep -oE '"gitBranch": *"[^"]*"' '<path>' | sort | uniq -c
 ```
 
-Use the exact path the first command printed. If it printed two paths for one ID, check both. If you see a branch that isn't on your list, or no branch at all, ask before you open the file. Claude Code doesn't document this field, so a new version may change it.
+Use the exact path the first command printed. If it printed two paths for one ID, check both.
 
-`claude --resume '<path>'` opens the file you checked, and your next message sends it to the model provider. Use the path rather than the ID, since Claude Code may not find an ID that's in two projects.
+This is a discovery aid, not permission to read. It can show that a file includes a branch outside your list, but it can't show that the file holds only approved material. Claude Code doesn't document this field, so the command can miss a name, and a session can discuss other branches' work. Send the maintainer the session IDs and what the command printed, and open only the sessions they approve.
+
+Once a session is approved, `claude --resume '<path>'` opens it, and your next message sends it to the model provider. Use the path rather than the ID, since Claude Code may not find an ID that's in two projects.
 
 ### Other places to look
 
