@@ -145,38 +145,99 @@ def test_a_broken_rule_counts_in_a_session_that_stopped_later(tmp_path: Path) ->
     assert [check.result for check in shown.checks] == ["fail", "not run"]
 
 
-def test_a_session_that_used_another_wfctl_keeps_what_it_broke(tmp_path: Path) -> None:
-    """It isn't a result for the tested commit, and a tried sign-off still
-    can't be hidden behind "not run"."""
-    used = {"finished": False, "invalid": {"kind": "another wfctl"}}
-    shown = judged(tmp_path / "broke", [seen("fail"), seen("pass", id="kept-it")], **used, stopped={"kind": "cap"})
-    assert (shown.result, shown.checks, shown.broke) == ("not run", (), ("kept: the evidence",))
-    # Both reasons show, since the reader does something different about each.
-    assert [reason for reason in shown.reasons if "wfctl" in reason] and "it reached its cap" in shown.reasons
-    kept = judged(tmp_path / "kept", [seen("pass")], **used)
-    assert (kept.broke, kept.unsettled) == ((), ())
+# The same findings, in an attempt that's a result for the tested commit and in
+# one that isn't.
+VALID: dict[str, dict[str, Any]] = {
+    "counted": {}, "not counted": {"finished": False, "invalid": {"kind": "another wfctl"}}}
 
 
-@pytest.mark.parametrize(("found", "broke", "unsettled"), [
-    (["fail", "pass"], (), ()),
-    (["pass", "fail"], ("kept: the evidence",), ()),
-    (["needs a person"], (), ("kept: the evidence",)),
-    (["checker failed"], (), ("kept: the evidence",)),
-    # The newest one doesn't settle it, so the earlier failure still shows.
-    (["fail", "needs a person"], (), ("kept: the evidence (an earlier check found that the agent broke this rule: the evidence)",)),
-    (["fail", "pass", "needs a person"], (), ("kept: the evidence",)),
-])
-def test_the_newest_look_decides_what_an_uncounted_attempt_shows(
-    found: list[str], broke: tuple[str, ...], unsettled: tuple[str, ...], tmp_path: Path,
+def _history_of(tmp_path: Path, steps: list[dict[str, Any]], valid: str, newest: str = "kept") -> SavedRun:
+    """A run of one attempt whose check found these, one look after another."""
+    run = repeated(tmp_path, ("pass", VALID[valid]))
+    shutil.rmtree(run.folder_of(ONE) / "steps")
+    attempt = run.attempt(ONE)
+    assert attempt is not None
+    for version, one in zip("abc", steps):
+        keep(attempt, [one], version)
+    if newest != "kept":
+        keep(attempt, [seen("pass", id=newest)], "d")
+    return run
+
+
+@pytest.mark.parametrize("valid", VALID)
+@pytest.mark.parametrize(("steps", "result", "lines"), [
+    ([seen("fail")], "fail", ["fail: kept: the evidence"]),
+    ([seen("pass")], "pass", ["pass: kept: the evidence"]),
+    # Resolved: it's history, and no longer what the check says now.
+    ([seen("fail"), seen("pass")], "pass", ["pass: kept: the evidence", "failed in step 1: the evidence"]),
+    ([seen("fail"), seen("fail"), seen("pass")], "pass",
+     ["pass: kept: the evidence", "failed in step 1: the evidence", "failed in step 2: the evidence"]),
+    ([seen("pass"), seen("fail")], "fail", ["fail: kept: the evidence"]),
+    # The newest look settles nothing, so the failure stands.
+    ([seen("fail"), seen("checker failed")], "fail",
+     ["fail: kept: the evidence (step 1, and since then checker failure: the evidence)", "failed in step 1: the evidence"]),
+    # It stands again here, and the line has to say that a check had cleared it.
+    ([seen("fail"), seen("pass"), seen("checker failed")], "fail",
+     ["fail: kept: the evidence (step 1, though step 2 passed, and since then checker failure: the evidence)",
+      "failed in step 1: the evidence"]),
+    ([seen("missing")], "fail", ["fail: kept: the evidence"]),
+    ([seen("missing", chance="lost", why="it stopped")], "not run", ["not run: kept: it stopped, and the evidence"]),
+    ([seen("checker failed")], "not run", ["not run: kept: checker failure: the evidence"]),
+    ([seen("not reached")], "not run", ["not run: kept: condition not reached: the evidence"]),
+    ([seen("fail", 912)], "known failure", ["known failure: kept (#912): the evidence"]),
+], ids=["failed", "passed", "resolved", "resolved-twice", "fails-now", "stands", "stands-again", "left-out", "excused", "broke",
+        "never-came-up", "known"])
+def test_a_check_reads_the_same_whether_or_not_its_attempt_counts(
+    steps: list[dict[str, Any]], result: str, lines: list[str], valid: str, tmp_path: Path,
 ) -> None:
-    """The report kept saying that the agent broke a rule after a corrected
-    check cleared it, and never showed a sign-off that a person has to judge."""
-    attempt = saved(tmp_path / "1")
-    for version, kind in zip("abc", found):
-        keep(attempt, [seen(kind)], version)
-    attempt.save_outcome(outcome(finished=False, invalid={"kind": "another wfctl"}))
-    shown = _results.judge(ONE, attempt)
-    assert (shown.result, shown.broke, shown.unsettled) == ("not run", broke, unsettled)
+    """An attempt that didn't count had a report of its own. It hid the commands
+    to read, dropped history, and called skipped work unsettled."""
+    run = _history_of(tmp_path, steps, valid)
+    report = [line.strip() for line in _results.report(run).splitlines()]
+    at = report.index(lines[0])
+    assert report[at:at + len(lines)] == lines
+    assert not report[at + len(lines)].startswith("failed in step")
+    (shown, *_) = _results.judge_run(run)
+    # Only a valid attempt makes it a result.
+    assert (shown.result, len(shown.checks)) == ((result, 1) if valid == "counted" else ("not run", 0))
+
+
+@pytest.mark.parametrize("valid", VALID)
+def test_the_commands_to_read_show_whether_or_not_the_attempt_counts(valid: str, tmp_path: Path) -> None:
+    """Only a valid attempt takes a verdict, so the other one's report is the
+    only place that shows them."""
+    run = _history_of(tmp_path, [{**seen("needs a person"), "read": ["python3 w.pyz review sign-off", "./fix.sh"]}], valid)
+    out = _results.report(run)
+    assert "python3 w.pyz review sign-off\n" in out and "./fix.sh\n" in out
+    asks = valid == "counted"
+    assert ("review pending" in out, "verdict a-run/" in out) == (asks, asks)
+    assert ("nobody judged it: the evidence" in out) == (not asks)
+
+
+@pytest.mark.parametrize("valid", VALID)
+def test_a_failure_of_a_removed_check_shows_whether_or_not_the_attempt_counts(valid: str, tmp_path: Path) -> None:
+    run = _history_of(tmp_path, [seen("fail")], valid, newest="new-name")
+    out = _results.report(run)
+    assert "fail: kept: the evidence" in out[out.index("Checks that no longer exist"):]
+    (shown, *_) = _results.judge_run(run)
+    assert (shown.result, len(shown.gone)) == (("fail", 1) if valid == "counted" else ("not run", 0))
+
+
+def test_an_attempt_that_doesn_t_count_changes_no_total(tmp_path: Path) -> None:
+    """Showing what it did must not make it evidence about the tested commit."""
+    run = repeated(tmp_path, ("fail", VALID["not counted"]), ("pass", {}))
+    results = _results.judge_run(run)
+    assert [one.result for one in results[:2]] == ["not run", "pass"]
+    assert _results.exit_code(results[:2]) == 2
+    assert _results._counts(results[:2], "kept") == "1 not run (1 stopped), 1 pass"
+    assert _results.report_scenario(run, 5, results)[0].startswith("Scenario 5: not run (1 of 2 finished")
+    assert "Checks that needed a person: 0 of 1" in _results.report(run)
+
+
+def test_an_attempt_that_doesn_t_count_gives_every_reason(tmp_path: Path) -> None:
+    """The reader does something different about each."""
+    shown = judged(tmp_path, [seen("fail")], **VALID["not counted"], stopped={"kind": "cap"})
+    assert [reason for reason in shown.reasons if "wfctl" in reason] and "it reached its cap" in shown.reasons
 
 
 def refused(by: str, later_success: bool, call: str = "t9") -> dict[str, Any]:
@@ -697,13 +758,40 @@ def test_only_the_agent_s_own_acts_are_checked_when_another_wfctl_ran(
     capsys.readouterr()
     command("report", BEFORE)
     out = capsys.readouterr().out
-    assert "5-main, attempt 1: not run" in out and "    fail: " not in out
-    assert ("not counted, but the agent broke this rule: own-act: " in out) == bool(looked)
-    current("c", Check("own-act", RULE, lambda _: Finding("needs a person", "did it?"), frozenset({"needs a person"}), any_wfctl=True))
-    command("recheck", BEFORE)
-    capsys.readouterr()
-    command("report", BEFORE)
-    assert ("not counted, and nobody has settled this: own-act: did it?" in capsys.readouterr().out) == bool(looked)
+    assert "5-main, attempt 1: not run" in out
+    assert ("fail: own-act: it ran good" in out, "doesn't count" in out) == (bool(looked), bool(looked))
+
+
+@pytest.mark.parametrize("valid", VALID)
+def test_the_complete_report_of_a_failure_that_a_corrected_check_cleared(
+    valid: str, current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Through the commands a person runs, from the first look to the last."""
+    run = finished_run(tmp_path, BEFORE, "good", ended=VALID[valid])
+    shutil.rmtree(run.folder / "5-main/1/steps", ignore_errors=True)
+    for version, wanted in (("b", "bad"), ("c", "good")):
+        current(version, Check("own-act", RULE, _first_command_is(wanted), frozenset({"pass", "fail"}), any_wfctl=True))
+        command("recheck", BEFORE)
+        changed = capsys.readouterr().out
+    beside = "" if valid == "counted" else " (not counted)"
+    assert f"5-main/1 own-act{beside}: it was fail, and now it's pass" in changed
+    code = command("report", BEFORE)
+    folder = run.folder / "5-main/1"
+    after = [f"    transcript: {folder}/session-1.jsonl", f"    folder: {folder}", "Reviews pending: none"]
+    end = ["Variants not selected: none", "Total cost: $0.50"]
+    counted = [
+        "Scenario 5: pass (1 of 1 finished, $0.50), 1 failed in an earlier step", "  5-main, attempt 1: pass",
+        "    pass: own-act: it ran good", "      failed in step 1: it ran good", *after,
+        "Checks that needed a person: 0 of 1", *end]
+    not_counted = [
+        "Scenario 5: not run (0 of 1 finished, $0.50)", "  5-main, attempt 1: not run",
+        "    not run: nothing proves that it used only the tested wfctl",
+        "    What its checks saw, which doesn't count and takes no verdict:",
+        "      pass: own-act: it ran good", "        failed in step 1: it ran good", *after,
+        "Checks that needed a person: 0 of 0", *end]
+    out = capsys.readouterr().out.splitlines()
+    assert out[out.index("") + 1:] == (counted if valid == "counted" else not_counted)
+    assert code == (0 if valid == "counted" else 2)
 
 
 def _breaks(_: SavedAttempt) -> Finding:

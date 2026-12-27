@@ -114,15 +114,21 @@ def test_a_list_that_lost_a_record_proves_nothing(tmp_path: Path) -> None:
 
     assert attempt.unproven(1) is None  # No session has started.
     say(attempt, tool("Bash", command="ls"))
-    assert attempt.unproven(1)
+    assert attempt.unproven(1) and attempt.starts() is None
     send(0)
     send(1)
-    assert attempt.unproven(1) is None
+    assert attempt.unproven(1) is None and attempt.starts() == []
     index.unlink()
-    assert attempt.unproven(1)
-    # The next message starts a new list, which lacks the first record.
+    assert attempt.unproven(1) and attempt.starts() is None
+    # The next message starts a new list, which lacks the first record. A
+    # sign-off in the first message then read as one that never ran.
     send(1)
-    assert attempt.unproven(1)
+    assert attempt.unproven(1) and attempt.starts() is None
+    # A whole session can be missing from it too.
+    index.unlink()
+    send(0)
+    say(attempt, tool("Bash", command="ls"), session=2)
+    assert attempt.unproven(1) is None and attempt.starts() is None
 
 
 def test_a_smaller_record_shows_the_same(tmp_path: Path) -> None:
