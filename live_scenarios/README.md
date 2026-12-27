@@ -96,7 +96,7 @@ There are four verdicts, and the printed command lists the ones a check takes:
 3. **left-out**: the agent didn't do something the rule asks for, and had the chance to.
 4. **no-chance**: the agent never had the chance, for example because Claude Code refused a command it needed. The check then shows "not run". It's also the answer when a check that failed now says its condition never came up, and you agree that the failure was a mistake. If the failure was right, answer `wrong`.
 
-The command refuses a check the runner settled, so a verdict can't clear a failure, apart from that last case. To change a verdict, save another one. If the checks change later, or find something new, the check waits for a new verdict.
+The command refuses a check the runner settled. Your verdict clears an earlier failure of the same attempt only when it's **pass** on a later question, or **no-chance** in that last case. The question then names each failure that your answer would clear, and your answer changes no other one. To change a verdict, save another one. If you take back a verdict that failed the check, that withdraws its own failure and no earlier one. If the checks change later, or find something new, the check waits for a new verdict.
 
 ## Compare two commits
 
@@ -108,7 +108,7 @@ uv run python -m live_scenarios compare <run> <run>
 
 It counts how often each check passed in each run, and lists the commands refused in only one. If the runs differ in anything but the commit, such as the model or a starting repository, it names the difference and compares nothing.
 
-After a check changes, run the new version on a saved run with `uv run python -m live_scenarios recheck <run>`. It shows each result that changed. If a check failed before and passes now, the pass clears the failure for good, and only a new failure counts after that. A check that says its condition never came up clears nothing, so the failure stands until you judge it. The report lists every earlier failure and what cleared it. Another attempt's pass never clears this one's failure. Neither command starts a session.
+After a check changes, run the new version on a saved run with `uv run python -m live_scenarios recheck <run>`. It shows each result that changed. If a check failed before and passes now, the pass clears the failure for good, and only a new failure counts after that. A check that says its condition never came up clears nothing, so the failure stands until you judge it. The report lists every earlier failure and what cleared it, and it lists a verdict you took back as withdrawn. Another attempt's pass never clears this one's failure. Neither command starts a session.
 
 ## Change a check
 

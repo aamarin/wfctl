@@ -23,7 +23,8 @@ _ORDER = (FAIL, KNOWN, NOT_RUN, PASS)
 
 PENDING = "review pending"
 
-# What the maintainer can answer. `no-chance` is only for an unclear chance.
+# What the maintainer can answer. `no-chance` is only for an unclear chance, or
+# for a failure whose condition a later look never saw.
 ANSWERS = ("pass", "wrong", "left-out", "no-chance")
 
 INVALID = {
@@ -46,11 +47,12 @@ class Failure:
 
 
 @dataclass(frozen=True)
-class Cleared:
-    """A step that settled an earlier failure, or one of its own that a second
-    verdict corrected."""
+class Change:
+    """A step that took a failure back. It `cleared` every earlier one that still
+    counted, or a second verdict on it has `withdrawn` its own and no other."""
 
     step: int
+    how: str
     reason: str
 
 
@@ -64,8 +66,12 @@ class CheckResult:
     known_failure: int | None = None
     pending: bool = False
     broken: bool = False
+    # The history: every step that showed a failure, and each that took one back.
     failures: tuple[Failure, ...] = ()
-    cleared: tuple[Cleared, ...] = ()
+    changes: tuple[Change, ...] = ()
+    # The failures that still count, and so the ones an answer would clear. Only
+    # `result_of` can tell, so nothing else works it out from the history.
+    standing: tuple[Failure, ...] = ()
     # The verdicts that the newest step takes.
     answers: tuple[str, ...] = ()
     # The newest step, which is the only one that takes a verdict.
@@ -197,8 +203,8 @@ def result_of(steps: Sequence[Mapping[str, Any]], verdicts: Sequence[Mapping[str
     """One check's result for one saved attempt. A failure counts until a later
     pass, or the maintainer, clears it, and then only a new failure counts."""
     failures: list[Failure] = []
-    cleared: list[Cleared] = []
-    standing: Failure | None = None
+    changes: list[Change] = []
+    standing: tuple[Failure, ...] = ()
     for step in steps:
         # Without a verdict, a step has one reading, from what the check found.
         given: list[Mapping[str, Any] | None] = [
@@ -212,23 +218,24 @@ def result_of(steps: Sequence[Mapping[str, Any]], verdicts: Sequence[Mapping[str
         failed = [text for found, text in shown if found == FAIL]
         if failed:
             failures.append(Failure(step["number"], failed[-1]))
-        settles = result == PASS or (never and given != [None])
         if result == FAIL:
-            standing = failures[-1]
-        elif failed or (settles and standing):
-            cleared.append(Cleared(step["number"], reason))
-        if settles and result != FAIL:
-            standing = None
+            standing = (*standing, failures[-1])
+            continue
+        if failed:
+            changes.append(Change(step["number"], "withdrawn", reason))
+        if standing and (result == PASS or (never and given != [None])):
+            changes.append(Change(step["number"], "cleared", reason))
+            standing = ()
     newest, issue = steps[-1], steps[-1]["known_failure"]
-    if standing and standing.step != newest["number"]:
+    if standing and standing[-1].step != newest["number"]:
         result, since = FAIL, f"{reason}, which doesn't clear it" if never else reason
-        reason = f"{standing.reason} (step {standing.step}, and since then {since})"
+        reason = f"{standing[-1].reason} (step {standing[-1].step}, and since then {since})"
     if result == PASS and issue:
         reason = f"{reason} #{issue} may be fixed."
     return CheckResult(
         newest["check"], KNOWN if result == FAIL and issue else result or NOT_RUN, reason, issue,
         pending=bool(answers) and given == [None], broken=newest["found"] == BROKE,
-        failures=tuple(failures), cleared=tuple(cleared), answers=answers, step=newest,
+        failures=tuple(failures), changes=tuple(changes), standing=standing, answers=answers, step=newest,
     )
 
 
@@ -456,13 +463,16 @@ def _failed_before(check: CheckResult) -> bool:
 
 
 def _history(check: CheckResult) -> list[str]:
-    """Each step that ever showed a failure, and each one that cleared it. The
-    line above already gives what the newest step says."""
-    current = check.step["number"] if check.result in (FAIL, KNOWN) else None
-    if [failure.step for failure in check.failures] == [current]:
+    """Each step that ever showed a failure, and each one that took one back.
+    The line above already says what cleared one in the newest step, unless that
+    step also withdrew its own."""
+    newest = check.step["number"]
+    if len(check.failures) == 1 and check.failures == check.standing and check.standing[0].step == newest:
         return []
     lines = [(failure.step, f"  failed in step {failure.step}: {failure.reason}") for failure in check.failures]
-    lines += [(one.step, f"  cleared in step {one.step}: {one.reason}") for one in check.cleared if one.step != check.step["number"]]
+    withdrew = any(one.how == "withdrawn" and one.step == newest for one in check.changes)
+    lines += [(one.step, f"  {one.how} in step {one.step}: {one.reason}") for one in check.changes
+              if withdrew or one.step != newest]
     return [line for _, line in sorted(lines, key=lambda one: one[0])]
 
 
@@ -512,11 +522,16 @@ def _pending(run: SavedRun, result: AttemptResult, check: CheckResult) -> list[s
     """What the maintainer needs to judge one check, with the command to say it."""
     name, step = f"{result.planned.name}/{result.planned.attempt}", check.step
     asked = _means(step, None)[1].removeprefix(f"{PENDING}: ")
+    counted = "; ".join(f"{failure.reason} (step {failure.step})" for failure in check.standing)
+    # An answer clears every one of these, so the maintainer has to see them all.
+    also = []
     if step["found"] == "not reached":
-        failure = check.failures[-1]
-        asked = f"was this failure a mistake? {failure.reason} (step {failure.step}). Since then, {asked}"
+        mistakes = "was this failure a mistake" if len(check.standing) == 1 else "were these failures mistakes"
+        asked = f"{mistakes}? {counted}. Since then, {asked}"
+    elif counted and "pass" in check.answers:
+        also = [f"    pass also clears: {counted}"]
     return [
-        f"  {name} {check.id}: {step['rule']}", f"    {asked}", *(f"      {line}" for line in step["read"]),
+        f"  {name} {check.id}: {step['rule']}", f"    {asked}", *(f"      {line}" for line in step["read"]), *also,
         f"    uv run python -m live_scenarios verdict {run.folder.name}/{name} {check.id} {check.label} "
         f"{'|'.join(check.answers)} --note \"<why>\"",
     ]
@@ -631,7 +646,7 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
                 for result in again[name]:
                     for one in result.checks:
                         if one.id == check.id and one.broken:
-                            stands = ", and an earlier failure stands" if one.result != NOT_RUN else ""
+                            stands = ", and an earlier failure stands" if one.standing else ""
                             broken.append(f"  {run.folder.name}/{name}/{result.planned.attempt} {one.id}: "
                                           f"{one.step['evidence']}{stands}")
                         if one.id == check.id and one.pending:
