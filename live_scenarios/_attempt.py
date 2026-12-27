@@ -448,13 +448,11 @@ class SavedAttempt:
     def unproven(self, session: int) -> str | None:
         """Why a session's records don't prove that it used only the tested
         wfctl, or None when they do."""
-        index = self.folder / "starts.json"
-        named = _json(index) if index.exists() else {"records": []}
-        names = [name for own, name in named["records"] if own == session]
-        if not names and session not in self.sessions:
+        named = self._records()
+        if session not in {*self.sessions, *(own for own, _ in named["records"])}:
             return None
-        # A list that was removed starts again with the next message.
-        if not names or names != [f"starts-{session}-{message}.txt" for message in range(len(names))]:
+        names = _listed(named, session)
+        if names is None:
             return "its list of records is missing or incomplete"
         return next((why for name in names if (
             why := unproven(self.folder / name, named["wrapper"], named["tested"], named["code"]))), None)
@@ -462,17 +460,23 @@ class SavedAttempt:
     def starts(self) -> list[ToolCall] | None:
         """Each start of wfctl as a call of its own, or None when any record the
         runner began is missing or cut off."""
-        index = self.folder / "starts.json"
-        if not index.exists():
-            return None
-        named, found = _json(index), []
-        for session, name in named["records"]:
-            some = starts(self.folder / name, named["wrapper"], named["tested"])
-            if some is None:
+        named, found = self._records(), []
+        sessions = sorted({*self.sessions, *(own for own, _ in named["records"])})
+        for session in sessions:
+            names = _listed(named, session)
+            if names is None:
                 return None
-            found += [ToolCall(session, one.at, f"{name}-{at}", "Bash" if one.args is not None else "a program",
-                               {"command": one.command}, "", one.failed) for at, one in enumerate(some)]
-        return found
+            for name in names:
+                some = starts(self.folder / name, named["wrapper"], named["tested"])
+                if some is None:
+                    return None
+                found += [ToolCall(session, one.at, f"{name}-{at}", "Bash" if one.args is not None else "a program",
+                                   {"command": one.command}, "", one.failed) for at, one in enumerate(some)]
+        return found if sessions else None
+
+    def _records(self) -> dict[str, Any]:
+        index = self.folder / "starts.json"
+        return _json(index) if index.exists() else {"records": []}
 
     def calls(self) -> list[dict[str, Any]]:
         """Each call to `gh` and `wfctl`, with the text it was given."""
@@ -724,6 +728,14 @@ class SavedRun:
         """The saved attempt, or None when it never started."""
         folder = self.folder_of(planned)
         return SavedAttempt(folder) if folder.exists() else None
+
+
+def _listed(named: Mapping[str, Any], session: int) -> list[str] | None:
+    """A session's records, or None if the list lacks one. A list that was
+    removed starts again with the next message, so its first names are gone."""
+    names = [name for own, name in named["records"] if own == session]
+    whole = names and names == [f"starts-{session}-{message}.txt" for message in range(len(names))]
+    return names if whole else None
 
 
 def never_ran(call: ToolCall) -> bool:
