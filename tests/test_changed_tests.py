@@ -222,8 +222,8 @@ def test_the_whole_suite_runs_on_four_workers(scratch: Path) -> None:
 
 
 def test_one_test_file_runs_without_workers(scratch: Path) -> None:
-    """Each worker imports the whole test setup before it runs anything, and most
-    selections of one file finish sooner than that pays back (#1402)."""
+    """Each worker imports the whole test setup before it runs anything, and a
+    quick file finishes sooner than that pays back (#1402)."""
     _change(scratch, "tests/test_other.py")
     assert _command(scratch) == "pytest -q tests/test_other.py"
 

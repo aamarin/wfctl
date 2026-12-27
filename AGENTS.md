@@ -44,9 +44,9 @@ uv run mypy               # the folders [tool.mypy] lists
 Without uv: `pip install -e ".[dev]"`.
 
 `-n 4` runs the tests on four workers. Leave it out when the files take under
-about 7 seconds, since starting the workers takes longer than it saves. Four
-rather than one for each CPU, because other worktrees run their suites on the
-same machine.
+about 7 seconds, since starting the workers takes longer than it saves. That limit
+is higher while other worktrees run tests. Four rather than one for each CPU,
+because other worktrees run their suites on the same machine.
 
 A test has to pass while any other test runs, so it can't write to a file in this
 repository, even one it restores afterwards. The one exception is the wheel test in

@@ -22,13 +22,14 @@ files by name (`docs/architecture/design/935-light-list-matches-test-names.md`):
 
 The whole suite, and any selection of two or more files, runs on four workers,
 as in the full `verify` list. One file runs without workers. Starting them adds
-2 - 3 seconds, so they save time once a selection takes about 7 seconds on one
-worker (#1402). The script can't know that time before pytest starts, and the
-number of files tracks it as well as the number of tests or their size does. A
-quick selection of two or three files gets a few seconds slower, or up to about
-30 seconds slower when eight worktrees run tests at once. A slow single file
-misses the speedup. Cutoffs of two and five files finished about equally fast, so
-the timings support two but don't prove it's the best.
+2 - 3 seconds, so when nothing else is running, they save time once a selection
+takes about 7 seconds on one worker (#1402). That limit is higher while other
+worktrees run tests, and at eight worktrees every selection timed got slower. The
+script can't know a selection's time before pytest starts, and the number of files
+tracks it as well as the number of tests or their size does. A quick selection of
+two or three files gets a few seconds slower, and a slow single file misses the
+speedup. The benchmark couldn't separate a cutoff of two files from one of five, so
+it supports two but doesn't prove it's the best.
 
 It measures from where the branch left `main`, not from the last light run, so
 it keeps no state between runs. A test it skips is caught by the full run
