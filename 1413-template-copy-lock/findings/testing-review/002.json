@@ -1,0 +1,54 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 2,
+  "recorded_at": "2026-12-27T18:35:10Z",
+  "reports": {
+    "testing-review.md": "acfed01bf74e55a287ae0aa206a1a5b33b973dcc2761533deb45adabe29d8c06"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/002/TR-001",
+      "finding": "TR-001",
+      "severity": "major",
+      "status": "open",
+      "material": "no",
+      "same_as": "testing-review.md/001/TR-001",
+      "material_of": "894a44e1d9a4cb9a600d48ad4c2d29cb8adb0d72"
+    },
+    {
+      "id": "testing-review.md/002/TR-002",
+      "finding": "TR-002",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "same_as": "testing-review.md/001/TR-002",
+      "material_of": "032a1c49bdb803da9c0b5d8e869753b907a1a4d7"
+    },
+    {
+      "id": "testing-review.md/002/TR-003",
+      "finding": "TR-003",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "same_as": "testing-review.md/001/TR-003",
+      "material_of": "866a9330a3a2b80c0cbc67bd8592fca775212d1a"
+    },
+    {
+      "id": "testing-review.md/002/TR-004",
+      "finding": "TR-004",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "test",
+        "ref": "tests/test_shared_fixtures.py::test_git_never_tidies_the_state_repository_a_push_reaches"
+      },
+      "commits": [
+        "a233a3d6bd09758c1d5b1d619ec15df833cbb0e6"
+      ],
+      "material": "yes",
+      "material_of": "a81d34ba924c6a5c3f77093ff9ff58fac4f9d5c9"
+    }
+  ]
+}
