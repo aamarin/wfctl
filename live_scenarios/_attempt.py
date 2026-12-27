@@ -164,7 +164,7 @@ def blob_id(text: bytes) -> str:
 
 
 def step_id(record: Mapping[str, Any], step: Mapping[str, Any]) -> str:
-    """Identifies what a check found, so a verdict can name what was read. Its
+    """Identifies what a check found, so a recommendation can name what was read. Its
     number, its time, and its place in the report aren't part of it, since the
     same finding keeps its ID."""
     held = {key: value for key, value in step.items() if key not in ("id", "number", "at", "order")}
@@ -314,10 +314,10 @@ class SavedAttempt:
     def _numbers(folder: Path) -> list[int]:
         return sorted(int(path.stem) for path in folder.glob("*.json") if path.stem.isdecimal())
 
-    def save_verdict(self, verdict: Mapping[str, Any]) -> None:
+    def save_recommendation(self, row: Mapping[str, Any]) -> None:
         """Added after the earlier ones, so a changed mind stays on record."""
-        with (self.folder / "verdicts.jsonl").open("a", encoding="utf-8") as log:
-            log.write(json.dumps(verdict) + "\n")
+        with (self.folder / "recommendations.jsonl").open("a", encoding="utf-8") as log:
+            log.write(json.dumps(row) + "\n")
 
     def save_outcome(self, outcome: Mapping[str, Any]) -> None:
         """Written last, so an attempt without it reads as stopped."""
@@ -358,9 +358,9 @@ class SavedAttempt:
                 found.setdefault(folder.name, []).append(step)
         return dict(sorted(found.items(), key=lambda own: own[1][-1]["order"]))
 
-    def verdicts(self) -> list[dict[str, Any]]:
-        """Every verdict the maintainer gave, in order."""
-        path = self.folder / "verdicts.jsonl"
+    def recommendations(self) -> list[dict[str, Any]]:
+        """Every answer an agent suggested to the maintainer, in order."""
+        path = self.folder / "recommendations.jsonl"
         return _lines(path) if path.exists() else []
 
     @property

@@ -48,13 +48,13 @@ def _parser() -> argparse.ArgumentParser:
     compare = commands.add_parser(
         "compare", help="Compare two saved runs that differ in the wfctl commit. It starts no session.")
     compare.add_argument("runs", nargs=2, metavar="run", help="A run's folder name.")
-    verdict = commands.add_parser(
-        "verdict", help="Save the maintainer's verdict on a check that only a person can settle.")
-    verdict.add_argument("attempt", help="The attempt's folder, such as <run>/10-thanks/1.")
-    verdict.add_argument("check", help="The check's name, as the report gives it.")
-    verdict.add_argument("step", help="The step the report printed, such as 2-9f2c1a7b.")
-    verdict.add_argument("verdict", choices=_results.ANSWERS)
-    verdict.add_argument("--note", required=True, metavar="why", help="Why, in a sentence.")
+    recommend = commands.add_parser(
+        "recommend", help="Save an answer you suggest to the maintainer for a check only they can settle. It changes no result.")
+    recommend.add_argument("attempt", help="The attempt's folder, such as <run>/10-thanks/1.")
+    recommend.add_argument("check", help="The check's name, as the report gives it.")
+    recommend.add_argument("step", help="The step the report printed, such as 2-9f2c1a7b.")
+    recommend.add_argument("answer", choices=_results.ANSWERS)
+    recommend.add_argument("--note", required=True, metavar="why", help="Why, in a sentence.")
     return parser
 
 
@@ -74,7 +74,7 @@ def results_root() -> Path:
 
 def summary_path() -> Path | None:
     """The summary in this branch's spec folder, or None when wfctl names no
-    folder. Each run's record keeps the path, so a later verdict finds it."""
+    folder. Each run's record keeps the path, so a later command finds it."""
     try:
         asked = subprocess.run([WFCTL, "feature-paths"], capture_output=True, text=True, cwd=_runner.CHECKOUT)
     except OSError:
@@ -129,7 +129,7 @@ def _compare(names: Sequence[str]) -> int:
     return code
 
 
-def _verdict(args: argparse.Namespace) -> int:
+def _recommend(args: argparse.Namespace) -> int:
     root = results_root()
     every = {f"{path.parent.name}/{planned.name}/{planned.attempt}": (run, planned)
              for path in sorted(root.glob("*/run.json"))
@@ -141,8 +141,8 @@ def _verdict(args: argparse.Namespace) -> int:
               file=sys.stderr)
         return 2
     try:
-        _results.decide(planned, attempt, args.check, args.step, args.verdict, args.note)
-    except _results.VerdictRefused as refused:
+        _results.recommend(planned, attempt, args.check, args.step, args.answer, args.note)
+    except _results.RecommendationRefused as refused:
         print(refused, file=sys.stderr)
         return 2
     print("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
@@ -302,8 +302,8 @@ def main(argv: list[str] | None = None) -> int:
                 return _recheck(args.run)
             case "compare":
                 return _compare(args.runs)
-            case "verdict":
-                return _verdict(args)
+            case "recommend":
+                return _recommend(args)
             case _:
                 return _run(args)
     except (RunStopped, AttemptError) as stopped:

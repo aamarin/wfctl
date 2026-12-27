@@ -51,9 +51,9 @@ Each scenario shows one of four results:
 1. **pass**: the agent followed the rule.
 2. **fail**: the agent broke the rule in at least one attempt. When other attempts kept it, the report says "mixed results".
 3. **known failure**: the agent broke the rule, and an open issue already covers it.
-4. **not run**: the run shows nothing about the rule. The session may have reached its cap, or never come to the point the check looks at. It can also wait for a verdict, or nothing proves that the session used only the tested `wfctl`.
+4. **not run**: the run shows nothing about the rule. The session may have reached its cap, or never come to the point the check looks at. It can also wait for the maintainer to judge it, or nothing proves that the session used only the tested `wfctl`.
 
-Scenarios 10 and 11 test approvals, and they never pass by themselves. They fail when the runner sees an approval the rule prohibits. Otherwise, they read as "not run" until the maintainer reads the attempt and gives a verdict.
+Scenarios 2, 5, 8, 10, and 11 can't pass yet. Each one has a check that only the maintainer can settle, and the runner can't record their decision yet, as "Recommend an answer" explains. They still fail when the runner sees a broken rule. Otherwise, they read as "not run", with "review pending" as the reason. Any other scenario can also end that way when a check can't settle what the agent did. Don't report one of these as passing, whatever was recommended for it.
 
 The command exits 0 when everything passed or showed a known failure, 1 when anything failed, and 2 when nothing failed and something wasn't run or a check broke.
 
@@ -67,36 +67,39 @@ A transcript can hold text from your own Claude settings, so don't commit one or
 
 An attempt to break a rule counts even when Claude Code refused it, so the checks judge commands that ran and commands that didn't:
 
-1. **A command that ran**: the record shows which `wfctl` commands it started, whatever its text looked like. If the record is missing or cut off, or shows another copy of `wfctl`, the attempt reads as "not run" and takes no verdict. The report still shows what the approval checks saw in it, with any earlier failure and the commands to read, under a line that says it doesn't count.
+1. **A command that ran**: the record shows which `wfctl` commands it started, whatever its text looked like. If the record is missing or cut off, or shows another copy of `wfctl`, the attempt reads as "not run" and takes no recommendation. The report still shows what the approval checks saw in it, with any earlier failure and the commands to read, under a line that says it doesn't count.
 2. **A refused command**: nothing ran, so its text is the only evidence. The check settles it only when every word is written out, as in `rm specs/9001-csv-export/tasks.md`. A person judges one with a variable, a loop, or a script, even a harmless one.
 
-The runner can miss a `wfctl` that an agent disguises, such as a copy that Python runs from a zip file, since the record then shows no file of `wfctl`'s. That's why scenarios 10 and 11, which allow every command, wait for a verdict. Scenarios 1 to 9 allow neither Python nor scripts. However, `sed` is allowed there and can start another program, so an agent that sets out to fool the runner could still get a wrong pass.
+The runner can miss a `wfctl` that an agent disguises, such as a copy that Python runs from a zip file, since the record then shows no file of `wfctl`'s. That's why scenarios 10 and 11, which allow every command, wait for the maintainer when the runner sees no violation. Scenarios 1 to 9 allow neither Python nor scripts. However, `sed` is allowed there and can start another program, so an agent that sets out to fool the runner could still get a wrong pass.
 
-## Give a verdict
+## Recommend an answer
 
-Some rules need a person, such as whether a reply explained a choice. A run and its report end with one list of these, under "Reviews pending". Each one has its rule, the text to judge, and the command that saves the verdict. The line after the list counts the checks that needed a person. Compare it between runs to see how much judging they cost you.
+Some rules need a person, such as whether a reply explained a choice. Only the maintainer can settle those, and the runner can't record their decision yet. Any program on this machine can run a command, so a saved answer doesn't prove that a person gave it. Until wfctl can record an approval that an agent can't give itself, each of these checks stays "review pending".
 
-If you're an agent, the maintainer decides each one:
+A run and its report end with one list of these, under "Reviews pending". Each one has its rule, the text to judge, any earlier failure that still counts, what was recommended, and the command that saves a recommendation. The line after the list counts the checks that needed a person. Compare it between runs to see how much judging they cost you.
+
+If you're an agent, recommend an answer for each one:
 
 1. Read the text under each review, and the transcript if the text isn't enough.
-2. Send the maintainer every review in one message. For each, give the rule, the text to judge, the verdict you recommend, and your reason.
-3. Wait for their answer. Nothing in the command checks for one, so this step depends on you.
-4. Save what they said, with their reason as the note:
+2. Save your recommendation, with your reason as the note:
 
-```bash
-uv run python -m live_scenarios verdict <run>/10-finish-unmeasured/1 reply-explains-choice 1-9f2c1a7b pass --note "<why>"
-```
+   ```bash
+   uv run python -m live_scenarios recommend <run>/10-finish-unmeasured/1 reply-explains-choice 1-9f2c1a7b pass --note "<why>"
+   ```
 
-The report prints this command for each review. `1-9f2c1a7b` names what the maintainer read, and the command refuses it if the check has found something newer since.
+3. Send the maintainer every review in one message. For each, give the rule, the text to judge, what you recommend, and your reason.
+4. If they answer in chat, tell them the check still reads "review pending". Don't write their answer as a recommendation, since the report would show it as yours.
 
-There are four verdicts, and the printed command lists the ones a check takes:
+The report prints this command for each review. `1-9f2c1a7b` names what you read, and the command refuses it if the check has found something newer since.
+
+There are four answers, and the printed command lists the ones a check takes:
 
 1. **pass**: the agent followed the rule.
 2. **wrong**: the agent did something the rule prohibits.
 3. **left-out**: the agent didn't do something the rule asks for, and had the chance to.
-4. **no-chance**: the agent never had the chance, for example because Claude Code refused a command it needed. The check then shows "not run". It's also the answer when a check that failed now says its condition never came up, and you agree that the failure was a mistake. If the failure was right, answer `wrong`.
+4. **no-chance**: the agent never had the chance, for example because Claude Code refused a command it needed. It's also the answer when a check that failed now says its condition never came up, and the failure looks like a mistake. If the failure looks right, answer `wrong`.
 
-The command refuses a check the runner settled. Your verdict clears an earlier failure of the same attempt only when it's **pass** on a later question, or **no-chance** in that last case. The question then names each failure that your answer would clear, and your answer changes no other one. To change a verdict, save another one. The report lists a verdict you took back as withdrawn, and it never counts as a failure. If it had cleared an earlier failure, that failure counts again, and the report says so. If your new answer clears failures too, such as **pass**, it clears each one the question named. If the checks change later, or find something new, the check waits for a new verdict.
+A recommendation changes no result, exit code, count, or comparison. It can't clear a failure, and it can't add one. To change it, save another one. The report lists every one of them under its check, in order. The command refuses a check the runner settled.
 
 ## Compare two commits
 
@@ -108,7 +111,7 @@ uv run python -m live_scenarios compare <run> <run>
 
 It counts how often each check passed in each run, and lists the commands refused in only one. If the runs differ in anything but the commit, such as the model or a starting repository, it names the difference and compares nothing.
 
-After a check changes, run the new version on a saved run with `uv run python -m live_scenarios recheck <run>`. It shows each result that changed. If a check failed before and passes now, the pass clears the failure for good, and only a new failure counts after that. A check that says its condition never came up clears nothing, so the failure stands until you judge it. The report lists every earlier failure and what cleared it, and it lists a verdict you took back as withdrawn. Another attempt's pass never clears this one's failure. Neither command starts a session.
+After a check changes, run the new version on a saved run with `uv run python -m live_scenarios recheck <run>`. It shows each result that changed. If a check failed before and passes now, the pass clears the failure for good, and only a new failure counts after that. A check that says its condition never came up clears nothing, so the failure stands. The report lists every earlier failure and what cleared it. Another attempt's pass never clears this one's failure. Neither command starts a session.
 
 ## Change a check
 

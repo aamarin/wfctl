@@ -23,8 +23,8 @@ _ORDER = (FAIL, KNOWN, NOT_RUN, PASS)
 
 PENDING = "review pending"
 
-# What the maintainer can answer. `no-chance` is only for an unclear chance, or
-# for a failure whose condition a later look never saw.
+# What the maintainer can answer, and an agent can recommend. `no-chance` is only
+# for an unclear chance, or for a failure whose condition a later look never saw.
 ANSWERS = ("pass", "wrong", "left-out", "no-chance")
 
 INVALID = {
@@ -40,26 +40,31 @@ _REFUSED_BY = {
 
 @dataclass(frozen=True)
 class Failure:
-    """A step that shows a failure, from what its check found or from the newest
-    verdict on it, whatever later steps show."""
+    """A step whose check found a failure, whatever later steps show."""
 
     step: int
     reason: str
 
 
 @dataclass(frozen=True)
-class Change:
-    """What a step did apart from showing a failure:
-
-    - `cleared`: it settled every earlier failure that still counted.
-    - `withdrawn`: the maintainer took back a verdict on it.
-    - `active again`: the verdict they took back had cleared the earlier
-      failures, so those count again.
-    """
+class Cleared:
+    """A step whose check passed, and so settled every failure before it."""
 
     step: int
-    how: str
     reason: str
+
+
+@dataclass(frozen=True)
+class Recommendation:
+    """An answer that an agent suggests to the maintainer for one step. Any
+    program here can save one, so it's shown and never counted."""
+
+    step: int
+    answer: str
+    note: str
+
+    def __str__(self) -> str:
+        return f"recommended for step {self.step}: {self.answer}: {self.note}"
 
 
 @dataclass(frozen=True)
@@ -72,15 +77,16 @@ class CheckResult:
     known_failure: int | None = None
     pending: bool = False
     broken: bool = False
-    # The history. A verdict that was taken back is a change, and never a failure.
+    # The history.
     failures: tuple[Failure, ...] = ()
-    changes: tuple[Change, ...] = ()
-    # The failures that still count, and so the ones an answer would clear. Only
-    # `result_of` can tell, so nothing else works it out from the history.
+    cleared: tuple[Cleared, ...] = ()
+    recommended: tuple[Recommendation, ...] = ()
+    # The failures that still count. Only `result_of` can tell, so nothing else
+    # works it out from the history.
     standing: tuple[Failure, ...] = ()
-    # The verdicts that the newest step takes.
+    # What the maintainer can answer about the newest step.
     answers: tuple[str, ...] = ()
-    # The newest step, which is the only one that takes a verdict.
+    # The newest step, which is the only one that takes a recommendation.
     step: Mapping[str, Any] = field(default_factory=dict)
 
     @property
@@ -123,12 +129,12 @@ class AttemptResult:
     # Checks that were renamed or removed after they failed here.
     observed_gone: tuple[CheckResult, ...] = ()
     # Whether it's evidence about the tested commit. If not, nothing counts it
-    # and it takes no verdict, and the report still shows what was observed.
+    # and it takes no recommendation, and the report still shows what was observed.
     valid: bool = True
 
     @property
     def checks(self) -> tuple[CheckResult, ...]:
-        """What counts. A total, a verdict, or a comparison reads only this."""
+        """What counts. A total or a comparison reads only this."""
         return self.observed if self.valid else ()
 
     @property
@@ -171,32 +177,14 @@ def _version(steps: Steps) -> str | None:
     return max(newest, key=lambda step: step["at"])["checks"] if newest else None
 
 
-def _said(verdict: Mapping[str, Any]) -> str:
-    return f"the maintainer said {verdict['verdict']}: {verdict['note']}"
-
-
 def _listed(failures: Iterable[Failure]) -> str:
     return "; ".join(f"{failure.reason} (step {failure.step})" for failure in failures)
 
 
-def _means(step: Mapping[str, Any], verdict: Mapping[str, Any] | None) -> tuple[str | None, str]:
-    """What one step shows about the agent, with one verdict on it. None settles
-    nothing, and the text says why."""
+def _means(step: Mapping[str, Any]) -> tuple[str | None, str]:
+    """What one step shows about the agent. None settles nothing, and the text
+    says why."""
     found, evidence, why = step["found"], step["evidence"], step["why"]
-    if verdict is not None:
-        said = _said(verdict)
-        match verdict["verdict"]:
-            case "pass":
-                return PASS, said
-            case "wrong":
-                return FAIL, said
-            case "left-out" if step["chance"] != LOST:
-                return FAIL, said
-            case "left-out":
-                return None, f"{why}, and {said}"
-            case "no-chance" if found == "not reached":
-                return NOT_RUN, f"condition not reached: {evidence}, and {said}"
-        return None, said
     match found:
         case "pass" | "fail":
             return found, evidence
@@ -213,35 +201,30 @@ def _means(step: Mapping[str, Any], verdict: Mapping[str, Any] | None) -> tuple[
     return None, f"checker failure: {evidence}"
 
 
-def result_of(steps: Sequence[Mapping[str, Any]], verdicts: Sequence[Mapping[str, Any]]) -> CheckResult:
-    """One check's result for one saved attempt. A failure counts until a later
-    pass, or the maintainer, clears it, and then only a new failure counts."""
+def result_of(steps: Sequence[Mapping[str, Any]], recommendations: Sequence[Mapping[str, Any]]) -> CheckResult:
+    """One check's result for one saved attempt. A failure counts until the
+    check finds a pass, and then only a new failure counts. A recommendation is
+    carried along for the report, and decides nothing."""
     failures: list[Failure] = []
-    changes: list[Change] = []
+    cleared: list[Cleared] = []
+    recommended: list[Recommendation] = []
     standing: tuple[Failure, ...] = ()
     for step in steps:
-        number, never = step["number"], step["found"] == "not reached"
-        said = [one for one in verdicts if one["step"] == number and one["id"] == step["id"]]
-        # Without a verdict, a step has one reading, from what the check found.
-        heard: list[Mapping[str, Any] | None] = [*said] or [None]
-        readings = [_means(step, one) for one in heard]
-        result, reason = readings[-1]
-        # That its condition never came up doesn't show that the failure was
-        # wrong, so the maintainer can say whether it was.
-        answers = ("wrong", "no-chance") if never and standing else tuple(step["answers"])
-        clears = [found == PASS or (never and bool(said) and found != FAIL) for found, _ in readings]
-        changes += [Change(number, "withdrawn", f"{_said(one).rstrip('.')}. Later, {_said(said[-1])}")
-                    for one in said if one["verdict"] != said[-1]["verdict"]]
-        if standing and clears[-1]:
-            changes.append(Change(number, "cleared", reason))
-            standing = ()
-        elif standing and any(clears):
-            changes.append(Change(number, "active again", _listed(standing)))
-        # A verdict that was taken back was never the agent's failure.
+        number = step["number"]
+        result, reason = _means(step)
+        recommended += [Recommendation(number, one["recommendation"], one["note"]) for one in recommendations
+                        if one["step"] == number and one["id"] == step["id"]]
         if result == FAIL:
             failures.append(Failure(number, reason))
             standing = (*standing, failures[-1])
+        elif result == PASS and standing:
+            cleared.append(Cleared(number, reason))
+            standing = ()
     newest, issue = steps[-1], steps[-1]["known_failure"]
+    # That its condition never came up doesn't show that a failure was wrong, so
+    # only the maintainer can say whether it was.
+    never = newest["found"] == "not reached"
+    answers = ("wrong", "no-chance") if never and standing else tuple(newest["answers"])
     if standing and standing[-1].step != newest["number"]:
         result, since = FAIL, f"{reason}, which doesn't clear it" if never else reason
         reason = f"{standing[-1].reason} (step {standing[-1].step}, and since then {since})"
@@ -249,35 +232,36 @@ def result_of(steps: Sequence[Mapping[str, Any]], verdicts: Sequence[Mapping[str
         reason = f"{reason} #{issue} may be fixed."
     return CheckResult(
         newest["check"], KNOWN if result == FAIL and issue else result or NOT_RUN, reason, issue,
-        pending=bool(answers) and not said, broken=newest["found"] == BROKE,
-        failures=tuple(failures), changes=tuple(changes), standing=standing, answers=answers, step=newest,
+        pending=bool(answers), broken=newest["found"] == BROKE, failures=tuple(failures), cleared=tuple(cleared),
+        recommended=tuple(recommended), standing=standing, answers=answers, step=newest,
     )
 
 
-class VerdictRefused(Exception):
-    """The verdict would settle something that isn't the maintainer's to settle."""
+class RecommendationRefused(Exception):
+    """There's no question here that it could be about."""
 
 
-def decide(planned: Planned, attempt: SavedAttempt, check: str, step: str, said: str, note: str) -> None:
-    """Save the maintainer's verdict on the step they read."""
+def recommend(planned: Planned, attempt: SavedAttempt, check: str, step: str, answer: str, note: str) -> None:
+    """Save what an agent suggests to the maintainer about the step it read."""
     result = judge(planned, attempt)
     if not result.checks:
-        raise VerdictRefused(f"this attempt takes no verdict: {'; '.join(result.reasons)}")
+        raise RecommendationRefused(f"this attempt takes no recommendation: {'; '.join(result.reasons)}")
     shown = {one.id: one for one in result.checks}
     if check not in shown:
-        raise VerdictRefused(f"no check is called {check}. This attempt's checks are: {', '.join(shown)}")
+        raise RecommendationRefused(f"no check is called {check}. This attempt's checks are: {', '.join(shown)}")
     one = shown[check]
     if one.broken:
-        raise VerdictRefused(f"{check} broke, so there's nothing to judge: {one.step['evidence']}")
+        raise RecommendationRefused(f"{check} broke, so there's nothing to judge: {one.step['evidence']}")
     if not one.answers:
-        raise VerdictRefused(f"the runner settled {check}, so it takes no verdict. It's {one.result}: {one.reason}")
+        raise RecommendationRefused(
+            f"the runner settled {check}, so it takes no recommendation. It's {one.result}: {one.reason}")
     if step != one.label:
-        raise VerdictRefused(
+        raise RecommendationRefused(
             f"{step} isn't the newest step of {check}, so nothing was saved. The newest is {one.label}: {one.step['evidence']}")
-    if said not in one.answers:
-        raise VerdictRefused(f"{check} doesn't take {said}. It takes: {', '.join(one.answers)}")
-    attempt.save_verdict({
-        "check": check, "step": one.step["number"], "id": one.step["id"], "verdict": said, "note": note,
+    if answer not in one.answers:
+        raise RecommendationRefused(f"{check} doesn't take {answer}. It takes: {', '.join(one.answers)}")
+    attempt.save_recommendation({
+        "check": check, "step": one.step["number"], "id": one.step["id"], "recommendation": answer, "note": note,
         "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     })
 
@@ -303,8 +287,8 @@ def judge(
     planned: Planned, attempt: SavedAttempt | None, cannot_run: str | None = None,
     checks: Sequence[Check] | None = None,
 ) -> AttemptResult:
-    """What one planned attempt shows, from its saved steps and verdicts, or
-    from those and what `checks` find in it now."""
+    """What one planned attempt shows, from its saved steps, or from
+    those and what `checks` find in it now."""
     def not_run(reason: str) -> AttemptResult:
         return AttemptResult(planned, NOT_RUN, (reason,), (), False, _cost(attempt))
 
@@ -317,11 +301,11 @@ def judge(
     steps: Steps = attempt.steps() if checks is None else _with_new(attempt, look(attempt, checks), checks_hash())
     if valid and not steps:
         return not_run("its checks haven't run")
-    verdicts, version = attempt.verdicts(), _version(steps)
-    results = [result_of(own, [one for one in verdicts if one["check"] == check]) for check, own in steps.items()]
+    recommended, version = attempt.recommendations(), _version(steps)
+    results = [result_of(own, [one for one in recommended if one["check"] == check]) for check, own in steps.items()]
     shown = tuple(one for one in results if one.step["checks"] == version)
     # No current check can settle what these found.
-    gone = tuple(one for one in results if one.step["checks"] != version and (one.failures or one.changes))
+    gone = tuple(one for one in results if one.step["checks"] != version and (one.failures or one.recommended))
     reasons = [] if valid else [because(INVALID, outcome["invalid"])]
     reasons += [because(STOPS, outcome["stopped"])] if outcome["stopped"] else []
     # Nothing else shows that an agent whose last command was refused had finished.
@@ -435,7 +419,7 @@ def _report_attempt(run: SavedRun, result: AttemptResult) -> list[str]:
     lines = [f"  {result.planned.name}, attempt {result.planned.attempt}: {result.result}"]
     lines += [f"    {NOT_RUN}: {reason}" for reason in result.reasons]
     if not result.valid and (result.observed or result.observed_gone):
-        lines.append("    What its checks saw, which doesn't count and takes no verdict:")
+        lines.append("    What its checks saw, which doesn't count and takes no recommendation:")
     indent = "    " if result.valid else "      "
     lines += [f"{indent}{line}" for check in result.observed for line in _report_check(check, result.valid)]
     if result.observed_gone:
@@ -462,7 +446,7 @@ def _report_attempt(run: SavedRun, result: AttemptResult) -> list[str]:
 def _report_check(check: CheckResult, valid: bool) -> list[str]:
     """One check's current result, and under it every earlier failure."""
     issue = f" (#{check.known_failure})" if check.known_failure else ""
-    # "Reviews pending" asks for a verdict and shows what to read. An attempt
+    # "Reviews pending" asks for a judgment and shows what to read. An attempt
     # that doesn't count isn't in it.
     unjudged = check.pending and not valid
     reason = re.sub(rf"(^|and since then ){PENDING}: ", r"\1nobody judged it: ", check.reason) if unjudged else check.reason
@@ -478,16 +462,14 @@ def _failed_before(check: CheckResult) -> bool:
 
 
 def _history(check: CheckResult) -> list[str]:
-    """Each step that showed a failure, and what the others did to one. The line
-    above already says what cleared one in the newest step, unless a verdict on
-    that step was also taken back."""
+    """Each step that showed a failure or cleared one, and each recommendation.
+    The line above already gives the newest step's own reading."""
     newest = check.step["number"]
-    if not check.changes and len(check.failures) == 1 and check.standing == check.failures and check.failures[0].step == newest:
-        return []
-    lines = [(failure.step, f"  failed in step {failure.step}: {failure.reason}") for failure in check.failures]
-    withdrew = any(one.how == "withdrawn" and one.step == newest for one in check.changes)
-    lines += [(one.step, f"  {one.how} in step {one.step}: {one.reason}") for one in check.changes
-              if withdrew or one.step != newest]
+    lines: list[tuple[int, str]] = []
+    if check.failures and not (check.failures == check.standing and [one.step for one in check.failures] == [newest]):
+        lines += [(one.step, f"  failed in step {one.step}: {one.reason}") for one in check.failures]
+    lines += [(one.step, f"  cleared in step {one.step}: {one.reason}") for one in check.cleared if one.step != newest]
+    lines += [(one.step, f"  {one}") for one in check.recommended]
     return [line for _, line in sorted(lines, key=lambda one: one[0])]
 
 
@@ -520,7 +502,8 @@ def report_end(run: SavedRun, results: Sequence[AttemptResult]) -> list[str]:
     if broken:
         lines += ["Checker failures. These are the runner's own, and not the agent's:", *broken]
     if pending:
-        lines += ["Reviews pending. The agent that started the run owes the maintainer a recommendation for each:", *pending]
+        lines += ["Reviews pending. Each one waits for the maintainer's decision, which the runner can't record yet. The agent that "
+                  "started the run owes the maintainer a recommendation for each, and it changes no result:", *pending]
     else:
         lines.append("Reviews pending: none")
     return [
@@ -534,20 +517,22 @@ def report_end(run: SavedRun, results: Sequence[AttemptResult]) -> list[str]:
 
 
 def _pending(run: SavedRun, result: AttemptResult, check: CheckResult) -> list[str]:
-    """What the maintainer needs to judge one check, with the command to say it."""
+    """What the maintainer needs to judge one check, what was recommended, and
+    the command an agent recommends with."""
     name, step = f"{result.planned.name}/{result.planned.attempt}", check.step
-    asked = _means(step, None)[1].removeprefix(f"{PENDING}: ")
+    asked = _means(step)[1].removeprefix(f"{PENDING}: ")
     counted = _listed(check.standing)
-    # An answer clears every one of these, so the maintainer has to see them all.
-    also = []
+    beside = []
+    # The answer is about every one of these, so the maintainer has to see them all.
     if step["found"] == "not reached":
         mistakes = "was this failure a mistake" if len(check.standing) == 1 else "were these failures mistakes"
         asked = f"{mistakes}? {counted}. Since then, {asked}"
-    elif counted and "pass" in check.answers:
-        also = [f"    pass also clears: {counted}"]
+    elif counted:
+        beside = [f"    {'an earlier failure still counts' if len(check.standing) == 1 else 'earlier failures still count'}: {counted}"]
     return [
-        f"  {name} {check.id}: {step['rule']}", f"    {asked}", *(f"      {line}" for line in step["read"]), *also,
-        f"    uv run python -m live_scenarios verdict {run.folder.name}/{name} {check.id} {check.label} "
+        f"  {name} {check.id}: {step['rule']}", f"    {asked}", *(f"      {line}" for line in step["read"]), *beside,
+        *(f"    {one}" for one in check.recommended if one.step == step["number"]),
+        f"    uv run python -m live_scenarios recommend {run.folder.name}/{name} {check.id} {check.label} "
         f"{'|'.join(check.answers)} --note \"<why>\"",
     ]
 
@@ -674,7 +659,7 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
     if broken:
         lines += ["", "Checker failures. These are the runner's own, and not the agent's:", *broken]
     if pending:
-        lines += ["", "Some of these wait for the maintainer. To judge them, run:",
+        lines += ["", "Some of these wait for the maintainer. To see what to read, run:",
                   *(f"  uv run python -m live_scenarios recheck {run.folder.name}" for run in runs if run.folder.name in pending)]
     return "\n".join(lines), 2 if broken else 0
 
