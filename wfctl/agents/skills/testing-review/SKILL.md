@@ -383,9 +383,10 @@ aren't recorded yet:
    reviewer has already exited, start one in a fresh context with the report,
    the refusal, and that one instruction. It changes only what the refusal
    names. If a heading lacks its priority or status, the reviewer takes it from
-   the finding's own text or the last recorded round. If neither gives it, write
-   `BLOCKER` and `open` for what's missing, so the finding still holds the
-   step. Check that no finding was added, removed, or changed.
+   the finding's own text. If the text doesn't give it, write `BLOCKER` and
+   `open` for what's missing, so the finding still holds the step. Never take it
+   from an earlier round, since the finding may have been reopened since. Check
+   that no finding was added, removed, or changed.
 
 A session that can't run the review, as `### Independence` says, never corrects
 the report itself. If it can't start a reviewer, it stops there too. wfctl holds

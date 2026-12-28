@@ -69,8 +69,9 @@ owed, and `/testing-review` runs it.
 If the exception and `FEATURE_DIR/test-plan.md` both exist, stop if
 `FEATURE_DIR/testing-review.md` is missing or unreadable, and name
 `/testing-review`, which says how to recover it. The report is unreadable if it
-has no `## Findings` section, if a code block in it never closes, or if a `TR`
-finding has no heading there in the form `### TR-001 · BLOCKER · open`. wfctl
+has no `## Findings` section, if a code block in it never closes, if it says its
+review didn't run, or if a `TR` finding has no heading there in the form `###
+TR-001 · BLOCKER · open`, with BLOCKER, MAJOR, or MINOR, and open or fixed. wfctl
 holds the step for the same report, since it might hide an open BLOCKER. A
 `Reviewed` line that matches the plan doesn't lift this stop.
 
