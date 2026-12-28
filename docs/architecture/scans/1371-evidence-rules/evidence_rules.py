@@ -60,7 +60,16 @@ DRAFT = Rules(
     unsaid_basis_is_the_source_shown=False,
     limits_outlive_their_source=True,
 )
-CORRECTED = DRAFT
+CORRECTED = Rules(
+    never_permitted_deleted_when_found=True,
+    shared_authorship_needs_named_part=True,
+    support_checked_for_each_record=True,
+    sign_supports_only_with_its_source=True,
+    words_beside_private_part_need_clearing=True,
+    items_name_their_part=True,
+    unsaid_basis_is_the_source_shown=True,
+    limits_outlive_their_source=True,
+)
 
 
 class _Labels:
