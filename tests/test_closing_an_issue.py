@@ -74,6 +74,31 @@ def test_opening_a_change_reads_the_body_again_after_each_push() -> None:
         assert part in section
 
 
+def test_opening_a_change_looks_for_a_closing_keyword_in_the_commits() -> None:
+    """GitHub also closes an issue from a commit message, so a body that says
+    "Part of" isn't enough when a commit on the branch still says "Closes"."""
+    section = _section(_SKILLS / "opening-a-change" / "SKILL.md", "**The linked issue:")
+    assert "closing keyword in a commit message" in section
+
+
+def test_the_digest_repeats_the_evidence_condition() -> None:
+    """The digest prints on every prompt, long after the skill was read. It
+    asked for a closing keyword with no condition."""
+    digest = _prose((_SKILLS / "opening-a-change" / "digest.md").read_text())
+    assert "the closing keyword your tracker parses" not in digest
+    assert 'Close the issue only on evidence, else "Part of"' in digest
+    assert "Reread the body after each push" in digest
+    assert len(digest) <= 500, "wfctl cuts a digest at 500 characters"
+
+
+def test_end_session_puts_a_closing_keyword_in_a_commit_only_on_evidence() -> None:
+    """Its commit step asked for the keyword on any commit, and GitHub closes
+    the issue once that commit reaches the default branch."""
+    text = _prose((_SKILLS / "end-session" / "SKILL.md").read_text())
+    assert "include your tracker's close keyword if it has one" not in text
+    assert "Add a closing keyword (e.g. GitHub `Closes #N`) only if every criterion and the goal" in text
+
+
 def test_an_approval_keeps_the_commit_it_was_given_for() -> None:
     """Told only to update the commit, an agent could write the new one beside
     an older approval, and the maintainer would read an approval nobody gave."""
@@ -90,6 +115,16 @@ def test_the_template_lets_a_partial_pr_leave_its_issue_open(path: str) -> None:
     assert "closes exactly one issue" not in text
     assert "A PR closes at most one issue" in text
     assert 'write "Part of"' in text
+    assert "plus its parent epic if it finishes the epic" in text
+
+
+@pytest.mark.parametrize("path", _TEMPLATES)
+def test_the_template_default_line_closes_nothing_until_the_author_chooses(path: str) -> None:
+    """The line was "Closes #(issue number)", so an author who only filled in
+    the number closed the issue."""
+    last = (_ROOT / path).read_text().split("## Related work", 1)[1].split("-->", 1)[1]
+    assert "- Closes #" not in last
+    assert "- (Closes or Part of) #(issue number)" in last
 
 
 @pytest.mark.parametrize("path", _DELIVERY_PLAN)
@@ -100,3 +135,14 @@ def test_the_delivery_plan_agrees_with_the_template(path: str) -> None:
     assert "closes exactly one issue" not in text
     assert "closes at most one issue" in text
     assert '"Part of"' in text
+
+
+def test_the_delivery_plan_forms_allow_a_pr_that_closes_nothing() -> None:
+    """The checklist said "no exceptions", and the plan template gave only the
+    closing keyword, which an agent copies into the PR body."""
+    skill = _SKILLS / "speckit-delivery-plan"
+    checklist = _section(skill / "SKILL.md", "\n## Verification Checklist\n")
+    assert "no exceptions" not in checklist
+    assert "a PR that turns out partial says \"Part of\"" in checklist
+    template = _prose((skill / "assets" / "delivery-plan-template.md").read_text())
+    assert "or `Part of #{issue-for-this-PR}` if the PR delivers only part of it" in template
