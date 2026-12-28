@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 supersedes: measurement-evidence-kept-with-specs
 diagram: data-flow
 governs: evidence-and-derivation, session-continuity, consumer-repo, agent-host
@@ -135,3 +135,4 @@ One rule decides whether each decision, fix, and fix effort is the branch's, and
 ## Log
 
 - 2026-12-28  proposed    — #1384: the maintainer decided that measurements are private by default and that the `measure` label doesn't authorize publication
+- 2026-12-28  accepted    — approved at the permission prompt

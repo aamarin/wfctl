@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 supersedes: removal-hook-measures-branch
 diagram: sequence
 governs: evidence-and-derivation, session-continuity, workmux
@@ -70,3 +70,4 @@ Every removal still takes about 5 more seconds to measure.
 ## Log
 
 - 2026-12-28  proposed    — #1384: the maintainer decided that a removal waits for the local copy and not for the network
+- 2026-12-28  accepted    — approved at the permission prompt
