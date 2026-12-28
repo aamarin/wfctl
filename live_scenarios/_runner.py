@@ -778,14 +778,19 @@ def _extra_skills(attempt: SavedAttempt, number: int, repository: Repository) ->
     """A skill from the maintainer's own settings or from a plugin could change
     what the agent does. A session lists Claude Code's own commands too, and
     nothing there tells them apart, so this names only a skill whose file is in
-    the settings, or one with a plugin's name in front."""
+    the settings, or one with a plugin's name in front. Claude Code uses the
+    maintainer's own copy when both have a skill of that name."""
     installed, own = _skills_in(repository.repo / ".claude"), _skills_in(_own_settings())
     listed = {
         str(name) for row in attempt.events(number) if row["event"].get("subtype") == "init"
         for key in ("skills", "slash_commands") for name in row["event"].get(key) or []
     }
     extra = sorted(name for name in listed - installed if name in own or ":" in name)
-    return [f"session {number} listed skills this repository doesn't have: {', '.join(extra)}"] if extra else []
+    replaced = sorted(listed & installed & own)
+    return [
+        *([f"session {number} listed skills this repository doesn't have: {', '.join(extra)}"] if extra else []),
+        *([f"session {number} may have used your own copy of these skills: {', '.join(replaced)}"] if replaced else []),
+    ]
 
 
 def _skills_in(folder: Path) -> set[str]:

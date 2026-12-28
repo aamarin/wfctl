@@ -614,6 +614,19 @@ def test_a_skill_from_the_maintainer_s_own_settings_prints_a_warning(
             "a-command, a-personal-skill, a-plugin:its-skill, team:another\n") in capsys.readouterr().out
 
 
+def test_a_personal_copy_of_an_installed_skill_prints_a_warning(
+    run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Claude Code uses the personal copy, so the session can follow other text
+    than the commit being tested has."""
+    (tmp_path / "config/skills/start-session").mkdir(parents=True)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "config"))
+    claude.will(turn(skills=["start-session", "plan-review"]))
+    run(made_up())
+    assert "warning: session 1 may have used your own copy of these skills: start-session\n" in capsys.readouterr().out
+
+
 def test_claude_code_s_own_commands_print_no_warning(
     run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
