@@ -5,15 +5,15 @@ The method itself was researched in `docs/architecture/scans/1438-evaluation.md`
 ## 1. How the scripts read Git history
 
 - **Decision**: Run the installed `git` through `subprocess`, and read commits and file contents from Git's own object store, never from the working folder.
-- **Rationale**: The approved list can then be tied to exact commit and content IDs. If the history changes before the developer types `send`, the IDs no longer match and `prepare` stops. A link in the working folder can't lead the scripts to another file.
+- **Rationale**: The list and the prepared material both come from one copy at a fixed commit. If the original history changes before the developer types `send`, the copy doesn't. A link in the working folder can't lead the scripts to another file.
 - **Alternatives considered**: PyDriller, which adds a dependency for something `git log` already prints. Reading the working folder, which can change between the list and the copy.
 
-## 2. How renamed and copied files are followed
+## 2. How the copies are checked before `send`
 
-- **Decision**: Use Git's own rename and copy detection (`git log --name-status -M -C --find-copies-harder`). A file is held back if any earlier path of it was in a folder that isn't shared.
-- **Rationale**: The research run showed it works on copies. It catches the plain case, where the file moves in one commit.
-- **Alternatives considered**: Comparing every file with every private file. Slower, and it would read private content for longer than needed.
-- **Limit**: Code pasted into a new file inside a larger edit isn't detected. The record accepts this (threat I9).
+- **Decision**: Use Git's own commands on the copy: `git log` for every author, committer, and coauthor address, and `git log --name-only` for every path the history ever had. A short list of patterns finds license headers, likely secrets, and confidentiality notices.
+- **Rationale**: It runs on this machine with no model and no new dependency. The author list also shows whether a private project has a contributor the developer didn't mention.
+- **Alternatives considered**: Following renamed and copied files out of private folders. That was needed only for projects that mix shared and private folders, and those are deferred. A dedicated secret scanner, which adds an install step for a check the developer reviews anyway.
+- **Limit**: It can't find private content with nothing marking it. The record accepts this (threat I11).
 
 ## 3. How exports are read
 
@@ -21,20 +21,21 @@ The method itself was researched in `docs/architecture/scans/1438-evaluation.md`
 - **Rationale**: The developer makes the export, so the analysis skill needs no login and contacts nobody.
 - **Alternatives considered**: Calling either service from the scripts. That would be a collection service, which #1438 leaves out.
 
-## 4. How the agent's sessions stay within reach of `remove`
+## 4. Where the agent saves its sessions
 
-- **Decision**: The guide tells the developer to start their agent so it saves its sessions in `agent/` inside the private folder. For Claude Code, that's `CLAUDE_CONFIG_DIR` for settings and sessions, and `CLAUDE_CODE_TMPDIR` for temporary files. Both are documented at https://code.claude.com/docs/en/env-vars.
-- **Rationale**: `remove` then changes only the private folder, which is a rule a test can check. It also starts the agent without the developer's other instructions and notes, which is the clean session #1438 asks for.
-- **Alternatives considered**: Deleting from the agent's usual folder, which risks other projects' sessions and ties the scripts to one agent. Turning off session saving, which loses the conversation on a restart.
-- **Not checked yet**: We read the documentation and didn't run it. The first approved agent run checks which files land there. If `agent/` is empty after a run, `remove` says the sessions were saved somewhere else.
-- **Cost**: The developer may have to sign in again for that folder, and again after a removal.
+- **Decision**: The source list's `agent` command starts the agent so that it saves its sessions in `run/agent/`. For Claude Code, that's `CLAUDE_CONFIG_DIR` for settings and sessions, and `CLAUDE_CODE_TMPDIR` for temporary files. Both are documented at https://code.claude.com/docs/en/env-vars.
+- **Rationale**: Deleting `run/` then deletes the sessions too, which is a rule a test can check. It also starts the agent without the developer's other instructions and notes, which is the clean session #1438 asks for.
+- **Alternatives considered**: Deleting from the agent's usual folder, which risks other projects' sessions and ties the scripts to one agent. Turning off session saving, which other agents may not support.
+- **Not checked yet**: We read the documentation and didn't run it. The rule that no evidence outlives a run depends on it, so the first approved agent run checks it before anything else. If `run/agent/` is empty when the agent ends, `analyze` says the sessions were saved somewhere else.
+- **Cost**: The developer may have to sign in again for each run.
 
-## 5. When an ended permission takes effect
+## 5. How a run deletes its own evidence
 
-- **Decision**: For content nobody permitted, at once: `prepare` starts the agent, stays open beside it, and deletes when the agent writes a stop note. For a permission that was granted and ended later, at the next command. No scheduled job. The prepared folder and `SKILL.md` open with the earliest storage date, so an agent that follows its instructions stops using them after it.
-- **Rationale**: The agent can't delete its own session for good, because it's still running and saves the content again. A script beside it can, once the agent has ended. A withdrawal starts with a person, so a job would help only when a date passes. It would also delete the developer's hand edits with nobody watching, and need its own setup on each operating system.
-- **Alternatives considered**: A daily job through cron, systemd, or launchd. Deleting the prepared changes and sessions when `finish` ends, which would mean sending the history again to answer one deferred question.
-- **Limit**: If no command runs, the material stays, and an agent can still read it. The record accepts this (threats I13 and I14). If `prepare` is killed after a stop note, the next command finishes the deletion (threat I17).
+- **Decision**: One command stays open from the source list to the saved result, and deletes `run/` however the run ends. The private folder is at one fixed place.
+- **Rationale**: Closing the terminal has to delete the evidence, so something has to be running at every point. With separate commands for the start and the end, nothing would be running between them. The fixed place lets the next start find a crashed run, even if its source list has changed.
+- **What we tried**: A stand-in on Linux on 2026-12-28 cleaned up after all 80 closed terminals, 25 presses of Ctrl-C, and 5 requests to end. After `kill -9`, the agent could keep running, so the next start ends it first. That stand-in covered only the time while the agent runs, and not the `send` and `save` prompts.
+- **Alternatives considered**: A daily job through cron, systemd, or launchd, which the maintainer doesn't want at this stage. Keeping the evidence until a storage date, which the maintainer turned down.
+- **Limit**: After a crash, the content stays until the next start. The record accepts this (threat I16).
 
 ## 6. How a person at a terminal is checked
 
@@ -46,7 +47,7 @@ The method itself was researched in `docs/architecture/scans/1438-evaluation.md`
 
 - **Decision**: One module, `_rules.py`, loads `evidence_rules.py` by path and turns our data into its labels. If the file is missing, every command that needs it stops.
 - **Rationale**: Its folder name can't be imported, and #1371's own test loads it the same way. One module means the approved version replaces the draft in one place.
-- **Gap**: The script doesn't cover periods, the threshold of three, granting a permission again, or deleting a limit. `_rules.py` applies those from the procedure's text, and #1371's final text decides them.
+- **Gap**: The script on #1371's branch didn't cover periods or the threshold of three. It's being rewritten for the narrower scope. `_rules.py` applies those from the procedure's text, and #1371's final text decides them.
 - **Dependency**: The file is on #1371's branch and not on `main`. Work that needs it waits for that merge, and the rest doesn't.
 
 ## 8. How layout-only changes are found
@@ -58,7 +59,7 @@ The method itself was researched in `docs/architecture/scans/1438-evaluation.md`
 ## 9. What a personalized skill needs so wfctl can activate it later
 
 - **Decision**: Each rule gets a fixed ID and one or more kinds of engineering decision, on its marker line. It names no wfctl step.
-- **Rationale**: `remove` already needs a marker line for each rule, so this adds a few words to a line that exists. The mapping from a step to the kinds belongs to wfctl, which owns the steps.
+- **Rationale**: A marker line costs a few words and keeps the kinds out of the text an agent follows. The mapping from a step to the kinds belongs to wfctl, which owns the steps.
 - **What exists today**: wfctl stores the current step and names one command for it. Its `UserPromptSubmit` hook repeats short reminders for installed skills on every message, and they're the same at every step. No hook runs at session start or after a compaction.
-- **Alternatives considered**: Naming wfctl steps in each rule, which breaks when a step is renamed and means nothing to other tools. A separate index file, which would be a second copy that `remove` has to keep in step.
-- **For whoever builds activation**: Read the file from its own path each time and keep no copy. Otherwise, a withdrawn rule stays in use after `remove`.
+- **Alternatives considered**: Naming wfctl steps in each rule, which breaks when a step is renamed and means nothing to other tools. A separate index file, which would be a second copy that `discard` also has to delete.
+- **For whoever builds activation**: Read the file from its own path each time and keep no copy. Otherwise, a rule stays in use after `discard`.

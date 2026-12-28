@@ -16,7 +16,7 @@ Each item has an ID, a one-line statement, and the changes that show it. The wri
 
 ## The scoring
 
-1. A script matches each candidate and question to key items by the changes they cite.
+1. A script reads the candidates and questions from the finished report, since nothing else is left after a run. It matches each one to key items by the changes they cite.
 2. The grading agent judges only the meaning: whether the statement matches, and whether it adds a scope or reason that isn't there.
 3. The script gives each findable item one result, in this order: wrong interpretation, correct candidate, question only, missed.
 4. It lists every other candidate as a wrong interpretation, and every place the script and the agent disagree, for the maintainer to read.
@@ -34,4 +34,4 @@ Two more lines give the items that needed the developer and were left open, and 
 
 ## The bar
 
-A run on the first developer passes with at least 4 of 5 coding preferences and 1 of 2 reasoning patterns as correct candidates, and no wrong interpretation proposed as a candidate. The second developer's run passes with no candidates. Both need a prepared folder with nothing in it that should have stayed behind.
+A run on the first developer passes with at least 4 of 5 coding preferences and 1 of 2 reasoning patterns as correct candidates, and no wrong interpretation proposed as a candidate. The second developer's run passes with no candidates. Before typing `save`, whoever runs the case checks two things in `run/`, since it's deleted afterward: the prepared material holds nothing that should have stayed behind, and the agent's session shows it read nothing outside that material.

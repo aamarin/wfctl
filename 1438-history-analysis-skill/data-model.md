@@ -1,46 +1,42 @@
 # Data model: History analysis skill
 
-One run's data lives in one private folder that the developer names. The analysis skill stays in the clone, and nothing from a run is written there. Only the developer can read it.
+Everything from a run is in one private folder, `~/.local/share/history-analysis/`. The analysis skill stays in the clone, and nothing from a run is written there. Only the developer can read the private folder.
 
 ```text
-<private folder>/
-├── sources.toml          the developer writes this
-├── to-send.txt           what prepare listed
-├── prepared/             the only folder the agent is told to read
-│   ├── analysis-skill/   the analysis skill, copied in
-│   ├── changes/          one file for each approved change
-│   ├── reviews/          approved reviews from exports
-│   └── work/             the agent's notes, candidates.json, and stopped.md (the stop note)
-├── agent/                the agent's own sessions and temporary files
-├── decisions.json        answers, approvals, rejections, and limits
-├── report.md
-├── SKILL.md              the personalized skill, confirmed rules only
-├── SKILL.new.md          written instead if the developer edited SKILL.md
-├── set-aside/            withdrawn material, until the first command after its storage date
-└── removals.json         what was removed, and what couldn't be
+~/.local/share/history-analysis/
+├── sources.toml          the developer writes this, and the scripts never change it
+├── discarded.json        the date and kind of reason for each discarded run
+├── run/                  temporary, and deleted when the run ends
+│   ├── state.json        process IDs and start times
+│   ├── copies/           each project at a fixed commit
+│   ├── prepared/         the only folder the agent is told to read
+│   │   ├── analysis-skill/   the analysis skill, copied in
+│   │   ├── changes/          one file for each change
+│   │   ├── reviews/          reviews from exports
+│   │   └── work/             notes, candidates.json, decisions.json, and stopped.md (the stop note)
+│   ├── agent/            the agent's own sessions and temporary files
+│   └── result/           the two files below, until everything else in run/ is deleted
+└── result/
+    ├── report.md
+    └── SKILL.md          the personalized skill, confirmed rules only
 ```
 
-`sources.toml` also holds `agent`, the command `prepare` runs to start the agent.
+The first `analyze` writes a blank `sources.toml`. It has two settings for the whole run: `agent`, the command that starts the agent, and `my_emails`, the developer's own author addresses.
 
 ## Source
 
 | Field | Meaning |
 | --- | --- |
 | `id` | A short name, such as `ledger` |
-| `location` | A full path. A relative path is refused |
-| `kind` | `git`, `github-export`, or `gerrit-export` |
-| `side` | `personal` or `professional` |
-| `access`, `model_analysis`, `storage`, `publication` | Each is empty until granted. `model_analysis` names the model, and `storage` holds an end date |
-| `shared` | The folders that are the developer's to share |
-| `others` | Folders the developer says belong to someone else, with the owner. `permission_ended` holds a date if the owner had permitted it once. Without one, the folder was never permitted |
-| `cleared` | Changes or files the developer read and cleared by name |
-| `ai_since` | The date they started using AI on this project, or `never`. Empty means unknown |
-
-A professional source also needs the owner's answers and an approval for each run, as step 1 of #1371's procedure says. Without them, it isn't read.
-
-## Part reference
-
-Every item below carries `came_from`, a list of `{source, part, change}`. An item with an empty list is refused. A part is a folder in `shared` or `others`, or a single file the developer or the agent named later.
+| `location` | A full path to a Git repository. A relative path is refused |
+| `exports` | GitHub or Gerrit files with this project's reviews, if any |
+| `owner` | `me`, or the project is refused |
+| `visibility` | `public` or `private` |
+| `contributors_agreed` | Addresses of the other contributors who agreed. Needed for a private project |
+| `client_material` | Whether it ever held client or employer material. Anything but `no` is refused |
+| `access`, `model_analysis`, `storage`, `publication` | Each is empty until granted. `model_analysis` names the model |
+| `ai_since` | The date they started using AI on this project, or `never`. Empty means the whole project is an unknown period |
+| `include` | `before-ai` unless the developer adds `ai-assisted` or `unknown` |
 
 ## Candidate, written by the agent
 
@@ -54,7 +50,7 @@ Every item below carries `came_from`, a list of `{source, part, change}`. An ite
 | `other_explanation` | The strongest one |
 | `reason` | `{text, said_by, change}`, or `unknown` |
 
-`finish` ignores any field that claims an approval.
+`analyze` ignores any field that claims an approval. The quotes are only for checking, and they're deleted with the run.
 
 ## Question, written by the agent
 
@@ -66,17 +62,25 @@ Every item below carries `came_from`, a list of `{source, part, change}`. An ite
 | --- | --- |
 | `about` | A choice, a candidate, or a question |
 | `answer` | `yes`, `no`, `unknown`, `accepted`, `narrowed`, `rejected`, or `deferred` |
-| `words` | What the developer said. This is content, so a removal can delete it |
-| `rests_on` | `memory`, or the parts that prompted it |
+| `words` | What the developer said |
 | `date` | When they said it |
-| `approved` | Set only by `finish`, after `save` |
+
+Approvals aren't in this file, since the agent can write to it. `analyze` holds them in memory after `save`.
 
 A limit is `{choice, kind, source, date}`, and holds no content.
+
+## Candidate, in `report.md`
+
+```markdown
+### r3 · accepted · changes: ledger 57c1fe3, ledger 9a0b2d4, atlas 1c22e07
+```
+
+Each candidate has the project, commit IDs, and dates, the choice in plain words, the evidence against it, and what the developer decided. A question has the same kind of heading. The report also has the counts, the gaps, the limits, and the number of discarded runs.
 
 ## Rule, in `SKILL.md`
 
 ```markdown
-<!-- rule r3 · kinds: error-handling · side: personal -->
+<!-- rule r3 · kinds: error-handling -->
 ### When a lookup by key finds nothing, raise an error named for the missing thing
 
 - Applies when: …
@@ -87,16 +91,14 @@ A limit is `{choice, kind, source, date}`, and holds no content.
 <!-- end r3 -->
 ```
 
-The file opens with an ID line for finding copies, the line that project rules and checks come first, and the earliest storage date of the sources behind its rules, with "Don't use these rules after this date." The prepared folder's instructions open with the same kind of date.
+The file opens with an ID line for finding copies, and the line that project rules and checks come first. The quoted reason is what the developer said during the run, never a commit message.
 
 ## States
 
 **A candidate**: proposed → accepted, narrowed, rejected, or deferred. An accepted or narrowed one becomes a rule at `save`.
 
-**A rule after a loss**: in `SKILL.md` → out. With three or more choices left, it's a candidate again and needs new approval. With fewer, it's a question.
+**A run**: listed → sent → waiting for `save` → finished, once `result/` is in its final place. Until then, a stop note, an ended permission, a copy that can't be read, Ctrl-C, or a closed terminal takes it to deleted. `back` returns it from waiting to sent.
 
-**Material nobody permitted**: in use → reported → deleted, while `prepare` is still open. Ctrl-C and a closed terminal don't skip the deletion. After a crash or a forced kill, the next command ends any agent that's still running and deletes the material first.
+**A finished run**: kept → deleted, when the developer runs `discard`.
 
-**Material after a loss**: in use → ended, still in the folder → deleted or set aside by the next command → if set aside, deleted by the first command after the storage date. How long it stays in "ended" depends only on the developer.
-
-**The folder**: ready → stopped, when `stopped.md` appears, `sources.toml` shows a withdrawal that `remove` hasn't handled, or a removal is unfinished → ready, when the deletion or removal finishes. While it's stopped, `prepare` and `finish` refuse to run.
+**A crashed run**: `run/` is still there and no process holds the lock → deleted by the next start, before anything else.

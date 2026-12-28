@@ -31,5 +31,5 @@
 
 ## Notes
 
-- The spec names `prepare`, `finish`, `remove`, and `SKILL.md`, because the developer types or reads them. The issue names `SKILL.md` too.
+- The spec names `analyze`, `discard`, and `SKILL.md`, because the developer types or reads them. The issue names `SKILL.md` too.
 - The validation commands name this repository's own tools, as the template asks.

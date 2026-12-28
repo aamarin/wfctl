@@ -28,5 +28,5 @@
 
 ### Deferred
 
-- **Integration & External Dependencies** — whether #1371's procedure lets removal finish when the developer runs `remove`. #1371 owns that rule, and the question is in its questions file. The spec uses the stricter reading everywhere else.
+- **Integration & External Dependencies** — #1371's rewritten procedure and script. The maintainer settled the scope both issues share later on 2026-12-28, and the spec follows it. The script's labels aren't settled, and nothing in the spec depends on them.
 - **Completion Signals** — whether the bar in SC-005 is right. It's a proposal, and the maintainer decides it when they approve the paid runs, before any result is known.
