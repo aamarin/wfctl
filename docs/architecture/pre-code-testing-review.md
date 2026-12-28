@@ -25,15 +25,15 @@ pipeline step and no approval of its own:
    the agent runs the testing review on its own with `/testing-review`, which
    runs the same pre-code mode and writes the same two results. The exception
    covers the plan review only. wfctl holds `implement` while a task is
-   incomplete and no testing review names the current planned part, and
-   `wfctl status` gives `/testing-review` as the next command. No plan review
-   carries the findings on this path, so an open BLOCKER stops the change before
-   code, and the agent asks the person who decides it right away. The agent
-   doesn't refine the plan first, as it does on the no-spec route. Once the
-   person answers, the agent records the answer and refines the plan if the
-   answer changes it. The reviewer then assesses the plan again either way, so
-   a deferral to another issue closes the BLOCKER. A reply that decides nothing
-   leaves it open.
+   incomplete until a testing review names the current planned part and leaves
+   no BLOCKER open. If the review is missing or out of date, `wfctl status`
+   gives `/testing-review` as the next command, so an unattended run goes on by
+   running it. If a BLOCKER is open, the hold waits for a person, and the agent
+   asks the one who decides it right away, without the refinement the no-spec
+   route allows first. This hold decides only whether implementation may start.
+   The answer is given, recorded, and reviewed the way step 4 of the design
+   passes already says, and the hold lifts once the reviewer has closed every
+   BLOCKER.
 2. On the no-spec route, step 4 of the design passes runs the testing reviewer
    after `/test-planning` and before the failing test. When a BLOCKER finding
    is open, the agent refines the plan with `/test-planning` and the reviewer
@@ -61,7 +61,7 @@ question is open, or while a review finding says the change departs from the
 testing policy, whatever its priority. wfctl's round-cap line tells the agent
 the same.
 
-Three of these stops rely on the agent for now:
+Two of these stops rely on the agent for now:
 
 1. Nothing checks which session ran the review, since the report's `Context`
    line is the reviewer's own.
@@ -69,9 +69,6 @@ Three of these stops rely on the agent for now:
    policy departure, and nothing checks who wrote an `answered:` line. The PR
    body copies each `answered:` line whole, so the maintainer reads who
    answered before the merge.
-3. If the plan review has an exception, wfctl holds `implement` on a missing or
-   outdated testing review, and not on an open BLOCKER. The `testing-review`
-   skill and `speckit.implement` tell the agent to stop there.
 
 Most open questions on the stop list are a fixed marker in a file, such as
 an `escalated:` row, and a walkthrough or review that wasn't run has none.
@@ -165,8 +162,8 @@ grant one, since the testing policy gives that authority to the maintainer
 
 The existing gates decide whether work goes on. On the spec route that is the
 plan review's BLOCKER count, and on the no-spec route it's step 4 of the design
-passes. If the plan review has an exception, the person who decides an open
-BLOCKER settles it before any code. A report on its own proves nothing about adequacy, so no step reads the
+passes. If the plan review has an exception, it's wfctl's hold on `implement`.
+A report on its own proves nothing about adequacy, so no step reads the
 existence of `testing-review.md` as a pass.
 
 ## Considered
@@ -198,6 +195,9 @@ existence of `testing-review.md` as a pass.
   and getting that wrong allows a second one with nobody asked. The person is
   also asked about a BLOCKER the agent could have fixed, but only when someone
   skipped the plan review.
+- If the plan review has an exception, giving that path its own steps for each
+  kind of answer. We didn't choose it because the design passes already have
+  them, and a second copy left cases out each time it was corrected.
 - Folding the no-spec answer check from #681 into this reviewer. We didn't
   choose it because that check asks whether the change needs a spec, which is a
   separate question from whether its tests are adequate. The testing reviewer
@@ -210,9 +210,9 @@ The `testing-review` skill, the `/plan-review` command, step 4 of the design
 passes, and the test plan contract carry the decision. wfctl's code changes in
 two places. The line `wfctl review start` prints at the round cap under
 auto-approve names the stop on an open test-plan question and on a testing
-policy departure. The `implement` step reads the plan's `Reviewed` line when
-the plan review has an exception, and holds until it names the current planned
-part.
+policy departure. If the plan review has an exception, the `implement` step
+reads the plan's `Reviewed` line and the BLOCKERs in `testing-review.md`, and
+holds until the line names the current planned part and no BLOCKER is open.
 
 `testing-review.md` records the identity of every input the reviewer read. The
 plan's `Assessment` names the identity of the part of `test-plan.md` the
@@ -243,3 +243,4 @@ removes none.
 - 2026-12-28  amended     — an exception for the plan review no longer lets implementation start without a testing review, wfctl holds the step, and the testing review can run on its own (#1367)
 - 2026-12-28  amended     — if the plan review has an exception, an open BLOCKER goes to the person who decides it right away, with no refinement first (maintainer's decision, #1367)
 - 2026-12-28  amended     — after an answer on that path, the reviewer assesses the plan again whether or not the answer changed it (maintainer's decision, #1367)
+- 2026-12-28  amended     — if the plan review has an exception, wfctl holds `implement` on an open BLOCKER too, and the answer goes through the design passes' existing steps (maintainer's decision, #1367)

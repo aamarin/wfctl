@@ -28,6 +28,10 @@ testing review.
   `auto` as false.
 - `_testing_review_check` in `_evidence.py` already compares the last `Reviewed`
   line with the planned part's identity.
+- `read_findings` in `wfctl/evidence/_rounds.py` already returns each finding's
+  priority and status from `testing-review.md`, and raises when it can't read one.
+- `_approval` in `_pipeline.py` reports a step's `approval` as `attention` in any
+  mode, and the auto-continue hook lets a stop through on it.
 - `testing-review` has no file in `wfctl/agents/commands/`, so no agent can run
   it by name. `test-planning` has one that only points to its skill.
 
@@ -50,14 +54,24 @@ The `implement` reader holds the step when all three of these are true:
 
 1. The plan review has an exception.
 2. `tasks.md` has an incomplete task.
-3. `_testing_review_check` doesn't read `current`.
+3. `_testing_review_check` doesn't read `current`, or the current review left a
+   BLOCKER open.
 
-The reader calls `_testing_review_check`, so the hold and the readiness list
-can't disagree. It returns `in_progress` with the check's reason and a new
-`command` field on `Assessment`, which names `/testing-review`, or
-`/test-planning` when there is no `test-plan.md`. `next_step_content` returns
+The reader calls `_testing_review_check`, so the hold always stands when the
+readiness list says a review is owed. It returns `in_progress` with the check's
+reason and a new `command` field on `Assessment`, which names `/testing-review`,
+or `/test-planning` when there is no `test-plan.md`. `next_step_content` returns
 that command with the step's usual `auto` value, since the agent can clear this
 hold without a person. A block the host filed still comes first.
+
+If the check reads `current`, the reader looks for an open BLOCKER with
+`read_findings`. When it finds one, it also sets `approval`, so `auto` is false
+and `attention` names the BLOCKER, as the review round cap does today. If
+`read_findings` can't read the report, the step is held and `/testing-review`
+runs again, since wfctl can't tell whether a BLOCKER is open.
+
+The reader decides only whether implementation may start. The existing
+workflows decide how a finding is answered and closed.
 
 `/testing-review` is a command file that points to the skill's pre-code mode and
 states no rule of its own.
@@ -91,7 +105,8 @@ states no rule of its own.
         └──────────────┘                  └──────────────┘
 ```
 
-The two graphs differ by one arrow inside wfctl. In the baseline, the agent has
+The drawing leaves out `testing-review.md`, which only the implement reader
+reads. The two graphs differ by one arrow inside wfctl. In the baseline, the agent has
 to read the check and act on it. In the decision, the reader calls the check,
 and the agent gets the result as its next command. If the check's rule changes,
 one function changes in both graphs.
@@ -108,6 +123,10 @@ one function changes in both graphs.
 - Sending the agent to `/plan-review`, which would run only its testing half
   under an exception. We didn't choose it because the person has just said that
   command doesn't apply.
+- Leaving an open BLOCKER to the text of the skill and of `speckit.implement.md`.
+  We didn't choose it because `next_command` would still name
+  `/speckit.implement`. The text then needed its own steps for each kind of
+  answer, which repeated what `design-passes` already says.
 - Holding after every task is complete, or refusing `wfctl step complete
   implement`. We didn't choose either because #1367 asks for a stop before
   implementation starts, and both would reopen finished work from before this
@@ -122,7 +141,8 @@ closes, so that case relies on the agent.
 ## Verification
 
 1. A test crosses the exception with a missing, stale, and current testing
-   review, and reads `next_command` and `auto` from the status payload.
+   review, and with an open BLOCKER, and reads `next_command`, `auto`, and
+   `attention` from the status payload.
 2. A test checks that a host block, a no-spec branch, and a branch with no
    exception route as they did before.
 3. A walkthrough runs `/testing-review` on a branch with the exception, and
