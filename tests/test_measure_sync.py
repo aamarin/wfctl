@@ -10,6 +10,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import click
 import pytest
 from typer.testing import CliRunner
 
@@ -490,7 +491,8 @@ def test_a_file_the_private_repository_ignores_is_sent_with_the_others(sync: Syn
 def test_the_help_names_each_way_a_send_exits_1(sync: Sync) -> None:
     """A measurement that isn't sent makes the command exit 1 even when the
     rest were sent, and a script reading the exit code needs to know why."""
-    out = " ".join(sync.run("store", "measurements", "--help").split())
+    # GitHub Actions makes typer style its help, whatever `NO_COLOR` says.
+    out = " ".join(click.unstyle(sync.run("store", "measurements", "--help")).split())
 
     assert "Exits 1 when" in out and "any measurement is left unsent" in out
 
