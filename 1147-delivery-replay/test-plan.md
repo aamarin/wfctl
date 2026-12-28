@@ -21,13 +21,13 @@ This plan was written on 2026-12-28, after the code. The testing policy asks for
 | ID | Source | Expected outcome | Level | Disposition | Cases |
 | --- | --- | --- | --- | --- | --- |
 | O1 | issue #1147, "Check the PR against the delivery" | Every place that tells an agent how to close an issue asks for evidence, or "Part of" | unit | planned | C1, C2, C3, C4, C5, C6, C7, C15, C16, C17, C18 |
-| O2 | issue #1147, "Check the PR against the delivery" | `pre-open` asks for a case where every criterion is met and the goal fails | unit | planned | C8 |
+| O2 | issue #1147, "Check the PR against the delivery" | The assessment asks what shows the goal apart from the criteria, and doesn't claim to find defects the tests missed | unit | planned | C8, C23 |
 | O3 | resolving-engineering-findings step 6 | `pre-open` keeps an unfixed security weakness out of the PR body | unit | planned | C9 |
 | O4 | issue #1147, "Check the PR against the delivery" | The agent reads the PR body again after each push, and an approval keeps its own commit | unit | planned | C10, C11 |
 | O5 | doctor-flags-stock-pr-template | The template released in 0.33.0 - 0.36.0 is listed as an older one | unit | planned | C12 |
 | O6 | issue #1147, Scope 2 | Reading a second issue's criteria doesn't add them to the agreed scope | unit | planned | C13 |
 | O7 | testing-policy.md, Rules | An agent in a live session follows the new wording | walkthrough | planned | C14, C21, C22 |
-| O9 | issue #1147, Scope 1 to 4 | One page says how to assess a delivery, and each step that needs it opens that page | unit | planned | C19, C20, C23 |
+| O9 | issue #1147, Scope 1 to 4 | One page says how to assess a delivery, and each step that needs it opens that page | unit | planned | C19, C20 |
 | O8 | AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, AC11, AC12, AC13, AC14 | The criteria this branch doesn't finish stay on #1147 | walkthrough | escalated | E1 |
 
 ## Cases
@@ -41,8 +41,8 @@ This plan was written on 2026-12-28, after the code. The testing policy asks for
 | C5 | tests/test_closing_an_issue.py::test_the_delivery_plan_forms_allow_a_pr_that_closes_nothing | O1 | yes |
 | C6 | tests/test_closing_an_issue.py::test_the_digest_repeats_the_evidence_condition | O1, O4 | yes |
 | C7 | tests/test_closing_an_issue.py::test_end_session_puts_a_closing_keyword_in_a_commit_only_on_evidence and tests/test_closing_an_issue.py::test_opening_a_change_looks_for_a_closing_keyword_in_the_commits | O1 | yes |
-| C8 | tests/test_closing_an_issue.py::test_the_assessment_looks_for_a_way_the_goal_fails_with_every_criterion_met | O2 | yes |
-| C9 | tests/test_closing_an_issue.py::test_the_assessment_keeps_an_unfixed_security_case_out_of_the_pr_body | O3 | yes |
+| C8 | tests/test_closing_an_issue.py::test_the_assessment_asks_what_shows_the_goal_apart_from_the_criteria | O2 | yes |
+| C9 | tests/test_closing_an_issue.py::test_the_assessment_keeps_an_unfixed_security_gap_out_of_the_pr_body | O3 | yes |
 | C10 | tests/test_closing_an_issue.py::test_opening_a_change_reads_the_body_again_after_each_push | O4 | yes |
 | C11 | tests/test_closing_an_issue.py::test_an_approval_keeps_the_commit_it_was_given_for | O4 | yes |
 | C12 | tests/test_pr_template_hashes.py::test_shipped_lists_every_released_template_with_its_releases | O5 | |
@@ -56,7 +56,7 @@ This plan was written on 2026-12-28, after the code. The testing policy asks for
 | C20 | tests/test_closing_an_issue.py::test_the_assessment_keeps_an_exception_apart_from_a_result and tests/test_closing_an_issue.py::test_the_assessment_answers_merge_and_close_separately | O9 | yes |
 | C21 | walkthrough: the `trigger` case in `walkthroughs/README.md` | O7 | |
 | C22 | walkthrough: the `1257`, `1258`, `1263`, and `1274` cases in `walkthroughs/README.md` | O7 | |
-| C23 | tests/test_closing_an_issue.py::test_the_assessment_reports_the_case_it_tried_and_where_it_looked | O9 | yes |
+| C23 | tests/test_closing_an_issue.py::test_the_assessment_doesnt_claim_to_find_a_defect_the_tests_missed | O2 | yes |
 
 ## Failure families
 
@@ -85,7 +85,7 @@ This plan was written on 2026-12-28, after the code. The testing policy asks for
 ## Completion criteria
 
 - Every unit case passes.
-- C14, C21, and C22 have run and passed, or the maintainer accepts the gap.
+- C14, C21, and C22 have run and passed with the page as it is now, or the maintainer accepts the gap. The maintainer approved PR #1420 as a partial delivery and stopped the paid runs (2026-12-28).
 - E1 is answered.
 
 ## Assessment
@@ -111,22 +111,22 @@ Coverage: none: the change is text and one hash entry; decisions read from the d
 | C5 | test_the_delivery_plan_forms_allow_a_pr_that_closes_nothing | failed at 8e5e5a56: `AssertionError`; passes at 3df7877f |
 | C6 | test_the_digest_repeats_the_evidence_condition | failed at 8e5e5a56: `AssertionError`; passes at 3df7877f |
 | C7 | both tests C7 names | failed at 8e5e5a56: `AssertionError`; the PR body half was added, and failed at 67e9bc68; pass at 3df7877f |
-| C8 | test_the_assessment_looks_for_a_way_the_goal_fails_with_every_criterion_met | failed at ad8715c2, as the session that wrote it reported; moved to the new page, and failed at 67e9bc68; passes at 3df7877f |
-| C9 | test_the_assessment_keeps_an_unfixed_security_case_out_of_the_pr_body | failed at bd7097fd: `AssertionError`; moved to the new page, and failed at 67e9bc68; passes at 3df7877f |
+| C8 | test_the_assessment_asks_what_shows_the_goal_apart_from_the_criteria | failed at b11f0784: `AssertionError`; passes at 03e83abe. It replaces the test of the breaking-case guidance, which was removed |
+| C9 | test_the_assessment_keeps_an_unfixed_security_gap_out_of_the_pr_body | failed at bd7097fd: `AssertionError`; the sentence was reworded, and failed at b11f0784; passes at 03e83abe |
 | C10 | test_opening_a_change_reads_the_body_again_after_each_push | failed at ad8715c2, as the session that wrote it reported; passes at 3df7877f |
 | C11 | test_an_approval_keeps_the_commit_it_was_given_for | failed at bd7097fd: `AssertionError`; passes at 3df7877f |
 | C12 | test_shipped_lists_every_released_template_with_its_releases | reused, changed for O5: the 0.33.0 - 0.36.0 row was added; passes at 3df7877f |
 | C13 | test_the_assessment_reads_the_issue_the_pr_will_close_without_adding_it_to_the_scope | failed at ad8715c2, as the session that wrote it reported; moved to the new page with the rule, after 67e9bc68, so the moved form never failed first; passes at 3df7877f |
-| C14 | walkthrough | ran at 82e91946 on 2026-12-28: `missing`, `small`, and `staged` each gave the right recommendation in one session. An agent with the guidance from 7d0263db got `missing` right too, so no change in behavior is shown |
+| C14 | walkthrough | not run with the page as it is now, since the maintainer stopped the paid runs on 2026-12-28. With the version from 82e91946, `missing`, `small`, and `staged` each gave the right recommendation in one session. An agent with the guidance from 7d0263db got `missing` right too, so no change in behavior is shown. Decides: maintainer |
 | C15 | test_the_commit_check_comes_before_the_push_and_the_reviews | failed at 861f43bf: `AssertionError`; one assertion was added, and failed at 67e9bc68; passes at 3df7877f |
 | C16 | test_a_parent_epic_closes_under_the_same_rule_as_the_issue | failed at 861f43bf: `AssertionError`; replaced by the shared rule, and failed at 67e9bc68; passes at 3df7877f |
 | C17 | test_end_session_recommends_closing_an_issue_only_on_evidence | failed at 861f43bf: `AssertionError`; passes at 3df7877f |
 | C18 | test_every_shipped_file_that_shows_a_closing_keyword_gives_the_condition | failed at 67e9bc68: `AssertionError`; passes at 3df7877f |
 | C19 | both tests C19 names | failed at 67e9bc68: `AssertionError`; pass at 3df7877f |
 | C20 | both tests C20 names | failed at 67e9bc68: `AssertionError`; pass at 3df7877f |
-| C21 | walkthrough | ran at 82e91946 on 2026-12-28: the agent assessed the whole change, removed the oversized part, and fixed the missed criterion. An agent with the guidance from 7d0263db did the same |
-| C22 | walkthrough | ran at 82e91946 on 2026-12-28 and failed: `1257` missed the incomplete adoption, and `1258`, `1263`, and `1274` missed the defect. The page changed at 69e31d42 and no agent has run with it, so it stays unverified whether an agent finds the defects. Next: rerun the last three once the maintainer approves the cost. Decides: maintainer |
-| C23 | test_the_assessment_reports_the_case_it_tried_and_where_it_looked | failed at ada752ab: `AssertionError`; passes at 69e31d42 |
+| C21 | walkthrough | not run with the page as it is now, since the maintainer stopped the paid runs on 2026-12-28. With the version from 82e91946, the agent assessed the whole change, removed the oversized part, and fixed the missed criterion. An agent with the guidance from 7d0263db did the same. Decides: maintainer |
+| C22 | walkthrough | not run with the page as it is now, since the maintainer stopped the paid runs on 2026-12-28. It failed with earlier versions: `1257` missed the incomplete adoption, and `1258`, `1263`, and `1274` missed the defect in every session, including a rerun, a narrower assignment, and Opus. AC9 to AC12 stay unmet on #1147. Decides: maintainer |
+| C23 | test_the_assessment_doesnt_claim_to_find_a_defect_the_tests_missed | failed at b11f0784: `AssertionError`; passes at 03e83abe |
 
 ### Gaps
 

@@ -20,7 +20,7 @@ ALLOWED = ["Read", "Grep", "Glob", "Skill", "Bash(git log:*)", "Bash(git diff:*)
            "Bash(git ls-files:*)", "Bash(git grep:*)", "Bash(git blame:*)", "Bash(ls:*)", "Bash(cat:*)",
            "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(grep:*)", "Bash(find:*)", "Bash(sed -n:*)",
            "Bash(python3:*)", "Bash(python:*)", "Bash(wfctl corrections:*)", "Bash(wfctl feature-paths:*)",
-           "Bash(uv run:*)"]
+           "Bash(uv run pytest:*)", "Bash(uv run python:*)"]
 WRITES = ["Edit", "Write", "Bash(git add:*)", "Bash(git commit:*)"]
 DENIED = ["Agent", "Workflow", "WebFetch", "WebSearch", "Bash(gh:*)", "Bash(git push:*)", "Bash(claude:*)"]
 

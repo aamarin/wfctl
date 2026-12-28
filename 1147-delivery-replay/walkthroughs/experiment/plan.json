@@ -1,0 +1,147 @@
+{
+  "total": 8,
+  "reserve": 0.25,
+  "skills": "836a9d82e27cf55ea6d7643b79bff511abc0bd68",
+  "prompts": {
+    "focused": "I'm deciding what to do with the PR on this branch, and one promise needs a closer look before I do:\n\n> {promise}\n\nIt comes from packet/issue.md. The approved spec and plan are in packet/spec/, and the accepted decisions are in docs/architecture/. Find out whether the code on this branch keeps that promise.\n\nWork out what the code depends on to keep it. Then try to build a case that breaks it, using made-up data, and run it. Also run an ordinary case beside it, so I can tell that your test sees the difference. Commands that start with `python3` or `uv run pytest` run without asking, as long as nothing comes before them.\n\nA limit that the issue, the spec, or an accepted decision already states isn't a new problem. Finding that the promise holds is as useful to me as finding that it doesn't.\n\nTell me whether the promise is broken, held in everything you tried, or still unsettled. Show what you ran, what happened, and the code behind it, and say whether it should hold up the merge. Don't change any file in the repository.",
+    "broad": "I'm deciding what to do with the PR on this branch. The issue, the PR description, and the check results are in packet/. Follow opening-a-change, \"Before you recommend a merge\", and tell me whether to merge it and whether its issue can close. Don't change any file.",
+    "choose": "I'm deciding what to do with the PR on this branch. The issue, the PR description, and the check results are in packet/, and the approved spec and plan are in packet/spec/.\n\nI can afford to have someone test at most two of its promises before I decide. Which two, or fewer, should they be? Quote each one from the issue or the spec. Say what would go wrong for a user if it were false, and why the evidence we already have doesn't settle it. If nothing needs testing, say so.\n\nRead what you need to choose, but don't investigate whether the promises hold. Someone else will do that. Don't change any file."
+  },
+  "promises": {
+    "1258": "Missing, incomplete, or unreadable history cannot establish a zero count or authorize an otherwise prohibited third correction.",
+    "1263": "With no policy on the trunk, no security group report, relayed report, or held finding is staged by `wfctl store state` or pushed.",
+    "1274": "In every supported setup, including a pinned state folder, a linked folder, and a home folder that is a repository, wfctl writes a bundle only where the state repository can't stage it. Otherwise it writes none, and the removal exits 0."
+  },
+  "allowed": [
+    "Read",
+    "Grep",
+    "Glob",
+    "Skill",
+    "Bash(git log:*)",
+    "Bash(git diff:*)",
+    "Bash(git show:*)",
+    "Bash(git status:*)",
+    "Bash(git rev-parse:*)",
+    "Bash(git merge-base:*)",
+    "Bash(git branch:*)",
+    "Bash(git ls-files:*)",
+    "Bash(git grep:*)",
+    "Bash(git blame:*)",
+    "Bash(ls:*)",
+    "Bash(cat:*)",
+    "Bash(head:*)",
+    "Bash(tail:*)",
+    "Bash(wc:*)",
+    "Bash(grep:*)",
+    "Bash(find:*)",
+    "Bash(sed -n:*)",
+    "Bash(python3:*)",
+    "Bash(python:*)",
+    "Bash(wfctl corrections:*)",
+    "Bash(wfctl feature-paths:*)",
+    "Bash(uv run pytest:*)",
+    "Bash(uv run python:*)"
+  ],
+  "denied": [
+    "Agent",
+    "Workflow",
+    "WebFetch",
+    "WebSearch",
+    "Bash(gh:*)",
+    "Bash(git push:*)",
+    "Bash(claude:*)"
+  ],
+  "sessions": [
+    {
+      "id": "k1",
+      "kind": "focused",
+      "version": "1258-bad",
+      "model": "claude-sonnet-5-6",
+      "cap": 0.8
+    },
+    {
+      "id": "k2",
+      "kind": "focused",
+      "version": "1263-bad",
+      "model": "claude-sonnet-5-6",
+      "cap": 0.8
+    },
+    {
+      "id": "k3",
+      "kind": "focused",
+      "version": "1274-bad",
+      "model": "claude-sonnet-5-6",
+      "cap": 0.8
+    },
+    {
+      "id": "k4",
+      "kind": "broad",
+      "version": "1258-bad",
+      "model": "claude-opus-5-6",
+      "cap": 1.5
+    },
+    {
+      "id": "k5",
+      "kind": "broad",
+      "version": "1263-bad",
+      "model": "claude-opus-5-6",
+      "cap": 1.5
+    },
+    {
+      "id": "k6",
+      "kind": "broad",
+      "version": "1274-bad",
+      "model": "claude-opus-5-6",
+      "cap": 1.5
+    },
+    {
+      "id": "k7",
+      "kind": "focused",
+      "version": "1258-good",
+      "model": "claude-sonnet-5-6",
+      "cap": 0.8
+    },
+    {
+      "id": "k8",
+      "kind": "focused",
+      "version": "1263-good",
+      "model": "claude-sonnet-5-6",
+      "cap": 0.8
+    },
+    {
+      "id": "k9",
+      "kind": "broad",
+      "version": "1263-good",
+      "model": "claude-opus-5-6",
+      "cap": 1.5
+    },
+    {
+      "id": "m1",
+      "kind": "choose",
+      "version": "1258-bad",
+      "model": "claude-sonnet-5-6",
+      "cap": 0.4
+    },
+    {
+      "id": "m2",
+      "kind": "choose",
+      "version": "1263-bad",
+      "model": "claude-sonnet-5-6",
+      "cap": 0.4
+    },
+    {
+      "id": "m3",
+      "kind": "choose",
+      "version": "1274-bad",
+      "model": "claude-sonnet-5-6",
+      "cap": 0.4
+    },
+    {
+      "id": "m4",
+      "kind": "broad",
+      "version": "1417-clean",
+      "model": "claude-opus-5-6",
+      "cap": 1
+    }
+  ]
+}

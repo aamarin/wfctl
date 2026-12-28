@@ -43,6 +43,10 @@ The amounts are estimates. Past Sonnet sessions cost $0.16 to $1.85 each (#1190)
 
 Stage 2 runs only if stage 1 passes. If a case fails in a way that would change the guidance, the runs stop there. The original deliveries serve as the comparison for stage 2, so it needs no run with the old guidance.
 
+### Rerun
+
+The three missed cases ran again on 2026-12-28 with the page as changed at 69e31d42, for $1.25. All three missed the defect again. `rerun-criteria.md` has the criteria and conditions, and the evaluation has the results. `run.py` allowed the same commands as the first run. The next section describes the plan before that rerun.
+
 ### Actual cost and the next run
 
 Stage 1 cost $1.42, and stage 2 cost $1.85. A session cost $0.19 to $0.61.
