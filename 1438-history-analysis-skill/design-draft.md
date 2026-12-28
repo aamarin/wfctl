@@ -2,7 +2,7 @@
 
 Contexts: design-method, agent-host
 
-Status: draft, waiting for the maintainer. It becomes `design.md` once approved. Nothing in it is built.
+Status: approved by the maintainer on 2026-12-28 for drafting the records, spec, and plan. `design.md` replaces it, with the two requirements they added. This copy stays as what was approved.
 
 ## What it does
 
