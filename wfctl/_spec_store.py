@@ -1111,11 +1111,11 @@ def _outcome_lines(result: StoreResult) -> list[str]:
         ]
     if result.outcome == "holds_measurement":
         one = len(result.commits) == 1
-        said = f"commit {result.commits[0]} holds a measurement" if one else (
+        held = f"commit {result.commits[0]} holds a measurement" if one else (
             f"commits {', '.join(result.commits)} hold measurements")
         it = "that commit is" if one else "those commits are"
         return [
-            f"✗ not pushed: {said}",
+            f"✗ not pushed: {held}",
             f"    every branch's store fails until {it} undone",
             f"    to undo {'it' if one else 'them'} and keep every file,"
             f" run `git -C {shlex.quote(root)} reset @{{u}}`, then:",
