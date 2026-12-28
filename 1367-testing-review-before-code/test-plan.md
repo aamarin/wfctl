@@ -155,7 +155,7 @@ After CodeRabbit's review of PR #1430, the maintainer authorized two more correc
 1. `/speckit.implement` stops on a `testing-review.md` that's missing or unreadable, as wfctl does. C10, C15, and C23 test it.
 2. `/testing-review` says how to recover a report wfctl refuses to record. `tests/test_testing_review_skill.py::test_a_damaged_report_has_a_way_back_that_keeps_its_findings` failed at fb04024a, 30acc782, and d260c4c3, each time on an assertion about the instructions, and passes at 62c49400. `tests/test_testing_review_hold.py::test_a_damaged_report_is_recovered_by_correcting_its_heading` runs the recovery through the CLI. It can't fail before, since wfctl already refused the report, kept it, and held the step.
 
-No live agent has followed the recovery, since the maintainer authorized no more paid walkthroughs. The C12, C13, and C17 results still stand. In C12 and C17, each report was readable. In C13, `/speckit.implement` still stops before the first task and names `/testing-review`.
+No live agent has followed the recovery. The maintainer accepted that on 2026-12-28 as a one-time verification exception, and the standing verification policy doesn't change. The C12, C13, and C17 results still stand. In C12 and C17, each report was readable. In C13, `/speckit.implement` still stops before the first task and names `/testing-review`.
 
 ### Case evidence
 
