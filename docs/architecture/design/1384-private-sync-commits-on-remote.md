@@ -19,6 +19,9 @@ Checked with Git 2.43 in scratch repositories, unless a file is named:
 - With its own `GIT_INDEX_FILE` and an empty `GIT_WORK_TREE`, `git update-index --add` stages a file the clone ignores or leaves out with a sparse checkout. The clone's index, files, and branch don't change.
 - In that setup, Git reads `.gitattributes` from the index, which holds the remote's version. A filter the remote's version names still runs when the clone's copy of `.gitattributes` is deleted.
 - `git cat-file --filters` doesn't run that filter when it reads a file back. `git checkout-index` does.
+- If `.gitattributes` names a filter the clone doesn't define, `git update-index` stores the file unchanged and exits 0. The same happens when the filter's command is a relative path and the filter isn't marked `required`, since the command isn't in the temporary folder.
+- `git fetch` with a branch name also updates the clone's record of that branch, such as `origin/main`, and fails if another process is updating it. With `--refmap=`, it doesn't update it.
+- If the clone has a `git replace` for a commit, Git reads the other commit in its place. With `GIT_NO_REPLACE_OBJECTS` set, it reads the original.
 - `git commit-tree` ignores `commit.gpgSign`, and signs when it's given `-S`. If the key can't be read, it exits 1 and makes no commit.
 - `git update-index` runs the clone's `post-index-change` hook even on another index. `git push` runs `pre-push`.
 - When two commits have the same parent, the second push is rejected. When the remote's branch moves during a push, the remote refuses that one too ("cannot lock ref").
@@ -39,7 +42,7 @@ wfctl builds the commit apart from the clone's files, on top of the remote's lat
 
 One attempt runs these steps:
 
-1. Ask the remote for its branch's latest commit, and fetch it if the clone doesn't have it.
+1. Ask the remote for its branch's latest commit, and fetch it if the clone doesn't have it. The branch is the upstream of the one the clone has checked out.
 2. Read that commit into a temporary index, with a temporary folder as the working copy. Both are in the clone's `.git` folder, which only holds what the clone already has.
 3. Read each branch's three measurement files from this machine, under that branch's lock.
 4. Compare them with the remote's copy, and leave out a branch that must not be replaced.
@@ -50,7 +53,7 @@ One attempt runs these steps:
 
 The remote accepts a push only if the commit's parent is still its latest commit. If two machines push at once, one is accepted, and the other is refused and starts again from step 1. Measurements for different branches are in different folders, so both end up on the remote.
 
-Two syncs on one machine work the same way. They share no index or files, so they don't need a lock between them.
+Two syncs on one machine work the same way. They share no index or files, and the fetch doesn't update the clone's record of the remote branch, so they don't need a lock between them.
 
 ### Rejected pushes, retries, and duplicates
 
@@ -81,7 +84,7 @@ wfctl reads the three files under the branch's lock, which each collection holds
 | Setting | What happens |
 | --- | --- |
 | `commit.gpgSign` | wfctl signs the commit with the user's key. If signing fails, nothing is sent. |
-| `.gitattributes` filters, such as `git-crypt` | They run, as the remote's latest version names them. If a required filter fails, nothing is sent. |
+| `.gitattributes` filters | They run if the clone defines them, as the remote's latest version names them. If a required filter fails, nothing is sent. If any other filter is missing or fails, the file is sent unchanged. |
 | `pre-push` hook | It runs, and can refuse the push. |
 | `pre-commit`, `commit-msg`, and other commit hooks | They don't run. They check the clone's files and index, and the commit isn't made from those. |
 | Rules on the remote, such as a protected branch or required signatures | They apply. wfctl reports a refusal and never works around it. |
@@ -89,7 +92,7 @@ wfctl reads the three files under the branch's lock, which each collection holds
 
 ### The user's working copy and staged changes
 
-wfctl doesn't change the clone's files, index, branch, stash, or an unfinished merge, and none of them change what's sent. The clone can be behind the remote after a sync, so the user sees new measurements after a `git pull`. As with any fetch or push, Git updates the clone's record of the remote branch.
+wfctl doesn't change the clone's files, index, branch, stash, or an unfinished merge, and none of them change what's sent. The branch the clone has checked out decides only where the measurements go, which is that branch's upstream. The clone can be behind the remote after a sync, so the user sees new measurements after a `git pull`. As with any push, Git updates the clone's record of the remote branch.
 
 The user's own unpushed commits stay unpushed.
 
@@ -126,6 +129,10 @@ The graphs have the same number of arrows. The sync's last arrow moves from the 
 - Hold one lock while a collection reads its sources. We didn't choose this because every sync would then wait for the slowest branch's logs and tracker calls.
 
 ## Consequences
+
+A repository that encrypts its files isn't supported. If its filter is missing from the clone, or is a relative path that isn't marked `required`, the measurement is stored unencrypted, and wfctl reports it as sent. Anyone who can read the repository can then see the user's prompt times. The maintainer deferred support for these repositories to #1443, and `docs/reference.md` tells the user not to use one.
+
+If the user checks out another branch in the clone, the next sync sends every measurement to that branch's upstream.
 
 A repository that relies on a commit hook, such as one that adds a line to each message, gets commits without it. If the remote requires that line, it refuses the push, and wfctl reports why.
 

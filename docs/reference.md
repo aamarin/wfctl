@@ -1466,13 +1466,19 @@ wfctl measurement-repo             # show the path
 wfctl measurement-repo --unset     # keep measurements on this machine only
 ```
 
+Use a standard private Git repository, one that stores the measurement files as
+they are. Encrypted repositories aren't supported yet, as the list below
+describes.
+
 After that, each worktree removal sends the project's measurements to
 `measurements/<project>/<branch>/` in that repository. If the push fails, the
 removal still finishes, and the next one or `wfctl store measurements` sends
 whatever is missing. Sending twice adds no second commit.
 
 wfctl adds one commit to the remote's latest version and pushes only that. It
-doesn't change your clone's files, staged changes, or branch, and nothing you've
+goes to the upstream of the branch your clone has checked out. If you check out
+another branch there, later measurements go to that branch's upstream. wfctl
+doesn't change your clone's files, staged changes, or branch, and no file you've
 changed there affects what's sent, including ignore rules. Your own unpushed
 commits stay unpushed. To see new measurements in the clone, run `git pull`.
 
@@ -1480,8 +1486,10 @@ wfctl uses your clone's Git settings this way:
 
 1. If `commit.gpgSign` is on, wfctl signs the commit. If signing fails, it sends
    nothing.
-2. The filters in the repository's `.gitattributes`, such as `git-crypt`, run. If
-   a required filter fails, wfctl sends nothing.
+2. If the repository's `.gitattributes` names a filter for the measurement files,
+   Git runs it when your clone's settings define it. If a filter marked
+   `required` fails, wfctl sends nothing. If any other filter is missing or
+   fails, Git stores the file unchanged and reports no error.
 3. The `pre-push` hook runs, and can stop the push. Commit hooks, such as
    `pre-commit` and `commit-msg`, don't run, since they check the clone's files.
 
@@ -1509,8 +1517,13 @@ run the command again.
 Before you set a path, check two things:
 
 1. wfctl can't tell whether the repository is private, so that's yours to check.
-2. The commit holds only the measurements, but the push sends the whole branch.
-   Any other commit you haven't pushed from that clone goes with it.
+2. If the repository encrypts its files, such as with `git-crypt`, don't use it
+   for measurements. wfctl can store them there unencrypted and still report them
+   as sent. This happens when your clone isn't set up for the encryption, or when
+   the filter's command is a relative path and isn't marked `required`. Anyone who
+   can read the repository can then see the time of every prompt you sent, and
+   removing those files means rewriting its Git history. Support for encrypted
+   repositories is described in #1443.
 
 wfctl refuses a path that is the code repository, the spec store, or the state
 repository, or that shares a remote or any commit with one of them. A private
