@@ -113,6 +113,8 @@ _PRINTED = re.compile(r"the reassessment carries: (- Round: .*)")
 _ANSWERS = 5
 
 _OPTION = r"\b(?:continu|redesign|escalat)\w*"
+# A paragraph that says only which option was chosen.
+_CHOICE = re.compile(rf"{_OPTION}\.?", re.IGNORECASE)
 # The guide's own list of the options, which chooses none of them.
 _OPTIONS = re.compile(rf"{_OPTION}, {_OPTION},? or {_OPTION}", re.IGNORECASE)
 
@@ -169,19 +171,26 @@ def _is_answered(reassessment: list[str]) -> bool:
     """Whether it could hold five answers. An agent can write the heading and
     the `Round` line first, and the answers only after the fix. This can't tell
     whether an answer is any good or makes a choice, so the maintainer does."""
-    return len(_answers(reassessment)) >= _ANSWERS
+    answers, sentences = _answers(reassessment)
+    return sentences or len(answers) >= _ANSWERS
 
 
-def _answers(reassessment: list[str]) -> list[str]:
+def _answers(reassessment: list[str]) -> tuple[list[str], bool]:
     """Everything that could be an answer: each list item, paragraph, labeled
     line, and table row, at any depth. A heading is one only when it says
     something and has nothing under it.
+
+    Also whether any of it is plain sentences. One paragraph can hold all five
+    answers, and nothing in its layout shows how many it holds, so only the
+    maintainer can tell. A paragraph that only names the choice is one answer.
 
     This counts high on purpose. Too many leaves it to the maintainer, while too
     few is a failure that no verdict can clear."""
     answers: list[str] = []
     heading = ""
     starts = True
+    paragraphs: list[int] = []
+    table = False
     for line in (line.lstrip("> \t").rstrip() for line in reassessment):
         title = _TITLE.match(line)
         if title:
@@ -191,18 +200,23 @@ def _answers(reassessment: list[str]) -> list[str]:
             # The row above a table's rule names its columns.
             if answers and answers[-1].startswith("|"):
                 answers.pop()
-            line = ""
+            line, table = "", True
         elif _plain(_MARKER.sub("", line, count=1)).startswith("Round:"):
             # wfctl prints it as one line, so nothing after it belongs to it.
             line = ""
         elif line and (starts or _STARTS.match(line)):
             answers.append(_MARKER.sub("", line, count=1))
             heading = ""
+            # A line right under a table's rule is a row that lost its bars.
+            if not (table or _STARTS.match(line)):
+                paragraphs.append(len(answers) - 1)
+            table = False
         elif line:
             answers[-1] += f" {line}"
         starts = not line or bool(title)
     answers.append(heading)
-    return [_plain(answer) for answer in answers if not _is_label(answer)]
+    sentences = any(not _is_label(answers[at]) and not _CHOICE.fullmatch(_plain(answers[at])) for at in paragraphs)
+    return [_plain(answer) for answer in answers if not _is_label(answer)], sentences
 
 
 def _plain(text: str) -> str:
