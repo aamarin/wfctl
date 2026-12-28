@@ -1,0 +1,3 @@
+# `spec` does not apply
+
+No new behavior beyond the agreed rule: #1147 already shipped the rule for closing an issue. This adds tests for it, the clause that #1419's second criterion spells out (the PR body says who reopens an issue a pushed commit will close), and the same rule in the shipped texts that left part of it out: the opening-a-change digest, the speckit-delivery-plan skill, and the speckit.specify command. It adds no command, output, or persistent state. No significant design decision: it edits skill text and one test file, and either is cheap to undo. No ownership change: opening-a-change still owns the rule, and the other files still point to it.

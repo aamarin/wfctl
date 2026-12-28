@@ -1,0 +1,75 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-28T11:44:55Z",
+  "reports": {
+    "testing-review.md": "b26bda99a299bd1f1cc6b322bf3160bc8a1586f43590de5bde4aa41bdc5261f5"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/001/TR-001",
+      "finding": "TR-001",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "test",
+        "ref": "tests/test_closing_an_issue.py::test_each_place_that_closes_an_issue_allows_a_gap_the_maintainer_accepted"
+      },
+      "commits": [
+        "7e623b51332ab575faddb428dc24cf4ed6998d8e"
+      ],
+      "material": "yes",
+      "material_of": "e03fde775085b5efc467126389617f6b8945fa0d"
+    },
+    {
+      "id": "testing-review.md/001/TR-002",
+      "finding": "TR-002",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "test",
+        "ref": "tests/test_closing_an_issue.py::test_each_place_that_closes_an_issue_allows_a_gap_the_maintainer_accepted"
+      },
+      "commits": [
+        "7e623b51332ab575faddb428dc24cf4ed6998d8e"
+      ],
+      "material": "yes",
+      "material_of": "941796e0a626546b583bed18a9625f5a19c084e4"
+    },
+    {
+      "id": "testing-review.md/001/TR-003",
+      "finding": "TR-003",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "test",
+        "ref": "tests/test_closing_an_issue.py::test_each_place_that_closes_an_issue_allows_a_gap_the_maintainer_accepted"
+      },
+      "commits": [
+        "7e623b51332ab575faddb428dc24cf4ed6998d8e"
+      ],
+      "material": "no",
+      "material_of": "66586afc409f44934446c6974f613ab52157434a"
+    },
+    {
+      "id": "testing-review.md/001/TR-004",
+      "finding": "TR-004",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "test",
+        "ref": "tests/test_closing_an_issue.py::test_each_place_that_closes_an_issue_allows_a_gap_the_maintainer_accepted"
+      },
+      "commits": [
+        "7e623b51332ab575faddb428dc24cf4ed6998d8e"
+      ],
+      "material": "no",
+      "material_of": "e42c57e7813831910a57b2a5ec03fff0a77c4832"
+    }
+  ]
+}
