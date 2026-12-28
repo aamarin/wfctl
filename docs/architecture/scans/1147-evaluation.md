@@ -2,14 +2,14 @@
 
 This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It replays the 17 PRs merged into wfctl from December 21 to 27, 2026, and asks which delivery gaps the current workflow finds and which it leaves to the agent or the maintainer. Rows A to J below come from the questions and the PR list in the handoff, which was written before the replay started. The replay itself changes nothing in wfctl.
 
-**Update, 2026-12-28.** The maintainer approved the wording change, and this branch makes items 2 to 4 of the recommendation. It keeps only part of item 1. The assessment still asks what shows the goal, but it no longer tells agents to look for a case that breaks it, since live agents missed every known defect with that guidance. PR #1420 is a partial delivery, and #1147 stays open.
+**Update, 2026-12-28.** The maintainer approved the wording change, and this branch makes items 2 to 4 of the recommendation. It keeps only part of item 1. The assessment still asks what shows the goal, but it no longer tells agents to look for a case that breaks it. Agents replayed three historical deliveries with that guidance, in nine live sessions, and missed the known defect each time. PR #1420 is a partial delivery, and #1147 stays open.
 
 ## Session 2026-12-27
 
 - Verdict: satisfied
 - Scope: the 17 PR descriptions and their edit times, the linked issues, the agreed scopes and test plans in the spec folders, the `pre-open` and `verify` results saved for each branch, CI runs on `main`, and the shipped text of `pre-open`, `opening-a-change`, `testing-review`, and `resolving-engineering-findings`.
 - Ran against: `main` at 7d0263db. Each PR is judged at the commit that merged.
-- Detail: this branch ran no pipeline step, so everything the replay establishes is in this file. No agent session or paid run was started.
+- Detail: this branch ran no pipeline step, so everything the December 27 replay establishes is in this file. That replay started no agent session or paid run. The live runs of December 28 are reported below, and their prompts, pass rules, and results are in the `walkthroughs` folder of #1147's spec folder.
 
 The verdict covers the replay, which answered every question it was given. It doesn't mean that the workflow finds every gap.
 
@@ -150,12 +150,12 @@ The PR template says "One PR closes exactly one issue". `speckit-delivery-plan` 
 
 Change the wording of two existing steps and the PR template. This adds no gate, stage, review round, or saved state.
 
-1. **`pre-open`, "Go through the agreed criteria".** Read the criteria of the issue the PR will close, even if the branch saved a different issue's text. Then read the goal, and name one realistic case where every criterion passes and the goal still fails. Say which evidence rules that case out. If nothing does, the goal is unproven, and the PR body says so.
+1. **`pre-open`, "Go through the agreed criteria".** Read the criteria of the issue the PR will close, even if the branch saved a different issue's text. Then read the goal, and name one realistic case where every criterion passes and the goal still fails. Say which evidence rules that case out. If nothing does, the goal is unproven, and the PR body says so. The part about naming a case was tried and removed.
 2. **`opening-a-change`, naming the issue.** Use a closing keyword only if every criterion and the goal have evidence now, or the maintainer accepted the gap. Otherwise, write "Part of", and name what will settle the rest and who closes the issue.
 3. **`opening-a-change`, after the PR opens.** After each push, read the body again. Update the commit it names, what it delivers, and the follow-ups.
 4. **The PR template and `speckit-delivery-plan`.** Replace "One PR closes exactly one issue" with "A PR closes at most one issue, plus its parent epic if it finishes the epic".
 
-**What it would have changed here.** #1392 and #1386 would have stayed open, and the bodies of #1350 and #1375 would have been current. #1417 would have needed one more sentence. It wouldn't have prevented #1386 or #1413.
+**What it would have changed here.** If the agents had followed it, #1392 and #1386 would have stayed open, and the bodies of #1350 and #1375 would have been current. #1417 would have needed one more sentence. The walkthroughs below didn't show that agents act differently with it. It wouldn't have prevented #1386 or #1413.
 
 **Cost.** We estimated about 20 lines over six files, since wfctl ships its own copy of the PR template and the delivery plan repeats the rule in a reference file. The change came out larger, because the reviews found the old rule in more places than the estimate counted. It also needs tests of the text and one normal review. Each delivery then adds a few sentences to the PR body. In this set, two issues would have needed closing by hand.
 
@@ -233,10 +233,10 @@ On December 28, the maintainer approved a rerun of the three missed cases, which
 
 The gap that the #1274 agent found is real, and it's still in the code. When the removal hook stops a removal, it prints a `git worktree remove --force` command for the user to run. That command doesn't run the hook, so the discarded review commits aren't kept. #1423 covers it.
 
-The limit is mostly in the guidance's approach:
+After this rerun, we thought the main cause was the guidance's broad approach. The experiment below didn't confirm that, so the cause is unknown. This is what we saw:
 
-1. **Guidance.** Two agents had the defect in front of them and the page's questions beside it, and still missed it. One pass has to check about ten criteria, the PR description, the reviews, and the code. The agents spent most of it comparing documents. A dedicated acceptance review found the #1258 defect in 2026-12, so a review with one job can find it.
-2. **Evidence.** This wasn't the main limit. Each defect was in the code the agent had. Some test commands were refused, but the tests at those commits passed with the defect in place.
+1. **Guidance.** Two agents had the defect in front of them and the page's questions beside it, and still missed it. One pass has to check about ten criteria, the PR description, the reviews, and the code. The agents spent most of it comparing documents. A separate acceptance review found the #1258 defect in 2026-12 by testing one requirement.
+2. **Evidence.** Each defect was in the code the agent had. Some test commands were refused, but the tests at those commits passed with the defect in place.
 3. **Method.** Each case ran once with one model, and passed only on one known defect. It couldn't show whether a stronger model or a review with only this job would do better. The experiment below tested both.
 
 ### Experiment with a narrower assignment and a stronger model
@@ -249,7 +249,7 @@ On December 28, the maintainer approved up to 13 sessions with an $8 limit. Ten 
 | Broad: Opus gets the same assignment as the rerun above | 0 of 3 | 0 for the promises under test | Neither ran, because of the spending limit | No |
 | Choosing: Sonnet picks which promises to test | Wrong promise in both sessions that ran | Not applicable | Not applicable | No |
 
-No session gave a false positive. All three Opus sessions correctly said to keep the issue open.
+No session gave a false positive. All three Opus sessions correctly said to keep the issue open. In two of the three focused sessions on a delivery with a known defect, the agent wrongly said that nothing should hold the merge, and one of those had found another valid defect.
 
 The experiment supports two conclusions:
 
@@ -282,7 +282,7 @@ The three have these in common:
 
 For #1258 and #1263, the work also covered the whole class, with generated histories and a list of every write.
 
-The focused sessions used the same techniques, and that's how they found two other defects. They were also given the right promise, and still missed the known defect. This means that naming the promise wasn't enough. What's missing is a way to direct the investigation to the assumption that matters most.
+The focused sessions used similar techniques and found two other defects, though the experiment can't show what made the difference. They were also given the right promise, and still missed the known defect. One possible explanation is that nothing directed them to the assumption that mattered. These runs can't confirm it.
 
 **Where this leaves #1147.** We recommend keeping that question open, and not adding a step yet. For the next few defects that a review or the maintainer finds, record what pointed at the area, such as repeated corrections, an earlier finding nearby, or a claimed limit nobody tested. This needs no paid run. If the same signals keep appearing, they're worth testing as the way to choose. Three cases are too few to choose from now.
 
@@ -298,16 +298,30 @@ The numbers follow the order of the checkboxes in the issue. They judge PR #1420
 | 4. Green checks with a criterion missing reads as incomplete | Not verified | Shown once. An agent with the old guidance did the same |
 | 5. A short assessment for a simple change, and more for a complex one | Not verified | Each was shown once. In the historical cases, the agents didn't ask for the check that mattered |
 | 6. Remaining obligations survive a partial delivery | Not verified | Shown once, with an agreed deferral and one that nobody agreed to |
-| 7. Name the existing owners, the gaps, and the smallest change | Met | The maintainer approved the wording change, which adds no gate or stage |
+| 7. Name the existing owners, the gaps, and the smallest change | Met | The owners are listed below, and findings 1 to 3 and 6 name the gaps. The maintainer approved the wording change, which adds no gate or stage, repeats none of #1183's scope checks, and removes no safeguard |
 | 8. The recommendation names what's unresolved, and separates merge from close | Not verified | Agents separated the two. They didn't name the known defects |
 | 9. A case that would disprove each material promise | Not met | Agents missed the case that mattered, and the page no longer asks for one |
 | 10. Replay #1258 | Not met | The defect is reproduced, and no agent found it |
 | 11. Replay #1263 | Not met | The defect is reproduced, and no agent found it |
 | 12. Replay #1121 / PR #1274 | Not met | The defect is reproduced, and no agent found it. #1284 covers the fix |
 | 13. The PR body matches the evidence | Not verified | Agents found claims that went too far. No walkthrough covered a body that changes after a push |
-| 14. Align the template and the opening rules | Not verified | The wording agrees, and one agent judged each of the three test PRs. GitHub's closing references were checked only on PR #1420 |
+| 14. Align the template and the opening rules | Not verified | The wording agrees, and one agent judged each of the three test PRs. GitHub's closing references were checked only on PR #1420. `check-body` has no rule on closing keywords, and we chose not to add one |
 
 One criterion is met, one is partly met, eight aren't verified, and four aren't met. The goal is unproven, since a delivery can still pass every check and miss its purpose. #1147 stays open with all 14 criteria as written.
+
+For criterion 7, these parts of the workflow already supply acceptance evidence:
+
+| Owner | What it supplies | What it doesn't show |
+| --- | --- | --- |
+| The agreed scope, from #1183 | The issue's criteria and each authorized change to them | Whether a criterion is met |
+| `test-planning` | An obligation and a test for each criterion | That the criteria together show the goal |
+| `wfctl verify` | Test results and the commit they ran at | What the tests leave out |
+| The review groups, with `resolving-engineering-findings` | Defects in the commits since the group's last run, and what was done about each | The delivery as a whole |
+| `testing-review`, if the repository adds that group | Whether the tests match the test plan | Whether the plan covers the goal |
+| `wfctl pre-open` | Criteria with no planned obligation, and walkthroughs that haven't run | Whether a criterion is met |
+| `opening-a-change` and `check-body` | What the PR says is open, and who decides | Whether the PR's claims are true |
+
+The assessment page reads these results and adds no check of its own.
 
 The comments also asked for the requirement that #1350 changed partway through (FR-022), so we replayed it. At c2d0cdde, before the maintainer narrowed the requirement, wfctl credits a branch with a fix made in a folder that two branches share. Both cases of the later test fail there. They pass at dbe71fd8, after the change, and on this branch. The page no longer asks whether a requirement changed partway through. #1421 covers that question.
 
