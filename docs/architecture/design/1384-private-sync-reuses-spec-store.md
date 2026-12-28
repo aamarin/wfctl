@@ -27,7 +27,7 @@ Write a second module with its own `git add`, `commit`, `fetch`, `merge`, and `p
 
 ## Decision
 
-The sync copies each measurement from the private folder into `measurements/<project>/<branch>/` in the user's checkout, then calls the spec store's function on the `measurements` folder. The messages it prints name the private repository instead of the spec store.
+The sync copies each measurement from the private folder into `measurements/<project>/<branch>/` in the user's checkout, using the spec store's function on the `measurements` folder. That function runs the copy under its own lock, so two syncs can't mix their files. The messages it prints name the private repository instead of the spec store.
 
 ## Diagram
 
@@ -59,8 +59,11 @@ The push sends every unpushed commit on the private checkout's branch, including
 ## Verification
 
 - A test syncs to a scratch repository twice and finds one commit.
+- A test runs a second sync halfway through the first one's copy and finds a matching set of files in every commit.
 - A test leaves another file uncommitted in the checkout and finds it still uncommitted afterward.
 - A test fails the push, runs the sync again, and finds the measurement on the remote once.
+
+A sync waits for a branch that's being written, for up to 10 seconds, and then sends the others without it.
 
 ## Log
 

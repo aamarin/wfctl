@@ -11680,7 +11680,7 @@ def store_measurements_cmd() -> None:
         noun = "measurement" if result.sent == 1 else "measurements"
         _print_plain([f"✓ sent {result.sent} {noun} to the private repository"])
     else:
-        which = "every other" if result.skipped else "every"
+        which = "every other" if result.skipped or result.unready else "every"
         _print_plain([f"✓ {which} measurement is already in the private repository"])
     if result.skipped:
         one = len(result.skipped) == 1
@@ -11688,6 +11688,12 @@ def store_measurements_cmd() -> None:
             f"ℹ {len(result.skipped)} {'measurement' if one else 'measurements'} not sent, since another"
             f" checkout of this project wrote to {'it' if one else 'them'}:"
             f" {', '.join(map(str, result.skipped))}"])
+    if result.unready:
+        noun = "measurement" if len(result.unready) == 1 else "measurements"
+        _print_plain([
+            f"✗ {len(result.unready)} {noun} not sent, and still saved on this machine:",
+            *(f"    {folder} ({why})" for folder, why in result.unready),
+            "    measure each branch again (`wfctl measure <branch>`), then run this again"])
     raise typer.Exit(result.exit_code)
 
 

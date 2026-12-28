@@ -1451,6 +1451,13 @@ push fails, the removal still finishes, and the next one or `wfctl store
 measurements` sends whatever is missing. Sending twice adds no second commit. If
 you delete a measurement from the clone, committing that is up to you.
 
+You can measure and send from several worktrees at once. wfctl sends a branch's
+three files only when they come from one measurement. If they don't match, for
+example because `wfctl measure` was killed, or another `wfctl measure` is still
+writing them after 10 seconds, wfctl sends the other branches and leaves that one
+on this machine. `wfctl store measurements` then names its folder and exits 1. To
+send it, run `wfctl measure <branch>` and then `wfctl store measurements` again.
+
 If you measure one branch on two machines, the copies can conflict. No
 measurement is sent from that clone until you merge by hand, and the message
 gives the command.

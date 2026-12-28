@@ -371,3 +371,7 @@ def test_a_branch_that_stays_busy_is_named_and_the_others_are_sent(machine: Mach
     assert "✗ 1 measurement not sent" in out and str(busy) in out
     assert machine.remote_copies() == []
     whole(machine.remote_copies("42-y")[-1])
+    # What a removal prints about its own branch comes from this.
+    again = machine.sync()
+    assert again.unsent(busy) == "another wfctl is still writing it"
+    assert again.unsent(machine.folder("42-y")) is None

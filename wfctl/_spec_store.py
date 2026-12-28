@@ -599,7 +599,7 @@ def inside_worktree(spec_dir: Path, repo_root: Path) -> bool:
 
 def store(
     spec_dir: str | os.PathLike[str], branch: str, repo_root: str | os.PathLike[str],
-    *, lock_timeout: float = _LOCK_TIMEOUT, measurements: bool = False,
+    *, lock_timeout: float = _LOCK_TIMEOUT, measurements: Callable[[], Collection[str]] | None = None,
 ) -> StoreResult:
     """Commit this branch's spec dir in its spec store, merge the upstream,
     and push.
@@ -629,7 +629,10 @@ def store(
     Measurement files are left out of the commit, since the spec store can be
     public (`measurements-stay-private`). With `measurements` it's the other
     way around: the folder is in the private repository the user named, and the
-    measurements are the only files committed.
+    measurements are the only files committed. It's a function that copies them
+    into the folder and returns their paths there. It runs under the lock, so no
+    other store commits half a copy. Only those paths are committed, since a copy
+    that was cut short can have left others there.
 
     The upstream branch is read from git config and never named here, so the
     store pushes wherever the spec store tracks.
@@ -667,7 +670,8 @@ def store(
         with _lock(os.path.join(found.root, git_dir), lock_timeout) as held:
             if not held:
                 return StoreResult("locked", branch, path, inside, found)
-            return _store(path, branch, repo_root, found, inside, measurements)
+            copied = measurements() if measurements else None
+            return _store(path, branch, repo_root, found, inside, copied)
     except (OSError, subprocess.CalledProcessError) as e:
         return StoreResult("git_failed", branch, path, inside, found, message=_error_text(e))
 
@@ -722,8 +726,10 @@ def acquire_lock(fd: int, timeout: float) -> bool:
 
 
 def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
-           found: Layout, inside: bool, sending: bool = False) -> StoreResult:
-    """`store`'s steps, under its lock. `sending` is its `measurements`."""
+           found: Layout, inside: bool, copied: Collection[str] | None = None) -> StoreResult:
+    """`store`'s steps, under its lock. `copied` is what its `measurements`
+    returned, and None when it stores a spec dir."""
+    sending = copied is not None
     git = Git(found.root)
     name = os.path.basename(os.path.normpath(path))
     # With no upstream the store commits and stops there, since choosing a
@@ -795,7 +801,7 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     # folder with the measurements left out. Leaving one out needs a list of
     # them that is never short, and unstaging one afterwards needs every step in
     # between to succeed. A file that isn't named can't be staged or committed.
-    to_send = named(changed("to send")) if sending else ()
+    to_send = named(tuple(file for file in changed("to send") if file in copied)) if copied is not None else ()
     if sending:
         add = ("add", "-A", "--", *to_send) if to_send else ()
     else:

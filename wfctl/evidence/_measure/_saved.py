@@ -2,13 +2,12 @@
 (`removal-preserves-measurement`)."""
 from __future__ import annotations
 
-import hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
-from wfctl._spec_store import RECORDS_FILE, SUMMARY_FILE
+from wfctl._spec_store import RECORDS_FILE
 
-from . import _collect, _records
+from . import _collect, _files, _records
 
 
 class NotSaved(Exception):
@@ -38,10 +37,9 @@ def _confirm(folder: Path, started: str) -> None:
     """Raise unless `folder` holds a summary made from the records beside it, by
     a collection that began at `started` or later. An earlier measurement is
     valid too, and it lacks whatever the branch did since."""
-    path = folder / RECORDS_FILE
-    written = _records.read_summary(folder / SUMMARY_FILE).get("records", {}).get("sha256")
-    if written != hashlib.sha256(path.read_bytes()).hexdigest():
-        raise NotSaved(f"{SUMMARY_FILE} doesn't match {RECORDS_FILE}")
-    runs = [key for kind, key in _records.read_records(path).by_id if kind == "extraction"]
+    with _files.held(folder):
+        _files.read_whole(folder)
+        stored = _records.read_records(folder / RECORDS_FILE)
+    runs = [key for kind, key in stored.by_id if kind == "extraction"]
     if max(runs, default="") < started:
         raise NotSaved(f"{RECORDS_FILE} is from an earlier run")

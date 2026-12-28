@@ -14,13 +14,13 @@ import shlex
 import subprocess
 import tempfile
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 from urllib.parse import unquote
 
 from wfctl import _spec_store
-from wfctl._spec_store import MEASUREMENT_FILES, SUMMARY_FILE
+from wfctl._spec_store import SUMMARY_FILE
 from wfctl.core import (
     MANIFEST_PATH,
     checkout_id,
@@ -34,6 +34,8 @@ from wfctl.core import (
     spec_root,
     without_git_location,
 )
+
+from . import _files
 
 SETTING = "measurement_repo"
 _FOLDER = "measurements"
@@ -58,23 +60,26 @@ class SyncResult:
 
     `reason` is set for `refused` and `failed`. `sent` counts the measurements
     the push carried, and `skipped` names the folders left alone because
-    another checkout wrote to them.
+    another checkout wrote to them. `unready` holds each folder whose three files
+    couldn't be read as one measurement, with the reason. The next sync tries
+    those again.
     """
 
     state: Literal["unset", "refused", "sent", "current", "failed"]
     reason: str = ""
     sent: int = 0
     skipped: tuple[Path, ...] = ()
+    unready: tuple[tuple[Path, str], ...] = ()
 
     @property
     def exit_code(self) -> int:
-        return 1 if self.state in ("refused", "failed") else 0
+        return 1 if self.unready or self.state in ("refused", "failed") else 0
 
     def unsent(self, folder: Path) -> str | None:
         """Why `folder`'s measurement isn't in the private repository, or None."""
         if folder in self.skipped:
             return "another checkout of this project wrote to it"
-        return self.reason or None
+        return dict(self.unready).get(folder) or self.reason or None
 
 
 def measurement_repo(repo_root: Path) -> Path | None:
@@ -151,15 +156,32 @@ def _sync(repo_root: Path, state_repos: Sequence[str]) -> SyncResult:
         raise MeasurementRepoRefused(f"{repo}: {problem}")
     project = project_name(repo_root)
     here = checkout_id(repo_root)
-    skipped = []
+    skipped: list[Path] = []
+    unready: list[tuple[Path, str]] = []
     copied: set[str] = set()
-    for branch, folder in _measurement_folders(project):
-        if here is None or [mark for mark, _ in recorded_checkouts(folder)] != [here]:
-            skipped.append(folder)
-            continue
-        copied |= {f"{project}/{branch}/{name}"
-                   for name in _copy(folder, repo / _FOLDER / project / branch)}
-    stored = _spec_store.store(repo / _FOLDER, _FOLDER, repo_root, measurements=True)
+
+    def copy() -> set[str]:
+        # Runs under the store's lock. Another sync could otherwise commit half
+        # of this copy, or this one could put back files older than it sent.
+        for branch, folder in _measurement_folders(project):
+            try:
+                with _files.held(folder):
+                    if here is None or [mark for mark, _ in recorded_checkouts(folder)] != [here]:
+                        skipped.append(folder)
+                        continue
+                    files = _files.read_whole(folder)
+            except (_files.NotWhole, OSError) as exc:
+                unready.append((folder, str(exc)))
+                continue
+            _put(files, repo / _FOLDER / project / branch)
+            copied.update(f"{project}/{branch}/{name}" for name in files)
+        return copied
+
+    if any(_measurement_folders(project)):
+        # The store takes a folder that exists.
+        (repo / _FOLDER).mkdir(exist_ok=True)
+    stored = _spec_store.store(repo / _FOLDER, _FOLDER, repo_root, measurements=copy)
+    result = SyncResult("current", skipped=tuple(skipped), unready=tuple(unready))
     if stored.outcome not in ("stored", "already_stored", "no_spec_dir"):
         said = _spec_store.report_lines(stored)[0].split(" ", 1)[1]
         if stored.outcome == "git_failed" and stored.message:
@@ -169,14 +191,12 @@ def _sync(repo_root: Path, state_repos: Sequence[str]) -> SyncResult:
         remedy = _BY_HAND.get(stored.outcome)
         if remedy:
             said += f"; first, {remedy.format(git=f'git -C {shlex.quote(str(repo))}')}"
-        return SyncResult("failed", _without_login(said), skipped=tuple(skipped))
+        return replace(result, state="failed", reason=_without_login(said))
     ignored = sorted(copied & set(_spec_store.left_out(stored, "measurement")))
     if ignored:
-        return SyncResult("failed", f"the private repository ignores {', '.join(ignored)}",
-                          skipped=tuple(skipped))
+        return replace(result, state="failed", reason=f"the private repository ignores {', '.join(ignored)}")
     sent = len({os.path.dirname(file) for file in stored.files})
-    return SyncResult("sent" if stored.outcome == "stored" else "current", sent=sent,
-                      skipped=tuple(skipped))
+    return replace(result, state="sent", sent=sent) if sent else result
 
 
 def _measurement_folders(project: str) -> Iterator[tuple[str, Path]]:
@@ -186,14 +206,12 @@ def _measurement_folders(project: str) -> Iterator[tuple[str, Path]]:
         yield summary.parent.parent.relative_to(root).as_posix(), summary.parent
 
 
-def _copy(source: Path, dest: Path) -> list[str]:
-    """Copy the measurement files that differ, and return the name of each one
-    `source` has. Each is swapped into place whole, since another sync can be
-    committing at that moment."""
-    names = [name for name in MEASUREMENT_FILES if (source / name).is_file()]
+def _put(files: dict[str, bytes], dest: Path) -> None:
+    """Write the files that differ. Each is swapped into place whole, since the
+    clone is the user's own and they can be reading or committing it."""
     dest.mkdir(parents=True, exist_ok=True)
-    for name in names:
-        content, target = (source / name).read_bytes(), dest / name
+    for name, content in files.items():
+        target = dest / name
         if target.is_file() and target.read_bytes() == content:
             continue
         fd, partial = tempfile.mkstemp(dir=dest, prefix=".sending-")
@@ -204,7 +222,6 @@ def _copy(source: Path, dest: Path) -> list[str]:
         except BaseException:
             os.unlink(partial)
             raise
-    return names
 
 
 # --- Which repositories the path may lead to ----------------------------------
