@@ -615,9 +615,9 @@ def store(
 
     The steps, in order (research R8, R9):
 
-    1. `git add -A -- <dir>` and `git commit -- <dir>`. The pathspec on the
-       commit is what leaves another branch's staged files out of this commit
-       and still staged (FR-001).
+    1. Stage the changed files and commit them, naming each one. The names on
+       the commit are what leave another branch's staged files out of this
+       commit and still staged (FR-001).
     2. Fetch the upstream branch alone, then `git merge --no-edit @{u}`. A
        rebase refuses to run while any tracked file is edited, and in a shared
        checkout another branch almost always has one
@@ -767,16 +767,16 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     def failed(proc: subprocess.CompletedProcess[str]) -> StoreResult:
         return result("git_failed", message=_said(proc))
 
-    def unstage(files: tuple[str, ...]) -> subprocess.CompletedProcess[str]:
-        # With no path given, git would unstage everything the user has staged.
-        paths = [f":(top,literal){name}/{file}" for file in files]
-        return git("reset", "-q", "--", *paths) if paths else subprocess.CompletedProcess([], 0, "", "")
+    def named(files: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(f":(top,literal){name}/{file}" for file in files)
 
     # The user or an older wfctl can have staged one, and git refuses every
     # branch's merge while the index holds a file its commit left out. So this
     # comes before the check that ends a store with nothing else to do.
-    if not sending and not _merging(git):
-        unstaged = unstage(changed("kept", "dropped"))
+    # With no path given, git would unstage everything the user has staged.
+    unstage = () if sending else named(changed("kept", "dropped"))
+    if unstage and not _merging(git):
+        unstaged = git("reset", "-q", "--", *unstage)
         if unstaged.returncode:
             return failed(unstaged)
 
@@ -791,23 +791,26 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     if _merging(git):
         return result("merge_in_progress")
 
-    # The files are named rather than matched by a pattern. A sync's pattern
-    # could match nothing, which git refuses, and one that leaves measurements
-    # out of a store would leave out their deletion too.
-    stored = tuple(f":(top,literal){name}/{file}" for file in changed("to send")) if sending else (name,)
-    if stored:
-        added = git("add", "-A", "--", *stored)
+    # Both this step and the commit name each file they take, and never the
+    # folder with the measurements left out. Leaving one out needs a list of
+    # them that is never short, and unstaging one afterwards needs every step in
+    # between to succeed. A file that isn't named can't be staged or committed.
+    to_send = named(changed("to send")) if sending else ()
+    if sending:
+        add = ("add", "-A", "--", *to_send) if to_send else ()
+    else:
+        listed = git("ls-files", "-z", "--modified", "--others", "--exclude-standard", "--", name)
+        if listed.returncode:
+            return failed(listed)
+        # `update-index` takes each name as one file. `add` would take a name
+        # that has become a folder as everything in it, and refuses a stored
+        # file whose folder a rule ignores.
+        to_add = [f"{name}/{file.rstrip('/')}" for file in carried(listed.stdout)]
+        add = ("update-index", "--add", "--replace", "--remove", "--", *to_add) if to_add else ()
+    if add:
+        added = git(*add)
         if added.returncode:
             return failed(added)
-    # Unstaged after the `add` rather than left out of it, since `add` refuses
-    # any path in an ignored folder, even one to leave out. The commit names
-    # them too, because it takes each file from disk and not from the index.
-    if not sending:
-        kept = changed("kept")
-        unstaged = unstage(kept)
-        if unstaged.returncode:
-            return failed(unstaged)
-        stored = (name, *(f":(exclude,top,literal){name}/{file}" for file in kept))
     # `--no-renames` because a rename would print only its new name, and the
     # file it replaced is one the push deletes from the remote.
     against = ["@{u}"] if upstream else []
@@ -823,9 +826,10 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
         return failed(staged)
     in_commit = carried(staged.stdout)
     # With no path given, git would commit everything the user has staged.
-    if in_commit and stored:
+    to_commit = to_send if sending else named(in_commit)
+    if in_commit and to_commit:
         subject = _measurements_subject(in_commit) if sending else _subject(branch, repo_root, in_commit, name)
-        committed = git("commit", "-m", subject, "--", *stored)
+        committed = git("commit", "-m", subject, "--", *to_commit)
         if committed.returncode:
             return failed(committed)
     if not upstream:

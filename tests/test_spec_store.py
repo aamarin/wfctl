@@ -932,7 +932,7 @@ def test_every_git_call_runs_without_a_prompt(
     assert _store(env).outcome == "stored"
 
     verbs = {args[3] for args, _ in calls}
-    assert {"add", "commit", "fetch", "merge", "push"} <= verbs
+    assert {"update-index", "commit", "fetch", "merge", "push"} <= verbs
     for args, kw in calls:
         env_ = kw.get("env")
         assert isinstance(env_, dict), args
