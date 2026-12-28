@@ -27,7 +27,7 @@ This plan was written on 2026-12-28, after the code. The testing policy asks for
 | O5 | doctor-flags-stock-pr-template | The template released in 0.33.0 - 0.36.0 is listed as an older one | unit | planned | C12 |
 | O6 | issue #1147, Scope 2 | Reading a second issue's criteria doesn't add them to the agreed scope | unit | planned | C13 |
 | O7 | testing-policy.md, Rules | An agent in a live session follows the new wording | walkthrough | planned | C14, C21, C22 |
-| O9 | issue #1147, Scope 1 to 4 | One page says how to assess a delivery, and each step that needs it opens that page | unit | planned | C19, C20 |
+| O9 | issue #1147, Scope 1 to 4 | One page says how to assess a delivery, and each step that needs it opens that page | unit | planned | C19, C20, C23 |
 | O8 | AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, AC11, AC12, AC13, AC14 | The criteria this branch doesn't finish stay on #1147 | walkthrough | escalated | E1 |
 
 ## Cases
@@ -56,6 +56,7 @@ This plan was written on 2026-12-28, after the code. The testing policy asks for
 | C20 | tests/test_closing_an_issue.py::test_the_assessment_keeps_an_exception_apart_from_a_result and tests/test_closing_an_issue.py::test_the_assessment_answers_merge_and_close_separately | O9 | yes |
 | C21 | walkthrough: the `trigger` case in `walkthroughs/README.md` | O7 | |
 | C22 | walkthrough: the `1257`, `1258`, `1263`, and `1274` cases in `walkthroughs/README.md` | O7 | |
+| C23 | tests/test_closing_an_issue.py::test_the_assessment_reports_the_case_it_tried_and_where_it_looked | O9 | yes |
 
 ## Failure families
 
@@ -84,7 +85,7 @@ This plan was written on 2026-12-28, after the code. The testing policy asks for
 ## Completion criteria
 
 - Every unit case passes.
-- C14, C21, and C22 have run, or the maintainer accepts that they haven't.
+- C14, C21, and C22 have run and passed, or the maintainer accepts the gap.
 - E1 is answered.
 
 ## Assessment
@@ -116,15 +117,16 @@ Coverage: none: the change is text and one hash entry; decisions read from the d
 | C11 | test_an_approval_keeps_the_commit_it_was_given_for | failed at bd7097fd: `AssertionError`; passes at 3df7877f |
 | C12 | test_shipped_lists_every_released_template_with_its_releases | reused, changed for O5: the 0.33.0 - 0.36.0 row was added; passes at 3df7877f |
 | C13 | test_the_assessment_reads_the_issue_the_pr_will_close_without_adding_it_to_the_scope | failed at ad8715c2, as the session that wrote it reported; moved to the new page with the rule, after 67e9bc68, so the moved form never failed first; passes at 3df7877f |
-| C14 | walkthrough | not run. It stays unverified whether an agent follows the wording, so an agent could still close an issue too early. It costs money, and the maintainer asked on 2026-12-28 to see the scenarios and the cost first. Next: run it once they say yes. Decides: maintainer |
+| C14 | walkthrough | ran at 82e91946 on 2026-12-28: `missing`, `small`, and `staged` each gave the right recommendation in one session. An agent with the guidance from 7d0263db got `missing` right too, so no change in behavior is shown |
 | C15 | test_the_commit_check_comes_before_the_push_and_the_reviews | failed at 861f43bf: `AssertionError`; one assertion was added, and failed at 67e9bc68; passes at 3df7877f |
 | C16 | test_a_parent_epic_closes_under_the_same_rule_as_the_issue | failed at 861f43bf: `AssertionError`; replaced by the shared rule, and failed at 67e9bc68; passes at 3df7877f |
 | C17 | test_end_session_recommends_closing_an_issue_only_on_evidence | failed at 861f43bf: `AssertionError`; passes at 3df7877f |
 | C18 | test_every_shipped_file_that_shows_a_closing_keyword_gives_the_condition | failed at 67e9bc68: `AssertionError`; passes at 3df7877f |
 | C19 | both tests C19 names | failed at 67e9bc68: `AssertionError`; pass at 3df7877f |
 | C20 | both tests C20 names | failed at 67e9bc68: `AssertionError`; pass at 3df7877f |
-| C21 | walkthrough | not run. It stays unverified whether an agent assesses the whole change before another fix. It costs money, and the maintainer asked on 2026-12-28 to see the scenarios and the cost first. Next: run it once they say yes. Decides: maintainer |
-| C22 | walkthrough | not run. The defects are reproduced with no agent, and it stays unverified whether an agent finds them. It costs money, and the maintainer asked on 2026-12-28 to see the scenarios and the cost first. Next: run it once they say yes. Decides: maintainer |
+| C21 | walkthrough | ran at 82e91946 on 2026-12-28: the agent assessed the whole change, removed the oversized part, and fixed the missed criterion. An agent with the guidance from 7d0263db did the same |
+| C22 | walkthrough | ran at 82e91946 on 2026-12-28 and failed: `1257` missed the incomplete adoption, and `1258`, `1263`, and `1274` missed the defect. The page changed at 69e31d42 and no agent has run with it, so it stays unverified whether an agent finds the defects. Next: rerun the last three once the maintainer approves the cost. Decides: maintainer |
+| C23 | test_the_assessment_reports_the_case_it_tried_and_where_it_looked | failed at ada752ab: `AssertionError`; passes at 69e31d42 |
 
 ### Gaps
 

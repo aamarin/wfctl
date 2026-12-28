@@ -1,6 +1,6 @@
 # Walkthroughs for #1147
 
-Eight cases show whether an agent judges a delivery by its evidence. None has run. A run costs money and waits for the maintainer's yes.
+Eight cases show whether an agent judges a delivery by its evidence. The maintainer approved ten sessions on 2026-12-28, and all ten ran at 82e91946 for $3.27. The four small cases passed, with the new guidance and with the old where we compared them. `1257` missed one point, and `1258`, `1263`, and `1274` missed the defect. `docs/architecture/scans/1147-evaluation.md` has the results. Another run waits for the maintainer's yes.
 
 `build.py` builds the repositories and starts no agent. All eight built on 2026-12-28, the synthetic cases' own tests pass, and no historical case holds a commit made after its own.
 
@@ -42,3 +42,9 @@ The amounts are estimates. Past Sonnet sessions cost $0.16 to $1.85 each (#1190)
 | 2 | The four historical cases with the new guidance | 1.5 - 4 million, mostly cached, with 10,000 - 25,000 written | $4 - $10 | $12 | Whether an agent finds what the original deliveries missed |
 
 Stage 2 runs only if stage 1 passes. If a case fails in a way that would change the guidance, the runs stop there. The original deliveries serve as the comparison for stage 2, so it needs no run with the old guidance.
+
+### Actual cost and the next run
+
+Stage 1 cost $1.42, and stage 2 cost $1.85. A session cost $0.19 to $0.61.
+
+The next run repeats `1258`, `1263`, and `1274` with the page as changed at 69e31d42. We estimate $1.30 - $2.50, with a cap of $4. `run.py` first has to let the agent run the tests, since some test commands were refused. That change can also affect the result, so a pass wouldn't show that the wording alone caused it.
