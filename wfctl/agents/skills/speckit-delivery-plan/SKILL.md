@@ -128,9 +128,9 @@ since wfctl reads any key in the `Issue` cell as this feature claiming it:
    cell reads the key and `(existing)`, such as `#812 (existing)`. If the
    existing issue asks for exactly this slice, `Closes With` gives the
    tracker's closing keyword, such as `Closes #812`. That's the plan, and
-   `opening-a-change` Step 4 decides the form when the PR opens.
-   If it covers more work, `Closes With` says the PR references that issue
-   rather than closing it, since the rest of its work is still open.
+   `opening-a-change` Step 4 decides the form when the PR opens. If the
+   existing issue covers more work, `Closes With` says the PR references that
+   issue rather than closing it, since the rest of its work is still open.
 2. The skill held a security finding: the `Issue` cell reads `_(TBD)_ held`,
    and `Closes With` holds the first line of the reason wfctl gave.
 3. The user declined both the comment and a new issue: the `Issue` cell reads
