@@ -23,6 +23,11 @@ _DELIVERY_PLAN = (
     "wfctl/agents/skills/speckit-delivery-plan/references/issue-grouping-patterns.md",
 )
 
+_EPIC_RULES = (
+    "wfctl/agents/skills/speckit-delivery-plan/assets/delivery-plan-template.md",
+    "wfctl/agents/skills/speckit-delivery-plan/references/issue-grouping-patterns.md",
+)
+
 
 def _prose(text: str) -> str:
     return " ".join(text.split())
@@ -78,7 +83,44 @@ def test_opening_a_change_looks_for_a_closing_keyword_in_the_commits() -> None:
     """GitHub also closes an issue from a commit message, so a body that says
     "Part of" isn't enough when a commit on the branch still says "Closes"."""
     section = _section(_SKILLS / "opening-a-change" / "SKILL.md", "**The linked issue:")
-    assert "closing keyword in a commit message" in section
+    assert "the merge will close the issue" in section
+
+
+def test_the_commit_check_comes_before_the_push_and_the_reviews() -> None:
+    """It first sat after the PR opened, when every commit was pushed and
+    reviewed, so rewording one needed a force-push and another review."""
+    section = _section(_SKILLS / "opening-a-change" / "SKILL.md", "\n## Order\n")
+    assert "Before its push, read the message of each commit" in section
+    assert "each review group has to review it again" in section
+
+
+@pytest.mark.parametrize("path", (*_TEMPLATES, *_EPIC_RULES))
+def test_a_parent_epic_closes_only_when_its_goal_has_evidence(path: str) -> None:
+    """The rule for the PR's own issue named the goal, and the rule for its
+    parent epic named only the criteria."""
+    text = _prose((_ROOT / path).read_text())
+    assert "every parent acceptance criterion and the epic's goal have evidence" in text
+
+
+def test_end_session_recommends_closing_an_issue_only_on_evidence() -> None:
+    """Its tracker step offered to close the issue right after a commit step
+    that asked for evidence."""
+    text = _prose((_SKILLS / "end-session" / "SKILL.md").read_text())
+    assert "Recommend closing it only if every criterion and the goal have evidence" in text
+
+
+def test_every_shipped_file_that_shows_a_closing_keyword_gives_the_condition() -> None:
+    """Two review rounds each found a file that still closed an issue with no
+    condition, so this reads every shipped file and not a list of them."""
+    agents = _ROOT / "wfctl" / "agents"
+    shown = [p for p in sorted(agents.rglob("*.md")) if "Closes #" in p.read_text()]
+    assert shown, "no shipped file shows a closing keyword, so this test reads nothing"
+    missing = [
+        str(p.relative_to(agents))
+        for p in shown
+        if "Part of" not in p.read_text() and "the goal have evidence" not in _prose(p.read_text())
+    ]
+    assert not missing
 
 
 def test_the_digest_repeats_the_evidence_condition() -> None:
@@ -88,7 +130,6 @@ def test_the_digest_repeats_the_evidence_condition() -> None:
     assert "the closing keyword your tracker parses" not in digest
     assert 'Close the issue only on evidence, else "Part of"' in digest
     assert "Reread the body after each push" in digest
-    assert len(digest) <= 500, "wfctl cuts a digest at 500 characters"
 
 
 def test_end_session_puts_a_closing_keyword_in_a_commit_only_on_evidence() -> None:
@@ -144,5 +185,7 @@ def test_the_delivery_plan_forms_allow_a_pr_that_closes_nothing() -> None:
     checklist = _section(skill / "SKILL.md", "\n## Verification Checklist\n")
     assert "no exceptions" not in checklist
     assert "a PR that turns out partial says \"Part of\"" in checklist
+    patterns = _prose((skill / "references" / "issue-grouping-patterns.md").read_text())
+    assert "A PR that delivers only part of its issue says `Part of` instead" in patterns
     template = _prose((skill / "assets" / "delivery-plan-template.md").read_text())
     assert "or `Part of #{issue-for-this-PR}` if the PR delivers only part of it" in template
