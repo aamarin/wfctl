@@ -1358,3 +1358,102 @@ def test_the_skill_says_when_its_reminder_comes_back_and_when_it_doesnt(part: st
     """On #1371, the session restarted after a failed correction, and the agent
     corrected the rules again without opening this skill (#1346)."""
     assert part in _flat(_core_section("After a restart or a compaction"))
+
+
+# --- fixing a finding on a plan --------------------------------------------------
+
+_PLAN_PAGE = _CORE_DIR / "references" / "plan-corrections.md"
+_PLAN_PAGE_PATH = (
+    ".agents/skills/resolving-engineering-findings/references/plan-corrections.md"
+)
+_TEST_PLANNING = _SKILLS / "test-planning" / "SKILL.md"
+
+
+def _plan_page() -> str:
+    """A missing page reads as empty, so each part fails on its own assertion
+    and not on a file error."""
+    return _flat(_PLAN_PAGE.read_text()) if _PLAN_PAGE.is_file() else ""
+
+
+_PLAN_PAGE_PARTS = [
+    pytest.param("It covers only those two files", id="plans-only"),
+    pytest.param("even when there's only one", id="one-finding"),
+    pytest.param(
+        "Start where the case it settles starts, and read the current text or "
+        "code at each step until you reach the result",
+        id="follow",
+    ),
+    pytest.param("The result includes the check that shows it", id="check"),
+    pytest.param("If no check shows it, say so in your reply", id="no-check"),
+    pytest.param("Open every source it cites", id="sources"),
+    pytest.param("Read the fixes together", id="together"),
+    pytest.param("Change a fix that doesn't hold", id="change"),
+    pytest.param("That includes a fix a reviewer suggested", id="suggested"),
+    pytest.param("a fix you add or change later, before you edit for it", id="later"),
+    pytest.param(
+        "This page doesn't change which findings get fixed, the counts, the order "
+        "of the fixes, the approvals, or when to stop",
+        id="nothing-else",
+    ),
+]
+
+
+@pytest.mark.parametrize("part", _PLAN_PAGE_PARTS)
+def test_a_fix_to_a_plan_is_checked_before_the_edit(part: str) -> None:
+    """The first correction of #1346's test plan settled its twelve findings, and
+    its own edits caused four of the next review's five. One guessed which
+    section an agent would reach, and one cited a row that wasn't there."""
+    assert part in _plan_page()
+
+
+def test_the_steps_for_a_plan_fix_come_in_order() -> None:
+    """Reading the fixes together before each one is followed through would
+    compare fixes that don't hold."""
+    page = _plan_page()
+    found = [page.find(str(p.values[0])) for p in _PLAN_PAGE_PARTS]
+    assert -1 not in found
+    assert found == sorted(found)
+
+
+def _numbered_step(path: Path, lead_in: str, number: int) -> str:
+    """One top-level numbered step from the list after a line, whitespace
+    collapsed. The line is the one just above the list, since the revise mode
+    has an earlier list under the same heading."""
+    _, body = path.read_text().split(f"\n{lead_in}\n")
+    steps = re.split(r"^(\d+)\. ", body, flags=re.MULTILINE)
+    return " ".join(steps[steps.index(str(number)) + 1].split())
+
+
+@pytest.mark.parametrize(
+    ("path", "lead_in", "edit"),
+    [
+        pytest.param(
+            _TEST_PLANNING,
+            "## Steps",
+            "change the plan so that evidence no longer holds",
+            id="test-planning",
+        ),
+        pytest.param(
+            _PLAN_REVIEW,
+            "Then take these steps:",
+            "Edit `FEATURE_DIR/plan.md` so that each BLOCKER's evidence no longer holds",
+            id="revise-mode",
+        ),
+    ],
+)
+def test_each_place_that_fixes_a_plan_checks_the_fix_first(
+    path: Path, lead_in: str, edit: str
+) -> None:
+    """The page helps only when the agent opens it before the edit, and nothing
+    else on either path checks a fix (#1346)."""
+    step = _numbered_step(path, lead_in, 2)
+    assert edit in step
+    assert _PLAN_PAGE_PATH in step
+    assert step.index(_PLAN_PAGE_PATH) < step.index(edit)
+
+
+def test_the_revise_mode_follows_a_suggestion_only_when_it_holds() -> None:
+    """The mode told the agent to follow a reviewer's suggested response, even
+    one that checking had ruled out (TR-025 on #1346)."""
+    step = _numbered_step(_PLAN_REVIEW, "Then take these steps:", 2)
+    assert "following its suggested response where it gives one that holds" in step
