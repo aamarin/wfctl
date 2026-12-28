@@ -42,6 +42,14 @@ def test_pre_open_looks_for_a_way_the_goal_fails_with_every_criterion_met() -> N
     assert "the goal is unproven, and the PR body says so" in section
 
 
+def test_pre_open_keeps_an_unfixed_security_case_out_of_the_pr_body() -> None:
+    """When the goal is a security control, the case the agent names can be a
+    working bypass, and a public PR keeps it in the edit history."""
+    section = _section(_SKILLS / "pre-open" / "SKILL.md", "\n## Go through the agreed criteria\n")
+    assert "If the case is a security weakness that isn't fixed, keep its details out of the PR body" in section
+    assert "`.agents/skills/resolving-engineering-findings/SKILL.md` step 6" in section
+
+
 def test_pre_open_reads_the_issue_the_pr_will_close_without_adding_it_to_the_scope() -> None:
     """#1395 closed #1392 from a branch that had saved #1245's text, so nothing
     read #1392's criteria. Reading them mustn't turn them into agreed work."""
@@ -64,6 +72,14 @@ def test_opening_a_change_reads_the_body_again_after_each_push() -> None:
     section = _section(_SKILLS / "opening-a-change" / "SKILL.md", "\n## After each push\n")
     for part in ("the commit it names", "what it delivers", "follow-ups"):
         assert part in section
+
+
+def test_an_approval_keeps_the_commit_it_was_given_for() -> None:
+    """Told only to update the commit, an agent could write the new one beside
+    an older approval, and the maintainer would read an approval nobody gave."""
+    section = _section(_SKILLS / "opening-a-change" / "SKILL.md", "\n## After each push\n")
+    assert "keeps the commit it was given for" in section
+    assert "along with any test result or approval" not in section
 
 
 @pytest.mark.parametrize("path", _TEMPLATES)
