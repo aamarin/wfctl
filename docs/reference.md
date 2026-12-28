@@ -1455,8 +1455,10 @@ Before you set a path, check two things:
    Any other commit you haven't pushed from that clone goes with it.
 
 wfctl refuses a path that is the code repository, the spec store, or the state
-repository, or that shares a remote with one of them. It compares the owner and
-repository name and ignores the host, since an SSH alias can hide it. The path
+repository, or that shares a remote or any commit with one of them. A private
+fork of your project is refused too, so use a repository that started on its
+own. For remotes, wfctl compares the owner and repository name and ignores the
+host, since an SSH alias can hide it. The path
 also has to be the top of a checkout whose branch has an upstream. wfctl checks
 all of this again each time it sends.
 

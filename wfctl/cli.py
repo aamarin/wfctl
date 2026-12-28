@@ -5226,7 +5226,8 @@ def measurement_repo_cmd(
 
     Measurements stay on this machine until you set one. The path has to be the
     top of a checkout whose branch has an upstream, and it can't be the code,
-    the spec store, or the state repository, or share a remote with one of them.
+    the spec store, or the state repository, or share a remote or a commit with
+    one of them.
 
     Saved as `measurement_repo` in the main checkout's
     `.wf-skills-manifest.json`, which Git ignores, so the path is never

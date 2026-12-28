@@ -213,9 +213,28 @@ def _problem(path: Path, repo_root: Path, state_repos: Sequence[str]) -> str | N
     for owner, other in others:
         if other.is_dir() and ours & _remote_names(other):
             return f"its remote is the same repository as the {owner}'s"
+    # An address can't always show it. A clone made from a local folder pushes
+    # into that folder, and some hosts give one repository unrelated paths.
+    for owner, other in others:
+        if other.is_dir() and _share_commits(path, other):
+            return f"it shares commits with the {owner}"
     if _spec_store.layout(path, repo_root).kind != "store":
         return "its branch has no upstream to push to"
     return None
+
+
+def _share_commits(one: Path, other: Path) -> bool:
+    """Whether either repository holds a commit the other's history starts from.
+
+    Both ways round, since a shallow clone's history starts partway through the
+    full one's. A private fork of a public repository reads as a copy too, and
+    refusing it is the safe answer, since a merge back would publish what it holds.
+    """
+    return any(
+        _git(there, "rev-list", "--no-walk", "--ignore-missing", *starts)
+        for here, there in ((one, other), (other, one))
+        if (starts := _git(here, "rev-list", "--max-parents=0", "--all").split())
+    )
 
 
 def _remote_names(repo: Path) -> set[str]:
@@ -244,7 +263,8 @@ def _owner_and_name(url: str, repo: Path) -> str:
         path = over_ssh.group(1)
     else:
         path = os.path.normpath(repo / url)
-    parts = [part for part in path.lower().split("/") if part not in ("", ".", ".git")]
+    # Azure DevOps puts `_git` before the name over HTTPS and not over SSH.
+    parts = [part for part in path.lower().split("/") if part not in ("", ".", ".git", "_git")]
     return "/".join(parts[-2:]).removesuffix(".git")
 
 
@@ -264,7 +284,8 @@ def _git(repo: Path, *args: str) -> str:
 
 
 def _env() -> dict[str, str]:
-    return without_git_location(_spec_store.quiet_env())
+    # A partial clone would otherwise download a commit it's asked about.
+    return {**without_git_location(_spec_store.quiet_env()), "GIT_NO_LAZY_FETCH": "1"}
 
 
 def _without_login(text: str) -> str:
