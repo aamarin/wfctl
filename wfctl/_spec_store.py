@@ -42,11 +42,6 @@ def is_measurement(path: str) -> bool:
     return path.rsplit("/", 1)[-1].lower() in MEASUREMENT_FILES
 
 
-# Matched from the top of the store, so the spec folder's own name is never
-# part of a pattern.
-_LEAVE_OUT = tuple(f":(exclude,top,glob,icase)**/{name}" for name in MEASUREMENT_FILES)
-
-
 def quiet_env(ssh_command: str | None = None) -> dict[str, str]:
     """The environment every git call here runs with, so that none of them
     can wait on a person.
@@ -331,7 +326,8 @@ def unstored(
     pushed state that no command could ever reach would leave `check specs`
     failing for good in a `store_no_upstream` layout.
 
-    A changed measurement isn't counted, since the store never commits one. An
+    A changed measurement isn't counted, since the store never commits one, but
+    a deleted one is, since taking it out of the store has to reach the remote. An
     unpushed commit that holds one still counts, because that folder does need
     a push. With `measurements`, for the private repository, only the changed
     measurements are counted, and not a deleted one, since a sync only adds. A failing `git status`
@@ -352,9 +348,12 @@ def unstored(
         touched = {entry[3:]}
         if "R" in entry[:2] or "C" in entry[:2]:
             touched.add(next(fields, ""))
+        # "AD" was staged and then deleted, so the last commit never had it.
+        deleted = "D" in entry[:2] and entry[:2] != "AD"
         if measurements and "D" in entry[:2]:
             continue
-        for name in {_folder(p) for p in touched if "/" in p and is_measurement(p) is measurements}:
+        for name in {_folder(p) for p in touched
+                     if "/" in p and (is_measurement(p) is measurements or deleted)}:
             counts[name] = counts.get(name, 0) + 1
     log = _read(top, "log", "-z", "--format=", "--name-only", "@{u}..HEAD", "--", *specs)
     unpushed = {_folder(p) for p in (log or "").split("\0") if "/" in p}
@@ -710,18 +709,21 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     # Every comparison that would be made with `@{u}` is made with `HEAD`.
     upstream = found.kind == "store"
     ignored = _hidden_here(found.root, name)
-    changed = _changed_measurements(git, name)
+    changed, gone = _changed_measurements(git, name)
     measurements = () if sending else changed
-    # Git refuses to add a path that matches nothing, which a pattern for a file
-    # the private repository ignores would do, so the files are named instead.
-    stored = tuple(f":(top,literal){name}/{file}" for file in changed) if sending else (name, *_LEAVE_OUT)
+    # The files are named rather than matched by a pattern. A sync's pattern
+    # could match nothing, which git refuses, and one that leaves measurements
+    # out of a store would leave out their deletion too.
+    stored = (tuple(f":(top,literal){name}/{file}" for file in changed) if sending
+              else (name, *(f":(exclude,top,literal){name}/{file}" for file in changed)))
 
     # A sync carries no deletion. The repository is the user's own, and one they
     # staged there goes in a commit of theirs.
     only = ["--diff-filter=d"] if sending else []
 
     def carried(nul_separated: str) -> tuple[str, ...]:
-        return tuple(f for f in _in_folder(nul_separated) if is_measurement(f) is sending)
+        return tuple(f for f in _in_folder(nul_separated) if is_measurement(f) is sending
+                     or not (sending or os.path.lexists(os.path.join(found.root, name, f))))
 
     def result(
         outcome: Outcome, files: tuple[str, ...] = (),
@@ -742,8 +744,9 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     # The user or an older wfctl can have staged one, and git refuses every
     # branch's merge while the index holds a file its commit left out. So this
     # comes before the check that ends a store with nothing else to do.
-    if measurements and not _merging(git):
-        unstaged = git("reset", "-q", "--", *(f":(top,literal){name}/{path}" for path in measurements))
+    unstage = () if sending else (*changed, *gone)
+    if unstage and not _merging(git):
+        unstaged = git("reset", "-q", "--", *(f":(top,literal){name}/{path}" for path in unstage))
         if unstaged.returncode:
             return failed(unstaged)
 
@@ -830,6 +833,11 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
         held = _holding_measurements(git, f"{tip[0]}..HEAD" if known else "HEAD")
         if isinstance(held, subprocess.CompletedProcess):
             return result("git_failed", files, message=_said(held))
+        if held and tip and not known:
+            return result("git_failed", files, message=(
+                f"a push address of {found.remote} has commits this machine doesn't, so wfctl can't tell"
+                " whether it would receive an old measurement\n"
+                f"to see the addresses, run `{_list_addresses(found.root, found.remote)}`"))
         if held:
             return result("holds_measurement", files, commits=held, message=found.remote)
 
@@ -850,12 +858,23 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     return result("stored", files, sha=sha)
 
 
-def _changed_measurements(git: Git, name: str) -> tuple[str, ...]:
-    """The measurement files under `name` that differ from the last commit,
-    relative to it. A deleted one isn't listed, since no file is left behind."""
+def _changed_measurements(git: Git, name: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The measurement files under `name` that differ from the last commit, and
+    the ones staged and then deleted, which only the index still has. Both are
+    relative to `name`. A committed one that was deleted is in neither."""
     listed = git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", name)
-    changed = [entry[3:] for entry in listed.stdout.split("\0") if entry and "D" not in entry[:2]]
-    return tuple(sorted(p for p in _in_folder("\0".join(changed)) if is_measurement(p)))
+    listed.check_returncode()
+    entries = [entry for entry in listed.stdout.split("\0") if entry]
+
+    def named(paths: list[str]) -> tuple[str, ...]:
+        return tuple(sorted(p for p in _in_folder("\0".join(paths)) if is_measurement(p)))
+
+    return (named([entry[3:] for entry in entries if "D" not in entry[:2]]),
+            named([entry[3:] for entry in entries if entry[:2] == "AD"]))
+
+
+def _list_addresses(root: str, remote: str) -> str:
+    return f"git -C {shlex.quote(root)} remote get-url --push --all {remote}"
 
 
 def _other_push_addresses(git: Git, remote: str) -> tuple[str, ...]:
@@ -1149,7 +1168,8 @@ def _outcome_lines(result: StoreResult) -> list[str]:
             "    run `wfctl store specs` again to merge and push",
         ]
     root = result.layout.root if result.layout else ""
-    folders = ", ".join(f"{f}/" for f in result.folders)
+    # The private repository is the user's own, so a file can be at its top.
+    folders = ", ".join(f if os.path.isfile(os.path.join(root, f)) else f"{f}/" for f in result.folders)
     # A conflict and an unfinished merge both stop every branch's store, since
     # each store merges the same upstream into the same checkout. So each says
     # that, and names the git commands a person runs to clear it (PR-011).
@@ -1173,11 +1193,10 @@ def _outcome_lines(result: StoreResult) -> list[str]:
         what = (f"commit {result.commits[0]} holds a measurement" if len(result.commits) == 1
                 else f"{len(result.commits)} earlier commits hold a measurement")
         remote = result.message
-        listing = f"git -C {shlex.quote(root)} remote get-url --push --all {remote}"
         return [
             f"✗ not pushed: {what}, and a push address of {remote} doesn't have it",
             "    every branch's store fails until that address is removed",
-            f"    to see the addresses, run `{listing}`",
+            f"    to see the addresses, run `{_list_addresses(root, remote)}`",
         ]
     if result.outcome == "holds_measurement":
         one = len(result.commits) == 1
