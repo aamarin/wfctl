@@ -2,7 +2,9 @@
 
 ## Core Rule
 
-One PR closes exactly one issue.
+Plan one issue for each PR. A PR closes at most one issue, plus its parent epic if
+it finishes the epic. If a PR delivers only part of its issue, it says "Part of"
+and the issue stays open.
 
 Use `tasks.md` as an implementation checklist inside the issue body. Do not create
 one GitHub issue per task unless the user explicitly asks for that high-granularity
@@ -41,7 +43,7 @@ workflow.
 - Issue C: `[338] Scenario activation and validation`
 
 Each issue closes with its own PR. If a parent epic issue exists, the final PR may
-also close the parent after all child issues are complete.
+also close the parent, under the condition Pattern 4 gives.
 
 ---
 
@@ -90,8 +92,9 @@ Parent issue (#251): umbrella, stays open until all PRs merge
 - PR 2 description: `Closes #266`
 - PR 3 description: `Closes #267, Closes #251`
 
-The parent close is allowed only on the final PR and only when the parent issue's
-acceptance criteria are fully satisfied.
+These are the planned forms. When each PR opens, `opening-a-change` Step 4 decides
+whether it closes its issue or says `Part of`. The parent close follows the same
+rule, and only the final PR can carry it.
 
 ---
 

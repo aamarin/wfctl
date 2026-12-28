@@ -14,10 +14,11 @@
 
 **Rationale**: {Single PR / Multiple PRs}. {One sentence explaining why — mutual dependency, independent stories, etc.}
 
-**PR closes**: `{Closes #{issue-for-this-PR}}`
+**PR closes**: `{Closes #{issue-for-this-PR}}`, or `Part of #{issue-for-this-PR}`
 
-If this is the final PR for a parent epic and all parent acceptance criteria are
-satisfied, add the parent close separately: `{Closes #{parent}}`.
+If this is the final PR for a parent epic, add the parent close separately:
+`{Closes #{parent}}`. `opening-a-change` Step 4 decides which form each issue gets
+when the PR opens.
 
 ---
 

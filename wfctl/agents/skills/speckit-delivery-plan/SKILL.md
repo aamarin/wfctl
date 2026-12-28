@@ -213,7 +213,9 @@ issue. **Never close multiple issues from one PR.**
 
 ## Issue Grouping Rules
 
-**The rule: one PR closes exactly one issue.** Always.
+**The rule: plan one issue for each PR.** A PR closes at most one issue, plus its
+parent epic if it finishes the epic. When the PR opens, `opening-a-change` Step 4
+decides whether it closes the issue or says "Part of".
 
 | Pattern | When to use | Result |
 |---------|------------|--------|
@@ -282,7 +284,7 @@ Before marking decompose complete:
 
 - [ ] `delivery.md` written to `specs/{key}-{feature}/delivery.md`
 - [ ] PR count justified with rationale (single vs. multiple)
-- [ ] Issue count equals PR count — one issue per PR, no exceptions
+- [ ] Issue count equals PR count, since the plan gives each PR one issue
 - [ ] Every task assigned to exactly one wave
 - [ ] Issues created and numbered, or none were needed, or the host refused and
       a `wfctl report-block issue-create` says so
@@ -290,7 +292,8 @@ Before marking decompose complete:
       column, replacing the placeholder it was drafted with — `wfctl status`
       reads decompose as unfinished while any row still lacks a key, and
       re-running this skill is not what fills them in
-- [ ] Each issue's `Closes` line references exactly one PR
+- [ ] Each issue's `Closes` line references exactly one PR. That's the plan, and
+      a PR that turns out partial says "Part of" instead
 - [ ] Sub-feature issues linked to parent epic issue (if L-size split)
 
 ---

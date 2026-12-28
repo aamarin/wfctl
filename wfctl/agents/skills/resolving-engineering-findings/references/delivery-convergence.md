@@ -77,7 +77,12 @@ Missing or incomplete history is unknown, not zero. If you can't recover it,
 reassess as if the count had reached two, and say that's the reason. If the
 saved rounds already show two, give those defects as the reason instead.
 
-Then answer these:
+Then read the whole change as one delivery, and not only the newest fixes, as
+`delivery-assessment.md` says. Say whether each agreed criterion is met, and which
+part of the change is larger than the goal needs. Do this before another
+correction, since each review round reads only the commits since the last one.
+
+With that result, answer these:
 
 1. Is the design still right for the agreed outcome?
 2. Which component should own the rule? `reassessment.md` has the question.
