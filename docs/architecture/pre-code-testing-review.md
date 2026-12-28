@@ -30,8 +30,10 @@ pipeline step and no approval of its own:
    carries the findings on this path, so an open BLOCKER stops the change before
    code, and the agent asks the person who decides it right away. The agent
    doesn't refine the plan first, as it does on the no-spec route. Once the
-   person answers, the agent refines the plan to match, and the reviewer
-   assesses it again.
+   person answers, the agent records the answer and refines the plan if the
+   answer changes it. The reviewer then assesses the plan again either way, so
+   a deferral to another issue closes the BLOCKER. A reply that decides nothing
+   leaves it open.
 2. On the no-spec route, step 4 of the design passes runs the testing reviewer
    after `/test-planning` and before the failing test. When a BLOCKER finding
    is open, the agent refines the plan with `/test-planning` and the reviewer
@@ -240,3 +242,4 @@ removes none.
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-28  amended     — an exception for the plan review no longer lets implementation start without a testing review, wfctl holds the step, and the testing review can run on its own (#1367)
 - 2026-12-28  amended     — if the plan review has an exception, an open BLOCKER goes to the person who decides it right away, with no refinement first (maintainer's decision, #1367)
+- 2026-12-28  amended     — after an answer on that path, the reviewer assesses the plan again whether or not the answer changed it (maintainer's decision, #1367)
