@@ -83,6 +83,8 @@ class _Remote:
 
     def __init__(self, repo: Path) -> None:
         self.git = _spec_store.Git(str(repo), strip_location=True)
+        # `git replace` can show another commit in place of the remote's latest.
+        self.git.env["GIT_NO_REPLACE_OBJECTS"] = "1"
         branch = _spec_store.local_branch(str(repo))
         self.remote = self._setting(f"branch.{branch}.remote")
         self.ref = self._setting(f"branch.{branch}.merge")
@@ -106,7 +108,9 @@ class _Remote:
                 raise Failed(f"{self.remote} has no branch {self.ref.removeprefix('refs/heads/')}")
             if self._has(found):
                 return found
-            self._network("fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules",
+            # Without `--refmap=`, this also updates the clone's `origin/main`,
+            # and syncs that run at once fail on its lock.
+            self._network("fetch", "--refmap=", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules",
                           self.remote, self.ref)
             if self._has(found):
                 return found
@@ -165,7 +169,8 @@ class _Scratch:
         """The commit that adds what's new in `offered`, or None, and how many
         folders it changes."""
         for folder, files in offered.items():
-            (self.ours / folder).mkdir(parents=True)
+            # `feat/add` makes the folder that a deleted `feat` needs too.
+            (self.ours / folder).mkdir(parents=True, exist_ok=True)
             for name, content in files.items():
                 (self.ours / folder / name).write_bytes(content)
         self._git("read-tree", self.tip)
