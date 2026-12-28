@@ -202,6 +202,19 @@ _ACCEPTED_GAP = {
             "The parent close follows the same rule",
         ),
     ),
+    "issue-grouping-sub-features": (
+        _PLAN_FORMS[1],
+        "\n## Pattern 2: Sub-Feature Split\n",
+        ("the final PR may also close the parent, under the condition Pattern 4 gives",),
+    ),
+    "delivery-plan-skill": (
+        "wfctl/agents/skills/speckit-delivery-plan/SKILL.md",
+        "\n## Issue Grouping Rules\n",
+        (
+            "`opening-a-change` Step 4 decides whether it closes the issue or says \"Part of\","
+            " and the parent epic follows the same rule.",
+        ),
+    ),
     "commit-check": (
         "wfctl/agents/skills/opening-a-change/SKILL.md",
         "\n## Order\n",
@@ -214,6 +227,21 @@ _ACCEPTED_GAP = {
             "Use a closing keyword only when every criterion and the goal have evidence now,"
             " or the maintainer accepted the gap.",
         ),
+    ),
+    "linked-issue-check": (
+        "wfctl/agents/skills/opening-a-change/SKILL.md",
+        "\n## Step 6: Fill the sidebar\n",
+        ("If the list names an issue that Step 4 says to leave open, take the closing keyword out",),
+    ),
+    "after-each-push": (
+        "wfctl/agents/skills/opening-a-change/SKILL.md",
+        "\n## After each push\n",
+        ("whether it still closes its issue, as Step 4 says",),
+    ),
+    "digest": (
+        "wfctl/agents/skills/opening-a-change/digest.md",
+        "\n4. ",
+        ('only on evidence or a maintainer-accepted gap, else "Part of"',),
     ),
     "delivery-assessment": (
         "wfctl/agents/skills/resolving-engineering-findings/references/delivery-assessment.md",
@@ -229,6 +257,8 @@ _ACCEPTED_GAP = {
         (
             "only if every criterion and the goal have evidence, or the user accepted the gap,"
             " since the tracker can close the issue",
+            # The tracker step offered to close the issue right after a commit step
+            # that asked for evidence.
             "Recommend closing it only if every criterion and the goal have evidence, or the"
             " user accepted the gap.",
         ),
@@ -246,13 +276,6 @@ def test_each_place_that_closes_an_issue_allows_a_gap_the_maintainer_accepted(pl
     section = _section(_ROOT / path, heading)
     for rule in rules:
         assert rule in section, f"{path} no longer says: {rule}"
-
-
-def test_end_session_recommends_closing_an_issue_only_on_evidence() -> None:
-    """Its tracker step offered to close the issue right after a commit step
-    that asked for evidence."""
-    text = _prose((_SKILLS / "end-session" / "SKILL.md").read_text())
-    assert "Recommend closing it only if every criterion and the goal have evidence" in text
 
 
 def test_every_shipped_file_that_shows_a_closing_keyword_gives_the_condition() -> None:
@@ -276,7 +299,6 @@ def test_the_digest_repeats_the_evidence_condition() -> None:
     asked for a closing keyword with no condition."""
     digest = _prose((_SKILLS / "opening-a-change" / "digest.md").read_text())
     assert "the closing keyword your tracker parses" not in digest
-    assert 'Close the issue only on evidence, else "Part of"' in digest
     assert "Reread the body after each push" in digest
 
 
