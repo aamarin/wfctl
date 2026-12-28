@@ -236,7 +236,8 @@ _ACCEPTED_GAP = {
         (
             "The issue closes only when every criterion and the goal have evidence, or the user"
             " accepted the gap, as `opening-a-change` Step 4 says.",
-            "`end-session` asks the user before it closes an issue",
+            "`end-session` asks the user before it closes an issue, and says what it will do if"
+            " nobody answers.",
         ),
     ),
     "commit-check": (
