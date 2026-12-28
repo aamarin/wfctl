@@ -1864,11 +1864,14 @@ def measure_cmd(
         help="Measure a range nobody enrolled, as two ISO 8601 times in UTC."),
 ) -> None:
     """Measure what a branch's delivery cost and how each review ran."""
-    from wfctl import evidence
+    from wfctl import core, evidence
 
     _, repo_root, current, _ = _resolve_context()
     try:
         collected = evidence.collect(repo_root, branch or current, recover=recover)
+    except core.PrivateFolderRefused as e:
+        console.print(f"✗ nothing written: {e}\n    {e.hint}", markup=False, highlight=False, soft_wrap=True)
+        raise typer.Exit(1)
     except (evidence.UnknownFormat, OSError, ValueError) as e:
         console.print(f"✗ nothing written: {e}", markup=False, highlight=False)
         raise typer.Exit(1)

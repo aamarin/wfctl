@@ -16,6 +16,9 @@ from wfctl.core import (
     extract_issue_key,
     feature_dir,
     is_own_spec_dir,
+    open_private_folder,
+    private_dir,
+    record_checkout,
     resolve_agent_dir,
     state_root,
     trunk_branch,
@@ -28,6 +31,9 @@ from .._folders import review_folders
 from . import _claude, _enrollment, _records, _sources
 from ._render import render
 from ._summary import summarize
+
+# How long git may take to say whether a repository ignores the private folder.
+_IGNORE_CHECK_TIMEOUT = 10
 
 
 @dataclass
@@ -63,7 +69,7 @@ def collect(repo_root: Path, branch: str, history: _enrollment.History | None = 
     the range a user chose, and raises ValueError before anything is written
     when the range isn't one.
     """
-    # The name becomes a folder under the spec root, so one git wouldn't
+    # The name becomes a folder under the private one, so one git wouldn't
     # accept, such as `../x`, could write outside it. `--branch` would expand
     # `@{-1}` to another branch, so the name is checked as a full ref instead,
     # and the names `git branch` refuses that this check lets through are
@@ -73,15 +79,19 @@ def collect(repo_root: Path, branch: str, history: _enrollment.History | None = 
         raise ValueError(f"'{branch}' isn't a branch name git accepts")
     recovered = _enrollment.recovery_record(*recover) if recover else None
     history = history or _enrollment.label_history(repo_root, branch)
+    state, old = resolve_agent_dir(repo_root, branch), unattributed_state_dir()
     folder = measurement_folder(repo_root, branch)
     path = folder / RECORDS_FILE
-    stored = _records.read_records(path)
+    open_private_folder(folder, state, _IGNORE_CHECK_TIMEOUT)
+    # An older wfctl kept the records in the spec folder, and they can cover
+    # sessions whose logs are gone.
+    stored = _records.read_records(
+        path if path.exists() else spec_measurement_folder(repo_root, branch) / RECORDS_FILE)
     cutoff = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     worktrees = _worktrees(repo_root)
     own = next((where for where, on in worktrees if on == branch), None)
     logged, skipped = _claude.read_logs(_claude.log_folders(_projects(), worktrees, branch), branch)
     trunk = trunk_branch(repo_root)
-    state, old = resolve_agent_dir(repo_root, branch), unattributed_state_dir()
     folders = review_folders(repo_root, branch, state)
     found = [
         *logged,
@@ -123,7 +133,7 @@ def collect(repo_root: Path, branch: str, history: _enrollment.History | None = 
         list(records.by_id.values()), sections,
         config_at=lambda ts: _sources.trunk_config_at(repo_root, trunk, ts)))
 
-    folder.mkdir(parents=True, exist_ok=True)
+    record_checkout(repo_root, folder, has_reports=path.exists())
     _records.write_records(path, records)
     summary = summarize(
         records, records_sha=hashlib.sha256(path.read_bytes()).hexdigest(),
@@ -154,15 +164,27 @@ def _projects() -> Path:
 
 
 def measurement_folder(repo_root: Path, branch: str) -> Path:
-    """The branch's spec folder, or its own subfolder of an epic's."""
+    """Where the branch's measurement is written (`measurements-stay-private`)."""
+    return private_dir(repo_root, branch) / "measurement"
+
+
+def measured_folder(repo_root: Path, branch: str) -> Path:
+    """Where to read the branch's measurement: the private folder, or the spec
+    folder while only an older wfctl has measured the branch."""
+    private = measurement_folder(repo_root, branch)
+    return private if (private / SUMMARY_FILE).is_file() else spec_measurement_folder(repo_root, branch)
+
+
+def spec_measurement_folder(repo_root: Path, branch: str) -> Path:
+    """Where an older wfctl wrote the branch's measurement: its spec folder, or
+    its own subfolder of an epic's."""
     found = feature_dir(branch, repo_root)
     return found if _owns_spec_dir(repo_root, branch) else found / "measurements" / branch
 
 
 def _owns_spec_dir(repo_root: Path, branch: str) -> bool:
     """Whether the spec folder is the branch's alone. An epic's children share
-    the epic's, so the summary counts only their own reviews from it, and
-    each writes to its own subfolder.
+    the epic's, so the summary counts only their own reviews from it.
 
     The epic reads that folder as its own, and its children's rounds are in
     it, so a folder whose delivery plan gives an issue to another branch is

@@ -1,5 +1,6 @@
 """The private folder: where wfctl keeps files that mustn't reach a remote on
-their own, such as review reports (`review-reports-stay-local`).
+their own: review reports (`review-reports-stay-local`) and measurements
+(`measurements-stay-private`).
 
 `WFCTL_STATE_DIR` doesn't move it. The state dir can be a repository the store
 pushes, or one the user's own script pushes, so a file that has to stay on the
@@ -95,7 +96,7 @@ def open_private_folder(folder: Path, state_dir: Path, timeout: float) -> None:
     for state in (path.resolve() for path in states):
         if any(_inside(path, state) for path in (real, root)):
             raise PrivateFolderRefused(
-                f"the private folder for review reports is inside the state repository: {real}",
+                f"wfctl's private folder is inside the state repository: {real}",
                 "Unset WFCTL_STATE_DIR, or remove the link that puts it there.",
                 "inside-state-repo",
             )
@@ -104,8 +105,8 @@ def open_private_folder(folder: Path, state_dir: Path, timeout: float) -> None:
     # disk, since the mode is set on the folder it leads to.
     if not real.is_relative_to(root):
         raise PrivateFolderRefused(
-            f"a link takes the private folder for review reports out of {root}: {real}",
-            f"Remove the link. To keep the reports somewhere else, make {private_root()} the link.",
+            f"a link takes wfctl's private folder out of {root}: {real}",
+            f"Remove the link. To keep the files somewhere else, make {private_root()} the link.",
             "outside-private-folder",
         )
     # Moving the root with a link can lead to a folder the user already had. An
@@ -114,7 +115,7 @@ def open_private_folder(folder: Path, state_dir: Path, timeout: float) -> None:
     written = ignore.read_bytes() if ignore.is_file() else b""
     if written not in (b"", b"*\n"):
         raise PrivateFolderRefused(
-            f"the private folder for review reports has a .gitignore wfctl didn't write: {ignore}",
+            f"wfctl's private folder has a .gitignore wfctl didn't write: {ignore}",
             f"Make {private_root()} a link to an empty folder, or move that file.",
             "gitignore-in-use",
         )
@@ -128,7 +129,7 @@ def open_private_folder(folder: Path, state_dir: Path, timeout: float) -> None:
     if found is not None:
         code, reason = found
         raise PrivateFolderRefused(
-            f"the private folder for review reports is in a Git repository that "
+            f"wfctl's private folder is in a Git repository that "
             f"{reason}: {real}",
             "Move that repository, or stop it tracking the folder, then run the command again.",
             code,

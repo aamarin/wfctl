@@ -106,7 +106,7 @@ def _line(folders: ReviewFolders, group: Group, finding: Finding) -> str:
     return f"    {finding.id} · {finding.severity} · {finding.disposition} · {said}"
 
 
-def round_cost(spec_dir: Path | None, groups: Sequence[str]) -> str:
+def round_cost(folder: Path | None, groups: Sequence[str]) -> str:
     """What another round of `groups` is likely to cost, from each group's last
     measured round in `measurement.json`, or that it's unknown.
 
@@ -120,8 +120,8 @@ def round_cost(spec_dir: Path | None, groups: Sequence[str]) -> str:
     measured: dict[str, tuple[int, str]] = {}
     unmarked = False
     try:
-        assert spec_dir is not None
-        summary = json.loads((spec_dir / "measurement.json").read_text(encoding="utf-8"))
+        assert folder is not None
+        summary = json.loads((folder / "measurement.json").read_text(encoding="utf-8"))
         reviews = summary["reviews"]
         # A summary from before the marks can hold a sibling's review, and
         # reading it as confirmed would price the round at that review.

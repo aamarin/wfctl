@@ -17,6 +17,7 @@ an import here of `typer`, `rich` or `wfctl.cli` would put back the 47 ms that
 from __future__ import annotations
 
 import os
+import shlex
 import subprocess
 import time
 from collections.abc import Callable, Collection, Iterable, Iterator
@@ -39,6 +40,11 @@ def is_measurement(path: str) -> bool:
     """Whether `path` names a measurement file, in any folder. It ignores
     letter case, since some disks treat `Measurement.json` as the same file."""
     return path.rsplit("/", 1)[-1].lower() in MEASUREMENT_FILES
+
+
+# Matched from the top of the store, so the spec folder's own name is never
+# part of a pattern.
+_LEAVE_OUT = tuple(f":(exclude,top,glob,icase)**/{name}" for name in MEASUREMENT_FILES)
 
 
 def quiet_env(ssh_command: str | None = None) -> dict[str, str]:
@@ -322,7 +328,11 @@ def unstored(
     Without an upstream there is nothing to compare commits against, so no
     spec dir reads as unpushed, and only uncommitted files are reported. A
     pushed state that no command could ever reach would leave `check specs`
-    failing for good in a `store_no_upstream` layout. A failing `git status`
+    failing for good in a `store_no_upstream` layout.
+
+    A changed measurement isn't counted, since the store never commits one. An
+    unpushed commit that holds one still counts, because that folder does need
+    a push. A failing `git status`
     raises instead, because the one answer this must never give for a broken
     checkout is an empty list, which reads as everything stored.
     """
@@ -340,7 +350,7 @@ def unstored(
         touched = {entry[3:]}
         if "R" in entry[:2] or "C" in entry[:2]:
             touched.add(next(fields, ""))
-        for name in {_folder(p) for p in touched if "/" in p}:
+        for name in {_folder(p) for p in touched if "/" in p and not is_measurement(p)}:
             counts[name] = counts.get(name, 0) + 1
     log = _read(top, "log", "-z", "--format=", "--name-only", "@{u}..HEAD", "--", *specs)
     unpushed = {_folder(p) for p in (log or "").split("\0") if "/" in p}
@@ -392,7 +402,7 @@ Outcome = Literal[
     "stored", "already_stored", "not_applicable", "no_spec_dir",
     "committed_not_backed_up", "not_pushed", "push_refused", "conflict",
     "merge_blocked_staged", "merge_refused", "merge_in_progress", "locked",
-    "git_failed",
+    "git_failed", "holds_measurement",
 ]
 
 # The outcomes `store specs` exits 1 for. Every other one either stored the
@@ -401,7 +411,7 @@ Outcome = Literal[
 # would tell a script the store worked when the pipeline says it did not.
 _FAILED: frozenset[Outcome] = frozenset({
     "not_pushed", "push_refused", "conflict", "merge_blocked_staged",
-    "merge_refused", "merge_in_progress", "locked", "git_failed",
+    "merge_refused", "merge_in_progress", "locked", "git_failed", "holds_measurement",
 })
 
 
@@ -431,6 +441,10 @@ class StoreResult(NamedTuple):
     fail the store or `check specs`, since a rule is someone's choice and
     wfctl could not clear it.
 
+    `measurements` are the changed measurement files the store left out,
+    relative to the spec dir. `commits` are the unpushed commits that hold one,
+    and `folders` then names every spec dir the unpushed commits changed.
+
     `inside_worktree` is kept rather than `stops_removal` itself, so the rule
     lives in one place and the removal command cannot apply a second one. It
     is the answer of `inside_worktree` below, which leaves the main checkout
@@ -450,6 +464,8 @@ class StoreResult(NamedTuple):
     untracked: bool = False
     store_branch: str | None = None
     ignored: tuple[str, ...] = ()
+    measurements: tuple[str, ...] = ()
+    commits: tuple[str, ...] = ()
 
     @property
     def exit_code(self) -> int:
@@ -581,6 +597,10 @@ def store(
        (`store-specs-merges-before-push.md`).
     3. Push to the upstream branch by its configured name. Never forced, since
        a forced push on this branch can only delete another branch's specs.
+       If an unpushed commit holds a measurement, nothing is pushed.
+
+    Measurement files are left out of the commit, since the spec store can be
+    public (`measurements-stay-private`).
 
     The upstream branch is read from git config and never named here, so the
     store pushes wherever the spec store tracks.
@@ -681,16 +701,20 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     # Every comparison that would be made with `@{u}` is made with `HEAD`.
     upstream = found.kind == "store"
     ignored = _hidden_here(found.root, name)
+    measurements = _changed_measurements(git, name)
+    stored = (name, *_LEAVE_OUT)
 
     def result(
         outcome: Outcome, files: tuple[str, ...] = (),
         sha: str | None = None, message: str | None = None,
         folders: tuple[str, ...] = (), paths: tuple[str, ...] = (), untracked: bool = False,
+        commits: tuple[str, ...] = (),
     ) -> StoreResult:
         return StoreResult(
             outcome, branch, path, inside, found, files=files, sha=sha, message=message,
             folders=folders, paths=paths, untracked=untracked,
             store_branch=None if upstream else local_branch(found.root), ignored=ignored,
+            measurements=measurements, commits=commits,
         )
 
     def failed(proc: subprocess.CompletedProcess[str]) -> StoreResult:
@@ -707,25 +731,31 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     if _merging(git):
         return result("merge_in_progress")
 
-    added = git("add", "-A", "--", name)
+    # The user or an older wfctl can have staged one, and git refuses a merge
+    # while the index holds a file the commit left out.
+    if measurements:
+        unstaged = git("reset", "-q", "--", *(f":(top,literal){name}/{path}" for path in measurements))
+        if unstaged.returncode:
+            return failed(unstaged)
+    added = git("add", "-A", "--", *stored)
     if added.returncode:
         return failed(added)
     # `--no-renames` because a rename would print only its new name, and the
     # file it replaced is one the push deletes from the remote.
     against = ["@{u}"] if upstream else []
-    listed = git("diff", "--cached", "--name-only", "--no-renames", "-z", *against, "--", name)
+    listed = git("diff", "--cached", "--name-only", "--no-renames", "-z", *against, "--", *stored)
     if listed.returncode:
         return failed(listed)
     files = _in_folder(listed.stdout)
 
     # The subject names what this commit holds, which is not `files` when an
     # earlier commit of this branch's never reached the remote.
-    staged = git("diff", "--cached", "--name-only", "--no-renames", "-z", "--", name)
+    staged = git("diff", "--cached", "--name-only", "--no-renames", "-z", "--", *stored)
     if staged.returncode:
         return failed(staged)
     if staged.stdout.strip("\0"):
         committed = git(
-            "commit", "-m", _subject(branch, repo_root, _in_folder(staged.stdout), name), "--", name,
+            "commit", "-m", _subject(branch, repo_root, _in_folder(staged.stdout), name), "--", *stored,
         )
         if committed.returncode:
             return failed(committed)
@@ -754,6 +784,14 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     if merged.returncode:
         return _merge_failure(git, result, files, merged)
 
+    # After the merge, so a measurement the upstream already has isn't counted.
+    held = _holding_measurements(git)
+    if isinstance(held, subprocess.CompletedProcess):
+        return result("git_failed", files, message=_said(held))
+    if held:
+        unpushed = tuple(d.name for d in unstored(found.root, ["."]) if d.unpushed)
+        return result("holds_measurement", files, folders=unpushed, commits=held)
+
     check_remote(_remote_url(git, found.remote, "--push"))
     try:
         pushed = git("push", found.remote, f"HEAD:{merge_ref}", timeout=NETWORK_TIMEOUT)
@@ -769,6 +807,35 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
 
     sha = _read(found.root, "rev-parse", "--short", "HEAD")
     return result("stored", files, sha=sha)
+
+
+def _changed_measurements(git: Git, name: str) -> tuple[str, ...]:
+    """The measurement files under `name` that differ from the last commit,
+    relative to it. A deleted one isn't listed, since no file is left behind."""
+    listed = git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", name)
+    changed = [entry[3:] for entry in listed.stdout.split("\0") if entry and "D" not in entry[:2]]
+    return tuple(sorted(p for p in _in_folder("\0".join(changed)) if is_measurement(p)))
+
+
+def _holding_measurements(git: Git) -> tuple[str, ...] | subprocess.CompletedProcess[str]:
+    """The unpushed commits that add or change a measurement anywhere in the
+    store, newest first, or the failed call when git can't list them.
+
+    `-c` lists what a merge commit itself changed, which `git log` leaves out
+    otherwise. A path never starts with a slash, so one marks each commit.
+    """
+    listed = git("log", "-c", "-z", "--no-renames", "--no-show-signature", "--name-only",
+                 "--diff-filter=d", "--format=/%h", "@{u}..HEAD")
+    if listed.returncode:
+        return listed
+    commit = ""
+    found: list[str] = []
+    for entry in listed.stdout.split("\0"):
+        if entry.startswith("/"):
+            commit = entry[1:]
+        elif is_measurement(entry.lstrip("\n")) and commit not in found:
+            found.append(commit)
+    return tuple(found)
 
 
 def _hidden_here(root: str, name: str) -> tuple[str, ...]:
@@ -978,8 +1045,12 @@ def report_lines(result: StoreResult) -> list[str]:
     remedy line under it. Files only this machine's excludes hid get one line of
     their own last, not indented and whatever the outcome, so no result reads as
     a whole dir. It lists the first five, as the commit subject does.
+    The measurement files left out get a line too, for the same reason.
     """
     lines = _outcome_lines(result)
+    if result.measurements:
+        n = len(result.measurements)
+        lines.append(f"ℹ left out {_count(n, 'measurement file')}, which {'stays' if n == 1 else 'stay'} private")
     if result.ignored:
         shown, more = result.ignored[:5], len(result.ignored) - 5
         listed = ", ".join(shown) + (f" and {_count(more, 'other')}" if more > 0 else "")
@@ -1037,6 +1108,18 @@ def _outcome_lines(result: StoreResult) -> list[str]:
             "    every branch's store fails until that merge is finished or aborted",
             f"    to finish it, fix the files and run `git commit` in {root},"
             " or run `git merge --abort` there",
+        ]
+    if result.outcome == "holds_measurement":
+        one = len(result.commits) == 1
+        said = f"commit {result.commits[0]} holds a measurement" if one else (
+            f"commits {', '.join(result.commits)} hold measurements")
+        it = "that commit is" if one else "those commits are"
+        return [
+            f"✗ not pushed: {said}",
+            f"    every branch's store fails until {it} undone",
+            f"    to undo {'it' if one else 'them'} and keep every file,"
+            f" run `git -C {shlex.quote(root)} reset @{{u}}`, then:",
+            *(f"      WFCTL_BRANCH={shlex.quote(folder)} wfctl store specs" for folder in result.folders),
         ]
     if result.outcome == "merge_blocked_staged":
         return [

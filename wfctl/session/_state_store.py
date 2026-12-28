@@ -240,13 +240,14 @@ def _outcome_lines(r: StateStoreResult) -> list[str]:
                 if not r.address:
                     return ["⚠ nothing was pushed, because wfctl couldn't list the files in the "
                             f"unpushed commits: {r.reason}"]
-                return ["⚠ nothing was pushed, because the history holds review reports and wfctl "
-                        f"couldn't tell what {r.address} already has: {r.reason}"]
+                return ["⚠ nothing was pushed, because the history holds review reports or "
+                        f"measurements and wfctl couldn't tell what {r.address} already has: {r.reason}"]
             lacks = f" that {r.address} doesn't have" if r.address else ""
-            return [f"⚠ nothing was pushed, because unpushed commits hold review reports{lacks}",
+            return [f"⚠ nothing was pushed, because unpushed commits hold review reports or "
+                    f"measurements{lacks}",
                     *(f"  {line}" for line in r.held),
-                    "  wfctl doesn't rewrite commits, and pushing them without wfctl would send the "
-                    "reports"]
+                    "  wfctl doesn't rewrite commits, and pushing them without wfctl would send "
+                    "those files"]
         case "addresses_changed":
             return ["⚠ nothing was pushed: the state repository's push addresses changed while "
                     "the store was running"]
@@ -956,14 +957,14 @@ class _Outgoing:
 
 
 def _named(run: Run, files: list[tuple[str, str]]) -> tuple[str, ...]:
-    """One line for each project with a report in `files`, or for each commit
+    """One line for each project with a file in `files`, or for each commit
     when the paths don't name a project."""
     by: dict[str, set[str]] = {}
     for path, commit in files:
         key = path.split("/", 1)[0] if run.names_projects else run.short(commit) or commit
         by.setdefault(key, set()).add(path)
     return tuple(
-        f"{key}: {_count(len(paths), 'report')}, such as {min(paths)}"
+        f"{key}: {_count(len(paths), 'file')}, such as {min(paths)}"
         for key, paths in sorted(by.items())
     )
 
