@@ -1,0 +1,91 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-28T02:42:18Z",
+  "reports": {
+    "testing-review.md": "a439f302d26dea7cdfeb0b008c851e669290eb9aa9bd635d038381e3e8f66e6e"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/001/TR-001",
+      "finding": "TR-001",
+      "severity": "blocker",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md cf25841fe9fab1722eb15775dc82d10ba6584ded"
+      }
+    },
+    {
+      "id": "testing-review.md/001/TR-002",
+      "finding": "TR-002",
+      "severity": "major",
+      "status": "open",
+      "disposition": "escalated",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md Escalations E1"
+      },
+      "material": "yes",
+      "requirement": "AC3: feed any remaining gap into #1147",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "decision_scope": "posting one comment on #1147 that names the remaining gap and links the report",
+      "material_of": "4b41bb39086066d120ad20c3350dba26eee3f41d"
+    },
+    {
+      "id": "testing-review.md/001/TR-003",
+      "finding": "TR-003",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md cf25841fe9fab1722eb15775dc82d10ba6584ded"
+      },
+      "material": "no",
+      "material_of": "321bddd67c954b90442f4927303fcdb14cf9d372"
+    },
+    {
+      "id": "testing-review.md/001/TR-004",
+      "finding": "TR-004",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md cf25841fe9fab1722eb15775dc82d10ba6584ded"
+      },
+      "material": "no",
+      "material_of": "4506a05f559675fbab19cbec314a1bb08116e4c4"
+    },
+    {
+      "id": "testing-review.md/001/TR-005",
+      "finding": "TR-005",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md cf25841fe9fab1722eb15775dc82d10ba6584ded"
+      },
+      "material": "no",
+      "material_of": "1f7f0051b88dc1e35ed306616bb80501001094d2"
+    },
+    {
+      "id": "testing-review.md/001/TR-006",
+      "finding": "TR-006",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md cf25841fe9fab1722eb15775dc82d10ba6584ded"
+      },
+      "material": "no",
+      "material_of": "1f320f27c95b9223fa5b1cfb230c94ec7522493c"
+    }
+  ]
+}
