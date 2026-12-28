@@ -27,6 +27,7 @@ from typing import NamedTuple
 from wfctl.core import inherited_git_location, resolve_branch, write_atomic
 
 from ._fault_copy import (
+    STOP_SIGNALS,
     Busy,
     Copy,
     Ran,
@@ -174,7 +175,18 @@ class _Stopped(Exception):
         self.signum = signum
 
 
-_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+def _stopping() -> bool:
+    """Whether a `_Stopped` is already unwinding the batch.
+
+    Python keeps the exception a `finally` or `except` block is handling, and
+    links it to any exception raised after it, so nothing here has to be reset
+    if something else swallows the first one."""
+    error = sys.exception()
+    while error is not None:
+        if isinstance(error, _Stopped):
+            return True
+        error = error.__context__
+    return False
 
 
 def _quiet(emit: Emit) -> Emit:
@@ -798,7 +810,7 @@ def _start(
 def _ignore_signals() -> None:
     """Ignore the stop signals while a stopped or failed batch writes its
     records, since a second signal there would cut them short."""
-    for sig in _SIGNALS:
+    for sig in STOP_SIGNALS:
         signal.signal(sig, signal.SIG_IGN)
 
 
@@ -812,9 +824,13 @@ def _guarded(batch: _Batch, pending: list[_Pending], body: Callable[[], None]) -
     """
 
     def stop(signum: int, _frame: object) -> None:
-        raise _Stopped(signum)
+        # A closing terminal can send SIGHUP twice. While the first one stops
+        # git, a second exception could leave `Popen`'s wait lock taken, and
+        # the wait for git would never end (#1440).
+        if not _stopping():
+            raise _Stopped(signum)
 
-    previous = {sig: signal.signal(sig, stop) for sig in _SIGNALS}
+    previous = {sig: signal.signal(sig, stop) for sig in STOP_SIGNALS}
     try:
         body()
         return 0

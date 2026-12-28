@@ -21,7 +21,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import BinaryIO, NamedTuple, TypeGuard
 
@@ -296,6 +296,77 @@ def kill_group(pgid: int) -> None:
         pass
 
 
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+# The longest sleep between two checks of the command, the same as `Popen.wait`
+# uses for a wait with a limit.
+_WAIT_SECONDS = 0.05
+
+
+@contextlib.contextmanager
+def _signals_held() -> Iterator[list[int]]:
+    """Note each stop signal instead of handling it, and hand the first one to
+    the caller's handler at the end. Yields the list they're noted in.
+
+    A handler that raises can interrupt Python between any two steps. One that
+    raises inside `Popen.wait` or `Popen.poll` can leave the lock they share
+    taken, and the next wait then never ends (#1440).
+    """
+    # Only the main thread can set handlers, and it's the only one they run in.
+    if threading.current_thread() is not threading.main_thread():
+        yield []
+        return
+    held: list[int] = []
+    with _signals_blocked():
+        previous = {
+            sig: signal.signal(sig, lambda signum, _frame: held.append(signum)) for sig in STOP_SIGNALS
+        }
+    try:
+        yield held
+    finally:
+        with _signals_blocked():
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
+        for signum in held:
+            signal.raise_signal(signum)
+
+
+@contextlib.contextmanager
+def _signals_blocked() -> Iterator[None]:
+    """Have the system keep the stop signals until the block ends, so one can't
+    raise while only some of the handlers are swapped. A process started here
+    would inherit the block, so nothing else belongs inside."""
+    # Read before the block goes in. A signal from just before it can still
+    # raise out of the second call, and the block has to come off then too.
+    before = signal.pthread_sigmask(signal.SIG_BLOCK, ())
+    try:
+        signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, before)
+
+
+def _wait(proc: subprocess.Popen[bytes], timeout: int | None, held: list[int]) -> int | None:
+    """The command's exit code, or None once `timeout` seconds pass or a
+    signal is noted in `held`.
+
+    `Popen.wait` can't be used here, since it goes back to waiting after a
+    handler that only notes the signal."""
+    deadline = None if timeout is None else time.monotonic() + timeout
+    delay = 0.0005
+    while not held:
+        code = proc.poll()
+        if code is not None:
+            return code
+        if deadline is not None:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return None
+            delay = min(delay, left)
+        time.sleep(delay)
+        delay = min(delay * 2, _WAIT_SECONDS)
+    return None
+
+
 def run_command(
     argv: list[str],
     cwd: Path,
@@ -311,60 +382,30 @@ def run_command(
     A new session puts the command and its children in one process group,
     which is the only portable way to stop all of them. `on_start` gets the
     group's ID and its leader's start time, for the lock. The group is killed
-    however the wait ends, including an exception a signal handler raises, so
-    a leftover child never outlives the run.
+    however the wait ends, so a leftover child never outlives the run.
+
+    A stop signal ends the wait. The caller's handler gets it only after the
+    group is gone and `on_end` has run, and it's expected to raise.
     """
     start = time.monotonic()
-    # Opened before the handlers below go in, so a log that can't be opened
-    # leaves the caller's handlers as they were.
-    out = open_fresh(log)
-    # A signal that raised between the fork and the `try` below would leave
-    # the command running with nothing holding its group, so it is held until
-    # then. Only the main thread can set handlers.
-    held: list[int] = []
-    previous = {
-        sig: signal.signal(sig, lambda signum, _frame: held.append(signum))
-        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
-    } if threading.current_thread() is threading.main_thread() else {}
-
-    def deliver() -> None:
-        while previous:
-            signal.signal(*previous.popitem())
-        while held:
-            signal.raise_signal(held.pop(0))
-
-    with out:
+    with open_fresh(log) as out, _signals_held() as held:
         try:
             proc = subprocess.Popen(
                 argv, cwd=cwd, stdout=out, stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL, start_new_session=True, env=env,
             )
         except OSError as exc:
-            try:
-                out.write(f"wfctl couldn't start the command: {exc}\n".encode())
-            finally:
-                deliver()
+            out.write(f"wfctl couldn't start the command: {exc}\n".encode())
             return Ran(127, False, time.monotonic() - start)
-        except BaseException:
-            deliver()
-            raise
         pgid = proc.pid
         try:
-            deliver()
             on_start(pgid, leader_started(pgid))
-            try:
-                code: int | None = proc.wait(timeout=timeout)
-                timed_out = False
-            except subprocess.TimeoutExpired:
-                kill_group(pgid)
-                proc.wait()
-                code, timed_out = None, True
+            code = _wait(proc, timeout, held)
         finally:
             kill_group(pgid)
-            if proc.poll() is None:
-                proc.wait()
+            proc.wait()
             on_end()
-    return Ran(code, timed_out, time.monotonic() - start)
+    return Ran(code, code is None, time.monotonic() - start)
 
 
 # The lock ---------------------------------------------------------------
