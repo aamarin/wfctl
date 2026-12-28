@@ -377,20 +377,29 @@ If wfctl refuses the report, it names what it can't read and writes nothing.
 Recover the report before a reviewer overwrites it, since the round's findings
 aren't recorded yet:
 
-1. If the report is missing or empty, or says its review didn't run, it has no
-   findings to keep. Skip this record, and record the report the next review writes.
-2. Otherwise, have the reviewer correct the format, then record again. If the
-   reviewer has already exited, start one in a fresh context with the report,
-   the refusal, and that one instruction. It changes only what the refusal
-   names. If a heading lacks its priority or status, the reviewer takes it from
-   the finding's own text. If the text doesn't give it, write `BLOCKER` and
-   `open` for what's missing, so the finding still holds the step. Never take it
-   from an earlier round, since the finding may have been reopened since. Check
-   that no finding was added, removed, or changed.
+1. If the report is missing or empty, or says its review didn't run and names no
+   `TR` finding, it has no findings to keep. Skip this record, and record the
+   report the next review writes. If `findings/testing-review/` holds an earlier
+   round, tell the reviewer to number new findings after the highest ID there,
+   so an old `answered:` line never names a new finding.
+2. Otherwise, copy the damaged report to your scratch folder, have the reviewer
+   correct the format, then record again. If the reviewer has already exited,
+   start one in a fresh context with the report, the refusal, and that one
+   instruction. It changes only what the refusal names:
+   1. If a heading lacks a priority or status wfctl accepts, the reviewer takes
+      it from the finding's own text. If the text doesn't give it, write
+      `BLOCKER` and `open` for what's missing, so the finding still holds the
+      step. Never take it from an earlier round, since the finding may have been
+      reopened since.
+   2. If two findings share an ID, the second one takes the next unused ID.
+
+   Compare the corrected report with your copy before you record it. Check that
+   no finding was added, removed, or changed.
 
 A session that can't run the review, as `### Independence` says, never corrects
-the report itself. If it can't start a reviewer, it stops there too. wfctl holds
-the implement step until it can read the report and no BLOCKER is open.
+the report itself. If it can't start a reviewer, it stops there too. If the plan
+review has an exception, wfctl holds the implement step until it can read the
+report and no BLOCKER is open.
 
 ### What it doesn't do
 

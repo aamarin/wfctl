@@ -2063,7 +2063,7 @@ def test_implement_stops_on_a_report_wfctl_cant_read() -> None:
         "Every code block in it closes",
         "Every `###` heading in that section has the form `### TR-001 · BLOCKER · open`",
         "with BLOCKER, MAJOR, or MINOR, and open or fixed",
-        "Every `TR` ID it names has exactly one such heading",
+        "Every `TR` ID it names outside a code block has exactly one such heading",
     ):
         assert readable in said, readable
     assert "`### TR-001 · BLOCKER · open`" in _IMPLEMENT.read_text(), "split across lines"
@@ -2086,6 +2086,7 @@ def test_a_damaged_report_has_a_way_back_that_keeps_its_findings() -> None:
     for said in (
         "before a reviewer overwrites it",
         "have the reviewer correct the format, then record again",
+        "a priority or status wfctl accepts",
         "changes only what the refusal names",
         "Check that no finding was added, removed, or changed",
         "write `BLOCKER` and `open`",

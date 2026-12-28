@@ -61,7 +61,8 @@ command that clears the hold:
 
 1. If there's no test plan, the command is `/test-planning`.
 2. If no testing review has read the current plan, the command is
-   `/testing-review`, which runs that review without the plan review.
+   `/testing-review`, which runs that review without the plan review. The same
+   goes for a `testing-review.md` that's missing or that wfctl can't read.
 3. If the review left a BLOCKER open, the command is still `/testing-review`,
    but the run waits for a person, even under auto-approve. `attention` in
    `wfctl status --json` names each open BLOCKER. Once you've told the agent
