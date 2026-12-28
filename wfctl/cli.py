@@ -2399,8 +2399,32 @@ def _not_saved(branch: str, reason: Exception) -> str:
     return f"couldn't save the measurement for {branch} ({reason})"
 
 
-def _measured_line(branch: str) -> str:
-    return f"✓ measured {branch}, saved on this machine"
+def _send_measurement(repo_root: Path, branch: str) -> list[str]:
+    """Send the branch's saved measurement to the private repository, if one is
+    set, and return the lines that say where it is now. No failure here raises,
+    since the measurement is already safe on this machine."""
+    from wfctl import evidence
+
+    try:
+        result = evidence.sync_measurements(repo_root, _state_repos(repo_root, branch))
+        reason = result.unsent(evidence.measured_folder(repo_root, branch))
+        unset = result.state == "unset"
+    except Exception as exc:  # noqa: BLE001 — see the docstring
+        reason, unset = str(exc), False
+    if reason:
+        return [f"⚠ measured {branch}, saved on this machine but not sent ({reason})",
+                "    run `wfctl store measurements` to send it"]
+    if unset:
+        return [f"✓ measured {branch}, saved on this machine"]
+    return [f"✓ measured {branch}, saved and sent to the private repository"]
+
+
+def _state_repos(repo_root: Path, branch: str) -> list[str]:
+    """The state repository a store for `branch` uses, and the one every branch
+    shares. Session continuity decides both, and evidence can't import it."""
+    from wfctl import session as _session
+
+    return [_session.state_repo(repo_root, branch), _session.state_repo(repo_root, "")]
 
 
 def _record_span(repo_root: Path | None, branch: str | None) -> None:
@@ -2563,7 +2587,7 @@ def _cleanup_remove(repo_root: Path, trunk: str, handles: list[str]) -> int:
             route = _manual_route(path, branch, measured=False,
                                   save_first=_save_first_commands(path, branch))
             return _session.StepResult(False, (_not_saved(branch, exc), *route))
-        return _session.StepResult(True, (_measured_line(branch),))
+        return _session.StepResult(True, tuple(_send_measurement(path, branch)))
 
     def store_specs(spec_dir: Path, branch: str, path: Path) -> "_session.StepResult":
         try:
@@ -2706,7 +2730,8 @@ def worktree_remove_cmd(
     Once no check refuses, it measures the branch and saves the measurement on
     this machine. If that fails, it still saves everything else, then stops the
     removal and prints the commands to try again or to remove the worktree anyway
-    (`removal-preserves-measurement`).
+    (`removal-preserves-measurement`). Once it's saved, the hook sends it to the
+    private repository if one is set, and a failed send is only a warning.
 
     Exits 1 only to stop the removal, since a failing `pre_remove` hook is what
     aborts it. Any failure other than those above warns and exits 0, so a bug
@@ -2867,7 +2892,7 @@ def worktree_remove_cmd(
             _print_manual_route(repo_root, branch, measured=False)
             raise typer.Exit(1)
         if measured:
-            _print_plain([_measured_line(branch)])
+            _print_plain(_send_measurement(repo_root, branch))
         _record_span(repo_root, branch)
         _keep_review_heads(repo_root, branch)
         _store_state_at_removal(repo_root, branch)
@@ -2889,8 +2914,8 @@ def worktree_remove_cmd(
             f"⚠ worktree-remove failed ({e}) — continuing so the removal is not blocked"])
         if branch is None:
             _print_plain([f"⚠ not measured: couldn't find the worktree's branch ({e})"])
-        elif measured:
-            _print_plain([_measured_line(branch)])
+        elif repo_root is not None and measured:
+            _print_plain(_send_measurement(repo_root, branch))
         _record_span(repo_root, branch)
         _keep_review_heads(repo_root, branch)
         _store_state_at_removal(repo_root, branch)
@@ -5190,6 +5215,50 @@ def spec_root_cmd(
         console.print(f"[green]✓[/green] gitignored it in {target / '.gitignore'}", soft_wrap=True)
 
 
+@app.command("measurement-repo")
+def measurement_repo_cmd(
+    path: str | None = typer.Argument(
+        None, help="A local checkout of your private repository. Omit to show the one that's set."
+    ),
+    unset: bool = typer.Option(False, "--unset", help="Keep measurements on this machine only."),
+) -> None:
+    """Show, set, or clear the private repository your measurements are sent to.
+
+    Measurements stay on this machine until you set one. The path has to be the
+    top of a checkout whose branch has an upstream, and it can't be the code,
+    the spec store, or the state repository, or share a remote with one of them.
+
+    Saved as `measurement_repo` in the main checkout's
+    `.wf-skills-manifest.json`, which Git ignores, so the path is never
+    published with the project.
+    """
+    from wfctl import evidence
+
+    if path is not None and unset:
+        _print_plain(["✗ give a path or --unset, not both"])
+        raise typer.Exit(2)
+    repo_root = _get_repo_root_or_exit()
+    try:
+        if path is None and not unset:
+            found = evidence.measurement_repo(repo_root)
+            _print_plain([str(found) if found else _NO_MEASUREMENT_REPO])
+            return
+        manifest = evidence.set_measurement_repo(
+            repo_root, path, _state_repos(repo_root, resolve_branch(repo_root)))
+    except evidence.MeasurementRepoRefused as exc:
+        _print_plain([f"✗ {exc}"])
+        raise typer.Exit(1)
+    if path is None:
+        _print_plain(["✓ measurements stay on this machine"])
+        return
+    _print_plain([f"✓ wrote {manifest}", "    run `wfctl store measurements` to send what's already here"])
+    if _ensure_gitignored(manifest.parent, _MANIFEST_PATH):
+        _print_plain([f"✓ gitignored it in {manifest.parent / '.gitignore'}"])
+
+
+_NO_MEASUREMENT_REPO = "ℹ no private repository set, so measurements stay on this machine"
+
+
 # The verbs that default their id to the branch's issue. Deliberately not every
 # verb taking `{id}`: `view` and `close` are typed by a person who means a
 # specific issue, and silently substituting the branch's would close the wrong
@@ -6242,7 +6311,7 @@ _BASE_LAYER = "base"
 # `_NON_LAYER_KEYS` names the known scalars. A manifest written by another
 # version can carry one it doesn't list, so `_layer_keys` also skips any
 # non-dict value: a layer entry is always a dict.
-_NON_LAYER_KEYS = frozenset({"tracker", "spec_root", "spec_root_asked"})
+_NON_LAYER_KEYS = frozenset({"tracker", "spec_root", "spec_root_asked", "measurement_repo"})
 
 
 def _layer_keys(manifest: dict) -> list[str]:
@@ -11577,6 +11646,41 @@ def store_state_cmd() -> None:
     repo_root, branch = _checkout()
     result = _session.store_state(repo_root, branch)
     _print_plain(_session.report_line(result))
+    raise typer.Exit(result.exit_code)
+
+
+@store_app.command("measurements")
+def store_measurements_cmd() -> None:
+    """Send this project's measurements to the private repository you set with
+    `wfctl measurement-repo`.
+
+    A worktree removal sends them too, so this is for one that couldn't. It
+    sends every measurement the repository doesn't have yet, and nothing when it
+    has them all. With no repository set, measurements stay on this machine.
+
+    Exits 1 when the repository can't be used or something wasn't sent.
+    """
+    from wfctl import evidence
+
+    repo_root = _get_repo_root_or_exit()
+    result = evidence.sync_measurements(repo_root, _state_repos(repo_root, resolve_branch(repo_root)))
+    if result.state == "unset":
+        _print_plain([_NO_MEASUREMENT_REPO,
+                      "    run `wfctl measurement-repo <path>` to set one"])
+    elif result.reason:
+        _print_plain([f"✗ measurements not sent ({result.reason})"])
+    elif result.state == "sent":
+        noun = "measurement" if result.sent == 1 else "measurements"
+        _print_plain([f"✓ sent {result.sent} {noun} to the private repository"])
+    else:
+        which = "every other" if result.skipped else "every"
+        _print_plain([f"✓ {which} measurement is already in the private repository"])
+    if result.skipped:
+        one = len(result.skipped) == 1
+        _print_plain([
+            f"ℹ {len(result.skipped)} {'measurement' if one else 'measurements'} not sent, since another"
+            f" checkout of this project wrote to {'it' if one else 'them'}:"
+            f" {', '.join(map(str, result.skipped))}"])
     raise typer.Exit(result.exit_code)
 
 
