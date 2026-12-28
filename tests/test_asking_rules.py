@@ -130,7 +130,8 @@ def _recommend() -> str:
     "authorized action that can resolve the uncertainty",
     "If only a check that needs approval can resolve it, ask for that check",
     "If no check can, such as when the choice depends on a priority only the user can set, "
-    "give the trade-off and the missing priority, and don't invent a reason to favor one option",
+    "give the trade-off and what's missing, such as that priority, and don't invent a reason "
+    "to favor one option",
     "Saving a review round isn't enough reason on its own to accept a known problem",
     "Give each decision its own reason",
 ])
@@ -144,7 +145,10 @@ def test_a_recommendation_is_checked_before_it_is_made(instruction: str) -> None
 @pytest.mark.parametrize("limit", [
     "recommend the smallest action that meets the agreed outcome, which can be no further work",
     "A routine choice needs none of this",
-    "Say what a check you ran showed, and don't print these steps as a checklist",
+    "Don't recommend or ask for a check that costs more than a wrong choice would, unless a "
+    "rule requires the check",
+    "Instead, say what stays unknown, and recommend going on or stopping without it",
+    "Say in a sentence what a check you ran showed, and don't print these steps as a checklist",
 ])
 def test_checking_a_recommendation_stays_in_proportion(limit: str) -> None:
     """The maintainer ruled out a mandatory investigation, a printed checklist,
