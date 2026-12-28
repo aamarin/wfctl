@@ -23,10 +23,12 @@ _DELIVERY_PLAN = (
     "wfctl/agents/skills/speckit-delivery-plan/references/issue-grouping-patterns.md",
 )
 
-_EPIC_RULES = (
+_PLAN_FORMS = (
     "wfctl/agents/skills/speckit-delivery-plan/assets/delivery-plan-template.md",
     "wfctl/agents/skills/speckit-delivery-plan/references/issue-grouping-patterns.md",
 )
+_FINDINGS = _SKILLS / "resolving-engineering-findings"
+_ASSESSMENT = _FINDINGS / "references" / "delivery-assessment.md"
 
 
 def _prose(text: str) -> str:
@@ -39,20 +41,63 @@ def _section(path: Path, heading: str) -> str:
     return _prose(text.split(heading, 1)[1].split("\n## ")[0])
 
 
-def test_pre_open_looks_for_a_way_the_goal_fails_with_every_criterion_met() -> None:
+def test_one_page_says_how_to_assess_a_delivery_and_each_caller_opens_it() -> None:
+    """The closing rule was copied into eight files, and each review round found
+    a copy that had lost part of it. An installed project has no `wfctl/` folder,
+    so a caller names the installed path."""
+    assert _ASSESSMENT.is_file()
+    page = "resolving-engineering-findings/references/delivery-assessment.md"
+    callers = {
+        _SKILLS / "pre-open" / "SKILL.md": "\n## Go through the agreed criteria\n",
+        _SKILLS / "opening-a-change" / "SKILL.md": "\n## Before you recommend a merge\n",
+        _FINDINGS / "references" / "delivery-convergence.md": "\n## When corrections have caused two material defects\n",
+    }
+    for path, heading in callers.items():
+        section = _section(path, heading)
+        assert page in section or "`delivery-assessment.md`" in section, path
+
+
+def test_the_assessment_looks_for_a_way_the_goal_fails_with_every_criterion_met() -> None:
     """#1395's saved examples passed, and its check still passed an agent that
     broke the rule. Reading the criteria one at a time couldn't show that."""
-    section = _section(_SKILLS / "pre-open" / "SKILL.md", "\n## Go through the agreed criteria\n")
-    assert "every criterion is met and the goal still fails" in section
-    assert "the goal is unproven, and the PR body says so" in section
+    text = _prose(_ASSESSMENT.read_text())
+    assert "every criterion is met and the goal still fails" in text
+    assert "the goal is unproven" in text
 
 
-def test_pre_open_keeps_an_unfixed_security_case_out_of_the_pr_body() -> None:
+def test_the_assessment_keeps_an_exception_apart_from_a_result() -> None:
+    """The maintainer accepted five failed situations on #1257, and nothing said
+    that they stay failed. #1147 also asks that a follow-up issue never stand in
+    for the maintainer's decision to defer."""
+    text = _prose(_ASSESSMENT.read_text())
+    assert "An accepted failure is still a failure" in text
+    assert "A follow-up issue doesn't authorize a deferral" in text
+
+
+def test_the_assessment_reads_the_whole_change_before_the_next_correction() -> None:
+    """On #1109, each round read only the newest fixes, and 50 of 77 commits went
+    into a part the goal barely needed."""
+    section = _section(_FINDINGS / "references" / "delivery-convergence.md",
+                       "\n## When corrections have caused two material defects\n")
+    assert "before another correction" in section
+    assert "the whole change" in section
+    assert "larger than the goal needs" in _prose(_ASSESSMENT.read_text())
+
+
+def test_the_assessment_answers_merge_and_close_separately() -> None:
+    """#1387 was ready to merge, and the release checks its issue named hadn't
+    run yet."""
+    section = _section(_ASSESSMENT, "\n## Recommend\n")
+    assert "Ready to merge" in section and "Ready to close" in section
+    assert "who decides" in section
+
+
+def test_the_assessment_keeps_an_unfixed_security_case_out_of_the_pr_body() -> None:
     """When the goal is a security control, the case the agent names can be a
     working bypass, and a public PR keeps it in the edit history."""
-    section = _section(_SKILLS / "pre-open" / "SKILL.md", "\n## Go through the agreed criteria\n")
-    assert "If the case is a security weakness that isn't fixed, keep its details out of the PR body" in section
-    assert "`.agents/skills/resolving-engineering-findings/SKILL.md` step 6" in section
+    text = _prose(_ASSESSMENT.read_text())
+    assert "If the case is a security weakness that isn't fixed, keep its details out of the PR body" in text
+    assert "step 6 of `SKILL.md`" in text
 
 
 def test_pre_open_reads_the_issue_the_pr_will_close_without_adding_it_to_the_scope() -> None:
@@ -84,6 +129,7 @@ def test_opening_a_change_looks_for_a_closing_keyword_in_the_commits() -> None:
     "Part of" isn't enough when a commit on the branch still says "Closes"."""
     section = _section(_SKILLS / "opening-a-change" / "SKILL.md", "**The linked issue:")
     assert "the merge will close the issue" in section
+    assert "say so in the PR body too" in section
 
 
 def test_the_commit_check_comes_before_the_push_and_the_reviews() -> None:
@@ -92,14 +138,26 @@ def test_the_commit_check_comes_before_the_push_and_the_reviews() -> None:
     section = _section(_SKILLS / "opening-a-change" / "SKILL.md", "\n## Order\n")
     assert "Before its push, read the message of each commit" in section
     assert "each review group has to review it again" in section
+    assert "with one check added before its push" in section
 
 
-@pytest.mark.parametrize("path", (*_TEMPLATES, *_EPIC_RULES))
-def test_a_parent_epic_closes_only_when_its_goal_has_evidence(path: str) -> None:
-    """The rule for the PR's own issue named the goal, and the rule for its
-    parent epic named only the criteria."""
+@pytest.mark.parametrize("path", _TEMPLATES)
+def test_a_parent_epic_closes_under_the_same_rule_as_the_issue(path: str) -> None:
+    """The epic had a rule of its own, which first left out the goal and then
+    left out a gap the maintainer accepted."""
     text = _prose((_ROOT / path).read_text())
-    assert "every parent acceptance criterion and the epic's goal have evidence" in text
+    assert "The same rule decides whether it closes the epic" in text
+    assert "every parent acceptance criterion" not in text
+
+
+@pytest.mark.parametrize("path", _PLAN_FORMS)
+def test_the_delivery_plan_forms_point_to_the_closing_rule(path: str) -> None:
+    """These forms tested whether the PR delivers all of its issue, which isn't
+    whether evidence shows it. An agent that filled one in could close an issue
+    with its goal unproven."""
+    text = _prose((_ROOT / path).read_text())
+    assert "`opening-a-change` Step 4" in text
+    assert "every parent acceptance criterion" not in text
 
 
 def test_end_session_recommends_closing_an_issue_only_on_evidence() -> None:
@@ -111,14 +169,16 @@ def test_end_session_recommends_closing_an_issue_only_on_evidence() -> None:
 
 def test_every_shipped_file_that_shows_a_closing_keyword_gives_the_condition() -> None:
     """Two review rounds each found a file that still closed an issue with no
-    condition, so this reads every shipped file and not a list of them."""
+    condition, so this reads every shipped file and not a list of them. It shows
+    that a file mentions the condition or points to it. It can't show that each
+    place in the file does, or that an agent follows it."""
     agents = _ROOT / "wfctl" / "agents"
     shown = [p for p in sorted(agents.rglob("*.md")) if "Closes #" in p.read_text()]
     assert shown, "no shipped file shows a closing keyword, so this test reads nothing"
     missing = [
         str(p.relative_to(agents))
         for p in shown
-        if "Part of" not in p.read_text() and "the goal have evidence" not in _prose(p.read_text())
+        if not any(rule in _prose(p.read_text()) for rule in ("the goal have evidence", "`opening-a-change` Step 4"))
     ]
     assert not missing
 
@@ -185,7 +245,5 @@ def test_the_delivery_plan_forms_allow_a_pr_that_closes_nothing() -> None:
     checklist = _section(skill / "SKILL.md", "\n## Verification Checklist\n")
     assert "no exceptions" not in checklist
     assert "a PR that turns out partial says \"Part of\"" in checklist
-    patterns = _prose((skill / "references" / "issue-grouping-patterns.md").read_text())
-    assert "A PR that delivers only part of its issue says `Part of` instead" in patterns
     template = _prose((skill / "assets" / "delivery-plan-template.md").read_text())
-    assert "or `Part of #{issue-for-this-PR}` if the PR delivers only part of it" in template
+    assert "or `Part of #{issue-for-this-PR}`" in template
