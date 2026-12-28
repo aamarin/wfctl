@@ -125,12 +125,14 @@
   <text x="913" y="111" text-anchor="middle" class="threat-code">I13</text>
   <path d="M962,185 H837" class="edge" marker-end="url(#arrow)"/>
   <text x="900" y="168" text-anchor="middle" class="label">notes, stop note</text>
-  <circle cx="872" cy="185" r="11" class="threat-accepted"/>
-  <text x="872" y="189" text-anchor="middle" class="threat-code">I14</text>
-  <circle cx="900" cy="185" r="11" class="threat-accepted"/>
-  <text x="900" y="189" text-anchor="middle" class="threat-code">I18</text>
-  <circle cx="928" cy="185" r="11" class="threat-accepted"/>
-  <text x="928" y="189" text-anchor="middle" class="threat-code">D1</text>
+  <circle cx="866" cy="185" r="11" class="threat-caught"/>
+  <text x="866" y="189" text-anchor="middle" class="threat-code">I19</text>
+  <circle cx="890" cy="185" r="11" class="threat-accepted"/>
+  <text x="890" y="189" text-anchor="middle" class="threat-code">I14</text>
+  <circle cx="914" cy="185" r="11" class="threat-accepted"/>
+  <text x="914" y="189" text-anchor="middle" class="threat-code">I18</text>
+  <circle cx="938" cy="185" r="11" class="threat-accepted"/>
+  <text x="938" y="189" text-anchor="middle" class="threat-code">D1</text>
   <path d="M1032,210 V267 H518" class="refused-edge"/>
   <text x="512" y="272" text-anchor="middle" class="refused-label">✗</text>
   <text x="760" y="256" text-anchor="middle" class="refused-label">history or agent grants permission</text>

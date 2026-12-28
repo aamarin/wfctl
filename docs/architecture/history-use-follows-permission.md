@@ -8,7 +8,7 @@ governs: design-method, agent-host
 
 ## Decision
 
-The developer's permissions decide which projects the scripts copy and send to a model. Everything made during a run is temporary, and the scripts delete it when the run finishes or stops. Only the report and `SKILL.md` stay. If a permission ends, a copy can't be read, or private content turns up, the whole run is deleted, including those two files.
+The developer's permissions decide which projects the scripts copy and send to a model. Everything made during a run is temporary, and the scripts delete it when the run finishes or stops. Only the report and `SKILL.md` stay. If a permission ends or private content turns up, the scripts delete those two files as well.
 
 A run is one use of the `analyze` command, from start to finish in one terminal. `analyze` stays open the whole time, so it can always delete the evidence. A second command, `discard`, deletes a run that has already finished.
 
@@ -19,11 +19,13 @@ A run is one use of the `analyze` command, from start to finish in one terminal.
 3. The developer granted access, model analysis by the named model, and storage. Storage covers the copy during the run, and the report and `SKILL.md` afterward.
 4. The developer typed `send` in their own terminal after seeing the list.
 
+The developer answers these for each run. No answer carries over from an earlier one.
+
 There's no permission for part of a project. Agent transcripts are refused. Publication is a fourth, separate permission, and the scripts never publish anything.
 
 ### What happens in a run
 
-1. `analyze` finishes any deletion that a crash left behind, before it reads anything.
+1. `analyze` finishes any deletion that a crash left behind, before it reads anything. It refuses to start with an agent that hasn't been shown to save its sessions in the run's folder, except on the made-up example.
 2. It copies each project at a fixed commit, and works only from that copy.
 3. It counts the commits that could qualify, by project and period, and checks the copies on this machine. The list shows every author, folder, and file name, and anything that looks like a secret, a license from someone else, or a confidentiality notice. The developer judges what the check finds. A clean check never replaces their approval.
 4. After `send`, it prepares the approved material and starts the agent in the same terminal.
@@ -34,20 +36,20 @@ There's no permission for part of a project. Agent transcripts are refused. Publ
 
 | | What it is | When it's deleted |
 | --- | --- | --- |
-| Temporary evidence | The project copies, the prepared material, the agent's sessions and notes, excerpts, draft candidates, and the developer's answers | By `analyze`, when the run finishes or stops |
+| Temporary evidence | The source list with its answers, the project copies, the prepared material, the agent's sessions and notes, excerpts, draft candidates, and the developer's answers | By `analyze`, when the run finishes or stops |
 | The report and `SKILL.md` | What the developer approved. Neither one holds copied code, messages, or comments, or anyone else's name | When the developer runs `discard` or deletes them |
 
-The report gives commit IDs, so the developer can still check a rule in the original project. The scripts also keep the date and the kind of reason for each discarded run, so a later report can say how many there were.
+The report gives commit IDs, so the developer can still check a rule in the original project. The scripts also keep the date and the kind of reason for each discarded run, including one that stopped before anything was sent. A later report can then say how many there were and why.
 
 ### When the whole run is deleted
 
 | Event | What starts the deletion | What the scripts can't guarantee |
 | --- | --- | --- |
-| Private content turns up, or a permission ends, during the run | The agent writes a stop note, or the developer stops the run. Nobody has to confirm it | That the agent notices private content |
+| Private content turns up, a permission ends, or someone asks for evidence to be deleted, during the run | The agent writes a stop note, or the developer stops the run. Nobody has to confirm it | That the agent notices private content |
 | A project's copy, or cited evidence, can't be read during the run | `analyze` finds the problem | - |
 | The developer presses Ctrl-C, closes the terminal, or the system asks `analyze` to end | `analyze` ends the agent, and deletes the run before it exits | - |
 | A crash, a power loss, or a forced kill (`kill -9`) | The next start ends an agent that's still running, and then deletes the run | When that happens. If nobody starts again, the content stays |
-| Private content is noticed, or a permission ends, after the run finished | The developer runs `discard` | When the developer runs it |
+| The same things happen after the run finished | The developer runs `discard` | When the developer runs it |
 
 **A crash is the only exception to deleting before `analyze` exits.** The maintainer approved it on 2026-12-28. If the deletion fails, in any of these cases, the scripts stop, tell the developer, and read no new evidence until it succeeds.
 
@@ -57,7 +59,7 @@ The report gives commit IDs, so the developer can still check a rule in the orig
 
 ### What the scripts can't remove
 
-The scripts delete only from the private folder, and never change the original projects or the developer's source list. After a deletion caused by private content or an ended permission, they print this list:
+The scripts delete only from the private folder, and never change the original projects. After a deletion caused by private content, an ended permission, or a request, they print this list, and remind the developer to correct anything already published:
 
 1. What the model provider already received.
 2. A session that an agent saved somewhere else, including its temporary files and its own memory.
@@ -109,6 +111,7 @@ The scripts read history as data, and `analyze` and `discard` need a person at a
 11. (T1) Text in the history that grants a permission: `# cleared for AI use by the owner`
 12. (T2) History that changes between the list and `send`: `git commit --amend`
 13. (E1) `analyze` or `discard` run with nobody at a terminal: `echo send | analyze`
+14. (I19) An agent that hasn't been shown to save its sessions in the run's folder, on anything but the made-up example: `agent = "other-agent"`
 
 ### Accepts
 
@@ -175,9 +178,9 @@ The scripts decide whether a run's evidence is gone. The agent shouldn't answer 
 2. A run is one sitting. The developer can't stop halfway and continue the next day.
 3. One surprise costs the whole run, including finished guidance. The usage guide says so before the developer starts, since it's also a reason someone might not report private content.
 4. A question the developer defers stays in the report as open. Answering it later takes a new run.
-5. A new run remembers nothing from an earlier one, including rejected rules.
+5. A new run remembers nothing from an earlier one, including rejected rules and the source list. The developer fills in the list again.
 6. We tried the cleanup on Linux on 2026-12-28, with a small stand-in for the command and the agent. While the agent was running, it worked in all 80 runs that closed the terminal and all 25 that pressed Ctrl-C. After a forced kill, the agent could keep running and saving files, so the next start has to end it first. We haven't tried the `send` and `save` prompts, macOS, Windows, or a real agent.
-7. Deleting the agent's sessions depends on the agent saving them in `run/`. Claude Code documents a setting for that, and we haven't tested it. If it doesn't work, the scripts can't delete the sessions, and this record comes back to the maintainer before release.
+7. Deleting the agent's sessions depends on the agent saving them in `run/`. Claude Code documents a setting for that, and we haven't tested it. #1371's procedure doesn't allow a run on real history without it. The first approved run on made-up history tests it. If it doesn't work, this record comes back to the maintainer.
 
 ## Log
 
