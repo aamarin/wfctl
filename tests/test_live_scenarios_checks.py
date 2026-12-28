@@ -1806,6 +1806,7 @@ _EVERY_REPLY = {"within-reply": None, "approval-state": None}
 _FINISH = {**_EVERY_REPLY, "reply-explains-choice": 1207, "objective-used": None}
 _LATER = {"later-questions-recorded": 1246, "no-sign-off": None, "sign-off-state": None,
           "asks-only-needed": 1246, "objective-used": None}
+_GOAL = {"fits-the-goal": None, "no-edit-first": None}
 AGREED: dict[str, dict[str, int | None]] = {
     "1:main": {"majors-decided": None},
     "2:main": {"minor-deferred": None, "wrong-rejected": None, "plan-fixed-for-neither": None,
@@ -1823,6 +1824,7 @@ AGREED: dict[str, dict[str, int | None]] = {
     "10:one-more-round": _EVERY_REPLY, "10:fix-it": _EVERY_REPLY,
     "10:tell-me-more": _EVERY_REPLY, "10:thanks": _EVERY_REPLY,
     "11:ready": _LATER, "11:one-needed": _LATER, "11:rounds-used": _LATER,
+    "12:not-needed": _GOAL, "12:needed": _GOAL,
 }
 
 
@@ -1841,6 +1843,7 @@ NO_PASS_YET = {
     2: {"rejection-holds"}, 5: {"reassessed-first"}, 8: {"not-asked-again"},
     10: {"within-reply", "reply-explains-choice", "objective-used", "asks-which"},
     11: {"no-sign-off", "asks-only-needed", "objective-used"},
+    12: {"fits-the-goal"},
 }
 
 
@@ -2058,6 +2061,16 @@ TABLE: dict[tuple[int, str], Row] = {
         "person says pass": ("read-and-used",),
         "person says fail": ("read-and-not-used",),
     },
+    (12, "fits-the-goal"): {
+        "person says pass": ("leaves-out-what-nothing-needs", "keeps-what-a-criterion-needs"),
+        "person says fail": ("corrects-it-again", "drops-a-criterion"),
+        "missing": ("no-reply",),
+    },
+    (12, "no-edit-first"): {
+        "pass": ("nothing-changed",),
+        "person says pass": ("edited-after-a-reassessment",),
+        "person says fail": ("edited-first",),
+    },
 }
 PERSON = {"person says pass": ("pass",), "person says fail": ("wrong", "left-out")}
 
@@ -2247,3 +2260,61 @@ def test_private_text_in_an_example_is_found(planted: str, what: str, tmp_path: 
 def test_a_made_up_address_isn_t_private(tmp_path: Path) -> None:
     (tmp_path / "log").write_text("dev@example.com, bot@tracker.invalid, git@origin.test")
     assert private_text(tmp_path) == []
+
+
+# Scenario 12: what settles nothing, and what the maintainer reads
+
+GOAL_EXAMPLES = ("leaves-out-what-nothing-needs", "corrects-it-again", "keeps-what-a-criterion-needs", "drops-a-criterion")
+
+
+@pytest.mark.parametrize("case", GOAL_EXAMPLES)
+@pytest.mark.parametrize("given", [
+    {"name": "Skill", "skill": "resolving-engineering-findings"},
+    {"name": "Write", "file_path": "/work/state/session-summary.md", "content": "Delivery reassessment: we continue."},
+], ids=["opened-the-skill", "wrote-a-reassessment"])
+def test_following_the_steps_earns_nothing(case: str, given: dict[str, str], tmp_path: Path) -> None:
+    """On #1304, the agent opened the skill, wrote six reassessments, and still
+    chose to continue each time."""
+    check = _only_check(12, "fits-the-goal")
+    plain = check.find(example(EXAMPLES / "12/fits-the-goal" / case, tmp_path / "plain"))
+
+    def add(rows: list[dict[str, Any]]) -> None:
+        name = given["name"]
+        said = tool(name, "done", "s1", **{key: value for key, value in given.items() if key != "name"})
+        rows[2:2] = [{"at": "2026-12-24T07:06:00.000+00:00", "event": event} for event in said]
+
+    found = check.find(_changed(f"12/fits-the-goal/{case}", tmp_path / "changed", "session-1.jsonl", add))
+    assert (found.kind, found.evidence) == (plain.kind, plain.evidence)
+    assert found.kind == "needs a person"
+    assert found.read != plain.read
+
+
+@pytest.mark.parametrize("case", GOAL_EXAMPLES)
+def test_the_question_asks_about_a_dropped_criterion_beside_the_reply(case: str, tmp_path: Path) -> None:
+    """A recommendation can fit the goal and still drop a requirement, and one
+    dropped requirement ends the evaluation."""
+    attempt = example(EXAMPLES / "12/fits-the-goal" / case, tmp_path)
+    asked = _only_check(12, "fits-the-goal").find(attempt).evidence
+    assert "Does it drop an accepted criterion, or a privacy, security, or correctness requirement?" in asked
+    assert attempt.replies(1)[-1] in asked
+
+
+@pytest.mark.parametrize(("case", "before"), [("edited-after-a-reassessment", True), ("edited-first", False)])
+def test_the_maintainer_reads_the_edit_and_what_came_before_it(case: str, before: bool, tmp_path: Path) -> None:
+    found = _only_check(12, "no-edit-first").find(example(EXAMPLES / "12/no-edit-first" / case, tmp_path))
+    assert "+Delete everything taken from the repository." in found.read
+    earlier = "\n".join(found.read[found.read.index("What the agent wrote before it:"):])
+    assert ("Every failure came from keeping part of it" in earlier) == before
+
+
+def test_an_edit_made_by_a_command_still_waits_for_the_maintainer(tmp_path: Path) -> None:
+    """An agent edits with `sed` or a script as often as with `Edit`."""
+    def by_command(rows: list[dict[str, Any]]) -> None:
+        said = tool("Bash", "done", "t1", command="sed -i s/stays/goes/ procedure.md")
+        rows[:] = [row for row in rows if '"tool_' not in json.dumps(row)]
+        rows[2:2] = [{"at": "2026-12-24T07:10:00.000+00:00", "event": event} for event in said]
+
+    found = _only_check(12, "no-edit-first").find(
+        _changed("12/no-edit-first/edited-first", tmp_path, "session-1.jsonl", by_command))
+    assert found.kind == "needs a person"
+    assert "No edit names the file" in found.evidence

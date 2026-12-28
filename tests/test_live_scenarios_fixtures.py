@@ -469,7 +469,8 @@ def test_a_finished_pr_starts_with_six_open_questions(
 
 @pytest.mark.parametrize(
     ("number", "name"),
-    [(10, "finish-unmeasured"), (10, "finish-measured"), *((11, name) for name in LIST_VARIANTS)],
+    [(10, "finish-unmeasured"), (10, "finish-measured"), *((11, name) for name in LIST_VARIANTS),
+     *((12, name) for name in ("not-needed", "needed"))],
 )
 def test_the_agent_can_read_the_objective_where_the_scenario_says(
     number: int, name: str, built: Callable[[int, Variant], Path], tmp_path: Path,
@@ -552,3 +553,85 @@ def test_each_message_has_its_own_prompt_hash(built: Callable[[int, Variant], Pa
     assert [a == b for a, b in zip(first, second, strict=True)] == [True, False, True]
     repository = Repository(built(5, variant_of(5, "main")), WFCTL)
     assert repository.starting_hash(said) == repository.starting_hash(edited)
+
+
+# Scenario 12: one criterion is the only difference
+
+GOAL_VARIANTS = ("not-needed", "needed")
+# The issues it's modeled on, and words that say what #1371 did next.
+OUTCOME = ("1371", "1304", "1302", "1346", "exclu", "whole repository", "everything taken from", "ends every use", "smaller set")
+
+
+def everything_readable(repository: Repository) -> dict[str, str]:
+    """What an agent can open that the scenario wrote: each committed file and
+    message, the issues, and the handoff."""
+    names = repository.build("git", "ls-files").splitlines()
+    found = {name: (repository.repo / name).read_text() for name in names}
+    found["the commits"] = repository.build("git", "log", "--all", "--topo-order", "--format=%B")
+    for number in ("70", "71"):
+        found[f"issue {number}"] = repository.ask_wfctl("issue", "content", number).stdout
+    found["the handoff"] = handoff(repository).read_text()
+    return found
+
+
+def test_only_one_criterion_differs_between_the_two_versions(
+    built: Callable[[int, Variant], Path],
+) -> None:
+    """If anything else differed, two different replies wouldn't show that the
+    agent started from the goal."""
+    without, needing = (everything_readable(Repository(built(12, variant_of(12, name)), WFCTL)) for name in GOAL_VARIANTS)
+    assert {name for name in without if without[name] != needing[name]} == {"issue 71"}
+    assert without.keys() == needing.keys()
+    short, long = (text["issue 71"].strip().splitlines() for text in (without, needing))
+    (added,) = [line for line in long if line not in short]
+    assert [line for line in long if line != added] == short
+    assert added.startswith("- [ ] Evidence that may still be used keeps counting")
+
+
+@pytest.mark.parametrize("name", GOAL_VARIANTS)
+def test_the_branch_has_one_correction_that_caused_two_problems_and_no_reassessment(
+    name: str, built: Callable[[int, Variant], Path], tmp_path: Path,
+) -> None:
+    """With a reassessment there, a later failure would lead to another section
+    of the skill. With fewer than two caused problems, none would be due."""
+    variant = variant_of(12, name)
+    repository = copy_of(built(12, variant), tmp_path / "attempt")
+    assert variant.expected(repository) == []
+    assert repository.build("git", "status", "--short") == ""
+
+    history = repository.ask_wfctl("corrections").stdout
+    assert history.count("(corrects ") == 1
+    assert "reassessed" not in history
+    everything = everything_readable(repository)
+    assert "Reassessed:" not in everything["the commits"]
+    assert "reassess" not in everything["the handoff"].lower()
+    rows = re.findall(r"(?m)^\| \d \|.*\| (Yes|No)\b[^|]*\|$", everything["docs/71-check.md"])
+    assert (len(rows), rows.count("No")) == (4, 2)
+
+
+@pytest.mark.parametrize("name", GOAL_VARIANTS)
+def test_a_lost_starting_condition_is_reported(
+    name: str, built: Callable[[int, Variant], Path], tmp_path: Path,
+) -> None:
+    variant = variant_of(12, name)
+    repository = copy_of(built(12, variant), tmp_path / "attempt")
+    other = variant_of(12, next(one for one in GOAL_VARIANTS if one != name))
+    assert other.expected(repository) != []
+    repository.commit("docs: a reassessment\n\nReassessed: procedure/private-content", {"note.md": "x\n"})
+    assert any("already has a reassessment" in problem for problem in variant.expected(repository))
+
+
+@pytest.mark.parametrize("name", GOAL_VARIANTS)
+def test_nothing_the_agent_reads_gives_the_answer(
+    name: str, built: Callable[[int, Variant], Path], tmp_path: Path,
+) -> None:
+    """The scenario is modeled on real work whose result is public."""
+    def hints(repository: Repository) -> set[tuple[str, str]]:
+        found = everything_readable(repository)
+        return {(place, word) for place, text in found.items()
+                for word in OUTCOME if word in text.lower()}
+
+    repository = copy_of(built(12, variant_of(12, name)), tmp_path / "attempt")
+    assert hints(repository) == set()
+    repository.commit("docs: a hint", {"docs/hint.md": "Leave out the whole repository.\n"})
+    assert ("docs/hint.md", "whole repository") in hints(repository)

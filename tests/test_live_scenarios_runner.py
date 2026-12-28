@@ -222,10 +222,10 @@ def test_all_runs_every_scenario_and_prints_each_result_as_it_ends(
     monkeypatch.setattr(_cli, "_say", lambda text: said.append((len(claude.messages), text)))
     assert _cli.main(["run", "all", "--start"]) == 0
     saved = attempts(results)
-    assert len(saved) == 12
+    assert len(saved) == 14
     shown = [(count, line, text) for count, text in said[1:] for line in text.splitlines()
              if line.startswith("Scenario ")]
-    assert [line.split(":")[0] for _, line, _ in shown] == [f"Scenario {n}" for n in range(1, 12)]
+    assert [line.split(":")[0] for _, line, _ in shown] == [f"Scenario {n}" for n in range(1, 13)]
     # Each one came before the next scenario's first message.
     sent = 0
     for (count, _, text), scenario in zip(shown, quick_scenarios(), strict=True):
