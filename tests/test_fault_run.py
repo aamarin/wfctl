@@ -2809,6 +2809,112 @@ main()
         seen.append(_faults._stopping())
         assert seen == [True, False]
 
+    @pytest.mark.parametrize("ending", ["the batch finishes", "git fails"])
+    def test_a_signal_at_any_line_around_the_batch_leaves_nothing_behind(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch, handlers: dict[int, Any], ending: str,
+    ) -> None:
+        """The code that turns a signal into a stop could be interrupted by one
+        itself, before it had set every handler or while it recorded a git
+        failure. The faults then had no record, or the copy stayed behind.
+        Each round sends the signal one line later, until none is left."""
+        from wfctl.evidence import _faults
+        from wfctl.evidence._fault_outcome import Outcome
+
+        def batch_body(batch: Any, pending: list[Any], *_: Any) -> None:
+            batch.make_copy()
+            if ending == "git fails":
+                raise OSError("git reset failed")
+            for entry in pending:
+                batch.record(entry, Outcome("inconclusive", "the test's own reason"))
+
+        monkeypatch.setattr(_faults, "_run_batch", batch_body)
+        patch = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        before = sys.gettrace()
+        line = 0
+        while True:
+            line += 1
+            seen: list[int] = []
+            sent: list[int] = []
+
+            def trace(frame: Any, event: str, _arg: Any) -> Any:
+                if frame.f_code is not _faults._guarded.__code__:
+                    return None
+                if event == "line":
+                    seen.append(frame.f_lineno)
+                    if len(seen) == line and not sent:
+                        sent.append(frame.f_lineno)
+                        signal.raise_signal(signal.SIGHUP)
+                return trace
+
+            signal.alarm(5)
+            sys.settrace(trace)
+            try:
+                result = runner.invoke(app, ["fault", "run", str(patch)])
+            finally:
+                sys.settrace(before)
+            if not sent:
+                break
+            at = f"a signal at _faults.py:{sent[0]}: {result.exception!r}"
+            # The caller's own handler gets a signal from before wfctl set its
+            # handlers or after it put the caller's back.
+            assert isinstance(result.exception, (Stop, SystemExit, type(None))), at
+            unrecorded = [p.name for p in env.faults.glob("F*.patch") if not p.with_suffix(".json").exists()]
+            assert unrecorded == [], at
+            assert not list(env.faults.glob("work/*")), at
+            assert not (env.faults / "run.lock").exists() or not (env.faults / "run.lock").read_text(), at
+            assert {sig: signal.getsignal(sig) for sig in STOP_SIGNALS} == handlers, at
+        assert line > 10
+
+    def test_a_signal_while_git_starts_leaves_no_git_running(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Python hands over a process only once it has started, so a signal
+        just before that left nothing to kill. git went on writing the copy
+        while wfctl deleted it, and the folder stayed for good."""
+        started: list[Any] = []
+        real = subprocess.Popen.__init__
+
+        def init(self: Any, *args: Any, **kwargs: Any) -> None:
+            real(self, *args, **kwargs)
+            if not started and "checkout" in args[0]:
+                started.append(self)
+                signal.raise_signal(signal.SIGHUP)
+
+        monkeypatch.setattr(subprocess.Popen, "__init__", init)
+        p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        result = runner.invoke(app, ["fault", "run", str(p)])
+        assert started[0].returncode is not None, "wfctl never waited for the git it started"
+        assert result.exit_code == 143, result.output
+        assert env.record("F1")["outcome"] == "inconclusive"
+
+    def test_a_second_signal_ends_a_git_cleanup_that_never_ends(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Ignoring every signal after the first also ignored a second Ctrl-C,
+        the only way out of a git that's stuck."""
+        commands: list[int] = []
+        stuck: list[int] = []
+        real = subprocess.Popen.__init__
+
+        def init(self: Any, *args: Any, **kwargs: Any) -> None:
+            hang = len(commands) == 2 and not stuck and "reset" in args[0]
+            real(self, *((["sleep", "60"],) + args[1:] if hang else args), **kwargs)
+            if hang:
+                stuck.append(self.pid)
+                signal.raise_signal(signal.SIGINT)
+            elif kwargs.get("start_new_session"):
+                commands.append(self.pid)
+                if len(commands) == 2:
+                    signal.raise_signal(signal.SIGINT)
+
+        monkeypatch.setattr(subprocess.Popen, "__init__", init)
+        p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        result = runner.invoke(app, ["fault", "run", str(p)])
+        assert len(stuck) == 1
+        assert not isinstance(result.exception, AssertionError), result.exception
+        assert result.exit_code == 130, result.output
+        assert env.record("F1")["reason"] == "wfctl was stopped by SIGINT while this fault ran"
+
     @pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptionWarning")
     @pytest.mark.parametrize("freed, outcomes, commands", [
         ("the first fault's git apply", ["inconclusive", "inconclusive"], 1),
