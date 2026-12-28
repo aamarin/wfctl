@@ -558,8 +558,9 @@ def test_a_filter_that_never_stores_the_same_bytes_twice_adds_no_commits(machine
 
 
 def test_a_required_filter_that_fails_sends_nothing(machine: Machine) -> None:
-    """A locked `git-crypt` is one. Sending the plain file would publish what
-    the user meant to encrypt."""
+    """Sending the plain file would publish what the user meant to encrypt. A
+    clone that doesn't define the filter isn't covered, since encrypted
+    repositories aren't supported (#1443)."""
     encrypt_on_the_remote(machine, "false", "false")
     machine.choose()
     machine.measure()
