@@ -833,8 +833,13 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     if merged.returncode:
         return _merge_failure(git, result, files, merged)
 
-    # After the merge, so a measurement the upstream already has isn't counted.
-    held = _holding_measurements(git)
+    # Read once, after the merge, so a measurement the upstream already has isn't
+    # counted. Another worktree can commit to the store while this runs, and
+    # checking `HEAD` and then pushing `HEAD` would send its commit unchecked.
+    commit = _read(found.root, "rev-parse", "--verify", "HEAD^{commit}")
+    if not commit:
+        return result("git_failed", files, message="git could not name the commit to push")
+    held = _holding_measurements(git, f"@{{u}}..{commit}")
     if isinstance(held, subprocess.CompletedProcess):
         return result("git_failed", files, message=_said(held))
     if held:
@@ -853,7 +858,7 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
             return _network_failure(result, files, listed)
         tip = listed.stdout.split()[:1]
         known = tip and not git("cat-file", "-e", f"{tip[0]}^{{commit}}").returncode
-        held = _holding_measurements(git, f"{tip[0]}..HEAD" if known else "HEAD")
+        held = _holding_measurements(git, f"{tip[0]}..{commit}" if known else commit)
         if isinstance(held, subprocess.CompletedProcess):
             return result("git_failed", files, message=_said(held))
         if held and tip and not known:
@@ -866,7 +871,7 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
 
     check_remote(_remote_url(git, found.remote, "--push"))
     try:
-        pushed = git("push", found.remote, f"HEAD:{merge_ref}", timeout=NETWORK_TIMEOUT)
+        pushed = git("push", found.remote, f"{commit}:{merge_ref}", timeout=NETWORK_TIMEOUT)
     except subprocess.TimeoutExpired:
         return result("not_pushed", files)
     if pushed.returncode:
@@ -877,7 +882,7 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
             return result("push_refused", files)
         return _network_failure(result, files, pushed)
 
-    sha = _read(found.root, "rev-parse", "--short", "HEAD")
+    sha = _read(found.root, "rev-parse", "--short", commit)
     return result("stored", files, sha=sha)
 
 
@@ -893,18 +898,20 @@ def _other_push_addresses(git: Git, remote: str) -> tuple[str, ...]:
 
 
 def _holding_measurements(
-    git: Git, commits: str = "@{u}..HEAD",
+    git: Git, commits: str,
 ) -> tuple[str, ...] | subprocess.CompletedProcess[str]:
-    """Which of `commits`, by default the unpushed ones, add or change a
-    measurement anywhere in the store, newest first, or the failed call when git
-    can't list them.
+    """Which of `commits` add or change a measurement anywhere in the store,
+    newest first, or the failed call when git can't list them.
+
+    `--no-replace-objects` because a push sends the original of a commit made
+    over with `git replace`, while `git log` shows the replacement.
 
     `-c` lists what a merge commit itself changed, which `git log` leaves out
     otherwise, and `log.showRoot` can hide what the first commit holds. A path
     never starts with a slash, so one marks each commit.
     """
-    listed = git("-c", "log.showRoot=true", "log", "-c", "-z", "--no-renames", "--no-show-signature", "--name-only",
-                 "--diff-filter=d", "--format=/%h", commits)
+    listed = git("--no-replace-objects", "-c", "log.showRoot=true", "log", "-c", "-z", "--no-renames",
+                 "--no-show-signature", "--name-only", "--diff-filter=d", "--format=/%h", commits)
     if listed.returncode:
         return listed
     commit = ""
