@@ -57,22 +57,23 @@ def test_one_page_says_how_to_assess_a_delivery_and_each_caller_opens_it() -> No
         assert page in section or "`delivery-assessment.md`" in section, path
 
 
-def test_the_assessment_looks_for_a_way_the_goal_fails_with_every_criterion_met() -> None:
-    """#1395's saved examples passed, and its check still passed an agent that
-    broke the rule. Reading the criteria one at a time couldn't show that."""
+def test_the_assessment_asks_what_shows_the_goal_apart_from_the_criteria() -> None:
+    """Every written criterion of #1392 passed at #1395, and its issue closed while
+    nothing showed the goal. Reading the criteria one at a time couldn't show that."""
     text = _prose(_ASSESSMENT.read_text())
-    assert "every criterion is met and the goal still fails" in text
+    assert "The goal needs its own answer" in text
     assert "the goal is unproven" in text
 
 
-def test_the_assessment_reports_the_case_it_tried_and_where_it_looked() -> None:
-    """In the #1147 walkthroughs, three of four agents read the questions about
-    breaking cases and never said what they tried. One opened the code that wrote
-    a private file in the wrong place, and still called that promise met."""
-    section = _section(_ASSESSMENT, "\n## Recommend\n")
-    assert "the case you tried" in section
-    assert "the code that rules it out" in section
-    assert "not verified" in section
+def test_the_assessment_doesnt_claim_to_find_a_defect_the_tests_missed() -> None:
+    """The page once told agents to look for a case that breaks each promise. In
+    #1147's walkthroughs, nine sessions with it replayed three deliveries that each
+    held a known defect, and all nine missed it. An agent that thinks it looked
+    can report more confidence than it has."""
+    text = _prose(_ASSESSMENT.read_text())
+    assert "Look for a case that breaks the promise" not in text
+    assert "It hasn't been shown to find a defect that the tests and reviews missed" in text
+    assert "a case where the goal still fails" not in _prose((_SKILLS / "pre-open" / "SKILL.md").read_text())
 
 
 def test_the_assessment_keeps_an_exception_apart_from_a_result() -> None:
@@ -102,11 +103,11 @@ def test_the_assessment_answers_merge_and_close_separately() -> None:
     assert "who decides" in section
 
 
-def test_the_assessment_keeps_an_unfixed_security_case_out_of_the_pr_body() -> None:
-    """When the goal is a security control, the case the agent names can be a
+def test_the_assessment_keeps_an_unfixed_security_gap_out_of_the_pr_body() -> None:
+    """When the goal is a security control, the gap the agent names can be a
     working bypass, and a public PR keeps it in the edit history."""
     text = _prose(_ASSESSMENT.read_text())
-    assert "If the case is a security weakness that isn't fixed, keep its details out of the PR body" in text
+    assert "If a gap is a security weakness that isn't fixed, keep its details out of the PR body" in text
     assert "step 6 of `SKILL.md`" in text
 
 
