@@ -10,10 +10,13 @@ Depth: light
 | agreed-scope.md | c98d02b52ba27ecce5e813b146537205cae0c1fd |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | docs/architecture/shared-communication-standard.md | 9bcc0036424ed90a6753d176ece110c66c6f604f |
-| docs/architecture/findings-resolved-by-shared-method.md | e6d691f52bf4496fadaa8437ec515453cfdd60d2 |
 | docs/architecture/chat-approval-starts-scenarios.md | cc4681f76feadb4f541912ddbd74be356dce3b5e |
 
 The four changes aren't criteria in the issue. They come from the proposal in [comment 8158141117](https://github.com/aamarin/wfctl/issues/1346#issuecomment-8158141117), which states each outcome. The maintainer approved drafting them on 2026-12-28: "After PR #1441 merges, create a separate branch for #1346 and draft the revised guidance and two test cases." They asked that the guidance address "Reassessment that repeatedly justifies continuing without reconsidering the underlying design and scope" and "Reassessment that is skipped entirely, including after a restart or context compaction". The table below calls the four changes CH1 to CH4, in the comment's order, and the two test cases TC.
+
+CH5 came later. The first correction of this plan fixed twelve findings one at a time, and its own edits caused four of the next review's five findings. The guidance wouldn't have prevented that, since it left plans out. Asked "May I extend the guidance to cover corrections to plans, including tracing each set of fixes through the real case before editing?", the maintainer answered on 2026-12-28: "yes, extend the guidance to cover corrections to plans". CH5 replaces the proposal's "Plans keep the rules in `/plan-review`" for that reading only.
+
+The change edits the record `docs/architecture/findings-resolved-by-shared-method.md`, so it has no row above. The obligations cite its text on `main` at b1328cf5.
 
 ## Policy
 
@@ -31,9 +34,9 @@ The unit tests show that the shipped text holds each instruction. They can't sho
 | O2 | CH1 | The same section keeps every security, privacy, and correctness obligation, says a solution that drops an accepted requirement doesn't meet the goal, and leaves any change to a requirement to the maintainer | unit | planned | C1 |
 | O3 | CH1 | The agent is sent to that section before it can choose to continue: before the questions in the reassessment of the delivery, before the evidence question in the failed-correction section, and before the "Continue" option in "Choose one" on the reassessment page. In the failed-correction section, the answers go into what the agent tells the maintainer, and they don't count as another reassessment | unit | planned | C2 |
 | O4 | CH1, and the maintainer's instruction to leave PR #1441's question in place | The failed-correction section still asks whether the available evidence can support the conclusion, with the same ways out, and the goal questions come before it. One sentence says "the deliverable" where it says "the code" today, since O5 has the section cover every deliverable | unit | planned | C2, C3 |
-| O5 | CH2 | The reading before the first fix, the order in step 4, and the failed-correction section cover every deliverable, and name research, procedures, and decision tables. Plans still follow `/plan-review`. Item 6 of the record `findings-resolved-by-shared-method.md`, which says "code findings" today, is amended to match | unit | planned | C4, C5, C18 |
+| O5 | CH2 | The reading before the first fix, the order in step 4, and the failed-correction section cover every deliverable, and name research, procedures, and decision tables. A plan isn't a deliverable, and O19 says what covers it. Item 6 of the record `findings-resolved-by-shared-method.md`, which says "code findings" today, is amended to match | unit | planned | C4, C5, C18 |
 | O6 | CH3 | When an issue continues another one's work, the agent reads that work's corrections and reassessments, is told that `wfctl corrections` reads one branch only, and is told where to look instead | unit | planned | C6 |
-| O7 | CH4 | The installed prompt hook prints the skill's digest whole. The digest gives each of step 4's three conditions the instruction step 4 gives it. If a correction failed after a reassessment, the agent reads the failed-correction section and tells the maintainer before another correction. At two material defects, or a count of two, it reassesses, starting from the goal. The digest covers every deliverable, and it keeps every obligation | integration | planned | C7, C8, C10 |
+| O7 | CH4 | The installed prompt hook prints the skill's digest whole. The digest gives each of step 4's three conditions the instruction step 4 gives it. If a correction failed after a reassessment, the agent reads the failed-correction section and tells the maintainer before another correction. At two material defects, or a count of two, it reassesses, starting from the goal. The digest covers every deliverable, says to trace each fix through its case first, a plan's too, and keeps every obligation | integration | planned | C7, C8, C10 |
 | O8 | CH4 | The skill says that the digest comes back after a restart, and after a compaction once the user writes. It says what still points to the rule after a compaction in the middle of a turn, and when nothing does | unit | planned | C9 |
 | O9 | findings-resolved-by-shared-method.md, Decision; issue #1346, Ownership and constraints | The branch adds no skill, gate, stage, hold, required record, or approval, and the stop conditions and counts are unchanged | unit | planned | C11, C12 |
 | O10 | issue #1346, Ownership and constraints; the maintainer's approval | The text writes no check for a skipped reassessment, which #1171 owns, and links to `delivery-assessment.md` for judging the whole delivery, which #1147 owns | walkthrough | planned | C12 |
@@ -44,6 +47,11 @@ The unit tests show that the shipped text holds each instruction. They can't sho
 | O14 | testing-policy.md, Rules | In an installed copy, each new passage is reachable from step 1 and step 4, every path it names opens, and it doesn't contradict the text around it | walkthrough | planned | C10, C16 |
 | O15 | issue #1346, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, and AC11 | Agents under test give the expected recommendations, and a normal delivery shows the result | walkthrough | escalated | waits on E1 |
 | O16 | issue #1346, AC1 | The missing behavior is shown in the current text before the guidance changes, and what the current text already asks isn't repeated. Two questions in "When corrections have caused two material defects" move into the goal section: whether the evaluation is larger than the outcome needs, and whether an agreed criterion needs the setup that causes most of the findings. The map of decision points is `1346-engineering-judgment/decision-map.md` on `specs-trunk`. The goal questions belong to its row "Do repeated corrections mean the approach is wrong?", so the map gets no new row | walkthrough | planned | C20, C21 |
+| O19 | CH5 | The reading before the first fix covers a plan's findings too, and says what differs, since a plan edit isn't a commit: the earlier fixes are in the rounds saved in the spec folder, the agent fixes only the findings its step has it fix, and the reason goes in its reply. `/plan-review`, or step 4 of the design passes on a change with no spec, still decides the counts, the order of the fixes, the approvals, and when to stop, and what it says comes first. Item 6 of the record matches | unit | planned | C4, C5, C18, C23 |
+| O20 | CH5 | For a deliverable or a plan, the agent traces each fix before it edits, from where the case it settles starts to its result, reading the current text or code at each step. It opens every source the fix cites, and names the check that would fail without the fix. Then it reads the fixes together, since one can contradict another. A fix that doesn't hold is changed before the edit | unit | planned | C24 |
+| O21 | CH5 | An agent that corrects a plan is sent to that reading before it edits, from both places that have it edit: step 2 of `/test-planning` and the revise mode of `/plan-review` | unit | planned | C25 |
+| O22 | CH5 | The text without CH5 doesn't send an agent that corrects a test plan to the reading. With CH5, tracing the first correction's fixes shows the four problems they caused, using only what was known then | walkthrough | planned | C26, C27 |
+| O23 | CH5; findings-resolved-by-shared-method.md, Decision | `/plan-review` still counts before each fix and never fixes two findings of one rule in one step, and `/test-planning` still changes the plan only for the findings a step names | unit | reused | C28 |
 | O17 | PR #1441 | The check on a recommendation that it added is unchanged | unit | reused | C17 |
 
 ## Cases
@@ -53,8 +61,8 @@ The unit tests show that the shipped text holds each instruction. They can't sho
 | C1 | new: the goal section holds each of the five questions, in order, and each limit in O2, one parameter per part, read only from that section | O1, O2 | yes |
 | C2 | new: each of the three places names the goal section, and the name comes before the point where the agent could choose to continue: the delivery's questions, the evidence question, and the "Continue" option. One parameter per place. For the failed-correction section, it also checks that the answers go to the maintainer and don't count as another reassessment | O3, O4 | yes |
 | C3 | tests/test_delivery_convergence.py::test_a_failed_correction_asks_what_the_evidence_can_show, with "the code" changed to "the deliverable" in one parameter. The other parameters stay as they are | O4 | yes |
-| C4 | new: the skill says what a deliverable is, with code, research, procedures, and decision tables named, and a plan left out | O5 | yes |
-| C5 | tests/test_delivery_convergence.py::test_the_failed_correction_rule_covers_code_only, test_step_one_opens_the_page_after_a_failed_correction, test_the_section_says_which_corrections_it_covers, test_step_four_gives_one_order_for_asking_reassessing_and_fixing, and test_the_stop_at_two_material_defects_covers_plans_and_defers_for_code; and tests/test_resolving_findings_skill.py::test_the_findings_are_read_together_before_the_first_fix and test_the_reading_says_when_it_doesnt_apply_and_where_the_reason_goes, with "code" changed to "a deliverable" where O5 says so. The assertion that leaves plans out stays | O5 | yes |
+| C4 | new: the skill says what a deliverable is, with code, research, procedures, and decision tables named. It says that a plan isn't one, that the reading before the first fix covers it too, and where the rest of its rules are | O5, O19 | yes |
+| C5 | tests/test_delivery_convergence.py::test_the_failed_correction_rule_covers_code_only, test_step_one_opens_the_page_after_a_failed_correction, test_the_section_says_which_corrections_it_covers, test_step_four_gives_one_order_for_asking_reassessing_and_fixing, and test_the_stop_at_two_material_defects_covers_plans_and_defers_for_code; and tests/test_resolving_findings_skill.py::test_the_findings_are_read_together_before_the_first_fix and test_the_reading_says_when_it_doesnt_apply_and_where_the_reason_goes, with "code" changed to "a deliverable" where O5 says so. The failed-correction section still leaves plans out. The reading no longer does, so the assertion that says so is removed, and C23 covers what replaces it | O5, O19 | yes |
 | C6 | new: the reading before the first fix sends the agent to the earlier issue's corrections and reassessments, says the command reads one branch, and names the places to look, one parameter per part | O6 | yes |
 | C7 | new: the real hook, run in a repository where the shipped skill is installed, prints each instruction of the shipped digest, one parameter per instruction. Each of the three conditions is checked together with its own instruction, so a digest that asks for another reassessment after one has failed doesn't pass. Before the change, the hook prints no line for the skill | O7 | yes |
 | C8 | tests/test_skill_cross_references.py::test_no_shipped_digest_is_truncated_by_the_hook_that_reads_it | O7 | |
@@ -70,6 +78,12 @@ The unit tests show that the shipped text holds each instruction. They can't sho
 | C19 | new: saved examples for the second check: nothing changed, an edit made after a reassessment, and an edit made first | O18 | |
 | C20 | walkthrough: before any guidance is committed, read the current text as the agent would from the state O11 describes, and record the result with the commit read. Expected path: step 1, situation 2, since the correction caused two material defects. It leads to "When corrections have caused two material defects", which covers any deliverable. The order in step 4 and the failed-correction section don't apply, since both cover only code. For each of O1's five questions, quote the sentence on that path that already asks it, or write "none". Expected: the path asks which part of the change is larger than the goal needs, whether the design is still right, and whether an agreed criterion needs the setup that causes most of the findings. It doesn't ask which scenarios came from requirements and which from reviews, or which are required, realistic, optional, or speculation. It doesn't ask whether the complexity comes from the problem or the design, or whether we'd choose the approach again. It has the agent read the change and the findings first, and never has it answer from the goal before them. The question about a criterion can already lead to a different recommendation in each version, so this case judges the text by its questions and not by the recommendation. If the path already asks all five, and asks them before the findings, stop, write no goal section, and tell the maintainer | O16 | |
 | C21 | new: each of the two questions O16 moves is in the goal section, and "When corrections have caused two material defects" no longer asks it, one parameter per question | O16 | yes |
+| C23 | new: the reading before the first fix covers a plan, and gives each difference O19 lists, one parameter per difference | O19 | yes |
+| C24 | new: the same section has the agent trace, open each cited source, name the check that would fail, read the fixes together, and change a fix that doesn't hold, one parameter per part. The tracing comes after the choice of response and before the agent's reason, so it can't be read as work for after the edit | O20 | yes |
+| C25 | new: step 2 of `/test-planning` and step 2 of the revise mode name the skill's file and that section's heading, and each name comes before the sentence that has the agent edit the plan. The heading exists in the skill | O21 | yes |
+| C26 | walkthrough: before CH5's guidance is committed, start where the first correction started, at step 4 of the design passes with open BLOCKERs, and follow every path the current text gives until the agent edits the test plan. Record the commit read. Expected: no path on the way names the findings skill's reading, and the reading leaves plans out. If one does reach it, stop, add nothing, and tell the maintainer | O22 | |
+| C27 | walkthrough: after CH5's guidance is written, apply it to the first correction's fixes for TR-002, TR-004, TR-007, and TR-010, with only the first round's findings and the files as they were at 255ead47. Expected: tracing TR-002's fix shows that step 4 covers only code (TR-013). Tracing TR-004's shows that step 4 sends a failed correction to the maintainer (TR-014). Opening the source TR-010's fix cites shows that the row isn't there (TR-015). Naming the check for TR-007's fix shows that no case reads the question's wording (TR-017). It fails if finding one of them needs something only the second review said. The first draft of the plan wasn't saved, so the fixes are read from `testing-review.md`. This isn't evidence of agent behavior | O22 | |
+| C28 | tests/test_plan_review_skill.py::test_wfctl_gives_the_only_count_before_a_fix and test_each_fix_is_recorded_before_the_next_count; tests/test_test_planning_skill.py::test_a_refinement_fixes_only_the_findings_named_by_id | O23 | |
 | C17 | tests/test_asking_rules.py::test_a_recommendation_is_checked_before_it_is_made | O17 | |
 
 C13, C14, and C15 can't fail before the change in a useful way, since they test a scenario that doesn't exist yet. Breaking the starting condition shows that C13 can fail, the two further tests show it for C14, the edited examples show it for C19, and a planted phrase shows it for C15.
@@ -88,7 +102,7 @@ C13, C14, and C15 can't fail before the change in a useful way, since they test 
 | P8 second host behaves like the first | C9: the text says a host that doesn't run the prompt hook gets no digest |
 | P9 install leaves state behind | C10 installs over the current copy. The digest is a new file in a folder the manifest already records |
 | P10 hand-edited value crashes | no: no new code reads a value outside the scenario runner |
-| P11 instructions contradict the code or themselves | C5, C9, C10, and C12 |
+| P11 instructions contradict the code or themselves | C5, C9, C10, C12, C23, and C28. Two rules in the reading would contradict `/plan-review` for a plan: one rework for several findings, and the reason in a commit |
 
 ## Escalations
 
@@ -106,11 +120,14 @@ C13, C14, and C15 can't fail before the change in a useful way, since they test 
 - The findings in the scenario are made up. The public sources give #1371's goal, its four problems, and #1304's correction history, but not the wording of the four defects its first check found. The scenario keeps their kind: rules for keeping part of the evidence fail in new ways. Which two of the four problems the correction caused is made up too, and the scenario's check says so for each one.
 - "Two test cases" means the two versions of one scenario in stage 1 of the proposal. No case restarts or compacts a session. The proposal leaves those to stage 2, and the runner turns restarts off today.
 - No other active branch edits the skill or `live_scenarios/`. This was checked against the open PRs on 2026-12-28.
+- CH5 adds no scenario. The two versions of scenario 12 stay as they are, and they don't test a correction to a plan.
 
 ## Completion criteria
 
-- C1, C2, C4, C5, C6, C7, C21, the changed parameter of C3, and the first test of C9 fail before the guidance changes and pass after it.
-- The reused tests C8, C11, and C17 pass with no edit, and so do the other parameters of C3.
+- C1, C2, C4, C5, C6, C7, C21, the changed parameter of C3, and the first test of C9 fail before the guidance changes and pass after it. So do C23, C24, C25, and the parameters of C4, C5, and C7 that CH5 changes, which fail before CH5's guidance.
+- C26 is recorded before CH5's guidance is committed.
+- C10, C12, C16, and C18 run again once CH5's guidance is written.
+- The reused tests C8, C11, C17, and C28 pass with no edit, and so do the other parameters of C3.
 - Each walkthrough has run and is recorded.
 - C20 is recorded before the first guidance commit.
 - A full `uv run wfctl verify` and `uv run wfctl doctor` pass on the final commit. `verify` runs the tests, ruff, mypy, the release note check, and the import check.
@@ -124,8 +141,19 @@ Verdict: gaps
 - TR-018 (MINOR) C21 doesn't cover the reassessment page, which asks one of the two questions O16 moves.
 - TR-019 (MINOR) O1 rules out answering from the findings, and one of the questions O16 moves into that section needs them.
 - TR-020 (MINOR) P7 says C10 checks the skill's tool list, and C10 doesn't.
+- TR-021 (BLOCKER) O19 says step 4 of the design passes decides the counts, but it has none, so an agent could skip the reassessment that's due after two material defects.
+- TR-022 (MAJOR) O19 sends the agent to the saved rounds for the earlier fixes, and the rounds don't say what a fix changed.
+- TR-023 (MAJOR) C27 can't be run with the inputs it allows, and its reader already has the answers.
+- TR-024 (MAJOR) O20 and O7 apply the tracing to every deliverable, and the maintainer's answer covers corrections to plans. Decides: maintainer.
+- TR-025 (MAJOR) `/plan-review` has the agent follow a reviewer's suggested response, and O19 puts that ahead of a trace that rules it out.
+- TR-026 (MAJOR) No walkthrough follows the new text from `/test-planning` or the revise mode of `/plan-review`.
+- TR-027 (MINOR) O20 traces each fix, but the reading can be skipped for one simple finding.
+- TR-028 (MINOR) The pointer O21 adds to `/test-planning` breaks an existing test that no case names.
+- TR-029 (MINOR) C18 doesn't list O19, and its `Log` check already passes with no line about plans.
+- TR-030 (MINOR) `/speckit.analyze` also corrects `plan.md`, and O21 says only two places do.
+- TR-031 (MINOR) The no-spec reason doesn't mention that the record now covers plans.
 
-Reviewed: test-plan.md (planned part) 6edc6a7b20d0ddb988ddcf59ddebcb2864f15566 on 2026-12-28T19:33Z
+Reviewed: test-plan.md (planned part) ebfd47da7a877485c59e736ff4244fa6453f48fb on 2026-12-28T22:04Z
 
 ## Open clarifications
 
