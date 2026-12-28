@@ -3,6 +3,20 @@
 - Status: adopted for #1371 and #1438 on 2026-12-28, except that content no longer waits on the machine after a run. "What stays on disk" has the rule that replaced it. The procedure isn't accepted for use, and no real history was read.
 - Applies to: #1305's first evaluation. #1302's long-term goal, learning engineering preferences from any history the developer may share, doesn't change.
 
+## Changes approved later on 2026-12-28
+
+The independent check of the first text for this scope found ten material problems. The maintainer then approved leaving more out. Where the rest of this file differs, this list applies:
+
+1. A repository and its pull requests are one source, and the whole project is left out if any of it can't be copied.
+2. Only work from before the developer used AI is read. A project with no AI start date is left out, and there's no fallback to AI-assisted commits.
+3. If anything disagrees with the developer about who wrote something, it's left out, and nobody settles it. A sign of an agent leaves out the whole change.
+4. The skill goes to another model only if it holds nothing but confirmed preferences approved for that use. The permission for the report, the evidence, and private project information doesn't extend to another model.
+5. If the final deletion fails, the run is discarded.
+6. Contributors to a private project also agree to the report and the skill that stay.
+7. Too little evidence is an acceptable result.
+
+AI-assisted and professional history stay part of the long-term goal, and nothing is built for them now.
+
 ## The proposal in short
 
 The first evaluation reads only the developer's personal projects, in one run. When the run finishes, only the report and the personalized skill stay. If a permission ends, evidence disappears, or private content turns up that nobody permitted, everything from the run is deleted.

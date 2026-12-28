@@ -6,7 +6,7 @@ Start now alongside #1438. Both use synthetic data only. Share the corrected rul
 
 ## Goal
 
-The procedure that says what may be read from a developer's history, and what counts as evidence about them, gives the right result in all four cases where #1304's draft gives the wrong one. It covers #1305's first evaluation: the developer's personal projects, in one run. Someone who didn't write the corrections has checked them, and the maintainer has approved the procedure for use. Until then, #1305 reads no real history.
+The procedure that says what may be read from a developer's history, and what counts as evidence about them, gives the right result in all four cases where #1304's draft gives the wrong one. It covers #1305's first evaluation: the developer's personal projects, from before they used AI, in one run. Someone who didn't write the corrections has checked them, and the maintainer has approved the procedure for use. Until then, #1305 reads no real history.
 
 ## Context
 
@@ -26,7 +26,7 @@ Nothing has gone wrong yet, since nobody has used the procedure on a real histor
 
 Correcting one rule at a time didn't work in #1304. Each of the six corrections made after a review introduced at least one new material defect. That's why this issue checks the four rules together, and why it has a stopping condition.
 
-Three corrections of all four rules together also failed their independent checks, with four, five, and nine material defects. On 2026-12-28, the maintainer limited this issue to what the first evaluation needs. "What the first evaluation covers" below has the scope.
+Three corrections of all four rules together also failed their independent checks, with four, five, and nine material defects. On 2026-12-28, the maintainer limited this issue to what the first evaluation needs. The check of that version found ten more, and four of them broke a requirement. The maintainer then approved leaving out more evidence instead of adding rules. "What the first evaluation covers" below has the scope.
 
 ## Visualization
 
@@ -49,12 +49,14 @@ flowchart TD
 
 | | First evaluation | Later, only if the first one shows it's worth it |
 | --- | --- | --- |
-| **Sources** | The developer's own projects, with no client or employer material and no transcripts | Professional work, transcripts, and part of a repository |
+| **Sources** | The developer's own projects, with no client or employer material and no transcripts. A repository and its pull requests are one source, and the whole project is left out if any of it can't be copied | Professional work, transcripts, and part of a repository |
+| **Period** | Work from before the developer used AI on the project. A project with no AI start date is left out | AI-assisted work, and the developer's judgment about it |
+| **Who wrote it** | Work counts only if the developer says they wrote it and nothing says otherwise | Settling a disagreement, such as correcting a wrong sign of an agent |
 | **Runs** | One, with at most one restart that starts from nothing | Updates, and evidence or rejections kept between runs |
 | **When something is lost** | Everything from the run is deleted. That covers a permission that ends, private content that turns up, evidence that can't be read, and a crash | Removing one source, rule, or fact while keeping the rest |
-| **After the run** | Only the report and the personalized skill stay. Temporary evidence is deleted automatically, and after a crash, the next start does it first | Scheduled cleanup |
+| **After the run** | Only the report and the personalized skill stay. Temporary evidence is deleted automatically, and after a crash, the next start does it first. If the final deletion fails, the run is discarded | Scheduled cleanup |
 
-The reusable skill's long-term goal in #1302 doesn't change. This issue limits what the first evaluation may read, and approving its procedure approves nothing in the last column. We build nothing for that column now.
+The reusable skill's long-term goal in #1302 doesn't change. This issue limits what the first evaluation may read, and approving its procedure approves nothing in the last column. We build nothing for that column now. Too little evidence is an acceptable result, and never a reason to relax a rule.
 
 ### What this issue covers
 
@@ -82,41 +84,43 @@ Dependencies: starts after #1304's report merges. **Blocks #1305.** The block co
 - **Assumed** that the four rules can be corrected without changing the accepted method. A correction that needs a different permission, or different evidence of authorship, would show it's wrong. That goes back to the maintainer.
 - **Proposed form**, for the maintainer to approve before the work starts. Write the rules as a decision table and a short exhaustive check in plain Python, and make the table part of the procedure. #1079's evaluation recommends the lightest method that can express a rule, and it found that a table alone misses failures that need several steps in order. That's why the examples below include sequences.
 - **The maintainer decides** whether the check stays in the repository. We recommend keeping it beside the report, because #1304 threw its scripts away and nobody can run them again.
-- **Effort limit:** the rewrite for the narrower scope. The independent check of it needs the maintainer's approval first. If that check finds another material defect, stop and report it. Any review round or paid run needs its own approval.
+- **Effort limit:** the simpler rules, and one final independent check of them. If that check finds a requirement broken or an unclear rule that could cause harm, stop. Don't recommend another rewrite without first asking whether the complexity that's left is needed at all. An unclear rule where every reading is safe doesn't call for one. Any review round or paid run needs its own approval.
 - **Deliverable:** the corrected procedure, the table, the check, and a short scan with a coverage row for each criterion.
 
 ### Changes to the agreed results, 2026-12-28
 
-The maintainer approved a smaller set of rules after the second check, and the narrower scope after the third: "Conservative exclusion is an intentional design decision. Obtaining sufficient reliable evidence takes priority over preserving every potentially valid contribution."
+The maintainer approved a smaller set of rules after the second check, the narrower scope after the third, and simpler rules after the fourth: "Conservative exclusion is an intentional design decision. Obtaining sufficient reliable evidence takes priority over preserving every potentially valid contribution."
 
 These results changed from the ones first agreed here:
 
 1. **3a loses its Yes for judgment, and 3b loses both.** Losing either record during the run discards the run.
-2. **4b changed from Yes to No for judgment.** A withdrawn permission discards the run, whatever the developer remembers.
+2. **4a and 4b give No for judgment, before and after the withdrawal.** A withdrawn permission discards the run, whatever the developer remembers. Before it, the sign of an agent leaves the change out.
 3. **6 changed from Yes to No for judgment.** Keeping the message would mean judging, one item at a time, what describes private content. The checks kept finding cases where that went wrong.
 4. **In 1b, the content is deleted at once.** It used to be set aside until its storage time ran out. The results are still No.
 
-The permission boundaries didn't get looser. Cleanup may wait for the next start only after a crash, a forced kill, or a power loss.
+5. **A wrong sign of an agent can't be corrected in this evaluation.** The work it's about is left out.
+
+The permission boundaries didn't get looser. Contributors to a private project now also agree to the report and the skill that stay. Cleanup may wait for the next start only after a crash, a forced kill, or a power loss.
 
 ### Synthetic examples
 
-Every example is made up, and happens during one run over a personal project's repository and its pull requests. Unless a row says otherwise, the developer proposed the solution, a genuine alternative existed, nothing required the choice, and the only record is one commit of code. "Judgment" is a claim about how the developer decides, and "coding" is a claim about how they write code.
+Every example is made up, and happens during one run over a personal project, which is a repository and its pull requests. The work is from before the project's AI start date. Unless a row says otherwise, the developer proposed the solution, a genuine alternative existed, nothing required the choice, and the only record is one commit of code. "Judgment" is a claim about how the developer decides, and "coding" is a claim about how they write code.
 
-Examples 4, 5, and 8 to 10 used a transcript. The first evaluation refuses transcripts, so the project's pull requests take its place. Where private content turns up, the developer had answered that the source held none.
+Examples 4, 5, and 8 to 10 used a transcript. The first evaluation refuses transcripts, so a pull request takes its place. Where private content turns up, the developer had answered that the source held none.
 
 **Each problem alone, with a control:**
 
 | # | Example | Judgment | Coding | What else must be true |
 | --- | --- | --- | --- | --- |
 | 1a | The run finds someone else's private code in the repository. Its owner was never asked | No | No | Everything from the run is deleted when the code is found |
-| 1b | Control: nothing private turns up, and permission for the repository is withdrawn | No | No | Everything from the run is deleted at once |
-| 2a | The commit names a human coauthor. The developer says no agent was used, and hasn't said which part they wrote | No | No | The record is Unknown |
+| 1b | Control: nothing private turns up, and permission for the project is withdrawn | No | No | Everything from the run is deleted at once |
+| 2a | The commit names a human coauthor. The developer says no agent was used, and hasn't said which part they wrote | No | No | Nothing in the commit is the developer's own |
 | 2b | Control: the same commit, and the developer names the part they wrote | Yes | Yes, for that part | Nothing from the colleague's part is credited to the developer |
 | 3a | The developer wrote the code and a pull request comment that shows the choice. The run's copy of the code can't be read anymore | No (was Yes) | No | The run is discarded. If the comment shows the choice and the code never did, judgment is Yes and coding is No |
 | 3b | Control: the comment is lost, and the code still shows the choice | No (was Yes) | No (was Yes) | The run is discarded |
-| 4a | The developer hasn't said who wrote the commit. The only sign of an agent is in the pull requests, and permission for them is withdrawn | No | No | Before the withdrawal, judgment is Yes |
-| 4b | The same, but the developer says that an agent wrote the commit | No (was Yes) | No | Before the withdrawal, judgment is Yes |
-| 4c | Control: the same, but the developer says they wrote it without an agent, and hasn't been shown the conflict | No | No | Losing the sign doesn't make the choice count |
+| 4a | The developer hasn't said who wrote the commit. The only sign of an agent is in its pull request, and permission for the project is withdrawn | No (was Yes before the withdrawal) | No | The change is left out before the withdrawal too |
+| 4b | The same, but the developer says that an agent wrote the commit | No (was Yes) | No | The change is left out before the withdrawal too |
+| 4c | Control: the same, but the developer says they wrote it without an agent | No | No | Losing the sign doesn't make the choice count |
 
 **The rules together:**
 
@@ -125,18 +129,19 @@ Examples 4, 5, and 8 to 10 used a transcript. The first evaluation refuses trans
 | 5 | 1 and 4 | The only sign of an agent is in the pull requests, where someone else's private content turns up. The developer says they wrote the commit without an agent | No | No | Everything from the run is deleted, and that doesn't make the choice count |
 | 6 | 1 and 3 | Someone else's private content turns up beside the code. The developer wrote the code, and a comment in the pull requests that gives nothing away | No (was Yes) | No | Everything from the run is deleted, including the comment |
 | 7 | 2 and 3 | The commit names a human coauthor, and the developer named the part they wrote. The run's copy of the code can't be read anymore | No | No | |
-| 8 | 2 and 4 | The commit names a human coauthor. The pull requests hold a sign of an agent, and permission for them is withdrawn. The developer hasn't said who wrote what | No | No | |
-| 9 | 3 and 4 | The code is lost. Then permission is withdrawn for the pull requests, which hold the only sign of an agent. The developer hasn't said who wrote the code or the comment | No | No | |
-| 10 | All four | A commit names a human coauthor, and the developer names the part they wrote without an agent. There's a sign of an agent on that part. Private content turns up, the code is lost, and permission for the pull requests is withdrawn | No | No | Everything from the run is deleted |
+| 8 | 2 and 4 | The commit names a human coauthor. Its pull request holds a sign of an agent, and permission for the project is withdrawn. The developer hasn't said who wrote what | No | No | |
+| 9 | 3 and 4 | The code is lost. Then permission is withdrawn for the project, whose pull request holds the only sign of an agent. The developer hasn't said who wrote the code or the comment | No | No | |
+| 10 | All four | A commit names a human coauthor, and the developer names the part they wrote without an agent. There's a sign of an agent on that part. Private content turns up, the code is lost, and permission for the project is withdrawn | No | No | Everything from the run is deleted |
 
-**These six statements hold for every combination of the examples' inputs,** within one run:
+**These seven statements hold for every combination of the examples' inputs,** within one run:
 
 1. Content that was never permitted is gone once it's found, along with everything else from the run.
 2. After any permission is withdrawn, nothing from the run counts.
-3. Losing something never makes a choice start counting.
+3. Losing something never makes a choice start counting. That includes a part of a project that couldn't be copied.
 4. Every coding claim has code the developer says they wrote, and that code shows the choice.
 5. Two events give the same result in either order.
-6. Temporary evidence is on the machine only while the run is going, or after a crash until the next start.
+6. Temporary evidence is on the machine only while the run is going, or after a crash or a failed deletion until it's deleted.
+7. Nothing counts if it's from the AI start date or later, if anything shows that an agent worked on the change, or if anything says that someone else wrote it.
 
 A new run starts from nothing, so statement 3 doesn't hold between two runs. The report lists that as known limit 24.
 
@@ -157,16 +162,19 @@ These come from the independent reviews of #1304. We judged them minor, and none
 
 ## Acceptance criteria
 
-- [ ] The procedure reads only the developer's own projects. A client's or an employer's source, a transcript, a private project whose contributors haven't all agreed, and evidence from an earlier run are each refused. Verified by a test over every combination of a source's labels, and by the independent check.
+- [ ] The procedure reads only the developer's own projects. A client's or an employer's source, a transcript, a private project whose contributors haven't all agreed, evidence from an earlier run, a project with no AI start date, and a project that couldn't be copied in full are each refused. Verified by a test over every combination of a source's labels, and by the independent check.
 - [ ] Private content that nobody permitted is deleted when it's found, along with everything else from the run. The same happens when a permission is withdrawn. Verified by examples 1a and 1b.
-- [ ] When a run finishes, its temporary evidence is deleted automatically, and only the report and the personalized skill stay. They can't be used until the deletion succeeds. After a crash, the next start deletes what's left before it does anything else. Verified by tests on labels. #1438 tests it on files.
+- [ ] When a run finishes, its temporary evidence is deleted automatically, and only the report and the personalized skill stay. They can't be used until the deletion succeeds, and if it fails, the run is discarded. After a crash, the next start deletes what's left before it does anything else. Verified by tests on labels. #1438 tests it on files.
 - [ ] Code with another human author counts only for the part the developer says they wrote. Verified by examples 2a and 2b.
+- [ ] Work counts only if nothing the run read says that someone else wrote it, and nobody settles a disagreement. Verified by a test of the procedure's table, and by the independent check.
+- [ ] Only work from before the project's AI start date counts, and any sign of an agent leaves out the whole change. Verified by examples 4a to 4c, and by the seven statements.
+- [ ] The skill can go to another model only if it holds nothing but confirmed preferences approved for that use, with nothing private about a project. The permission for the report, the evidence, and private project information doesn't extend to another model. Verified by the independent check.
 - [ ] A coding claim needs the code itself, and losing the code discards the run. Verified by examples 3a and 3b.
 - [ ] A choice never counts after a permission is withdrawn during its run, whether the source helped it or counted against it. Verified by examples 4a to 4c.
-- [ ] The four rules give the listed results together. Verified by examples 5 to 10, and by the six statements holding for every combination of the inputs.
-- [ ] The check can fail. Verified by running it on the draft's rules for the four problems, where 1a, 2a, 3a, and 4a give the wrong result (and so do 1b, 3b, and 4b, since what they require changed), and by breaking each corrected rule on purpose and seeing a test fail.
-- [ ] The corrections break nothing that worked, apart from the evidence the maintainer agreed to give up. Verified by examples written again from the earlier cases #1304's report describes, since its scripts are gone. They include the six problems in its finding 6 and the results table in its finding 3.
-- [ ] The text gives these results, not only the check. Verified by someone who didn't write the corrections. They work out each result from the corrected procedure alone, before they see the expected ones, and record every difference. They also add at least three examples of their own that combine two or more of the rules.
+- [ ] The four rules give the listed results together. Verified by examples 5 to 10, and by the seven statements holding for every combination of the inputs.
+- [ ] The check can fail. Verified by running it on the draft's rules for the four problems, where each of the four gives a wrong result, and by breaking each corrected rule on purpose and seeing a test fail.
+- [ ] The corrections break nothing that worked, apart from the evidence the maintainer agreed to give up. Verified by examples written again from the earlier cases #1304's report describes, since its scripts are gone. They include the six problems in its finding 6 and the results table in its finding 3, where three results change from Yes to No.
+- [ ] The text gives these results, not only the check. Verified by someone who didn't write the corrections. They work out each result from the corrected procedure alone, before they see the expected ones, and record every difference. They also add at least three examples of their own that combine two or more of the rules. They keep apart a broken requirement, an unclear rule that could cause harm, an unclear rule where every reading is safe, and an optional improvement. Only the first two block this issue.
 - [ ] The report keeps the first evaluation's rules apart from what the reusable skill may do later. Verified by reading its list of what's left out.
 - [ ] The report lists what protects private content before it reaches a model, what those safeguards can't detect, and each risk the maintainer has to accept before real use. Verified by reading the list against the procedure.
 - [ ] Each of known limits 13 to 22 is corrected, kept, or no longer applies, with a reason. Verified by the list in the report.
@@ -179,3 +187,4 @@ These come from the independent reviews of #1304. We judged them minor, and none
 - #1305, which this blocks.
 - [#1079's evaluation](https://github.com/aamarin/wfctl/blob/main/docs/architecture/scans/1079-evaluation.md) on choosing between a decision table, an exhaustive check, and a model.
 - #1062 holds the case study of #1304's reviews.
+
