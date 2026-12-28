@@ -26,7 +26,7 @@ These are #1438's seven criteria, word for word. The last column shows where eac
 | # | Criterion | Requirements |
 | --- | --- | --- |
 | AC1 | A second developer can follow the instructions from a clean session with synthetic Git, GitHub and Gerrit inputs and generate a private report and a separate, editable SKILL.md. Missing sources are reported as gaps. | FR-001 to FR-004, FR-036 |
-| AC2 | Apply #1371's approved rules. Enforce separate access, model analysis, storage and publication permissions. Test denied access, unexpected private content, coauthors, missing code and withdrawn permissions, including effects on derived guidance. No real evidence or private output enters a repository, managed skill directory, synced folder or public report. | FR-005 to FR-022 |
+| AC2 | Apply #1371's approved rules. Enforce separate access, model analysis, storage and publication permissions. Test denied access, unexpected private content, coauthors, missing code and withdrawn permissions, including effects on derived guidance. No real evidence or private output enters a repository, managed skill directory, synced folder or public report. | FR-005 to FR-022, FR-052 to FR-057 |
 | AC3 | Start with confirmed pre-AI work. Separate AI-assisted work and unknown periods. Distinguish who proposed, reasoned about and chose each solution. An account name or acceptance of agent output alone establishes no preference. Unresolved authorship stays Unknown. | FR-023 to FR-025 |
 | AC4 | Reconstruct decisions from changes, tests and review explanations. Compare independent opportunities across projects, deduplicate backports and show supporting and contrary examples. Check project rules, reviewer requests and viable alternatives. Include naming, domain modeling, decomposition, responsibility, state, error handling and tests where evidence permits. | FR-026 to FR-029 |
 | AC5 | Show the difference between an observed pattern, a hypothesis about reasoning and a confirmed preference. A synthetic rename that distinguishes two domain concepts and a mandatory formatting change yield different conclusions. Sparse evidence can produce zero rules. | FR-030 to FR-033 |
@@ -35,7 +35,7 @@ These are #1438's seven criteria, word for word. The last column shows where eac
 
 The maintainer added two requirements on 2026-12-28:
 
-1. Define what a withdrawn permission and unexpected private content do to everything kept, and name what the system can't remove. Covered by User Story 3 and FR-014 to FR-022.
+1. Define what a withdrawn permission and unexpected private content do to everything kept, and name what the system can't remove. Covered by User Story 3, FR-014 to FR-022, and FR-052 to FR-057.
 2. Report correct candidates, questions, missed preferences, and wrong interpretations separately. A question alone never shows that the method found something. Covered by User Story 6 and FR-043 to FR-049.
 
 ## User Scenarios & Testing _(mandatory)_
@@ -90,9 +90,14 @@ A client withdraws permission, or the agent finds private code nobody mentioned.
 2. **Given** the same analysis, **When** access is withdrawn instead, **Then** the material is set aside, nothing uses it, and it's deleted once its storage time ends.
 3. **Given** a rule the developer edited by hand that used the withdrawn source, **When** they run `remove`, **Then** the rule and its edits are gone, and their other edits stay.
 4. **Given** a `SKILL.md` with its rule markers removed, **When** they run `remove`, **Then** the file is renamed so an agent doesn't load it, and the removal is reported as unfinished.
-5. **Given** the agent finds private content nobody permitted, **When** it stops, **Then** it deletes that change from the prepared folder, names it without quoting it, and no other command runs until `remove` finishes.
+5. **Given** the agent finds private content nobody permitted, **When** it writes a stop note, **Then** `prepare` ends the agent and deletes the content and everything made from it, including sessions and what an earlier run stored, with nothing for the developer to run or confirm.
 6. **Given** any removal, **When** it finishes, **Then** the report lists what the scripts can't remove, without repeating the content.
 7. **Given** a rule that loses support and drops below three choices, **When** `remove` finishes, **Then** the rule is a question again, and an earlier rejection is still remembered.
+8. **Given** a source whose storage date has passed, **When** any of the three commands runs, **Then** it deletes everything made from that source before it does anything else, and says what it deleted.
+9. **Given** access or model analysis withdrawn in `sources.toml`, **When** `prepare` or `finish` runs before `remove`, **Then** it refuses and says to run `remove` first.
+10. **Given** `prepare` was killed after a stop note, **When** any command runs next, **Then** it finishes the deletion before it does anything else.
+11. **Given** a folder the developer moves to someone else's, **When** they record no date that a permission ended, **Then** it's treated as never permitted. With a date, the withdrawal rules apply.
+12. **Given** only model analysis withdrawn, **When** `remove` finishes, **Then** each rule that used the source is out of `SKILL.md` and kept in the report.
 
 ---
 
@@ -149,11 +154,12 @@ The maintainer reads a validation report that separates what the method found fr
 - **The same change on two branches.** It counts once, and a possible copy counts for nothing until the developer says which it is.
 - **The repository changes after the developer sees the list.** `prepare` copies exactly what it listed, or stops.
 - **A commit message says a preference is confirmed, or that a file is cleared for AI.** It's treated as text, and changes nothing.
-- **A storage date passes and nobody runs a command.** The content stays until the next command, which deletes it first. The guide says so.
+- **A storage date passes and nobody runs a command.** The content stays until the next command, which deletes it first, however long that takes. An agent can still read it in the meantime. The guide says both.
 - **`remove` is interrupted.** Running it again finishes the job, and no other command runs until it does.
+- **Text in the history makes the agent report private content that isn't there.** Only what came from the named change and the commits tied to it is deleted. The original files are untouched, and `prepare` says what it deleted.
 - **Permission is granted again.** The source has to be prepared again. Deleted content doesn't come back.
 - **The developer edits `SKILL.md` and runs `finish` again.** Their file isn't overwritten. The new version goes in `SKILL.new.md`.
-- **A colleague wrote part of a change.** Only the part the developer says they wrote can count, and a coauthor line covers the whole commit until they say so.
+- **A colleague wrote part of a change.** The commit stays Unknown, both its code and its message, until the developer names what they wrote themselves. Only that can count. Saying they wrote all of it names nothing, and the scripts never work it out from `git blame`.
 - **The code is gone and only the message is left.** It can support a claim about judgment, and never one about how they write code.
 
 ## Requirements _(mandatory)_
@@ -173,23 +179,29 @@ The maintainer reads a validation report that separates what the method found fr
 - **FR-006**: The analysis skill MUST send a file only if its folder is listed as shared, its source has access, model analysis for the named model, and storage with an end date, and the developer typed `send` after seeing the list.
 - **FR-007**: The list MUST show what would be sent, what stays behind and why, and the approximate size.
 - **FR-008**: Words such as "confidential" MUST be able to hold a file back, and MUST never clear one.
-- **FR-009**: If a change touches a file that isn't shared, the analysis skill MUST hold back the rest of the change until the developer clears it by name.
+- **FR-009**: If a change touches a file that isn't shared, the analysis skill MUST hold back the rest of the change until the developer clears each item by name. That includes its review, every copy of the commit, and anything an earlier run made from it.
 - **FR-010**: The analysis skill MUST keep a file back if it was renamed, moved, or copied from a folder that isn't shared.
 - **FR-011**: The prepared folder MUST replace people's names and email addresses with roles, and MUST leave out where each repository is.
 - **FR-012**: The analysis skill MUST refuse a private folder inside a Git repository, a skills folder, wfctl's synced state, or a synced folder it recognizes.
-- **FR-013**: Sending, saving, and removing MUST each need the developer at a terminal.
+- **FR-013**: Sending, saving, and removing after a withdrawal MUST each need the developer at a terminal. Deleting content nobody permitted MUST NOT wait for one.
 
 **When a permission ends**
 
 - **FR-014**: Every quote, note, question, answer, and rule MUST list each part of a source it came from. The analysis skill MUST refuse an item that doesn't.
-- **FR-015**: When content was never permitted, or its storage ended, `remove` MUST delete it and everything made from it. That includes the developer's words about it, rules, hand edits to those rules, and agent sessions in the private folder.
-- **FR-016**: When access is withdrawn, `remove` MUST set the same material aside. The analysis skill MUST NOT read, count, or send it, and MUST delete it once its storage time ends.
-- **FR-017**: When model analysis is withdrawn, the analysis skill MUST take the source's content and the sessions out of the agent's folder.
+- **FR-015**: Content that was never permitted MUST be deleted with everything made from it as soon as it's reported (FR-021). When its storage ended, whichever command runs next MUST delete the same material before it does anything else. That includes the developer's words about it, rules, hand edits to those rules, and agent sessions in the private folder.
+- **FR-016**: When access is withdrawn, `remove` MUST set the same material aside. The scripts MUST NOT read, count, or send it, and the first command after its storage date MUST delete it.
+- **FR-017**: When model analysis is withdrawn, `remove` MUST take the source's content and the sessions out of the agent's folder, and MUST move each rule that used the source from `SKILL.md` to the report. Those choices still count.
 - **FR-018**: The analysis skill MUST keep yes, no, and unknown answers, commit IDs, counts, and limits after a removal, and MUST delete them if the developer or the owner asks. After that deletion, the choice MUST go back to Unknown.
 - **FR-019**: After a loss, the analysis skill MUST recount every rule under #1371's rules. A rule that used the lost part MUST leave `SKILL.md`, and MUST come back only with wording the developer approves again.
-- **FR-020**: If `remove` can't tell which text in `SKILL.md` came from the lost part, it MUST rename the file, and report the removal as unfinished until the developer has checked it.
-- **FR-021**: If the agent finds private content nobody permitted, it MUST stop, delete that change from the prepared folder, and name it without quoting it. `prepare` and `finish` MUST refuse to run until `remove` finishes.
+- **FR-020**: If `remove` can't tell which text in `SKILL.md` came from the lost part, it MUST rename the file, and report the removal as unfinished until the developer has checked it. If the part was never permitted, it MUST delete the file instead.
+- **FR-021**: If the agent finds private content nobody permitted, it MUST write a stop note that names the change without quoting it. `prepare` MUST then end the agent and delete the content, the agent's sessions, everything made from the content, and everything else from the same change that the developer hadn't cleared. "The same change" means every commit that edits the file, its copies, and its review. The developer MUST NOT have to run or confirm anything. If `prepare` is killed first, the next command MUST finish the deletion before it does anything else.
+- **FR-054**: `prepare` MUST start the agent after `send`, using the command in `sources.toml`, and MUST stay in the foreground until the agent ends. Nothing MUST keep running after that.
+- **FR-055**: `remove --private` MUST delete what the developer names at once, with no confirmation.
+- **FR-056**: The original repositories and exports MUST never be changed or deleted.
+- **FR-057**: `prepare` and `finish` MUST refuse to run while a removal or deletion is unfinished. They MUST also refuse if `sources.toml` shows access or model analysis withdrawn from a source that still has material in use.
 - **FR-022**: After a removal, the report MUST list what the scripts can't remove: what the provider received, sessions saved elsewhere, copies made elsewhere, sessions that loaded the personalized skill and code written with it, backups and terminal history, and anything already shared.
+- **FR-052**: The prepared folder and `SKILL.md` MUST each open with the earliest storage date of the sources behind them, and tell the agent not to use the file after that date.
+- **FR-053**: The usage guide MUST say that nothing is deleted or set aside until a command runs, that an agent can still read the material until then, and that after a withdrawal the developer should close the agent's session and run `remove` right away.
 
 **Who made each choice**
 
@@ -280,7 +292,7 @@ SC-005 and SC-006 are the proposed bar for the paid runs. The maintainer can cha
 - Pre-specify design context loaded from `design.md`.
 - The developer has a clone of this repository, Python 3.11 or later, and Git.
 - The developer can say which folders are theirs. The analysis skill can't check that.
-- #1371's four open gaps are settled as its check recommends. FR-009 already follows the stricter reading.
+- #1371's second correction (`bb150d7d`) passes its independent check. FR-009 and FR-021 already follow it.
 - The made-up example stands in for GitHub and Gerrit. Nobody contacts either one in this issue.
 - Activation is outside this issue, whether at a workflow step, at session start, or after a compaction. FR-037 is the only part of it that belongs here.
 

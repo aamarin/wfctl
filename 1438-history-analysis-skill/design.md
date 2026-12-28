@@ -23,12 +23,12 @@ An agent reads the changes under fixed rules, with a small script before and aft
 The developer goes through five steps:
 
 1. **List the sources.** They name each repository or export, the folders in it that are theirs to share, and the four permissions.
-2. **Approve what gets sent.** `prepare` lists what would go to the model and what stays behind, and waits for them to type `send`.
+2. **Approve what gets sent.** `prepare` lists what would go to the model and what stays behind, and waits for them to type `send`. It then starts the agent, and stays open until the agent ends.
 3. **Let the agent analyze.** The agent reads only the prepared folder, and writes a report, candidates, and questions.
 4. **Answer in the conversation.** They say which choices were theirs, and accept, narrow, reject, or defer each candidate.
 5. **Approve what's kept.** `finish` checks the evidence, shows each rule beside their own words, and writes `SKILL.md` once they type `save`.
 
-A third command, `remove`, handles a permission that ends or private content that turns up.
+A third command, `remove`, handles a permission that ends. If the agent finds private content that nobody permitted, `prepare` ends the agent and deletes it, with nothing for the developer to run.
 
 The maintainer approved this design on 2026-12-28, with its three limits, and added two requirements. They're covered under "When a permission ends" and "How we'll know it works". `design-draft.md` is the text they approved.
 
@@ -39,6 +39,8 @@ The maintainer approved this design on 2026-12-28, with its three limits, and ad
 3. **The agent's sessions are saved in the private folder.** Otherwise the scripts can't remove them.
 4. **A question no longer counts as a success in validation.** The draft passed a run if each planted preference appeared "as a candidate or a question".
 5. **Validation takes ten agent runs instead of nine.** The extra one is a developer with too little history, where the right answer is no rules.
+6. **The timing is stated.** The maintainer asked on 2026-12-28 for the difference between a storage date passing, a withdrawal, and private content nobody permitted. See "When a permission ends".
+7. **Private content is deleted automatically.** The maintainer decided on 2026-12-28 that this deletion can't depend on the developer running a command. That's why `prepare` now starts the agent and stays open beside it.
 
 ## Boundaries and Ownership
 
@@ -54,12 +56,14 @@ The two records below hold these decisions with their threat models. Both are pr
 
 ## When a permission ends
 
-`history-use-follows-permission.md` has the full table. In short:
+Content nobody permitted is deleted at once. A permission that was granted and ended later takes effect at the next command, since nothing runs in the background. Until then, that material stays, and an agent can still read it. `history-use-follows-permission.md` has what's guaranteed in each case, and the alternatives, including a scheduled job. In short:
 
-1. Content nobody permitted, or whose storage ended, is deleted with everything made from it. That covers quotes, notes, the developer's own words about it, rules, their edits to those rules, and agent sessions.
-2. Content whose access was withdrawn is set aside instead. It isn't used, and it's deleted when its storage time ends.
-3. Yes or no answers, commit IDs, counts, and limits stay, because they hold no content. That's how a rejected rule stays rejected.
-4. The report lists what the scripts can't remove, such as what the model provider received, copies made elsewhere, and backups.
+1. When a storage date passes, whichever command runs next deletes the material first. After a withdrawal, `prepare` and `finish` refuse to run until the developer runs `remove`.
+2. Content nobody permitted, or whose storage ended, is deleted with everything made from it. That covers quotes, notes, the developer's own words about it, rules, their edits to those rules, and agent sessions.
+3. Content whose access was withdrawn is set aside instead. It isn't used, and the first command after its storage date deletes it.
+4. If only model analysis was withdrawn, the content leaves the agent's folder, and each rule that used it moves from `SKILL.md` to the report.
+5. Yes or no answers, commit IDs, counts, and limits stay, because they hold no content. That's how a rejected rule stays rejected.
+6. The report lists what the scripts can't remove, such as what the model provider received, copies made elsewhere, and backups.
 
 ## What a rule says about where it applies
 
@@ -97,6 +101,7 @@ A question about a preference the method should have found counts as a question,
 - [ ] The new reasoning step doesn't make the pattern results worse. Run it on the two earlier histories.
 - [ ] Ten questions is a reasonable limit. #1305 finds out with a real developer.
 - [ ] Holding back whole changes doesn't leave too little to analyze. The report counts them, and #1305 reads the count.
+- [ ] `prepare` can end a real agent and delete its sessions before anything is saved again. The tests use a stand-in, and the first approved run checks it.
 - [ ] An agent can save its sessions in the private folder. Claude Code documents a setting that moves its settings and session history. Check the files after one approved run.
 
 ## MVP Scope
@@ -122,5 +127,5 @@ A question about a preference the method should have found counts as a question,
 
 ## Open Questions
 
-- #1371's procedure isn't approved. The maintainer is deciding what happens with the four gaps its independent check found. The analysis skill keeps those rules in one module, and isn't released until the two agree.
-- #1371 has to confirm that removal can finish when the developer runs `remove`, since its text says content nobody permitted is deleted right away.
+- #1371's procedure isn't approved. Its second correction is being checked independently. The analysis skill keeps those rules in one module, and isn't released until the two agree.
+- #1371 has to confirm that content past its storage date can wait for the next command, and that a rule's wording needs model analysis permission each time an agent loads it.

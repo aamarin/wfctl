@@ -10,10 +10,10 @@ python3 -m history_analysis prepare ~/history-example --example
 ```
 
 1. Read the list. It shows what would be sent, and what stays behind and why. Type `send`.
-2. Start your agent the way `prepare` prints. For Claude Code, it saves its sessions inside the private folder:
+2. `prepare` starts your agent with the command in `sources.toml`, and stays open until the agent ends. For Claude Code, the command saves its sessions inside the private folder:
 
    ```bash
-   cd ~/history-example/prepared
+   # sources.toml: agent =
    CLAUDE_CONFIG_DIR=~/history-example/agent CLAUDE_CODE_TMPDIR=~/history-example/agent claude
    ```
 
@@ -25,9 +25,13 @@ python3 -m history_analysis prepare ~/history-example --example
 
 Tell your agent to read `~/history-example/SKILL.md` for a task. To turn it off, start a session without that line.
 
+## If the agent finds private content
+
+You don't have to do anything. `prepare` ends the agent, deletes the content and everything made from it, and says what it couldn't reach. If you find it yourself, run `python3 -m history_analysis remove ~/history-example --private <change or file>`.
+
 ## Take a permission back
 
-Edit the source in `sources.toml`, then run `python3 -m history_analysis remove ~/history-example`. Read what it couldn't reach.
+Close your agent's session first, since it can read the material until `remove` runs. Edit the source in `sources.toml`, then run `python3 -m history_analysis remove ~/history-example`. Read what it couldn't reach.
 
 ## What to check
 

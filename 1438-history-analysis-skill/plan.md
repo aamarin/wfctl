@@ -104,11 +104,11 @@ These existing files change too: `pyproject.toml` (`[tool.mypy]`), `wfctl.json` 
 
 ### `prepare`
 
-It reads `sources.toml`, asks Git for each commit and its files, and sorts each file into "send" or "stays behind" with a reason. A file is sent only when every rule in FR-006 allows it. A change with one held file is held whole, until the developer clears the rest by name. After `send`, it copies the contents by their Git IDs, so what was listed is what's sent.
+It reads `sources.toml`, asks Git for each commit and its files, and sorts each file into "send" or "stays behind" with a reason. A file is sent only when every rule in FR-006 allows it. A change with one held file is held whole, until the developer clears the rest by name. After `send`, it copies the contents by their Git IDs, so what was listed is what's sent. It then starts the agent as a child process in the same terminal, and checks for a stop note until the agent ends. When a note appears, it ends the agent, waits for it to exit, and calls `_remove.py`.
 
 ### The analysis skill
 
-The agent follows four steps: read the changes, group choices that solved the same kind of problem, look for contrary examples and other explanations, and then write candidates and questions. It asks about a reason only where someone could disagree with it. If it finds content that looks private, it writes `stopped.md` and stops. The instructions stay short, because longer ones made results worse in the research.
+The agent follows four steps: read the changes, group choices that solved the same kind of problem, look for contrary examples and other explanations, and then write candidates and questions. It asks about a reason only where someone could disagree with it. If it finds content that looks private, it writes `stopped.md` with the change's ID, and `prepare` ends it. The instructions stay short, because longer ones made results worse in the research.
 
 ### `finish`
 
@@ -117,6 +117,8 @@ It treats `candidates.json` as untrusted. It checks every quote against the prep
 ### `remove`
 
 It writes down what it's about to do, does it, recounts every rule, and searches the folder for leftover text. If it stops halfway, the next run continues from that note. It changes only the private folder.
+
+Nothing runs between commands. `__main__.py` deletes expired material before it calls any of the three modules. `prepare` and `finish` compare `sources.toml` with what's kept, and refuse if a withdrawal hasn't been handled.
 
 ### Validation
 
@@ -138,16 +140,16 @@ Steps 2 and 7 can run in parallel with the others.
 
 ## Reconciling with #1371
 
-Its independent check found four gaps, and its text isn't final. This plan already uses the stricter reading of each:
+Its first independent check found four gaps. A second correction covers them and is being checked, so the text isn't final. This plan already follows it:
 
 | Gap in the draft | What we do |
 | --- | --- |
-| The held-back rule covers words, and not code or earlier excerpts | Hold back the whole change |
-| How far a coauthor line reaches | It covers the whole commit until the developer says which part is theirs |
+| The held-back rule covers words, and not code or earlier excerpts | Hold back the whole change, its copies, its review, and earlier excerpts. The second correction says the same |
+| How far a coauthor line reaches | The commit's code and message stay Unknown until the developer names what they wrote. `_rules.py` passes the new `Commit` label |
 | A coding claim on shared code | It has to rest on the developer's own part |
 | Text from an earlier run | `remove` finds it through `came_from` |
 
-One question is still open, on whether removal can finish when the developer runs `remove`. If #1371 decides otherwise, `_remove.py` and one record change.
+The maintainer settled one question on 2026-12-28: content nobody permitted is deleted without a command. One is still open, on whether expired content can wait for the next command. If #1371 decides that it can't, `_remove.py` and one record change.
 
 ## Risks
 
@@ -155,6 +157,8 @@ One question is still open, on whether removal can finish when the developer run
 | --- | --- |
 | #1371 changes its rules after we build | One module uses them, and its tests run their examples |
 | The agent's sessions land outside the private folder | The first approved run checks it, and `remove` says so when `agent/` is empty |
+| Ending the agent doesn't work the same for every agent | Tests use a stand-in that keeps writing until it's ended. The first approved run checks a real one |
+| Expired or withdrawn material stays because nobody runs a command | The storage date is at the top of the files an agent reads, and the guide says what to do. The record accepts the rest |
 | The method misses reasoning, or invents it | It's scored apart from patterns. If it misses the bar, we report that and don't tune against the same case |
 | A test prints planted private text in CI | The planted text is made up and marked as such |
 

@@ -10,15 +10,17 @@ One run's data lives in one private folder that the developer names. The analysi
 │   ├── analysis-skill/   the analysis skill, copied in
 │   ├── changes/          one file for each approved change
 │   ├── reviews/          approved reviews from exports
-│   └── work/             the agent's notes, candidates.json, and stopped.md
+│   └── work/             the agent's notes, candidates.json, and stopped.md (the stop note)
 ├── agent/                the agent's own sessions and temporary files
 ├── decisions.json        answers, approvals, rejections, and limits
 ├── report.md
 ├── SKILL.md              the personalized skill, confirmed rules only
 ├── SKILL.new.md          written instead if the developer edited SKILL.md
-├── set-aside/            withdrawn material until its storage time ends
+├── set-aside/            withdrawn material, until the first command after its storage date
 └── removals.json         what was removed, and what couldn't be
 ```
+
+`sources.toml` also holds `agent`, the command `prepare` runs to start the agent.
 
 ## Source
 
@@ -30,7 +32,7 @@ One run's data lives in one private folder that the developer names. The analysi
 | `side` | `personal` or `professional` |
 | `access`, `model_analysis`, `storage`, `publication` | Each is empty until granted. `model_analysis` names the model, and `storage` holds an end date |
 | `shared` | The folders that are the developer's to share |
-| `others` | Folders the developer says belong to someone else, with the owner |
+| `others` | Folders the developer says belong to someone else, with the owner. `permission_ended` holds a date if the owner had permitted it once. Without one, the folder was never permitted |
 | `cleared` | Changes or files the developer read and cleared by name |
 | `ai_since` | The date they started using AI on this project, or `never`. Empty means unknown |
 
@@ -85,7 +87,7 @@ A limit is `{choice, kind, source, date}`, and holds no content.
 <!-- end r3 -->
 ```
 
-The file opens with an ID line for finding copies, and with the line that project rules and checks come first.
+The file opens with an ID line for finding copies, the line that project rules and checks come first, and the earliest storage date of the sources behind its rules, with "Don't use these rules after this date." The prepared folder's instructions open with the same kind of date.
 
 ## States
 
@@ -93,6 +95,8 @@ The file opens with an ID line for finding copies, and with the line that projec
 
 **A rule after a loss**: in `SKILL.md` → out. With three or more choices left, it's a candidate again and needs new approval. With fewer, it's a question.
 
-**Material after a loss**: in use → deleted, or in use → set aside → deleted when storage ends.
+**Material nobody permitted**: in use → reported → deleted, while `prepare` is still open. If `prepare` was killed, the next command deletes it first.
 
-**The folder**: ready → stopped, when `stopped.md` appears or a removal is unfinished → ready, when `remove` finishes. While it's stopped, `prepare` and `finish` refuse to run.
+**Material after a loss**: in use → ended, still in the folder → deleted or set aside by the next command → if set aside, deleted by the first command after the storage date. How long it stays in "ended" depends only on the developer.
+
+**The folder**: ready → stopped, when `stopped.md` appears, `sources.toml` shows a withdrawal that `remove` hasn't handled, or a removal is unfinished → ready, when the deletion or removal finishes. While it's stopped, `prepare` and `finish` refuse to run.

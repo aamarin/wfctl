@@ -29,26 +29,33 @@ The method itself was researched in `docs/architecture/scans/1438-evaluation.md`
 - **Not checked yet**: We read the documentation and didn't run it. The first approved agent run checks which files land there. If `agent/` is empty after a run, `remove` says the sessions were saved somewhere else.
 - **Cost**: The developer may have to sign in again for that folder, and again after a removal.
 
-## 5. How a person at a terminal is checked
+## 5. When an ended permission takes effect
+
+- **Decision**: For content nobody permitted, at once: `prepare` starts the agent, stays open beside it, and deletes when the agent writes a stop note. For a permission that was granted and ended later, at the next command. No scheduled job. The prepared folder and `SKILL.md` open with the earliest storage date, so an agent that follows its instructions stops using them after it.
+- **Rationale**: The agent can't delete its own session for good, because it's still running and saves the content again. A script beside it can, once the agent has ended. A withdrawal starts with a person, so a job would help only when a date passes. It would also delete the developer's hand edits with nobody watching, and need its own setup on each operating system.
+- **Alternatives considered**: A daily job through cron, systemd, or launchd. Deleting the prepared changes and sessions when `finish` ends, which would mean sending the history again to answer one deferred question.
+- **Limit**: If no command runs, the material stays, and an agent can still read it. The record accepts this (threats I13 and I14). If `prepare` is killed after a stop note, the next command finishes the deletion (threat I17).
+
+## 6. How a person at a terminal is checked
 
 - **Decision**: Both input and output have to be a terminal, and the developer types a whole word. wfctl's own person-only commands use the same check.
 - **Rationale**: It stops a script or an agent that pipes in an answer.
 - **Limit**: An agent can fake a terminal on purpose. The records accept this (threat E2 in each).
 
-## 6. How #1371's rules are used
+## 7. How #1371's rules are used
 
 - **Decision**: One module, `_rules.py`, loads `evidence_rules.py` by path and turns our data into its labels. If the file is missing, every command that needs it stops.
 - **Rationale**: Its folder name can't be imported, and #1371's own test loads it the same way. One module means the approved version replaces the draft in one place.
 - **Gap**: The script doesn't cover periods, the threshold of three, granting a permission again, or deleting a limit. `_rules.py` applies those from the procedure's text, and #1371's final text decides them.
 - **Dependency**: The file is on #1371's branch and not on `main`. Work that needs it waits for that merge, and the rest doesn't.
 
-## 7. How layout-only changes are found
+## 8. How layout-only changes are found
 
 - **Decision**: Python's own parser for Python files. For other languages, `difftastic` if it's installed. Without it, the report says the check didn't run.
 - **Rationale**: This is what the evaluation recommended.
 - **Alternatives considered**: Requiring difftastic, which adds an install step for every developer.
 
-## 8. What a personalized skill needs so wfctl can activate it later
+## 9. What a personalized skill needs so wfctl can activate it later
 
 - **Decision**: Each rule gets a fixed ID and one or more kinds of engineering decision, on its marker line. It names no wfctl step.
 - **Rationale**: `remove` already needs a marker line for each rule, so this adds a few words to a line that exists. The mapping from a step to the kinds belongs to wfctl, which owns the steps.
