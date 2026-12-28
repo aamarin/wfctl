@@ -64,7 +64,7 @@
   <text x="425" y="196" text-anchor="middle" class="label">lists every file first</text>
   <rect x="345" y="400" width="160" height="54" rx="6" class="box"/>
   <text x="425" y="423" text-anchor="middle" class="name">remove</text>
-  <text x="425" y="441" text-anchor="middle" class="label">at a terminal</text>
+  <text x="425" y="441" text-anchor="middle" class="label">expired: any command</text>
   <rect x="665" y="80" width="160" height="54" rx="6" class="box"/>
   <text x="745" y="103" text-anchor="middle" class="name">prepared changes</text>
   <text x="745" y="121" text-anchor="middle" class="label">what the agent gets</text>
@@ -118,19 +118,37 @@
   <text x="560" y="266" text-anchor="middle" class="threat-code">I5</text>
   <circle cx="588" cy="262" r="11" class="threat-accepted"/>
   <text x="588" y="266" text-anchor="middle" class="threat-code">I10</text>
-  <path d="M1060,134 V330 H790 V398" class="edge" marker-end="url(#arrow)"/>
+  <path d="M1085,134 V330 H790 V398" class="edge" marker-end="url(#arrow)"/>
+  <path d="M745,400 V225 H1060 V136" class="edge later" marker-end="url(#arrow)"/>
+  <text x="915" y="216" text-anchor="middle" class="label">still readable until a command runs</text>
+  <circle cx="768" cy="225" r="11" class="threat-accepted"/>
+  <text x="768" y="229" text-anchor="middle" class="threat-code">I14</text>
   <text x="955" y="312" text-anchor="middle" class="label">writes notes, stops if private</text>
   <circle cx="880" cy="330" r="11" class="threat-caught"/>
   <text x="880" y="334" text-anchor="middle" class="threat-code">I7</text>
-  <path d="M185,427 H343" class="edge" marker-end="url(#arrow)"/>
-  <text x="264" y="416" text-anchor="middle" class="label">ends a permission</text>
+  <circle cx="908" cy="330" r="11" class="threat-accepted"/>
+  <text x="908" y="334" text-anchor="middle" class="threat-code">I15</text>
+  <circle cx="936" cy="330" r="11" class="threat-accepted"/>
+  <text x="936" y="334" text-anchor="middle" class="threat-code">D1</text>
+  <path d="M470,284 V340 H680 V398" class="edge" marker-end="url(#arrow)"/>
+  <text x="575" y="322" text-anchor="middle" class="label">ends the agent, deletes</text>
+  <circle cx="545" cy="340" r="11" class="threat-caught"/>
+  <text x="545" y="344" text-anchor="middle" class="threat-code">I16</text>
+  <circle cx="573" cy="340" r="11" class="threat-accepted"/>
+  <text x="573" y="344" text-anchor="middle" class="threat-code">I17</text>
+  <path d="M185,427 H343" class="edge later" marker-end="url(#arrow)"/>
+  <text x="264" y="409" text-anchor="middle" class="label">waits for a command</text>
+  <circle cx="264" cy="427" r="11" class="threat-accepted"/>
+  <text x="264" y="431" text-anchor="middle" class="threat-code">I13</text>
   <path d="M505,427 H663" class="edge" marker-end="url(#arrow)"/>
   <text x="584" y="409" text-anchor="middle" class="label">deletes, sets aside</text>
   <circle cx="560" cy="427" r="11" class="threat-caught"/>
   <text x="560" y="431" text-anchor="middle" class="threat-code">I6</text>
+  <circle cx="588" cy="427" r="11" class="threat-caught"/>
+  <text x="588" y="431" text-anchor="middle" class="threat-code">I12</text>
   <path d="M825,427 H960" class="edge later" marker-end="url(#arrow)"/>
   <text x="893" y="410" text-anchor="middle" class="label">copied out</text>
   <circle cx="880" cy="427" r="11" class="threat-accepted"/>
   <text x="880" y="431" text-anchor="middle" class="threat-code">I11</text>
-  <text x="20" y="520" class="caption">History is sent and kept only while the developer's permissions allow it.</text>
+  <text x="20" y="520" class="caption">Private content is deleted as soon as the agent reports it, and a permission that ended takes effect at the next command.</text>
 </svg>
