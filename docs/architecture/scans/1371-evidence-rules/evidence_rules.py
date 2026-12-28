@@ -60,8 +60,7 @@ class Rules:
 
 
 DRAFT = Rules(*[False] * 12)
-CORRECTED = replace(Rules(*[True] * 12), solo_projects_only=False, wrong_credit_ends_a_finished_run=False,
-                    doubtful_dates_leave_out_the_project=False)
+CORRECTED = Rules(*[True] * 12)
 
 
 class _Labels:
