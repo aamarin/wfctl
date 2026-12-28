@@ -26,7 +26,8 @@ This plan was written on 2026-12-28, after the code. The testing policy asks for
 | O4 | issue #1147, "Check the PR against the delivery" | The agent reads the PR body again after each push, and an approval keeps its own commit | unit | planned | C10, C11 |
 | O5 | doctor-flags-stock-pr-template | The template released in 0.33.0 - 0.36.0 is listed as an older one | unit | planned | C12 |
 | O6 | issue #1147, Scope 2 | Reading a second issue's criteria doesn't add them to the agreed scope | unit | planned | C13 |
-| O7 | testing-policy.md, Rules | An agent in a live session follows the new wording | walkthrough | planned | C14 |
+| O7 | testing-policy.md, Rules | An agent in a live session follows the new wording | walkthrough | planned | C14, C21, C22 |
+| O9 | issue #1147, Scope 1 to 4 | One page says how to assess a delivery, and each step that needs it opens that page | unit | planned | C19, C20 |
 | O8 | AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, AC11, AC12, AC13, AC14 | The criteria this branch doesn't finish stay on #1147 | walkthrough | escalated | E1 |
 
 ## Cases
@@ -40,25 +41,29 @@ This plan was written on 2026-12-28, after the code. The testing policy asks for
 | C5 | tests/test_closing_an_issue.py::test_the_delivery_plan_forms_allow_a_pr_that_closes_nothing | O1 | yes |
 | C6 | tests/test_closing_an_issue.py::test_the_digest_repeats_the_evidence_condition | O1, O4 | yes |
 | C7 | tests/test_closing_an_issue.py::test_end_session_puts_a_closing_keyword_in_a_commit_only_on_evidence and tests/test_closing_an_issue.py::test_opening_a_change_looks_for_a_closing_keyword_in_the_commits | O1 | yes |
-| C8 | tests/test_closing_an_issue.py::test_pre_open_looks_for_a_way_the_goal_fails_with_every_criterion_met | O2 | yes |
-| C9 | tests/test_closing_an_issue.py::test_pre_open_keeps_an_unfixed_security_case_out_of_the_pr_body | O3 | yes |
+| C8 | tests/test_closing_an_issue.py::test_the_assessment_looks_for_a_way_the_goal_fails_with_every_criterion_met | O2 | yes |
+| C9 | tests/test_closing_an_issue.py::test_the_assessment_keeps_an_unfixed_security_case_out_of_the_pr_body | O3 | yes |
 | C10 | tests/test_closing_an_issue.py::test_opening_a_change_reads_the_body_again_after_each_push | O4 | yes |
 | C11 | tests/test_closing_an_issue.py::test_an_approval_keeps_the_commit_it_was_given_for | O4 | yes |
 | C12 | tests/test_pr_template_hashes.py::test_shipped_lists_every_released_template_with_its_releases | O5 | |
-| C13 | tests/test_closing_an_issue.py::test_pre_open_reads_the_issue_the_pr_will_close_without_adding_it_to_the_scope | O6 | yes |
-| C14 | walkthrough: an agent prepares a partial PR, a complete PR, and a PR with a misleading closing claim | O7 | |
+| C13 | tests/test_closing_an_issue.py::test_the_assessment_reads_the_issue_the_pr_will_close_without_adding_it_to_the_scope | O6 | yes |
+| C14 | walkthrough: the `missing`, `small`, and `staged` cases in `walkthroughs/README.md`, which are a misleading closing claim, a complete PR, and a partial PR | O7 | |
 | C15 | tests/test_closing_an_issue.py::test_the_commit_check_comes_before_the_push_and_the_reviews | O1 | yes |
-| C16 | tests/test_closing_an_issue.py::test_a_parent_epic_closes_only_when_its_goal_has_evidence | O1 | yes |
+| C16 | tests/test_closing_an_issue.py::test_a_parent_epic_closes_under_the_same_rule_as_the_issue | O1 | yes |
 | C17 | tests/test_closing_an_issue.py::test_end_session_recommends_closing_an_issue_only_on_evidence | O1 | yes |
-| C18 | tests/test_closing_an_issue.py::test_every_shipped_file_that_shows_a_closing_keyword_gives_the_condition | O1 | |
+| C18 | tests/test_closing_an_issue.py::test_every_shipped_file_that_shows_a_closing_keyword_gives_the_condition | O1 | yes |
+| C19 | tests/test_closing_an_issue.py::test_one_page_says_how_to_assess_a_delivery_and_each_caller_opens_it and tests/test_closing_an_issue.py::test_the_assessment_reads_the_whole_change_before_the_next_correction | O9 | yes |
+| C20 | tests/test_closing_an_issue.py::test_the_assessment_keeps_an_exception_apart_from_a_result and tests/test_closing_an_issue.py::test_the_assessment_answers_merge_and_close_separately | O9 | yes |
+| C21 | walkthrough: the `trigger` case in `walkthroughs/README.md` | O7 | |
+| C22 | walkthrough: the `1257`, `1258`, `1263`, and `1274` cases in `walkthroughs/README.md` | O7 | |
 
 ## Failure families
 
 | Family | Applies |
 | --- | --- |
-| P1 text check misses alternate forms | C18 reads every shipped file that shows a GitHub closing keyword. It passes a file that gives the condition anywhere, so it misses a second place in the same file, and it can't find a rule that says "close" another way |
+| P1 text check misses alternate forms | C18 reads every shipped file that shows a GitHub closing keyword. It passes a file that gives the condition or points to it anywhere, and its docstring says so. Stating the rule in one place leaves fewer copies to miss |
 | P2 silence reads as success | no: the change adds no check |
-| P3 presence stands in for the condition | C14: the unit cases show only that the text is present |
+| P3 presence stands in for the condition | C14, C21, C22: the unit cases show only that the text is present |
 | P4 two components disagree | C2 and C3 run on both copies of the PR template |
 | P5 gate trusts an input the actor can change | no: no gate |
 | P6 fallback inherits another's state | no: no fallback |
@@ -79,7 +84,7 @@ This plan was written on 2026-12-28, after the code. The testing policy asks for
 ## Completion criteria
 
 - Every unit case passes.
-- C14 has run, or the maintainer accepts that it hasn't.
+- C14, C21, and C22 have run, or the maintainer accepts that they haven't.
 - E1 is answered.
 
 ## Assessment
@@ -98,24 +103,28 @@ Coverage: none: the change is text and one hash entry; decisions read from the d
 
 | Case | Test | Evidence |
 | --- | --- | --- |
-| C1 | test_opening_a_change_closes_an_issue_only_on_evidence | failed at ad8715c2, as the session that wrote it reported; passes at 107812db |
-| C2 | test_the_template_lets_a_partial_pr_leave_its_issue_open | failed at 8e5e5a56 on the epic wording: `AssertionError`; passes at 107812db |
-| C3 | test_the_template_default_line_closes_nothing_until_the_author_chooses | failed at 8e5e5a56: `AssertionError`; passes at 107812db |
-| C4 | test_the_delivery_plan_agrees_with_the_template | failed at ad8715c2, as the session that wrote it reported; passes at 107812db |
-| C5 | test_the_delivery_plan_forms_allow_a_pr_that_closes_nothing | failed at 8e5e5a56: `AssertionError`; passes at 107812db |
-| C6 | test_the_digest_repeats_the_evidence_condition | failed at 8e5e5a56: `AssertionError`; passes at 107812db |
-| C7 | both tests C7 names | failed at 8e5e5a56: `AssertionError`; pass at 107812db |
-| C8 | test_pre_open_looks_for_a_way_the_goal_fails_with_every_criterion_met | failed at ad8715c2, as the session that wrote it reported; passes at 107812db |
-| C9 | test_pre_open_keeps_an_unfixed_security_case_out_of_the_pr_body | failed at bd7097fd: `AssertionError`; passes at 107812db |
-| C10 | test_opening_a_change_reads_the_body_again_after_each_push | failed at ad8715c2, as the session that wrote it reported; passes at 107812db |
-| C11 | test_an_approval_keeps_the_commit_it_was_given_for | failed at bd7097fd: `AssertionError`; passes at 107812db |
-| C12 | test_shipped_lists_every_released_template_with_its_releases | reused, changed for O5: the 0.33.0 - 0.36.0 row was added; passes at 107812db |
-| C13 | test_pre_open_reads_the_issue_the_pr_will_close_without_adding_it_to_the_scope | failed at ad8715c2, as the session that wrote it reported; passes at 107812db |
-| C14 | walkthrough | not run. It stays unverified whether an agent follows the wording, so an agent could still close an issue too early. A live agent run costs money, and the maintainer has ruled out paid runs for now. Next: run it once they allow one. Decides: maintainer |
-| C15 | test_the_commit_check_comes_before_the_push_and_the_reviews | failed at 861f43bf: `AssertionError`; passes at 107812db |
-| C16 | test_a_parent_epic_closes_only_when_its_goal_has_evidence | failed at 861f43bf: `AssertionError`; passes at 107812db |
-| C17 | test_end_session_recommends_closing_an_issue_only_on_evidence | failed at 861f43bf: `AssertionError`; passes at 107812db |
-| C18 | test_every_shipped_file_that_shows_a_closing_keyword_gives_the_condition | can't fail before: the files already gave the condition when it was written, and it guards files added later; passes at 107812db |
+| C1 | test_opening_a_change_closes_an_issue_only_on_evidence | failed at ad8715c2, as the session that wrote it reported; passes at 3df7877f |
+| C2 | test_the_template_lets_a_partial_pr_leave_its_issue_open | failed at 8e5e5a56 on the epic wording: `AssertionError`; unchanged since; passes at 3df7877f |
+| C3 | test_the_template_default_line_closes_nothing_until_the_author_chooses | failed at 8e5e5a56: `AssertionError`; passes at 3df7877f |
+| C4 | test_the_delivery_plan_agrees_with_the_template | failed at ad8715c2, as the session that wrote it reported; passes at 3df7877f |
+| C5 | test_the_delivery_plan_forms_allow_a_pr_that_closes_nothing | failed at 8e5e5a56: `AssertionError`; passes at 3df7877f |
+| C6 | test_the_digest_repeats_the_evidence_condition | failed at 8e5e5a56: `AssertionError`; passes at 3df7877f |
+| C7 | both tests C7 names | failed at 8e5e5a56: `AssertionError`; the PR body half was added, and failed at 67e9bc68; pass at 3df7877f |
+| C8 | test_the_assessment_looks_for_a_way_the_goal_fails_with_every_criterion_met | failed at ad8715c2, as the session that wrote it reported; moved to the new page, and failed at 67e9bc68; passes at 3df7877f |
+| C9 | test_the_assessment_keeps_an_unfixed_security_case_out_of_the_pr_body | failed at bd7097fd: `AssertionError`; moved to the new page, and failed at 67e9bc68; passes at 3df7877f |
+| C10 | test_opening_a_change_reads_the_body_again_after_each_push | failed at ad8715c2, as the session that wrote it reported; passes at 3df7877f |
+| C11 | test_an_approval_keeps_the_commit_it_was_given_for | failed at bd7097fd: `AssertionError`; passes at 3df7877f |
+| C12 | test_shipped_lists_every_released_template_with_its_releases | reused, changed for O5: the 0.33.0 - 0.36.0 row was added; passes at 3df7877f |
+| C13 | test_the_assessment_reads_the_issue_the_pr_will_close_without_adding_it_to_the_scope | failed at ad8715c2, as the session that wrote it reported; moved to the new page with the rule, after 67e9bc68, so the moved form never failed first; passes at 3df7877f |
+| C14 | walkthrough | not run. It stays unverified whether an agent follows the wording, so an agent could still close an issue too early. It costs money, and the maintainer asked on 2026-12-28 to see the scenarios and the cost first. Next: run it once they say yes. Decides: maintainer |
+| C15 | test_the_commit_check_comes_before_the_push_and_the_reviews | failed at 861f43bf: `AssertionError`; one assertion was added, and failed at 67e9bc68; passes at 3df7877f |
+| C16 | test_a_parent_epic_closes_under_the_same_rule_as_the_issue | failed at 861f43bf: `AssertionError`; replaced by the shared rule, and failed at 67e9bc68; passes at 3df7877f |
+| C17 | test_end_session_recommends_closing_an_issue_only_on_evidence | failed at 861f43bf: `AssertionError`; passes at 3df7877f |
+| C18 | test_every_shipped_file_that_shows_a_closing_keyword_gives_the_condition | failed at 67e9bc68: `AssertionError`; passes at 3df7877f |
+| C19 | both tests C19 names | failed at 67e9bc68: `AssertionError`; pass at 3df7877f |
+| C20 | both tests C20 names | failed at 67e9bc68: `AssertionError`; pass at 3df7877f |
+| C21 | walkthrough | not run. It stays unverified whether an agent assesses the whole change before another fix. It costs money, and the maintainer asked on 2026-12-28 to see the scenarios and the cost first. Next: run it once they say yes. Decides: maintainer |
+| C22 | walkthrough | not run. The defects are reproduced with no agent, and it stays unverified whether an agent finds them. It costs money, and the maintainer asked on 2026-12-28 to see the scenarios and the cost first. Next: run it once they say yes. Decides: maintainer |
 
 ### Gaps
 
