@@ -281,7 +281,7 @@ Security run 5 and code run 3 found these four problems in commit `149cfc0a`. Th
 
 1. **The first correction** covered all four together. An independent check then found four gaps in it.
 2. **The second** covered private content and shared authorship. The next check found five more.
-3. **The third replaced the rules with smaller ones.** A reassessment of the whole issue found that most of the defects came from trying to save part of the evidence after some of it was lost, which #1305 doesn't need. The maintainer approved the smaller rules, and the evidence they give up.
+3. **The third replaced the rules with smaller ones.** A reassessment of the whole issue found that most of the defects came from trying to save part of the evidence after some of it was lost, which #1305 doesn't need. The maintainer approved the smaller rules, and the evidence they give up. The independent check of this version agreed with the expected results on all 61 cases, and its new cases found nine more material problems in the wording. The rules haven't changed since then, and the maintainer decides what happens next.
 
 | Problem | What the draft said | Consequence | What has to be true to resolve it |
 | --- | --- | --- | --- |
