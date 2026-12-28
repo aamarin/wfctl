@@ -127,9 +127,10 @@ since wfctl reads any key in the `Issue` cell as this feature claiming it:
 1. The skill commented on an existing issue that covers the slice: the `Issue`
    cell reads the key and `(existing)`, such as `#812 (existing)`. If the
    existing issue asks for exactly this slice, `Closes With` gives the
-   tracker's closing keyword, such as `Closes #812`, since the PR resolves it.
-   If it covers more work, `Closes With` says the PR references that issue
-   rather than closing it, since the rest of its work is still open.
+   tracker's closing keyword, such as `Closes #812`. That's the plan, and
+   `opening-a-change` Step 4 decides the form when the PR opens. If the
+   existing issue covers more work, `Closes With` says the PR references that
+   issue rather than closing it, since the rest of its work is still open.
 2. The skill held a security finding: the `Issue` cell reads `_(TBD)_ held`,
    and `Closes With` holds the first line of the reason wfctl gave.
 3. The user declined both the comment and a new issue: the `Issue` cell reads
@@ -215,7 +216,8 @@ issue. **Never close multiple issues from one PR.**
 
 **The rule: plan one issue for each PR.** A PR closes at most one issue, plus its
 parent epic if it finishes the epic. When the PR opens, `opening-a-change` Step 4
-decides whether it closes the issue or says "Part of".
+decides whether it closes the issue or says "Part of", and the parent epic follows
+the same rule.
 
 | Pattern | When to use | Result |
 |---------|------------|--------|
@@ -293,7 +295,8 @@ Before marking decompose complete:
       reads decompose as unfinished while any row still lacks a key, and
       re-running this skill is not what fills them in
 - [ ] Each issue's `Closes` line references exactly one PR. That's the plan, and
-      a PR that turns out partial says "Part of" instead
+      a PR that turns out partial says "Part of" instead. `opening-a-change`
+      Step 4 decides the form when the PR opens
 - [ ] Sub-feature issues linked to parent epic issue (if L-size split)
 
 ---
