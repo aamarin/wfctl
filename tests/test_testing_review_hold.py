@@ -207,6 +207,18 @@ def test_an_exception_for_the_plan_review_leaves_the_testing_review_owed(
         assert entry["state"] == "current"
 
 
+def test_a_task_list_with_no_boxes_is_held_without_a_tally(branch: Branch) -> None:
+    """C24 [O1]. A `tasks.md` with no checkbox proves no work done, so it reads
+    open, and there's no count to show. The run is still at `tasks`, and the
+    held step below it shows the reason alone rather than `None` beside it."""
+    branch.skip_plan_review()
+    branch.test_plan("pending")
+    branch.tasks("# Tasks\n\nWrite the code.\n")
+
+    assert branch.status()["next_command"] == "/speckit.tasks"
+    assert branch.implement()["annotation"] == UNCOVERED
+
+
 def test_a_plan_refined_after_its_review_is_held_again(branch: Branch) -> None:
     """C2 [O1, O18]. A review covers the plan it read. A plan refined partway
     through the tasks holds obligations nobody reviewed, so the hold returns
