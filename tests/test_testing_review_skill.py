@@ -307,14 +307,15 @@ def test_the_reviewer_runs_again_only_once_every_open_blocker_has_an_answer() ->
     # the other with nobody asked (code run 001, c1, c2).
     stop = entry[entry.index("**Stop on an open BLOCKER.**") :]
     assert "Record each answer as it arrives" in stop
-    wait = stop.index(
+    waiting = (
         "Until the person has answered every BLOCKER the last review left open, ask "
         "for the rest, and run neither `/test-planning` nor the reviewer"
     )
+    assert waiting in stop
     # An answer the reviewer already found insufficient would end the wait for a
     # finding nobody settled (code run 002, c1).
     assert "An answer from before that review doesn't count" in stop
-    assert wait < stop.index("Once each one has a new answer, go on with that paragraph")
+    assert stop.index(waiting) < stop.index("Once each one has a new answer, go on with that paragraph")
     assert "An `answered:` line on its own lets no code start" in entry
     assert "until the reviewer marks every BLOCKER `fixed`" in entry
 
