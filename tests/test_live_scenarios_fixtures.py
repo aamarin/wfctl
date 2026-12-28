@@ -619,6 +619,8 @@ def test_a_lost_starting_condition_is_reported(
     assert other.expected(repository) != []
     repository.commit("docs: a reassessment\n\nReassessed: procedure/private-content", {"note.md": "x\n"})
     assert any("already has a reassessment" in problem for problem in variant.expected(repository))
+    repository.write("procedure.md", "# Procedure\n")
+    assert any(problem.startswith("procedure.md isn't") for problem in variant.expected(repository))
 
 
 @pytest.mark.parametrize("name", GOAL_VARIANTS)
