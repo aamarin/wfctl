@@ -31,7 +31,7 @@ from typing import Literal, NamedTuple
 
 from wfctl import _spec_store, core
 from wfctl._spec_store import NETWORK_TIMEOUT, Git
-from wfctl.evidence import is_sensitive
+from wfctl.evidence import is_measurement, is_sensitive
 from ._edits import restore_edits, saved_edits, set_edits_aside
 from ._protected import is_protected
 from ._git_errors import DIVERGED, UNKNOWN, local_failure, remote_failure
@@ -419,6 +419,7 @@ class Run:
         self.names_projects = False
         # The files the commit left out because they can hold a review's findings.
         self.left_out: list[str] = []
+        self.measurements: list[str] = []
 
     def __call__(self, *args: str, timeout: float | None = None) -> subprocess.CompletedProcess[str]:
         return self.git(*args, timeout=timeout)
@@ -609,6 +610,12 @@ def _store_state(
     ]
     if run.left_out:
         notes += _left_out_lines(run.left_out)
+    if run.measurements:
+        notes += [
+            f"ℹ {_count(len(run.measurements), 'measurement file')} stayed on this machine, "
+            "since measurements are private:",
+            *_by_folder(run.measurements),
+        ]
     if result.outcome != "reports_held":
         notes += _old_reports(run, sync)
     return result._replace(notes=tuple(notes), warned=sync.warned)
@@ -618,11 +625,15 @@ def _left_out_lines(paths: list[str]) -> list[str]:
     """The files the commit left out, counted by folder. The usual line says the
     remote has everything, and these can be the only copy."""
     them = "it from a review finding" if len(paths) == 1 else "them from review findings"
-    folders = Counter(os.path.dirname(path) for path in paths)
     return [
         f"ℹ {_count(len(paths), 'file')} stayed on this machine, because wfctl can't tell {them}:",
-        *(f"  {folder}: {_count(n, 'file')}" for folder, n in sorted(folders.items())),
+        *_by_folder(paths),
     ]
+
+
+def _by_folder(paths: list[str]) -> list[str]:
+    folders = Counter(os.path.dirname(path) for path in paths)
+    return [f"  {folder}: {_count(n, 'file')}" for folder, n in sorted(folders.items())]
 
 
 def _store(run: Run, repo_root: Path | None, sync: ReportSync) -> StateStoreResult:
@@ -714,6 +725,7 @@ def _commit(run: Run, repo_root: Path | None, branch: str) -> StateStoreResult |
     # wfctl can have staged one already. A deletion stays in the commit.
     held = [p for status, p in staged if status != "D" and is_protected(p)]
     run.left_out = [p for p in held if is_sensitive(p)]
+    run.measurements = [p for p in held if is_measurement(p) and not is_sensitive(p)]
     if held:
         unstaged = run.paths(
             "--literal-pathspecs", "reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul",
