@@ -2940,27 +2940,110 @@ main()
         assert len(started) == commands
         assert result.exit_code == 143, result.output
 
+    def test_a_large_patch_reaches_a_git_that_starts_slowly(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """wfctl handed git the patch through a pipe and checked for a signal
+        in between. Python 3.11 and 3.12 stop sending after the first check, so
+        git waited for the rest of the patch and the run never ended."""
+        real = shutil.which("git")
+        shim = env.tmp / "bin" / "git"
+        shim.parent.mkdir()
+        shim.write_text(f'#!/bin/sh\ncase " $* " in *" apply "*) sleep 0.2;; esac\nexec {real} "$@"\n')
+        shim.chmod(0o755)
+        # More than a pipe holds, which is 64 KB on Linux.
+        p = env.patch("big", "src/mod.py", "x * 2", "x * 3  # " + "y" * 100_000)
+        monkeypatch.setenv("PATH", f"{shim.parent}{os.pathsep}{os.environ['PATH']}")
+        result = runner.invoke(app, ["fault", "run", str(p)])
+        assert not isinstance(result.exception, AssertionError), result.exception
+        assert result.exit_code == 0, result.output
+        assert env.record("F1")["outcome"] == "killed"
+
+    @pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptionWarning")
+    @pytest.mark.parametrize("lost_at, stopped_at", [("checkout", "--cached"), ("reset", "ls-files")])
+    def test_a_git_step_a_signal_stopped_is_never_read_as_git_failing(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch, lost_at: str, stopped_at: str,
+    ) -> None:
+        """With the first signal's exception lost, the second one killed git
+        and nothing raised. wfctl then recorded the fault as a patch that
+        doesn't apply, which no later run corrects."""
+        lost: list[int] = []
+        stopped: list[int] = []
+        real_init, real_del = subprocess.Popen.__init__, subprocess.Popen.__del__
+
+        def init(self: Any, *args: Any, **kwargs: Any) -> None:
+            stop = bool(lost) and not stopped and stopped_at in args[0]
+            real_init(self, *((["sleep", "60"],) + args[1:] if stop else args), **kwargs)
+            if stop:
+                stopped.append(self.pid)
+                signal.raise_signal(signal.SIGHUP)
+
+        def delete(self: Any) -> None:
+            real_del(self)
+            if not lost and lost_at in self.args:
+                lost.append(self.pid)
+                signal.raise_signal(signal.SIGHUP)
+
+        monkeypatch.setattr(subprocess.Popen, "__init__", init)
+        monkeypatch.setattr(subprocess.Popen, "__del__", delete)
+        p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        p2 = env.patch("b", "src/other.py", "'other'", "'Other'")
+        result = runner.invoke(app, ["fault", "run", str(p1), str(p2)])
+        assert (len(lost), len(stopped)) == (1, 1)
+        assert [env.record(f)["outcome"] for f in ("F1", "F2")] == ["inconclusive"] * 2, result.output
+        assert env.record("F1")["reason"].startswith("wfctl was stopped by SIGHUP")
+        assert result.exit_code == 143, result.output
+
+    def test_ctrl_c_before_any_fault_is_reserved_reserves_none(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A terminal sends Ctrl-C to git too, and wfctl printed a traceback
+        about git failing instead of stopping."""
+        stopped: list[int] = []
+        real = subprocess.Popen.__init__
+
+        def init(self: Any, *args: Any, **kwargs: Any) -> None:
+            stop = not stopped and args[0][-2:] == ["rev-parse", "HEAD"]
+            real(self, *((["sleep", "60"],) + args[1:] if stop else args), **kwargs)
+            if stop:
+                stopped.append(self.pid)
+                os.kill(self.pid, signal.SIGINT)
+                signal.raise_signal(signal.SIGINT)
+
+        p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        monkeypatch.setattr(subprocess.Popen, "__init__", init)
+        result = runner.invoke(app, ["fault", "run", str(p)])
+        assert len(stopped) == 1
+        assert result.exit_code == 130, repr(result.exception)
+        assert not list(env.faults.glob("F*"))
+        assert not (env.faults / "run.lock").read_text()
+
     def test_a_second_signal_while_git_is_being_stopped_saves_every_result(
         self, env: Env, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """A fault run also waits on git. The first signal makes Python stop
-        git, and a second one there left the same lock taken."""
+        """A fault run also waits on git. The first signal makes wfctl stop
+        git, and a second one there left Python's lock taken."""
         first: list[int] = []
         second: list[int] = []
-        send_first = send_once(signal.SIGHUP, first)
+
+        def send_first() -> None:
+            first.append(signal.SIGHUP)
+            os.kill(os.getpid(), signal.SIGHUP)
 
         def applies(argv: Any, _kwargs: dict) -> bool:
             return "apply" in argv and "--cached" not in argv
 
         at_wait_lock(monkeypatch, send_once(signal.SIGHUP, second, when=lambda: bool(first)), applies)
-        real = subprocess.Popen.communicate
+        real = subprocess.Popen.__init__
 
-        def communicate(self: Any, *args: Any, **kwargs: Any) -> Any:
-            if applies(self.args, {}):
-                send_first()
-            return real(self, *args, **kwargs)
+        def init(self: Any, *args: Any, **kwargs: Any) -> None:
+            # A git that's still running when the signals arrive.
+            slow = applies(args[0], {}) and not first
+            real(self, *((["sh", "-c", "exec sleep 60", "apply"],) + args[1:] if slow else args), **kwargs)
+            if slow:
+                threading.Timer(0.2, send_first).start()
 
-        monkeypatch.setattr(subprocess.Popen, "communicate", communicate)
+        monkeypatch.setattr(subprocess.Popen, "__init__", init)
         p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3")
         p2 = env.patch("b", "src/other.py", "'other'", "'Other'")
         result = runner.invoke(app, ["fault", "run", str(p1), str(p2)])
