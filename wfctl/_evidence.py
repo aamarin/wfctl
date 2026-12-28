@@ -2153,7 +2153,9 @@ def _testing_review_check(spec_dir: Path, plan_waived: bool) -> Check:
     plan review excuses that review alone, since the two share a run but not a
     requirement. `plan_waived` is the `plan review` entry reading `waived`, which
     still changes the reason, because an agent reading it beside this entry
-    would otherwise take it as the way past.
+    would otherwise take it as the way past. The reason names `/testing-review`
+    for a sign-off too. `/speckit.implement` names `/plan-review` there, and
+    either command records the review.
     """
     name = "testing review"
     path = spec_dir / "test-plan.md"

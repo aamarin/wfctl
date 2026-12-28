@@ -231,6 +231,10 @@ lets the agent answer design questions, not grade its own plan.
       plan first, since the one refinement above belongs to the no-spec route.
       Their answer follows step 4 of `.agents/skills/design-passes/SKILL.md`,
       from the paragraph that starts "A person lifts the stop by answering it".
+      Record each answer as it arrives. While any open BLOCKER has no
+      `answered:` line, ask for the rest, and run neither `/test-planning` nor
+      the reviewer, since that paragraph refines the plan for every open
+      BLOCKER. Once every open BLOCKER has one, go on with that paragraph.
       An `answered:` line on its own lets no code start. wfctl holds the step
       until the reviewer marks every BLOCKER `fixed`.
 

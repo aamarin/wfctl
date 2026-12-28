@@ -791,7 +791,7 @@ def _approval(
     3. An `Outstanding` row in the newest session of the clarify scan.
     4. A question the agent asked that the user hasn't answered
        (`question-holds-unattended-run`). It comes last because the others name
-       a command the user runs, which answering the question wouldn't do.
+       what the user has to do, which answering the question wouldn't do.
 
     The last three apply only under auto-approve. In an attended session a
     person answers each of them at the prompt, and the auto-continue hook lets
