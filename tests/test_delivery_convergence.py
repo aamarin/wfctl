@@ -475,7 +475,7 @@ def test_a_different_algorithm_can_use_the_same_evidence(part: str) -> None:
 
 
 def test_every_recommendation_on_the_convergence_page_reaches_the_guide() -> None:
-    """Three sections told the agent to ask the maintainer or recommend a choice,
+    """Five sections tell the agent to ask the maintainer or recommend a choice,
     and only the failed-correction section linked to the guide (#1346)."""
     opening = " ".join(_CONVERGENCE.read_text().split("\n## ")[0].split())
     assert (

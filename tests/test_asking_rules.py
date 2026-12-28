@@ -128,6 +128,9 @@ def _recommend() -> str:
     "that would settle it",
     "If the evidence can't distinguish the alternatives, say so, and recommend the smallest "
     "authorized action that can resolve the uncertainty",
+    "If only a check that needs approval can resolve it, ask for that check",
+    "If no check can, such as when the choice depends on a priority only the user can set, "
+    "give the trade-off and the missing priority, and don't invent a reason to favor one option",
     "Saving a review round isn't enough reason on its own to accept a known problem",
     "Give each decision its own reason",
 ])
@@ -141,11 +144,12 @@ def test_a_recommendation_is_checked_before_it_is_made(instruction: str) -> None
 @pytest.mark.parametrize("limit", [
     "recommend the smallest action that meets the agreed outcome, which can be no further work",
     "A routine choice needs none of this",
-    "don't print the check",
+    "Say what a check you ran showed, and don't print these steps as a checklist",
 ])
 def test_checking_a_recommendation_stays_in_proportion(limit: str) -> None:
     """The maintainer ruled out a mandatory investigation, a printed checklist,
-    and a duty to challenge every routine decision (#1346)."""
+    and a duty to challenge every routine decision. The result of a check still
+    reaches the user, since it's the reason to trust the recommendation (#1346)."""
     assert limit in _recommend()
 
 
