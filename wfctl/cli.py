@@ -11663,9 +11663,11 @@ def store_measurements_cmd() -> None:
     sends every measurement the repository doesn't have yet, and nothing when it
     has them all. With no repository set, measurements stay on this machine.
 
-    Exits 1 when the repository can't be used or the send fails. A measurement
-    that another checkout of the project also wrote to is never sent, and naming
-    it doesn't change the exit code.
+    Exits 1 when the repository can't be used, the send fails, or any
+    measurement is left unsent because its files don't match, it's still being
+    written, or the repository has a copy it can't replace. The rest are still
+    sent. A measurement that another checkout of the project also wrote to is
+    never sent, and naming it doesn't change the exit code.
     """
     from wfctl import evidence
 
@@ -11693,7 +11695,8 @@ def store_measurements_cmd() -> None:
         _print_plain([
             f"✗ {len(result.unready)} {noun} not sent, and still saved on this machine:",
             *(f"    {folder} ({why})" for folder, why in result.unready),
-            "    measure each branch again (`wfctl measure <branch>`), then run this again"])
+            "    if files are missing or don't match, measure the branch again (`wfctl measure <branch>`)",
+            "    then run this again"])
     raise typer.Exit(result.exit_code)
 
 

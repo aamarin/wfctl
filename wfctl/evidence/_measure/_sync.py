@@ -20,7 +20,7 @@ from typing import Literal
 from urllib.parse import unquote
 
 from wfctl import _spec_store
-from wfctl._spec_store import MEASUREMENT_FILES
+from wfctl._spec_store import MEASUREMENT_FILES, RECORDS_FILE
 from wfctl.core import (
     MANIFEST_PATH,
     checkout_id,
@@ -35,7 +35,7 @@ from wfctl.core import (
     without_git_location,
 )
 
-from . import _files
+from . import _files, _records
 
 SETTING = "measurement_repo"
 _FOLDER = "measurements"
@@ -61,8 +61,8 @@ class SyncResult:
     `reason` is set for `refused` and `failed`. `sent` counts the measurements
     the push carried, and `skipped` names the folders left alone because
     another checkout wrote to them. `unready` holds each folder whose three files
-    couldn't be read as one measurement, with the reason. The next sync tries
-    those again.
+    couldn't be read as one measurement, or couldn't go there as one, with the
+    reason. The next sync tries those again.
     """
 
     state: Literal["unset", "refused", "sent", "current", "failed"]
@@ -158,24 +158,37 @@ def _sync(repo_root: Path, state_repos: Sequence[str]) -> SyncResult:
     here = checkout_id(repo_root)
     skipped: list[Path] = []
     unready: list[tuple[Path, str]] = []
-    copied: set[str] = set()
 
     def copy() -> set[str]:
         # Runs under the store's lock. Another sync could otherwise commit half
         # of this copy, or this one could put back files older than it sent.
+        copied: dict[Path, list[str]] = {}
         for branch, folder in _measurement_folders(project):
+            dest = repo / _FOLDER / project / branch
             try:
                 with _files.held(folder):
                     if here is None or [mark for mark, _ in recorded_checkouts(folder)] != [here]:
                         skipped.append(folder)
                         continue
                     files = _files.read_whole(folder)
-            except (_files.NotWhole, OSError) as exc:
+                    if _has_more(dest, folder, files[RECORDS_FILE]):
+                        raise _files.NotWhole(
+                            "the private repository's copy has data this machine doesn't, such as from another"
+                            f" machine; to replace it, delete {_FOLDER}/{project}/{branch} there and commit that")
+            except (_files.NotWhole, _records.UnknownFormat, OSError) as exc:
                 unready.append((folder, str(exc)))
                 continue
-            _put(files, repo / _FOLDER / project / branch)
-            copied.update(f"{project}/{branch}/{name}" for name in files)
-        return copied
+            _put(files, dest)
+            copied[folder] = [f"{project}/{branch}/{name}" for name in files]
+        # Asked before the commit, since a commit without one of the three would
+        # go out with the next push.
+        refused = _left_out_by_git(repo, [file for files in copied.values() for file in files])
+        for folder, names in list(copied.items()):
+            why = next((refused[file] for file in names if file in refused), None)
+            if why:
+                unready.append((folder, why))
+                del copied[folder]
+        return {file for names in copied.values() for file in names}
 
     if any(_measurement_folders(project)):
         # The store takes a folder that exists.
@@ -192,9 +205,6 @@ def _sync(repo_root: Path, state_repos: Sequence[str]) -> SyncResult:
         if remedy:
             said += f"; first, {remedy.format(git=f'git -C {shlex.quote(str(repo))}')}"
         return replace(result, state="failed", reason=_without_login(said))
-    ignored = sorted(copied & set(_spec_store.left_out(stored, "measurement")))
-    if ignored:
-        return replace(result, state="failed", reason=f"the private repository ignores {', '.join(ignored)}")
     sent = len({os.path.dirname(file) for file in stored.files})
     return replace(result, state="sent", sent=sent) if sent else result
 
@@ -209,6 +219,62 @@ def _measurement_folders(project: str) -> Iterator[tuple[str, Path]]:
     for folder in sorted(root.rglob("measurement")):
         if any((folder / name).is_file() for name in MEASUREMENT_FILES):
             yield folder.parent.relative_to(root).as_posix(), folder
+
+
+def _has_more(copy: Path, folder: Path, ours: bytes) -> bool:
+    """Whether the private repository's `copy` comes from a collection that
+    `folder`'s records, whose content is `ours`, don't have.
+
+    Each collection adds a record of itself that no later one drops, so a copy
+    whose collections are all here holds nothing this machine lacks.
+    """
+    records = copy / RECORDS_FILE
+    # Most branches haven't changed since the last sync, and reading every
+    # record of each would keep the store's lock from the next sync.
+    if not records.is_file() or records.read_bytes() == ours:
+        return False
+    theirs, here = (
+        {key for kind, key in _records.read_records(path).by_id if kind == "extraction"}
+        for path in (records, folder / RECORDS_FILE))
+    return not theirs <= here
+
+
+def _left_out_by_git(repo: Path, copied: Sequence[str]) -> dict[str, str]:
+    """Each file of `copied` that a commit in `repo` would leave out, or take an
+    older version of, and why.
+
+    A commit takes what `git status` lists. A file it doesn't list is fine only
+    if Git already holds the same content. The hash comes from Git, since a
+    setting such as `core.autocrlf` changes what's stored.
+    """
+    def git(*args: str, names: str | None = None) -> str:
+        return subprocess.run(
+            ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True,
+            input=names, env=_env()).stdout
+
+    listed = git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", _FOLDER)
+    changed = {entry[3:] for entry in listed.split("\0") if entry}
+    held = {}
+    for entry in git("ls-files", "--stage", "-z", "--", _FOLDER).split("\0"):
+        about, _, path = entry.partition("\t")
+        if path:
+            held[path] = about.split()[1]
+    found, unlisted = {}, []
+    for file in copied:
+        path = f"{_FOLDER}/{file}"
+        if path in changed:
+            continue
+        if path in held:
+            unlisted.append(file)
+        else:
+            found[file] = f"the private repository ignores {file}"
+    if unlisted:
+        hashes = git("hash-object", "--stdin-paths", names="".join(f"{_FOLDER}/{f}\n" for f in unlisted)).split()
+        for file, now in zip(unlisted, hashes, strict=True):
+            if now != held[f"{_FOLDER}/{file}"]:
+                found[file] = (f"Git skips changes to {file} in the private repository;"
+                               " clear its assume-unchanged or skip-worktree flag")
+    return found
 
 
 def _put(files: dict[str, bytes], dest: Path) -> None:

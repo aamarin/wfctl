@@ -1080,7 +1080,7 @@ it and only the implementation ships.
 | `check security-findings` | Say whether the trunk's `wfctl.json` allows security details in pushed plan files. Exits 0 only when it does, and 1 with the reason otherwise |
 | `check reviews` | List each commit on this branch a review group hasn't reviewed, from the review notes, and exit 1 while there is one. The groups are the trunk's committed `wfctl.json` plus any the head's adds. `--base <branch>` names the branch the PR merges into, as the `review` job on GitHub passes it |
 | `store reviews` | Send the review notes to `origin`, joining them with `origin`'s when the push is rejected, then rerun the PR's failed `review` check. wfctl sends them itself when a review completes; this is for a send that failed |
-| `store measurements` | Send this project's measurements to the private repository `measurement-repo` names. A worktree removal sends them itself; this is for a send that failed. Exits 1 when the repository can't be used or the send fails |
+| `store measurements` | Send this project's measurements to the private repository `measurement-repo` names. A worktree removal sends them itself; this is for a send that failed. Exits 1 when the repository can't be used, the send fails, or any measurement is left unsent, as [Keeping a private copy](#keeping-a-private-copy-measurement-repo) describes |
 | `store state` | Commit everything that changed in the state dir except review reports and measurements, rebase onto its upstream, and push. It never sends review reports, even with [`sync_security_findings`](#review-reports-and-the-state-store-sync_security_findings) on. It runs only if you've made the state dir a Git repository whose top folder is the state dir or `$XDG_STATE_HOME/wfctl`, and leaves a state dir inside another repository alone. If `WFCTL_STATE_DIR` is set, the top folder has to be that folder. It pushes only to a branch, so an upstream that names any other ref counts as no upstream. The worktree removal hook runs the same step, so this is for a push that failed there |
 | `log` | Print color-coded event timeline for the current session |
 | `state-dir` | Print the active XDG state directory path (`--branch` for another's). |
@@ -1458,9 +1458,22 @@ writing them after 10 seconds, wfctl sends the other branches and leaves that on
 on this machine. `wfctl store measurements` then names its folder and exits 1. To
 send it, run `wfctl measure <branch>` and then `wfctl store measurements` again.
 
-If you measure one branch on two machines, the copies can conflict. No
-measurement is sent from that clone until you merge by hand, and the message
-gives the command.
+If you measure the same branch at the same time from two terminals, the one that
+finishes last reads everything again before it saves, so neither puts back older
+values.
+
+wfctl never replaces a copy that has data this machine doesn't. This happens if
+you measure one branch on two machines, or if this machine lost its records. The
+private repository keeps its copy, and `wfctl store measurements` names the
+branch and exits 1. To send this machine's measurement instead, delete that
+branch's folder in the clone, commit the deletion, and run the command again. If
+both machines send new copies before either has the other's, Git reports a
+conflict. No measurement is sent from that clone until you merge by hand, and the
+message gives the command.
+
+wfctl also checks that Git will take all three files. If an ignore rule in the
+clone matches one of them, or one is marked `assume-unchanged` or
+`skip-worktree`, it sends none of that branch's files and names the one to fix.
 
 Before you set a path, check two things:
 

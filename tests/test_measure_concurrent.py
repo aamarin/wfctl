@@ -81,9 +81,12 @@ class Machine(Sync):
         where = f"measurements/app/{branch}"
         found = []
         for commit in _git(self.remote, "rev-list", "--reverse", "main", "--", where).split():
-            names = _git(self.remote, "ls-tree", "--name-only", f"{commit}:{where}").split()
-            found.append({name: _git(self.remote, "show", f"{commit}:{where}/{name}").encode()
-                          for name in names})
+            names = [Path(path).name for path in _git(
+                self.remote, "ls-tree", "-r", "--name-only", commit, "--", where).splitlines()]
+            # A commit that deletes the copy holds none.
+            if names:
+                found.append({name: _git(self.remote, "show", f"{commit}:{where}/{name}").encode()
+                              for name in names})
         return found
 
 
@@ -453,7 +456,11 @@ def test_a_measurement_with_a_flagged_file_is_not_sent_in_part(
     path = f"measurements/app/{BRANCH}/{name}"
     _git(machine.private, "update-index", f"--{flag}", path)
     assert machine.sync().state == "current", "nothing changed yet, so nothing is wrong"
-    newer = machine.measure()
+    machine.measure()
+    folder = machine.folder(BRANCH)
+    # A branch with no usage can get the same report twice.
+    (folder / REPORT).write_bytes((folder / REPORT).read_bytes() + b"\nnewer\n")
+    newer = contents(folder)
 
     out = machine.send(code=1)
 
@@ -515,6 +522,11 @@ def test_a_measurement_that_does_not_match_stays_here_and_is_sent_once_it_does(
     assert "every other measurement is already" in machine.send(code=1)
 
     again = machine.measure()
+    if broken == "no-records":
+        # What the lost records held is now only in the private repository.
+        assert "has data this machine doesn't" in machine.send(code=1)
+        assert machine.remote_copies() == [good]
+        return
     machine.send()
 
     assert machine.remote_copies()[-1] == again

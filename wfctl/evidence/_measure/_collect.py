@@ -35,6 +35,11 @@ from ._summary import summarize
 # How long git may take to say whether a repository ignores the private folder.
 _IGNORE_CHECK_TIMEOUT = 10
 
+# How many times to read the sources when other collections of the branch keep
+# finishing first. Each one means another command measured it meanwhile, so more
+# than two or three would take a loop of them.
+_ATTEMPTS = 5
+
 
 @dataclass
 class Collected:
@@ -83,6 +88,45 @@ def collect(repo_root: Path, branch: str, history: _enrollment.History | None = 
     folder = measurement_folder(repo_root, branch)
     path = folder / RECORDS_FILE
     open_private_folder(folder, state, _IGNORE_CHECK_TIMEOUT)
+    for _ in range(_ATTEMPTS):
+        before = _content(path)
+        read = _read_sources(repo_root, branch, history, state, old)
+        # Reading the sources can take long, so it's done before the lock.
+        # Another collection can have saved newer values meanwhile, and nothing
+        # in a record says which one read its source last. So this reads
+        # everything again, which is then later than what's stored.
+        with _files.held(folder):
+            if _content(path) == before:
+                records, summary = _write(repo_root, branch, folder, read, history, recovered, state, old)
+                break
+        # The caller read this one before the other collection finished too.
+        history = _enrollment.label_history(repo_root, branch)
+    else:
+        raise TimeoutError(f"other wfctl commands kept measuring {branch} at the same time")
+    warnings = records.warnings()
+    if history.intervals is None:
+        warnings.append(f"couldn't read #{history.issue}'s label history; using the intervals already stored")
+    return Collected(folder, summary, warnings)
+
+
+@dataclass
+class _Read:
+    """What one pass over the sources found."""
+
+    found: list[dict]
+    skipped: dict[str, int]
+    trunk: str | None
+
+
+def _content(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _read_sources(repo_root: Path, branch: str, history: _enrollment.History,
+                  state: Path, old: Path | None) -> _Read:
     cutoff = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     worktrees = _worktrees(repo_root)
     own = next((where for where, on in worktrees if on == branch), None)
@@ -101,55 +145,56 @@ def collect(repo_root: Path, branch: str, history: _enrollment.History | None = 
         _sources.extraction_record(repo_root, own, branch=branch, cutoff=cutoff,
                                    extractor=f"wfctl {version('wfctl')}", trunk_ref=trunk),
     ]
-    found += history.records()
-    # The stored records are read here and not before the sources, since another
-    # collection can have added to them meanwhile, and its records can be the only
-    # copy. Reading the sources can take long, so it's done before the lock.
-    with _files.held(folder):
-        # An older wfctl kept the records in the spec folder, and they can cover
-        # sessions whose logs are gone.
-        stored = _records.read_records(
-            path if path.exists() else spec_measurement_folder(repo_root, branch) / RECORDS_FILE)
-        # A run by hand on a branch that was never labelled reads all of it. A
-        # recovering run reads only its range, and the next plain run reads the rest.
-        enrolled = [*(r for (kind, _), r in stored.by_id.items() if kind == "enrollment"), *history.records()]
-        if recovered:
-            found.append(recovered)
-        elif not any(r["source"] == "label" for r in enrolled):
-            found.append({"kind": "enrollment", "id": "recovery/None", "ts": None, "source": "recovery",
-                          "start": None, "end": None})
-        # The PR is stamped with the run that first saw it, so a later run doesn't
-        # move it past the end of the interval it opened in.
-        found = [{**r, "ts": stored.by_id[(r["kind"], r["id"])]["ts"]}
-                 if r["id"].startswith("pr/") and (r["kind"], r["id"]) in stored.by_id else r for r in found]
-        records = _records.merge(stored, found, skipped)
-        # The open interval is for a branch that has never been labelled, as the
-        # contract says, so a label added after a run by hand ends it.
-        if any(r["source"] == "label" for r in enrolled):
-            records.by_id.pop(("enrollment", "recovery/None"), None)
-        # Passes are derived from records that are kept, so they are rebuilt
-        # rather than kept, and a pass an older rule inferred is not published.
-        for key in [k for k in records.by_id if k[0] == "review-pass"]:
-            del records.by_id[key]
-        sections = [r for (kind, _), r in records.by_id.items() if kind == "scan-section"]
-        # Built from the merged records, so a pass whose log is gone still shows.
-        records = _records.merge(records, _sources.pass_records(
-            list(records.by_id.values()), sections,
-            config_at=lambda ts: _sources.trunk_config_at(repo_root, trunk, ts)))
+    return _Read([*found, *history.records()], skipped, trunk)
 
-        record_checkout(repo_root, folder, has_reports=path.exists())
-        _records.write_records(path, records)
-        summary = summarize(
-            records, records_sha=hashlib.sha256(path.read_bytes()).hexdigest(),
-            mixed=_sources.may_be_anothers(records.by_id.values(), state, old, branch),
-            shared=not _owns_spec_dir(repo_root, branch))
-        write_atomic(folder / REPORT_FILE, render(summary))
-        # Last, since `read_whole` takes it as the sign that the others are done.
-        write_atomic(folder / SUMMARY_FILE, json.dumps(summary, indent=1, sort_keys=True) + "\n")
-    warnings = records.warnings()
-    if history.intervals is None:
-        warnings.append(f"couldn't read #{history.issue}'s label history; using the intervals already stored")
-    return Collected(folder, summary, warnings)
+
+def _write(repo_root: Path, branch: str, folder: Path, read: _Read, history: _enrollment.History,
+           recovered: dict | None, state: Path, old: Path | None) -> tuple[_records.Records, dict]:
+    """Merge `read` into the stored records and write the three files. The
+    caller holds the folder's lock."""
+    path = folder / RECORDS_FILE
+    # An older wfctl kept the records in the spec folder, and they can cover
+    # sessions whose logs are gone.
+    stored = _records.read_records(
+        path if path.exists() else spec_measurement_folder(repo_root, branch) / RECORDS_FILE)
+    found = list(read.found)
+    # A run by hand on a branch that was never labelled reads all of it. A
+    # recovering run reads only its range, and the next plain run reads the rest.
+    enrolled = [*(r for (kind, _), r in stored.by_id.items() if kind == "enrollment"), *history.records()]
+    if recovered:
+        found.append(recovered)
+    elif not any(r["source"] == "label" for r in enrolled):
+        found.append({"kind": "enrollment", "id": "recovery/None", "ts": None, "source": "recovery",
+                      "start": None, "end": None})
+    # The PR is stamped with the run that first saw it, so a later run doesn't
+    # move it past the end of the interval it opened in.
+    found = [{**r, "ts": stored.by_id[(r["kind"], r["id"])]["ts"]}
+             if r["id"].startswith("pr/") and (r["kind"], r["id"]) in stored.by_id else r for r in found]
+    records = _records.merge(stored, found, read.skipped)
+    # The open interval is for a branch that has never been labelled, as the
+    # contract says, so a label added after a run by hand ends it.
+    if any(r["source"] == "label" for r in enrolled):
+        records.by_id.pop(("enrollment", "recovery/None"), None)
+    # Passes are derived from records that are kept, so they are rebuilt
+    # rather than kept, and a pass an older rule inferred is not published.
+    for key in [k for k in records.by_id if k[0] == "review-pass"]:
+        del records.by_id[key]
+    sections = [r for (kind, _), r in records.by_id.items() if kind == "scan-section"]
+    # Built from the merged records, so a pass whose log is gone still shows.
+    records = _records.merge(records, _sources.pass_records(
+        list(records.by_id.values()), sections,
+        config_at=lambda ts: _sources.trunk_config_at(repo_root, read.trunk, ts)))
+
+    record_checkout(repo_root, folder, has_reports=path.exists())
+    _records.write_records(path, records)
+    summary = summarize(
+        records, records_sha=hashlib.sha256(path.read_bytes()).hexdigest(),
+        mixed=_sources.may_be_anothers(records.by_id.values(), state, old, branch),
+        shared=not _owns_spec_dir(repo_root, branch))
+    write_atomic(folder / REPORT_FILE, render(summary))
+    # Last, since `read_whole` takes it as the sign that the others are done.
+    write_atomic(folder / SUMMARY_FILE, json.dumps(summary, indent=1, sort_keys=True) + "\n")
+    return records, summary
 
 
 def _scan_text(branch: str, repo_root: Path) -> str:

@@ -20,6 +20,9 @@ from wfctl._spec_store import MEASUREMENT_FILES, RECORDS_FILE, SUMMARY_FILE, acq
 # sources, so a longer wait means something is stuck.
 LOCK_TIMEOUT = 10.0
 
+# Beside the three files, and never sent, since a sync sends those by name.
+_LOCK_FILE = ".lock"
+
 
 class NotWhole(Exception):
     """One collection didn't make all three files. The message is the reason."""
@@ -29,10 +32,11 @@ class NotWhole(Exception):
 def held(folder: Path) -> Iterator[None]:
     """Hold `folder`'s lock, or raise `TimeoutError`.
 
-    The lock is on the folder itself, so it leaves no file behind, and the OS
-    drops it when the process exits.
+    The lock is on a file in it that's open for writing. Linux needs that on a
+    network (NFS) disk, and a folder can't be opened that way. The OS drops the
+    lock when the process exits, and the file stays.
     """
-    fd = os.open(folder, os.O_RDONLY)
+    fd = os.open(folder / _LOCK_FILE, os.O_RDWR | os.O_CREAT, 0o600)
     try:
         if not acquire_lock(fd, LOCK_TIMEOUT):
             raise TimeoutError("another wfctl is still writing it")
