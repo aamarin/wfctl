@@ -225,8 +225,8 @@ Papers we found and didn't read include "Time drift in source code authorship", 
 
 No agent listed, counted, or read a real repository's commits, authors, pull requests, or reviews as evidence about a developer. Each one was told not to.
 
-### Proposed addition to #1438
+### Addition to #1438
 
-The issue doesn't mention this phase. We propose adding this under "Priority and boundaries", with a line in the issue's history:
+The maintainer approved the method and this paragraph on 2026-12-28, and #1438 now carries it under "Priority and boundaries":
 
-> **Research first (added by the maintainer on 2026-12-28).** Before any design, compare existing research, tools, and products for finding preferences in old changes, and choose the method for the first version. The result is `docs/architecture/scans/1438-evaluation.md`, with a demonstration on made-up histories. Design and implementation start once the maintainer approves the method.
+> **Research first (added by the maintainer on 2026-12-28).** Before any design, compare existing research, tools, and products for finding preferences in old changes, and choose the method for the first version. The result is `docs/architecture/scans/1438-evaluation.md`, with a demonstration on made-up histories. The maintainer's approval of the method authorizes design only. Implementation remains subject to the normal approval process.
