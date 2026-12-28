@@ -865,8 +865,8 @@ attributes.
 A push to an open PR can leave its body describing an older commit, and no check
 reports that. After each push, read the whole body again and update these:
 
-1. the commit it names, along with any test result or approval it ties to that
-   commit
+1. the commit it names. A test result or an approval keeps the commit it was
+   given for until someone repeats it on the new one, so say which commit that is
 2. what it delivers, including any fix the push added
 3. its follow-ups, including any issue filed since the last edit
 4. whether it still closes its issue, as Step 4 says
