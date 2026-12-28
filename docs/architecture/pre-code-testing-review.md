@@ -244,3 +244,4 @@ removes none.
 - 2026-12-28  amended     — if the plan review has an exception, an open BLOCKER goes to the person who decides it right away, with no refinement first (maintainer's decision, #1367)
 - 2026-12-28  amended     — after an answer on that path, the reviewer assesses the plan again whether or not the answer changed it (maintainer's decision, #1367)
 - 2026-12-28  amended     — if the plan review has an exception, wfctl holds `implement` on an open BLOCKER too, and the answer goes through the design passes' existing steps (maintainer's decision, #1367)
+- 2026-12-28  accepted    — confirmed with --yes at a terminal
