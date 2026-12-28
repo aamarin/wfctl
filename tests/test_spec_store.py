@@ -1711,6 +1711,19 @@ def test_an_untracked_and_ignored_measurement_is_never_committed(
     assert _spec_store.unstored(env.here, ["."]) == []
 
 
+def test_a_staged_measurement_that_is_ignored_does_not_fail_the_store(tmp_path: Path) -> None:
+    """O4. Unstaging it leaves an ignored file, and git refuses a command that
+    names one, so the store has to stop naming it."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md", _DATA)
+    (env.spec_dir / ".gitignore").write_text(f"{_DATA}\n")
+    _git(env.here, "add", "-f", f"{BRANCH}/{_DATA}")
+
+    assert _store(env).outcome == "stored"
+    assert _measurements_in(_remote_paths(env.remote)) == set()
+    assert _git(env.here, "status", "--porcelain") == ""
+
+
 def test_a_moved_measurement_reads_as_not_stored(tmp_path: Path) -> None:
     """O4 and O22. Git lists the move as a rename, so the folder read as stored
     while the old file was still on the remote."""

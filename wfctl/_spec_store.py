@@ -337,30 +337,48 @@ def unstored(
     top = os.fspath(root)
     specs = [os.fspath(p) for p in paths]
     status = subprocess.run(
-        ["git", "-C", top, "status", "--porcelain", "-z", "--untracked-files=all", "--", *specs],
+        ["git", "-C", top, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", *specs],
         capture_output=True, text=True, check=True, env=quiet_env(),
     ).stdout
     counts: dict[str, int] = {}
-    fields = iter(status.split("\0"))
-    for entry in fields:
-        if not entry:
-            continue
-        touched = {entry[3:]}
-        if "R" in entry[:2] or "C" in entry[:2]:
-            touched.add(next(fields, ""))
-        # "AD" was staged and then deleted, so the last commit never had it.
-        deleted = "D" in entry[:2] and entry[:2] != "AD"
-        if measurements and "D" in entry[:2]:
-            continue
-        for name in {_folder(p) for p in touched
-                     if "/" in p and (is_measurement(p) is measurements or deleted)}:
-            counts[name] = counts.get(name, 0) + 1
+    counted = ("to send",) if measurements else ("other", "deleted")
+    for path, change in _changes(top, status, sending=measurements):
+        if "/" in path and change in counted:
+            counts[_folder(path)] = counts.get(_folder(path), 0) + 1
     log = _read(top, "log", "-z", "--format=", "--name-only", "@{u}..HEAD", "--", *specs)
     unpushed = {_folder(p) for p in (log or "").split("\0") if "/" in p}
     return [
         Unstored(name, counts.get(name, 0), name in unpushed)
         for name in sorted(counts.keys() | unpushed)
     ]
+
+
+_Change = Literal["other", "to send", "kept", "deleted", "dropped"]
+
+
+def _changes(root: str, status: str, sending: bool) -> list[tuple[str, _Change]]:
+    """Each path in `status`, git's `--porcelain -z --no-renames` listing, and
+    what a store does with it. A path can be listed twice.
+
+    Whether a measurement is on disk decides, and not git's code for it.
+    `git commit` with a path takes what's on disk, and a file that's untracked
+    and ignored is listed only as deleted. So one on disk is `kept` out of the
+    commit, and one that's gone is `deleted` from the store too. One that was
+    staged and then deleted is `dropped`, since only the index has it.
+
+    A sync adds the measurements on disk instead (`to send`), and leaves the
+    user's own deletions in the private repository to them.
+    """
+    def change(code: str, path: str) -> _Change:
+        if not is_measurement(path):
+            return "other"
+        if sending:
+            return "kept" if "D" in code else "to send"
+        if os.path.lexists(os.path.join(root, path)):
+            return "kept"
+        return "dropped" if code == "AD" else "deleted"
+
+    return [(entry[3:], change(entry[:2], entry[3:])) for entry in status.split("\0") if entry]
 
 
 def _folder(path: str) -> str:
@@ -430,7 +448,9 @@ class StoreResult(NamedTuple):
 
     `paths` are the files a refused merge named, relative to the store's
     root, and `untracked` says they are new files in the way rather than
-    edited ones, since the two need different remedies (PR-015).
+    edited ones, since the two need different remedies (PR-015). For a merge
+    that staged files stopped, they are the ones in `folders` that sit at the
+    top and in no folder.
     `store_branch` is the spec store's own branch, which a layout with no
     upstream names in place of the upstream it lacks.
 
@@ -711,16 +731,17 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     # Every comparison that would be made with `@{u}` is made with `HEAD`.
     upstream = found.kind == "store"
     ignored = _hidden_here(found.root, name)
-    changed, gone = _changed_measurements(git, name)
-    measurements = () if sending else changed
+
+    def changed(*kinds: _Change) -> tuple[str, ...]:
+        listed = git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", name)
+        listed.check_returncode()
+        changes = _changes(found.root, listed.stdout, sending)
+        return tuple(sorted({file for path, change in changes if change in kinds for file in _in_folder(path)}))
+
+    measurements = () if sending else changed("kept")
     still_stored = _in_folder(git(
         "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", *(f"{name}/{file}" for file in measurements),
     ).stdout) if measurements else ()
-    # The files are named rather than matched by a pattern. A sync's pattern
-    # could match nothing, which git refuses, and one that leaves measurements
-    # out of a store would leave out their deletion too.
-    stored = (tuple(f":(top,literal){name}/{file}" for file in changed) if sending
-              else (name, *(f":(exclude,top,literal){name}/{file}" for file in changed)))
 
     # A sync carries no deletion. The repository is the user's own, and one they
     # staged there goes in a commit of theirs.
@@ -749,7 +770,7 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     # The user or an older wfctl can have staged one, and git refuses every
     # branch's merge while the index holds a file its commit left out. So this
     # comes before the check that ends a store with nothing else to do.
-    unstage = () if sending else (*changed, *gone)
+    unstage = () if sending else changed("kept", "dropped")
     if unstage and not _merging(git):
         unstaged = git("reset", "-q", "--", *(f":(top,literal){name}/{path}" for path in unstage))
         if unstaged.returncode:
@@ -766,6 +787,12 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     if _merging(git):
         return result("merge_in_progress")
 
+    # The files are named rather than matched by a pattern. A sync's pattern
+    # could match nothing, which git refuses, and one that leaves measurements
+    # out of a store would leave out their deletion too. They're listed again
+    # here, since git refuses to be given an ignored file the reset untracked.
+    stored = (tuple(f":(top,literal){name}/{file}" for file in changed("to send")) if sending
+              else (name, *(f":(exclude,top,literal){name}/{file}" for file in changed("kept"))))
     if stored:
         added = git("add", "-A", "--", *stored)
         if added.returncode:
@@ -861,21 +888,6 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
 
     sha = _read(found.root, "rev-parse", "--short", "HEAD")
     return result("stored", files, sha=sha)
-
-
-def _changed_measurements(git: Git, name: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """The measurement files under `name` that differ from the last commit, and
-    the ones staged and then deleted, which only the index still has. Both are
-    relative to `name`. A committed one that was deleted is in neither."""
-    listed = git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", name)
-    listed.check_returncode()
-    entries = [entry for entry in listed.stdout.split("\0") if entry]
-
-    def named(paths: list[str]) -> tuple[str, ...]:
-        return tuple(sorted(p for p in _in_folder("\0".join(paths)) if is_measurement(p)))
-
-    return (named([entry[3:] for entry in entries if "D" not in entry[:2]]),
-            named([entry[3:] for entry in entries if entry[:2] == "AD"]))
 
 
 def _list_addresses(root: str, remote: str) -> str:
@@ -1005,7 +1017,8 @@ def _merge_failure(
     if staged.returncode:
         return result("git_failed", files, message=_said(staged))
     if staged.stdout.strip("\0"):
-        return result("merge_blocked_staged", files, folders=_folders(staged.stdout))
+        at_top = tuple(p for p in staged.stdout.split("\0") if p and "/" not in p)
+        return result("merge_blocked_staged", files, folders=_folders(staged.stdout), paths=at_top)
     # An edit is reported ahead of an untracked file when git names both. The
     # next run reports the other, and one remedy per run keeps the output true.
     edited = _listed_under(said, _EDITED_HEADER)
@@ -1134,7 +1147,8 @@ def report_lines(result: StoreResult) -> list[str]:
     if result.measurements:
         n = len(result.measurements)
         lines.append(f"ℹ left out {_count(n, 'measurement file')}, which {'stays' if n == 1 else 'stay'} private")
-    if result.still_stored:
+    # Undoing the unpushed commit is the way out there, and this line gives another.
+    if result.still_stored and result.outcome != "holds_measurement":
         one = len(result.still_stored) == 1
         lines.append(
             f"ℹ the spec store still has an older copy of {', '.join(result.still_stored)}; to take"
@@ -1180,7 +1194,7 @@ def _outcome_lines(result: StoreResult) -> list[str]:
         ]
     root = result.layout.root if result.layout else ""
     # The private repository is the user's own, so a file can be at its top.
-    folders = ", ".join(f if os.path.isfile(os.path.join(root, f)) else f"{f}/" for f in result.folders)
+    folders = ", ".join(f if f in result.paths else f"{f}/" for f in result.folders)
     # A conflict and an unfinished merge both stop every branch's store, since
     # each store merges the same upstream into the same checkout. So each says
     # that, and names the git commands a person runs to clear it (PR-011).
