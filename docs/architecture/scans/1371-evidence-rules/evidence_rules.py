@@ -6,7 +6,7 @@ combination of labels searched. It reads no repository or pull request, and impo
 nothing that could. The caller supplies each label, such as `disputed="yes"`.
 
 It covers the first evaluation only: projects where nobody but the developer wrote
-anything, up to the end of 2020, in one run. Any loss discards the whole run, and any
+anything, up to the end of 2022, in one run. Any loss discards the whole run, and any
 disagreement about who wrote something leaves it out, so nothing here works out what's
 left or who was right.
 
@@ -88,7 +88,8 @@ class Source(_Labels):
     developer doesn't own. `others` is `someone` if another person wrote anything in it,
     a comment included, or may have. `copied` is `incomplete` if any of it couldn't be
     copied, its pull requests included. `dates` is `in_doubt` once a change dated before
-    the cutoff shows a sign of a coding agent, since there were none to use."""
+    the cutoff shows a sign of a coding agent, since either the date is wrong or AI was
+    used there earlier than the cutoff assumes."""
 
     ALLOWED = {
         "kind": ("project", "transcript", "earlier_run"),
@@ -109,7 +110,7 @@ class Source(_Labels):
 class Change(_Labels):
     """A pull request with everything in it, or a commit that has none, along with any
     copies. `dated` compares the latest date on any of it with the cutoff, the start of
-    2021, and is `unknown` if a date is missing or anything shows it's wrong. `agent` is
+    2023, and is `unknown` if a date is missing or anything shows it's wrong. `agent` is
     `yes` if anything shows that an agent or a bot worked on any of it, or the developer
     says so."""
 

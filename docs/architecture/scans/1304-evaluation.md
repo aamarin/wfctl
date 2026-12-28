@@ -43,14 +43,14 @@ We recommend not building a collector yet. Once the maintainer approves the corr
 | S | Who wrote the code is recorded apart from who shaped the choice, so AI-generated code can still show the developer's confirmed judgment | Resolved on synthetic decisions (steps 3 and 4, finding 3). #1371 corrected problems 2 and 3, and the first evaluation leaves out an agent's work |
 | T | A wrong AI marker can be corrected with its history kept, and unresolved conflicts stay unknown | Resolved on synthetic decisions (finding 3). The first evaluation leaves conflicts out instead of settling them |
 | U | The rules are the same for every kind of source, including a repository someone else owns | Resolved on synthetic sources of each kind (findings 1 and 4) |
-| V | Development from before the developer used AI is analyzed first, and apart from AI-assisted development | Resolved by reasoning (finding 14). Assigning a period and the count for each one were tested. The first evaluation reads only work from before 2021 (step 6) |
+| V | Development from before the developer used AI is analyzed first, and apart from AI-assisted development | Resolved by reasoning (finding 14). Assigning a period and the count for each one were tested. The first evaluation reads only work from before 2023 (step 6) |
 | W | One procedure states every rule, and losing evidence never strengthens a conclusion | Resolved on synthetic choices, with nine cases where the earlier rules disagreed and the first six problems found in the procedure itself (findings 3 and 6). #1371 corrected four more. In the first evaluation the rule holds within one run, and known limit 24 gives the exception |
 | X | What Everything Claude Code, PyDriller, and Git AI already do that this method can use | Resolved by reading their public documentation and source (finding 15). None was run |
 | Y | Whether the procedure is ready to use on a real history | Not ready. #1371 corrected the four material problems for the first evaluation only, and #1305 stays blocked until the maintainer approves the corrected procedure |
 
 ### The procedure for the first evaluation (corrected, not yet approved)
 
-**Don't use this procedure on a real history until the maintainer approves it.** It covers #1305's first evaluation: the developer's own projects that nobody else wrote in, up to the end of 2020, in one run. The maintainer chose that scope on 2026-12-28. "What the first evaluation leaves out" lists what waits for a later one, and what the reusable skill is still meant to do.
+**Don't use this procedure on a real history until the maintainer approves it.** It covers #1305's first evaluation: the developer's own projects that nobody else wrote in, up to the end of 2022, in one run. The maintainer chose that scope on 2026-12-28. "What the first evaluation leaves out" lists what waits for a later one, and what the reusable skill is still meant to do.
 
 These are the only rules for permissions, authorship, counting, and loss of evidence. The findings explain and test #1304's method, which covers more kinds of sources and sorts work into groups and periods that this procedure doesn't use. Where a finding seems to differ, this section applies. The one part of the findings that the steps use is finding 5's table of signs.
 
@@ -109,7 +109,8 @@ For each choice, the developer is asked "Which of this did you write yourself, w
 
 1. **"Something" is anything the run reads,** such as a message that says "adapted from" a blog post, or a license header. It doesn't have to be one of these. If it shows that another person wrote it for the project, the project shouldn't have been read, and the run is discarded (step 8).
 2. **The developer can point to a part of a commit,** such as two of its functions when the rest was copied from a tutorial, or only the message.
-3. **Evidence only ever leaves a piece out.** Only the developer's answer makes one theirs. The method never credits them because of `git blame`, line history, or coding style.
+3. **An AI tool that writes code counts as an agent,** such as Copilot suggesting lines in an editor. A piece the developer accepted from one isn't theirs. An editor completing a name or a keyword isn't AI in this sense.
+4. **Evidence only ever leaves a piece out.** Only the developer's answer makes one theirs. The method never credits them because of `git blame`, line history, or coding style.
 
 #### Step 4. Decide who shaped the choice
 
@@ -129,16 +130,16 @@ If two answers disagree, or anything the run read shows that the part they contr
 2. **Constraints.** The method looks for the signs in finding 5 and asks the developer whether anything required the choice. If something did, the choice counts toward nothing. The same goes for a sign the developer hasn't explained, no answer, and two answers that disagree.
 3. **Independence.** The choice answers a separate problem and doesn't simply follow an earlier one.
 
-#### Step 6. Keep only work from before 2021
+#### Step 6. Keep only work from before 2023
 
-**The cutoff is January 1, 2021, for every project.** GitHub announced [Copilot's technical preview](https://github.blog/2021-06-29-introducing-github-copilot-ai-pair-programmer/) on June 29, 2021, so the cutoff is about six months before that. It doesn't depend on anyone remembering when they started using AI.
+**The cutoff is January 1, 2023, for every project.** The maintainer chose it because [ChatGPT came out](https://openai.com/index/chatgpt/) on November 30, 2022, and they weren't an early adopter. The date alone doesn't show that a change was written without AI, since Copilot was in [technical preview](https://github.blog/2021-06-29-introducing-github-copilot-ai-pair-programmer/) from June 2021 and [open to every developer](https://github.blog/2022-06-21-github-copilot-is-generally-available-to-all-developers/) from June 2022. That's why each piece still needs the developer's answer in step 3.
 
 A change is left out whole, with every comment in it, if either of these is true:
 
 1. **Any of it is from the cutoff or later.** A commit's date is the later of its author date and its commit date. A description's or comment's date is when it was last edited, and a merge counts too. If a date is missing, or anything shows that it's wrong, the change is left out.
 2. **Anything shows that an agent or a bot worked on any of it,** or the developer says that one did. The developer saying that there was none doesn't change this.
 
-**A sign of a coding agent in a change dated before the cutoff leaves out the whole project,** because its dates can't be trusted. Such a sign can be a coauthor line that names an agent, a coding agent's bot account, a file of instructions for one, or a line-level note from a tool such as Git AI. The developer saying that an agent worked on the change counts as one too. Nothing from that project counts, and the run goes on with the others. An ordinary bot, such as a dependency updater, leaves out only its own change.
+**A sign of a coding agent in a change dated before the cutoff leaves out the whole project.** Either its dates are wrong, or AI was used there earlier than the cutoff assumes. Such a sign can be a coauthor line that names an agent, a coding agent's bot account, a file of instructions for one, or a line-level note from a tool such as Git AI. The developer saying that an agent worked on the change counts as one too. Nothing from that project counts, and the run goes on with the others. An ordinary bot, such as a dependency updater, leaves out only its own change.
 
 A script applies the first rule before anything reaches a model (step 1). The second applies whenever the sign turns up. Leaving out a change or a project never helps a choice: whatever the run already read there still counts against it.
 
@@ -225,7 +226,7 @@ After a run is discarded, the developer can still write down a preference in the
 
 These wait for a later evaluation:
 
-1. Work from 2021 or later, and any work an agent helped with, including a developer's judgment about it.
+1. Work from 2023 or later, and any work an agent helped with, including a developer's judgment about it.
 2. Projects other people wrote in, including the developer's own part of shared work and their reviews of other people's code.
 3. Settling a disagreement about who wrote or shaped something.
 4. Client and employer sources, and keeping professional evidence apart from personal.
@@ -247,7 +248,7 @@ Security run 5 and code run 3 found these four problems in commit `149cfc0a`. Th
 3. **The third replaced the rules with smaller ones,** which left out more evidence instead of trying to save part of it. The independent check agreed with the expected results on all 61 cases, and its new cases found nine more material problems.
 4. **The fourth limited the first evaluation** to one run on personal projects, where any loss discards the run. All nine problems came from working out what's left after a loss, or from having more than one run. The independent check found seven of the nine resolved, and ten new material problems. Four of the ten broke a requirement, and a fifth did under one of its two readings.
 5. **The fifth left out more instead of adding rules.** A failed copy could hide a warning, so a project is now one source with its pull requests. Most of the others came from sorting work into groups and periods and then settling disagreements, so it did neither. The independent check found no broken requirement, but four unclear rules that could cause harm.
-6. **The sixth limits the first evaluation to projects nobody else wrote in, up to the end of 2020,** and it's the version above. Two of the four unclear rules came from other people's comments and from relying on a remembered AI start date, so this version needs neither. The other two were about content that may be private and about a mistake found after the run, and step 8's table now covers both. Nobody has checked this version independently yet.
+6. **The sixth limits the first evaluation to projects nobody else wrote in, with one cutoff date for all of them,** and it's the version above. Two of the four unclear rules came from other people's comments and from relying on a remembered AI start date, so this version needs neither. The cutoff was January 1, 2021 at first, and the maintainer moved it to January 1, 2023 the same day. The other two were about content that may be private and about a mistake found after the run, and step 8's table now covers both. Nobody has checked this version independently yet.
 
 | Problem | What the draft said | Consequence | What has to be true to resolve it |
 | --- | --- | --- | --- |
@@ -261,7 +262,7 @@ This is how the rules above resolve them:
 1. **Private content.** A project that could hold it is left out (step 1). If it turns up anyway, everything from the run is deleted (step 8).
 2. **A human colleague.** A project that another person wrote in isn't read (step 1). If their work turns up anyway, the run is discarded (step 8).
 3. **Code that's gone.** The developer's own piece has to show the choice itself, so a message can't stand in for its code (step 7). If the code is lost during the run, the run is discarded.
-4. **A sign of an agent.** It leaves out the whole change, and the whole project if the change is from before 2021, so it can't make a choice count (step 6). Losing the sign discards the run, so that can't make one count either (step 8).
+4. **A sign of an agent.** It leaves out the whole change, and the whole project if the change is from before 2023, so it can't make a choice count (step 6). Losing the sign discards the run, so that can't make one count either (step 8).
 
 **Five of the issue's examples changed from Yes to No.** The maintainer accepted 4b and 6 with the third correction, because "obtaining sufficient reliable evidence takes priority over preserving every potentially valid contribution". Examples 3a and 3b changed with the fourth, and 2b with the sixth:
 
@@ -672,7 +673,7 @@ They would have four limits:
 
 #### 14. History from before AI is analyzed first, and on its own
 
-A developer's history can cover two periods. In the first, they worked without AI. In the second, an agent may have proposed the design, written the code, or both. The maintainer asked on 2026-12-22 for the two to be analyzed separately, starting with the first. The first evaluation reads only work from before 2021 (step 6). The rest of this finding is about the method, and a later evaluation can use it.
+A developer's history can cover two periods. In the first, they worked without AI. In the second, an agent may have proposed the design, written the code, or both. The maintainer asked on 2026-12-22 for the two to be analyzed separately, starting with the first. The first evaluation reads only work from before 2023 (step 6). The rest of this finding is about the method, and a later evaluation can use it.
 
 **The pre-AI period is the main source for the developer's original coding practices and mental models, so it comes first.** We look there for engineering decisions, recurring practices, approaches to solving problems, and the reasoning behind them. No agent influenced those choices, so there's one less explanation to rule out. A team rule, a framework, or a colleague can still explain them. A commit from that period can also be a colleague's work, copied code, or a bot's change, and Git lets anyone set a commit's date. There are no agent transcripts to read, so the reasoning has to come from commit messages, pull requests, reviews, and design records. When none of them gives a reason, it stays unknown unless the developer remembers it.
 
@@ -779,8 +780,8 @@ The first evaluation adds six limits of its own:
 25. **Reporting private content costs the whole run,** so the developer has a reason not to report it. A small run makes that cost lower, and the developer should know the rule before they start.
 26. **Repeated runs could pick a favorable result.** That's why only one restart is allowed, and why the report says what ended the first run.
 27. **Nobody has tested whether an agent's session records can be kept in the run's folder.** Step 8 depends on it. #1438 has to test it, and a run can't start without it (step 1).
-28. **What the run doesn't read can't warn anyone,** and it reads nothing from after 2020. A change left out by its date, or a project left out whole, could have shown that someone else wrote a piece, or that the developer later changed their mind. The report says how many changes and projects were left out. The run also can't show whether an old preference still holds, or whether it came from a tool or convention that has since gone. Only the developer can say.
-29. **A date can't show what the developer used.** Autocomplete tools existed before 2021, and most leave no mark in a commit. That still depends on the developer's answer in step 3.
+28. **What the run doesn't read can't warn anyone,** and it reads nothing from after 2022. A change left out by its date, or a project left out whole, could have shown that someone else wrote a piece, or that the developer later changed their mind. The report says how many changes and projects were left out. The run also can't show whether an old preference still holds, or whether it came from a tool or convention that has since gone. Only the developer can say.
+29. **A date can't show what the developer used.** Copilot was available for 18 months before the cutoff, and code accepted from it usually leaves no mark in a commit. If the developer doesn't remember using it, that code can count as theirs.
 
 ### What the review cycle showed
 
