@@ -30,7 +30,7 @@ At any point, a stop note, a copy that can't be read, Ctrl-C, a closed terminal,
 | Too few commits | `Only 2 commits could qualify, and a rule needs 3. Nothing was sent, and the copies are deleted.` |
 | Nobody at a terminal | `This needs you at a terminal. Nothing was sent.` |
 | The private folder can be shared | `~/.local/share/history-analysis is inside a Git repository. Nothing was read.` |
-| A finished report is there | `You have a finished report. Run discard first, since a new run starts from nothing.` |
+| A finished report or `SKILL.md` is there | `You have a finished report or SKILL.md, so nothing was started. A new run needs them discarded first.` Then the `discard` warning below |
 | Another run is open | `An analysis is already open in another terminal.` |
 | The agent wrote a stop note | `The agent reported private content, so I ended it and deleted this run. Your projects are unchanged.` Then the list of what it can't remove |
 | The developer stopped the run | `Stopped. Everything from this run is deleted.` |
@@ -47,10 +47,13 @@ At any point, a stop note, a copy that can't be read, Ctrl-C, a closed terminal,
 ## `discard`
 
 1. If a run is open, it asks that run to end, and waits until it's deleted.
-2. If a finished report is there, it asks the developer to type `discard`, deletes the report and `SKILL.md`, and records the date and the kind of reason they pick.
-3. It prints what it can't remove, the ID line to search for, and a reminder to correct anything already published.
+2. If a finished report or `SKILL.md` is there, it prints the warning below and asks the developer to type `discard`. Any other answer, Ctrl-C, or a closed terminal deletes nothing.
+3. After `discard`, it deletes the report and `SKILL.md`, and records the date and the kind of reason they pick.
+4. It prints what it can't remove, the ID line to search for, and a reminder to correct anything already published.
 
 | Situation | Output |
 | --- | --- |
-| A finished report is there | `Deleted report.md and SKILL.md.` Then the list of what it can't remove |
+| Before it deletes finished files | `This permanently deletes your report and SKILL.md, including any edits you made. A new run starts from nothing. It can fail or end with no rules, and you'd then have no SKILL.md. If every permission still holds, you can keep using this one instead. Type discard to delete them.` |
+| The developer types anything else | `Nothing was deleted.` |
+| The developer typed `discard` | `Deleted report.md and SKILL.md.` Then the list of what it can't remove |
 | Nothing is there | `Nothing to discard.` |

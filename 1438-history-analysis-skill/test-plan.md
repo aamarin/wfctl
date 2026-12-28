@@ -8,13 +8,13 @@ Depth: full
 | Input | Identity |
 | --- | --- |
 | agreed-scope.md | 53ab82227b3c5660d566772a2c5bb3e95bfe55fe |
-| design.md | 07dfa50b3c1df16513578a416b2239b4a22c1981 |
-| spec.md | 420620d3de8f896d73fca119dd6aeda6358ee035 |
-| plan.md | 933e212b653d312ccf826d409f122937c36fdb30 |
+| design.md | 8ffb5bf15acf6d985e81b2a4d31eff6cfa57c3f7 |
+| spec.md | e7be9993942e65d39dc5cf6c2eaa065b2b19e453 |
+| plan.md | 355eebde22f17a19bfff162ec602d45f14f9282c |
 | research.md | 7a84de36717837d604c4df248e3bb8e91869a093 |
 | data-model.md | 871abb9b53e00433dc893750bab3fe0da5e1af14 |
-| quickstart.md | 054aa12b23f26bd2f6fb6a0070ea3091368feb1e |
-| contracts/commands.md | f55e478301ad961f1cff4829b3260fc7c76f2daa |
+| quickstart.md | 59111288b6dc72c2e34ac776b5c2744ff1ddd83b |
+| contracts/commands.md | cc1061ebb66c5725f330ee03ab036784080d1e0d |
 | contracts/validation.md | 01bec92d0aa4ba760a6cc742dc9e34fcfe23dc7a |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | docs/architecture/history-use-follows-permission.md | 5fafa8eb93c72f47bf6a353d45cd06b46bb2255c |
@@ -82,8 +82,9 @@ Depth: full
 | O50 | AC2, FR-014, record consequence 7 | A real agent’s sessions are in `run/agent/`, and are gone after the run | walkthrough | planned | C54 |
 | O51 | AC2, FR-063, threat I19 | An untested agent is refused on real projects, and a run with no session in `run/agent/` is deleted | unit | planned | C55 |
 | O52 | AC7, FR-064, developer-confirms-run-preferences.md threat L3 | A finished SKILL.md has no model name, end date, or link to an open run, and stays unchanged after `analyze` exits | unit | planned | C56 |
-| O53 | AC2, FR-065 | The guide says when to stop using a finished SKILL.md, when another model needs no new permission and what that leaves out, and that a new run needs the old files discarded | unit | planned | C57 |
+| O53 | AC2, FR-065 | The guide says when to stop using a finished SKILL.md, when another model needs no new permission and what that leaves out, and that a new run needs the old files discarded and can leave no SKILL.md | unit | planned | C57 |
 | O55 | AC2, FR-066, developer-confirms-run-preferences.md threat I1 | A rule with a private project's name, path, or commit ID is not saved in SKILL.md, and the developer is asked to check for descriptions | unit | planned | C59 |
+| O56 | AC2, FR-067 | Finished files are deleted only after the warning and a typed `discard`. The warning says the files and edits can't be recovered, that a new run can fail or end with no rules, and that the finished file stays usable while its permissions hold | unit | planned | C60 |
 | O54 | AC6, FR-019, FR-038, developer-confirms-run-preferences.md threat T1 | An approval or answer from an earlier run approves nothing in a new one | unit | planned | C58 |
 
 ## Cases
@@ -146,9 +147,10 @@ Depth: full
 | C54 | walkthrough: the first approved run checks that a real agent saves its sessions only in `run/agent/`, and that they are gone afterward | O50 |  |
 | C55 | new: an untested agent is refused outside the example, and an empty `run/agent/` deletes the run | O51 | yes |
 | C56 | new: a saved SKILL.md names no model or end date, and nothing in it depends on the run that made it | O52 | yes |
-| C57 | new: the guide gives each reason to stop using SKILL.md, the limits on another model, and the discard before a new run | O53 | yes |
+| C57 | new: the guide gives each reason to stop using SKILL.md, the limits on another model, the discard before a new run, and that the new run can leave no SKILL.md | O53 | yes |
 | C58 | new: a rule copied from an earlier SKILL.md with its approval date is refused without an answer in this run | O54 | yes |
 | C59 | new: a private project's name, full path, or short or full commit ID in a rule stops the save, and `save` comes after the reminder to check descriptions | O55 | yes |
+| C60 | new: `discard` prints every part of the warning before it deletes anything. Any answer but `discard`, Ctrl-C, and a closed terminal each leave an edited SKILL.md and the report unchanged, and `analyze` gives the same warning when it refuses | O56 | yes |
 
 ## Failure families
 

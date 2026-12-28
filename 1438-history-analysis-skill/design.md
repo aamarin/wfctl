@@ -75,7 +75,7 @@ Starting from nothing applies to the analysis. The developer can keep using a fi
 1. If a permission for any project in the run ends, private, client, or employer content turns up in one, or someone asks for evidence to be deleted, the developer runs `discard` and stops using the file. No program notices this for them.
 2. Using the file with another model needs no new permission if it holds only approved guidance that's authorized for that use. The report, the evidence, and private project information aren't covered. `analyze` refuses a rule that has a private project's name, path, or commit ID in it, and the developer checks for anything a script can't recognize.
 3. The file stays in the private folder, and an agent loads it by its path.
-4. A new run needs the finished files discarded first, so there's no `SKILL.md` to use until it finishes. Keeping both is part of the deferred work on more than one run.
+4. A new run needs the finished files discarded first, so there's no `SKILL.md` to use until it finishes. The new run can also fail or end with no rules. `discard` says so before it deletes anything, and waits for the developer to type `discard`. Keeping both is part of the deferred work on more than one run.
 
 ## What a rule says about where it applies
 
@@ -133,7 +133,7 @@ A question about a preference the method should have found counts as a question,
 - **Sources without storage permission.** An agent session saves what it reads.
 - **Publishing, syncing, or installing the results.** They're private. #1302 has a later issue for sharing the method.
 - **Finding copies outside the private folder.** The scripts would have to read files the developer never listed.
-- **Activation.** wfctl would own that, in its own issue. Here, the developer turns the personalized skill on by giving an agent the file's path.
+- **Activation.** wfctl would own that, in its own issue. Here, the developer turns the personalized skill on by giving an agent the file's path. An agent in a later session could change the file without the developer's approval, and loading it automatically would repeat that change in every session. #1442 has this as a consideration for that work.
 - **Any claim that the personalized skill makes code better or work faster.** Nobody has measured it.
 
 ## Software design decisions

@@ -106,7 +106,7 @@ These existing files change too: `pyproject.toml` (`[tool.mypy]`), `wfctl.json` 
 
 ### Before `send`
 
-`analyze` first calls `_cleanup.py` to finish any deletion a crash left behind. It takes a file lock, so only one run is open at a time, and the system releases the lock if the process dies. It refuses to continue if a finished report is there.
+`analyze` first calls `_cleanup.py` to finish any deletion a crash left behind. It takes a file lock, so only one run is open at a time, and the system releases the lock if the process dies. It refuses to continue if a finished report or `SKILL.md` is there.
 
 It refuses an agent that isn't on a short list of tested ones, except with `--example`. The list is empty until the first approved run on made-up history shows that the agent's sessions stay in `run/agent/` and are gone afterward.
 
@@ -132,7 +132,9 @@ After `save`, it writes both files to `run/result/`. `_cleanup.py` deletes every
 
 ### `discard`
 
-It deletes `result/`, and any leftover `run/`. If a run is open, it sends that process the request to end, and waits for the lock.
+It deletes any leftover `run/`. If a run is open, it sends that process the request to end, and waits for the lock.
+
+If `result/` has a finished report or `SKILL.md`, it prints the warning in `contracts/commands.md` and waits for the developer to type `discard`. Any other answer, Ctrl-C, or a closed terminal leaves both files as they are. The warning text is one constant, and `analyze` prints it too when it refuses to start (FR-067).
 
 Nothing runs after either command exits.
 
@@ -154,7 +156,7 @@ Loading the file needs no code. A finished `SKILL.md` is a plain file that names
 6. **The analysis skill, the example, and the usage guide.**
 7. **Scoring**, on hand-written results.
 8. **Stop here for the maintainer's approval of the paid runs.** Then the ten runs, in the order `contracts/validation.md` gives.
-9. **Reconcile with #1371's approved procedure**, then release.
+9. **Reconcile with #1371's approved procedure**, then release. This includes both architecture records. A material change to either one goes back to the maintainer for acceptance.
 
 Step 7 can run in parallel with the others.
 
@@ -187,6 +189,8 @@ This is how `_rules.py` fills in the script's labels:
 | The agent's sessions land outside the private folder, so they can't be deleted | Nobody has tested it. `analyze` refuses real projects until the first approved run on made-up history shows that they stay there and are deleted |
 | Ending the agent doesn't work the same for every agent | Tests use a stand-in that keeps writing until it's ended. The first approved run checks a real one |
 | One surprise deletes hours of the developer's work | The guide says so before the first step. The adopted scope names this cost |
+| A developer discards a good `SKILL.md`, and the new run fails or finds no rules | `discard` warns them first and waits for them to type `discard` (FR-067) |
+| An agent in a later session changes the finished `SKILL.md` | The maintainer accepted this while the file is loaded by hand (T7). It's a consideration for #1442, which would load it automatically |
 | Personal projects have too few commits | `analyze` counts them before anything is sent |
 | The method misses reasoning, or invents it | It's scored apart from patterns. If it misses the bar, we report that and don't tune against the same case |
 | A test prints planted private text in CI | The planted text is made up and marked as such |

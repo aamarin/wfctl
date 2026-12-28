@@ -30,7 +30,7 @@ These are #1438's seven criteria, word for word, as amended on 2026-12-28. The l
 | # | Criterion | Requirements |
 | --- | --- | --- |
 | AC1 | A second developer can follow the instructions from a clean session with synthetic Git, GitHub and Gerrit inputs and generate a private report and a separate, editable SKILL.md. Missing sources are reported as gaps. | FR-001 to FR-004, FR-036 |
-| AC2 | Apply #1371's approved rules. Enforce separate access, model analysis, storage and publication permissions. Test denied access, unexpected private content, coauthors, missing code and withdrawn permissions. Unexpected private content or a withdrawn permission deletes the whole run, including its report and guidance. No real evidence or private output enters a repository, managed skill directory, synced folder or public report. | FR-005 to FR-022, FR-053 to FR-066 |
+| AC2 | Apply #1371's approved rules. Enforce separate access, model analysis, storage and publication permissions. Test denied access, unexpected private content, coauthors, missing code and withdrawn permissions. Unexpected private content or a withdrawn permission deletes the whole run, including its report and guidance. No real evidence or private output enters a repository, managed skill directory, synced folder or public report. | FR-005 to FR-022, FR-053 to FR-067 |
 | AC3 | Start with confirmed pre-AI work. Separate AI-assisted work and unknown periods. Distinguish who proposed, reasoned about and chose each solution. An account name or acceptance of agent output alone establishes no preference. Unresolved authorship stays Unknown. | FR-023 to FR-025 |
 | AC4 | Reconstruct decisions from changes, tests and review explanations. Compare independent opportunities across projects, deduplicate backports and show supporting and contrary examples. Check project rules, reviewer requests and viable alternatives. Include naming, domain modeling, decomposition, responsibility, state, error handling and tests where evidence permits. | FR-026 to FR-029 |
 | AC5 | Show the difference between an observed pattern, a hypothesis about reasoning and a confirmed preference. A synthetic rename that distinguishes two domain concepts and a mandatory formatting change yield different conclusions. Sparse evidence can produce zero rules. | FR-030 to FR-033 |
@@ -39,7 +39,7 @@ These are #1438's seven criteria, word for word, as amended on 2026-12-28. The l
 
 The maintainer added two requirements on 2026-12-28:
 
-1. Define what a withdrawn permission and unexpected private content do to everything kept, and name what the system can't remove. Covered by User Story 3, FR-014 to FR-022, and FR-053 to FR-066.
+1. Define what a withdrawn permission and unexpected private content do to everything kept, and name what the system can't remove. Covered by User Story 3, FR-014 to FR-022, and FR-053 to FR-067.
 2. Report correct candidates, questions, missed preferences, and wrong interpretations separately. A question alone never shows that the method found something. Covered by User Story 6 and FR-043 to FR-049.
 
 ### What the first version leaves out
@@ -108,7 +108,7 @@ A run finishes, the developer stops it, or something private turns up. The evide
 3. **Given** the agent finds private content nobody permitted, or client or employer material, **When** it writes a stop note, **Then** `analyze` ends the agent and deletes the whole run, with nothing for the developer to run or confirm.
 4. **Given** a permission that ends, or a request to delete evidence, during a run, **When** the developer stops the run or tells the agent, **Then** the whole run is deleted.
 5. **Given** a copy or cited evidence that can't be read during a run, **When** `analyze` finds out, **Then** the whole run is deleted.
-6. **Given** a finished run, **When** the developer notices private content or withdraws a permission and runs `discard`, **Then** the report and `SKILL.md` are deleted.
+6. **Given** a finished run, **When** the developer notices private content or withdraws a permission, runs `discard`, and types `discard` after the warning, **Then** the report and `SKILL.md` are deleted.
 7. **Given** a deletion caused by private content, an ended permission, or a request, **When** it finishes, **Then** the command lists what it can't remove, without repeating the content.
 8. **Given** a crash, a power loss, or a forced kill, **When** either command starts next, **Then** it ends an agent that's still running, and deletes the run before it does anything else.
 9. **Given** any deletion that fails, **When** the command reports it, **Then** no new evidence is read, and the report and `SKILL.md` aren't made available, until it succeeds.
@@ -148,7 +148,8 @@ The developer gives a coding agent their `SKILL.md` for a new task. The agent fo
 2. **Given** a task outside every rule's scope, **When** the agent has the personalized skill, **Then** it applies none of the rules.
 3. **Given** the personalized skill turned off, **When** the agent works, **Then** nothing from it appears, and nobody else's setup has changed.
 4. **Given** a finished `SKILL.md` whose permissions still hold, **When** the developer loads it in a later coding session, **Then** it works without a new run or a new confirmation. Another model needs no new permission if the file holds only approved guidance that's authorized for that use.
-5. **Given** a finished `SKILL.md`, **When** a permission for its run ends and the developer runs `discard`, **Then** the file is deleted, and the command lists the sessions that loaded it among the things it can't undo.
+5. **Given** a finished `SKILL.md`, **When** a permission for its run ends and the developer confirms `discard`, **Then** the file is deleted, and the command lists the sessions that loaded it among the things it can't undo.
+6. **Given** a finished report and an edited `SKILL.md`, **When** the developer wants a new run and starts `discard`, **Then** they're warned that both files and their edits are deleted for good, and that the new run can fail or end with no rules. Unless they type `discard`, nothing is deleted.
 
 ---
 
@@ -222,6 +223,7 @@ Missing numbers belong to requirements that the narrower scope removed.
 - **FR-055**: If `analyze` is stopped by Ctrl-C, a closed terminal, or a request to end, it MUST end the agent and delete the whole run before it exits.
 - **FR-057**: After a crash, a power loss, or a forced kill, the next start of either command MUST end an agent that's still running, and MUST delete the run before it reads anything else. If any deletion fails, the command MUST stop, tell the developer, and read no new evidence until it succeeds.
 - **FR-016**: `discard` MUST delete a finished report and `SKILL.md`. If a run is open, it MUST end that run and wait until it's deleted.
+- **FR-067**: Before `discard` deletes a finished report or `SKILL.md`, it MUST warn the developer that the files and any edits to them can't be recovered, that a new run starts from nothing, and that the new run can fail or end with no rules, which leaves them with no `SKILL.md`. It MUST also say that they can keep using the finished file while its permissions hold. It MUST delete nothing unless they then type `discard`. When `analyze` refuses to start because a finished report or `SKILL.md` is there, it MUST give the same warning.
 - **FR-018**: After discarding a run, the analysis skill MUST keep only the date and the kind of reason, including whether anything had been sent. The next list and report MUST say how many runs were discarded and why. No command enforces #1371's limit of one restart, since the maintainer checks it with the source list.
 - **FR-019**: Each run MUST start from nothing. The developer MUST answer for each project again, and the source list MUST be deleted with the run it was written for.
 - **FR-022**: After a deletion caused by private content, an ended permission, or a request, the command MUST remind the developer to correct anything already published, and MUST list what the scripts can't remove: what the provider received, sessions saved elsewhere, copies made elsewhere, sessions that loaded the personalized skill and code written with it, backups and terminal history, and anything already shared.
@@ -265,7 +267,7 @@ Missing numbers belong to requirements that the narrower scope removed.
 - **FR-041**: The developer MUST be able to turn the personalized skill on for one agent by giving it the file's path, and off by leaving the path out. Nobody else's setup MUST change.
 - **FR-042**: The personalized skill MUST tell an agent that project rules and checks come first, and that a rule applies only within its scope.
 - **FR-064**: A finished `SKILL.md` MUST stay usable in later coding sessions, without a new run or confirmation. It MUST NOT name a model or an end date.
-- **FR-065**: The usage guide MUST say when the developer has to stop using a finished `SKILL.md` and run `discard`: a permission for any project in the run ends, private, client, or employer content turns up in one, or someone asks for evidence to be deleted. It MUST also say that a new run needs the finished files discarded first, and that using the file with another model needs no new permission only if it holds nothing but approved guidance that's authorized for that use. The guide MUST say that this doesn't cover the report, the evidence, or private project information.
+- **FR-065**: The usage guide MUST say when the developer has to stop using a finished `SKILL.md` and run `discard`: a permission for any project in the run ends, private, client, or employer content turns up in one, or someone asks for evidence to be deleted. It MUST also say that a new run needs the finished files discarded first, and that the new run can fail or end with no rules, which leaves no `SKILL.md`. It MUST say that using the file with another model needs no new permission only if it holds nothing but approved guidance that's authorized for that use. The guide MUST say that this doesn't cover the report, the evidence, or private project information.
 - **FR-066**: `analyze` MUST refuse to save a rule in `SKILL.md` that has a private project's name, path, or commit ID in it. Before `save`, it MUST ask the developer to check that no rule describes a private project in other words.
 
 **Keeping the two skills apart**
@@ -328,6 +330,7 @@ SC-005 and SC-006 are the proposed bar for the paid runs. The maintainer can cha
 - Gerrit is read in the made-up example because AC1 asks for it. #1305's first run doesn't need it.
 - The made-up example stands in for GitHub and Gerrit. Nobody contacts either one in this issue.
 - Activation is outside this issue, whether at a workflow step, at session start, or after a compaction. FR-037 is the only part of it that belongs here.
+- Nothing here detects a change that an agent in a later session makes to a finished `SKILL.md`. The maintainer accepted that risk (T7 in `developer-confirms-run-preferences.md`) while the developer loads the file by hand. Loading it automatically would repeat an unauthorized change in every session, so it's a consideration for the activation work in #1442.
 
 ## Clarifications
 
@@ -345,3 +348,10 @@ SC-005 and SC-006 are the proposed bar for the paid runs. The maintainer can cha
 - AC2 and AC6 have their new wording, in the issue and here.
 - Each analysis run is independent, and a finished `SKILL.md` stays usable. FR-019 has the first rule, and FR-064 to FR-066 have the second. #1371's step 8 gives the reasons to stop using the file. The condition for another model is the maintainer's, from 2026-12-28: "provided it contains only approved guidance that is authorized for that use. Do not assume permission to share underlying evidence or private project information transfers between models."
 - Showing that an agent's sessions stay in the run's folder and are deleted comes before any real history (FR-063).
+
+### Session 2026-12-28, after the maintainer accepted the confirmation record
+
+- They accepted `developer-confirms-run-preferences.md` with both disclosed risks and the limit of one run at a time.
+- They asked for an explicit warning before a finished report and `SKILL.md` are discarded, including that the new run can fail or produce no rules (FR-067).
+- They asked us to record unauthorized changes to a personalized `SKILL.md` as a consideration for future workflow integration. It's under Assumptions, and in #1442.
+- The record gets compared with #1371 again once its corrected procedure is approved. Any material change goes back to the maintainer for acceptance.

@@ -39,12 +39,12 @@ You can keep using it in later sessions, and with another model, without running
 
 Using another model needs no new permission if the file holds only approved guidance that's authorized for that use. Check that no rule describes a private project, especially after you edit one. The report names your projects, so it isn't covered.
 
-A new run starts from nothing and needs these files discarded first, so you won't have a `SKILL.md` until it finishes.
+A new run starts from nothing and needs these files discarded first, so you won't have a `SKILL.md` until it finishes. The new run can also fail or end with no rules, and then you'd have none. `discard` can't be undone and deletes your edits too, so it warns you and waits for you to type `discard`. If every permission still holds, you can keep using the file you have.
 
 ## If private content turns up, or a permission ends
 
 - **During a run**, you don't have to do anything if the agent finds it. If you notice it yourself, tell the agent or press Ctrl-C.
-- **After a run**, or if a contributor asks you to delete their part, run `python3 -m history_analysis discard`. Read the list of what it can't remove.
+- **After a run**, or if a contributor asks you to delete their part, run `python3 -m history_analysis discard`, and type `discard` after the warning. Read the list of what it can't remove.
 - **After a crash, a power loss, or a forced kill**, the content stays on your machine until you start either command again, so start one soon.
 
 ## What to check
