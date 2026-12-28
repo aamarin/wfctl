@@ -8,17 +8,17 @@ Depth: full
 | Input | Identity |
 | --- | --- |
 | agreed-scope.md | ba61c412a7883962c605c6859d973401fb94969a |
-| design.md | 25533569f90a843bd135e42d67b05cc6b698b75c |
-| spec.md | c4834af5a5fd30339a50dd01e44b5f9d83468db0 |
-| plan.md | 8bbbcaefcd06f2450ce6f8eb8d576719ec8f5a26 |
-| research.md | 0a8311c849eacd8091453304da8a0356555c35be |
-| data-model.md | 1462d22aafa6c80a561522308a0faf1f9cf67445 |
-| quickstart.md | 4d4d8c1ac0ae83ff79be1c538ec6f6703a508d77 |
-| contracts/commands.md | f62fe222431b0d3717b053608f02f79b15df34f4 |
+| design.md | b57ad85b2b13c1520ed6130cf09451b081944449 |
+| spec.md | 37419f09fb86f12d7521fff4c74f2a9563956f16 |
+| plan.md | 69d1916a88d9efda6aa174313fd273dc8c0ab9f4 |
+| research.md | 38210724805f0816da44c05db357eea95a9177c3 |
+| data-model.md | 6b45e7e397fcced66fbd7c70113946fea89ba6bc |
+| quickstart.md | 8f18c3ef2b31b0bdbe8dc6f621c05288b38b5e6b |
+| contracts/commands.md | 08280d26df8452c3d43b720e49273911724f9152 |
 | contracts/validation.md | ad6f185953138d81128998361b61da2f8498c7d8 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
-| docs/architecture/history-use-follows-permission.md | 4a148ea69dd5e22d9fef6d75119391426ac9b1b2 |
-| docs/architecture/developer-confirms-history-preferences.md | 8b88719e16d7cbb85a1be1d7255dca915cba8f8a |
+| docs/architecture/history-use-follows-permission.md | 52d8ed74eeb6bfd9fb366008aa868cf804202094 |
+| docs/architecture/developer-confirms-history-preferences.md | d195b7ed0fc553f87b93c813aecc780d906450b4 |
 | docs/architecture/design/1438-history-analysis-own-folder.md | d2d66e7b46c96c0cd5881d2ff85e2441232ccb33 |
 | docs/architecture/scans/1438-evaluation.md | 1ad165dc814bef6bca6c69a0218b006c5b0cb50f |
 
