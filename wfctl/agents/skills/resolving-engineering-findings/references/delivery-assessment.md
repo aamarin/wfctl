@@ -13,6 +13,9 @@ issue is for? It adds no gate, review round, or report. Use evidence that alread
 exists, and run a check again only when a rule requires it or the evidence can't
 settle a promise.
 
+It compares what was promised with the evidence. It hasn't been shown to find a
+defect that the tests and reviews missed, so don't report that it ruled one out.
+
 ## Read these first
 
 1. The issue's goal, the criteria in `agreed-scope.md`, and the outcomes in
@@ -26,7 +29,7 @@ settle a promise.
    each one ran at.
 
 Fit the effort to the change. A small change whose criteria all have evidence
-needs a few sentences and no new check. Take the longer route below for a change
+needs a few sentences and no new check. Go through every section below for a change
 with several deliveries, missing evidence, repeated corrections, or a promise
 about security, privacy, or authorization.
 
@@ -52,28 +55,10 @@ with the reason. Three limits apply:
    covers the gap. Only the maintainer defers required work, so if nobody did, the
    criterion is not met.
 
-## Look for a case that breaks the promise
-
-For the goal, name one realistic case where every criterion is met and the goal
-still fails, such as a check that passes its saved examples and misses an answer
-that is only partly written. Do the same for each material promise, with a case
-that would pass every current check. These questions find most of them:
-
-1. What can't the evidence see? Files that pass a checksum show that nothing
-   changed, and not that nothing is missing.
-2. What else does the same thing? Look at temporary files, backups, and the copies
-   made when something is refused, and not only the final write.
-3. What if two events come in another order, or in the same minute?
-4. Did a requirement change partway through? Look for unchanged code that still
-   follows the old one.
-
-Read the code that would have to stop the case, and follow each place that writes
-the data the promise is about. A passing test or an approval counts only if it
-tried that case. If nothing rules the case out, run the smallest check
-you're authorized to run. If that isn't possible, the goal is unproven, or that
-promise is, and the PR body says so. If the case is a security weakness that isn't
-fixed, keep its details out of the PR body and handle it as step 6 of `SKILL.md`
-says. The body says only that the goal is unproven.
+The goal needs its own answer. Every criterion can be met while nothing shows the
+goal, such as when the criteria test saved examples and the goal is about real
+use. If so, the goal is unproven, and the PR body says so. The same goes for a
+material promise that nobody checked: call it not verified.
 
 ## Look at the size of the change
 
@@ -92,6 +77,10 @@ Read the body in both directions. Which promises does it leave out, and which of
 its claims go further than the evidence? Correct both before you ask anyone to
 merge.
 
+If a gap is a security weakness that isn't fixed, keep its details out of the PR
+body and handle it as step 6 of `SKILL.md` says. The body says only which promise
+is unproven.
+
 ## Recommend
 
 Judge the evidence by what it shows, and not by its wording, layout, or labels.
@@ -102,10 +91,6 @@ Give two separate answers:
 2. **Ready to close.** Every criterion and the goal have evidence now, or the
    maintainer accepted the gap. `opening-a-change` Step 4 has the rule for the
    closing keyword.
-
-For the goal and each material promise, name the case you tried and the code that
-rules it out. If you didn't look, call the promise not verified, and say so beside
-the merge answer. One sentence is enough for a small change.
 
 For each criterion that isn't met or verified, say what could go wrong, what you
 propose, and who decides. A few sentences can be enough.

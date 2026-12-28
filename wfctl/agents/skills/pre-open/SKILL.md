@@ -37,8 +37,8 @@ step 9 says when the work is enough.
 
 Then assess the delivery as
 `.agents/skills/resolving-engineering-findings/references/delivery-assessment.md`
-says. It covers what counts as evidence, how to look for a case where the goal
-still fails, and an issue the PR will close that's different from the one
+says. It covers what counts as evidence, what shows the goal apart from the
+criteria, and an issue the PR will close that's different from the one
 `agreed-scope.md` holds, whose criteria don't add to the agreed scope. A small
 change with evidence for each criterion needs a few sentences.
 
