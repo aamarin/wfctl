@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from wfctl._evidence import TESTING_UNREADABLE
 from wfctl._pipeline import pipeline_commands
 from wfctl.arch import _records as _arch
 
@@ -2039,6 +2040,57 @@ def test_implement_stops_on_an_open_blocker_before_it_checks_the_inputs() -> Non
     assert "An `answered:` line doesn't close a finding" in said
 
 
+def test_implement_stops_on_a_report_wfctl_cant_read() -> None:
+    """CodeRabbit on PR #1430. With the exception and a matching `Reviewed`
+    line, the command went on past a missing or damaged `testing-review.md`,
+    since it stopped only on a BLOCKER it could read. wfctl holds the step for
+    both, because the report might hold an open BLOCKER. The stop comes before
+    the BLOCKER check, which needs a report it can read, and quotes the reason
+    wfctl prints, so the two can't disagree on what counts as unreadable."""
+    text = _plan_check()
+    opening = "stop if `FEATURE_DIR/testing-review.md` is missing"
+    assert opening in text
+    stop = text.index(opening)
+    blocker = text.index("has an open BLOCKER, stop")
+    said = text[stop:blocker]
+
+    assert stop < blocker < text.index("recompute each row of its `Inputs` table")
+    reason = TESTING_UNREADABLE.partition(";")[0]
+    assert f"`{reason}`" in said
+    assert "name `/testing-review`" in said
+    assert "Bash(wfctl status*)" in _IMPLEMENT.read_text().split("---")[1]
+
+
+def test_a_damaged_report_has_a_way_back_that_keeps_its_findings() -> None:
+    """CodeRabbit on PR #1430. The skill has the agent record the earlier round
+    before a reviewer overwrites the report, wfctl refuses to record a damaged
+    one, and nothing said what to do next. The recovery is the one
+    `/plan-review` already gives. The plan's author doesn't make the
+    correction, and a priority nobody can read becomes a BLOCKER rather than a
+    closed finding."""
+    skill = _SKILL.read_text()
+    recording = _flat(_section(skill, "### Recording the round"))
+    opening = "If wfctl refuses the report"
+    assert opening in recording
+    recovery = recording[recording.index(opening) :]
+
+    for said in (
+        "before a reviewer overwrites it",
+        "have the reviewer correct the format, then record again",
+        "changes only what the refusal names",
+        "Check that no finding was added, removed, or changed",
+        "write `BLOCKER` and `open`",
+        "never corrects the report itself",
+        "wfctl holds the implement step until",
+    ):
+        assert said in recovery, said
+    assert "have the reviewer correct the format, then record again" in _flat(_PLAN_REVIEW.read_text()).lower()
+
+    alone = _flat(_section(skill, "### Who runs it"))
+    look = alone[alone.index("**Look for a BLOCKER that's already open.**") : alone.index("**Run the review.**")]
+    assert "`### Recording the round` says" in look[: look.index("compare the plan's")]
+
+
 def test_implement_says_what_the_exception_covers() -> None:
     """C10 [O15] of #1367. The exception was read as a pass on both reviews,
     because the command said to go on once it existed."""
@@ -2081,6 +2133,8 @@ def test_the_contracts_implement_row_and_the_command_state_the_same_stops() -> N
         ("the older `Reviewed: plan.md` line", "2. A `Reviewed: plan.md …` line"),
         ("With the exception, it also stops on an open BLOCKER and names `/testing-review`",
          "has an open BLOCKER, stop"),
+        ("does the same for a `testing-review.md` that's missing or that wfctl can't read",
+         "stop if `FEATURE_DIR/testing-review.md` is missing"),
     ):
         assert in_row in row, in_row
         assert in_command in command, in_command

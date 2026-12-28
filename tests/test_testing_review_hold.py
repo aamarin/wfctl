@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from click.testing import Result
 from typer.testing import CliRunner
 
 from tests.conftest import BRANCH_ID, CLEAN_PLAN
@@ -355,6 +356,53 @@ def test_a_report_wfctl_cant_read_holds_the_step(branch: Branch, report: bytes |
         branch.report.write_bytes(report)
 
     assert branch.route() == _held(UNREADABLE)
+
+
+def _record(branch: Branch, tmp_path: Path) -> Result:
+    """Save the current report's round with nothing decided, as the agent does
+    before a reviewer overwrites the report."""
+    table = tmp_path / "round-table.json"
+    table.write_text("[]")
+    return runner.invoke(
+        app, ["review", "findings", "--report", "testing-review", "--file", str(table)])
+
+
+@pytest.mark.parametrize(("status", "route"), [
+    ("open", _asked("TR-001")), ("fixed", FREE),
+], ids=["open blocker", "fixed blocker"])
+def test_a_damaged_report_is_recovered_by_correcting_its_heading(
+    branch: Branch, tmp_path: Path, status: str, route: tuple,
+) -> None:
+    """CodeRabbit on PR #1430. `/testing-review` has the agent record the
+    earlier round before a reviewer overwrites the report, and wfctl refuses to
+    record a damaged one. The refusal keeps the report and writes no round, so
+    the findings survive until the heading is corrected. Only then does the
+    step read what the report says, and an open BLOCKER still holds it."""
+    branch.skip_plan_review()
+    branch.test_plan("current")
+    branch.findings(("TR-001", "BLOCKER", status))
+    readable = branch.report.read_text()
+    damaged = readable.replace(f"TR-001 · BLOCKER · {status}", f"TR-001 BLOCKER {status}")
+    assert damaged != readable
+    branch.report.write_text(damaged)
+    rounds = branch.spec / "findings" / "testing-review"
+
+    refused = _record(branch, tmp_path)
+
+    assert refused.exit_code == 1
+    assert "TR-001" in refused.output and "Correct the report's format" in refused.output
+    assert branch.report.read_text() == damaged
+    assert not list(rounds.glob("*.json"))
+    assert branch.route() == _held(UNREADABLE)
+
+    branch.report.write_text(readable)
+    recorded = _record(branch, tmp_path)
+
+    assert recorded.exit_code == 0, recorded.output
+    entries = json.loads((rounds / "001.json").read_text())["entries"]
+    assert [(e["finding"], e["severity"], e["status"]) for e in entries] == [
+        ("TR-001", "blocker", status)]
+    assert branch.route() == route
 
 
 def test_a_bad_byte_in_a_findings_prose_changes_nothing(branch: Branch) -> None:
