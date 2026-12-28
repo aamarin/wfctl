@@ -46,6 +46,7 @@ from ._fault_copy import (
     remove_run_temps,
     run_command,
     save_orphans,
+    signals_blocked,
     sweep_orphans,
     usable_pgid,
 )
@@ -126,8 +127,7 @@ def parse_faults(value: object) -> tuple[FaultsConfig | None, list[str]]:
     # second.
     if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout < 1:
         return None, ["faults.timeout isn't a positive whole number of seconds"]
-    # `Popen.wait` raises OverflowError past a platform limit, and a run
-    # longer than a day is a typo rather than a test suite.
+    # A run longer than a day is a typo rather than a test suite.
     if timeout > MAX_TIMEOUT:
         return None, [f"faults.timeout is more than {MAX_TIMEOUT} seconds (one day)"]
     return FaultsConfig(tuple(command), tuple(tests), timeout), []
@@ -173,20 +173,6 @@ class _Stopped(Exception):
     def __init__(self, signum: int) -> None:
         super().__init__(signum)
         self.signum = signum
-
-
-def _stopping() -> bool:
-    """Whether a `_Stopped` is already unwinding the batch.
-
-    Python keeps the exception a `finally` or `except` block is handling, and
-    links it to any exception raised after it, so nothing here has to be reset
-    if something else swallows the first one."""
-    error = sys.exception()
-    while error is not None:
-        if isinstance(error, _Stopped):
-            return True
-        error = error.__context__
-    return False
 
 
 def _quiet(emit: Emit) -> Emit:
@@ -438,8 +424,8 @@ class _Batch:
         self.repo_root = repo_root
         self.emit = emit
         self.current: str | None = None
-        # The signal the handler got, kept because the exception it raises can
-        # be lost. `stop_if_signalled` reads it.
+        # The first stop signal, kept because the handler doesn't always raise
+        # and the exception it raises can be lost. `stop_if_signalled` reads it.
         self.signum: int | None = None
         # Absolute, since the command runs in the copy.
         self.faults = state.resolve() / "faults"
@@ -677,7 +663,8 @@ class _Batch:
         return True
 
     def stop_if_signalled(self) -> None:
-        """Raise `_Stopped` for a signal whose own `_Stopped` was lost.
+        """Raise `_Stopped` for a signal the handler only noted, or whose own
+        `_Stopped` was lost.
 
         Python prints and drops an exception raised while it frees an object,
         such as the `Popen` of a git step that just ended."""
@@ -798,11 +785,14 @@ def run_faults(
     try:
         config, ref, commit, data = _prepare(repo_root, patches, emit)
         batch = _Batch(repo_root, state, config, ref, commit, emit)
-        pending = _start(batch, "fault", "F", patches, data, tests)
+        return _guarded(
+            batch,
+            lambda: _start(batch, "fault", "F", patches, data, tests),
+            lambda pending: _run_batch(batch, pending, tests, emit),
+        )
     except Refused as refused:
         emit(str(refused))
         return 1
-    return _guarded(batch, pending, lambda: _run_batch(batch, pending, tests, emit))
 
 
 def _start(
@@ -821,52 +811,58 @@ def _start(
         raise Refused(f"✗ Couldn't start the fault run ({reason}).") from None
 
 
-def _ignore_signals() -> None:
-    """Ignore the stop signals while a stopped or failed batch writes its
-    records, since a second signal there would cut them short."""
-    for sig in STOP_SIGNALS:
-        signal.signal(sig, signal.SIG_IGN)
-
-
-def _guarded(batch: _Batch, pending: list[_Pending], body: Callable[[], None]) -> int:
-    """Run `body` with SIGINT, SIGTERM, and SIGHUP turned into `_Stopped`.
+def _guarded(
+    batch: _Batch, start: Callable[[], list[_Pending]], body: Callable[[list[_Pending]], None],
+) -> int:
+    """Reserve the batch's IDs with `start` and run `body` on them, with
+    SIGINT, SIGTERM, and SIGHUP turned into `_Stopped`.
 
     A stopped batch records every reserved ID before it exits, so a pane
     restart or Ctrl-C never leaves an ID without a record. It exits 130 for
     SIGINT and 143 otherwise, as a shell reports a process stopped by
     SIGTERM.
+
+    The handler raises at most once, and only while `body` runs. Everywhere
+    else it only notes the signal, so none can interrupt the reservation, the
+    records, or the cleanup.
     """
+    running = False
 
     def stop(signum: int, _frame: object) -> None:
-        # A closing terminal can send SIGHUP twice. While the first one stops
-        # git, a second exception could leave `Popen`'s wait lock taken, and
-        # the wait for git would never end (#1440).
-        if not _stopping():
+        nonlocal running
+        if batch.signum is None:
             batch.signum = signum
-            raise _Stopped(signum)
+        if running:
+            running = False
+            raise _Stopped(batch.signum)
 
-    previous = {sig: signal.signal(sig, stop) for sig in STOP_SIGNALS}
+    with signals_blocked():
+        previous = {sig: signal.signal(sig, stop) for sig in STOP_SIGNALS}
     try:
-        body()
-        batch.stop_if_signalled()
-        return 0
-    except _Stopped as stopped:
-        _ignore_signals()
-        batch.stopped(pending, stopped.signum)
-        return 130 if stopped.signum == signal.SIGINT else 143
-    except OSError as error:
-        # `Copy.make` and `Copy.reset` raise it when git fails. The run can't
-        # go on without a clean copy, so what's left is recorded, not run.
-        _ignore_signals()
-        batch.failed(pending, error)
-        return 1
+        pending = start()
+        try:
+            try:
+                running = True
+                batch.stop_if_signalled()
+                body(pending)
+            finally:
+                running = False
+            batch.stop_if_signalled()
+            return 0
+        except _Stopped as stopped:
+            batch.stopped(pending, stopped.signum)
+            return 130 if stopped.signum == signal.SIGINT else 143
+        except OSError as error:
+            # `Copy.make` and `Copy.reset` raise it when git fails. The run can't
+            # go on without a clean copy, so what's left is recorded, not run.
+            batch.failed(pending, error)
+            return 1
+        finally:
+            batch.finish()
     finally:
-        # Deleting the copy can take a while, and a signal raised inside
-        # `rmtree` would leave a half-deleted copy that no later run removes.
-        _ignore_signals()
-        batch.finish()
-        for sig, handler in previous.items():
-            signal.signal(sig, handler)
+        with signals_blocked():
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
 
 
 def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: Emit) -> None:
@@ -1042,11 +1038,14 @@ def run_probe(repo_root: Path, state: Path, patch: Path, tests: list[str], emit:
     try:
         config, ref, commit, data = _prepare(repo_root, [patch], emit)
         batch = _Batch(repo_root, state, config, ref, commit, emit)
-        pending = _start(batch, "probe", "P", [patch], data, tests)
+        return _guarded(
+            batch,
+            lambda: _start(batch, "probe", "P", [patch], data, tests),
+            lambda pending: _run_probe(batch, pending[0], tests, emit),
+        )
     except Refused as refused:
         emit(str(refused))
         return 1
-    return _guarded(batch, pending, lambda: _run_probe(batch, pending[0], tests, emit))
 
 
 def _run_probe(batch: _Batch, entry: _Pending, tests: list[str], emit: Emit) -> None:

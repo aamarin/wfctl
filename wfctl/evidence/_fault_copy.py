@@ -45,7 +45,31 @@ def is_run_id(name: str) -> bool:
 def _git(
     cwd: Path, *args: str, env: dict[str, str] | None = None, stdin: bytes | None = None,
 ) -> subprocess.CompletedProcess[bytes]:
-    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, env=env, input=stdin)
+    """Run `git` with stop signals held, as `run_command` runs the tests.
+
+    A signal kills git, and the caller's handler gets it only once git is gone.
+    `subprocess.run` can't promise that: it has no process to kill while git is
+    starting, so git would go on writing a copy wfctl is deleting."""
+    argv = ["git", *args]
+    out = err = b""
+    with _signals_held() as held, subprocess.Popen(
+        argv, cwd=cwd, env=env, stdin=None if stdin is None else subprocess.PIPE,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    ) as proc:
+        while not held:
+            try:
+                out, err = proc.communicate(stdin, timeout=_WAIT_SECONDS)
+                break
+            except subprocess.TimeoutExpired:
+                # `communicate` keeps what it has read and written, and takes
+                # its input only once.
+                stdin = None
+            except BaseException:
+                proc.kill()
+                raise
+        else:
+            proc.kill()
+    return subprocess.CompletedProcess(argv, proc.returncode, out, err)
 
 
 class Copy:
@@ -297,8 +321,8 @@ def kill_group(pgid: int) -> None:
 
 
 STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
-# The longest sleep between two checks of the command, the same as `Popen.wait`
-# uses for a wait with a limit.
+# The longest wait between two checks for a noted signal. `Popen.wait` sleeps
+# as long at most when it has a limit.
 _WAIT_SECONDS = 0.05
 
 
@@ -316,14 +340,14 @@ def _signals_held() -> Iterator[list[int]]:
         yield []
         return
     held: list[int] = []
-    with _signals_blocked():
+    with signals_blocked():
         previous = {
             sig: signal.signal(sig, lambda signum, _frame: held.append(signum)) for sig in STOP_SIGNALS
         }
     try:
         yield held
     finally:
-        with _signals_blocked():
+        with signals_blocked():
             for sig, handler in previous.items():
                 signal.signal(sig, handler)
         for signum in held:
@@ -331,7 +355,7 @@ def _signals_held() -> Iterator[list[int]]:
 
 
 @contextlib.contextmanager
-def _signals_blocked() -> Iterator[None]:
+def signals_blocked() -> Iterator[None]:
     """Have the system keep the stop signals until the block ends, so one can't
     raise while only some of the handlers are swapped. A process started here
     would inherit the block, so nothing else belongs inside."""

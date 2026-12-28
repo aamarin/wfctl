@@ -76,15 +76,17 @@ signal. The caller's handler raises as it did before.
 The system holds back the three signals while the handlers are being swapped, so
 a signal that lands partway can't leave some of them behind.
 
-The `git` steps keep the raising handler, so a signal still stops them at once.
-`_guarded`'s handler ignores a second signal while the first one's `_Stopped` is
-still being handled. It finds that out from Python's current exception, so there
-is no flag to reset.
+The `git` steps on the copy run the same way. A noted signal kills `git`, and
+wfctl waits for it before the caller's handler gets the signal, so `git` is never
+left writing a copy that wfctl is deleting.
+
+`_guarded` sets its handler before the batch reserves any ID. The handler raises
+at most once, and only while the batch runs. Everywhere else it only notes the
+signal, so nothing interrupts the reservation, the records, or the cleanup.
 
 Python drops an exception raised while it frees an object, such as the process
-object of a `git` step that just ended. The handler therefore also notes the
-signal, and the batch checks the note before it starts each test command and
-again at the end.
+object of a `git` step that just ended. That's why the batch also checks the
+noted signal before it starts each test command and again at the end.
 
 ## Diagram
 
@@ -134,9 +136,11 @@ interrupt it.
 - Block the signals in the system for the whole run with
   `signal.pthread_sigmask`. We didn't choose it because the test command would
   start with them blocked too, and its own Ctrl-C handling would stop working.
-- Hold signals during the `git` steps as well. We didn't choose it because a
-  SIGTERM would then wait for `git`, and a `git` that never ends would keep
-  wfctl from stopping.
+- Keep `subprocess.run` and the raising handler for the `git` steps, and ignore a
+  second signal while the first one is being handled. We didn't choose it because
+  a signal that arrives while `git` is starting leaves no process to kill, and
+  `git` keeps writing. It also left a second Ctrl-C with no effect on a `git`
+  cleanup that never ends.
 
 ## Consequences
 
@@ -148,9 +152,9 @@ command with no time limit about 20 times a second, where Python used to sleep
 until it ended. Python already checked a command with a limit that often.
 
 The failure mode is the first assumption above. If a killed command never ends,
-only SIGKILL stops wfctl. The same goes for a `git` cleanup step that never ends
-after the first signal, since a second Ctrl-C no longer interrupts it. The next
-run then records the reserved faults, as it does after any hard kill.
+only SIGKILL stops wfctl. The next run then records the reserved faults, as it
+does after any hard kill. A `git` cleanup step that never ends is different, since
+a second Ctrl-C kills it.
 
 A signal whose exception Python dropped doesn't stop the batch at once. The batch
 finishes its current `git` steps first and never starts another test command.
@@ -162,6 +166,12 @@ finishes its current `git` steps first and never starts another test command.
 - A test sends a second signal during the cleanup, and `on_end` still runs.
 - A test sends a second signal while Python stops `git`, and both faults in the
   batch still get a record.
+- A test sends a signal at each line of `_guarded` in turn, and every reserved
+  fault has a record, the copy is gone, and the caller's handlers are back.
+- A test sends a signal while `git` is starting, and wfctl still waits for that
+  `git`.
+- A test sends a second signal during a `git` cleanup that never ends, and the run
+  exits.
 - A test sends a signal while Python frees a `git` or test process, and the batch
   starts no further test command and exits 143.
 - The random probe in #1440 finds no hang in 180,000 calls on Python 3.13, and

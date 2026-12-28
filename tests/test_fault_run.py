@@ -2641,8 +2641,8 @@ class TestSignalAtTheWrongMoment:
         assert command.ended == 1
 
     def test_a_signal_stops_a_command_with_no_time_limit(self, command: Command) -> None:
-        """A baseline can run with no limit, which Python waits for in
-        different code."""
+        """`run_command` also takes no limit, though no caller passes that
+        today. Python waits for such a command in different code."""
         timer = threading.Timer(0.3, os.kill, (os.getpid(), signal.SIGTERM))
         with pytest.raises(Stop):
             command.run("sleep", "60", limit=None, on_start=timer.start)
@@ -2791,23 +2791,6 @@ main()
         assert [r.exit for r in ran] == [3]
         assert command.ended == 1
         assert {sig: signal.getsignal(sig) for sig in STOP_SIGNALS} == handlers
-
-    def test_a_stop_is_seen_through_a_later_error_and_ends_with_it(self) -> None:
-        """git can fail while a signal unwinds the batch, and a second signal
-        then has to find the first behind git's error. Once nothing handles
-        the first any more, the next signal has to stop the batch again."""
-        from wfctl.evidence import _faults
-
-        seen: list[bool] = []
-        try:
-            raise _faults._Stopped(signal.SIGHUP)
-        except _faults._Stopped:
-            try:
-                raise OSError("git reset failed")
-            except OSError:
-                seen.append(_faults._stopping())
-        seen.append(_faults._stopping())
-        assert seen == [True, False]
 
     @pytest.mark.parametrize("ending", ["the batch finishes", "git fails"])
     def test_a_signal_at_any_line_around_the_batch_leaves_nothing_behind(
