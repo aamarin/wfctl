@@ -50,10 +50,10 @@ The maintainer approved the first design on 2026-12-28, with its three limits, a
 3. **The scripts** decide whether a quote is real, whether a choice is allowed to count, and whether a run's evidence is gone. The agent would be checking its own work.
 4. **The agent** proposes patterns, hypotheses, and questions, and records the developer's words. It can't approve anything.
 
-The two records below hold these decisions with their threat models. The first is proposed, and the maintainer accepted the second on 2026-12-28:
+The two records below hold these decisions with their threat models. Both are proposed. The second replaces `developer-confirms-history-preferences.md`, which the maintainer accepted before the scope narrowed and which stays in force until they accept the new one:
 
 - `docs/architecture/history-use-follows-permission.md`
-- `docs/architecture/developer-confirms-history-preferences.md`
+- `docs/architecture/developer-confirms-run-preferences.md`
 
 ## When a run ends
 
@@ -67,6 +67,15 @@ Nothing from a run outlives it except the report and `SKILL.md`. `history-use-fo
 6. After a deletion for private content or an ended permission, the command lists what it can't remove, such as what the model provider received and copies made elsewhere.
 
 An agent that the developer starts by hand doesn't need its own rule. The folder it would read exists only while a run is open or after a crash, and it's deleted either way.
+
+## Using the result after the run
+
+Starting from nothing applies to the analysis. The developer can keep using a finished `SKILL.md` in later coding sessions, with no new run and no new confirmation. These are the limits, and they follow #1371's step 8:
+
+1. If a permission for any project in the run ends, private, client, or employer content turns up in one, or someone asks for evidence to be deleted, the developer runs `discard` and stops using the file. No program notices this for them.
+2. Using the file with another model needs no new permission if it holds only approved guidance that's authorized for that use. The report, the evidence, and private project information aren't covered. `analyze` refuses a rule that has a private project's name, path, or commit ID in it, and the developer checks for anything a script can't recognize.
+3. The file stays in the private folder, and an agent loads it by its path.
+4. A new run needs the finished files discarded first, so there's no `SKILL.md` to use until it finishes. Keeping both is part of the deferred work on more than one run.
 
 ## What a rule says about where it applies
 
@@ -105,7 +114,7 @@ A question about a preference the method should have found counts as a question,
 - [ ] Ten questions is a reasonable limit. #1305 finds out with a real developer.
 - [ ] Personal projects have enough history. `analyze` counts the commits before anything is sent, and #1305 reads the count.
 - [ ] `analyze` can end a real agent and delete its sessions before anything is saved again. The tests use a stand-in, and the first approved run checks it.
-- [ ] An agent can save its sessions in the private folder. Claude Code documents a setting that moves its settings and session history, and nobody has tested it. #1371's procedure doesn't allow a run on real history without it, so `analyze` refuses an agent that hasn't passed this check. If it doesn't work, the permissions record goes back to the maintainer.
+- [ ] An agent can save its sessions in the private folder. Claude Code documents a setting that moves its settings and session history, and nobody has tested it. #1371's procedure doesn't allow a run on real history without it, so `analyze` refuses an agent until a made-up run shows that its sessions stay in the folder and are deleted at the end. If it doesn't work, the permissions record goes back to the maintainer.
 
 ## MVP Scope
 
@@ -133,6 +142,6 @@ A question about a preference the method should have found counts as a question,
 
 ## Open Questions
 
-- #1371 rewrote its procedure and script to the same scope (`b2cd1f10`), and this design follows them. The rewrite still needs an independent check and the maintainer's approval, so it can change. The analysis skill keeps those rules in one module, and isn't released until the two agree.
-- #1438's criteria still have their original wording. `criteria-changes.md` has the draft for the two that get smaller.
-- `developer-confirms-history-preferences.md` was accepted before the scope narrowed. It mentions a later run recognizing a rejected rule, and the agent's session as a lasting record, and neither is true now. Its threat model can't be edited in place, so the maintainer decides on a replacement.
+- #1371 rewrote its procedure and script to the same scope (`b2cd1f10`), and this design follows them. An independent check found material problems in it on 2026-12-28, so it will change, and it still needs the maintainer's approval. The analysis skill keeps those rules in one module, and isn't released until the two agree.
+- The maintainer still has to accept both records. `developer-confirms-run-preferences.md` can be accepted now, and `history-use-follows-permission.md` waits until #1371's problems are settled and they approve its procedure.
+

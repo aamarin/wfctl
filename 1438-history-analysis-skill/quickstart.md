@@ -31,6 +31,16 @@ This needs its own approval, and waits for #1305. Leave `~/.local/share/history-
 
 Tell your agent to read `~/.local/share/history-analysis/result/SKILL.md` for a task. To turn it off, start a session without that line. Use the file from there, and don't copy it into a skills folder or a repository.
 
+You can keep using it in later sessions, and with another model, without running the analysis again. Stop using it and run `discard` if any of these happens:
+
+- A permission ends for any project in the run.
+- You find private, client, or employer content in one of those projects.
+- Someone asks you to delete their part.
+
+Using another model needs no new permission if the file holds only approved guidance that's authorized for that use. Check that no rule describes a private project, especially after you edit one. The report names your projects, so it isn't covered.
+
+A new run starts from nothing and needs these files discarded first, so you won't have a `SKILL.md` until it finishes.
+
 ## If private content turns up, or a permission ends
 
 - **During a run**, you don't have to do anything if the agent finds it. If you notice it yourself, tell the agent or press Ctrl-C.

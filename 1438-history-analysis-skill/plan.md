@@ -35,7 +35,7 @@ This repository has no constitution, so the gates come from `AGENTS.md`, the acc
 - [x] A failing test is committed before the code that makes it pass (`testing-policy.md`).
 - [x] Nothing installs for every wfctl user (`design/1438-history-analysis-own-folder.md`).
 - [x] Private output stays outside anything wfctl pushes (`review-reports-stay-local.md` is the closest precedent).
-- [ ] Both level-2 records are accepted. `developer-confirms-history-preferences` is, and `history-use-follows-permission` is `proposed`. Only the maintainer accepts it. **Tasks don't start until then.**
+- [ ] Both level-2 records are accepted. `developer-confirms-run-preferences` is `proposed`, and replaces the accepted `developer-confirms-history-preferences`. `history-use-follows-permission` is `proposed`, and waits until #1371's problems are settled and the maintainer approves its procedure. Only the maintainer accepts them. **Tasks don't start until then.**
 
 ### Who decides what
 
@@ -108,7 +108,7 @@ These existing files change too: `pyproject.toml` (`[tool.mypy]`), `wfctl.json` 
 
 `analyze` first calls `_cleanup.py` to finish any deletion a crash left behind. It takes a file lock, so only one run is open at a time, and the system releases the lock if the process dies. It refuses to continue if a finished report is there.
 
-It refuses an agent that isn't on a short list of tested ones, except with `--example`. The list is empty until the first approved run on made-up history passes that check.
+It refuses an agent that isn't on a short list of tested ones, except with `--example`. The list is empty until the first approved run on made-up history shows that the agent's sessions stay in `run/agent/` and are gone afterward.
 
 It reads `sources.toml` and refuses a project that fails any part of FR-006. When the first copy starts, it moves the file into `run/`, so the answers are deleted with the run. It copies each remaining project with a single-branch local `git clone` at a fixed commit, and reads everything after that from the copy. `_check.py` then lists the authors, folders, file names, license headers, likely secrets, and confidentiality notices. A private project with an author who isn't listed as agreed is refused here, since the authors come from the history. It counts the commits that could qualify, by project and period.
 
@@ -126,7 +126,7 @@ The agent follows four steps: read the changes, group choices that solved the sa
 
 ### After the agent ends
 
-`_finish.py` treats `candidates.json` as untrusted. It checks every quote against the prepared change, asks `_rules.py` which choices count, and drops anything with fewer than three. It refuses text for the report or `SKILL.md` that has eight words in a row from the prepared material, or a name from the author list. The developer can type `back` to have the agent reword it. Eight is our starting point, and the tests check it against the made-up example.
+`_finish.py` treats `candidates.json` as untrusted. It checks every quote against the prepared change, asks `_rules.py` which choices count, and drops anything with fewer than three. It refuses text for the report or `SKILL.md` that has eight words in a row from the prepared material, or a name from the author list. In `SKILL.md`, it also refuses a private project's name, path, or commit ID. The developer can type `back` to have the agent reword it. Eight is our starting point, and the tests check it against the made-up example.
 
 After `save`, it writes both files to `run/result/`. `_cleanup.py` deletes everything else in `run/` and checks that it's gone. Only then does `result/` move to its final place. If the power fails before that move, the next start deletes the run, as it does after any crash.
 
@@ -135,6 +135,10 @@ After `save`, it writes both files to `run/result/`. `_cleanup.py` deletes every
 It deletes `result/`, and any leftover `run/`. If a run is open, it sends that process the request to end, and waits for the lock.
 
 Nothing runs after either command exits.
+
+### Using the result later
+
+Loading the file needs no code. A finished `SKILL.md` is a plain file that names no model and no end date, so any later session can load it by its path. The usage guide says when the developer has to stop using it (FR-065), since nothing is running that could notice.
 
 ### Validation
 
@@ -156,13 +160,13 @@ Step 7 can run in parallel with the others.
 
 ## Reconciling with #1371
 
-Three independent checks found material problems in #1371's broader rules. On 2026-12-28, the maintainer adopted a narrower first version for both issues, described in `narrow-first-version.md` in #1371's spec folder. This plan follows that file. #1371 rewrote its procedure and script at `b2cd1f10`. We compared this plan with steps 1 to 8 of that version, and it follows them. Three things still wait:
+Three independent checks found material problems in #1371's broader rules. On 2026-12-28, the maintainer adopted a narrower first version for both issues, described in `narrow-first-version.md` in #1371's spec folder. This plan follows that file. #1371 rewrote its procedure and script at `b2cd1f10`. We compared this plan with steps 1 to 8 of that version, and it follows them. An independent check then found material problems in them on 2026-12-28, in how projects are copied, who wrote a commit, and periods. We compare this plan again once they're corrected. Three things still wait:
 
 | What waits | Why |
 | --- | --- |
-| Merging code that uses the script's labels | They can change if the independent check finds a defect |
+| Merging code that uses the script's labels | They'll change when the problems from the independent check are corrected |
 | The expected results of #1371's examples | They're in the same script and tests, and can change with it |
-| The release | The rewrite needs an independent check and the maintainer's approval |
+| The release | The corrected version needs the maintainer's approval |
 
 This is how `_rules.py` fills in the script's labels:
 
@@ -180,7 +184,7 @@ This is how `_rules.py` fills in the script's labels:
 | Risk | What we do about it |
 | --- | --- |
 | #1371 changes its rules after we build | One module uses them, and its tests run their examples |
-| The agent's sessions land outside the private folder, so they can't be deleted | Nobody has tested it. `analyze` refuses real projects until the first approved run on made-up history shows it works |
+| The agent's sessions land outside the private folder, so they can't be deleted | Nobody has tested it. `analyze` refuses real projects until the first approved run on made-up history shows that they stay there and are deleted |
 | Ending the agent doesn't work the same for every agent | Tests use a stand-in that keeps writing until it's ended. The first approved run checks a real one |
 | One surprise deletes hours of the developer's work | The guide says so before the first step. The adopted scope names this cost |
 | Personal projects have too few commits | `analyze` counts them before anything is sent |

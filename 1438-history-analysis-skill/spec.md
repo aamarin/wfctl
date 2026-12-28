@@ -9,6 +9,8 @@ A developer points an agent at development history they're allowed to share. The
 
 The first version reads whole personal projects, in one run. When the run ends, only the report and `SKILL.md` stay. Professional history, projects that mix in someone else's private content, and reusing evidence across runs are deferred. #1302's long-term goal still includes them.
 
+A new run starts from nothing. That limits the analysis, not the result: the developer can keep using a finished `SKILL.md` in later coding sessions while the run's permissions still hold.
+
 This spec covers made-up history only. #1305 is the first use on real history, and it needs its own approval. The analysis skill isn't released until the maintainer approves #1371's evidence procedure and the two agree.
 
 ## Three separate things
@@ -23,29 +25,33 @@ This spec covers made-up history only. #1305 is the first use on real history, a
 
 ## Agreed acceptance criteria
 
-These are #1438's seven criteria, word for word. The last column shows where each one is covered.
+These are #1438's seven criteria, word for word, as amended on 2026-12-28. The last column shows where each one is covered.
 
 | # | Criterion | Requirements |
 | --- | --- | --- |
 | AC1 | A second developer can follow the instructions from a clean session with synthetic Git, GitHub and Gerrit inputs and generate a private report and a separate, editable SKILL.md. Missing sources are reported as gaps. | FR-001 to FR-004, FR-036 |
-| AC2 | Apply #1371's approved rules. Enforce separate access, model analysis, storage and publication permissions. Test denied access, unexpected private content, coauthors, missing code and withdrawn permissions, including effects on derived guidance. No real evidence or private output enters a repository, managed skill directory, synced folder or public report. | FR-005 to FR-022, FR-053 to FR-063 |
+| AC2 | Apply #1371's approved rules. Enforce separate access, model analysis, storage and publication permissions. Test denied access, unexpected private content, coauthors, missing code and withdrawn permissions. Unexpected private content or a withdrawn permission deletes the whole run, including its report and guidance. No real evidence or private output enters a repository, managed skill directory, synced folder or public report. | FR-005 to FR-022, FR-053 to FR-066 |
 | AC3 | Start with confirmed pre-AI work. Separate AI-assisted work and unknown periods. Distinguish who proposed, reasoned about and chose each solution. An account name or acceptance of agent output alone establishes no preference. Unresolved authorship stays Unknown. | FR-023 to FR-025 |
 | AC4 | Reconstruct decisions from changes, tests and review explanations. Compare independent opportunities across projects, deduplicate backports and show supporting and contrary examples. Check project rules, reviewer requests and viable alternatives. Include naming, domain modeling, decomposition, responsibility, state, error handling and tests where evidence permits. | FR-026 to FR-029 |
 | AC5 | Show the difference between an observed pattern, a hypothesis about reasoning and a confirmed preference. A synthetic rename that distinguishes two domain concepts and a mandatory formatting change yield different conclusions. Sparse evidence can produce zero rules. | FR-030 to FR-033 |
-| AC6 | Let the developer confirm authorship and accept, narrow, reject or defer each proposed rule. Only explicitly approved choices enter guidance. Each rule includes scope, action, rationale where known, exceptions, example and private evidence reference. Regeneration preserves rejections and handles withdrawn evidence. | FR-034 to FR-040, FR-015 |
+| AC6 | Let the developer confirm authorship and accept, narrow, reject or defer each proposed rule. Only explicitly approved choices enter guidance. Each rule includes scope, action, rationale where known, exceptions, example and private evidence reference. A rejected rule stays rejected for the rest of the run. Each run starts from nothing, and remembering rejections across runs is deferred. | FR-034 to FR-040, FR-019 |
 | AC7 | Demonstrate on an unfamiliar synthetic task that a coding agent can use the guidance, omit it outside its scope and disable it without affecting other users or overriding project checks. | FR-041, FR-042 |
 
 The maintainer added two requirements on 2026-12-28:
 
-1. Define what a withdrawn permission and unexpected private content do to everything kept, and name what the system can't remove. Covered by User Story 3, FR-014 to FR-022, and FR-053 to FR-063.
+1. Define what a withdrawn permission and unexpected private content do to everything kept, and name what the system can't remove. Covered by User Story 3, FR-014 to FR-022, and FR-053 to FR-066.
 2. Report correct candidates, questions, missed preferences, and wrong interpretations separately. A question alone never shows that the method found something. Covered by User Story 6 and FR-043 to FR-049.
 
-### Two criteria get smaller
+### What the first version leaves out
 
-The narrower scope changes AC2 and AC6. `criteria-changes.md` has the drafted wording, and the issue still has the original. The table above keeps the original until the maintainer approves the new wording.
+The maintainer approved smaller wording for AC2 and AC6 on 2026-12-28, and the issue has it. The other five criteria didn't change. `criteria-changes.md` keeps the old and new wording.
 
-1. **AC2**: a withdrawn permission deletes the whole run, instead of updating the guidance.
-2. **AC6**: keeping a rejection when the skill is generated again is deferred. A rejection holds within a run.
+These capabilities are deferred, and nothing here is built for them early:
+
+1. Professional history, from a client or an employer.
+2. Projects that mix in someone else's private content, and permission for part of a project.
+3. Reusing evidence or decisions across runs, including remembered rejections and updates to an existing `SKILL.md`.
+4. Agent transcripts as a source.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -107,7 +113,7 @@ A run finishes, the developer stops it, or something private turns up. The evide
 8. **Given** a crash, a power loss, or a forced kill, **When** either command starts next, **Then** it ends an agent that's still running, and deletes the run before it does anything else.
 9. **Given** any deletion that fails, **When** the command reports it, **Then** no new evidence is read, and the report and `SKILL.md` aren't made available, until it succeeds.
 10. **Given** a run that was discarded, even before anything was sent, **When** the next one finishes, **Then** its report says how many runs were discarded and why, with no other detail from them.
-11. **Given** an agent that hasn't been shown to save its sessions in the run's folder, **When** the developer runs `analyze` on their own projects, **Then** it refuses to start.
+11. **Given** an agent that hasn't been shown to save its sessions in the run's folder and to have them deleted when the run ends, **When** the developer runs `analyze` on their own projects, **Then** it refuses to start.
 
 ---
 
@@ -141,6 +147,8 @@ The developer gives a coding agent their `SKILL.md` for a new task. The agent fo
 1. **Given** a task inside a rule's scope, **When** the agent has the personalized skill, **Then** its code follows the rule and still passes the project's checks.
 2. **Given** a task outside every rule's scope, **When** the agent has the personalized skill, **Then** it applies none of the rules.
 3. **Given** the personalized skill turned off, **When** the agent works, **Then** nothing from it appears, and nobody else's setup has changed.
+4. **Given** a finished `SKILL.md` whose permissions still hold, **When** the developer loads it in a later coding session, **Then** it works without a new run or a new confirmation. Another model needs no new permission if the file holds only approved guidance that's authorized for that use.
+5. **Given** a finished `SKILL.md`, **When** a permission for its run ends and the developer runs `discard`, **Then** the file is deleted, and the command lists the sessions that loaded it among the things it can't undo.
 
 ---
 
@@ -206,7 +214,7 @@ Missing numbers belong to requirements that the narrower scope removed.
 
 **When a run ends**
 
-- **FR-063**: `analyze` MUST refuse to start with an agent that hasn't been shown to save its sessions in the run's folder, except on the made-up example. If no session is there when the agent ends, it MUST delete the run and say that the sessions are somewhere else.
+- **FR-063**: `analyze` MUST refuse to start with an agent until a run on the made-up example has shown two things: the agent saves its sessions only in the run's folder, and they're gone when the run ends. The made-up example itself is the only exception. Real history can't be analyzed before then. If no session is there when the agent ends, it MUST delete the run and say that the sessions are somewhere else.
 - **FR-054**: `analyze` MUST start the agent after `send`, and MUST stay in the foreground until the run ends. Nothing MUST keep running after that.
 - **FR-014**: When a run finishes, `analyze` MUST delete the temporary evidence with no further step from the developer. That covers the source list, the copies, the prepared material, the agent's sessions and notes, excerpts, candidates, and answers. The report and `SKILL.md` MUST become available only once that deletion succeeds.
 - **FR-015**: If a permission ends, private, client, or employer content turns up, someone asks for evidence to be deleted, or a copy or cited evidence can't be read during a run, `analyze` MUST end the agent and delete the whole run, including any report and rules. It MUST NOT ask the developer to confirm, and MUST NOT keep part of the run.
@@ -256,6 +264,9 @@ Missing numbers belong to requirements that the narrower scope removed.
 
 - **FR-041**: The developer MUST be able to turn the personalized skill on for one agent by giving it the file's path, and off by leaving the path out. Nobody else's setup MUST change.
 - **FR-042**: The personalized skill MUST tell an agent that project rules and checks come first, and that a rule applies only within its scope.
+- **FR-064**: A finished `SKILL.md` MUST stay usable in later coding sessions, without a new run or confirmation. It MUST NOT name a model or an end date.
+- **FR-065**: The usage guide MUST say when the developer has to stop using a finished `SKILL.md` and run `discard`: a permission for any project in the run ends, private, client, or employer content turns up in one, or someone asks for evidence to be deleted. It MUST also say that a new run needs the finished files discarded first, and that using the file with another model needs no new permission only if it holds nothing but approved guidance that's authorized for that use. The guide MUST say that this doesn't cover the report, the evidence, or private project information.
+- **FR-066**: `analyze` MUST refuse to save a rule in `SKILL.md` that has a private project's name, path, or commit ID in it. Before `save`, it MUST ask the developer to check that no rule describes a private project in other words.
 
 **Keeping the two skills apart**
 
@@ -312,7 +323,7 @@ SC-005 and SC-006 are the proposed bar for the paid runs. The maintainer can cha
 - Pre-specify design context loaded from `design.md`.
 - The developer has a clone of this repository, Python 3.11 or later, and Git.
 - The developer can say who owns a project and what it has held. The analysis skill can't check that.
-- #1371's rewritten procedure and script (`b2cd1f10`) pass their independent check, and the maintainer approves them. This spec follows steps 1 to 8 of that version. The labels can still change.
+- #1371's procedure gets corrected and the maintainer approves it. This spec follows steps 1 to 8 at `b2cd1f10`. An independent check of that version found material problems on 2026-12-28, in how projects are copied, who wrote a commit, and periods, so those rules and the labels will change. Its rule that any loss deletes the run held in every case.
 - The agent can save its sessions in the private folder. Claude Code documents this, and nobody has tested it.
 - Gerrit is read in the made-up example because AC1 asks for it. #1305's first run doesn't need it.
 - The made-up example stands in for GitHub and Gerrit. Nobody contacts either one in this issue.
@@ -328,3 +339,9 @@ SC-005 and SC-006 are the proposed bar for the paid runs. The maintainer can cha
 
 - The maintainer decided the scope: whole personal projects, one run, and temporary evidence deleted when the run ends.
 - An agent started by hand needs no exception. `run/` exists only while a run is open or after a crash, and it's deleted either way.
+
+### Session 2026-12-28, after the maintainer approved the criteria
+
+- AC2 and AC6 have their new wording, in the issue and here.
+- Each analysis run is independent, and a finished `SKILL.md` stays usable. FR-019 has the first rule, and FR-064 to FR-066 have the second. #1371's step 8 gives the reasons to stop using the file. The condition for another model is the maintainer's, from 2026-12-28: "provided it contains only approved guidance that is authorized for that use. Do not assume permission to share underlying evidence or private project information transfers between models."
+- Showing that an agent's sessions stay in the run's folder and are deleted comes before any real history (FR-063).

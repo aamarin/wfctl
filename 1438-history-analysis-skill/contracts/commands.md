@@ -38,6 +38,7 @@ At any point, a stop note, a copy that can't be read, Ctrl-C, a closed terminal,
 | A deletion fails | `I couldn't delete run/copies/ledger. Nothing else will be read until it's gone.` It exits with 2 |
 | No rule is supported | `No preference has enough evidence. The report has <n> questions.` |
 | A quote isn't in its change | `Candidate <id> cites a line that isn't in <change>. It won't be saved.` |
+| A rule names a private project | `Rule <id> names <project>. Type back to have the agent reword it.` |
 | Text is copied from a source | `Candidate <id> repeats text from <change>. Type back to have the agent reword it.` |
 | The agent hasn't been tested | `I don't know where this agent saves its sessions, so I can't delete them afterward. Nothing was read.` |
 | `run/agent/` is empty when the agent ends | `Your agent saved its sessions somewhere else, so I deleted this run. Delete the sessions there.` |

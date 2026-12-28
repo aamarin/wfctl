@@ -1,33 +1,37 @@
 # Drafted changes to #1438's criteria
 
-Status: a draft. The issue hasn't been changed, and the maintainer approves the wording first.
+Status: approved by the maintainer and applied to the issue on 2026-12-28. This file keeps the old wording.
 
 On 2026-12-28, the maintainer narrowed the first version: "Defer support for professional history, mixed sources, and evidence reuse across runs." Two of the seven criteria get smaller as a result. The other five stay as they are.
 
 ## Criterion 2: a withdrawn permission deletes the run
 
-**Now:**
+**Before:**
 
 > Apply #1371's approved rules. Enforce separate access, model analysis, storage and publication permissions. Test denied access, unexpected private content, coauthors, missing code and withdrawn permissions, including effects on derived guidance. No real evidence or private output enters a repository, managed skill directory, synced folder or public report.
 
-**Drafted:**
+**After:**
 
 > Apply #1371's approved rules. Enforce separate access, model analysis, storage and publication permissions. Test denied access, unexpected private content, coauthors, missing code and withdrawn permissions. Unexpected private content or a withdrawn permission deletes the whole run, including its report and guidance. No real evidence or private output enters a repository, managed skill directory, synced folder or public report.
 
 ## Criterion 6: rejections last for one run
 
-**Now**, in its last sentence:
+**Before**, in its last sentence:
 
 > Regeneration preserves rejections and handles withdrawn evidence.
 
-**Drafted:**
+**After:**
 
 > A rejected rule stays rejected for the rest of the run. Each run starts from nothing, and remembering rejections across runs is deferred.
 
-## One addition under "Priority and boundaries"
+## Additions under "Priority and boundaries"
 
-This isn't a criterion. It keeps the first version apart from the long-term goal, as the maintainer asked for #1371:
+These aren't criteria. The issue now also says:
 
-> The first version reads whole personal projects, in one run. Professional history, sources that mix in someone else's private content, and evidence reuse across runs are deferred. #1302's long-term goal still includes them.
+1. What the first version reads, and which four capabilities are deferred. #1302's long-term goal still includes them.
+2. A new run starts from nothing, but a finished `SKILL.md` stays usable in later coding sessions while its run's permissions hold. Another model needs no new permission if the file holds only approved guidance that's authorized for that use. That doesn't extend to the report, the evidence, or private project information.
+3. Real history waits until a run on made-up history shows that the agent's sessions stay in the run's folder and are deleted when it ends.
 
-#1302 has its own criterion on keeping rejections. #1371's scope file defers that one too, and this draft doesn't change #1302.
+The maintainer asked for the second and third when they approved the wording.
+
+#1302 has its own criterion on keeping rejections. #1371's scope file defers that one too, and #1302 itself hasn't changed.
