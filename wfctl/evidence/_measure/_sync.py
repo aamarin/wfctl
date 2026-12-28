@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 from collections.abc import Iterator, Sequence
@@ -37,6 +38,14 @@ from wfctl.core import (
 SETTING = "measurement_repo"
 _FOLDER = "measurements"
 _NOT_TOP = "it isn't the top of a Git checkout"
+# What the user has to do in the private repository before any sync can go
+# through. The store's own lines say to run `wfctl store specs` again.
+_BY_HAND = {
+    "conflict": "run `{git} merge @{{u}}`, fix the files, and commit",
+    "merge_in_progress": "finish that merge, or run `{git} merge --abort`",
+    "merge_blocked_staged": "commit or unstage them there",
+    "merge_refused": "commit or move those files there",
+}
 
 
 class MeasurementRepoRefused(Exception):
@@ -152,8 +161,11 @@ def _sync(repo_root: Path, state_repos: Sequence[str]) -> SyncResult:
                    for name in _copy(folder, repo / _FOLDER / project / branch)}
     stored = _spec_store.store(repo / _FOLDER, _FOLDER, repo_root, measurements=True)
     if stored.outcome not in ("stored", "already_stored", "no_spec_dir"):
-        said = _spec_store.report_lines(stored)[0]
-        return SyncResult("failed", _without_login(said.split(" ", 1)[1]), skipped=tuple(skipped))
+        said = _spec_store.report_lines(stored)[0].split(" ", 1)[1]
+        remedy = _BY_HAND.get(stored.outcome)
+        if remedy:
+            said += f"; first, {remedy.format(git=f'git -C {shlex.quote(str(repo))}')}"
+        return SyncResult("failed", _without_login(said), skipped=tuple(skipped))
     ignored = sorted(copied & set(_spec_store.left_out(stored, "measurement")))
     if ignored:
         return SyncResult("failed", f"the private repository ignores {', '.join(ignored)}",

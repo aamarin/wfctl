@@ -211,9 +211,10 @@ def record_checkout(repo_root: Path, folder: Path, *, has_reports: bool) -> None
     only the name is compared. Each checkout has a file of its own, so no edit
     to one can hide another.
 
-    Call it before anything is written. Nothing reads the marks yet. Once reports can
-    sync, a folder's go only if the one mark is this checkout's, so a writer
-    that left none would have its reports sent by the other one. A checkout with no ID is marked as
+    Call it before anything is written. The measurement sync sends a folder only
+    if its one mark is this checkout's, and reports will follow the same rule
+    once they can sync. A writer that left no mark would have its files sent by
+    the other checkout. A checkout with no ID is marked as
     unknown, and so are reports that were there with no mark, which the caller
     says with `has_reports`. If the mark can't be written, the `OSError` stops
     the write."""

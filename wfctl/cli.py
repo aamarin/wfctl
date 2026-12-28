@@ -11659,7 +11659,9 @@ def store_measurements_cmd() -> None:
     sends every measurement the repository doesn't have yet, and nothing when it
     has them all. With no repository set, measurements stay on this machine.
 
-    Exits 1 when the repository can't be used or something wasn't sent.
+    Exits 1 when the repository can't be used or the send fails. A measurement
+    that another checkout of the project also wrote to is never sent, and naming
+    it doesn't change the exit code.
     """
     from wfctl import evidence
 
