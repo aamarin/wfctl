@@ -44,7 +44,10 @@ every criterion is met and the goal still fails, such as a check that passes its
 saved examples and misses an answer that is only partly written. Say which
 evidence rules that case out. If nothing does, the goal is unproven, and the PR
 body says so. This is a few sentences for the PR body, and it doesn't call for
-another review round.
+another review round. If the case is a security weakness that isn't fixed, keep
+its details out of the PR body and handle it as
+`.agents/skills/resolving-engineering-findings/SKILL.md` step 6 says. The body
+says only that the goal is unproven.
 
 ## 2. Run the checks
 
