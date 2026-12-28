@@ -1759,3 +1759,58 @@ def test_a_staged_measurement_does_not_block_another_branchs_store(tmp_path: Pat
     assert _store(env).outcome == "stored"
     assert (env.here / "360-other" / _DATA).is_file()
     assert _measurements_in(_remote_paths(env.remote)) == set()
+
+
+@pytest.mark.parametrize("how", ["rm", "git-rm", "added-then-deleted"])
+def test_a_deleted_measurement_is_stored_and_blocks_no_other_branch(tmp_path: Path, how: str) -> None:
+    """O4 and O5. A user who takes an old measurement out of a public store was
+    told it was stored, while the file stayed on the remote. A staged deletion
+    also blocked the merge for every other branch."""
+    env = _store_setup(tmp_path)
+    old = env.here / "360-other" / _DATA
+    _write(env.here / "360-other", "spec.md", *([] if how == "added-then-deleted" else [_DATA]))
+    _commit(env.here)
+    _git(env.here, "push")
+    if how == "added-then-deleted":
+        _write(env.here / "360-other", _DATA)
+        _git(env.here, "add", "-f", str(old))
+    if how == "git-rm":
+        _git(env.here, "rm", "-q", str(old))
+    else:
+        old.unlink()
+    _git(env.there, "pull", "-q")
+    _write(env.there / "100", "moved.md")
+    _commit(env.there)
+    _git(env.there, "push")
+
+    result = _store(env, "360-other")
+
+    assert result.outcome == ("already_stored" if how == "added-then-deleted" else "stored")
+    assert result.files == (() if how == "added-then-deleted" else (_DATA,))
+    assert f"360-other/{_DATA}" not in _remote_files(env.remote)
+    _write(env.spec_dir, "spec.md")
+    assert _store(env).outcome == "stored"
+
+
+def test_a_push_address_ahead_of_this_machine_is_not_said_to_lack_a_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O5. wfctl can't compare with a commit it doesn't have. The message said
+    the address lacked one it had, and told the user to remove the address."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, _DATA)
+    _commit(env.here)
+    _git(env.here, "push")
+    second = _second_push_address(env, tmp_path, current=True)
+    _git(env.there, "pull", "-q")
+    _write(env.there / "100", "moved.md")
+    _commit(env.there)
+    _git(env.there, "push", str(second), "HEAD:refs/heads/specs-trunk")
+    _write(env.spec_dir, "spec.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 1, out
+    assert "a push address of origin has commits this machine doesn't" in out
+    assert "doesn't have it" not in out
+    assert f"{BRANCH}/spec.md" not in _remote_files(env.remote)

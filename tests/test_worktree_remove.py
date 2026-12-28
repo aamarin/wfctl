@@ -1608,7 +1608,10 @@ def test_a_measurement_that_could_not_be_sent_does_not_stop_the_removal(
     line = next((ln for ln in out.splitlines() if "saved on this machine but not sent (" in ln), "")
     assert line.startswith(f"⚠ measured {repo.branch}, "), out
     assert reason in line
-    assert "    run `wfctl store measurements` to send it" in out
+    # The command never sends a measurement two checkouts wrote to.
+    assert ("    run `wfctl store measurements` to send it" in out) is (problem != "another-checkout")
+    if problem == "another-checkout":
+        assert f"    it stays in {_private(repo.main, repo.branch)}" in out
     assert _is_saved(_private(repo.main, repo.branch))
     assert (state_dir / "unsaved" / "notes.md").read_text() == "notes\n"
 

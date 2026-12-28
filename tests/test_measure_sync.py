@@ -396,6 +396,44 @@ def test_a_measurement_the_user_deletes_there_carries_nothing_else_along(sync: S
     assert _git(sync.private, "diff", "--cached", "--name-only", "--", "draft.md") == "draft.md\n"
 
 
+def test_a_send_the_remote_refuses_says_why(sync: Sync) -> None:
+    """O17. Git prints the remote's address first and the reason below it. The
+    message kept the first line, so no wfctl command showed the reason."""
+    hook = sync.remote / "hooks" / "pre-receive"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    sync.saved("41-x")
+    sync.choose()
+
+    assert "pre-receive hook declined" in sync.send(code=1)
+
+
+def test_a_file_staged_at_the_top_is_not_called_a_folder(sync: Sync) -> None:
+    """O19. The private repository is the user's own, so a file can be anywhere."""
+    other = sync.tmp / "elsewhere"
+    _git(sync.tmp, "clone", "-q", str(sync.remote), str(other))
+    (other / "theirs.md").write_text("theirs\n")
+    _git(other, "add", ".")
+    _git(other, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "theirs")
+    _git(other, "push", "-q")
+    sync.saved("41-x")
+    sync.choose()
+    (sync.private / "draft.md").write_text("mine\n")
+    _git(sync.private, "add", "draft.md")
+
+    assert "files staged in draft.md;" in sync.send(code=1)
+
+
+def test_an_empty_private_repository_asks_for_a_first_commit(sync: Sync) -> None:
+    """O14. A clone of a new repository has an upstream but nothing in it, so
+    saying it has no upstream sends the user the wrong way."""
+    _git(sync.tmp, "init", "-q", "--bare", "new.git")
+    _git(sync.tmp, "clone", "-q", "new.git", "new")
+
+    assert "it has no commits yet, so make one and push it" in sync.choose(sync.tmp / "new", code=1)
+
+
 def test_a_conflict_in_the_private_repository_says_how_to_clear_it(sync: Sync) -> None:
     """O17. Two machines can measure one branch. Running the command again
     fails the same way, for every branch, until the user merges by hand."""
