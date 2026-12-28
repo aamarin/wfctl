@@ -1736,3 +1736,26 @@ def test_a_push_address_that_cannot_be_read_gets_nothing(
 
     assert _store(env).outcome in ("not_pushed", "git_failed")
     assert f"{BRANCH}/spec.md" not in _remote_files(env.remote)
+
+
+def test_a_staged_measurement_does_not_block_another_branchs_store(tmp_path: Path) -> None:
+    """O4. Git refuses a merge while anything is staged, and the message sends
+    the user to the branch that owns the folder. Its store found nothing to
+    commit and left the file staged, so no store could ever go through."""
+    env = _store_setup(tmp_path)
+    _write(env.here / "360-other", "spec.md")
+    _store(env, "360-other")
+    _write(env.here / "360-other", _DATA)
+    _git(env.here, "add", "-f", f"360-other/{_DATA}")
+    _git(env.there, "pull", "-q")
+    _write(env.there / "100", "moved.md")
+    _commit(env.there)
+    _git(env.there, "push")
+    _write(env.spec_dir, "spec.md")
+    assert _store(env).outcome == "merge_blocked_staged"
+
+    assert _store(env, "360-other").outcome == "already_stored"
+
+    assert _store(env).outcome == "stored"
+    assert (env.here / "360-other" / _DATA).is_file()
+    assert _measurements_in(_remote_paths(env.remote)) == set()

@@ -8,6 +8,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import shutil
 import subprocess
 import threading
 import time
@@ -244,6 +245,16 @@ def test_a_remote_that_matches_only_where_it_pushes_is_refused(sync: Sync, side:
     assert "its remote is the same repository as the code's" in sync.choose(code=1)
 
 
+def test_a_commit_no_branch_holds_any_more_does_not_count_as_shared(sync: Sync) -> None:
+    """O14. Git keeps the commits of a remote the user fetched once and
+    removed. No push sends them, so they don't make the repository a copy."""
+    _git(sync.private, "fetch", "-q", str(sync.main), "main:refs/heads/tried")
+    assert "it shares commits with the code" in sync.choose(code=1)
+    _git(sync.private, "branch", "-qD", "tried")
+
+    sync.choose()
+
+
 @pytest.mark.parametrize("theirs, ours", [
     ("https://github.com/acme/app.git", "https://github.com/acme/app-internal.git"),
     ("https://dev.azure.com/acme/public/_git/specs", "https://dev.azure.com/acme/private/_git/specs"),
@@ -359,6 +370,49 @@ def test_a_sync_leaves_the_private_repositorys_other_changes_alone(sync: Sync) -
         " M README.md", "A  draft.md", "?? measurements/notes.md"]
     changed = _git(sync.remote, "show", "--name-only", "--format=", "main").split()
     assert sorted(changed) == sorted(f"measurements/app/41-x/{name}" for name in FILES)
+
+
+@pytest.mark.parametrize("staged", [True, False], ids=["staged", "not-staged"])
+def test_a_measurement_the_user_deletes_there_carries_nothing_else_along(sync: Sync, staged: bool) -> None:
+    """O19. The user is cleaning up their own repository. A commit made for the
+    deletion took everything else they had staged, such as a private draft."""
+    sync.saved("41-x", "42-y")
+    sync.choose()
+    sync.send()
+    shutil.rmtree(sync.folder("41-x"))
+    gone = sync.private / "measurements" / "app" / "41-x"
+    if staged:
+        _git(sync.private, "rm", "-rq", str(gone))
+    else:
+        shutil.rmtree(gone)
+    (sync.private / "draft.md").write_text("mine\n")
+    _git(sync.private, "add", "draft.md")
+    before = sync.commits()
+
+    out = sync.send()
+
+    assert "every measurement is already in the private repository" in out
+    assert sync.commits() == before
+    assert _git(sync.private, "diff", "--cached", "--name-only", "--", "draft.md") == "draft.md\n"
+
+
+def test_a_conflict_in_the_private_repository_says_how_to_clear_it(sync: Sync) -> None:
+    """O17. Two machines can measure one branch. Running the command again
+    fails the same way, for every branch, until the user merges by hand."""
+    other = sync.tmp / "elsewhere"
+    _git(sync.tmp, "clone", "-q", str(sync.remote), str(other))
+    theirs = other / "measurements" / "app" / "41-x" / "measurement.json"
+    theirs.parent.mkdir(parents=True)
+    theirs.write_text("theirs\n")
+    _git(other, "add", ".")
+    _git(other, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "theirs")
+    _git(other, "push", "-q")
+    sync.saved("41-x")
+    sync.choose()
+
+    out = sync.send(code=1)
+
+    assert f"git -C {sync.private} merge @{{u}}" in out
 
 
 @pytest.mark.parametrize("marks", ["theirs", "both", "none"])
