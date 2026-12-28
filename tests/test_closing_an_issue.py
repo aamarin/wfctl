@@ -223,6 +223,11 @@ _ACCEPTED_GAP = {
             " and the parent epic follows the same rule.",
         ),
     ),
+    "delivery-plan-existing-issue": (
+        "wfctl/agents/skills/speckit-delivery-plan/SKILL.md",
+        "\n## Process (7 Steps)\n",
+        ("That's the plan, and `opening-a-change` Step 4 decides the form when the PR opens.",),
+    ),
     "delivery-plan-checklist": (
         "wfctl/agents/skills/speckit-delivery-plan/SKILL.md",
         "\n## Verification Checklist\n",
@@ -303,19 +308,37 @@ def test_each_place_that_closes_an_issue_allows_a_gap_the_maintainer_accepted(pl
         assert rule in section, f"{path} no longer says: {rule}"
 
 
+# What a section shows when it tells an agent which form to use, and what it has to
+# say beside it. A bare "Step 4" counts only in `opening-a-change`, since
+# `speckit-delivery-plan` has a Step 4 of its own.
+_SHOWS_A_FORM = ("Closes #", "`Closes`", "closing keyword", '"Part of"')
+_GIVES_THE_CONDITION = (
+    "the goal have evidence",
+    "the goal of the issue have evidence",
+    "maintainer-accepted gap",
+    "`opening-a-change` Step 4",
+)
+
+
 def test_every_shipped_file_that_shows_a_closing_keyword_gives_the_condition() -> None:
-    """Two review rounds each found a file that still closed an issue with no
-    condition, so this reads every shipped file and not a list of them. It shows
-    that a file mentions the condition or points to it. It can't show that each
-    place in the file does, or that an agent follows it."""
+    """Review rounds kept finding a place that closed an issue with no
+    condition, after a search by hand had missed it. So this reads every section
+    of every shipped file. It can't tell two places in one section apart, and it
+    can't see a place that uses none of the words in `_SHOWS_A_FORM`, such as the
+    specify step's reminder. The table above holds those. It also can't show that
+    an agent follows the condition."""
     agents = _ROOT / "wfctl" / "agents"
-    shown = [p for p in sorted(agents.rglob("*.md")) if "Closes #" in p.read_text()]
+    shown, missing = 0, []
+    for path in sorted(agents.rglob("*.md")):
+        name = str(path.relative_to(agents))
+        gives = _GIVES_THE_CONDITION + (("Step 4",) if name == "skills/opening-a-change/SKILL.md" else ())
+        for section in path.read_text().split("\n## "):
+            prose = _prose(section)
+            if any(form in prose for form in _SHOWS_A_FORM):
+                shown += 1
+                if not any(rule in prose for rule in gives):
+                    missing.append(f"{name}: {section.splitlines()[0]}")
     assert shown, "no shipped file shows a closing keyword, so this test reads nothing"
-    missing = [
-        str(p.relative_to(agents))
-        for p in shown
-        if not any(rule in _prose(p.read_text()) for rule in ("the goal have evidence", "`opening-a-change` Step 4"))
-    ]
     assert not missing
 
 
