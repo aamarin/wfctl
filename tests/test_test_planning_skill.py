@@ -762,6 +762,17 @@ def test_fails_before_means_expected_to_fail_before_the_change(path: Path) -> No
     assert "`yes` for a regression case" not in text
 
 
+@pytest.mark.parametrize("source", [_REFERENCE, _CONTRACT], ids=lambda p: p.stem)
+def test_a_refinement_during_implement_goes_to_the_review_that_is_owed(source: Path) -> None:
+    """A case that needs a refinement sends the plan back for review. With an
+    exception for the plan review, wfctl gives `/testing-review`, so a sentence that
+    named only `/plan-review` sent the agent to a review nobody owes (#1367)."""
+    assert (
+        "On the spec route, implement sends the plan back to `/plan-review`, or to "
+        "`/testing-review` if the plan review has an exception" in _flat(source)
+    )
+
+
 _ILLUSTRATIVE = ("localized-bug.md", "cross-boundary-feature.md")
 
 

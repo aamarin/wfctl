@@ -31,6 +31,7 @@ from wfctl.cli import app
 from wfctl._pipeline import (
     STORY_COMPLETE_CONSOLE,
     STORY_COMPLETE_FILE,
+    _HOLD_COMMANDS,
     _LOOSE_COMMANDS,
     _STEP_NAMES,
     _STEPS,
@@ -98,6 +99,7 @@ def _named_commands() -> dict[str, str]:
         if sub.command is not None
     })
     named.update({f"story complete → {cmd}": cmd for cmd in _LOOSE_COMMANDS})
+    named.update({f"hold on implement → {cmd}": cmd for cmd in _HOLD_COMMANDS})
     return named
 
 

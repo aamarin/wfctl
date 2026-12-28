@@ -476,6 +476,12 @@ why = "Wrapper for test-planning."
 types = ["decision"]
 reached_through = "skills/test-planning"
 
+["commands/testing-review.md"]
+asks = true
+why = "Wrapper for testing-review."
+types = ["approval", "decision"]
+reached_through = "skills/testing-review"
+
 ["commands/testing-strategy.md"]
 asks = true
 why = "Wrapper for testing-strategy."
