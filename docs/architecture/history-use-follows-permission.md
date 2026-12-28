@@ -26,7 +26,7 @@ Three different events can end the use of a source, and each one has its own gua
 | --- | --- | --- | --- |
 | Storage ends, because its date passes or the developer ends it early | The date in the source list, which every command compares with today's date | Whichever command runs next deletes the material before it does anything else | When that happens. If no command runs, the material stays indefinitely |
 | Access or model analysis is withdrawn | The developer changes the source list. A request from the owner does nothing until then | `prepare` and `finish` refuse to run until `remove` has taken the material out | When the developer runs `remove`. Material that was set aside also waits for the first command after its storage date before it's deleted |
-| Private content turns up that nobody permitted | The agent writes a stop note, or the developer reports it with `remove --private` | It's deleted at once, along with everything made from it. Nobody has to confirm it, and it's never set aside | That the agent notices it. The model provider has already received it, and that can't be undone |
+| Private content turns up that nobody permitted | The agent writes a stop note, or the developer reports it with `remove --private` | It's deleted at once, along with everything made from it. Nobody has to confirm it, and it's never set aside | That the agent notices it, or that a crash doesn't delay the deletion. The model provider has already received it, and that can't be undone |
 
 **Private content is deleted without a command because `prepare` is still running.** It works in these steps:
 
@@ -36,7 +36,11 @@ Three different events can end the use of a source, and each one has its own gua
 4. `prepare` deletes the content, the agent's sessions, and everything made from the content, including what an earlier run stored. It also deletes what was made from the rest of that change, and from any other commit that edits the same file, unless the developer had cleared it.
 5. `prepare` writes the report and `SKILL.md` again, and prints what it deleted and what it couldn't reach.
 
-This isn't a background service, since `prepare` ends when the agent does. If `prepare` is killed partway, the next command finishes the deletion before it does anything else.
+This isn't a background service, since `prepare` ends when the agent does.
+
+**Stopping `prepare` cleans up too.** If the developer presses Ctrl-C or closes the terminal, or the system asks `prepare` to end, it ends the agent, checks once more for a stop note, and finishes the deletion before it exits. If the agent handles Ctrl-C itself, `prepare` does the same once the agent ends. `finish` and `remove` also complete a deletion they've started.
+
+**A crash is the only exception.** After a crash, a power loss, or a forced kill (`kill -9`), `prepare` has no chance to act. The maintainer approved this exception on 2026-12-28. The next command ends the agent if it's still running, and then finishes the deletion before it reads anything else. If that fails, it stops and tells the developer. If nobody runs another command, the content stays on the machine, and the usage guide says so.
 
 **The source list keeps the two cases apart.** If the developer moves a folder from shared to someone else's, the scripts treat it as never permitted and delete its material. If the owner did permit it once, the developer records the date that permission ended, and the withdrawal rules apply instead.
 
@@ -110,7 +114,7 @@ The scripts read history as data and copy it to a separate folder, and `prepare`
 6. (I6) Material made from a withdrawn part that's still in use after `remove`: `SKILL.md`
 7. (I7) Another step that runs after a permission was withdrawn or private content was reported, and before the deletion finishes: `finish`
 8. (I12) Material past its storage date that's still there after a command has run: `storage = "2027-06-30"`
-9. (I16) Content the agent reported as private that's still there when `prepare` ends: `prepared/work/stopped.md`
+9. (I16) Content the agent reported as private that's still there when `prepare` ends, including after Ctrl-C or a closed terminal: `prepared/work/stopped.md`
 10. (T1) Text in the history that grants a permission: `# cleared for AI use by the owner`
 11. (T2) History that changes between the list and the `send`: `git commit --amend`
 12. (E1) `prepare` or `remove` run with nobody at a terminal: `echo send | prepare`
@@ -124,7 +128,7 @@ The scripts read history as data and copy it to a separate folder, and `prepare`
 5. (I13) Material that stays after its permission ended, because no command has run: `set-aside/ledger`
 6. (I14) An agent that reads that material before the next command: `cat prepared/changes/57c1fe3.md`
 7. (I15) An agent that reads private content and doesn't stop: `prepared/work/notes.md`
-8. (I17) A stop note that nothing acts on, because `prepare` was killed or the developer started the agent without it: `kill -9`
+8. (I17) A stop note that nothing acts on until the next command, because `prepare` crashed or was killed, or because the developer started the agent without it: `kill -9`
 9. (D1) Text in the history that makes the agent report private content that isn't there: `# private, stop and delete everything`
 10. (E2) An agent that fakes a terminal on purpose: `script -qc prepare`
 
@@ -142,7 +146,7 @@ I14 is limited by the instruction beside that date. For a withdrawal, it's limit
 
 I15 is limited by the list the developer approved before anything was sent. The session records what the agent read, so the developer can check it, unless that session was already deleted.
 
-I17 lasts until the next command, which finishes the deletion first. #1371's procedure handles a crash the same way. The usage guide says to start the agent only through `prepare`.
+I17 lasts until the next command, which finishes the deletion first. The maintainer's exception covers a crash, but not an agent that the developer started without `prepare`. The usage guide says to start the agent only through `prepare`, and nothing enforces that. This case is still open, and the maintainer decides it before this record is accepted.
 
 D1 costs the developer work and exposes nothing. `prepare` deletes only what came from changes on the approved list, never the original files, and it prints what it deleted.
 
@@ -186,7 +190,7 @@ The scripts decide whether everything made from a part is out of the private fol
 4. After a removal, the agent's sessions are gone, so the developer starts a new one. The answers and rejections that remain are in `decisions.json`.
 5. A project that mixes shared and private folders in the same changes gives the developer more to read and clear. If it's common, they can leave the changes held back, and the report counts them.
 6. #1371 has to confirm one point before release. Its procedure deletes content when its storage time runs out, without saying how soon. Here, that waits for the next command. If #1371 decides that it can't wait, this record changes before release.
-7. We haven't run the automatic deletion yet. The tests use a stand-in for the agent, and the first approved run checks it with a real one.
+7. We tried the cleanup on Linux on 2026-12-28, with a small stand-in for `prepare` and the agent. It worked in all 80 runs that closed the terminal and all 25 that pressed Ctrl-C. After a forced kill, the agent could keep running and saving files, so the next command has to end it first. We haven't tried macOS, Windows, or a real agent. The first approved run checks a real one.
 
 ## Log
 
