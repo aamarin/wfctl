@@ -458,6 +458,9 @@ class _Batch:
         if head.returncode != 0:
             raise OSError(f"git rev-parse failed: {head.stderr.decode(errors='replace').strip()}")
         sha = head.stdout.decode().strip()
+        # The last point where a stop leaves nothing to record. The handler only
+        # notes a signal during the steps above, and each of them can finish.
+        self.stop_if_signalled()
         started = datetime.now(timezone.utc)
         self.run_id = f"{started:%Y%m%dT%H%M%SZ}-{os.getpid()}"
         n = _next_number(self.faults, prefix)
@@ -802,9 +805,6 @@ def _start(
     except Busy as busy:
         raise Refused(_busy_line(busy.content)) from None
     except OSError as exc:
-        # A signal stopped a git step here, and `_guarded` ends the run for it.
-        if batch.signum is not None:
-            raise
         reason = f"{exc.strerror}: {exc.filename}" if exc.strerror and exc.filename else exc.strerror or exc
         raise Refused(f"✗ Couldn't start the fault run ({reason}).") from None
 
