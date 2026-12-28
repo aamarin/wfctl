@@ -5,9 +5,10 @@ module repeats its rules for one choice, so that every example can be run and ev
 combination of labels searched. It reads no repository or pull request, and imports
 nothing that could. The caller supplies each label, such as `disputed="yes"`.
 
-It covers the first evaluation only: the developer's own projects, before they used
-AI, in one run. Any loss discards the whole run, and any disagreement about who wrote
-something leaves it out, so nothing here works out what's left or who was right.
+It covers the first evaluation only: projects where nobody but the developer wrote
+anything, up to the end of 2020, in one run. Any loss discards the whole run, and any
+disagreement about who wrote something leaves it out, so nothing here works out what's
+left or who was right.
 
 Usage: build the `Source`s and one `Choice`, call `start`, apply what happens with
 `discard`, `crash`, `clean_up`, and `finish`, and call `evaluate`.
@@ -32,9 +33,12 @@ from typing import ClassVar
 YES_NO = ("yes", "no")
 STAYS_AFTER_FINISH = ("evidence_lost", "stopped")
 """Reasons that change nothing once a run has finished, since its evidence is already gone."""
-REASONS = ("private_found", "out_of_scope_found", "permission_ended", "deletion_asked", *STAYS_AFTER_FINISH)
-"""Why a run is discarded. `evidence_lost` means that something in the run's folder
-can't be read. A change to the original project isn't a loss, because the run doesn't use it."""
+REASONS = ("private_found", "out_of_scope_found", "permission_ended", "deletion_asked", "wrongly_counted", *STAYS_AFTER_FINISH)
+"""Why a run is discarded. `private_found` and `out_of_scope_found` also cover content
+that may be private, or another person's, a client's, or an employer's. `evidence_lost`
+means that something in the run's folder can't be read. A change to the original project
+isn't a loss, because the run doesn't use it. `wrongly_counted` means that a choice
+shouldn't count. It ends a finished run's results, and during a run only that choice goes."""
 
 
 @dataclass(frozen=True)
@@ -42,19 +46,22 @@ class Rules:
     """One field for each rule a test can turn off."""
 
     out_of_scope_left_out: bool  # step 1
-    incomplete_or_undated_left_out: bool  # step 1
-    only_work_from_before_ai: bool  # step 6
+    solo_projects_only: bool  # problem 2, step 1
+    incomplete_left_out: bool  # step 1
+    only_work_from_before_the_cutoff: bool  # step 6
     agent_work_left_out: bool  # problem 4, step 6
-    shared_commit_needs_a_part: bool  # problem 2, step 3
     disputed_work_left_out: bool  # step 3
     support_checked_for_each_record: bool  # problem 3, step 7
     any_loss_discards_the_run: bool  # problems 1 and 4, step 8
     temporary_evidence_deleted_at_finish: bool  # step 8
     failed_deletion_discards_the_run: bool  # step 8
+    wrong_credit_ends_a_finished_run: bool  # step 8
+    doubtful_dates_leave_out_the_project: bool  # step 6
 
 
-DRAFT = Rules(*[False] * 10)
-CORRECTED = Rules(*[True] * 10)
+DRAFT = Rules(*[False] * 12)
+CORRECTED = replace(Rules(*[True] * 12), solo_projects_only=False, wrong_credit_ends_a_finished_run=False,
+                    doubtful_dates_leave_out_the_project=False)
 
 
 class _Labels:
@@ -79,33 +86,33 @@ class Source(_Labels):
     """One entry on the developer's list. A `project` is a repository with all of its
     pull requests. `owner` is `client_or_employer` if the project ever held their
     material or they have a claim to it, and `someone_else` for any other project the
-    developer doesn't own. `contributors` says whether everyone else who contributed
-    agreed to the same things the developer did. `ai_start` is `known` if the developer
-    gave the date they started using AI on it, or says they never have. `copied` is
-    `incomplete` if any of it couldn't be copied, its pull requests included."""
+    developer doesn't own. `others` is `someone` if another person wrote anything in it,
+    a comment included, or may have. `copied` is `incomplete` if any of it couldn't be
+    copied, its pull requests included. `dates` is `in_doubt` once a change dated before
+    the cutoff shows a sign of a coding agent, since there were none to use."""
 
     ALLOWED = {
         "kind": ("project", "transcript", "earlier_run"),
         "owner": ("developer", "client_or_employer", "someone_else"),
-        "public": YES_NO, "contributors": ("none", "agreed", "not_agreed"), "permission": ("granted", "never_granted"),
-        "ai_start": ("known", "unknown"), "copied": ("complete", "incomplete"),
+        "others": ("none", "someone"), "permission": ("granted", "never_granted"), "copied": ("complete", "incomplete"),
+        "dates": ("sound", "in_doubt"),
     }
     id: str
     kind: str
     owner: str
-    public: str
-    contributors: str
+    others: str
     permission: str
-    ai_start: str
     copied: str
+    dates: str
 
 
 @dataclass(frozen=True, kw_only=True)
 class Change(_Labels):
     """A pull request with everything in it, or a commit that has none, along with any
-    copies. `dated` compares the latest date on any of it with the project's AI start
-    date. `agent` is `yes` if anything shows an agent worked on any of it, or the
-    developer says so."""
+    copies. `dated` compares the latest date on any of it with the cutoff, the start of
+    2021, and is `unknown` if a date is missing or anything shows it's wrong. `agent` is
+    `yes` if anything shows that an agent or a bot worked on any of it, or the developer
+    says so."""
 
     ALLOWED = {"dated": ("before", "on_or_after", "unknown"), "agent": YES_NO}
     id: str
@@ -116,23 +123,17 @@ class Change(_Labels):
 
 @dataclass(frozen=True, kw_only=True)
 class Record(_Labels):
-    """One piece of a change where a choice shows up. `names_developer` and
-    `another_person` are about the commit or comment the piece is in, and the second
-    is `yes` if anything there names someone else, or the developer says someone else
-    worked on it or may have. `piece` is `part` when the developer pointed to a part of
-    that commit. `answer` is what they said about who wrote the piece, and
-    `conflicting` if they gave two different answers. `disputed` is `yes` if anything
-    the run read says another person wrote any of the piece."""
+    """One piece of a change where a choice shows up. `answer` is what the developer said
+    about who wrote it, and `conflicting` if they gave two different answers. `disputed`
+    is `yes` if anything the run read says that someone else wrote any of the piece, such
+    as a message that credits a tutorial."""
 
     ALLOWED = {
-        "kind": ("code", "words"), "names_developer": YES_NO, "another_person": YES_NO, "piece": ("all", "part"),
-        "answer": ("wrote_it", "did_not", "none", "conflicting"), "disputed": YES_NO, "shows_choice": YES_NO,
+        "kind": ("code", "words"), "answer": ("wrote_it", "did_not", "none", "conflicting"),
+        "disputed": YES_NO, "shows_choice": YES_NO,
     }
     kind: str
     change: Change
-    names_developer: str
-    another_person: str
-    piece: str
     answer: str
     disputed: str
     shows_choice: str
@@ -143,7 +144,7 @@ class Choice(_Labels):
     """One decision about one problem."""
 
     ALLOWED = {
-        "contributions": ("proposed", "reasoned", "turned_down", "accepted_only", "not_specified"),
+        "contributions": ("proposed", "reasoned", "accepted_only", "not_specified"),
         "shaping_conflict": YES_NO, "alternative": ("yes", "no", "unknown"),
         "constraint": ("none", "found", "unknown"), "independent": YES_NO,
     }
@@ -201,12 +202,11 @@ def permitted(source: Source, rules: Rules = CORRECTED) -> bool:
     """Step 1: every condition has to hold, or the whole project is left out."""
     if source.permission != "granted":
         return False
-    if rules.incomplete_or_undated_left_out and (source.copied != "complete" or source.ai_start != "known"):
+    if rules.incomplete_left_out and source.copied != "complete":
         return False
-    if not rules.out_of_scope_left_out:
-        return True
-    in_scope = source.owner == "developer" and source.kind == "project"
-    return in_scope and (source.public == "yes" or source.contributors in ("none", "agreed"))
+    if rules.solo_projects_only and source.others != "none":
+        return False
+    return not rules.out_of_scope_left_out or (source.owner == "developer" and source.kind == "project")
 
 
 def start(sources: Iterable[Source], earlier: State | None = None, rules: Rules = CORRECTED) -> State:
@@ -230,6 +230,8 @@ def discard(state: State, reason: str, source: str, *, deleted: bool = True) -> 
     if reason not in REASONS:
         raise ValueError(f"reason: {reason!r} isn't one of {', '.join(REASONS)}")
     i = state.index(source)
+    if reason == "wrongly_counted" and not (state.run == "finished" and state.rules.wrong_credit_ends_a_finished_run):
+        return state
     if not state.rules.any_loss_discards_the_run:
         left = {"evidence_lost": "unreadable", "stopped": state.evidence[i]}.get(reason, "set_aside")
         return replace(state, evidence=state.evidence[:i] + (left,) + state.evidence[i + 1:])
@@ -265,16 +267,12 @@ def finish(state: State, *, deleted: bool = True) -> State:
 
 def left_out(change: Change, rules: Rules = CORRECTED) -> bool:
     """Step 6: a change goes as a whole, with every comment in it."""
-    return (rules.only_work_from_before_ai and change.dated != "before") or (rules.agent_work_left_out and change.agent == "yes")
+    return (rules.only_work_from_before_the_cutoff and change.dated != "before") or (rules.agent_work_left_out and change.agent == "yes")
 
 
 def developers_own(record: Record, rules: Rules = CORRECTED) -> bool:
     """Step 3: the developer says they wrote the piece, and nothing says otherwise."""
-    if left_out(record.change, rules) or record.change.agent == "yes":
-        return False
-    if record.names_developer != "yes" or record.answer != "wrote_it":
-        return False
-    if rules.shared_commit_needs_a_part and record.another_person == "yes" and record.piece == "all":
+    if left_out(record.change, rules) or record.change.agent == "yes" or record.answer != "wrote_it":
         return False
     return not (rules.disputed_work_left_out and record.disputed == "yes")
 
@@ -282,7 +280,7 @@ def developers_own(record: Record, rules: Rules = CORRECTED) -> bool:
 def _drafts_agent_work(record: Record, rules: Rules) -> bool:
     """The draft let work an agent wrote count toward judgment, so a sign of one could make a choice count."""
     return (not rules.agent_work_left_out and not left_out(record.change, rules) and record.change.agent == "yes"
-            and record.names_developer == "yes" and record.answer in ("none", "did_not"))
+            and record.answer in ("none", "did_not"))
 
 
 def _shows_choice(state: State, record: Record) -> bool:
@@ -299,6 +297,12 @@ def record_supported(state: State, choice: Choice, record: Record) -> bool:
     return any(_shows_choice(state, r) for r in choice.records)
 
 
+def dates_hold(state: State, record: Record) -> bool:
+    """Step 6: a sign of a coding agent before the cutoff leaves out everything from its project."""
+    source = state.sources[state.index(record.change.source)]
+    return not state.rules.doubtful_dates_leave_out_the_project or source.dates == "sound"
+
+
 def evaluate(state: State, choice: Choice) -> Result:
     """Step 7: what this choice counts toward."""
     for record in choice.records:
@@ -306,12 +310,12 @@ def evaluate(state: State, choice: Choice) -> Result:
     nothing = Result(False, False, (), ())
     if state.run not in ("open", "finished"):
         return nothing
-    about = tuple(c for c in choice.contributions if c in ("proposed", "reasoned", "turned_down"))
+    about = tuple(c for c in choice.contributions if c in ("proposed", "reasoned"))
     shaped = bool(about) and choice.shaping_conflict == "no"
     free = choice.alternative == "yes" and choice.constraint == "none" and choice.independent == "yes"
     if not (shaped and free):
         return nothing
-    supported = [r for r in choice.records if record_supported(state, choice, r)]
+    supported = [r for r in choice.records if record_supported(state, choice, r) and dates_hold(state, r)]
     own = [r for r in supported if developers_own(r, state.rules)]
     if not own and not any(_drafts_agent_work(r, state.rules) for r in supported):
         return nothing
