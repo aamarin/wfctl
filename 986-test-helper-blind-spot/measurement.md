@@ -33,18 +33,18 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 444 | measured |
-| tokens.cache_write | 2,418,573 | measured |
-| tokens.cache_read | 32,334,889 | measured |
-| tokens.output | 223,730 | measured |
-| calls | 217 | measured |
-| agent_time | 4,788 | measured |
-| agent_effort | 5,366 | partial |
+| tokens.input | 514 | measured |
+| tokens.cache_write | 2,560,907 | measured |
+| tokens.cache_read | 37,021,809 | measured |
+| tokens.output | 247,769 | measured |
+| calls | 251 | measured |
+| agent_time | 5,285 | measured |
+| agent_effort | 5,863 | partial |
 | uncertain_effort | 121 | measured |
 | measuring_time | 0 | measured |
-| waiting_time | 14,683 | measured |
-| prompts | 21 | measured |
-| compactions | 3 | measured |
+| waiting_time | 34,171 | measured |
+| prompts | 30 | measured |
+| compactions | 4 | measured |
 | review_time | 436 | measured |
 | restarts | 1 | measured |
 | session_start | 2026-12-27T22:55:09Z | measured |
@@ -53,20 +53,20 @@
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 37 | 25260 | — | — | 1600 |
+| unattributed | 71 | 49299 | — | — | 2080 |
 | planning | 92 | 125978 | 0 | 125978 | 2980 |
 | review | 84 | 69254 | 0 | 69254 | 656 |
 | correction | 4 | 3238 | 0 | 3238 | 37 |
 
-- Attributed: 89% of output tokens (0% recorded, 89% inferred)
-- Unattributed: no-evidence-after-review 24,561, no-step-event 699
+- Attributed: 80% of output tokens (0% recorded, 80% inferred)
+- Unattributed: no-evidence-after-review 48,600, no-step-event 699
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 2 | 699 | 8 |
 | planning | 193 | 207839 | 3776 |
-| implementation | 22 | 15192 | 1489 |
+| implementation | 56 | 39231 | 1969 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
