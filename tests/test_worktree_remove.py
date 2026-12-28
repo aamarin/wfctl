@@ -15,7 +15,9 @@ from typer.testing import CliRunner
 from tests.test_archive_unsaved import Repo, make_repo
 from tests.test_measure_sync import sent_to, set_private_repo, with_remote
 from tests.test_spec_copy import make_bare_worktree
-from tests.test_spec_store import BRANCH, _git, _remote_files, _store_setup, _write
+from tests.test_spec_store import (
+    BRANCH, _commit_after_the_check, _git, _held, _remote_files, _replace, _store_setup, _write,
+)
 from tests.test_spec_store import _store as store_once
 from wfctl.cli import app
 from wfctl.core import private_dir, resolve_agent_dir
@@ -1215,6 +1217,29 @@ def _on_remote(remote: Path, ref: str) -> list[str]:
     return [path for path in named if Path(path).name in MEASUREMENT]
 
 
+def _code_remote(tmp_path: Path, project: Path) -> Path:
+    """A bare remote for the code repository, which has the project's commits."""
+    remote = tmp_path / "code-remote.git"
+    _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(remote))
+    _git(project, "remote", "add", "origin", str(remote))
+    _git(project, "push", "-q", "origin", "HEAD:refs/heads/main")
+    return remote
+
+
+GAPS = ("a replaced commit", "a commit after the check")
+
+
+def _open_gap(monkeypatch: pytest.MonkeyPatch, here: Path, gap: str) -> list[str]:
+    """Put another branch's measurement in the spec store at `here` in a way its
+    check once missed. Returns the commit that holds it, once there is one."""
+    env = types.SimpleNamespace(here=here)
+    if gap == "a commit after the check":
+        return _commit_after_the_check(monkeypatch, env)[1]
+    held = _held(env, "another folder")
+    _replace(here, held, f"{held}^")
+    return [held]
+
+
 def _breaks(monkeypatch: pytest.MonkeyPatch, how: str) -> str:
     """Make the next measurement fail in one way, and return part of the reason."""
     import wfctl.evidence._measure._collect as collecting
@@ -1251,15 +1276,44 @@ def test_removal_saves_the_measurement_on_this_machine_and_sends_it_nowhere(
     _write(env.spec_dir, "spec.md")
     _tracker(env.project, *answer)
     state_remote = _state_repo(tmp_path, state_dir)
+    code_remote = _code_remote(tmp_path, env.project)
 
     code, out = _removal(monkeypatch, env)
 
     assert code == 0, out
-    assert _on_remote(env.remote, "specs-trunk") == []
-    assert _on_remote(state_remote, "main") == []
+    for remote in (env.remote, state_remote, code_remote):
+        assert _on_remote(remote, "--all") == []
+    # A commit here would go out with the user's next push.
+    assert _on_remote(env.project, "--all") == []
     assert _is_saved(_private(env.project, BRANCH)), out
     assert f"✓ measured {BRANCH}, saved on this machine" in out
     assert f"{BRANCH}/spec.md" in _remote_files(env.remote)
+
+
+@pytest.mark.real_removal_measure
+@pytest.mark.parametrize("gap", GAPS)
+def test_a_removal_publishes_no_measurement_the_spec_store_holds(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None, gap: str,
+) -> None:
+    """O2 and O5, for #1384's first criterion. The hook stores the spec folder,
+    and that push sends every branch's commits. So a measurement that the
+    store's check misses is published by any removal."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md")
+    _tracker(env.project, *_NO_LABEL)
+    remotes = (env.remote, _state_repo(tmp_path, state_dir), _code_remote(tmp_path, env.project))
+    held = _open_gap(monkeypatch, env.here, gap)
+
+    code, out = _removal(monkeypatch, env)
+
+    assert code == 0, out
+    assert held and _git(env.here, "merge-base", "--is-ancestor", held[0], "HEAD") == ""
+    for remote in remotes:
+        assert _on_remote(remote, "--all") == []
+    assert _is_saved(_private(env.project, BRANCH)), out
+    refused = gap == "a replaced commit"
+    assert (f"commit {held[0]} holds a measurement" in out) is refused
+    assert (f"{BRANCH}/spec.md" in _remote_files(env.remote)) is not refused
 
 
 @pytest.mark.real_removal_measure

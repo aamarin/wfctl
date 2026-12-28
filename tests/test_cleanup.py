@@ -22,7 +22,9 @@ from typer.testing import CliRunner
 from tests.fixtures.measure.builders import write_measurement
 from tests.test_measure_sync import sent_to, set_private_repo, with_remote
 from tests.test_spec_store import _remote_and_clones
-from tests.test_worktree_remove import _LABEL, _NO_LABEL, _is_saved, _on_remote, _tracker
+from tests.test_worktree_remove import (
+    _LABEL, _NO_LABEL, GAPS, _is_saved, _on_remote, _open_gap, _tracker,
+)
 from wfctl.cli import app
 from wfctl.core import private_dir, record_checkout
 
@@ -543,9 +545,31 @@ def test_the_cleanup_saves_the_measurement_on_this_machine_and_sends_it_nowhere(
 
     assert code == 0, out
     assert _is_saved(ws.private("41-done")), out
-    assert _on_remote(ws.spec_remote, "specs-trunk") == []
-    assert _on_remote(ws.state_remote, "main") == []
+    for remote in (ws.spec_remote, ws.state_remote, ws.origin):
+        assert _on_remote(remote, "--all") == []
+    # A commit here would go out with the user's next push.
+    assert _on_remote(ws.main, "--all") == []
     assert "✓ 41-done: measured 41-done, saved on this machine" in out
+
+
+@pytest.mark.parametrize("gap", GAPS)
+def test_the_cleanup_publishes_no_measurement_the_spec_store_holds(ws: Workspace, gap: str) -> None:
+    """O2 and O5, for #1384's first criterion. The cleanup stores each spec
+    folder too. When the store refuses, the worktree stays, since its spec
+    folder isn't on a remote yet."""
+    ws.add("41-done", merged=True)
+    held = _open_gap(ws.monkeypatch, ws.specs, gap)
+
+    code, out = ws.run("--remove", "41-done")
+
+    for remote in (ws.spec_remote, ws.state_remote, ws.origin):
+        assert _on_remote(remote, "--all") == []
+    assert held and git(ws.specs, "merge-base", "--is-ancestor", held[0], "HEAD") == ""
+    assert _is_saved(ws.private("41-done"))
+    refused = gap == "a replaced commit"
+    assert code == (1 if refused else 0), out
+    assert (f"commit {held[0]} holds a measurement" in out) is refused
+    assert _removes(ws) == ([] if refused else ["41-done"])
 
 
 @pytest.mark.parametrize("how", ["raises", "empty"])

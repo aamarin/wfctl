@@ -1578,6 +1578,35 @@ def test_a_store_refuses_to_push_a_commit_that_holds_a_measurement(
     assert _recorded_actions(state) == []
 
 
+def _replace(here: Path, commit: str, tree: str) -> None:
+    """Make Git show `commit` as one that holds `tree`, as `git replace` does."""
+    _git(here, "replace", commit, _git(
+        here, "commit-tree", f"{tree}^{{tree}}", "-p", f"{commit}^", "-m", "a replacement").strip())
+
+
+def _commit_after_the_check(
+    monkeypatch: pytest.MonkeyPatch, env: types.SimpleNamespace, check: int = 1,
+) -> tuple[list[str], list[str]]:
+    """Commit a measurement for another branch right after the store's nth check
+    for one, as another worktree can. Returns the commit each check read and the
+    late one, both filled in while the store runs."""
+    real = subprocess.run
+    checked: list[str] = []
+    late: list[str] = []
+
+    def run(argv: list[str], **kwargs: object) -> object:
+        done = real(argv, **kwargs)  # type: ignore[call-overload]
+        if not late and "log" in argv and "--diff-filter=d" in argv:
+            checked.append(_git(env.here, "rev-parse", "HEAD").strip())
+            if len(checked) == check:
+                late.append("")  # so the calls `_held` makes aren't counted
+                late[0] = _held(env, "another folder")
+        return done
+
+    monkeypatch.setattr(_spec_store.subprocess, "run", run)
+    return checked, late
+
+
 @pytest.mark.parametrize("address", ["the upstream", "a second push address"])
 def test_a_replaced_commit_still_shows_the_measurement_it_holds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, address: str,
@@ -1593,8 +1622,7 @@ def test_a_replaced_commit_still_shows_the_measurement_it_holds(
     if address == "a second push address":
         _git(env.here, "push", str(env.remote), "HEAD:refs/heads/specs-trunk")
         _git(env.here, "fetch")
-    _git(env.here, "replace", held, _git(
-        env.here, "commit-tree", f"{held}^^{{tree}}", "-p", f"{held}^", "-m", "nothing here").strip())
+    _replace(env.here, held, f"{held}^")
     before = _git(env.remote, "rev-parse", "specs-trunk")
     _write(env.spec_dir, "spec.md")
 
@@ -1619,8 +1647,7 @@ def test_a_replacement_that_holds_a_measurement_does_not_stop_a_store(
     _git(env.here, "reset", "-q", "--hard", clean)
     _write(env.here / "360-other", "plan.md")
     _commit(env.here)
-    _git(env.here, "replace", clean, _git(
-        env.here, "commit-tree", f"{held}^{{tree}}", "-p", f"{clean}^", "-m", "holds one").strip())
+    _replace(env.here, clean, held)
     _write(env.spec_dir, "spec.md")
 
     code, out, _ = _cli(monkeypatch, env.here, env.project)
@@ -1642,31 +1669,16 @@ def test_the_commit_a_store_checks_is_the_one_it_pushes(
     if check == 2:
         remotes.append(_second_push_address(env, tmp_path, current=True))
     _write(env.spec_dir, "spec.md")
-    real = subprocess.run
-    checks: list[str] = []
-    late: list[str] = []
-
-    def commits_after_the_check(argv: list[str], **kwargs: object) -> object:
-        done = real(argv, **kwargs)  # type: ignore[call-overload]
-        if "log" in argv and "--diff-filter=d" in argv:
-            checks.append(real(["git", "-C", str(env.here), "rev-parse", "HEAD"],
-                               capture_output=True, text=True, check=True).stdout.strip())
-            if len(checks) == check:
-                monkeypatch.setattr(_spec_store.subprocess, "run", real)
-                late.append(_held(env, "another folder"))
-        return done
-
-    monkeypatch.setattr(_spec_store.subprocess, "run", commits_after_the_check)
+    checked, late = _commit_after_the_check(monkeypatch, env, check)
 
     result = _store(env)
 
-    monkeypatch.setattr(_spec_store.subprocess, "run", real)
     assert late, "nothing was committed after the check"
     assert result.outcome == "stored", result.message
     for remote in remotes:
-        assert _git(remote, "rev-parse", "specs-trunk").strip() == checks[-1]
+        assert _git(remote, "rev-parse", "specs-trunk").strip() == checked[-1]
         assert _measurements_in(_remote_paths(remote)) == set()
-    assert result.sha and checks[-1].startswith(result.sha)
+    assert result.sha and checked[-1].startswith(result.sha)
 
     _write(env.spec_dir, "plan.md")
     again = _store(env)
