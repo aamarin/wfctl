@@ -1,10 +1,11 @@
 """The evidence rules for #1305's first evaluation, run on made-up labels (#1371).
 
 #1304 corrected its rules one at a time, and every correction broke another rule.
-#1371 then corrected them together three times, and each version failed its
-independent check on what's left after a loss. In the first evaluation, a loss
-discards the run. These tests run every rule together, and run the draft beside
-them so that a check that can't fail shows up. No test reads a real history.
+#1371 then corrected them together, and its independent checks kept finding cases
+where the rules tried to save evidence: after a loss, or when the evidence disagreed
+about who wrote it. In the first evaluation, a loss discards the run and a
+disagreement leaves the work out. These tests run every rule together, and run the
+draft beside them so that a check that can't fail shows up. No test reads a real history.
 """
 from __future__ import annotations
 
@@ -40,21 +41,22 @@ er = _load()
 # forgot a permission would get them without noticing.
 
 
-def source(id: str = "repo", **labels: str) -> Any:
-    base = dict(kind="repository", owner="developer", public="yes", contributors="none", permission="granted")
+def source(id: str = "project", **labels: str) -> Any:
+    base = dict(kind="project", owner="developer", public="yes", contributors="none", permission="granted",
+                ai_start="known", copied="complete")
     return er.Source(id=id, **{**base, **labels})
 
 
-def commit(another: str = "no", names: str = "yes", sign: str = "no", id: str = "commit") -> Any:
-    return er.Commit(id=id, names_developer=names, another_person=another, agent_sign=sign)
+def change(dated: str = "before", agent: str = "no", id: str = "change", source: str = "project") -> Any:
+    return er.Change(id=id, source=source, dated=dated, agent=agent)
 
 
-ALONE, SHARED, NOT_THEIRS = commit(), commit("yes"), commit("yes", "no")
+ALONE, WITH_AGENT = change(), change(agent="yes")
 
 
 def record(kind: str = "code", **labels: Any) -> Any:
-    base: dict[str, Any] = dict(source="repo", commit=ALONE, named_part="no", writer="wrote_themselves", agent_sign="no",
-                                settled="no", shows_choice="yes")
+    base: dict[str, Any] = dict(change=ALONE, names_developer="yes", another_person="no", piece="all", answer="wrote_it",
+                                disputed="no", shows_choice="yes")
     return er.Record(kind=kind, **{**base, **labels})
 
 
@@ -64,60 +66,61 @@ def choice(*records: Any, **labels: Any) -> Any:
     return er.Choice(records=records, **{**base, **labels})
 
 
-REPO, PULLS = source(), source("pulls", kind="pull_requests")
-SOURCES = (REPO, PULLS)
-SIGN = dict(agent_sign="yes")
-MESSAGE = record("words", source="pulls")
-PULLS_ENDED = (("permission_ended", "pulls"),)
-CODE_LOST, WORDS_LOST = (("evidence_lost", "repo"),), (("evidence_lost", "pulls"),)
-PRIVATE_IN_REPO = (("private_found", "repo"),)
-SHARED_SIGN = commit("yes", sign="yes")
+PROJECT, OTHER = source(), source("other")
+SOURCES = (PROJECT, OTHER)
+SHARED = dict(another_person="yes")
+THEIR_PART = dict(another_person="yes", piece="part")
+COMMENT = record("words")
+ENDED, LOST, PRIVATE = (((reason, "project"),) for reason in ("permission_ended", "evidence_lost", "private_found"))
 
 # Each example: its choice, what happens in order, the judgment and coding results,
-# and what's left of the repository's evidence, as issue #1371 lists them.
+# and what's left of the project's evidence, as issue #1371 lists them.
 Example = tuple[Any, tuple, bool, bool, str]
 EXAMPLES: dict[str, Example] = {
-    "1a": (choice(record()), PRIVATE_IN_REPO, False, False, "deleted"),
-    "1b": (choice(record()), (("permission_ended", "repo"),), False, False, "deleted"),
-    "2a": (choice(record(commit=SHARED)), (), False, False, "held"),
-    "2b": (choice(record(commit=SHARED, named_part="yes")), (), True, True, "held"),
-    "3a": (choice(record(), MESSAGE), CODE_LOST, False, False, "deleted"),
-    "3b": (choice(record(), MESSAGE), WORDS_LOST, False, False, "deleted"),
-    "4a": (choice(record(writer="none", **SIGN)), PULLS_ENDED, False, False, "deleted"),
-    "4b": (choice(record(writer="agent_wrote", **SIGN)), PULLS_ENDED, False, False, "deleted"),
-    "4c": (choice(record(**SIGN)), PULLS_ENDED, False, False, "deleted"),
-    "5": (choice(record(**SIGN)), (("private_found", "pulls"),), False, False, "deleted"),
-    "6": (choice(record(), MESSAGE), PRIVATE_IN_REPO, False, False, "deleted"),
-    "7": (choice(record(commit=SHARED, named_part="yes")), CODE_LOST, False, False, "deleted"),
-    "8": (choice(record(writer="none", commit=SHARED_SIGN)), PULLS_ENDED, False, False, "deleted"),
-    "9": (choice(record(writer="none", **SIGN), replace(MESSAGE, writer="none", agent_sign="yes")),
-          (*CODE_LOST, *PULLS_ENDED), False, False, "deleted"),
-    "10": (choice(record(commit=SHARED_SIGN, named_part="yes"), replace(MESSAGE, commit=SHARED_SIGN)),
-           (*PRIVATE_IN_REPO, *CODE_LOST, *PULLS_ENDED), False, False, "deleted"),
+    "1a": (choice(record()), PRIVATE, False, False, "deleted"),
+    "1b": (choice(record()), ENDED, False, False, "deleted"),
+    "2a": (choice(record(answer="none", **SHARED)), (), False, False, "held"),
+    "2b": (choice(record(**THEIR_PART)), (), True, True, "held"),
+    "3a": (choice(record(), COMMENT), LOST, False, False, "deleted"),
+    "3b": (choice(record(), COMMENT), LOST, False, False, "deleted"),
+    "4a": (choice(record(change=WITH_AGENT, answer="none")), ENDED, False, False, "deleted"),
+    "4b": (choice(record(change=WITH_AGENT, answer="did_not")), ENDED, False, False, "deleted"),
+    "4c": (choice(record(change=WITH_AGENT)), ENDED, False, False, "deleted"),
+    "5": (choice(record(change=WITH_AGENT)), PRIVATE, False, False, "deleted"),
+    "6": (choice(record(), COMMENT), PRIVATE, False, False, "deleted"),
+    "7": (choice(record(**THEIR_PART)), LOST, False, False, "deleted"),
+    "8": (choice(record(change=WITH_AGENT, answer="none", **SHARED)), ENDED, False, False, "deleted"),
+    "9": (choice(record(change=WITH_AGENT, answer="none"), record("words", change=WITH_AGENT, answer="none")),
+          (*LOST, *ENDED), False, False, "deleted"),
+    "10": (choice(record(change=WITH_AGENT, **THEIR_PART)), (*PRIVATE, *LOST, *ENDED), False, False, "deleted"),
 }
 
 # Examples #1371 doesn't list. Each settles a point its examples leave open.
 ADDED: dict[str, Example] = {
-    "nothing happens": (choice(record(), MESSAGE), (), True, True, "held"),
-    "the message shows it, and the code doesn't": (choice(record(shows_choice="no"), MESSAGE), (), True, False, "held"),
-    "a permission ends for a source the choice never used": (choice(record()), PULLS_ENDED, False, False, "deleted"),
-    "client material turns up": (choice(record()), (("out_of_scope_found", "pulls"),), False, False, "deleted"),
-    "someone asks for one item to be deleted": (choice(record()), (("deletion_asked", "repo"),), False, False, "deleted"),
-    "the developer stops the run": (choice(record()), (("stopped", "repo"),), False, False, "deleted"),
-    "a settled conflict": (choice(record(settled="yes", **SIGN)), (), True, True, "held"),
-    "shared, and an agent wrote it": (choice(record(writer="agent_wrote", commit=SHARED)), (), False, False, "held"),
-    "shared, beside a sign": (choice(record(writer="none", commit=SHARED_SIGN)), (), False, False, "held"),
+    "nothing happens": (choice(record(), COMMENT), (), True, True, "held"),
+    "the message shows it, and the code doesn't": (choice(record(shows_choice="no"), COMMENT), (), True, False, "held"),
+    "a permission ends for a project the choice never used": (
+        choice(record()), (("permission_ended", "other"),), False, False, "deleted"),
+    "client material turns up": (choice(record()), (("out_of_scope_found", "other"),), False, False, "deleted"),
+    "someone asks for one item to be deleted": (choice(record()), (("deletion_asked", "project"),), False, False, "deleted"),
+    "the developer stops the run": (choice(record()), (("stopped", "project"),), False, False, "deleted"),
+    "a sign of an agent, and the developer says there was none": (choice(record(change=WITH_AGENT)), (), False, False, "held"),
+    "an agent wrote it before the date": (choice(record(change=WITH_AGENT, answer="did_not")), (), False, False, "held"),
+    "an agent wrote only the message": (
+        choice(record(change=WITH_AGENT), record("words", change=WITH_AGENT, answer="did_not")), (), False, False, "held"),
+    "a pull request shows that a colleague wrote it": (choice(record(disputed="yes")), (), False, False, "held"),
+    "a colleague wrote some of the named part": (choice(record(disputed="yes", **THEIR_PART)), (), False, False, "held"),
+    "the developer claims all of a shared commit": (choice(record(**SHARED)), (), False, False, "held"),
     "shared, and the developer wrote only the message": (
-        choice(record(commit=SHARED), record("words", commit=SHARED, named_part="yes")), (), True, False, "held"),
+        choice(record(answer="did_not", **SHARED), record("words", **THEIR_PART)), (), True, False, "held"),
     "shared, and only the colleague's code shows it": (
-        choice(record(commit=SHARED, named_part="yes", shows_choice="no")), (), False, False, "held"),
-    "a squashed commit that may hold a contributor's work": (
-        choice(record(commit=commit("not_sure"))), (), False, False, "held"),
-    "the same, and the developer names their part": (
-        choice(record(commit=commit("not_sure"), named_part="yes")), (), True, True, "held"),
-    "a commit that doesn't name the developer": (
-        choice(record(commit=NOT_THEIRS, named_part="yes", settled="yes")), (), False, False, "held"),
-    "the developer's review of that commit": (choice(record("words", commit=commit(id="review"))), (), True, False, "held"),
+        choice(record(shows_choice="no", **THEIR_PART)), (), False, False, "held"),
+    "two answers about who wrote it": (choice(record(answer="conflicting")), (), False, False, "held"),
+    "a commit that doesn't name the developer": (choice(record(names_developer="no", **THEIR_PART)), (), False, False, "held"),
+    "the developer's review of that commit": (
+        choice(record(answer="did_not", names_developer="no"), COMMENT), (), True, False, "held"),
+    "from the AI start date or later": (choice(record(change=change("on_or_after"))), (), False, False, "held"),
+    "no date to compare": (choice(record(change=change("unknown"))), (), False, False, "held"),
 }
 
 
@@ -135,7 +138,7 @@ def differences(name: str, rules: Any) -> list[str]:
     result = er.evaluate(state, chosen)
     found = [f"judgment {result.judgment}"] * (result.judgment != judgment)
     found += [f"coding {result.coding}"] * (result.coding != coding)
-    return found + [f"repo {state.of('repo')}"] * (state.of("repo") != evidence)
+    return found + [f"evidence {state.of('project')}"] * (state.of("project") != evidence)
 
 
 @pytest.mark.parametrize("name", [*EXAMPLES, *ADDED])
@@ -147,39 +150,35 @@ def test_each_example_gives_its_listed_result(name: str) -> None:
 def test_the_draft_gets_the_four_reported_problems_wrong() -> None:
     """The check has to be able to fail. #1304's scripts passed the wording that held
     these four problems, because they tested only what their author thought of."""
-    def counts_differ(name: str) -> bool:
-        return any(d.startswith(("judgment", "coding")) for d in differences(name, er.DRAFT))
-
-    assert after(EXAMPLES["1a"][1], er.DRAFT).of("repo") == "set_aside"  # problem 1 is about the content
-    alone = ["2a", "2b", "3a", "3b", "4a", "4b", "4c"]
-    # 3b and 4b are here because the maintainer changed their results to No.
-    assert [n for n in alone if counts_differ(n)] == ["2a", "3a", "3b", "4a", "4b"]
-    assert er.evaluate(after(CODE_LOST, er.DRAFT), EXAMPLES["3a"][0]).coding  # problem 3: the message stood in for code
-
-
-def test_a_sign_counts_for_judgment_until_the_run_is_discarded() -> None:
-    """Examples 4a and 4b before the permission ends. An agent's code can still show the developer's judgment."""
-    for name in ("4a", "4b"):
-        assert er.evaluate(after(), EXAMPLES[name][0]).judgment, name
+    assert after(EXAMPLES["1a"][1], er.DRAFT).of("project") == "set_aside"  # problem 1 is about the content
+    # Problem 2: the draft credits a shared commit to a developer who says they used no agent.
+    assert er.evaluate(after(rules=er.DRAFT), choice(record(**SHARED))).coding
+    # Problem 3: the message is still there, so it stands in for code that doesn't show the choice.
+    assert er.evaluate(after(rules=er.DRAFT), choice(record(shows_choice="no"), COMMENT)).coding
+    # Problem 4: nobody says who wrote it, and the sign alone makes it count.
+    assert er.evaluate(after(rules=er.DRAFT), EXAMPLES["4a"][0]).judgment
+    assert not er.evaluate(after(rules=er.DRAFT), choice(record(answer="none"))).judgment
 
 
-KINDS, OWNERS = er.Source.ALLOWED["kind"], er.Source.ALLOWED["owner"]
+@pytest.mark.parametrize("name", ["4a", "4b"])
+def test_agent_work_doesnt_count_even_before_the_loss(name: str) -> None:
+    """The maintainer changed these from Yes to No for judgment. The first evaluation
+    reads only work from before the developer used AI, so there's no fallback to an agent's."""
+    assert not er.evaluate(after(), EXAMPLES[name][0]).judgment
 
 
-def test_only_a_permitted_personal_project_is_read() -> None:
-    """Every combination of a source's labels. Reading the developer's part of a mixed
-    source is what kept failing the independent checks, so one that misses any
-    condition is left out whole."""
+def test_only_a_complete_permitted_personal_project_is_read() -> None:
+    """Every combination of a source's labels. A project that misses any condition is
+    left out whole. The fourth check found a run that went on without the pull
+    requests it couldn't copy, and lost the warning they held."""
     read = set()
-    for kind, owner, public, contributors, permission in itertools.product(
-            KINDS, OWNERS, ("yes", "no"), er.Source.ALLOWED["contributors"], er.Source.ALLOWED["permission"]):
-        one = source(kind=kind, owner=owner, public=public, contributors=contributors, permission=permission)
-        state = after(sources=(one,))
-        if state.of("repo") == "held":
-            read.add((kind, owner, public, contributors, permission))
+    for labels in itertools.product(*er.Source.ALLOWED.values()):
+        state = after(sources=(source(**dict(zip(er.Source.ALLOWED, labels))),))
+        if state.of("project") == "held":
+            read.add(labels)
         else:
             assert not er.evaluate(state, choice(record())).judgment
-    assert read == {(kind, "developer", public, contributors, "granted") for kind in ("repository", "pull_requests")
+    assert read == {("project", "developer", public, contributors, "granted", "known", "complete")
                     for public, contributors in (("yes", "none"), ("yes", "agreed"), ("yes", "not_agreed"),
                                                  ("no", "none"), ("no", "agreed"))}
 
@@ -187,118 +186,107 @@ def test_only_a_permitted_personal_project_is_read() -> None:
 def test_finishing_leaves_only_the_report_and_the_skill() -> None:
     """The maintainer asked for temporary evidence to go when the run completes, so
     that nothing waits on the machine for a later command."""
-    chosen = EXAMPLES["2b"][0]
     done = er.finish(after())
     assert done.kept and set(done.evidence) == {"deleted"}
-    assert er.evaluate(done, chosen).judgment  # the results stand
+    assert er.evaluate(done, EXAMPLES["2b"][0]).judgment  # the results stand
     assert not after().kept
 
 
-def test_the_report_isnt_usable_until_the_deletion_succeeds() -> None:
-    """A failed deletion that looked like success would leave evidence nobody knows about."""
+def test_a_failed_final_deletion_discards_the_run() -> None:
+    """The fourth check found two results here: the approved report was kept or
+    deleted once the deletion was fixed. A failure that looked like success would
+    also leave evidence nobody knows about."""
     stuck = er.finish(after(), deleted=False)
-    assert not stuck.kept and set(stuck.evidence) == {"left_behind"}
+    assert stuck.run == "interrupted" and not stuck.kept and set(stuck.evidence) == {"left_behind"}
     assert not er.evaluate(stuck, choice(record())).judgment
     with pytest.raises(ValueError, match="no evidence can be read"):
         er.start(SOURCES, stuck)
-    assert er.finish(stuck).kept
-    failed = er.discard(after(), "private_found", "repo", deleted=False)
+    fixed = er.clean_up(stuck)
+    assert fixed.run == "discarded" and not fixed.kept and set(fixed.evidence) == {"deleted"}
+    failed = er.discard(after(), "private_found", "project", deleted=False)
     assert failed.run == "interrupted" and failed.reasons == {"private_found"}
     assert er.clean_up(failed, deleted=False) == failed
 
 
 def test_after_a_crash_the_next_start_cleans_up_before_it_reads() -> None:
-    """The one exception to cleaning up at once. A crash while the run is finishing is the same."""
-    for state in (after(), er.finish(after(), deleted=False)):
-        left = er.crash(state)
-        assert set(left.evidence) == {"left_behind"} and not left.kept
-        assert not er.evaluate(left, choice(record())).judgment
-        with pytest.raises(ValueError, match="no evidence can be read"):
-            er.start(SOURCES, left)
-        clean = er.clean_up(left)
-        assert set(clean.evidence) == {"deleted"} and not clean.kept
-        assert er.start(SOURCES, clean).run == "open"
+    """The one exception to cleaning up at once."""
+    left = er.crash(after())
+    assert set(left.evidence) == {"left_behind"} and not left.kept
+    assert not er.evaluate(left, choice(record())).judgment
+    with pytest.raises(ValueError, match="no evidence can be read"):
+        er.start(SOURCES, left)
+    clean = er.clean_up(left)
+    assert set(clean.evidence) == {"deleted"} and not clean.kept
+    assert er.start(SOURCES, clean).run == "open"
 
 
 def test_a_new_run_keeps_nothing_from_the_one_before() -> None:
-    """Known limit 24. The only sign of an agent was in a source that's now off the
+    """Known limit 24. The only sign of an agent was in a project that's now off the
     list, and no list of dropped choices is carried over. Only the developer's own
     answer keeps the commit from counting."""
-    marked, unmarked = choice(record(**SIGN)), choice(record())
-    first = after(PULLS_ENDED)
-    assert not er.evaluate(after(), marked).judgment and not er.evaluate(first, marked).judgment
-    second = er.start((REPO,), first)
+    first = after(ENDED)
+    second = er.start((PROJECT,), first)
     assert second.reasons == frozenset()
-    assert er.evaluate(second, unmarked).coding
-    assert not er.evaluate(second, choice(record(writer="agent_wrote"))).coding
+    assert er.evaluate(second, choice(record())).coding
+    assert not er.evaluate(second, choice(record(change=WITH_AGENT, answer="did_not"))).judgment
 
 
-def test_a_named_part_limits_what_a_coding_claim_covers() -> None:
+def test_a_coding_claim_covers_only_the_developers_piece() -> None:
     """Example 2b. Nothing from the colleague's part is credited to the developer."""
-    assert er.evaluate(after(), EXAMPLES["2b"][0]).coding_scope == "named_part"
-    assert er.evaluate(after(), choice(record())).coding_scope == "whole_record"
+    mine, colleagues = record(**THEIR_PART), record(answer="did_not", **SHARED)
+    assert er.evaluate(after(), choice(mine, colleagues, COMMENT)).covers == (mine,)
 
 
-UNKNOWN_ADDRESS, COLLEAGUES = commit(names="unidentified"), commit(names="no")
+# #1304's results table, rebuilt from its report since its scripts are gone. The last
+# column says which results the maintainer gave up on 2026-12-28.
+MARKED = dict(change=WITH_AGENT, answer="did_not")
 FINDING_3 = [
-    ("no sign, wrote it, proposed", choice(record()), ("human_authored",), True, True),
-    ("wrote it, not asked about shaping", choice(record(), contributions=()), ("human_authored",), False, False),
-    ("marked, agent wrote it, proposed", choice(record(writer="agent_wrote", **SIGN)), ("ai_assisted",), True, False),
-    ("marked, only accepted", choice(record(writer="agent_wrote", **SIGN), contributions=("accepted_only",)),
-     ("ai_assisted",), False, False),
-    ("marked, and the agent went first", choice(record(writer="agent_wrote", **SIGN), shaping_conflict="yes"),
-     ("ai_assisted",), False, False),
-    ("marked, turned down the queue", choice(record(writer="agent_wrote", **SIGN), contributions=("turned_down",)),
-     ("ai_assisted",), True, False),
-    ("marked, says they wrote it", choice(record(**SIGN)), ("unknown_conflict",), False, False),
-    ("marked, then corrected", choice(record(settled="yes", **SIGN)), ("human_authored",), True, True),
-    ("can't remember who wrote it", choice(record(writer="none")), ("unknown",), False, False),
-    ("two answers about shaping", choice(record(), shaping_conflict="yes"), ("human_authored",), False, False),
-    ("words and the code they led to", choice(record("words"), record(writer="agent_wrote", **SIGN), shaping_conflict="yes"),
-     ("human_authored", "ai_assisted"), False, False),
-    ("words: a correction", choice(record("words"), contributions=("turned_down",)), ("human_authored",), True, False),
-    ("words: a review comment an agent drafted", choice(record("words", **SIGN)), ("unknown_conflict",), False, False),
-    ("words: go ahead", choice(record("words"), contributions=("accepted_only",)), ("human_authored",), False, False),
-    ("marked, unidentified address", choice(record(commit=UNKNOWN_ADDRESS, writer="none", **SIGN)),
-     ("unknown_identity",), False, False),
-    ("their old address", choice(record(commit=UNKNOWN_ADDRESS)), ("human_authored",), True, True),
-    ("a third party's commit", choice(record(commit=COLLEAGUES, writer="none")), ("third_party",), False, False),
-    ("a third party's commit, their own agent", choice(record(commit=COLLEAGUES, writer="agent_wrote")),
-     ("unknown_conflict",), False, False),
+    ("no sign, wrote it, proposed", choice(record()), True, True, ""),
+    ("wrote it, not asked about shaping", choice(record(), contributions=()), False, False, ""),
+    ("marked, agent wrote it, proposed", choice(record(**MARKED)), False, False, "was Yes for judgment"),
+    ("marked, only accepted", choice(record(**MARKED), contributions=("accepted_only",)), False, False, ""),
+    ("marked, and the agent went first", choice(record(**MARKED), shaping_conflict="yes"), False, False, ""),
+    ("marked, turned down the queue", choice(record(**MARKED), contributions=("turned_down",)), False, False,
+     "was Yes for judgment"),
+    ("marked, says they wrote it", choice(record(change=WITH_AGENT)), False, False, ""),
+    ("marked, then corrected", choice(record(change=WITH_AGENT)), False, False, "was Yes for both"),
+    ("can't remember who wrote it", choice(record(answer="none")), False, False, ""),
+    ("two answers about shaping", choice(record(), shaping_conflict="yes"), False, False, ""),
+    ("words and the code they led to", choice(record("words", change=WITH_AGENT), record(**MARKED), shaping_conflict="yes"),
+     False, False, ""),
+    ("words: a correction", choice(record("words"), contributions=("turned_down",)), True, False, ""),
+    ("words: a review comment an agent drafted", choice(record("words", change=WITH_AGENT)), False, False, ""),
+    ("words: go ahead", choice(record("words"), contributions=("accepted_only",)), False, False, ""),
+    ("marked, unidentified address", choice(record(change=WITH_AGENT, names_developer="no", answer="none")), False, False, ""),
+    ("their old address, which they listed", choice(record()), True, True, ""),
+    ("a third party's commit", choice(record(names_developer="no", answer="did_not")), False, False, ""),
+    ("a third party's commit, their own agent", choice(record(names_developer="no", **MARKED)), False, False, ""),
 ]
 
 
-@pytest.mark.parametrize("rules", ["DRAFT", "CORRECTED"])
 @pytest.mark.parametrize("case", FINDING_3, ids=[c[0] for c in FINDING_3])
-def test_finding_3s_results_still_hold(case: tuple, rules: str) -> None:
-    """#1304's results table, rebuilt from its report since its scripts are gone."""
-    _, chosen, groups, judgment, coding = case
-    result = er.evaluate(after(rules=getattr(er, rules)), chosen)
-    assert (result.groups, result.judgment, result.coding) == (groups, judgment, coding)
+def test_finding_3s_results_change_only_where_the_maintainer_agreed(case: tuple) -> None:
+    """Every change goes from Yes to No, so none credits the developer with more than before."""
+    _, chosen, judgment, coding, given_up = case
+    result = er.evaluate(after(), chosen)
+    assert (result.judgment, result.coding) == (judgment, coding)
+    assert not (given_up and judgment)
 
 
 def test_turning_a_proposal_down_supports_only_that_claim() -> None:
-    """Finding 3's queue example. It isn't a claim that they prefer the cron job."""
-    assert er.evaluate(after(), FINDING_3[5][1]).about == ("turned_down",)
-
-
-@pytest.mark.parametrize("settled", ["yes", "no"])
-def test_settling_a_conflict_never_credits_a_commit_that_doesnt_name_the_developer(settled: str) -> None:
-    """The third check found the group unclear here. Once it's settled, the record is a third party's."""
-    result = er.evaluate(after(), choice(record(commit=NOT_THEIRS, settled=settled)))
-    assert result.groups == ("third_party" if settled == "yes" else "unknown_conflict",)
-    assert not result.judgment
+    """Finding 3's queue example, with a colleague's proposal. It isn't a claim that they prefer the cron job."""
+    assert er.evaluate(after(), choice(record(), contributions=("turned_down",))).about == ("turned_down",)
 
 
 def test_finding_6s_six_problems_stay_fixed() -> None:
     """The six defects two earlier reviews found, in the order the report lists them."""
     def read(**labels: str) -> str:
-        return after(sources=(source(**labels),)).of("repo")
+        return after(sources=(source(**labels),)).of("project")
 
     assert read(owner="client_or_employer", public="yes") == "not_read"  # 1. an employer's public repository
-    lost = after(PULLS_ENDED)
+    lost = after(ENDED)
     assert er.evaluate(lost, choice(record())).about == ()  # 2. no answer outlives its source
-    assert not er.evaluate(lost, choice(record(**SIGN))).judgment  # 3. a sign that's lost doesn't free the choice
+    assert not er.evaluate(lost, choice(record(change=WITH_AGENT))).judgment  # 3. a lost sign doesn't free the choice
     assert read(public="no", contributors="not_agreed") == "not_read"  # 4. someone else's answers are missing
     assert not er.evaluate(after(), choice(record(shows_choice="no"))).judgment  # 5. evidence for another choice
     for public, contributors in itertools.product(("yes", "no"), ("none", "agreed")):  # 6. no approval opens an employer's
@@ -316,7 +304,7 @@ def test_another_explanation_stops_a_choice_from_counting(labels: dict[str, str]
 Event = Callable[[Any], Any]
 EVENTS: dict[tuple[str, str], Event] = {
     (reason, where): (lambda s, reason=reason, where=where: er.discard(s, reason, where))
-    for reason in er.REASONS for where in ("repo", "pulls")}
+    for reason in er.REASONS for where in ("project", "other")}
 EVENTS["crash", ""] = lambda s: er.crash(s)
 SEQUENCES: list[tuple] = [(), *((e,) for e in EVENTS), *itertools.permutations(EVENTS, 2)]
 NEVER_PERMITTED = {"private_found", "out_of_scope_found"}
@@ -324,32 +312,32 @@ NEVER_PERMITTED = {"private_found", "out_of_scope_found"}
 
 def sweep_choices() -> Iterator[Any]:
     """The code and its message share one commit, so another author covers both."""
-    writers = er.Record.ALLOWED["writer"]
-    words = [None, *itertools.product(writers, ("no", "yes"), ("no", "yes"))]
-    for another, names, sign, writer, named, settled, shows, message in itertools.product(
-            ("no", "yes", "not_sure"), ("yes", "no", "unidentified"), ("no", "yes"), writers, ("no", "yes"), ("no", "yes"),
-            ("no", "yes"), words):
-        on = commit(another, names, sign)
-        code = record(commit=on, writer=writer, named_part=named, settled=settled, shows_choice=shows)
+    answers = er.Record.ALLOWED["answer"]
+    words = [None, *itertools.product(answers, ("no", "yes"), ("no", "yes"))]
+    for dated, agent, names, another, piece, answer, disputed, shows, message in itertools.product(
+            er.Change.ALLOWED["dated"], ("no", "yes"), ("yes", "no"), ("no", "yes"), ("all", "part"), answers,
+            ("no", "yes"), ("no", "yes"), words):
+        both: dict[str, Any] = dict(change=change(dated, agent), names_developer=names, another_person=another, piece=piece)
+        code = record(answer=answer, disputed=disputed, shows_choice=shows, **both)
         if message is None:
             yield choice(code)
         else:
-            who, part, visible = message
-            yield choice(code, record("words", source="pulls", commit=on, writer=who, named_part=part, settled=settled,
-                                      shows_choice=visible))
+            said, doubted, visible = message
+            yield choice(code, record("words", answer=said, disputed=doubted, shows_choice=visible, **both))
 
 
-def own_code_shows_it(chosen: Any) -> bool:
-    """Statement 4 from the raw labels, without the script's own support rules."""
-    return any(r.kind == "code" and r.writer == "wrote_themselves" and r.shows_choice == "yes" and r.commit.names_developer != "no"
-               and (r.commit.another_person == "no" or r.named_part == "yes") for r in chosen.records)
+def surely_theirs(one: Any) -> bool:
+    """Whether a piece may count, from the raw labels and without the script's own rules."""
+    return ((one.change.dated, one.change.agent, one.names_developer, one.answer, one.disputed)
+            == ("before", "no", "yes", "wrote_it", "no") and (one.another_person, one.piece) != ("yes", "all")
+            and one.shows_choice == "yes")
 
 
 def broken_statements(rules: Any, every: int = 1) -> tuple[dict[int, int], set[bool]]:
-    """How many combinations break each of the issue's six statements, and the
+    """How many combinations break each of the issue's seven statements, and the
     judgment results that came up. `every` skips choices, for rules that are broken on
     purpose, where one combination is enough."""
-    broken = dict.fromkeys(range(1, 7), 0)
+    broken = dict.fromkeys(range(1, 8), 0)
 
     def run(seq: tuple) -> Any:
         state = er.start(SOURCES, rules=rules)
@@ -371,6 +359,8 @@ def broken_statements(rules: Any, every: int = 1) -> tuple[dict[int, int], set[b
     # A result depends only on the run and what's left, so each kind of state is evaluated once.
     kind = {seq: (s.run, s.evidence) for seq, s in states.items()}
     kinds = {kind[seq]: s for seq, s in states.items()}
+    # A copy that failed is a loss too, so the same choice is judged with part of its project missing.
+    incomplete = er.start((replace(PROJECT, copied="incomplete"), OTHER), rules=rules)
     ended = {kind[seq] for seq in states if "permission_ended" in {reason for reason, _ in seq}}
     steps = {(kind[seq[:-1]], kind[seq]) for seq in states if seq}
     swapped = {(kind[seq], kind[seq[::-1]]) for seq in states if len(seq) == 2}
@@ -381,40 +371,31 @@ def broken_statements(rules: Any, every: int = 1) -> tuple[dict[int, int], set[b
         seen |= {judgment for judgment, _ in counts.values()}
         broken[2] += any(any(counts[key]) for key in ended)
         broken[3] += any(n and not b for before, now in steps for n, b in zip(counts[now], counts[before]))
-        broken[4] += any(coding for _, coding in counts.values()) and not own_code_shows_it(chosen)
+        broken[3] += er.evaluate(incomplete, chosen).judgment
+        broken[4] += any(c for _, c in counts.values()) and not any(surely_theirs(r) for r in chosen.records if r.kind == "code")
         broken[5] += any(counts[one] != counts[other] for one, other in swapped)
+        broken[7] += any(j for j, _ in counts.values()) and not any(map(surely_theirs, chosen.records))
     return broken, seen
 
 
-def test_the_six_statements_hold_for_every_combination() -> None:
+def test_the_seven_statements_hold_for_every_combination() -> None:
     """The examples check the cases someone thought of. This searches the rest. It
     covers one run, since a new one starts from nothing (known limit 24)."""
     broken, seen = broken_statements(er.CORRECTED)
-    assert broken == dict.fromkeys(range(1, 7), 0)
+    assert broken == dict.fromkeys(range(1, 8), 0)
     assert seen == {True, False}
 
 
 def test_the_sweep_can_fail(monkeypatch: pytest.MonkeyPatch) -> None:
     """A sweep that passes whatever the rules are proves nothing."""
     draft, _ = broken_statements(er.DRAFT, every=7)
-    assert draft[1] and draft[2] and draft[4] and draft[6]
-
-    real_group, real_discard = er.group, er.discard
-
-    def forgets_a_lost_sign(state: Any, one: Any) -> str:
-        """The hole an earlier version had: the sign goes with its source, and the choice starts counting."""
-        if state.of("pulls") != "held":
-            one = replace(one, agent_sign="no", commit=replace(one.commit, agent_sign="no"))
-        return real_group(state, one)
+    assert all(draft[n] for n in (1, 2, 3, 4, 6, 7))
+    real_discard = er.discard
 
     def last_one_wins(state: Any, reason: str, where: str, **how: Any) -> Any:
         lost = real_discard(state, reason, where, **how)
         return replace(lost, run="open", evidence=("held", "held")) if reason == "stopped" else lost
 
-    with monkeypatch.context() as patch:
-        patch.setattr(er, "group", forgets_a_lost_sign)
-        forgetful, _ = broken_statements(replace(er.CORRECTED, any_loss_discards_the_run=False), every=7)
-        assert forgetful[3]
     monkeypatch.setattr(er, "discard", last_one_wins)
     reordered, _ = broken_statements(er.CORRECTED, every=7)
     assert reordered[5]
@@ -424,20 +405,20 @@ def test_the_sweep_can_fail(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_turning_off_any_one_rule_breaks_something(rule: str) -> None:
     """A rule nothing depends on could be lost without a test failing."""
     broken = replace(er.CORRECTED, **{rule: False})
-    if rule == "out_of_scope_left_out":
-        assert er.start((source(kind="transcript"),), rules=broken).of("repo") == "held"
+    read = {"out_of_scope_left_out": source(kind="transcript"), "incomplete_or_undated_left_out": source(copied="incomplete")}
+    if rule in read:
+        assert er.start((read[rule],), rules=broken).of("project") == "held"
+        assert er.start((read[rule],)).of("project") == "not_read"
     elif rule == "temporary_evidence_deleted_at_finish":
-        assert er.finish(er.start(SOURCES, rules=broken)).of("repo") == "held"
+        assert er.finish(er.start(SOURCES, rules=broken)).of("project") == "held"
+    elif rule == "failed_deletion_discards_the_run":
+        assert er.finish(er.start(SOURCES, rules=broken), deleted=False).kept
+        assert not er.finish(er.start(SOURCES), deleted=False).kept
     else:
         assert [n for n in {**EXAMPLES, **ADDED} if differences(n, broken) and not differences(n, er.CORRECTED)]
 
 
-GROUPS = {"Human-authored": ("human_authored",), "AI-assisted": ("ai_assisted",),
-          "Third party, or any Unknown group": ("third_party", "unknown", "unknown_conflict", "unknown_identity"),
-          "Any group": ("human_authored", "ai_assisted", "third_party", "unknown", "unknown_conflict", "unknown_identity")}
-CELLS = {"Yes": (True,), "No": (False,), "Yes or no": (True, False), "Code": ("code",), "Words": ("words",),
-         "Code or words": ("code", "words")}
-TABLE_HEADER = ["Who wrote the record", "The record shows the choice", "What it is", "Judgment", "Coding"]
+YES = {"Yes": True, "No": False}
 
 
 def table_rows(header: list[str]) -> list[list[str]]:
@@ -448,64 +429,55 @@ def table_rows(header: list[str]) -> list[list[str]]:
     return list(itertools.takewhile(bool, lines[lines.index(header) + 2:]))
 
 
-def decision_table() -> dict[tuple[str, bool, str], tuple[bool, bool]]:
-    """The table in step 7 of the procedure. An unknown cell raises, so a reworded row can't be skipped."""
-    found: dict[tuple[str, bool, str], tuple[bool, bool]] = {}
-    for row in table_rows(TABLE_HEADER):
-        who, supported, kind, judgment, coding = row
-        for key in itertools.product(GROUPS[who], CELLS[supported], CELLS[kind]):
-            value = (CELLS[judgment][0], CELLS[coding][0])
-            assert found.setdefault(key, value) == value, f"two rows disagree about {key}"
-    return found
+COUNT_HEADER = ["What shows the choice", "Judgment", "Coding"]
+SHOWS = {"The developer's own code": [record(), record(**THEIR_PART)],
+         "The developer's own words, such as a commit message or a review comment": [record("words"), record("words", **THEIR_PART)],
+         "Only something that isn't the developer's own": [
+             record(k, **labels) for k in ("code", "words") for labels in (
+                 dict(answer="did_not"), dict(names_developer="no"), dict(disputed="yes"), dict(change=WITH_AGENT))]}
 
 
-BY_GROUP: dict[str, dict[str, Any]] = {
-    "human_authored": {}, "ai_assisted": dict(writer="agent_wrote"), "third_party": dict(commit=COLLEAGUES, writer="none"),
-    "unknown": dict(writer="none"), "unknown_conflict": dict(writer="conflicting"),
-    "unknown_identity": dict(commit=UNKNOWN_ADDRESS, writer="none")}
-
-
-def test_the_procedures_decision_table_matches_the_script() -> None:
+def test_the_procedures_counting_table_matches_the_script() -> None:
     """Two copies of a rule drift. The table is what a person follows, and the script is what #1438 calls."""
-    table = decision_table()
-    assert set(table) == set(itertools.product(BY_GROUP, (True, False), ("code", "words")))
-    for (who, shows, kind), expected in table.items():
-        result = er.evaluate(after(), choice(record(kind, shows_choice="yes" if shows else "no", **BY_GROUP[who])))
-        assert result.groups == (who,)
-        assert (result.judgment, result.coding) == expected, (who, shows, kind)
+    rows = {shows: (YES[judgment], YES[coding]) for shows, judgment, coding in table_rows(COUNT_HEADER)}
+    assert set(rows) == set(SHOWS)
+    for shows, records in SHOWS.items():
+        for one in records:
+            result = er.evaluate(after(), choice(one))
+            assert (result.judgment, result.coding) == rows[shows], (shows, one)
 
 
-SHARED_HEADER = ["What the developer says they wrote themselves, without an agent", "It shows the choice",
-                 "Judgment", "Coding"]
-SAID = {"Nothing, or no answer": [record(k, commit=c, writer=w) for k in ("code", "words") for w in ("none", "agent_wrote")
-                                  for c in (SHARED, commit("not_sure"))],
-        "Everything in the commit": [record(k, commit=SHARED) for k in ("code", "words")],
-        "Code they point out": [record(commit=SHARED, named_part="yes")],
-        "The message": [record("words", commit=SHARED, named_part="yes")]}
+OWN_HEADER = ["What the developer says about the piece", "What else is true", "It's theirs"]
+SAID = {"They wrote all of it": ("wrote_it",), "They didn't, they aren't sure, or they didn't answer": ("did_not", "none"),
+        "They gave two different answers": ("conflicting",)}
+ALSO: dict[str, list[dict[str, str]]] = {
+    "Nothing says otherwise": [{}, THEIR_PART],
+    "Something says that someone else wrote any of it": [dict(disputed="yes"), dict(disputed="yes", **THEIR_PART)],
+    "It's a whole commit, and someone else worked on it or may have": [SHARED],
+    "The commit, description, or comment it's in doesn't name them": [dict(names_developer="no")],
+    "Anything": [{}, THEIR_PART, SHARED, dict(disputed="yes"), dict(names_developer="no")]}
 
 
-def test_the_shared_commit_table_matches_the_script() -> None:
-    """The first correction said it for judgment and left it out for coding, so the
-    table credited a colleague's code to the developer."""
-    seen = set()
-    for said, shows, judgment, coding in table_rows(SHARED_HEADER):
-        for one, visible in itertools.product(SAID[said], CELLS[shows]):
-            result = er.evaluate(after(), choice(replace(one, shows_choice="yes" if visible else "no")))
-            assert (result.judgment, result.coding) == (CELLS[judgment][0], CELLS[coding][0]), (said, shows)
-            seen.add((said, visible))
-    assert seen == set(itertools.product(SAID, (True, False)))
+def test_the_table_of_whose_work_it_is_matches_the_script() -> None:
+    """The fourth check found a colleague's squashed work credited to the developer,
+    because the text listed which signs could disagree with them."""
+    rows = table_rows(OWN_HEADER)
+    assert {said for said, _, _ in rows} == set(SAID) and {also for _, also, _ in rows} == set(ALSO)
+    for said, also, theirs in rows:
+        for answer, labels in itertools.product(SAID[said], ALSO[also]):
+            assert er.developers_own(record(answer=answer, **labels)) == YES[theirs], (said, also)
 
 
 RUN_HEADER = ["What happens", "During the run", "After it has finished"]
-HAPPENS: dict[str, Event] = {
-    "Private content turns up that nobody permitted": EVENTS["private_found", "repo"],
-    "Client or employer material turns up": EVENTS["out_of_scope_found", "repo"],
-    "A permission ends or is withdrawn, for any source": EVENTS["permission_ended", "pulls"],
-    "The developer or a contributor asks for any of the evidence to be deleted": EVENTS["deletion_asked", "pulls"],
-    "The run's own copy of a source can't be read": EVENTS["evidence_lost", "repo"],
-    "The developer stops the run, or closes the terminal": EVENTS["stopped", "repo"],
-    "A crash, a forced kill, or a power loss": EVENTS["crash", ""],
-    "The original project changes or disappears": lambda s: s}
+HAPPENS: dict[str, list[Event]] = {
+    "Content turns up that shouldn't be there: private content nobody permitted, or anything from a client or an employer":
+        [EVENTS["private_found", "project"], EVENTS["out_of_scope_found", "other"]],
+    "A permission ends or is withdrawn, or the developer or a contributor asks for any of the evidence to be deleted":
+        [EVENTS["permission_ended", "other"], EVENTS["deletion_asked", "project"]],
+    "Anything in the run's folder that it needs can't be read": [EVENTS["evidence_lost", "project"]],
+    "The developer stops the run, or closes the terminal": [EVENTS["stopped", "project"]],
+    "A crash, a forced kill, or a power loss": [EVENTS["crash", ""]],
+    "The original project changes or disappears": [lambda s: s]}
 OUTCOME: dict[str, Callable[[Any, Any], bool]] = {
     "Everything from the run is deleted": lambda s, was: s.run == "discarded" and set(s.evidence) == {"deleted"},
     "The report and the skill are deleted": lambda s, was: s.run == "discarded" and not s.kept,
@@ -518,8 +490,8 @@ def test_the_table_of_what_ends_a_run_matches_the_script() -> None:
     """One table replaced two, for lost permissions and for sources that are gone."""
     rows = {what: (during, later) for what, during, later in table_rows(RUN_HEADER)}
     assert set(rows) == set(HAPPENS)
-    for what, happens in HAPPENS.items():
-        for was, outcome in zip((after(), er.finish(after())), rows[what]):
+    for what, events in HAPPENS.items():
+        for happens, (was, outcome) in itertools.product(events, list(zip((after(), er.finish(after())), rows[what]))):
             assert OUTCOME[outcome](happens(was), was), (what, outcome)
 
 
@@ -528,28 +500,28 @@ def test_a_label_the_procedure_doesnt_name_is_refused() -> None:
     for bad in ("Granted", "", None, True, ("granted",)):
         with pytest.raises(ValueError, match="Source.permission"):
             source(permission=bad)  # type: ignore[arg-type]
-    with pytest.raises(ValueError, match="Record.writer"):
-        record(writer="wrote")
+    with pytest.raises(ValueError, match="Record.answer"):
+        record(answer="wrote")
     with pytest.raises(ValueError, match="Choice.contributions"):
         choice(record(), contributions=("agreed",))
     with pytest.raises(ValueError, match="wrong shape"):
         choice(record(), contributions="proposed")
-    with pytest.raises(ValueError, match="disagree about commit"):
-        choice(record(), record("words", commit=SHARED))
+    with pytest.raises(ValueError, match="disagree about change"):
+        choice(record(), record("words", change=WITH_AGENT))
     with pytest.raises(ValueError, match="reason"):
-        er.discard(after(), "expired", "repo")
+        er.discard(after(), "expired", "project")
     with pytest.raises(ValueError, match="isn't in the source list"):
-        er.evaluate(after(), choice(record(source="elsewhere")))
+        er.evaluate(after(), choice(record(change=change(source="elsewhere"))))
     with pytest.raises(ValueError, match="share an ID"):
-        er.start((REPO, REPO))
+        er.start((PROJECT, PROJECT))
     with pytest.raises(ValueError, match="can't finish"):
-        er.finish(after(PRIVATE_IN_REPO))
+        er.finish(after(PRIVATE))
 
 
-@pytest.mark.parametrize("cls", ["Source", "Commit", "Record", "Choice"])
+@pytest.mark.parametrize("cls", ["Source", "Change", "Record", "Choice"])
 def test_a_label_left_out_is_refused(cls: str) -> None:
     """A default would read a forgotten permission as granted, so no label has one."""
-    whole = {"Source": REPO, "Commit": ALONE, "Record": record(), "Choice": choice(record())}[cls]
+    whole = {"Source": PROJECT, "Change": ALONE, "Record": record(), "Choice": choice(record())}[cls]
     for left_out in fields(whole):
         labels = {f.name: getattr(whole, f.name) for f in fields(whole) if f is not left_out}
         with pytest.raises(TypeError, match=left_out.name):
