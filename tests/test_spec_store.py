@@ -1683,3 +1683,56 @@ def test_a_store_that_cannot_list_the_unpushed_commits_pushes_nothing(
     assert "bad object" in (result.message or "")
     monkeypatch.undo()
     assert f"{BRANCH}/spec.md" not in _remote_files(env.remote)
+
+
+def _second_push_address(env: types.SimpleNamespace, tmp_path: Path, *, current: bool) -> Path:
+    """A repository the store also pushes to. With `current`, it already has
+    everything the first one has."""
+    second = tmp_path / "second.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(second)], check=True)
+    if current:
+        _git(env.here, "push", str(second), "HEAD:refs/heads/specs-trunk")
+    for address in (env.remote, second):
+        _git(env.here, "remote", "set-url", "--add", "--push", "origin", str(address))
+    return second
+
+
+@pytest.mark.parametrize("current", [False, True], ids=["new-address", "current-address"])
+def test_an_old_measurement_is_not_sent_to_another_push_address(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, current: bool,
+) -> None:
+    """O5. The upstream already has the measurement an older wfctl stored, so
+    comparing with it alone finds nothing, and the push would give the whole
+    history to an address that doesn't have it yet."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, _DATA)
+    _commit(env.here)
+    _git(env.here, "push")
+    second = _second_push_address(env, tmp_path, current=current)
+    _write(env.spec_dir, "spec.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    pushed = f"{BRANCH}/spec.md" in _remote_files(env.remote)
+    if current:
+        assert code == 0, out
+        assert pushed and f"{BRANCH}/spec.md" in _remote_files(second)
+    else:
+        assert code == 1, out
+        assert "holds a measurement, and a push address of origin doesn't have it" in out.splitlines()[0]
+        assert "remote get-url --push --all origin" in out
+        assert not pushed and _git(second, "for-each-ref") == ""
+
+
+def test_a_push_address_that_cannot_be_read_gets_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O5. wfctl can't tell what the address already has, so it can't tell
+    whether the push would publish a measurement."""
+    env = _store_setup(tmp_path)
+    second = _second_push_address(env, tmp_path, current=True)
+    second.rename(tmp_path / "gone.git")
+    _write(env.spec_dir, "spec.md")
+
+    assert _store(env).outcome in ("not_pushed", "git_failed")
+    assert f"{BRANCH}/spec.md" not in _remote_files(env.remote)

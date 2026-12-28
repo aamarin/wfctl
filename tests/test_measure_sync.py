@@ -39,6 +39,9 @@ def with_remote(tmp_path: Path, name: str) -> tuple[Path, Path]:
     remote.mkdir(parents=True)
     _git(remote, "init", "-q", "--bare", "-b", "main")
     checkout = git_repo(tmp_path / name)
+    # `git_repo` copies one commit into every repository, and two that share a
+    # commit read as copies of each other.
+    _git(checkout, "commit", "-q", "--amend", "-m", f"start {name}")
     _git(checkout, "remote", "add", "origin", str(remote))
     _git(checkout, "push", "-q", "-u", "origin", "main")
     return checkout, remote
@@ -208,10 +211,11 @@ _SAME = [
     ("git@github.com:acme/app.git", "git@work-alias:acme/app"),
     ("https://github.com/acme/app.git", "https://github.com/ACME/App/"),
     ("https://github.com/acme/app.git", "https://me:secret@github.com/acme/app.git"),
+    ("https://acme@dev.azure.com/acme/web/_git/app", "git@ssh.dev.azure.com:v3/acme/web/app"),
 ]
 
 
-@pytest.mark.parametrize("theirs, ours", _SAME, ids=["ssh", "suffix", "alias", "case", "login"])
+@pytest.mark.parametrize("theirs, ours", _SAME, ids=["ssh", "suffix", "alias", "case", "login", "azure"])
 @pytest.mark.parametrize("owner", ["code", "spec store", "state repository"])
 def test_a_second_checkout_of_a_repository_wfctl_already_uses_is_refused(
     sync: Sync, owner: str, theirs: str, ours: str,
@@ -240,13 +244,61 @@ def test_a_remote_that_matches_only_where_it_pushes_is_refused(sync: Sync, side:
     assert "its remote is the same repository as the code's" in sync.choose(code=1)
 
 
-def test_another_repository_of_the_same_owner_is_accepted(sync: Sync) -> None:
+@pytest.mark.parametrize("theirs, ours", [
+    ("https://github.com/acme/app.git", "https://github.com/acme/app-internal.git"),
+    ("https://dev.azure.com/acme/public/_git/specs", "https://dev.azure.com/acme/private/_git/specs"),
+], ids=["github", "azure"])
+def test_another_repository_of_the_same_owner_is_accepted(sync: Sync, theirs: str, ours: str) -> None:
     """C16 (O14). The usual setup is one account with a public repository and a
     private one."""
-    _git(sync.main, "remote", "set-url", "origin", "https://github.com/acme/app.git")
-    _git(sync.private, "remote", "add", "other", "https://github.com/acme/app-internal.git")
+    _git(sync.main, "remote", "set-url", "origin", theirs)
+    _git(sync.private, "remote", "add", "other", ours)
 
     sync.choose()
+
+
+@pytest.mark.parametrize("how", ["local clone", "clone of a clone", "unknown address", "shallow"])
+@pytest.mark.parametrize("owner", ["code", "spec store", "state repository"])
+def test_a_copy_whose_address_gives_nothing_away_is_refused(sync: Sync, owner: str, how: str) -> None:
+    """O14. A clone made from a local folder pushes into that folder, and its
+    address is a path that matches none of the folder's own remotes. The
+    commits the two share are what show it, whatever the address looks like."""
+    repo = {"code": sync.main, "spec store": sync.specs, "state repository": sync.state}[owner]
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "second")
+    _git(repo, "branch", "side")
+    _git(repo, "remote", "set-url", "origin", f"https://github.com/acme/{repo.name}.git")
+    copy = sync.tmp / "copies" / "notes"
+    copy.parent.mkdir()
+    source = str(repo)
+    if how == "clone of a clone":
+        source = str(sync.tmp / "copies" / "first")
+        _git(sync.tmp, "clone", "-q", "-b", "side", str(repo), source)
+    depth = ["--depth", "1"] if how == "shallow" else []
+    _git(sync.tmp, "clone", "-q", "-b", "side", *depth, f"file://{source}", str(copy))
+    if how == "unknown address":
+        _git(copy, "remote", "set-url", "origin", "ssh://me@gerrit.example:29418/x")
+    sync.saved("41-x")
+
+    assert f"it shares commits with the {owner}" in sync.choose(copy, code=1)
+    set_private_repo(sync.main, copy)
+    assert "it shares commits with" in sync.send(code=1)
+    assert "measurement" not in _git(repo, "ls-tree", "-r", "--name-only", "side")
+
+
+def test_a_sync_run_from_another_repositorys_git_hook_writes_nothing(sync: Sync) -> None:
+    """Git gives its hooks the path of the index it's using, and every git call
+    under one writes there. The measurement would be staged in that repository,
+    and its next commit would hold it."""
+    sync.saved("41-x")
+    sync.choose()
+    index = sync.main / ".git" / "index"
+    sync.monkeypatch.setenv("GIT_INDEX_FILE", str(index))
+
+    out = sync.send(code=1)
+    sync.monkeypatch.delenv("GIT_INDEX_FILE")
+
+    assert "GIT_INDEX_FILE" in out
+    assert "measurement" not in _git(sync.main, "diff", "--cached", "--name-only")
 
 
 @pytest.mark.parametrize("change, reason", [
