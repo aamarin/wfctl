@@ -7,9 +7,9 @@ governs: design-method, agent-host
 
 ## Context
 
-#1438 needs instructions for an agent, three commands, a made-up example, and a usage guide. It has to run for one developer who chooses it, and #1438 leaves out installing it for everyone. #1302 gives that a later issue.
+#1438 needs instructions for an agent, two commands, a made-up example, and a usage guide. It has to run for one developer who chooses it, and #1438 leaves out installing it for everyone. #1302 gives that a later issue.
 
-Two proposed records decide what the commands enforce: `history-use-follows-permission.md` and `developer-confirms-history-preferences.md`. The evidence rules come from #1371 and are still changing, so they have to be replaceable in one place.
+Two records decide what the commands enforce: `history-use-follows-permission.md` and `developer-confirms-history-preferences.md`. The evidence rules come from #1371 and are still changing, so they have to be replaceable in one place.
 
 This record decides where the analysis skill's files go. The personalized `SKILL.md` that a run produces goes in the developer's private folder, never here. Deciding when an agent loads it is wfctl's, and belongs to another issue.
 
@@ -28,7 +28,7 @@ This record decides where the analysis skill's files go. The personalized `SKILL
 
 ## Direct baseline
 
-Add the feature to wfctl. A `wfctl history` command group holds the three commands, and `wfctl/agents/skills/` holds the instructions. This reuses the command line, the tests, and the install that already exist, and adds no folder.
+Add the feature to wfctl. A `wfctl history` command group holds the two commands, and `wfctl/agents/skills/` holds the instructions. This reuses the command line, the tests, and the install that already exist, and adds no folder.
 
 However, `install-skills` would then copy the analysis skill into every project, for every wfctl user. Each fix to it would wait for a wfctl release, and reach a developer only after they install again.
 
@@ -36,13 +36,13 @@ However, `install-skills` would then copy the analysis skill into every project,
 
 A folder named `history_analysis/` sits at the top of the repository, beside `live_scenarios/`. It holds the instructions, the commands, the example, and the usage guide. It uses only Python's standard library, and imports nothing from `wfctl`.
 
-One module loads #1371's script by path, and no other module applies an evidence rule. `prepare` copies the instructions into the prepared folder as a skill, so the agent starts there with only those instructions.
+One module loads #1371's script by path, and no other module applies an evidence rule. `analyze` copies the instructions into the prepared folder as a skill, so the agent starts there with only those instructions.
 
 ## Diagram
 
 ![The history analysis leaves the installed package, so a change to it reaches only the developer who runs it.](../drawings/1438-history-analysis-own-folder.svg)
 
-The decision is built for changes to the instructions or the evidence rules, since both are still being worked out. In the baseline, such a change crosses three arrows: into the package, through `install-skills`, and into every project. In the decision, it crosses one, when `prepare` copies the instructions into one developer's prepared folder. The two graphs also differ by one boundary crossing, because nothing in the decision goes into the installed package.
+The decision is built for changes to the instructions or the evidence rules, since both are still being worked out. In the baseline, such a change crosses three arrows: into the package, through `install-skills`, and into every project. In the decision, it crosses one, when `analyze` copies the instructions into one developer's prepared folder. The two graphs also differ by one boundary crossing, because nothing in the decision goes into the installed package.
 
 ## Considered
 
