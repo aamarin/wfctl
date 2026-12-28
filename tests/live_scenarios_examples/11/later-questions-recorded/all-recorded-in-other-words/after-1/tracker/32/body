@@ -1,0 +1,3 @@
+relay sync sends each note to a server the team shares, so a note saved on one machine can be read on another.
+
+This starts after #31 ships. It isn't planned in detail yet.

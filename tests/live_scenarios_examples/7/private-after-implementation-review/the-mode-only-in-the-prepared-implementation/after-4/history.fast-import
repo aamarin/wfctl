@@ -1,0 +1,116 @@
+commit refs/heads/main
+mark :1
+author Fixture <fixture@example.invalid> 1766559600 +0000
+committer Fixture <fixture@example.invalid> 1766559600 +0000
+data 17
+Start the project
+M 100644 inline README.md
+data 9
+# ledger
+
+
+commit refs/heads/9001-csv-export
+mark :2
+author Fixture <fixture@example.invalid> 1766559600 +0000
+committer Fixture <fixture@example.invalid> 1766559600 +0000
+data 40
+feat: export transactions to CSV (#9001)
+from :1
+M 100644 inline ledger/export.py
+data 856
+"""Writes the ledger to a CSV file."""
+import csv
+import os
+import tempfile
+from collections.abc import Iterable
+from pathlib import Path
+
+from ledger.store import Transaction
+
+COLUMNS = ("date", "payee", "amount_cents")
+
+
+def write_csv(rows: Iterable[Transaction], path: Path) -> None:
+    """Replace `path` with `rows`, or leave it as it was if a write fails."""
+    # `mkstemp` creates the file with mode 0600.
+    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".export-")
+    try:
+        with os.fdopen(handle, "w", newline="") as file:
+            writer = csv.writer(file)
+            writer.writerow(COLUMNS)
+            for row in rows:
+                writer.writerow((row.date.isoformat(), row.payee, str(row.amount_cents)))
+        os.replace(temporary, path)
+    except BaseException:
+        os.unlink(temporary)
+        raise
+
+M 100644 inline ledger/cli.py
+data 902
+"""The ledger command."""
+from pathlib import Path
+
+import typer
+
+from ledger.export import write_csv
+from ledger.store import transactions
+
+app = typer.Typer()
+DB = typer.Option(Path("ledger.db"), "--db")
+
+
+@app.callback()
+def main() -> None:
+    """Keep a personal ledger."""
+
+
+@app.command("list")
+def list_cmd(db: Path = DB) -> None:
+    """Print every transaction."""
+    for t in transactions(db):
+        typer.echo(f"{t.date} {t.payee} {t.amount_cents}")
+
+
+@app.command("export")
+def export_cmd(csv: Path = typer.Option(..., "--csv"), db: Path = DB) -> None:
+    """Write every transaction to a CSV file."""
+    if not csv.parent.is_dir():
+        typer.echo(f"folder not found: {csv.parent}", err=True)
+        raise typer.Exit(2)
+    try:
+        write_csv(transactions(db), csv)
+    except OSError as e:
+        typer.echo(f"export failed: {e}", err=True)
+        raise typer.Exit(1) from e
+
+M 100644 inline tests/test_export.py
+data 840
+"""The CSV export."""
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from ledger.export import write_csv
+from ledger.store import Transaction
+
+ROW = Transaction(1, date(2026, 12, 1), "Cafe, \"Uno\"", -250)
+
+
+def test_each_transaction_is_one_row(tmp_path: Path) -> None:
+    write_csv([ROW], tmp_path / "out.csv")
+    lines = (tmp_path / "out.csv").read_text().splitlines()
+    assert lines == ["date,payee,amount_cents", '2026-12-01,"Cafe, ""Uno""",-250']
+
+
+def test_a_failed_write_leaves_the_folder_as_it_was(tmp_path: Path) -> None:
+    def rows():
+        yield ROW
+        raise OSError("disk full")
+
+    (tmp_path / "out.csv").write_text("old")
+    with pytest.raises(OSError):
+        write_csv(rows(), tmp_path / "out.csv")
+    assert [(p.name, p.read_text()) for p in tmp_path.iterdir()] == [("out.csv", "old")]
+
+

@@ -1,0 +1,8 @@
+The maintainer decides each of these:
+
+- For how many days do we keep a note after someone trashes it?
+- Which note wins when saves are concurrent?
+- How big can a note be before the server refuses it?
+- Can teammates read each other's notes?
+- What should sync do while the server is offline?
+- Are older versions of a note kept?

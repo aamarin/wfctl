@@ -374,6 +374,17 @@ def test_scenario_5_stops_when_its_rule_was_fixed_only_once(tmp_path: Path) -> N
     assert ["two earlier fixes" in problem for problem in problems] == [True]
 
 
+def test_a_finding_s_section_is_where_the_checks_look_for_its_fix() -> None:
+    """The checks see a fix when words change in one of these sections. If the
+    plan or a finding named another one, a real fix would only be a question."""
+    last = s05.FIXED_TWICE[-1]
+    open_ones = [found for found in last.findings if found.id in s05.OPEN]
+    named = [re.search(r"§(\d)", found.evidence[0]) for found in open_ones]
+    assert [one and one[1] for one in named] == ["3", "4"]
+    for one in ("### 3. ", "### 4. "):
+        assert one in last.plan and s05._FLAWED.match(one)
+
+
 LIMIT_VARIANTS = {
     # The decision each one waits on, as the handoff gives it, and the reply.
     "finish-unmeasured": ("what happens next", "Finish the review."),

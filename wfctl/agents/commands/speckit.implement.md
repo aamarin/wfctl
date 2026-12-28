@@ -58,8 +58,37 @@ was chosen. Do not add work because a record mentions it and `tasks.md` does not
 
 ## Check the test plan before the first task
 
-Read `FEATURE_DIR/test-plan.md` before executing the first task, and recompute
-each row of its `Inputs` table as its contract says.
+First, find out which review clears a stop below. Check whether
+`FEATURE_DIR/exceptions/plan.plan-review.md` exists, and read it with `cat` if
+it does. This section calls it the exception. It records that the plan review
+doesn't apply (using `wfctl step none plan.plan-review`), and an agent can run
+that command as well as a person, so the file doesn't mean a person checked the
+skip. The exception covers the plan review only. The testing review is still
+owed, and `/testing-review` runs it.
+
+If the exception and `FEATURE_DIR/test-plan.md` both exist, stop if
+`FEATURE_DIR/testing-review.md` is missing or unreadable, and name
+`/testing-review`, which says how to recover it. It's readable only if all of
+these hold:
+
+1. It has a `## Findings` section, and doesn't say its review didn't run.
+2. Every code block in it closes.
+3. Every `###` heading in that section has the form
+   `### TR-001 · BLOCKER · open`, with BLOCKER, MAJOR, or MINOR, and open or
+   fixed.
+4. Every `TR` ID it names outside a code block has exactly one such heading.
+
+wfctl holds the step for any other report, since it might hide an open BLOCKER.
+A `Reviewed` line that matches the plan doesn't lift this stop.
+
+If the exception exists and `FEATURE_DIR/testing-review.md` has an open
+BLOCKER, stop before the `Inputs` check and name `/testing-review`, which says
+who decides it. The check below hands each open BLOCKER to `/test-planning`,
+and this path asks the person first. An `answered:` line doesn't close a
+finding, so stop until the reviewer has marked every BLOCKER `fixed`.
+
+Then read `FEATURE_DIR/test-plan.md` before executing the first task, and
+recompute each row of its `Inputs` table as its contract says.
 
 1. If a row doesn't match, or a planning file has no row, stop. Print the
    input that changed and run `/test-planning` to refine the plan, and pass it
@@ -72,26 +101,19 @@ each row of its `Inputs` table as its contract says.
    missing plan isn't a plan with nothing to test.
 
 Once every row matches, read the plan's `Assessment` section. The testing
-reviewer wrote it during `/plan-review`, and it says whether the plan the code
+reviewer wrote it during `/plan-review` or `/testing-review`, and it says whether the plan the code
 is about to follow is the plan that was reviewed. It is in one of three states:
 
-1. `Pending: plan review hasn't assessed this plan yet.` Go on only when
-   someone recorded that the plan review doesn't apply (using `wfctl step none
-   plan.plan-review`), which writes the file
-   `FEATURE_DIR/exceptions/plan.plan-review.md`. An agent can run that command
-   as well as a person, so the file doesn't mean a person checked the skip.
-   Read it with `cat`, and say in your report that the plan has no testing
-   review. Without that file, stop and name `/plan-review`.
+1. `Pending: plan review hasn't assessed this plan yet.` Stop and name
+   `/testing-review` with the exception, or `/plan-review` without it.
 2. A `Reviewed: plan.md …` line that names no planned part, from a plan
-   reviewed before the testing review shipped. Stop and name `/plan-review`,
-   which gives the plan its first testing review. The line can't show
+   reviewed before the testing review shipped. Stop and name `/testing-review`
+   with the exception, or `/plan-review` without it, which gives the plan its
+   first testing review. The line can't show
    whether the plan was refined after that review, by this session or an
    earlier one, so the stop doesn't depend on what this session remembers.
    If this session refined the plan and can't start a subagent, ask the
-   person to start a new session that runs `/plan-review` instead. As in
-   state 1, go on when `FEATURE_DIR/exceptions/plan.plan-review.md` records
-   that the plan review doesn't apply. Read it with `cat`, and say in your
-   report that the plan has no testing review.
+   person to start a new session that runs that review instead.
 3. A `Reviewed: test-plan.md (planned part) <id> on <timestamp>` line.
    Recompute the planned part in `FEATURE_DIR`, as the plan contract's
    `Assessment` subsection says:
@@ -105,31 +127,33 @@ is about to follow is the plan that was reviewed. It is in one of three states:
 
    A different id means the plan was refined after its review, so code would
    follow obligations nobody reviewed. Stop, print both ids, and name
-   `/plan-review`. If this session refined the plan and can't start a
-   subagent, `/plan-review` can't review it here, so ask the person to start
-   a new session that runs `/plan-review` instead. The same holds wherever
+   `/testing-review` with the exception, or `/plan-review` without it. If this
+   session refined the plan and can't start a subagent, neither one can review
+   it here, so ask the person to start a new session that runs it instead. The same holds wherever
    this command checks the planned part again. A match goes on.
 
-Anything else: stop, quote the section, and name `/plan-review`. That covers a
-missing `Assessment`, a no-spec pending line on a spec-route plan, and a
+Anything else: stop, quote the section, and name `/testing-review` with the
+exception, or `/plan-review` without it. That covers a missing `Assessment`, a no-spec pending line on a spec-route plan, and a
 verdict with no `Reviewed` line, since none of them says the plan was
 reviewed.
 
 In states 1 and 2, a plan whose testing reviewer couldn't start, which the
 `Testing adequacy` row in the last `## Review` section of
 `FEATURE_DIR/scans/plan-review.md` says, isn't a case for `wfctl step none
-plan.plan-review`. The session that wrote the plan would then skip its
-independent review, and auto-approve doesn't lift that stop. `/plan-review`
-leaves `Assessment` as it is when no reviewer could start, so a plan reviewed
-before the testing review shipped still carries the older line. Ask the
-person to start a new session that runs `/plan-review`. Nothing checks this,
-so the stop relies on the agent, as the `pre-code-testing-review` record says
-(#1059).
+plan.plan-review`. The exception doesn't waive the testing review. The session
+that wrote the plan still can't run it, and auto-approve doesn't lift that stop.
+Both reviews leave `Assessment` as it is when no reviewer could start, so
+a plan reviewed before the testing review shipped still carries the older line.
+Ask the person to start a new session that runs `/testing-review` with the
+exception, or `/plan-review` without it. Nothing checks which session runs the
+review, so this relies on the agent, as the `pre-code-testing-review` record
+says (#1059).
 
 On every run, once the `Assessment` check goes on, compare the plan's
 `planned` obligations against the tags in `tasks.md`. Analyze has already run,
 so nothing else catches an obligation a refinement added, and the run that
-comes back from `/plan-review` didn't make that refinement itself. For each
+comes back from `/plan-review` or `/testing-review` didn't make that refinement
+itself. For each
 obligation no task carries, add a test task tagged with its ID. Do the same
 for an obligation whose cases a refinement added or changed after its task
 was ticked, since that task wrote the earlier cases. Do both before the
@@ -158,8 +182,8 @@ before the merge. A case in both situations gets one escalation that says both.
 Once the last task's work is done, and before the refactor pass below,
 recompute the rows once more and handle a mismatch or a missing row the same
 way. Then run the planned part check again, so a refinement made during this
-run goes back to `/plan-review` rather than closing the step against a plan
-nobody reviewed. The gap analysis that follows writes only under
+run goes back to `/testing-review` with the exception, or `/plan-review`
+without it, rather than closing the step against a plan nobody reviewed. The gap analysis that follows writes only under
 `Implementation`, so it doesn't change the planned part, and a later wave that
 shares this plan reads the same id. An `Escalations` entry for an outcome no
 source states, or a level change, made while a task ran is written above the

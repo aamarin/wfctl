@@ -1,6 +1,6 @@
 ---
 name: testing-review
-description: "Review whether a change's testing is adequate, as a reviewer who didn't write it. The pre-code mode reads test-plan.md before any code: on the spec route `/plan-review` runs it first, and on the no-spec route steps 4 and 5 of the design passes run it, after `/test-planning` and again when writing the cases changes the plan, and it writes testing-review.md and the plan's Assessment section. The post-code mode runs as a review group once the code is committed, reads the tests, the run's commits, and the plan's Implementation evidence, and writes one report to the run's reports folder. Neither mode edits the plan."
+description: "Review whether a change's testing is adequate, as a reviewer who didn't write it. The pre-code mode reads test-plan.md before any code: on the spec route `/plan-review` runs it first, or `/testing-review` runs it on its own, and on the no-spec route steps 4 and 5 of the design passes run it, after `/test-planning` and again when writing the cases changes the plan, and it writes testing-review.md and the plan's Assessment section. The post-code mode runs as a review group once the code is committed, reads the tests, the run's commits, and the plan's Implementation evidence, and writes one report to the run's reports folder. Neither mode edits the plan."
 ---
 
 # Testing review
@@ -137,6 +137,10 @@ Each pre-code finding is one gap in the plan, and it carries these fields:
    exemption outside the policy, or a BLOCKER on an `accepted risk`, which
    takes the escalation's `Decides`, or the maintainer when the escalation
    names nobody. `Decides: maintainer` is the usual value.
+9. `Answers read`: on a BLOCKER left open although an `answered:` line names it,
+   each of those lines, quoted whole, and what is still unresolved. A new
+   session has only the files, so this field is how it tells an answer the
+   reviewer already read from a new one, and what it still has to ask.
 
 The report's format, with a full example, is in
 `references/report-format.md`.
@@ -207,6 +211,47 @@ lets the agent answer design questions, not grade its own plan.
    stops the change before code. Step 5 runs it again once the code works,
    when writing the cases changed the plan, and a BLOCKER still open after
    one refinement there stops the change before the refactor.
+3. **On its own.** `/testing-review` runs it without the plan review. Use it
+   when the plan review has an exception, which is the file
+   `exceptions/plan.plan-review.md` in the spec folder. The exception covers the
+   plan review only, so wfctl holds the implement step until this review reads
+   the current plan and leaves no BLOCKER open. Run it in this order:
+   1. **Check the plan.** If `test-plan.md` is missing or empty, a row of its
+      `Inputs` table doesn't match, or a planning file has no row, run
+      `/test-planning` first and pass it no finding ID.
+   2. **Look for a BLOCKER that's already open.** If wfctl can't read
+      the findings in `testing-review.md`, first recover the report as
+      `### Recording the round` says. A missing or empty one has nothing to
+      recover, so go to item 3. If `testing-review.md` has
+      one and the planned part still matches its review, compare the plan's
+      `Open clarifications` with the report. An answer is new if its `answered:`
+      line names the BLOCKER and the BLOCKER's `Answers read` field doesn't quote
+      that line. While any open BLOCKER has no new answer, start no reviewer and
+      go to item 5, since another review of the same plan and the same answers
+      would find the same BLOCKER. This holds after a restart too. Once every
+      open BLOCKER has a new answer, start the reviewer, which reads the answers
+      and decides what they close.
+   3. **Run the review.** Start the reviewer in a fresh context, as
+      `### Independence` says, and record the round, as `### Recording the
+      round` says.
+   4. **Go on.** With no BLOCKER open, invoke `speckit-orchestrate`, which gives
+      the next command.
+   5. **Stop on an open BLOCKER.** If the plan review has an exception, stop
+      before code and ask the person who decides it right away. Don't refine the
+      plan first, since the one refinement above belongs to the no-spec route.
+      Their answer follows step 4 of `.agents/skills/design-passes/SKILL.md`,
+      from the paragraph that starts "A person lifts the stop by answering it".
+      Record each answer as it arrives. Until every open BLOCKER has a new
+      answer, as item 2 defines it, run neither `/test-planning` nor the
+      reviewer, since that paragraph refines the plan for every open BLOCKER.
+      Ask only about the BLOCKERs that still need one. If the reviewer already
+      read an answer to one, say what `Answers read` lists as unresolved, and
+      ask for that. Once each one has a new answer, go on with that paragraph.
+      An `answered:` line on its own lets no code start. wfctl holds the step
+      until the reviewer marks every BLOCKER `fixed`.
+
+   If the plan review has no exception, this review still counts, and
+   `/plan-review` stays required and settles an open BLOCKER.
 
 ### Depth
 
@@ -327,6 +372,34 @@ published with the spec folder. The row gives its disposition and evidence,
 with `material` as its only judgment field. Tell the
 user where the finding came from, who decides, and what they need to decide in
 the conversation instead.
+
+If wfctl refuses the report, it names what it can't read and writes nothing.
+Recover the report before a reviewer overwrites it, since the round's findings
+aren't recorded yet:
+
+1. If the report is missing or empty, or says its review didn't run and names no
+   `TR` finding, it has no findings to keep. Skip this record, and record the
+   report the next review writes. If `findings/testing-review/` holds an earlier
+   round, tell the reviewer to number new findings after the highest ID there,
+   so an old `answered:` line never names a new finding.
+2. Otherwise, copy the damaged report to your scratch folder, have the reviewer
+   correct the format, then record again. If the reviewer has already exited,
+   start one in a fresh context with the report, the refusal, and that one
+   instruction. It changes only what the refusal names:
+   1. If a heading lacks a priority or status wfctl accepts, the reviewer takes
+      it from the finding's own text. If the text doesn't give it, write
+      `BLOCKER` and `open` for what's missing, so the finding still holds the
+      step. Never take it from an earlier round, since the finding may have been
+      reopened since.
+   2. If two findings share an ID, the second one takes the next unused ID.
+
+   Compare the corrected report with your copy before you record it. Check that
+   no finding was added, removed, or changed.
+
+A session that can't run the review, as `### Independence` says, never corrects
+the report itself. If it can't start a reviewer, it stops there too. If the plan
+review has an exception, wfctl holds the implement step until it can read the
+report and no BLOCKER is open.
 
 ### What it doesn't do
 

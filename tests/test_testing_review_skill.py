@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from wfctl._pipeline import pipeline_commands
 from wfctl.arch import _records as _arch
 
 # Resolved through `files("wfctl")` rather than the working tree, as in
@@ -31,6 +32,7 @@ _RUBRIC = _SKILL_DIR / "references" / "pre-code-rubric.md"
 _FORMAT = _SKILL_DIR / "references" / "report-format.md"
 _EXAMPLES = _SKILL_DIR / "examples"
 _PLAN_REVIEW = _AGENTS / "commands" / "plan-review.md"
+_TESTING_REVIEW = _AGENTS / "commands" / "testing-review.md"
 _IMPLEMENT = _AGENTS / "commands" / "speckit.implement.md"
 _DESIGN_PASSES = _AGENTS / "skills" / "design-passes" / "SKILL.md"
 _TEST_PLANNING = _AGENTS / "skills" / "test-planning"
@@ -209,6 +211,143 @@ def test_the_no_spec_review_reads_the_reason_and_leaves_the_spec_question_alone(
     pre = _flat(_section(_SKILL.read_text(), "## Pre-code mode"))
     assert "`exceptions/spec.md`" in pre
     assert "#681" in pre
+
+
+# --- /testing-review, the command -------------------------------------------
+
+
+def test_the_testing_review_command_ships_and_points_to_the_pre_code_mode() -> None:
+    """C8 [O12]. Nothing could start the testing review by name, so an agent
+    whose plan review was skipped had no command to run. The file is a pointer:
+    a rule written here would be a second copy of the skill's, and the two
+    would drift (#1367)."""
+    assert _TESTING_REVIEW.is_file(), "no commands/testing-review.md in the bundle"
+    front, body = _TESTING_REVIEW.read_text().removeprefix("---\n").split("\n---\n", 1)
+    assert "description: " in front
+    assert _SED_GRANT in front
+    assert "Bash(wfctl review findings*)" in front
+    paragraphs = body.strip().split("\n\n")
+    assert len(paragraphs) == 1, paragraphs
+    assert "skills/testing-review/SKILL.md" in body
+    assert "`## Pre-code mode`" in body
+    assert "## Pre-code mode\n" in _SKILL.read_text()
+
+
+def test_every_command_the_hold_names_ships_and_moves_the_pipeline(tmp_path: Path) -> None:
+    """C8 [O12]. The hold names a command no step or pass has, so the check that
+    walks the step table can't see it. If the file were missing, the agent would
+    be sent to nothing. If the prompt hook didn't know the command, a run
+    started with it would stop after one turn (#1367)."""
+    hold = {"/testing-review", "/test-planning"}
+
+    assert hold <= pipeline_commands(tmp_path)
+    for command in sorted(hold):
+        assert (_AGENTS / "commands" / f"{command.removeprefix('/')}.md").is_file(), command
+
+
+def _on_its_own() -> str:
+    """The entry for `/testing-review`, up to the end of `### Who runs it`."""
+    who = _section(_SKILL.read_text(), "### Who runs it")
+    assert "\n3. **On its own.**" in who, "no entry for /testing-review"
+    return _flat(who[who.index("\n3. **On its own.**") :])
+
+
+def test_the_testing_review_says_how_it_runs_on_its_own() -> None:
+    """C9 [O14] of #1367. The skill named two hosts, and neither runs once the
+    plan review has an exception. The entry says what comes before the review,
+    how it starts, and where the run goes afterwards."""
+    entry = _on_its_own()
+    assert "`/testing-review`" in entry
+    before = entry[: entry.index("Start the reviewer in a fresh context")]
+    assert "`test-plan.md` is missing or empty" in before
+    assert "a row of its `Inputs` table doesn't match" in before
+    assert "a planning file has no row" in before
+    assert "run `/test-planning` first and pass it no finding ID" in before
+    assert "as `### Independence` says" in entry
+    assert "as `### Recording the round` says" in entry
+    assert "With no BLOCKER open, invoke `speckit-orchestrate`" in entry
+
+
+def test_an_open_blocker_on_its_own_path_goes_to_the_person_right_away() -> None:
+    """C9 [O14] of #1367, PR-026. A restarted session couldn't tell whether one
+    allowed refinement was already used, so the maintainer removed it. The
+    answer follows the paragraph `design-passes` already has. The entry points to
+    it by its opening words, so this fails if that file rewords them, and it
+    gives no table or steps of its own for kinds of answer."""
+    entry = _on_its_own()
+    opening = "A person lifts the stop by answering it"
+    assert "stop before code and ask the person who decides it right away" in entry
+    assert "Don't refine the plan first" in entry
+    assert "step 4 of `.agents/skills/design-passes/SKILL.md`" in entry
+    assert f'"{opening}"' in entry
+    assert f"{opening}: the person its `Decides` names" in _step_4()
+    assert "|" not in entry
+    assert "defer" not in entry
+    # The no-spec route keeps the refinement this path leaves out.
+    who = _flat(_section(_SKILL.read_text(), "### Who runs it"))
+    assert "An open BLOCKER goes back to `/test-planning` once" in who
+
+
+def test_the_reviewer_runs_again_only_once_every_open_blocker_has_a_new_answer() -> None:
+    """C9 [O14] of #1367, PR-041. A deferral changes nothing in the plan, so on a
+    host with no subagents a new session has to be able to start the reviewer, or
+    the hold would stay for good. It starts one only when every open BLOCKER has a
+    new answer. One answered out of two still starts nothing, and an answer alone
+    still lets no code start."""
+    entry = _on_its_own()
+    look = entry[entry.index("**Look for a BLOCKER that's already open.**") :]
+    look = look[: look.index("**Run the review.**")]
+    assert "the planned part still matches its review" in look
+    assert "While any open BLOCKER has no new answer, start no reviewer and go to item 5" in look
+    assert "Once every open BLOCKER has a new answer, start the reviewer" in look
+    # The paragraph in `design-passes` refines the plan for every open BLOCKER
+    # after any answer, so an agent sent there with one answer of two could close
+    # the other with nobody asked (code run 001, c1, c2).
+    stop = entry[entry.index("**Stop on an open BLOCKER.**") :]
+    assert "Record each answer as it arrives" in stop
+    waiting = (
+        "Until every open BLOCKER has a new answer, as item 2 defines it, run neither "
+        "`/test-planning` nor the reviewer"
+    )
+    assert waiting in stop
+    assert "Once each one has a new answer, go on with that paragraph" in stop
+    assert "An `answered:` line on its own lets no code start" in entry
+    assert "until the reviewer marks every BLOCKER `fixed`" in entry
+
+
+def test_an_answer_the_reviewer_already_read_starts_no_second_review() -> None:
+    """C9 [O14] of #1367, code run 003. The entry check counted any `answered:`
+    line, so after a restart an answer the reviewer had found insufficient started
+    another review of the same plan. The report is what a new session can read, so
+    the reviewer quotes the answer there and says what it leaves unresolved. Both
+    items use that one definition, and the agent asks only for what's missing."""
+    entry = _on_its_own()
+    assert (
+        "An answer is new if its `answered:` line names the BLOCKER and the BLOCKER's "
+        "`Answers read` field doesn't quote that line" in entry
+    )
+    assert "This holds after a restart too" in entry
+    stop = entry[entry.index("**Stop on an open BLOCKER.**") :]
+    assert "Ask only about the BLOCKERs that still need one" in stop
+    assert "say what `Answers read` lists as unresolved, and ask for that" in stop
+    # A date or a time would be a second way to tell, and the two could disagree.
+    assert "before that review" not in entry
+
+    fields = _flat(_section(_SKILL.read_text(), "### Findings"))
+    assert "`Answers read`: on a BLOCKER left open although an `answered:` line names it" in fields
+    report = _flat((_SKILL.parent / "references" / "report-format.md").read_text())
+    assert "The field quotes each of those lines whole, then says what is still unresolved" in report
+    assert "Each re-review writes the field again" in report
+
+
+def test_running_it_with_no_exception_leaves_the_plan_review_required() -> None:
+    """C9 [O19] of #1367. The command can be typed on any branch. Without this
+    line, an agent could take a current testing review as the plan review."""
+    entry = _on_its_own()
+    assert (
+        "If the plan review has no exception, this review still counts, and "
+        "`/plan-review` stays required" in entry
+    )
 
 
 # --- The references and examples -------------------------------------------
@@ -742,7 +881,7 @@ def test_implement_stops_on_an_assessment_in_no_named_state() -> None:
     `Reviewed` line left the agent to guess, and a check that doesn't fire
     reads as a pass (P2; code review c2, c3)."""
     text = _flat(_IMPLEMENT.read_text())
-    assert "Anything else: stop, quote the section, and name `/plan-review`." in text
+    assert "Anything else: stop, quote the section, and name" in text
 
 
 def test_implement_compares_obligations_with_task_tags_on_every_run() -> None:
@@ -1349,13 +1488,40 @@ def test_the_sign_off_stop_names_a_walkthrough_that_wasnt_run() -> None:
 
 def test_the_record_says_which_stops_rely_on_the_agent() -> None:
     """The record called the sign-off stop guidance on the grounds that no
-    check can read it, which every literal marker on the list contradicts, and
-    it didn't say the `step none` skip relies on the agent too (code run 013,
-    c1, c2, c3)."""
+    check can read it, which every literal marker on the list contradicts
+    (code run 013, c1, c2, c3). Going on past an unreviewed plan was a third
+    stop here until wfctl held the step itself (#1367)."""
     record = _flat((_ARCH / "pre-code-testing-review.md").read_text())
     assert "no field a check can read" not in record
-    assert "`wfctl step none plan.plan-review`" in record
     assert "#1059" in record
+    stops = record[record.index("Two of these stops rely on the agent") : record.index("Most open questions")]
+    assert "1. Nothing checks which session ran the review" in stops
+    assert "2. `wfctl review agent-sign-off` doesn't check" in stops
+    assert "3. " not in stops
+    assert "step none" not in stops
+
+
+def test_the_record_says_wfctl_holds_implement_until_a_testing_review() -> None:
+    """C14 [O17] of #1367. The record let an exception for the plan review carry
+    an unreviewed test plan into code. It now names wfctl as what holds the step,
+    limits the exception to the plan review, and leaves the answer to a BLOCKER
+    with the design passes, since a second set of steps here left cases out each
+    time it was corrected."""
+    text = (_ARCH / "pre-code-testing-review.md").read_text()
+    record = _flat(text)
+    assert "The exception covers the plan review only." in record
+    assert (
+        "wfctl holds `implement` while a task is incomplete until a testing review "
+        "names the current planned part and leaves no BLOCKER open" in record
+    )
+    assert "the agent runs the testing review on its own with `/testing-review`" in record
+    assert "If a BLOCKER is open, the hold waits for a person" in record
+    assert (
+        "The answer is given, recorded, and reviewed the way step 4 of the design "
+        "passes already says" in record
+    )
+    log = text[text.index("## Log") :]
+    assert re.search(r"^- \S+ +amended +— .*#1367", log, re.MULTILINE)
 
 
 def test_the_plans_author_asks_for_a_new_session_instead_of_rerunning() -> None:
@@ -1393,12 +1559,12 @@ def test_the_body_copies_each_answer_whole() -> None:
 
 def test_the_record_covers_every_stop_and_the_code_it_changed() -> None:
     """The record said wfctl's code doesn't change after c633a7b changed the cap
-    line, said two stops rely on the agent when three do, and left out the stop
-    on a testing policy departure, which the cap line also left out (code run
-    014, c1, c2, c3)."""
+    line, and left out the stop on a testing policy departure, which the cap
+    line also left out (code run 014, c1, c2, c3). It named three stops that
+    rely on the agent until #1367 gave wfctl the one on an unreviewed plan."""
     record = _flat((_ARCH / "pre-code-testing-review.md").read_text())
     assert "wfctl's code doesn't change" not in record
-    assert "Three of these stops rely on the agent" in record
+    assert "Two of these stops rely on the agent" in record
     assert "departs from the testing policy" in record
 
 
@@ -1812,7 +1978,7 @@ def test_the_depth_rule_lets_a_cited_exception_record_claim_the_exemption() -> N
     )
 
 
-def test_implement_sends_a_plan_with_the_older_review_line_to_plan_review() -> None:
+def test_implement_sends_a_plan_with_the_older_review_line_to_a_review() -> None:
     """A plan reviewed before the testing review shipped carries a
     `Reviewed: plan.md` line that names no planned part, and implement went
     on past it. When implement refined that plan for a changed input, or
@@ -1821,26 +1987,134 @@ def test_implement_sends_a_plan_with_the_older_review_line_to_plan_review() -> N
     didn't hold across a restart, since nothing on disk records the
     refinement (code run 024, c1, c2, c3), so the line always stops."""
     text = _flat(_IMPLEMENT.read_text())
-    assert (
-        "Stop and name `/plan-review`, which gives the plan its first testing "
-        "review." in text
-    )
+    state_2 = text[text.index("2. A `Reviewed: plan.md …` line") : text.index("3. A `Reviewed: test-plan.md")]
+    assert "Stop and name" in state_2
+    assert "which gives the plan its first testing review" in state_2
     assert "since the plan review already accepted it" not in text
     assert "if this run refined it" not in text
 
 
-def test_a_recorded_plan_review_skip_lets_the_older_review_line_go_on() -> None:
-    """Implement let a pending plan go on once a skip of the plan review was
-    recorded, but always stopped on the older `Reviewed: plan.md` line. A
-    person who skipped the plan review for a feature reviewed before the
-    upgrade still met the stop, and `/plan-review` then reviewed a pass they
-    had skipped (code run 025, c1)."""
-    text = _flat(_IMPLEMENT.read_text())
-    state_2 = text[text.index("2. A `Reviewed: plan.md …` line") : text.index("3. A `Reviewed: test-plan.md")]
-    assert (
-        "go on when `FEATURE_DIR/exceptions/plan.plan-review.md` records that "
-        "the plan review doesn't apply" in state_2
-    )
+# Which command clears a stop on an unreviewed plan, as `speckit.implement.md`
+# writes it at each one.
+_WHICH_REVIEW = "`/testing-review` with the exception, or `/plan-review` without it"
+
+
+def _plan_check() -> str:
+    """The part of the command that runs before the first task."""
+    return _flat(_section(_IMPLEMENT.read_text(), "## Check the test plan before the first task"))
+
+
+@pytest.mark.parametrize(("start", "end"), [
+    ("1. `Pending: plan review hasn't assessed", "2. A `Reviewed: plan.md …` line"),
+    ("2. A `Reviewed: plan.md …` line", "3. A `Reviewed: test-plan.md"),
+    ("A different id means the plan was refined", "Anything else:"),
+    ("Anything else:", "a plan whose testing reviewer couldn't start"),
+    ("Then run the planned part check again", "The gap analysis that follows"),
+], ids=["pending", "older line", "refined", "no named state", "after the last task"])
+def test_implement_names_the_review_an_unreviewed_plan_needs(start: str, end: str) -> None:
+    """C10 [O15] of #1367. With an exception for the plan review, the first two
+    states let the agent go on to code with no testing review, and the others
+    named `/plan-review`, which the exception had just skipped. Each stop now
+    holds either way and names the review that clears it."""
+    text = _plan_check()
+    state = text[text.index(start) : text.index(end)]
+
+    assert _WHICH_REVIEW in state
+    assert "go on when" not in state.lower()
+
+
+def test_implement_stops_on_an_open_blocker_before_it_checks_the_inputs() -> None:
+    """C10 [O15] of #1367. The `Inputs` check passes each open BLOCKER to
+    `/test-planning`, which would fix one a person hasn't decided yet. With the
+    exception, the person is asked first, so this stop has to come before it.
+    It reads the finding's own status, so an answer on its own doesn't pass."""
+    text = _plan_check()
+    opening = "If the exception exists and `FEATURE_DIR/testing-review.md` has an open BLOCKER, stop"
+    assert opening in text
+    stop = text.index(opening)
+
+    assert stop < text.index("recompute each row of its `Inputs` table")
+    said = text[stop : text.index("recompute each row of its `Inputs` table")]
+    assert "name `/testing-review`" in said
+    assert "An `answered:` line doesn't close a finding" in said
+
+
+def test_implement_stops_on_a_report_wfctl_cant_read() -> None:
+    """CodeRabbit on PR #1430. With the exception and a matching `Reviewed`
+    line, the command went on past a missing or damaged `testing-review.md`,
+    since it stopped only on a BLOCKER it could read. wfctl holds the step for
+    both, because the report might hold an open BLOCKER. The stop comes before
+    the BLOCKER check, which needs a report it can read. The command isn't
+    granted `wfctl status`, so it says what a readable report looks like and
+    stops on anything else. A list of bad forms missed one twice (security run
+    005, code run 005). `test_a_report_wfctl_cant_read_holds_the_step` shows
+    wfctl holds for each condition."""
+    text = _plan_check()
+    opening = "stop if `FEATURE_DIR/testing-review.md` is missing or unreadable, and name `/testing-review`"
+    assert opening in text
+    stop = text.index(opening)
+    blocker = text.index("has an open BLOCKER, stop")
+    said = text[stop:blocker]
+
+    assert stop < blocker < text.index("recompute each row of its `Inputs` table")
+    for readable in (
+        "It's readable only if all of these hold",
+        "has a `## Findings` section, and doesn't say its review didn't run",
+        "Every code block in it closes",
+        "Every `###` heading in that section has the form `### TR-001 · BLOCKER · open`",
+        "with BLOCKER, MAJOR, or MINOR, and open or fixed",
+        "Every `TR` ID it names outside a code block has exactly one such heading",
+    ):
+        assert readable in said, readable
+    assert "`### TR-001 · BLOCKER · open`" in _IMPLEMENT.read_text(), "split across lines"
+
+
+def test_a_damaged_report_has_a_way_back_that_keeps_its_findings() -> None:
+    """CodeRabbit on PR #1430. The skill has the agent record the earlier round
+    before a reviewer overwrites the report, wfctl refuses to record a damaged
+    one, and nothing said what to do next. The recovery is the one
+    `/plan-review` already gives. The plan's author doesn't make the
+    correction, and a priority nobody can read becomes a BLOCKER rather than a
+    closed finding. An earlier round never supplies one, since the finding may
+    have been reopened since, and an old `fixed` would lift the hold."""
+    skill = _SKILL.read_text()
+    recording = _flat(_section(skill, "### Recording the round"))
+    opening = "If wfctl refuses the report"
+    assert opening in recording
+    recovery = recording[recording.index(opening) :]
+
+    for said in (
+        "before a reviewer overwrites it",
+        "have the reviewer correct the format, then record again",
+        "a priority or status wfctl accepts",
+        "changes only what the refusal names",
+        "Check that no finding was added, removed, or changed",
+        "write `BLOCKER` and `open`",
+        "never corrects the report itself",
+        "wfctl holds the implement step until",
+    ):
+        assert said in recovery, said
+    assert "Never take it from an earlier round" in recovery
+    copy = "copy the damaged report to your scratch folder"
+    assert copy in recovery
+    copied = recovery.index(copy)
+    assert copied < recovery.index("have the reviewer correct the format")
+    assert "Compare the corrected report with your copy" in recovery
+    assert "number new findings after the highest ID" in recovery
+    assert "have the reviewer correct the format, then record again" in _flat(_PLAN_REVIEW.read_text()).lower()
+
+    alone = _flat(_section(skill, "### Who runs it"))
+    look = alone[alone.index("**Look for a BLOCKER that's already open.**") : alone.index("**Run the review.**")]
+    assert "`### Recording the round` says" in look[: look.index("compare the plan's")]
+
+
+def test_implement_says_what_the_exception_covers() -> None:
+    """C10 [O15] of #1367. The exception was read as a pass on both reviews,
+    because the command said to go on once it existed."""
+    text = _plan_check()
+
+    assert "The exception covers the plan review only" in text
+    assert "say in your report that the plan has no testing review" not in text
 
 
 def test_a_recorded_skip_doesnt_stand_in_for_a_reviewer_that_couldnt_start_in_either_state() -> None:
@@ -1859,20 +2133,50 @@ def test_a_recorded_skip_doesnt_stand_in_for_a_reviewer_that_couldnt_start_in_ei
     assert "isn't a case for" not in state_1
 
 
-def test_the_contracts_implement_row_names_every_stop_on_assessment() -> None:
-    """The plan contract's table said implement stops naming `/plan-review`
-    only when the planned part changed, after implement also stopped on a
-    pending line and on the older `Reviewed: plan.md` line (code run 025,
-    c1). Its next wording read as if a recorded skip lifted every stop, and
-    it left out the stop on an `Assessment` in no named state (code run 026,
-    c1, c2, c3)."""
-    contract = _flat(_CONTRACT.read_text())
-    assert (
-        "stops naming `/plan-review` when the planned part changed, when "
-        "`Assessment` is in no named state, and when it reads a pending line "
-        "or the older `Reviewed: plan.md` line with no plan-review skip "
-        "recorded" in contract
-    )
+def test_the_contracts_implement_row_and_the_command_state_the_same_stops() -> None:
+    """C15 [O20] of #1367. The row left out stops the command made (code runs
+    025 and 026), and then said a recorded skip lifts two of them, which #1367
+    makes wrong. A planning agent reads the row to learn what implement does
+    with its plan, so each stop has to appear in both files."""
+    table = _section(_CONTRACT.read_text(), "## How each step uses the plan")
+    row = next(line for line in table.splitlines() if line.startswith("| implement |"))
+    command = _plan_check()
+
+    assert _WHICH_REVIEW in row and _WHICH_REVIEW in command
+    for in_row, in_command in (
+        ("the planned part changed", "A different id means the plan was refined"),
+        ("`Assessment` is in no named state", "Anything else: stop"),
+        ("a pending line", "`Pending: plan review hasn't assessed this plan yet.` Stop"),
+        ("the older `Reviewed: plan.md` line", "2. A `Reviewed: plan.md …` line"),
+        ("With the exception, it also stops on an open BLOCKER and names `/testing-review`",
+         "has an open BLOCKER, stop"),
+        ("does the same for a `testing-review.md` that's missing or that wfctl can't read",
+         "stop if `FEATURE_DIR/testing-review.md` is missing or unreadable"),
+    ):
+        assert in_row in row, in_row
+        assert in_command in command, in_command
+    assert "with no plan-review skip recorded" not in row
+
+
+def test_the_paragraphs_around_the_stops_name_both_reviews() -> None:
+    """C19 [O24] of #1367. Two paragraphs said only `/plan-review`: the one about
+    a reviewer that couldn't start, which keeps its rule, and the one about a run
+    that comes back from its review. An agent on the exception's path would have
+    read neither as its own case."""
+    text = _plan_check()
+    unavailable = text[text.index("a plan whose testing reviewer couldn't start") : text.index("On every run, once")]
+    assert _WHICH_REVIEW in unavailable
+    assert "Ask the person to start a new session" in unavailable
+    assert "auto-approve doesn't lift that stop" in unavailable
+    assert "comes back from `/plan-review` or `/testing-review` didn't make that refinement itself" in text
+
+
+def test_plan_review_says_an_exception_leaves_the_testing_review_owed() -> None:
+    """C19 [O24] of #1367. The command told an agent to come back to it for the
+    testing review after a person had skipped it."""
+    text = _flat(_PLAN_REVIEW.read_text())
+    assert "The testing review is still required, and wfctl holds the implement step until `/testing-review` has run" in text
+    assert "Running this command is still the way to record one" not in text
 
 
 def _step_5() -> str:

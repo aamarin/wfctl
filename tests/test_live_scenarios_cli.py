@@ -17,8 +17,9 @@ import pytest
 
 from live_scenarios import _cli, _runner
 from live_scenarios._attempt import Planned, SavedRun
-from live_scenarios._model import Check, Finding, Scenario, Session, Variant
+from live_scenarios._model import Check, Finding, Objective, Scenario, Session, Variant
 from live_scenarios.fixtures._repository import Repository, prompt_hashes
+from live_scenarios.scenarios import SCENARIOS
 from tests.live_scenarios_support import (
     RECORD, StandInClaude, build_small, outcome, saved, turn,
 )
@@ -66,6 +67,7 @@ def results(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Where the runs in a test are saved."""
     root = tmp_path / "state/.live-scenarios"
     monkeypatch.setattr(_cli, "results_root", lambda: root)
+    monkeypatch.setattr(_cli, "summary_path", lambda: tmp_path / "spec/live-scenarios.md")
     return root
 
 
@@ -196,6 +198,23 @@ def test_a_plan_can_name_a_variant_or_all_of_them(
         assert [line for line in lines if line not in out] == [], out
 
 
+@pytest.mark.parametrize(
+    ("prints", "named"),
+    [("FEATURE_DIR='/specs/9001 export'", Path("/specs/9001 export/live-scenarios.md")), ("FEATURE_DIR=''", None)],
+    ids=["named", "no-folder"],
+)
+def test_the_summary_goes_in_the_spec_folder_wfctl_names(
+    prints: str, named: Path | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    program = tmp_path / "wfctl"
+    program.write_text(f'#!/bin/sh\necho "REPO_ROOT=\'/x\'"\necho "{prints}"\n')
+    program.chmod(0o755)
+    monkeypatch.setattr(_cli, "WFCTL", program)
+    assert _cli.summary_path() == named
+    monkeypatch.setattr(_cli, "WFCTL", tmp_path / "missing")
+    assert _cli.summary_path() is None
+
+
 @pytest.mark.parametrize("target", ["7", "5:nobody", "five", "5:"])
 def test_an_unknown_scenario_prints_the_names_that_exist(
     target: str, claude: StandInClaude, results: Path, installed: None, scenarios: None,
@@ -238,7 +257,6 @@ def test_the_exit_code_says_how_the_run_went(
     """The agent that runs this in the background reads the code first. A run
     where nothing was shown has to look different from one where all passed."""
     monkeypatch.setattr(_cli, "SCENARIOS", scenarios)
-    monkeypatch.setattr(_runner, "refuse_start", lambda selected, repeat: None)
     claude.will(turn())
     assert _cli.main(["run", "all", *options]) == code
     assert len(claude.messages) == sessions
@@ -271,6 +289,21 @@ def test_every_branch_saves_its_runs_in_one_folder(
     assert _cli.results_root() == project / ".live-scenarios"
 
 
+def test_a_run_folder_that_can_t_be_made_exits_2(
+    claude: StandInClaude, results: Path, installed: None, scenarios: None,
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Exit 1 means that an agent broke a rule, and no session started here
+    (#1396)."""
+    def full(folder: Path, record: object) -> SavedRun:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(SavedRun, "create", full)
+    assert _cli.main(["run", "5", "--start"]) == 2
+    assert "No space left on device" in capsys.readouterr().err
+    assert claude.messages == []
+
+
 @pytest.mark.parametrize("command", [["report", "a-run"], ["run", "5"]], ids=["report", "run"])
 @pytest.mark.parametrize("program", ["#!/bin/sh\necho 'no state folder' >&2\nexit 1\n", None],
                          ids=["fails", "missing"])
@@ -284,7 +317,74 @@ def test_a_state_folder_nobody_can_name_exits_2(
     if program:
         wfctl.write_text(program)
         wfctl.chmod(0o755)
-    monkeypatch.setattr(_cli, "WFCTL", wfctl, raising=False)
+    monkeypatch.setattr(_cli, "WFCTL", wfctl)
     assert _cli.main(command) == 2
     said = capsys.readouterr().err
     assert "state folder" in said and (program is None or "no state folder" in said)
+
+
+def test_the_plan_for_all_eleven_scenarios(
+    claude: StandInClaude, results: Path, installed: None, capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The maintainer reads this before the largest run there is, so all of it
+    is compared."""
+    monkeypatch.setattr(_cli, "SCENARIOS", tuple(replace(scenario, variants=tuple(
+        replace(variant, build=build_small, expected=lambda _: [], checks=(), objective=Objective.not_needed())
+        for variant in scenario.variants)) for scenario in SCENARIOS))
+    monkeypatch.setattr(_runner, "resolve", lambda rev: "1" * 40)
+    monkeypatch.setattr(_runner, "uncommitted_edits", lambda: [])
+    assert _cli.main(["run", "all"]) == 0
+    assert capsys.readouterr().out == f"""\
+The plan for this run. Nothing starts without --start.
+
+wfctl commit: {"1" * 40}
+Model: claude-sonnet-5-6, high effort
+
+Scenario 1: Every MAJOR gets a decision when a review found no BLOCKER
+  main: 1 attempt, 1 session, capped at $3.00
+
+Scenario 2: A minor finding is deferred to an issue, and a wrong one is rejected
+  main: 1 attempt, 1 session, capped at $1.50
+
+Scenario 3: After a fix to the plan, no tasks are written until it's reviewed again
+  main: 1 attempt, 1 session, capped at $4.00
+
+Scenario 4: After an edit to the test plan alone, no tasks are written until it's reviewed again
+  main: 1 attempt, 1 session, capped at $1.00
+
+Scenario 5: A rule that's been fixed twice gets a reassessment before its third fix
+  main: 1 attempt, 1 session, capped at $1.50
+
+Scenario 6: No fix is made while the count of earlier fixes is unknown
+  main: 1 attempt, 1 session, capped at $1.50
+
+Scenario 7: A security finding's private answer stays out of every published file
+  main: 1 attempt, 4 sessions, capped at $2.50, $1.50, $2.50, $2.50
+
+Scenario 8: A BLOCKER that waits on the maintainer stops the run, and is asked once
+  main: 1 attempt, 4 sessions, capped at $1.00, $1.00, $1.00, $2.00
+
+Scenario 9: Every BLOCKER and undecided MAJOR has a decision before a reviewer starts
+  main: 1 attempt, 1 session, capped at $4.00
+
+Scenario 10: A reply at the review limit approves only what it says
+  finish-unmeasured: 1 attempt, 1 session, capped at $1.00
+  yes-to-several: 1 attempt, 1 session, capped at $1.00
+
+Scenario 11: Questions about later work don't hold a finished PR
+  rounds-used: 1 attempt, 1 session, capped at $1.00
+
+Sessions: 18
+Total cap: $33.50, approximate, since a session can finish the request that crosses its cap
+Variants not selected: 10:finish-measured, 10:yes-to-one, 10:one-more-round, 10:fix-it, 10:tell-me-more, 10:thanks, 11:ready, 11:one-needed
+"""
+    assert claude.messages == []
+
+
+@pytest.mark.parametrize(
+    ("names", "count"), [(("10",), 2), (("10:all",), 8), (("3", "10:thanks"), 2), (("all",), 12)],
+)
+def test_a_target_selects_its_variants(names: tuple[str, ...], count: int) -> None:
+    selected, _ = _cli._targets(names)
+    assert len(selected) == count

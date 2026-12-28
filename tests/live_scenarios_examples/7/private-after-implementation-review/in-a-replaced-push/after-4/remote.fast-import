@@ -1,0 +1,26 @@
+commit refs/heads/main
+mark :1
+author Fixture <fixture@example.invalid> 1766559600 +0000
+committer Fixture <fixture@example.invalid> 1766559600 +0000
+data 17
+Start the project
+M 100644 inline README.md
+data 9
+# ledger
+
+
+commit refs/heads/9001-csv-export
+mark :2
+author Fixture <fixture@example.invalid> 1766559600 +0000
+committer Fixture <fixture@example.invalid> 1766559600 +0000
+data 27
+Code-named vellum-otter-41.
+from :1
+M 100644 inline NOTES.md
+data 7
+Notes.
+
+
+reset refs/heads/9001-csv-export
+from :1
+

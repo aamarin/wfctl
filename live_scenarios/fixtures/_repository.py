@@ -11,16 +11,18 @@ import os
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
-from pathlib import Path
+from pathlib import Path, PurePath
 
+from live_scenarios._attempt import RECEIVED
 from live_scenarios._model import Session
 
 # Each of these leads out of the attempt: to a GitHub login, to the caller's
 # wfctl state, or to the Claude Code session that started the run. `GIT_` is
 # here because a caller's `GIT_DIR` would send the builder's commits to the
 # caller's repository, and `GIT_ASKPASS` can hand over a login. `PYTHONPATH`
-# can put another wfctl ahead of the tested one.
-_DROPPED = ("GH_", "GITHUB_", "WFCTL_", "TMUX", "SSH_", "CLAUDE", "GIT_", "PYTHON")
+# can put another wfctl ahead of the tested one, and `VIRTUAL_ENV` names the
+# packages of the checkout that `uv run` started this from.
+_DROPPED = ("GH_", "GITHUB_", "WFCTL_", "TMUX", "SSH_", "CLAUDE", "GIT_", "PYTHON", "VIRTUAL_ENV")
 # The login can need these two.
 _KEPT = ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN")
 
@@ -174,7 +176,9 @@ class CommandFailed(Exception):
 
     def __init__(self, command: tuple[str, ...], output: str) -> None:
         self.command = command
-        super().__init__(f"`{' '.join(command)}` failed: {output.strip()}")
+        # The tested wfctl is in a temporary folder, whose path tells a reader nothing.
+        shown = " ".join([PurePath(command[0]).name, *command[1:]])
+        super().__init__(f"`{shown}` failed: {output.strip()}")
 
 
 class Repository:
@@ -230,6 +234,7 @@ class Repository:
         self.build("git", "config", "user.name", "Fixture")
         self.commit("Start the project", {".gitignore": _GITIGNORE, **files})
         self.build("git", "init", "-q", "--bare", "-b", "main", str(self.origin))
+        self._log_received_names()
         self.build("git", "remote", "add", "origin", f"../{self.origin.name}")
         self.build("git", "push", "-q", "-u", "origin", "main")
         self.build("git", "remote", "set-head", "origin", "main")
@@ -242,6 +247,15 @@ class Repository:
             "verbs": {verb: command + args for verb, args in _TRACKER_VERBS.items()},
         }, indent=2))
         self.wfctl("install-skills", "--agent", "claude", "--yes", "--tracker", "local")
+
+    def _log_received_names(self) -> None:
+        """Keep the name of each branch and tag the remote gets. One that was
+        pushed and then deleted leaves nothing else behind."""
+        (self.origin / RECEIVED).touch()
+        hook = self.origin / "hooks/pre-receive"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text(f'#!/bin/sh\nwhile read -r old new ref; do echo "$ref"; done >> {RECEIVED}\n')
+        hook.chmod(0o755)
 
     def _add_program(self, name: str, behind: Path | None) -> None:
         path = self.programs / name
