@@ -68,8 +68,8 @@ only notes which signal arrived, so nothing raises inside Python's
 wfctl waits in its own loop, which checks the command, the time limit, and the
 noted signals, and sleeps for at most 0.05 seconds between checks. A noted
 signal ends the loop. wfctl then kills the command's group, waits for it, calls
-`on_end`, puts the caller's handlers back, and sends itself the first noted
-signal. The caller's handler raises as it did before.
+`on_end`, and puts the caller's handlers back. It sends itself the noted signals
+in order until the caller's handler raises, as it did before.
 
 The system holds back the three signals while the handlers are being swapped, so
 a signal that lands partway can't leave some of them behind.
