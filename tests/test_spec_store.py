@@ -1659,3 +1659,27 @@ def test_a_folder_whose_only_change_is_a_measurement_reads_as_stored(
         "✓ spec dir already stored on origin/specs-trunk",
         "ℹ left out 2 measurement files, which stay private",
     ]
+
+
+def test_a_store_that_cannot_list_the_unpushed_commits_pushes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O5. One of those commits can hold a measurement, and reading a failed
+    listing as "none does" would publish it."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md")
+    real = subprocess.run
+
+    def fails_to_list(argv: list[str], **kwargs: object) -> object:
+        if "log" in argv and "-c" in argv:
+            return subprocess.CompletedProcess(argv, 128, "", "fatal: bad object")
+        return real(argv, **kwargs)  # type: ignore[call-overload]
+
+    monkeypatch.setattr(_spec_store.subprocess, "run", fails_to_list)
+
+    result = _store(env)
+
+    assert result.outcome == "git_failed"
+    assert "bad object" in (result.message or "")
+    monkeypatch.undo()
+    assert f"{BRANCH}/spec.md" not in _remote_files(env.remote)

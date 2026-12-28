@@ -167,6 +167,7 @@ def test_a_path_set_from_a_worktree_is_saved_in_the_main_checkout(sync: Sync) ->
 
 @pytest.mark.parametrize("which, reason", [
     ("main", "it's the code repository"),
+    ("code-worktree", "it's the code repository"),
     ("specs", "it's the spec store"),
     ("state", "it's the state repository"),
     ("link", "it's the spec store"),
@@ -181,12 +182,15 @@ def test_a_folder_that_cannot_hold_private_measurements_is_refused(
     """C16 (O14). The spec store can be public, and a folder with nowhere to
     push would leave the user thinking the measurements are backed up."""
     path = {
-        "main": sync.main, "specs": sync.specs, "state": sync.state,
+        "main": sync.main, "code-worktree": sync.tmp / "wt", "specs": sync.specs, "state": sync.state,
         "link": sync.tmp / "link", "inside": sync.private / "sub",
         "plain": sync.tmp / "plain", "missing": sync.tmp / "nowhere", "no-upstream": sync.private,
     }[which]
     if which == "link":
         path.symlink_to(sync.specs)
+    if which == "code-worktree":
+        _git(sync.main, "worktree", "add", "-q", "-b", "notes", str(path))
+        _git(sync.main, "remote", "remove", "origin")
     if which in ("inside", "plain"):
         path.mkdir()
     if which == "no-upstream":

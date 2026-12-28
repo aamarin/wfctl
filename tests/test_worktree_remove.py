@@ -1451,6 +1451,44 @@ def test_an_error_and_a_failed_measurement_print_how_to_save_the_files_first(
 
 
 @pytest.mark.real_removal_measure
+def test_a_spec_folder_that_cannot_be_looked_up_still_gets_its_command(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None,
+) -> None:
+    """O29. The same broken manifest can be why the hook failed. Leaving the
+    command out would tell the user everything else is saved when it isn't."""
+    repo = _worktree(tmp_path)
+    monkeypatch.setattr("wfctl.session.check_unsaved", _raise(RuntimeError("disk on fire")))
+    monkeypatch.setattr("wfctl.cli.resolve_spec_dir", _raise(ValueError("bad manifest")))
+    _breaks(monkeypatch, "raises")
+
+    code, out = _remove(repo)
+
+    assert code == 1, out
+    assert f"cd {repo.worktree} && wfctl store specs --overwrite" in out
+
+
+@pytest.mark.real_removal_measure
+def test_an_earlier_measurement_does_not_pass_for_this_one(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None,
+) -> None:
+    """C11 (O9). The earlier files are valid and match each other, so only their
+    time shows that nothing was written now."""
+    import wfctl.evidence._measure._saved as saving
+
+    repo = _worktree(tmp_path)
+    folder = _private(repo.main, repo.branch)
+    assert _remove(repo)[0] == 0
+    monkeypatch.setattr(f"{_COLLECT}.collect", lambda *_a, **_k: types.SimpleNamespace(folder=folder))
+    later = saving.datetime.now(saving.timezone.utc).replace(year=2100)
+    monkeypatch.setattr(saving, "datetime", types.SimpleNamespace(now=lambda _tz: later))
+
+    code, out = _remove(repo)
+
+    assert code == 1, out
+    assert "(measurement-records.jsonl is from an earlier run)" in out
+
+
+@pytest.mark.real_removal_measure
 def test_a_branch_the_hook_cannot_find_is_reported_as_not_measured(
     tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None,
 ) -> None:

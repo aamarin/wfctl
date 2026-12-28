@@ -727,6 +727,10 @@ of ordinary files out of the state repository:
 2. The handoff and other state of a project called `reviews`, or of a branch
    such as `reviews/x` or `a/reviews/b`.
 
+The store also leaves out any file named `measurement-records.jsonl`,
+`measurement.json`, or `measurement.md`, in any folder and any letter case. A
+worktree removal can save an older one with the untracked files.
+
 The files stay where they are. The store says why and lists each folder with
 files it left out, so you know they aren't backed up. It needs Git 2.31 or
 later.
