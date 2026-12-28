@@ -67,7 +67,9 @@ that would pass every current check. These questions find most of them:
 4. Did a requirement change partway through? Look for unchanged code that still
    follows the old one.
 
-Say which evidence rules the case out. If nothing does, run the smallest check
+Read the code that would have to stop the case, and follow each place that writes
+the data the promise is about. A passing test or an approval counts only if it
+tried that case. If nothing rules the case out, run the smallest check
 you're authorized to run. If that isn't possible, the goal is unproven, or that
 promise is, and the PR body says so. If the case is a security weakness that isn't
 fixed, keep its details out of the PR body and handle it as step 6 of `SKILL.md`
@@ -100,6 +102,10 @@ Give two separate answers:
 2. **Ready to close.** Every criterion and the goal have evidence now, or the
    maintainer accepted the gap. `opening-a-change` Step 4 has the rule for the
    closing keyword.
+
+For the goal and each material promise, name the case you tried and the code that
+rules it out. If you didn't look, call the promise not verified, and say so beside
+the merge answer. One sentence is enough for a small change.
 
 For each criterion that isn't met or verified, say what could go wrong, what you
 propose, and who decides. A few sentences can be enough.
