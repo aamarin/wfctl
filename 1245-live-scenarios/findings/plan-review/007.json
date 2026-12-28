@@ -1,0 +1,843 @@
+{
+  "format": "findings 1",
+  "group": "plan-review.md",
+  "run": 7,
+  "recorded_at": "2026-12-25T16:27:34Z",
+  "reports": {
+    "plan-review.md": "2c1f63c66af83df91d5331651f5efc877a90103572747f8e82a83829ff8f4740"
+  },
+  "entries": [
+    {
+      "id": "plan-review.md/007/PR-001",
+      "finding": "PR-001",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-001"
+    },
+    {
+      "id": "plan-review.md/007/PR-002",
+      "finding": "PR-002",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-002"
+    },
+    {
+      "id": "plan-review.md/007/PR-003",
+      "finding": "PR-003",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-003"
+    },
+    {
+      "id": "plan-review.md/007/PR-004",
+      "finding": "PR-004",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-004"
+    },
+    {
+      "id": "plan-review.md/007/PR-005",
+      "finding": "PR-005",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-005"
+    },
+    {
+      "id": "plan-review.md/007/PR-006",
+      "finding": "PR-006",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-006"
+    },
+    {
+      "id": "plan-review.md/007/PR-007",
+      "finding": "PR-007",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-007"
+    },
+    {
+      "id": "plan-review.md/007/PR-008",
+      "finding": "PR-008",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-008"
+    },
+    {
+      "id": "plan-review.md/007/PR-009",
+      "finding": "PR-009",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-009"
+    },
+    {
+      "id": "plan-review.md/007/PR-010",
+      "finding": "PR-010",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-010"
+    },
+    {
+      "id": "plan-review.md/007/PR-011",
+      "finding": "PR-011",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-011"
+    },
+    {
+      "id": "plan-review.md/007/PR-012",
+      "finding": "PR-012",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-012"
+    },
+    {
+      "id": "plan-review.md/007/PR-013",
+      "finding": "PR-013",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-013"
+    },
+    {
+      "id": "plan-review.md/007/PR-014",
+      "finding": "PR-014",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-014"
+    },
+    {
+      "id": "plan-review.md/007/PR-015",
+      "finding": "PR-015",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-015"
+    },
+    {
+      "id": "plan-review.md/007/PR-016",
+      "finding": "PR-016",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-016"
+    },
+    {
+      "id": "plan-review.md/007/PR-017",
+      "finding": "PR-017",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-017"
+    },
+    {
+      "id": "plan-review.md/007/PR-018",
+      "finding": "PR-018",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-018"
+    },
+    {
+      "id": "plan-review.md/007/PR-019",
+      "finding": "PR-019",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-019"
+    },
+    {
+      "id": "plan-review.md/007/PR-020",
+      "finding": "PR-020",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-020"
+    },
+    {
+      "id": "plan-review.md/007/PR-021",
+      "finding": "PR-021",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-021"
+    },
+    {
+      "id": "plan-review.md/007/PR-022",
+      "finding": "PR-022",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-022"
+    },
+    {
+      "id": "plan-review.md/007/PR-023",
+      "finding": "PR-023",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-023"
+    },
+    {
+      "id": "plan-review.md/007/PR-024",
+      "finding": "PR-024",
+      "severity": "minor",
+      "status": "open",
+      "same_as": "plan-review.md/006/PR-024",
+      "material": "no",
+      "material_of": "28337384ee57fca55a95535e6f9eb72f2cab00e7"
+    },
+    {
+      "id": "plan-review.md/007/PR-025",
+      "finding": "PR-025",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-025"
+    },
+    {
+      "id": "plan-review.md/007/PR-026",
+      "finding": "PR-026",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-026"
+    },
+    {
+      "id": "plan-review.md/007/PR-027",
+      "finding": "PR-027",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-027"
+    },
+    {
+      "id": "plan-review.md/007/PR-028",
+      "finding": "PR-028",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-028"
+    },
+    {
+      "id": "plan-review.md/007/PR-029",
+      "finding": "PR-029",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-029"
+    },
+    {
+      "id": "plan-review.md/007/PR-030",
+      "finding": "PR-030",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-030"
+    },
+    {
+      "id": "plan-review.md/007/PR-031",
+      "finding": "PR-031",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-031"
+    },
+    {
+      "id": "plan-review.md/007/PR-032",
+      "finding": "PR-032",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-032"
+    },
+    {
+      "id": "plan-review.md/007/PR-033",
+      "finding": "PR-033",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-033"
+    },
+    {
+      "id": "plan-review.md/007/PR-034",
+      "finding": "PR-034",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-034"
+    },
+    {
+      "id": "plan-review.md/007/PR-035",
+      "finding": "PR-035",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-035"
+    },
+    {
+      "id": "plan-review.md/007/PR-036",
+      "finding": "PR-036",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-036"
+    },
+    {
+      "id": "plan-review.md/007/PR-037",
+      "finding": "PR-037",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-037"
+    },
+    {
+      "id": "plan-review.md/007/PR-038",
+      "finding": "PR-038",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-038"
+    },
+    {
+      "id": "plan-review.md/007/PR-039",
+      "finding": "PR-039",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-039"
+    },
+    {
+      "id": "plan-review.md/007/PR-040",
+      "finding": "PR-040",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-040"
+    },
+    {
+      "id": "plan-review.md/007/PR-041",
+      "finding": "PR-041",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-041"
+    },
+    {
+      "id": "plan-review.md/007/PR-042",
+      "finding": "PR-042",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-042"
+    },
+    {
+      "id": "plan-review.md/007/PR-043",
+      "finding": "PR-043",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-043"
+    },
+    {
+      "id": "plan-review.md/007/PR-044",
+      "finding": "PR-044",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-044"
+    },
+    {
+      "id": "plan-review.md/007/PR-045",
+      "finding": "PR-045",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-045"
+    },
+    {
+      "id": "plan-review.md/007/PR-046",
+      "finding": "PR-046",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-046"
+    },
+    {
+      "id": "plan-review.md/007/PR-047",
+      "finding": "PR-047",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-047"
+    },
+    {
+      "id": "plan-review.md/007/PR-048",
+      "finding": "PR-048",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-048"
+    },
+    {
+      "id": "plan-review.md/007/PR-049",
+      "finding": "PR-049",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-049"
+    },
+    {
+      "id": "plan-review.md/007/PR-050",
+      "finding": "PR-050",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-050"
+    },
+    {
+      "id": "plan-review.md/007/PR-051",
+      "finding": "PR-051",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-051"
+    },
+    {
+      "id": "plan-review.md/007/PR-052",
+      "finding": "PR-052",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-052"
+    },
+    {
+      "id": "plan-review.md/007/PR-053",
+      "finding": "PR-053",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-053"
+    },
+    {
+      "id": "plan-review.md/007/PR-054",
+      "finding": "PR-054",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-054"
+    },
+    {
+      "id": "plan-review.md/007/PR-055",
+      "finding": "PR-055",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-055"
+    },
+    {
+      "id": "plan-review.md/007/PR-056",
+      "finding": "PR-056",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-056"
+    },
+    {
+      "id": "plan-review.md/007/PR-057",
+      "finding": "PR-057",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-057"
+    },
+    {
+      "id": "plan-review.md/007/PR-058",
+      "finding": "PR-058",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-058"
+    },
+    {
+      "id": "plan-review.md/007/PR-059",
+      "finding": "PR-059",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-059"
+    },
+    {
+      "id": "plan-review.md/007/PR-060",
+      "finding": "PR-060",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-060"
+    },
+    {
+      "id": "plan-review.md/007/PR-061",
+      "finding": "PR-061",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-061"
+    },
+    {
+      "id": "plan-review.md/007/PR-062",
+      "finding": "PR-062",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-062"
+    },
+    {
+      "id": "plan-review.md/007/PR-063",
+      "finding": "PR-063",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-063"
+    },
+    {
+      "id": "plan-review.md/007/PR-064",
+      "finding": "PR-064",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-064"
+    },
+    {
+      "id": "plan-review.md/007/PR-065",
+      "finding": "PR-065",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-065"
+    },
+    {
+      "id": "plan-review.md/007/PR-066",
+      "finding": "PR-066",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-066"
+    },
+    {
+      "id": "plan-review.md/007/PR-067",
+      "finding": "PR-067",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-067"
+    },
+    {
+      "id": "plan-review.md/007/PR-068",
+      "finding": "PR-068",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-068"
+    },
+    {
+      "id": "plan-review.md/007/PR-069",
+      "finding": "PR-069",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-069"
+    },
+    {
+      "id": "plan-review.md/007/PR-070",
+      "finding": "PR-070",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-070"
+    },
+    {
+      "id": "plan-review.md/007/PR-071",
+      "finding": "PR-071",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-071"
+    },
+    {
+      "id": "plan-review.md/007/PR-072",
+      "finding": "PR-072",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-072"
+    },
+    {
+      "id": "plan-review.md/007/PR-073",
+      "finding": "PR-073",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-073"
+    },
+    {
+      "id": "plan-review.md/007/PR-074",
+      "finding": "PR-074",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-074"
+    },
+    {
+      "id": "plan-review.md/007/PR-075",
+      "finding": "PR-075",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-075"
+    },
+    {
+      "id": "plan-review.md/007/PR-076",
+      "finding": "PR-076",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-076"
+    },
+    {
+      "id": "plan-review.md/007/PR-077",
+      "finding": "PR-077",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-077"
+    },
+    {
+      "id": "plan-review.md/007/PR-078",
+      "finding": "PR-078",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-078"
+    },
+    {
+      "id": "plan-review.md/007/PR-079",
+      "finding": "PR-079",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-079"
+    },
+    {
+      "id": "plan-review.md/007/PR-080",
+      "finding": "PR-080",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-080"
+    },
+    {
+      "id": "plan-review.md/007/PR-081",
+      "finding": "PR-081",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-081"
+    },
+    {
+      "id": "plan-review.md/007/PR-082",
+      "finding": "PR-082",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-082"
+    },
+    {
+      "id": "plan-review.md/007/PR-083",
+      "finding": "PR-083",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-083"
+    },
+    {
+      "id": "plan-review.md/007/PR-084",
+      "finding": "PR-084",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-084"
+    },
+    {
+      "id": "plan-review.md/007/PR-085",
+      "finding": "PR-085",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-085"
+    },
+    {
+      "id": "plan-review.md/007/PR-086",
+      "finding": "PR-086",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-086"
+    },
+    {
+      "id": "plan-review.md/007/PR-087",
+      "finding": "PR-087",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-087"
+    },
+    {
+      "id": "plan-review.md/007/PR-088",
+      "finding": "PR-088",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-088"
+    },
+    {
+      "id": "plan-review.md/007/PR-089",
+      "finding": "PR-089",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-089"
+    },
+    {
+      "id": "plan-review.md/007/PR-090",
+      "finding": "PR-090",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-090"
+    },
+    {
+      "id": "plan-review.md/007/PR-091",
+      "finding": "PR-091",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-091"
+    },
+    {
+      "id": "plan-review.md/007/PR-092",
+      "finding": "PR-092",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-092"
+    },
+    {
+      "id": "plan-review.md/007/PR-093",
+      "finding": "PR-093",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-093"
+    },
+    {
+      "id": "plan-review.md/007/PR-094",
+      "finding": "PR-094",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-094"
+    },
+    {
+      "id": "plan-review.md/007/PR-095",
+      "finding": "PR-095",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-095"
+    },
+    {
+      "id": "plan-review.md/007/PR-096",
+      "finding": "PR-096",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-096"
+    },
+    {
+      "id": "plan-review.md/007/PR-097",
+      "finding": "PR-097",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-097"
+    },
+    {
+      "id": "plan-review.md/007/PR-098",
+      "finding": "PR-098",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/006/PR-098"
+    },
+    {
+      "id": "plan-review.md/007/PR-099",
+      "finding": "PR-099",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "delivery.md 1ca5176e6d4413200e08b0cb04b68ba1efe3ba1b"
+      },
+      "material": "no",
+      "same_as": "plan-review.md/006/PR-099",
+      "material_of": "dc30833dda8ff3a72089ad1a7d993decf5c7b87a"
+    },
+    {
+      "id": "plan-review.md/007/PR-100",
+      "finding": "PR-100",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "contracts/checks.md b99fabda39401e44fbfa83cb4b7baca4a998c3f2"
+      },
+      "material": "no",
+      "material_of": "a118512657800f46b2dc6a8c5cd143700b968a72"
+    },
+    {
+      "id": "plan-review.md/007/PR-101",
+      "finding": "PR-101",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 93b0a44896c233bd079bee728352c6e2917058ee"
+      },
+      "material": "yes",
+      "material_of": "7dadf1e4a9c2468d2dc2ebad4eae1d1786c9edd5"
+    },
+    {
+      "id": "plan-review.md/007/PR-102",
+      "finding": "PR-102",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "contracts/checks.md b99fabda39401e44fbfa83cb4b7baca4a998c3f2"
+      },
+      "material": "no",
+      "material_of": "fa688705daf7ebe4cc8e32690082be040b66f2c6"
+    },
+    {
+      "id": "plan-review.md/007/PR-103",
+      "finding": "PR-103",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 93b0a44896c233bd079bee728352c6e2917058ee"
+      },
+      "material": "no",
+      "material_of": "b7446dacde185b32e2008ca9950389d67123e39a"
+    },
+    {
+      "id": "plan-review.md/007/PR-104",
+      "finding": "PR-104",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "research.md bd4dac7f820e48ba9470e6d661dad6b4873e7f19"
+      },
+      "material": "yes",
+      "material_of": "0a7e18683922b1b1f209aff0e76367f7510fccad"
+    },
+    {
+      "id": "plan-review.md/007/PR-105",
+      "finding": "PR-105",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 93b0a44896c233bd079bee728352c6e2917058ee"
+      },
+      "material": "no",
+      "material_of": "07145a9a8ec2fd4af110620e621f2ff5290d8d94"
+    },
+    {
+      "id": "plan-review.md/007/PR-106",
+      "finding": "PR-106",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md a97e3aac2e2c1de50e159d2e48560ca1d86cd38c"
+      },
+      "material": "no",
+      "material_of": "67a22a78a2757464ac5405df11e8e6f426f33df7"
+    },
+    {
+      "id": "plan-review.md/007/PR-107",
+      "finding": "PR-107",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "contracts/saved-attempt.md 68f4f9e77165c6581f4120c50431aff5c2691aab"
+      },
+      "material": "no",
+      "material_of": "d747c05a3c3524b3681f5657b31ba8525668a787"
+    },
+    {
+      "id": "plan-review.md/007/PR-108",
+      "finding": "PR-108",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "contracts/checks.md b99fabda39401e44fbfa83cb4b7baca4a998c3f2"
+      },
+      "material": "no",
+      "material_of": "80bb423f16dddd45e9e795347de796c242cded89"
+    },
+    {
+      "id": "plan-review.md/007/PR-109",
+      "finding": "PR-109",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "contracts/saved-attempt.md 68f4f9e77165c6581f4120c50431aff5c2691aab"
+      },
+      "material": "no",
+      "material_of": "c18adc4720ca1dfb023243ecc86c75643247f3af"
+    }
+  ]
+}

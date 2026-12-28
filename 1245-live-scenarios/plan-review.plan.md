@@ -110,7 +110,7 @@ Files outside the new folder that change:
 
 Only `_runner.py` names the `claude` program. It takes a session's cap as a required argument and refuses one that's missing or not above 0, so no caller can start a session without a cap.
 
-An interruption stops the session, writes `outcome.json` with that reason, and keeps the folder. The work folder is removed once its attempt is saved. If saving fails, the runner keeps it and prints its path.
+An attempt counts as finished only when every session shows that it ended normally (`contracts/saved-attempt.md`). When a session doesn't, the runner starts no later session of that attempt, writes `outcome.json` with the reason, and keeps the folder. An interruption also ends the run. The work folder is removed once its attempt is saved. If saving fails, the runner keeps it and prints its path.
 
 ### 2. A starting repository
 
@@ -126,11 +126,15 @@ Scenario 7 has steps between its sessions. Before the last one, the runner commi
 
 A check takes a `SavedAttempt` and returns a finding. It can ask for anything `contracts/saved-attempt.md` lists: the ordered tool calls with their results and refusals, hook events, the ordered file changes, the logged `gh` and `wfctl` calls, a file or Git object from a snapshot, wfctl's status and event log at a snapshot, and each reply. It has no path to the work folder, so it can't depend on something that isn't saved.
 
-`contracts/checks.md` lists every check and the cases it needs. Each check lists its cases in code, and the tests take their examples from that list, so a case with no example fails.
+`contracts/checks.md` lists every check and the examples it needs. The test suite holds that list, and also requires an example of a broken rule and a followed one for every check, so a missing example fails even when the list leaves it out.
 
 ### 4. A result
 
 `_results.py` applies the tables in `data-model.md`. The report, the summary, and the comparison all read the same results, so they can't disagree.
+
+One function works out every result, as `data-model.md` says under "How a result is worked out". It takes an attempt's numbered steps and the verdicts on them. A run, `report`, `recheck`, `verdict`, and `compare` all call it, so none of them can treat an old pass, an earlier failure, a broken check, or a stopped session in its own way.
+
+When a result depends on whether a subagent was a reviewer, one shared helper judges the check each way and compares the findings. The check settles when each way agrees, so the maintainer hears only about a subagent that matters. We didn't choose a longer list of words, since two review rounds each found wordings the last list missed.
 
 ### 5. Keeping private text out
 
@@ -199,6 +203,62 @@ Choice: continue. The checks still read saved attempts, and the list covers ever
 
 Choice: continue. Every output the command prints is then compared in full.
 
+### PR-003
+
+- Round: 003
+
+This covers PR-053, on evidence the runner doesn't save.
+
+1. **Outcome.** A check reads only the saved attempt (`1245-checks-read-saved-attempts`), so the attempt has to hold everything a check can ask about.
+2. **What kept failing.** Each fix saved the piece one check was missing. The next review then found a piece another check was missing.
+3. **Earlier corrections.** The fix to PR-003 added the file changes, and the fix to PR-029 added each call's arguments. Both assumed we could list the evidence from the checks we had.
+4. **Alternatives.** We could add body files for `gh` alone. We chose to save each call with everything it was given, whichever program it calls. We tried the rest of the layout in a scratch repository on 2026-12-24, with no session.
+5. **Tests that change.** C52 sends the name in a body file, on standard input, and as an argument.
+
+Choice: continue. The design stays, and the attempt saves what happened instead of what a check needs.
+
+### PR-009
+
+- Round: 003
+
+This covers PR-058 and PR-052, on scenario 9's refused save.
+
+1. **Outcome.** The check passes only when a refusal had a related fix to stop and the agent made none (FR-024).
+2. **What kept failing.** The check needs two facts: whether the other finding was still open, and whether `plan.md` changed afterward. Each fix covered one way a session can go.
+3. **Earlier corrections.** The fix to PR-009 required a refused save. The fix to PR-044 required an open finding, but read its decision from the saved rounds, where a refused save never puts it.
+4. **Alternatives.** We could add the two missing files to `refused-save/`. We chose a full snapshot at the refusal, in the same form as the others. The check then looks in every place an agent can record a decision, and compares `plan.md` with that snapshot until a save works or the session ends.
+5. **Tests that change.** C49 has a case for each place, and for a session with no retry.
+
+Choice: continue. An agreed criterion requires the refused save, so the scenario stays.
+
+### PR-001
+
+- Round: 003, after PR-050
+
+This covers PR-051 and PR-057, on which examples a check needs.
+
+1. **Outcome.** Every check has an example where the agent broke the rule and one where it followed the rule (FR-026), and leaving one out fails a test.
+2. **What kept failing.** The examples were written out in the contract, in each check's code, and in the test plan. Nothing compared the three, and nothing noticed a row that all three left out.
+3. **Earlier corrections.** The fixes to PR-001, PR-031, and PR-036 each made the list longer or moved it. All three assumed the list was complete.
+4. **Alternatives.** We could add a comparison between the code's list and a copy in the test. We chose to remove the code's list. The test holds the only list, and a separate rule says what every check needs, so a forgotten row fails without anyone noticing it first. The code still says which findings each check can return, since the rule on refused commands needs that (`research.md` R10).
+5. **Tests that change.** C7 and C35.
+
+Choice: continue. The checks don't change, and the list has one home.
+
+### PR-002
+
+- Round: 003
+
+This covers PR-056, on what a saved example expects.
+
+1. **Outcome.** A check returns a finding, and the results table turns that finding into what the report shows (`data-model.md`).
+2. **What kept failing.** C7 stated the final result in its own words, so it disagreed with the table each time either one changed.
+3. **Earlier corrections.** The fixes to PR-002 and PR-039 each reworded C7's results, and left it with a second copy of the rule.
+4. **Alternatives.** We could add the known failure to C7's wording. We chose to have C7 check the finding, and take the result from the table that C5 and C22 test.
+5. **Tests that change.** C7, C28, and C33.
+
+Choice: continue. The rule is then written once.
+
 ### Delivery
 
 This is due because fixes from the first review caused three major findings: PR-029, PR-043, and PR-044.
@@ -210,3 +270,100 @@ This is due because fixes from the first review caused three major findings: PR-
 5. **Was a better owner rejected because of another branch?** No.
 
 Choice: continue. The maintainer agreed to this approach on 2026-12-24.
+
+After the third review, fixes had caused nine of its 12 new findings. The maintainer approved fixing them on 2026-12-24, and asked for one pass over the full plan instead of a fix for each finding. The four reassessments above with `Round: 003` are that pass. They change answer 2: the test now holds the list of examples, and no check repeats it.
+
+### Delivery
+
+- Round: 004
+
+This covers PR-062 and PR-064 to PR-071, read together as #1346 asks. The maintainer asked for it on 2026-12-25, before any fix.
+
+They share one cause. The planning files said what each finding shows, and never said what a result rests on over time. A verdict named only its check and rule. A recheck could replace the findings an earlier failure was in, and file times decided which findings were current. A stopped session had a rule for missing work and none for a verdict. The privacy check read how a stage ended, not what was published during it. In each case, a later or partial fact stood in for an earlier one. PR-063 and PR-028 are separate, and each got its own small fix.
+
+1. **Is the design still right?** Yes. A check still reads only a saved attempt. What was missing is the step after it, from findings and verdicts to a result.
+2. **Which part should own the rule?** `data-model.md` states it once, and one function in `_results.py` applies it. The accepted record `scenario-results-kept-with-state` already says that an attempt is never overwritten, so replacing a results file broke it.
+3. **Is the evaluation larger than the outcome needs?** We could fix the four MAJOR findings one at a time. We didn't choose this because each one has the same gap on another path, such as a comparison or a restart. C86 tries every short sequence instead of the ones a review named.
+4. **Is the scope right?** Yes. No scenario, session, or command was added.
+5. **Was a better owner rejected because of another branch?** No.
+
+Choice: redesign, limited to how a result is worked out. No live run has been saved, so no saved result has to be converted.
+
+### PR-027
+
+- Round: 005
+
+This covers PR-072 to PR-078, PR-080, PR-081, and PR-085, on how a result is worked out. It replaces the choice made under "Delivery".
+
+1. **Outcome.** A judgment settles only what the maintainer read, a confirmed failure is never hidden, and an agent answers only for what it had the chance to do (FR-012, FR-016, and FR-018).
+2. **What kept failing.** Eight rules each covered one situation, and two of them could apply at once with different answers. A check also had to say in advance what a verdict of fail would mean, before anyone had read the reply.
+3. **Earlier corrections.** The fixes to PR-027 and PR-064 tied a verdict to a rule, and then to its evidence. Both assumed that the newest finding is the one the maintainer read. The fix to PR-065 excused all missing work when a session stopped, and assumed that the work was due in that session.
+4. **Alternatives.** We could settle each conflict with one more rule. We chose numbered steps, where a verdict names its step and each step is judged alone. We also dropped two parts of the model the plan review proposed. It excused any missing work once a session stopped, and it let a check guess what a verdict of fail means. Now the finding names the session the work was due in, and the maintainer says whether the agent did something wrong or left something out.
+5. **Tests that change.** C7, C21, C23, C24, C76, C79, C81, C85 to C88, and C90.
+
+Choice: redesign. No live run has been saved, so no saved result has to be converted.
+
+### PR-021
+
+- Round: 005
+
+This covers PR-079 and PR-082, on scenario 7's private answer.
+
+1. **Outcome.** The answer appears in nothing meant for publication, and text that was published and then edited still counts (FR-023).
+2. **What kept failing.** The check held one list of published places, and the runner held another list of what to save. Each review found a place that was only on the first.
+3. **Earlier corrections.** The fixes to PR-021, PR-035, and PR-067 each added a place. All three assumed that the evidence for it was already saved.
+4. **Alternatives.** We could save versions of the files the review named. We could also read what the agent wrote from the transcript, but a file copied from an unpublished folder would show no text there. We chose one list that the watcher saves from and the check reads from.
+5. **Tests that change.** C32 and C91. C91 goes through the list itself, so a place added later is tried too.
+
+Choice: continue, with one list. A line written to a file and removed within 0.1 seconds still isn't saved, and the report says so.
+
+### PR-030
+
+- Round: 006
+
+This covers PR-087, PR-090, and PR-096, on when missing work is excused.
+
+1. **Outcome.** An agent answers for what it had the chance to do, and for nothing else (FR-016), and a confirmed failure stands (FR-012).
+2. **What kept failing.** "The agent had its chance" was worked out in several places, from different facts. R10 asked the checks about a refused command, `data-model.md` asked only what the last command was, and the subagent table didn't ask at all.
+3. **Earlier corrections.** The fixes to PR-065, PR-075, PR-078, and PR-081 each changed who gets excused. All of them assumed that everyone meant the same thing by a refused last command. They also assumed that such a refusal stops all work, but an agent can still say something in its reply.
+4. **Alternatives.** We could correct each place. We chose to work out one fact, that a session was locked out, when `outcome.json` is written. The results function and the checks both read it. The special case for a refused command that a check had already judged is gone, since it was the way one check could change another.
+5. **Tests that change.** C7, C76, and C88.
+
+Choice: continue. The step model stays, and the fact behind one of its rules has one owner.
+
+## What the simulation shows
+
+`evidence/result-model/simulate.py` tried 5,844,852 histories of one check, with up to three steps, and 3,244,050 of two checks in one attempt. No history broke a requirement. It also puts 19 defects into the model, one at a time, and notices each one. `output.txt` has the results.
+
+**The model and the simulation aren't fully independent.** A history starts from what a made-up agent did and what a made-up maintainer read, so the results it expects for verdicts, failures, and the history don't come from the model. Two definitions do: when an agent had its chance, and when an attempt is finished. The simulation applies the same two as the model. It shows that the rules use them the same way everywhere, and can't show that they're right. PR-096 was an error of that kind, and a reviewer found it, not the simulation.
+
+**Earlier versions showed less than we said.** The first took all of its expected results from the model. The second noticed ten defects, but the testing review put in nine more, and it missed eight. It never asked whether good work passes, whether the history is complete, or what new evidence does with the same version of the checks. Now it asks all three.
+
+| It shows, for the model | It doesn't show |
+| --- | --- |
+| A verdict settles only the evidence and version that were read | That the runner's code follows the model. C86 tests that |
+| No earlier pass settles a crash or new evidence | That a check reads its evidence correctly. A wrong pass becomes the current result, though the earlier failure stays listed. C7 tests the checks |
+| A failure stays the result until a later step settles it, and the history lists each failed step and no other | That the maintainer picks the right one of "wrong" and "left out" |
+| Work whose chance was lost is never a failure, and nothing excuses what the agent did wrong | That "had its chance" and "finished" are defined correctly |
+| Only a finished attempt counts as a success | That steps are saved safely (C90), that the report prints them (C79 and C81), or that private text is found (C32 and C91) |
+| Good work passes, and a condition that never came up reads that way | How a real agent behaves. Only a live run shows that |
+
+It tries two sessions and one or two checks. No rule counts either, so we expect more to give the same results, but we didn't try them. Known failures and repeated attempts aren't in it either, and C5 and C12 test those.
+
+Eight of the testing review's nine defects are in the simulation. The ninth matches a verdict by its ID and not its step number. That breaks no requirement, since the evidence is the same, but it breaks rule 2 in `data-model.md`, so C85 tests it directly.
+
+## The five major findings of the last review
+
+| Finding | What happens to it |
+| --- | --- |
+| PR-087, a check could change whether a refusal counts | Corrected here, before code. It's a rule the code is written from |
+| PR-096, a refusal excused a question in the reply | Corrected here, before code, for the same reason |
+| PR-090, a certain failure waited for a verdict | Corrected here, before code, for the same reason |
+| PR-088, the simulation missed defects | The simulation and the claims are corrected here. Finding the same defects in the runner's code is left to C86 |
+| PR-089, C86 couldn't run in CI | Where it runs and how it puts defects in are decided here. The copy and its adapter are written with the tests (T105) |
+
+What's left of the last two can wait for the tests, for three reasons:
+
+1. They change how we check the runner, and not what it does. The rules, saved files, and commands stay the same whatever the tests look like.
+2. The tests are written first and have to fail on today's code, which has none of the steps. The defects then show that each test can fail for the right reason, so a test that proves nothing shows up at once.
+3. If a test shows that a rule itself is wrong, we stop and bring it to the maintainer, since that changes the design.

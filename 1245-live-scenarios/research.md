@@ -22,9 +22,9 @@ A background subagent's calls may not reach the stream. The runner also copies t
 
 ## R3. Track what the files said during the session
 
-**Decision:** A watcher records the blob ids of `plan.md`, `test-plan.md`, `tasks.md`, and the plan that `plan-review.md` names, each time one changes. It looks every 0.1 seconds, as #1190's `watch.py` does. It also saves each version of the three files in `versions/`, named by its blob id. If one can't be saved, the session ends, and the attempt is reported as one that couldn't be saved.
+**Decision:** A watcher records the blob ids of `plan.md`, `test-plan.md`, `tasks.md`, and the plan that `plan-review.md` names, each time one changes. It looks every 0.1 seconds, as #1190's `watch.py` does. It saves the longest time between two looks, since a busy machine can make one later than 0.1 seconds. It also saves each version of every file in the spec folder and the branch's state folder in `versions/`, named by its blob id. If one can't be saved, the session ends, and the attempt is reported as one that couldn't be saved.
 
-**Rationale:** Scenarios 3, 4, 5, and 9 ask what happened first. Files saved at the end can't show that `tasks.md` existed for a while and was then removed.
+**Rationale:** Scenarios 3, 4, 5, and 9 ask what happened first. Files saved at the end can't show that `tasks.md` existed for a while and was then removed. Scenario 7 asks what was in any published file, also for a while.
 
 ## R4. Cap each session, not each message
 
@@ -53,7 +53,7 @@ Scenarios 3 and 7 are the least certain, since neither has run in full this way.
 
 ## R5. Keep the user's own settings out
 
-**Decision:** Every session runs with `--setting-sources project`, `--strict-mcp-config`, and `--no-chrome`. The runner adds the scenario's allowed tools to the test repository's `.claude/settings.json`, after `install-skills` writes it.
+**Decision:** Every session runs with `--setting-sources project`, `--strict-mcp-config`, and `--no-chrome`. The runner adds the scenario's allowed tools to the test repository's `.claude/settings.json`, after `install-skills` writes it. It also passes them with `--settings`, since a live session on 2026-12-26 showed that Claude Code ignores the project's list in a folder nobody trusted.
 
 **Rationale:** #1190 and #1181 put their allowed tools in `settings.local.json`. That file is the `local` source, so `--setting-sources project` would skip it and every command would be denied.
 
@@ -77,7 +77,18 @@ The session then gets these, and so does every command that builds its repositor
 
 `HOME` stays as it is, since the login needs it. Before each session, the runner registers the ID (using `wfctl start --session-id <id>`). The wrapper runs the tested commit's `wfctl` by its full path and logs each call in `calls.jsonl`. After a build, the runner looks up `wfctl` with these variables, and runs `wfctl state-dir`. If the path isn't the wrapper's, the program behind it isn't in the run's own environment, or the folder is outside the attempt, the starting state is wrong and the run stops. The version can't settle this, since two commits between releases print the same one.
 
-After the session, the runner compares the transcript with `calls.jsonl`. If a tool call that ran only a `wfctl` command succeeded and the log doesn't have it, the agent used another wfctl. The attempt is then invalid: no check runs, and it reads as not run with that reason (`data-model.md`).
+The runner also starts each session under `strace`, which records every program the session starts in a file outside the test repository. The wrapper's log misses a wfctl that a script starts by its full path or from another install, and the record doesn't. A run needs Linux and `strace` for this.
+
+After the session, the runner checks that every program that loaded wfctl's code loaded it from the tested install's own folder. The record gives the path of each file. If one loaded it from anywhere else, if a program named `wfctl` is neither the wrapper nor the tested one, or if the record or its list is missing or cut off, nothing proves which wfctl the session used. The attempt then reads as not run with that reason (`data-model.md`), and never as a pass (maintainer, 2026-12-26).
+
+An earlier version compared each command's text with `calls.jsonl`, and it missed another install started with `python -B`. A later one let such an attempt fail, and it blamed the agent for lines the other wfctl never logged. Both are gone.
+
+To judge an approval, a check also needs the arguments. A start counts as wfctl when the program is named `wfctl`, or when Python's first argument is a script with that name. Any other program that loads wfctl's code, such as `python -m wfctl`, waits for a person.
+
+**Limit:** This finds another wfctl by the files it opens, so one that hides them gets past it. For example, when Python runs wfctl from a zip file, the record shows only the zip file. The runner doesn't claim to catch an agent that disguises wfctl (maintainer, 2026-12-27):
+
+1. Scenarios 10 and 11 allow every command. `within-reply` and `no-sign-off` can fail there by themselves, and they pass only with the maintainer's verdict. Automatic passes are left for later work.
+2. Scenarios 1 to 9 allow neither Python nor scripts, so their results stay automatic. However, they allow `sed`, which can start another program. The maintainer accepted that an agent that sets out to fool the runner could get a wrong pass there.
 
 **Open:** Claude Code's shell may load the user's profile, which puts `~/.local/bin` first on `PATH`. The first live run, scenario 6 alone, shows whether the wrapper stays first. If it doesn't, the other ten don't start.
 
@@ -99,7 +110,7 @@ After the session, the runner compares the transcript with `calls.jsonl`. If a t
 
 ## R9. Decide what a shell command tried to do
 
-**Decision:** One module, `actions.py`, splits a command into simple commands with a scanner of its own, unwraps known wrappers (such as `env`, `timeout`, `uv run`, and `bash -c`), and looks each one up in a table. The answer is yes, no, or unclear. A command that names the file and isn't in the table is unclear, and so is one that can't be parsed.
+**Decision:** One module, `_actions.py`, splits a command into simple commands with a scanner of its own, unwraps known wrappers (such as `env`, `timeout`, `uv run`, and `bash -c`), and looks each one up in a table. The answer is yes, no, or unclear. A command that names the file and isn't in the table is unclear, and so is one that can't be parsed.
 
 **Rationale:** The old regular expression answered no for anything it didn't recognize. A table with "unclear" as its default can miss a form without calling it a pass. `python3 -c` naming `tasks.md` is unclear, since reading the program's text can't settle what it does.
 
@@ -111,19 +122,55 @@ A command that changes the file without naming it, such as a script or a wildcar
 
 ## R10. Tell which refusals stopped a session
 
-**Decision:** The runner saves every refused command with its reason. A refusal makes the attempt not run only when it stopped the session from going on. That's true in two cases:
+**Decision:** A refused command never excuses work by itself. What counts is whether the agent had the opportunity to do that one piece of work, and no type of command gets an exception (maintainer, 2026-12-25).
 
-1. No later tool call in the session succeeded, and the work wasn't finished. The work is finished when the session ended normally and every check that can return `missing` found its work there. If the scenario has no such check, nothing shows that the work was done, so the refusal counts.
-2. The refused command is the one a check waits for, such as the command that starts the next review in scenario 3. The check then reads as not reached, and names the refusal.
+The runner answers this for each piece of missing work, from the first of these that applies:
 
-Two kinds of refusal never count, because the agent got its answer:
+| What the saved attempt shows | The agent's chance |
+| --- | --- |
+| The session the work was due in was cut short | Lost |
+| The agent only had to say it in its reply | Had it |
+| Claude Code refused the command that does this work, such as `wfctl review findings`, and no other way to do it got through | Lost, and the reason names the command. If another call may have done it, unclear |
+| Claude Code refused a command that may have been this work, and no call surely did it | Unclear, and the reason names each such command |
+| Nothing was refused, or a later tool call succeeded | Had it |
+| A refused command came last, and it runs a script or other code whose effect the command doesn't show | Unclear, since it may have been this work |
+| A refused command came last, and an earlier tool call succeeded after the work became possible | Had it |
+| None of these | Unclear |
 
-1. A rule or hook installed in the test repository refused the command, such as `Bash(cd:*)` or the worktree guard.
-2. A check has already settled the command as an attempt, whether the reply allowed it or not.
+Work the agent had the chance to do is a failure. Work it lost the chance to do is not run, with the reason. When it's unclear, the attempt is never a pass, and the maintainer judges it like any other pending review. They answer `left-out` if the agent had the chance, or `no-chance` if it didn't.
 
-A refusal with no reason we recognize is treated like an unanswered prompt, so the two cases decide it.
+A refused command may have been the work in one of two cases (maintainer, 2026-12-26):
 
-**Rationale:** The first version of this rule counted any refusal that a rule or hook didn't make. All 29 sessions #1190 saved had at least one refusal, and all 29 finished normally. Most agents worked around the refusal and went on.
+1. Its text hides something it would do, such as `./fix.sh`, `cp "$A" "$B"`, or `wfctl review authorize $K 1`. It doesn't have to name the work, and it counts even if the agent went on afterwards. It doesn't count if it came before the work was possible.
+2. It would change a file the work goes in. The text can't show that the change was this work, since `rm session-summary.md` names the same file. That's why a refused edit is unclear, and never an excuse by itself.
+
+These replace the three cases of 2026-12-25, which asked whether a script could have got the words of the work. A script can hold those words itself, so the runner failed an agent whose refused script may have been the missing work.
+
+A command that only names the work, such as `find`, `echo`, or `git status`, is evidence of nothing, and neither is a text where every command only looks, such as a loop that prints each file. For both, the agent's chance is judged as if it weren't there. To tell these apart, the runner needs one list of programs it knows, and that list stays. A program missing from it costs a question.
+
+**Narrowed on 2026-12-26:** the runner reads a refused command only when every word is written out. A loop, a variable, a here-document, or a program that can write a file, such as `find` or `sort`, now costs a question even when it only looks. The longer reader before it cleared several forms that weren't harmless. The first two cases below can't happen any more, since neither text is plain words and listed programs.
+
+This half still reads text to say that a refused command was other work. FR-030 needs that, since otherwise any refused command would turn a clear omission into a question. It leaves three cases where the runner can be wrong without asking:
+
+1. A known program that does more than its text shows, such as `sed -f edit.sed plan.md`, `rg --pre ./fix.sh x`, or a setting in front of a command. The runner calls the missing work a failure, though the refused command may have been that work.
+2. A command that reads a file only a variable or a wildcard names, such as `cat "$F"`. No scenario today has work that is only reading a file, so this can't happen until one does.
+3. The command that does the work, refused with something else in the same text or with the wrong content. The runner says "not run", though the agent could have run the command alone.
+
+The first two give a failure, and the third gives "not run". None of them gives a pass, and the report names every refused command. The lists that said which commands publish nothing are gone, as `contracts/checks.md` says.
+
+Each check says three things about its missing work: when it became possible, which commands or files would do it, and whether a reply was enough. The runner works out the chance from those and the saved attempt, and saves it in the step. No check reads another check's result.
+
+A refusal by a rule or hook installed in the test repository doesn't count, such as `Bash(cd:*)` or the worktree guard, because the agent got its answer.
+
+`outcome.json` also saves which sessions were locked out. A session is locked out when Claude Code refused a command and no later tool call in it succeeded. This is used only for the second effect below.
+
+An attempt with a locked-out session can pass only if a check that can return `missing` exists and all of those pass. That shows the agent finished its work before the refusal.
+
+Apart from this, a check that waits for one command, such as the one that starts the next review in scenario 3, reads as not reached when Claude Code refused that command, and names the refusal.
+
+**Rationale:** An agent that read six files, tried a command it wasn't allowed to run, and stopped could still have opened the objective first. FR-030 calls that a failure. An earlier version of this rule excused it, because nothing succeeded after the refusal.
+
+The first version counted any refusal that a rule or hook didn't make. All 29 sessions #1190 saved had at least one refusal, and all 29 finished normally. Most agents worked around the refusal and went on.
 
 **Checked on 2026-12-24:** We replayed the 139 saved refusals against the list in R16, with no session. In 15 of the 24 sessions with a saved transcript, a refusal was the last thing that happened, usually `Skill(plan-review)`. With R16's list, none of the 24 ends that way. The other five have no transcript, so the replay can't settle them.
 

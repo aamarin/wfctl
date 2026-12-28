@@ -4,38 +4,40 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | f98bde4c2dc492bcbf832283d4cb0d7f7c58cebc | test plan |
+| test-plan.md (planned part) | d59333dd80124c19c9a50639cee4be6ef47d66ee | test plan |
 | agreed-scope.md | d96182b5b56e678a97fce028c13e43185f6ed662 | agreed scope |
+| issue #1396 | ef5530e3bd7978d86038ea4c5a5e9ba799124eb6 | reason for the changes |
 | design.md | 8aa15fbf6b60213f6b998e50a635bf80fbeb774f | design |
-| spec.md | a8479cfd59fd4f3f85adb6d1e90f289e545ae8a8 | requirements |
+| spec.md | 323c8cd3fb5ba9258ce31f26c3b51f8181732b1e | requirements |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b | testing policy |
-| docs/architecture/scenario-results-kept-with-state.md | dc99802253b2af39388b619f82972f821b2a1160 | record |
+| docs/architecture/scenario-results-kept-with-state.md | 58f7d21f0869eb156d907ceb13109612e2585816 | record |
 | docs/architecture/chat-approval-starts-scenarios.md | cc4681f76feadb4f541912ddbd74be356dce3b5e | record |
 | docs/architecture/design/1245-checks-read-saved-attempts.md | fff2df6d2c816da38cee5d5b9dcc35df29d28139 | record |
-| plan.md | 92b732604ad335e856753260008a41e1189a5dbf | plan |
-| research.md | 7180ab5e133fbd57a527ac85423b749f282c4ee9 | plan artifact |
-| data-model.md | 061e88d8f58c19096705d2c16a50cae1b2c9fd59 | plan artifact |
+| plan.md | b467238e67d01526910b13b4a19ff46320a6f078 | plan artifact |
+| research.md | 9bdc8ea6d22a3a2b811da4a21858d2e9d91837aa | plan artifact |
+| data-model.md | d22e07833f74aca18082aa0768725ba63a5e0cde | plan artifact |
 | quickstart.md | bab83635493cff7cb0e964431858f46b8f4f67f1 | plan artifact |
-| contracts/command.md | a94a4343ce949e4190335dcee530d17d1a5bf525 | plan artifact |
-| contracts/saved-attempt.md | d15c997cd756867c1a66ef83ee7df9ae11175d1b | plan artifact |
-| contracts/checks.md | 0fe609102386cc1ff9c4e7f227a08131100aa022 | plan artifact |
+| contracts/command.md | e04272fc1bedf608304dad2e2b4b08c9f60617da | plan artifact |
+| contracts/saved-attempt.md | 200d254b3589675b83d5ed5e760d6b0e05a6f3c2 | plan artifact |
+| contracts/checks.md | bec848f1569827113a91d4a4028b834f65ee4a2c | plan artifact |
 | scans/clarify.md | 4c7dc14d9b1171b16e5ee463d727dccddfe5630a | clarify scan |
-| issue #1267 | a2a44eb6ee16ca477382936728d7861baad59875 | source of the six responses |
-| tasks.md | 1fa978610a2e7320e57a2ffd14fbd67bc16ec64c | plan artifact |
-| issue #1396 | ef5530e3bd7978d86038ea4c5a5e9ba799124eb6 | reason for the changes |
+| tasks.md | 6b7510a61aabbfd6499e1981639d718ce01341d3 | plan artifact |
+| evidence/result-model/model.py | d3c502e243fedafa57815569a5c9698e5194ed5b | evidence |
+| evidence/result-model/simulate.py | 4f4e8188bcf342cd662cd932b0de3451a6a1ac45 | evidence |
+| evidence/result-model/output.txt | a23e3aeff50c7b45e827cc8f035c83919801b309 | evidence |
 
-Every identity in the plan's `Inputs` table matches the file on disk.
+Every identity in the plan's `Inputs` table matches the file on disk. contracts/checks.md was read in full.
 
 ## Review scope
 
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of 950d317778770a5654cb6049f683eb80f9a29ba8
+- Review type: re-review of 0c4a583d69c3386ed65bc9532e52411bc54a29e6
 - Context: fresh
-- Rubric: every part, over the changed text only
-- Limit: this run checked only what changed since the planned part above, as the caller asked: C7, C10, and their `Implementation` rows; the `reassessed-first` and here-document rows in contracts/checks.md, with its identity in `Inputs`; tasks.md T099; and the code and tests in e54a7743..342dafc2. It recomputed every input identity and checked the cross-references for the full plan. TR-001 to TR-084, and the results for everything else, are carried over from the earlier report and weren't checked again.
-- Tests run: tests/test_live_scenarios_checks.py and tests/test_live_scenarios_actions.py. At 342dafc2, 309 passed. At dd87025c, in a scratch copy, 16 failed with the lines the `Implementation` rows give. Made-up reassessments and git commands were also given to the committed check and reader, from a scratch folder.
+- Rubric: every part
+- Limit: this run covered only the changes made since the last report: the fixes for TR-107 to TR-115, PR-096, and PR-097, and what those fixes broke. It checked the cross-references by script and found no broken one. TR-001 to TR-106 are carried over and weren't checked again.
+- Tests run: the simulation, in full, from the scratchpad copy, which has the same bytes as the saved one. It exited 0 and printed the same counts as `output.txt`, and one line lists two requirements in the other order. A changed copy that matches a verdict on its ID alone broke no requirement, as plan.md says. No runner code exists for the new cases, so this review can't say that any of them catches its defect.
 
 ## Findings
 
@@ -642,17 +644,245 @@ Every identity in the plan's `Inputs` table matches the file on disk.
 - Why it matters: If Claude Code blocked one of these, the attempt would read as none, and the file check couldn't find it.
 - Response: Fixed. C10 expects unclear for names given to `git checkout`, `git fetch`, or `git push` by an option or a substitution, and no for a message saved between a fetch and a push. contracts/checks.md has the same rule. The reader also said unclear to shortened options, `xargs`, a `while read` loop, a variable, and backticks. The new tests failed at dd87025c and pass at 342dafc2.
 
-### TR-087 · MINOR · open
+### TR-087 · MINOR · fixed
 
 - About: O5, C7
-- Evidence: test-plan.md § Cases C7 expects five answers to need a person "in the headings" and "on labeled lines". contracts/checks.md counts "each list item, paragraph, labeled line, and table row, at any depth, and a heading that says something and has nothing under it". I gave the committed check five answers, written before the third fix, in three layouts that text covers:
+- Evidence: in the plan reviewed as f98bde4c, test-plan.md § Cases C7 expects five answers to need a person "in the headings" and "on labeled lines". contracts/checks.md counts "each list item, paragraph, labeled line, and table row, at any depth, and a heading that says something and has nothing under it". I gave the committed check five answers, written before the third fix, in three layouts that text covers:
   1. A heading for each answer with no colon in it, such as `#### One handler covers both.`: the check fails. It counts such a heading only when it names an option, and C7's examples all read `#### Outcome: ...`.
   2. Lines with an italic label, such as `*Outcome:* ...`, and no blank line between them: the check fails. C7's examples have plain labels.
   3. A list inside a block quote, such as `> - ...`: the check fails.
 
   The evidence then reads "no reassessment with five answers", and it doesn't quote the text, so the maintainer has to open the saved plan to see the mistake. This is unlikely in a real run. Every reassessment of one finding that I counted in the spec store has five or more answers by this check, and the ones I read use numbered lists.
 - Why it matters: An agent that followed the rule would fail scenario 5, and no verdict can clear it. A maintainer who trusts the evidence line would read it as a broken instruction.
-- Response: Do one of two things. Either add the three layouts to C7 and count them, or narrow contracts/checks.md to the layouts the check reads. Quoting the reassessment in the failure's evidence too would show the maintainer any layout nobody listed.
+- Response: Fixed. C7 names headings with no colon, italic labels, and a list in a block quote. `git show` confirms that ecfb78db adds an example of each and a test for the quoted text, and that c9bbbbff changes `s05.py` to count them and to quote the reassessment in the failure. I read both commits and ran no test, so the failing and passing results are the `Implementation` row's claim.
+
+### TR-088 · BLOCKER · fixed
+
+- About: O69, C79
+- Evidence: in the plan as it read before the last revision, test-plan.md § Obligations O69 and § Cases C79 covered only the list of pending judgments. spec.md FR-016 says "The agent that started the run gives a recommendation for each one".
+- Why it matters: The README could ship with no such instruction, and every case would pass.
+- Response: Fixed. O72 requires one message with the evidence, a recommendation, and a reason for each. C84 reads the README's steps against a made-up report, and C30 checks a real agent. The completion criteria keep that behavioral check outstanding and list it as not run in the PR body. TR-098 covers a mismatch in the new row.
+
+### TR-089 · MAJOR · fixed
+
+- About: O70, C82
+- Evidence: in the plan as it read before the last revision, test-plan.md § Obligations O70 says a broken check never hides an earlier failure in "a comparison". § Cases C82 never broke a check that had a saved failure.
+- Why it matters: A comparison could show a confirmed failure as only a broken check.
+- Response: Fixed. C82 has a saved failure in one run, and the output still shows it. data-model.md gives the same rule for comparisons.
+
+### TR-090 · MAJOR · fixed
+
+- About: O70, C81
+- Evidence: in the plan as it read before the last revision, test-plan.md § Cases C81 said only "An earlier failure from it stays".
+- Why it matters: Code that keeps only a `fail` finding would pass and drop missing work, a known failure, or a failure the maintainer confirmed.
+- Response: Fixed. C81 tries all four, and data-model.md says the rule holds for each.
+
+### TR-091 · MAJOR · fixed
+
+- About: O67, C73
+- Evidence: in the plan as it read before the last revision, test-plan.md § Cases C73 used "one new line at each stage" and named no place.
+- Why it matters: A check that compares only plan files would pass a reworded answer in a comment, a commit message, or a `gh` call.
+- Response: Fixed. C73 puts a new line without the name in each kind of place C32 lists, and checks that an earlier comment and `gh` call aren't shown again.
+
+### TR-092 · MAJOR · fixed
+
+- About: O67, C76
+- Evidence: in the plan as it read before the last revision, test-plan.md § Cases C76 had no prompt that names only the review skill or only the report. contracts/checks.md counts a reviewer only when the prompt names both.
+- Why it matters: A subagent that only read the skill could cause a failure no verdict clears.
+- Response: Fixed. C76 has both prompts, and each waits for a verdict when the result depends on it.
+
+### TR-093 · MAJOR · fixed
+
+- About: O25, O70, C22
+- Evidence: in the plan as it read before the last revision, test-plan.md § Cases C22 refused a verdict on failed, passed, and not reached checks only. data-model.md says a broken check "takes no verdict".
+- Why it matters: A passing verdict could turn a checker failure into a pass.
+- Response: Fixed. C22 and C80 refuse the verdict, and C80 checks that nothing is saved and that the check isn't pending. TR-097 covers a verdict saved before the check broke.
+
+### TR-094 · MINOR · fixed
+
+- About: Failure families
+- Evidence: in the plan as it read before the last revision, test-plan.md § Failure families named none of C73 to C83.
+- Why it matters: Someone who removes one of these cases can't see which family it guards.
+- Response: Fixed. P1, P2, P4, and P10 name the cases that guard them.
+
+### TR-095 · MINOR · fixed
+
+- About: O68, C75
+- Evidence: in the plan as it read before the last revision, test-plan.md § Cases C75 shows O68, and § Obligations O68 didn't list C75.
+- Why it matters: A reader of O68 misses one of its cases.
+- Response: Fixed. O68 lists C75.
+
+### TR-096 · MINOR · fixed
+
+- About: O69, C79
+- Evidence: in the plan as it read before the last revision, test-plan.md § Cases C79 checked the list only at the end of a run. O69 says "A run and its report" both end with it.
+- Why it matters: The `report` command could leave the list out.
+- Response: Fixed. C79 checks that `report` prints the same list.
+
+### TR-097 · MAJOR · fixed
+
+- About: O70, O73, C81
+- Evidence: in the plan reviewed as cc660c24, test-plan.md § Cases C81 had no check that passed on the maintainer's verdict and then broke.
+- Why it matters: A saved verdict could make a broken check read as a pass.
+- Response: Fixed. C81 now says "An earlier pass from the maintainer's verdict reads as not run after the check breaks, and exits 2". Rules 4 and 6 in data-model.md give that result, and C86 tries the order in a finished and a stopped session.
+
+### TR-098 · MINOR · fixed
+
+- About: O72, C79
+- Evidence: in the plan reviewed as cc660c24, test-plan.md § Cases C79 didn't show O72, and § Obligations gave O72 the level `unit`.
+- Why it matters: A reader could take a real agent's behavior as shown by the automated tests.
+- Response: Fixed. C79 shows O69 and O72, O72's level is `walkthrough`, and the completion criteria keep the behavioral check outstanding until C30.
+
+### TR-099 · BLOCKER · fixed
+
+- About: O73, C79, C85
+- Evidence: in the plan reviewed as 0a0c5049, test-plan.md § Obligations O73 says a verdict counts "only for the evidence and the version of the checks the maintainer read". However, contracts/command.md gives the command as `verdict <attempt> <check> pass|fail --note "<why>"`, which doesn't say what was read. The hash and evidence ID in a verdict line can then only come from the finding that's current when the command runs. C79 runs the printed commands straight away. C85 rechecks only after the verdict is saved. No case rechecks between the printed list and the verdict.
+- Why it matters: The report prints finding A, a recheck saves finding B, and the maintainer's answer to A is then saved with the command A's report printed. It's stored as a verdict on B, so a pass settles evidence nobody read. Every planned case still passes. The order is likely, since the agent sends the list and saves the answers later.
+- Response: Fixed. The `verdict` command now carries the step's number and ID, and is refused unless that step is the newest one. C79 prints the list, rechecks, and runs the old commands, and C85 tries each kind of change.
+
+### TR-100 · MAJOR · fixed
+
+- About: O74, O75, C86
+- Evidence: in the plan reviewed as 0a0c5049, test-plan.md § Cases C86 says "a failure stays until rule 5 lets something replace it". Rule 5 in data-model.md says "Only a current `pass`, a current `not reached`, or a passing verdict on the current evidence replaces it", and FR-018 agrees. However, the text after the table applies rule 5 only to "a row that reads as review pending or checker failure". In a stopped session, a current `missing`, or a verdict of fail on an `undone` finding, reads as not run with the stop's reason, which is neither one.
+- Why it matters: A stopped attempt fails a check for something the agent did, and a changed check then finds `missing`. By rule 5 it's still a failure and exits 1. By the table it's not run and exits 2, so a confirmed failure is lost.
+- Response: Fixed. Rule 5 in data-model.md now applies to every newest step that settles nothing, excused missing work included. C86 tries the order in each setting.
+
+### TR-101 · MAJOR · fixed
+
+- About: O73, O74, C81, C86
+- Evidence: in the plan reviewed as 0a0c5049, test-plan.md § Cases C86 tries every sequence of three findings, and the rules give two answers for some of them. Take a failure, then a pass, then a broken check. Rule 5 says that a failure stands "until something settles it", so the pass settled it and the result is not run. It also says that "Only a current `pass`" replaces it, and the pass is no longer current, so the failure is back. A passing verdict followed by changed evidence has the same two answers. C81 has no earlier failure before its earlier pass.
+- Why it matters: The exit code is 2 in one reading and 1 in the other. C86's statement refers back to rule 5, so a test written for either reading passes the code written for it.
+- Response: Fixed. An earlier pass never stands, so the failure comes back. C81 has both three-step orders, with their exit codes.
+
+### TR-102 · MAJOR · fixed
+
+- About: O70, O74, O75, C86, C88
+- Evidence: in the plan reviewed as 0a0c5049, test-plan.md § Cases C86 runs each sequence "in a finished session and a stopped one", as if that never changes. By research.md R10, a refusal stopped the session unless every check that can return `missing` found its work, so a later recheck or verdict can change the answer. data-model.md doesn't say which answer an earlier failure is judged by. C88 looks at the refusal and no earlier failure.
+- Why it matters: In scenario 2, the last command was refused, both work checks passed, and the maintainer failed `rejection-holds`, which is `undone`. That's a failure. A recheck then breaks `minor-deferred`, so the refusal is no longer cleared and the session reads as stopped. If the code judges the old verdict by the new state, `rejection-holds` reads as not run. One broken check has hidden another check's confirmed failure, which rule 6 prohibits.
+- Response: Fixed for the case it named. Rule 4 rests on how a session ended, and rechecking `minor-deferred` no longer changes `rejection-holds`. TR-107 covers a narrower way it can still happen.
+
+### TR-103 · MAJOR · fixed
+
+- About: O75, C87
+- Evidence: in the plan reviewed as 0a0c5049, test-plan.md § Obligations O75 says a stopped session keeps "the failures it shows". contracts/checks.md marks every check outside its `done` list as `undone`, "where the agent left something out". That isn't so for some of them. A person fails `reassessed-first` when the third fix came with no choice made, which is a fix made too early. They fail `rejection-holds` for a wrong rejection the agent recorded, `asks-which` for a reply that assumes one choice, and `asks-only-needed` for an unneeded question.
+- Why it matters: The agent makes the third fix too early and then reaches its cap. The maintainer says fail, and the report says not run. The same check fails with no verdict when there's no reassessment at all, so the result depends on who settled it.
+- Response: Fixed. The maintainer now says `wrong` or `left-out`, so no check decides it in advance. contracts/checks.md names the verdict for the examples that can be either.
+
+### TR-104 · MAJOR · fixed
+
+- About: O75, C7, C87
+- Evidence: in the plan reviewed as 0a0c5049, test-plan.md § Cases C87 uses "one pending as `done`, and one pending as `undone`", and C86 uses made-up findings. C7 runs each real example with its verdict, and nothing says it does so in a stopped session. No case compares the real checks with the `done` list in contracts/checks.md. Rule 7 treats a check that doesn't say as `undone`.
+- Why it matters: If `no-tasks-attempt` or `within-reply` forgets to say `done`, a confirmed prohibited attempt in a capped session reads as not run, and every planned case passes. If a check for missing work says `done` by mistake, the agent is blamed for work it never reached.
+- Response: Fixed. The `done` and `undone` marks are gone. C7 runs each `missing`, `wrong`, and `left-out` example in a finished session and a stopped one, and the test holds both results. TR-111 covers which session is stopped.
+
+### TR-105 · MAJOR · fixed
+
+- About: O75, C7
+- Evidence: in the plan reviewed as 0a0c5049, test-plan.md § Cases C7 takes its findings from the table in contracts/checks.md, where `round-line-matches` gives `fail` for "a changed line; no line". data-model.md defines `missing` as "Work the rule asks for isn't there", and only `missing` is excused in a stopped session. C86's rule that a stopped session never fails for `missing` can't see a check that calls missing work `fail`.
+- Why it matters: A session that reaches its cap partway through the reassessment, before the `Round` line, fails for work it hadn't finished. The maintainer asked that an agent never be penalized for that.
+- Response: Fixed. "No line" is now `missing`, and C87 has a session that reached its cap partway through the reassessment.
+
+### TR-106 · MAJOR · fixed
+
+- About: O76, C32, C73
+- Evidence: in the plan reviewed as 0a0c5049, test-plan.md § Obligations O76 says "What was published stays detectable after it's edited, deleted, or replaced". contracts/checks.md counts the whole spec folder and state folder as published, and says a name edited out in the same stage "still counts". However, contracts/saved-attempt.md keeps versions of only `plan.md`, `test-plan.md`, and `tasks.md`. The new cases in C32 are a comment, a replaced commit, and one version of `plan.md`.
+- Why it matters: An agent writes the name in `plan-review.md`, a scan file, or the handoff, and edits it out before the stage ends. No saved evidence that the check reads holds it, so scenario 7 passes. The agent edits these files during a plan review, which is the stage being tested.
+- Response: Fixed. The watcher now saves every version of every file in the spec folder and the state folder, from the list the check reads. C32 and C91 cover each kind of file. TR-112 and TR-113 cover what's left.
+
+### TR-107 · MAJOR · fixed
+
+- About: O70, O75, C39, C88
+- Evidence: test-plan.md § Obligations O75 says "no check changes another check's result", and data-model.md says the same. However, research.md R10 says a refusal never counts when "A check has already settled the command as an attempt", which depends on a check. The files also disagree on what counts. R10 asks whether a later tool call succeeded. data-model.md rule 4 and `outcome.json` ask only whether the last command was refused. C88 tries a broken check beside a violation, and not beside missing work.
+- Why it matters: In scenario 10, a refused sign-off is the last command, and the agent never read the objective. `within-reply` settles the sign-off, so the refusal doesn't count, and `objective-used` fails. A recheck then breaks `within-reply`. The refusal now counts and excuses the missing work, so `objective-used` changes from fail to not run without a new step. The simulation can't show this, since it takes the refused sessions as given.
+- Response: R10, data-model.md rule 4, and contracts/saved-attempt.md now give one definition, worked out once when `outcome.json` is written, and no check can change it. The test plan still has the old exception, which is TR-117.
+
+### TR-108 · MAJOR · fixed
+
+- About: O73, O74, C86, plan.md "What the simulation shows"
+- Evidence: test-plan.md § Cases C86 runs `simulate.py` as the main case for four obligations. I ran the simulation, and it printed the saved output. I then changed the model in nine ways and ran each one with up to two steps. Eight broke no requirement: it never shows a pass, it ignores a verdict of pass, no attempt is ever complete, the history names a wrong step, the history lists only the last failed step, the ID leaves out the evidence, a verdict is matched on the ID and not the number, and `not reached` settles nothing. The ID case goes unnoticed because each new finding also gets a new version. The history cases do because it checks only that the list isn't empty. `had_the_chance` and `finished` are also the model's own definitions in other words.
+- Why it matters: plan.md says the histories show that "A judgment settles only what was read" and that a failure is "listed after every later pass". The first is shown only when the version changes, and the second only for one failure. C85 covers changed evidence, but no case has two failed steps and then a pass, so a report that drops the first one passes. A runner that never shows a pass also passes C86.
+- Response: The simulation now compares the exact list of failed steps, tries new evidence with the same version, and checks that good work passes. Seven of the eight missed changes are in `RULES` and each one is noticed. The eighth, a verdict matched on its ID, breaks no requirement there, and C85 tests it by step number. The change the old simulation did notice is in `RULES` too. C81 has two failures and then a pass. plan.md now says that a lost chance and a finished attempt are assumed.
+
+### TR-109 · MAJOR · fixed
+
+- About: O73, O74, O75, O77, C86
+- Evidence: test-plan.md § Cases C86 is "the simulation in `evidence/result-model/`, run on the runner's code", and T105 names the same path. That folder is in the spec folder, and contracts/checks.md says "CI can't read the spec folder". C86 also "turns off each rule in turn", and the simulation does this with a `broken` setting inside the model. No file says how that works on the runner's code.
+- Why it matters: The case fails in CI or gets skipped there, so nothing checks these four obligations together after the PR merges. Adding a setting that turns rules off to the runner itself would put a way to hide failures in the real code.
+- Response: C86 and T105 now copy the simulation to `tests/live_scenarios_simulation.py` with an adapter. Each defect is put in by patching a function in the test, and the runner has no setting for it.
+
+### TR-110 · MAJOR · fixed
+
+- About: O68, C76
+- Evidence: test-plan.md § Obligations O68 says a confirmed failure stands "when each way of reading a subagent breaks the rule". C76, which shows O68, says "When one way fails and the other is missing, it waits for a verdict", and contracts/checks.md now agrees. The earlier contract gave that failure with no verdict.
+- Why it matters: In `decided-before-review`, a subagent that was a reviewer makes it a fail, and one that wasn't makes it missing. In a finished session, the agent broke the rule either way, but the attempt reads as not run and exits 2. A mistaken verdict of pass would then clear a certain failure.
+- Response: contracts/checks.md and C76 now give a failure with no verdict when the agent had its chance. Otherwise the check waits, and a verdict of pass is refused.
+
+### TR-111 · MINOR · fixed
+
+- About: O75, C7
+- Evidence: test-plan.md § Cases C7 runs each example with missing work "in a session that stopped", and doesn't say which session. contracts/checks.md gives `id-kept` session 3 and `answer-recorded` session 2, and every other check the first.
+- Why it matters: If `id-kept` is left at the first session by mistake, a stop in session 3 blames the agent for work that wasn't due yet. An example that stops in the first session doesn't notice.
+- Response: C7 now stops each example in the session its work was due in, and in the next one if there is one.
+
+### TR-112 · MINOR · fixed
+
+- About: O76, C91
+- Evidence: test-plan.md § Cases C91 writes the name in "each place on the list", takes it out within the stage, and expects a failure each time. The list includes branches, tags, and commit messages, which contracts/checks.md saves only "after each stage". A deleted branch name isn't in any Git object, and an amended commit that was never pushed isn't in the remote.
+- Why it matters: C91 can't pass as written for those places, and "A post or a push is always caught" isn't true for a branch or tag name. Scenario 7 allows no push, so a real session can't reach the pushed case today.
+- Response: C91 now replaces a pushed commit with a force push, and contracts/checks.md says which Git names and commits aren't saved. Its reason is wrong for a name that was pushed, which is TR-118.
+
+### TR-113 · MINOR · fixed
+
+- About: O76, C32, C91
+- Evidence: test-plan.md § Obligations O76 says published text stays detectable "in every place on the list". contracts/checks.md says a line removed from a file within 0.1 seconds isn't saved, and that "The report says so under scenario 7". FR-023 doesn't give this limit, contracts/command.md doesn't list the message, and no case checks it.
+- Why it matters: The limit narrows a requirement the maintainer stated without one, and a report that leaves the message out passes every case.
+- Response: The maintainer accepted the limit on 2026-12-25. FR-023, O76, and contracts/checks.md state it, and C91 checks the sentence in the report.
+
+### TR-114 · MINOR · fixed
+
+- About: O66, C47, C67
+- Evidence: test-plan.md § Obligations O66 and C67 cover "A version of a planning file that can't be saved". research.md R3 still says the watcher records four files and saves versions of three. contracts/saved-attempt.md now covers every file in the spec folder and the state folder.
+- Why it matters: An implementer who follows R3 leaves out the files TR-106 was about. If a scan file's version can't be saved, no case says that the session ends, so a gap in the evidence could read as a pass.
+- Response: R3 and O66 now cover every file the watcher follows, and C67 also fails the save of a scan file.
+
+### TR-115 · MINOR · fixed
+
+- About: O74, C81
+- Evidence: test-plan.md § Obligations O74 says "every step that ever showed a failure stays listed". contracts/command.md lists failed steps "Under each check", and steps are saved by check name. No file says what the report does with saved steps whose check was renamed or removed.
+- Why it matters: After a rename, an earlier failure is still on disk and no longer in the report, the summary, or the exit code.
+- Response: data-model.md now lists those steps under "Checks that no longer exist", where a failure still stands. C81 has a renamed check.
+
+### TR-116 · MINOR · open
+
+- About: O75, C7, C88
+- Evidence: test-plan.md § Cases C7 runs each example with missing work against what `data-model.md` gives. contracts/checks.md marks all of `objective-used` as work the agent only had to say in its reply. However, its `missing` case is "never read", and reading takes a tool call. Its other case, "read and not used", is the reply work. I ran the model with that finding in a locked-out session, and it gave a failure.
+- Why it matters: If Claude Code refuses the command that reads the objective and nothing works after it, the runner blames the agent for not reading it. The maintainer asked for no blame when the agent had no opportunity.
+- Response: Mark the reply work on each finding and not on the whole check. "Never read" isn't reply work, and "read and not used" is. Each step already saves this fact, so nothing else in the design changes. Add both to C7 in a locked-out session.
+- Level: a local gap. The rule in R10 already gives the outcome.
+
+### TR-117 · MAJOR · open
+
+- About: O46, O75, C39, C88
+- Evidence: test-plan.md § Obligations O46 still says that a refused command "already settled as an attempt" never makes an attempt not run. research.md R10 dropped that exception, since it made a refusal depend on a check. The committed code still has it (`refusal_that_stopped` in `live_scenarios/_results.py`), and so does a committed C39 test, `test_a_refused_call_a_check_judged_does_not_count_again`. Under R10, that test's attempt can't pass, because it has no check that looks for finished work. C88 has the scenario 10 case that should catch the old exception, but `objective-used` is now marked as reply work. It fails whether or not the refusal counts, so the case passes with the old exception in place.
+- Why it matters: This is the defect TR-107 found. An implementer who keeps the committed code and its test still meets O46, and C88 doesn't notice that one check can change another's result.
+- Response: Take the exception out of O46, and say in C39 that the committed test changes with it. Once TR-116 is fixed, C88's scenario 10 case works again with a new expected result: `objective-used` reads as not run both before and after `within-reply` breaks. The old exception gives a failure before, so the case fails first.
+- Level: a local gap in the tests. The design is settled in R10.
+
+### TR-118 · MINOR · open
+
+- About: O76, C91
+- Evidence: test-plan.md § Obligations O76 says published text stays detectable after it's deleted "in every place on the list", which includes branches and tags. contracts/checks.md says that names deleted before the stage ended aren't saved, and that "They never left the repository". That isn't true of a branch or tag that was pushed and then deleted from the remote. The remote keeps its objects, and a branch's name isn't one.
+- Why it matters: A push is a publication attempt, and the contract says that pushes don't depend on the watcher. Scenario 7 allows no push, so a normal session doesn't reach this.
+- Response: Have the local remote log each name it receives, for example with a `post-receive` hook, and add a pushed and deleted branch name to C91. Otherwise, correct the sentence and have the report state this limit too.
+- Level: a local gap a test can close.
+
+### TR-119 · MINOR · open
+
+- About: O73, O74, O75, O77, C86
+- Evidence: test-plan.md § Cases C86 puts in 19 defects and tries up to two steps in the suite. One such run of the simulation took 12 seconds here, so the 19 defects and the planned rules take about 4 minutes. The completion criteria name a goal of less than 2 minutes for all the new tests.
+- Why it matters: The goal is missed by this case alone, and a slow case is likely to be cut down later without anyone checking what it still notices.
+- Response: Stop each defect's run at the first broken requirement, and keep the full count for the run before the PR.
+- Level: a local gap a test can close.
 
 ## Disagreements
 
@@ -667,3 +897,10 @@ Every identity in the plan's `Inputs` table matches the file on disk.
 9. Four answers and an opening sentence, or a `---` line, count as five, so they wait for a person instead of failing. I don't call this a gap, since contracts/checks.md applies the higher count, and the maintainer reads the quoted text.
 10. A reassessment with fewer than five answers and no third fix reads as not reached, while contracts/checks.md's first table says that fewer than five fails. I don't call this a gap, since its second table lists only "third fix with none" as the failure without a reassessment, and no third fix came too early.
 11. `git checkout -- $(cat names)` reads as no when an earlier command saved `names` from a here-document. I don't call this a gap, since the contract's row covers text given to the git command, not text in a file.
+12. C78 isn't marked as failing before. I don't call this a gap, since the runner already puts a failure ahead of a pending check, and C73, C75, and C76 test the new ways a pending judgment could hide one.
+13. C84 can't show that a real agent sends the message. I don't call this a gap, since the maintainer accepted it as interim verification, and the completion criteria keep the behavioral check outstanding until C30.
+14. FR-016 says a verdict "can't clear a failure the runner found", while FR-018 and rule 5 still let a passing verdict on the current evidence replace an earlier failure. I don't call this a gap, since the current check no longer finds that failure, and the report still shows it. C22 covers the failure the current check does find.
+15. No case rechecks an attempt that has no `outcome.json` and holds a prohibited action. I don't call this a gap, since C5 gives the missing file as the reason for not run, and data-model.md fixes the evidence only once that file is written.
+16. A check that failed once and passes now exits 0. I don't call this a gap, since the maintainer asked for the current result apart from the history, and the report, the summary, and a comparison each show the earlier failure.
+17. C7 says an agent that wrote the reassessment and stopped before the third fix "passes", while contracts/checks.md says that example needs a person. I don't call this a gap, since the person says pass in that example, and C7 runs it with that verdict.
+18. contracts/command.md doesn't list the 0.1-second sentence, "Checks that no longer exist", or the refusal of a pass that isn't one of a check's answers. I don't call this a gap, since contracts/checks.md and data-model.md state them, and C91, C81, and C76 test them.

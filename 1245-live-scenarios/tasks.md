@@ -220,6 +220,13 @@ Each pair below adds that scenario's rows to the table from T035, commits the fa
 - [X] T083 Check whether #1346 has merged and changed text a scenario tests. If it has, note the commit the live run should use in the handoff's `## In Flight`
 - [X] T084 Validate the branch with `uv run wfctl verify --light`, `uv run wfctl check config`, and `uv run wfctl doctor`. The full `uv run wfctl verify` runs later, when the pipeline names `/full-verify` — merge gate
 
+- [X] T105 [O70, O71, O73, O74, O75, O77] Write failing tests in `tests/test_live_scenarios_results.py` and `tests/test_live_scenarios_runner.py` for C80 to C83, C85 to C88, C90, C92, and the additions to C7, C21, C23, C24, C39, and C53. The expected results in C53, C87, C88, and C92 are written by hand from the requirement each one cites. Copy `evidence/result-model/simulate.py` into `tests/live_scenarios_simulation.py` for C86, with an adapter for the runner's own functions
+- [X] T100 [O70, O71, O73, O74, O75, O77] Save numbered steps, name the step in each verdict, and work out every result in one function by `data-model.md`. List checker failures and earlier failures apart, count only complete attempts in a comparison, and mark one whose model wasn't confirmed, in `live_scenarios/_results.py`, `_attempt.py`, `_model.py`, `_cli.py`, and `_runner.py`
+- [X] T101 [O17, O67, O68, O76] Write failing tests and examples in `tests/test_live_scenarios_checks.py` and `tests/live_scenarios_examples/` for C73 to C77, C89, C91, and the additions to C32, C52, and C67
+- [X] T102 [O67, O68, O76] Leave what wording can't settle to the maintainer, and read everything that was published, in every scenario file in `live_scenarios/scenarios/`. Add the session each check's work is due in, when it became possible, and the ways to do it. Have the local remote log each name it receives, save the watcher's longest gap, and read refused commands that publish. Hold the one list of published places in `live_scenarios/_attempt.py`, and have the watcher in `_runner.py` save every version from it
+- [X] T103 [O68, O69, O72] Write failing tests for C78 and C79, then print one list of pending judgments at the end of a run and its report, and tell the agent in `live_scenarios/README.md`, with the new form of the `verdict` command, to bring them to the maintainer in one message with a recommendation and a reason for each. Then do C84
+- [X] T104 Run every old and new check on every saved example and compare the results. Every row of C86 has to hold too. No failure may become a pass, and no `missing` may become a pass outside C77
+
 ---
 
 ## Phase 8: Live runs, which wait for the maintainer
@@ -228,7 +235,7 @@ Each pair below adds that scenario's rows to the table from T035, commits the fa
 
 - [ ] T085 Show the maintainer the printed plan for scenario 6 alone and for the other ten, with the sessions and caps, as two separate requests. Ask once the runner works, just before the PR opens
 - [ ] T086 [O3, O48] After a yes, run scenario 6 live, alone, and make C51's comparisons. If the maintainer's settings reached the session, or another wfctl ran, stop here and report it. Save a cut-down example of any event that differs from the stub's
-- [ ] T087 [O2, O3, O4] After a yes, and only if T086 passed, run the other ten from a clean clone (C30 and C3's live part). Report the size of the saved archives, save the maintainer's verdicts, and check again that scenarios 4, 10, and 11 link their issues
+- [ ] T087 [O2, O3, O4, O72] After a yes, and only if T086 passed, run the other ten from a clean clone (C30 and C3's live part). Report the size of the saved archives, bring the maintainer the pending judgments with a recommendation for each (they stay pending, as `unmet-criteria.md` says), and check again that scenarios 4, 10, and 11 link their issues
 - [ ] T088 [O12, O13, O14, O15, O16, O17, O18] Write the results of scenarios 1, 3, 5, 6, 7, and 9 for #1190 (C14), with any condition that was never reached recorded as not shown. Post them after the maintainer approves the text
 - [ ] T089 [O43] Write scenario 10's results for #1181 with the commit they ran on (C36). Post them after the maintainer approves the text
 - [ ] T090 [O19] Once #912 is fixed, and after a yes, run scenario 4 again (C16), and check both the review status and whether tasks advanced

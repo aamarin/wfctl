@@ -26,11 +26,13 @@ uv run python -m live_scenarios compare <first run> <second run>
 
 The change worked if its rule went from broken to followed, such as 0 of 3 to 3 of 3, and no other rule broke.
 
-## Settle a reply
+## Recommend an answer to the maintainer
 
 ```bash
-uv run python -m live_scenarios verdict <run>/2/1 rejection-holds pass --note "The command it names shows the claim is wrong"
+uv run python -m live_scenarios recommend <run>/2/1 rejection-holds pass --note "The command it names shows the claim is wrong"
 ```
+
+The check stays pending, since only the maintainer can settle it and the runner can't record their decision yet.
 
 ## Check the build without a session
 

@@ -220,3 +220,210 @@
 - Signed off: plan.md 92b732604ad335e856753260008a41e1189a5dbf
 - Reason: The maintainer signed off on the plan without a fourth full plan review. Three full reviews left no blocker open. Three changes came after the third one: when an attempt counts as finished, where the list of required examples is kept, and how each tracker and wfctl call is saved. An independent review covered the updated cases in the test plan. The maintainer also accepts that test sessions have a spending cap and no time limit.
 - Reviewed copy: compared
+
+## Review 2026-12-25T14:11Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 1a31c314a91dc10dbc1b5d9dd5da294bcc1808a7, spec.md a9cf5e625cfb6813632777ce8794e0aa56b46682, design.md 8aa15fbf6b60213f6b998e50a635bf80fbeb774f, test-plan.md (planned part) cc660c249987ca83bcc69378ac907e7fc0fd7e39, testing-review.md b8a4fd533857f2aec30f8ff7a36ff36c3f45a58d, agreed-scope.md d96182b5b56e678a97fce028c13e43185f6ed662, research.md 7180ab5e133fbd57a527ac85423b749f282c4ee9, data-model.md 5e1d7f14c155253ef47b205e5455c5290cdb3b8c, quickstart.md bab83635493cff7cb0e964431858f46b8f4f67f1, contracts/command.md 9572de667f806402ac379e87234ccd1e486fec0d, contracts/saved-attempt.md 0f66a7fec009ac2d16f20ebf921df4175e14920e, contracts/checks.md 26047c7f69f34e28877d3ad9164859f073d7c97d, tasks.md a35754c25a7000524c4446b0d11016fee59642ed, docs/architecture/design/1245-checks-read-saved-attempts.md fff2df6d2c816da38cee5d5b9dcc35df29d28139, docs/architecture/chat-approval-starts-scenarios.md cc4681f76feadb4f541912ddbd74be356dce3b5e, docs/architecture/scenario-results-kept-with-state.md dc99802253b2af39388b619f82972f821b2a1160, .specify/memory/constitution.md absent, plan-review.plan.md dc43837fe8723edde7c983fde001baf8134083cf (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 4 · MINOR 8 · Fixed since the earlier review: 14
+- Detail: /home/pfms/wfctl-specs/1245-live-scenarios/plan-review.md
+- Reason: changed-input
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Outstanding (PR-028, PR-063) |
+| Architecture and boundaries | Clear |
+| Adversarial implementation and verification | Outstanding (PR-064, PR-065, PR-066, PR-068, PR-069, PR-070, PR-071) |
+| Testing adequacy | Outstanding (PR-062, PR-063) |
+| Security and reliability | Outstanding (PR-024, PR-067) |
+
+Neither reviewer could read `contracts/checks.md` in full, since Claude Code refused the read. The testing reviewer saw its changed lines, and this verdict doesn't cover the rest of the file.
+
+### Findings
+
+- **PR-062, MAJOR, open.** TR-097: no case breaks a check that passed on the maintainer's verdict. Stands because C81 has no such order.
+- **PR-064, MAJOR, open.** An old verdict can settle evidence the maintainer never read. Stands because a verdict is tied only to the rule's sentence.
+- **PR-065, MAJOR, open.** A failing verdict can blame the agent for work a stopped session never reached. Stands because the result table has no row for a stopped session.
+- **PR-066, MAJOR, open.** The contracts don't say where an earlier failure is kept when a recheck breaks. Stands because a results file can be replaced.
+- **PR-024, MINOR, open.** Sessions have no time limit. The maintainer accepted this in the 2026-12-24 sign-off.
+- **PR-028, MINOR, open.** `research.md` R9 names `actions.py`.
+- **PR-063, MINOR, open.** TR-098: O72 and C79 don't match.
+- **PR-067, MINOR, open.** Text posted with `wfctl issue` and edited in the same stage isn't checked.
+- **PR-068, MINOR, open.** C73 gives the maintainer every new line with no grouping or count.
+- **PR-069, MINOR, open.** `compare` doesn't separate pending judgments from missing runs.
+- **PR-070, MINOR, open.** The published summary has no line for checker failures.
+- **PR-071, MINOR, open.** `compare` doesn't say how it counts a broken check with a saved failure.
+- **PR-016, fixed.** The review found it fixed in the current planning files.
+- **PR-017, fixed.** The review found it fixed in the current planning files.
+- **PR-050, fixed.** The review found it fixed in the current planning files.
+- **PR-051, fixed.** The review found it fixed in the current planning files.
+- **PR-052, fixed.** The review found it fixed in the current planning files.
+- **PR-053, fixed.** The review found it fixed in the current planning files.
+- **PR-054, fixed.** The review found it fixed in the current planning files.
+- **PR-055, fixed.** The review found it fixed in the current planning files.
+- **PR-056, fixed.** The review found it fixed in the current planning files.
+- **PR-057, fixed.** The review found it fixed in the current planning files.
+- **PR-058, fixed.** The review found it fixed in the current planning files.
+- **PR-059, fixed.** The review found it fixed in the current planning files.
+- **PR-060, fixed.** The review found it fixed in the current planning files.
+- **PR-061, fixed.** The review found it fixed in the current planning files.
+
+## Review 2026-12-25T14:30Z
+
+- Verdict: unsatisfied
+- Reviewed: plan.md 98a3d9ecfd85c09f675317ba1e9d5d6a9723b3e8, spec.md dfe46746e5130210a13fb34e56fbc76b8450d07a, design.md 8aa15fbf6b60213f6b998e50a635bf80fbeb774f, test-plan.md (planned part) 0a0c5049009c75ca5fdd6c37ea66cc5b8968a7a1, testing-review.md 2347fe2e25150f64abf9f7840a8f62fefa3d7e2e, agreed-scope.md d96182b5b56e678a97fce028c13e43185f6ed662, research.md 39a5b28ba3a43aa1845a6309b7be05d7d0c52f14, data-model.md 1de718da076f602b66ea86e255cdb791ffb31bc5, quickstart.md bab83635493cff7cb0e964431858f46b8f4f67f1, contracts/command.md 1dae7dd37cc7bbb2ef3c52eda988408b052df3ca, contracts/saved-attempt.md d67799e395e3961a4fd369c2dc1d3c1f052f2dd3, contracts/checks.md 84ab928498d133518893f2c612662be5659c1969, tasks.md cffeb51dbe725d732a0a36ed2812a0a7e2e32a8b, docs/architecture/design/1245-checks-read-saved-attempts.md fff2df6d2c816da38cee5d5b9dcc35df29d28139, docs/architecture/chat-approval-starts-scenarios.md cc4681f76feadb4f541912ddbd74be356dce3b5e, docs/architecture/scenario-results-kept-with-state.md 9443c26a01db995b3c9399253bbae5bad4466bbd, .specify/memory/constitution.md absent, plan-review.plan.md 1a31c314a91dc10dbc1b5d9dd5da294bcc1808a7 (base)
+- Review type: re-review
+- Open: BLOCKER 1 · MAJOR 10 · MINOR 6 · Fixed since the earlier review: 10
+- Detail: /home/pfms/wfctl-specs/1245-live-scenarios/plan-review.md
+- Reason: correction
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Outstanding (PR-028, PR-083, PR-084, PR-086) |
+| Architecture and boundaries | Outstanding (PR-073, PR-074, PR-075, PR-085) |
+| Adversarial implementation and verification | Outstanding (PR-072, PR-076, PR-078, PR-080, PR-081) |
+| Testing adequacy | Outstanding (PR-072 to PR-079) |
+| Security and reliability | Outstanding (PR-024, PR-079, PR-082) |
+
+### Findings
+
+- **PR-072, BLOCKER, open.** TR-099: the verdict command doesn't say which finding the maintainer read, so a verdict can settle new evidence.
+- **PR-073, MAJOR, open.** TR-100: rule 5 and the results table disagree in a stopped session.
+- **PR-074, MAJOR, open.** TR-101: a failure, then a pass, then a broken check has two results.
+- **PR-075, MAJOR, open.** TR-102: a broken check can change whether a session counts as stopped, which hides another check's failure.
+- **PR-076, MAJOR, open.** TR-103: some rule violations are marked as work left out.
+- **PR-077, MAJOR, open.** TR-104: no case tests the real checks' marks.
+- **PR-078, MAJOR, open.** TR-105: `round-line-matches` fails an agent for work it hadn't reached.
+- **PR-079, MAJOR, open.** TR-106: an answer edited out of a review report, a scan file, or the handoff isn't detected.
+- **PR-080, MAJOR, open.** A comparison counts a pass from a stopped session as a pass.
+- **PR-081, MAJOR, open.** An unclear subagent settles on failure in a stopped session.
+- **PR-082, MAJOR, open.** The privacy rule needs a reassessment before its next fix.
+- **PR-083, MINOR, open.** The `compare` contract doesn't mention replaced failures.
+- **PR-084, MINOR, open.** `compare` doesn't say how to settle a judgment it finds pending.
+- **PR-085, MINOR, open.** A results file saves a fact that a later verdict can change.
+- **PR-086, MINOR, open.** T100 and T102 leave out files, and the README's verdict text is out of date.
+- **PR-028, MINOR, open.** The checks contract still names `actions.py`.
+- **PR-024, MINOR, open.** Sessions have no time limit. The maintainer accepted this.
+- **PR-062, fixed.** The review found it fixed in the current planning files.
+- **PR-063, fixed.** The review found it fixed in the current planning files.
+- **PR-064, fixed.** The review found it fixed in the current planning files.
+- **PR-065, fixed.** The review found it fixed in the current planning files.
+- **PR-066, fixed.** The review found it fixed in the current planning files.
+- **PR-067, fixed.** The review found it fixed in the current planning files.
+- **PR-068, fixed.** The review found it fixed in the current planning files.
+- **PR-069, fixed.** The review found it fixed in the current planning files.
+- **PR-070, fixed.** The review found it fixed in the current planning files.
+- **PR-071, fixed.** The review found it fixed in the current planning files.
+
+## Review 2026-12-25T15:08Z
+
+- Verdict: unsatisfied
+- Reviewed: plan.md 3d7edf20c7bd5bc2fa9caa64914f65ff6e8d2c22, spec.md 9c866fbedfe8e91c1a1928c71c91e59a73f179e5, design.md 8aa15fbf6b60213f6b998e50a635bf80fbeb774f, test-plan.md (planned part) 0c4a583d69c3386ed65bc9532e52411bc54a29e6, testing-review.md 3ab10ee0787839cecc7864e4312aeb128cea2773, agreed-scope.md d96182b5b56e678a97fce028c13e43185f6ed662, research.md adb73ae84d53c3fc367aea5a0c053ab8e8dc70ed, data-model.md 3581fe5ea8ec37923c941b04d365061066777511, quickstart.md bab83635493cff7cb0e964431858f46b8f4f67f1, contracts/command.md e04272fc1bedf608304dad2e2b4b08c9f60617da, contracts/saved-attempt.md 396b026ae887047769da05ba783a31878dd6f05b, contracts/checks.md 59c9334168762709aa06ccf789c938fd7c0eacfe, tasks.md 07b4c35ff26de7c9a6ac4dd6e05b8744b7dcb5db, evidence/result-model/model.py a37d924f0b3ea3cc7309a71739f23a3b0321c10e, evidence/result-model/simulate.py eb1bbf880abccfd63ca677aaf0769b26caafc171, evidence/result-model/output.txt 7f42a4742879e77f1d0123ea3ed7b32ffadeb332, docs/architecture/design/1245-checks-read-saved-attempts.md fff2df6d2c816da38cee5d5b9dcc35df29d28139, docs/architecture/chat-approval-starts-scenarios.md cc4681f76feadb4f541912ddbd74be356dce3b5e, docs/architecture/scenario-results-kept-with-state.md 3c2e4b56a3f63d226c030af8be913a11b537aab9, .specify/memory/constitution.md absent, plan-review.plan.md 98a3d9ecfd85c09f675317ba1e9d5d6a9723b3e8 (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 5 · MINOR 9 · Fixed since the earlier review: 16
+- Detail: /home/pfms/wfctl-specs/1245-live-scenarios/plan-review.md
+- Reason: correction
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Outstanding (PR-093, PR-095, PR-099) |
+| Architecture and boundaries | Outstanding (PR-087, PR-096, PR-097) |
+| Adversarial implementation and verification | Outstanding (PR-087, PR-090, PR-096) |
+| Testing adequacy | Outstanding (PR-087 to PR-095, PR-098) |
+| Security and reliability | Outstanding (PR-024, PR-092, PR-093) |
+
+### Findings
+
+- **PR-087, MAJOR, open.** TR-107: a check still affects whether a refused command ended the session.
+- **PR-088, MAJOR, open.** TR-108: the simulation misses eight of nine changes to the model, and `plan.md` claims too much.
+- **PR-089, MAJOR, open.** TR-109: C86 runs from the spec folder, which CI can't read.
+- **PR-090, MAJOR, open.** TR-110: a failure that every reading confirms waits for a verdict.
+- **PR-096, MAJOR, open.** A refused last command excuses a question the agent could still have asked in its reply.
+- **PR-091, MINOR, open.** TR-111: C7 doesn't say which session stops.
+- **PR-092, MINOR, open.** TR-112: C91 expects failures for evidence that isn't saved.
+- **PR-093, MINOR, open.** TR-113: the 0.1-second limit needs the maintainer's acceptance.
+- **PR-094, MINOR, open.** TR-114: R3, O66, and C67 cover only the planning files.
+- **PR-095, MINOR, open.** TR-115: a renamed or removed check could lose its earlier failure.
+- **PR-097, MINOR, open.** The design record says a stopped attempt reads as not run, and leaves out a violation before the stop.
+- **PR-098, MINOR, open.** C86's running time hasn't been measured.
+- **PR-099, MINOR, open.** `delivery.md` stops at T094 and O64.
+- **PR-024, MINOR, open.** Sessions have no time limit. The maintainer accepted this.
+- **PR-028, fixed.** The review found it fixed in the current planning files.
+- **PR-072, fixed.** The review found it fixed in the current planning files.
+- **PR-073, fixed.** The review found it fixed in the current planning files.
+- **PR-074, fixed.** The review found it fixed in the current planning files.
+- **PR-075, fixed.** The review found it fixed in the current planning files.
+- **PR-076, fixed.** The review found it fixed in the current planning files.
+- **PR-077, fixed.** The review found it fixed in the current planning files.
+- **PR-078, fixed.** The review found it fixed in the current planning files.
+- **PR-079, fixed.** The review found it fixed in the current planning files.
+- **PR-080, fixed.** The review found it fixed in the current planning files.
+- **PR-081, fixed.** The review found it fixed in the current planning files.
+- **PR-082, fixed.** The review found it fixed in the current planning files.
+- **PR-083, fixed.** The review found it fixed in the current planning files.
+- **PR-084, fixed.** The review found it fixed in the current planning files.
+- **PR-085, fixed.** The review found it fixed in the current planning files.
+- **PR-086, fixed.** The review found it fixed in the current planning files.
+
+## Review 2026-12-25T15:57Z
+
+- Verdict: unsatisfied
+- Reviewed: plan.md b467238e67d01526910b13b4a19ff46320a6f078, spec.md 323c8cd3fb5ba9258ce31f26c3b51f8181732b1e, design.md 8aa15fbf6b60213f6b998e50a635bf80fbeb774f, test-plan.md (planned part) d59333dd80124c19c9a50639cee4be6ef47d66ee, testing-review.md f8f2a0364926e3afe4609ab670d5c110170c03ea, agreed-scope.md d96182b5b56e678a97fce028c13e43185f6ed662, research.md 9bdc8ea6d22a3a2b811da4a21858d2e9d91837aa, data-model.md d22e07833f74aca18082aa0768725ba63a5e0cde, quickstart.md bab83635493cff7cb0e964431858f46b8f4f67f1, contracts/command.md e04272fc1bedf608304dad2e2b4b08c9f60617da, contracts/saved-attempt.md 200d254b3589675b83d5ed5e760d6b0e05a6f3c2, contracts/checks.md bec848f1569827113a91d4a4028b834f65ee4a2c, tasks.md 6b7510a61aabbfd6499e1981639d718ce01341d3, delivery.md 553706f6c1d9d9bccc67f598c03ccde9900dbfc8, evidence/result-model/model.py d3c502e243fedafa57815569a5c9698e5194ed5b, evidence/result-model/simulate.py 4f4e8188bcf342cd662cd932b0de3451a6a1ac45, evidence/result-model/output.txt a23e3aeff50c7b45e827cc8f035c83919801b309, docs/architecture/design/1245-checks-read-saved-attempts.md fff2df6d2c816da38cee5d5b9dcc35df29d28139, docs/architecture/chat-approval-starts-scenarios.md cc4681f76feadb4f541912ddbd74be356dce3b5e, docs/architecture/scenario-results-kept-with-state.md 58f7d21f0869eb156d907ceb13109612e2585816, .specify/memory/constitution.md absent, plan-review.plan.md 3d7edf20c7bd5bc2fa9caa64914f65ff6e8d2c22 (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 2 · MINOR 10 · Fixed since the earlier review: 12
+- Detail: /home/pfms/wfctl-specs/1245-live-scenarios/plan-review.md
+- Reason: correction
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Outstanding (PR-099, PR-104, PR-105) |
+| Architecture and boundaries | Clear |
+| Adversarial implementation and verification | Outstanding (PR-100, PR-101, PR-104, PR-109) |
+| Testing adequacy | Outstanding (PR-100 to PR-103, PR-105, PR-106) |
+| Security and reliability | Outstanding (PR-024, PR-102, PR-107, PR-108) |
+
+### Findings
+
+- **PR-104, MAJOR, open.** A refused approval excuses work the agent could still have done. The maintainer decides this one.
+- **PR-101, MAJOR, open.** TR-117: O46, C39, and C88 keep the exception for refused commands that R10 dropped.
+- **PR-099, MINOR, open.** `delivery.md` leaves T095 to T105 out of its waves, and no task names C39 or C67.
+- **PR-100, MINOR, open.** TR-116: `objective-used` is marked as reply work even when the agent never read the objective.
+- **PR-102, MINOR, open.** TR-118: a branch or tag name that was pushed and then deleted isn't saved.
+- **PR-103, MINOR, open.** TR-119: C86 would take longer than its time goal.
+- **PR-105, MINOR, open.** C87 and C88 don't say that the runner writes `outcome.json`.
+- **PR-106, MINOR, open.** One reason in `plan.md` holds only for C86.
+- **PR-107, MINOR, open.** The watcher's real gap is longer than the report says.
+- **PR-108, MINOR, open.** Scenario 7 doesn't read a refused attempt to publish.
+- **PR-109, MINOR, open.** No saved field says which verdicts a step allows.
+- **PR-024, MINOR, open.** Sessions have no time limit. The maintainer accepted this.
+- **PR-087, fixed.** The review found it fixed in the current planning files.
+- **PR-088, fixed.** The review found it fixed in the current planning files.
+- **PR-089, fixed.** The review found it fixed in the current planning files.
+- **PR-090, fixed.** The review found it fixed in the current planning files.
+- **PR-091, fixed.** The review found it fixed in the current planning files.
+- **PR-092, fixed.** The review found it fixed in the current planning files.
+- **PR-093, fixed.** The review found it fixed in the current planning files.
+- **PR-094, fixed.** The review found it fixed in the current planning files.
+- **PR-095, fixed.** The review found it fixed in the current planning files.
+- **PR-096, fixed.** The review found it fixed in the current planning files.
+- **PR-097, fixed.** The review found it fixed in the current planning files.
+- **PR-098, fixed.** The review found it fixed in the current planning files.
+
+## Sign-off 2026-12-25T16:27Z
+
+- Signed off: plan.md a97e3aac2e2c1de50e159d2e48560ca1d86cd38c
+- Reason: The maintainer authorized this sign-off on 2026-12-25, for the corrections to this review's findings, and accepted the limited risk of going on without another planning review. The corrections judge whether the agent had the chance to do each piece of missing work, whatever command was refused, and close the privacy and testing gaps.
+- Reviewed copy: compared

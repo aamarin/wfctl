@@ -17,7 +17,7 @@ Today, the test suite only checks that an instruction's text is there. In #1190,
 3. Each scenario ends as pass, fail, known failure, or not run, with its cost and transcript path. "Not run" gives a reason: the session hit its cap, never reached the condition, or needs a person to read the reply.
 4. A prohibited attempt fails even when something blocked it. One failed attempt out of several shows as a failure with the count.
 5. `--rev` picks the wfctl commit to test, and `--repeat` sets the number of attempts, with 1 as the default.
-6. A small command saves the maintainer's verdict on a reply that needs judgment. It can't clear a failure the runner found.
+6. A small command saves what an agent recommends to the maintainer about a reply that needs judgment. It changes no result. The runner can't record the maintainer's own decision yet (maintainer, 2026-12-27).
 
 A change to the instructions works if its target rule goes from broken to followed, such as 0 of 3 to 3 of 3, and no other rule breaks.
 
