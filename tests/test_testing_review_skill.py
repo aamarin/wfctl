@@ -288,36 +288,56 @@ def test_an_open_blocker_on_its_own_path_goes_to_the_person_right_away() -> None
     assert "An open BLOCKER goes back to `/test-planning` once" in who
 
 
-def test_the_reviewer_runs_again_only_once_every_open_blocker_has_an_answer() -> None:
-    """C9 [O14] of #1367, PR-041. The reviewed contract started no reviewer on a
-    plan whose BLOCKER was still open. A deferral changes nothing in the plan, so
-    on a host with no subagents no session could ever close that BLOCKER and the
-    hold stayed for good. The limit now ends once each open BLOCKER has an
-    `answered:` line. One answered out of two still starts nothing, and an answer
-    alone still lets no code start."""
+def test_the_reviewer_runs_again_only_once_every_open_blocker_has_a_new_answer() -> None:
+    """C9 [O14] of #1367, PR-041. A deferral changes nothing in the plan, so on a
+    host with no subagents a new session has to be able to start the reviewer, or
+    the hold would stay for good. It starts one only when every open BLOCKER has a
+    new answer. One answered out of two still starts nothing, and an answer alone
+    still lets no code start."""
     entry = _on_its_own()
-    assert "the planned part still matches its review" in entry
-    assert (
-        "While any open BLOCKER has no `answered:` line that names it, start no "
-        "reviewer" in entry
-    )
-    assert "Once every open BLOCKER has one, start the reviewer" in entry
+    look = entry[entry.index("**Look for a BLOCKER that's already open.**") :]
+    look = look[: look.index("**Run the review.**")]
+    assert "the planned part still matches its review" in look
+    assert "While any open BLOCKER has no new answer, start no reviewer and go to item 5" in look
+    assert "Once every open BLOCKER has a new answer, start the reviewer" in look
     # The paragraph in `design-passes` refines the plan for every open BLOCKER
     # after any answer, so an agent sent there with one answer of two could close
     # the other with nobody asked (code run 001, c1, c2).
     stop = entry[entry.index("**Stop on an open BLOCKER.**") :]
     assert "Record each answer as it arrives" in stop
     waiting = (
-        "Until the person has answered every BLOCKER the last review left open, ask "
-        "for the rest, and run neither `/test-planning` nor the reviewer"
+        "Until every open BLOCKER has a new answer, as item 2 defines it, run neither "
+        "`/test-planning` nor the reviewer"
     )
     assert waiting in stop
-    # An answer the reviewer already found insufficient would end the wait for a
-    # finding nobody settled (code run 002, c1).
-    assert "An answer from before that review doesn't count" in stop
-    assert stop.index(waiting) < stop.index("Once each one has a new answer, go on with that paragraph")
+    assert "Once each one has a new answer, go on with that paragraph" in stop
     assert "An `answered:` line on its own lets no code start" in entry
     assert "until the reviewer marks every BLOCKER `fixed`" in entry
+
+
+def test_an_answer_the_reviewer_already_read_starts_no_second_review() -> None:
+    """C9 [O14] of #1367, code run 003. The entry check counted any `answered:`
+    line, so after a restart an answer the reviewer had found insufficient started
+    another review of the same plan. The report is what a new session can read, so
+    the reviewer quotes the answer there and says what it leaves unresolved. Both
+    items use that one definition, and the agent asks only for what's missing."""
+    entry = _on_its_own()
+    assert (
+        "An answer is new if its `answered:` line names the BLOCKER and the BLOCKER's "
+        "`Answers read` field doesn't quote that line" in entry
+    )
+    assert "This holds after a restart too" in entry
+    stop = entry[entry.index("**Stop on an open BLOCKER.**") :]
+    assert "Ask only about the BLOCKERs that still need one" in stop
+    assert "say what `Answers read` lists as unresolved, and ask for that" in stop
+    # A date or a time would be a second way to tell, and the two could disagree.
+    assert "before that review" not in entry
+
+    fields = _flat(_section(_SKILL.read_text(), "### Findings"))
+    assert "`Answers read`: on a BLOCKER left open although an `answered:` line names it" in fields
+    report = _flat((_SKILL.parent / "references" / "report-format.md").read_text())
+    assert "The field quotes each of those lines whole, then says what is still unresolved" in report
+    assert "Each re-review writes the field again" in report
 
 
 def test_running_it_with_no_exception_leaves_the_plan_review_required() -> None:

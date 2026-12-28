@@ -496,10 +496,10 @@ def test_every_view_names_the_command_that_clears_the_hold(
 # --- C6, C18: the auto-continue hook -------------------------------------------
 
 
-def _stop(branch: Branch) -> dict[str, Any] | None:
+def _stop(branch: Branch, session: str = SESSION) -> dict[str, Any] | None:
     """What the Stop hook prints when the agent ends its turn here."""
     stdin = json.dumps({
-        "session_id": SESSION, "cwd": str(branch.root), "transcript_path": "/dev/null",
+        "session_id": session, "cwd": str(branch.root), "transcript_path": "/dev/null",
         "background_tasks": [],
     }).encode()
     out = _auto_continue.run_hook(stdin, {}, read_status=lambda _root: branch.status())
@@ -539,6 +539,34 @@ def test_the_auto_continue_hook_lets_an_open_blocker_wait(branch: Branch) -> Non
     assert out is not None and "decision" not in out
     assert out["systemMessage"].startswith("Stopped: approval at implement: ")
     assert "TR-001" in out["systemMessage"]
+
+
+def test_a_restart_after_an_insufficient_answer_starts_nothing(branch: Branch) -> None:
+    """C22 [O28], C6 [O27]. The reviewer read the answer, quoted it, and left the
+    BLOCKER open. A new session with nothing new to go on gets the same hold, so
+    wfctl never gives it the implement command, and the Stop hook lets it wait
+    instead of sending it back to run the review again. The quoted line names a
+    finding inside the report, which must not make the report unreadable."""
+    branch.skip_plan_review()
+    branch.auto_approve(True)
+    branch.test_plan("current")
+    branch.answer("TR-001")
+    answer = branch.plan.read_text().splitlines()[-1]
+    assert answer.startswith("- TR-001 answered: ")
+    branch.findings(("TR-001", "BLOCKER", "open"))
+    branch.report.write_text(
+        branch.report.read_text()
+        + f'- Answers read: "{answer}". Still unresolved: which outcome the test shows.\n'
+    )
+    plan, report = branch.plan.read_bytes(), branch.report.read_bytes()
+
+    for session in (SESSION, "sess-after-restart"):
+        append_event(branch.state, "prompt", session=session, kind="pipeline")
+        assert branch.route() == _asked("TR-001")
+        out = _stop(branch, session)
+        assert out is not None and "decision" not in out
+        assert "TR-001" in out["systemMessage"]
+    assert (branch.plan.read_bytes(), branch.report.read_bytes()) == (plan, report)
 
 
 @pytest.mark.parametrize(("prompt", "goes_on"), [
