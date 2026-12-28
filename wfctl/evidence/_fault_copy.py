@@ -46,17 +46,27 @@ def is_run_id(name: str) -> bool:
 def run_git(
     cwd: Path, *args: str, env: dict[str, str] | None = None, stdin: bytes | None = None,
 ) -> subprocess.CompletedProcess[bytes]:
-    """Run `git` with stop signals held, as `run_command` runs the tests.
+    """Run `git` with stop signals held, as `run_command` runs the tests."""
+    return _run_held(["git", *args], cwd=cwd, env=env, stdin=stdin)
 
-    A signal kills git, and the caller's handler gets it only once git is gone.
-    `subprocess.run` can't promise that: it has no process to kill while git is
-    starting, so git would go on writing a copy wfctl is deleting.
 
-    git reads and writes files here rather than pipes, so wfctl can wait for it
-    without feeding it. Python 3.11 and 3.12 can't resume sending input to a
-    pipe after a wait with a limit.
+def _run_held(
+    argv: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
+    stdin: bytes | None = None, timeout: int | None = None,
+) -> subprocess.CompletedProcess[bytes]:
+    """Run one of wfctl's own programs with stop signals held, for up to
+    `timeout` seconds, or without a limit when it is None. One that passes its
+    limit is killed, so its exit code isn't 0.
+
+    A signal kills the program, and the caller's handler gets it only once the
+    program is gone. `subprocess.run` can't promise that: it has no process to
+    kill while git is starting, so git would go on writing a copy wfctl is
+    deleting.
+
+    The program reads and writes files here rather than pipes, so wfctl can wait
+    for it without feeding it. Python 3.11 and 3.12 can't resume sending input
+    to a pipe after a wait with a limit.
     """
-    argv = ["git", *args]
     with (
         tempfile.TemporaryFile() as given,
         tempfile.TemporaryFile() as out,
@@ -66,14 +76,14 @@ def run_git(
         if stdin is not None:
             given.write(stdin)
             given.flush()
-            # git reads from the descriptor's own position, which `seek` on the
-            # buffered file can leave alone.
+            # The program reads from the descriptor's own position, which
+            # `seek` on the buffered file can leave alone.
             os.lseek(given.fileno(), 0, os.SEEK_SET)
         proc = subprocess.Popen(
             argv, cwd=cwd, env=env, stdin=None if stdin is None else given, stdout=out, stderr=err,
         )
         try:
-            _wait(proc, None, held)
+            _wait(proc, timeout, held)
         finally:
             proc.kill()
             proc.wait()
@@ -273,9 +283,14 @@ class Ran(NamedTuple):
     seconds: float
 
 
+# How long `ps` gets to answer. It normally takes milliseconds.
+_PS_SECONDS = 5
+
+
 def leader_started(pid: int) -> str | None:
     """When `pid` started, as text another run can compare, or None when
-    there's no such process or no way to tell.
+    there's no such process or no way to tell. A `ps` that a signal cut short
+    raises InterruptedError instead, since that says nothing about the process.
 
     Linux's `/proc` comes first, since a slim container often has no `ps`.
     Its start time counts clock ticks since boot, so the boot ID goes with
@@ -294,12 +309,12 @@ def leader_started(pid: int) -> str | None:
             return f"{boot} {fields[19]}"
     env = {**os.environ, "LC_ALL": "C", "TZ": "UTC"}
     try:
-        done = subprocess.run(
-            ["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, env=env,
-        )
+        done = _run_held(["ps", "-o", "lstart=", "-p", str(pid)], env=env, timeout=_PS_SECONDS)
+    except InterruptedError:
+        raise
     except OSError:
         return None
-    text = done.stdout.strip()
+    text = done.stdout.decode(errors="replace").strip()
     return text if done.returncode == 0 and text else None
 
 
@@ -342,7 +357,7 @@ _WAIT_SECONDS = 0.05
 def _signals_held() -> Iterator[list[int]]:
     """Note each stop signal instead of handling it, and hand them to the
     caller's handler at the end, in order, until it raises. Yields the list
-    they're noted in.
+    they're noted in. A signal the caller ignores stays ignored.
 
     If that handler returns instead of raising, this raises InterruptedError.
     The step inside was cut short, and its result would read as a failure of
@@ -359,7 +374,8 @@ def _signals_held() -> Iterator[list[int]]:
     held: list[int] = []
     with signals_blocked():
         previous = {
-            sig: signal.signal(sig, lambda signum, _frame: held.append(signum)) for sig in STOP_SIGNALS
+            sig: signal.signal(sig, lambda signum, _frame: held.append(signum))
+            for sig in STOP_SIGNALS if signal.getsignal(sig) is not signal.SIG_IGN
         }
     try:
         yield held

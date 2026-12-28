@@ -437,6 +437,9 @@ class _Batch:
         self.content: dict = {}
         self.copy: Copy | None = None
         self.run_id = ""
+        # Read before the stop handlers go in, since Python runs `uname` for it
+        # and a signal can't stop that.
+        self.platform = platform.platform()
 
     def start(self, kind: str, prefix: str, patches: list[Path], data: list[bytes], tests: list[str]) -> list[_Pending]:
         # Every write and delete below runs under `faults/`, so a link there
@@ -587,7 +590,7 @@ class _Batch:
             "report_file": None, "failed": [], "errored": [], "baseline": None,
             "baseline_report": None, "exit": None, "seconds": None,
             "started": content.get("started"), "finished": _now(), "wfctl": _wfctl_version(),
-            "platform": platform.platform(),
+            "platform": self.platform,
         }
 
     def _write(self, fid: str, record: dict) -> None:
@@ -644,7 +647,7 @@ class _Batch:
             "report_file": None, "failed": list(outcome.failed), "errored": list(outcome.errored),
             "baseline": None, "baseline_report": self.baseline_report, "exit": None, "seconds": None,
             "started": fields.pop("started", self.content["started"]), "finished": _now(),
-            "wfctl": _wfctl_version(), "platform": platform.platform(),
+            "wfctl": _wfctl_version(), "platform": self.platform,
         }
         record.update(fields)
         try:
