@@ -22,8 +22,7 @@ This dimension asks whether the plan covers what the sources state.
 3. **Unchanged code the change affects.** Read the diff for each function or
    value the change modifies, then look for unchanged code that calls or reads
    it. Each one needs an obligation, or a reason in the plan that it's
-   unaffected. Report a missing one as a missing scenario. Once #986 adds that
-   list to the plan, check the list instead of building your own.
+   unaffected. Report a missing one as a missing scenario.
 4. **Open pre-code findings.** Read `testing-review.md` and the plan's
    `Assessment`.
    1. An open `BLOCKER` or `MAJOR` pre-code finding whose `About` names an
