@@ -113,8 +113,10 @@ change. Otherwise tick the box that applies.
 
 ## Related work
 <!--
-Close the issue this PR fully resolves with the tracker's closing keyword. One
-PR closes exactly one issue. If this is the final PR for a parent epic and every
+Use the tracker's closing keyword only if every criterion and the goal of the
+issue have evidence now, or the maintainer accepted the gap. Otherwise, write
+"Part of" with the issue, and say what's left and who closes it. A PR closes at
+most one issue. If this is the final PR for a parent epic and every
 parent acceptance criterion is met, including any manual step the code can't
 do, it also closes the parent. If the epic still has outstanding work, list it
 here and close it by hand. Reference related issues without a closing keyword.

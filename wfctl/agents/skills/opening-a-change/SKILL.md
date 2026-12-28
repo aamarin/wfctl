@@ -521,9 +521,14 @@ block on it.
 - **Name the issue in the form the tracker parses** — GitHub `Closes #123`,
   Jira `Fixes PROJ-45` — not the key written into a sentence. This is the one
   attribute Step 6 cannot set: it lives in the body or nowhere, and it is what
-  links the change to its issue in the tracker's own panel. Where the template
-  has a section for it, that section's rules govern the details and this bullet
-  stops here.
+  links the change to its issue in the tracker's own panel. Use a closing
+  keyword only when every criterion and the goal have evidence now, or the
+  maintainer accepted the gap. Otherwise write `Part of #123`, and say what will
+  settle the rest and who closes the issue. A check that can run only after the
+  merge, such as a release build, leaves the issue open. Ready to merge and ready
+  to close are separate answers, so a PR can be ready to merge while its issue
+  stays open. Where the template has a section for the issue, its rules govern
+  the other details.
 
 ## Choosing a drawing
 
@@ -848,8 +853,26 @@ that as unfinished fails the change for doing the right thing. Where the tracker
 is something else, the keyword is verified by reading the body — the tracker's
 own link, if it draws one, is not this field.
 
+A PR that says `Part of` closes nothing, so its list is empty. If the list
+names an issue the PR only partly delivers, take the closing keyword out of the
+body.
+
 An empty sidebar here is this step unfinished, not a PR that happens to have no
 attributes.
+
+## After each push
+
+A push to an open PR can leave its body describing an older commit, and no check
+reports that. After each push, read the whole body again and update these:
+
+1. the commit it names, along with any test result or approval it ties to that
+   commit
+2. what it delivers, including any fix the push added
+3. its follow-ups, including any issue filed since the last edit
+4. whether it still closes its issue, as Step 4 says
+
+Before you recommend a merge, compare the commit the body names with the PR's
+newest commit. If only a merge from the trunk came after it, say so.
 
 ## Red flags
 

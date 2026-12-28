@@ -213,7 +213,9 @@ issue. **Never close multiple issues from one PR.**
 
 ## Issue Grouping Rules
 
-**The rule: one PR closes exactly one issue.** Always.
+**The rule: plan one issue for each PR.** A PR closes at most one issue, plus its
+parent epic if it finishes the epic. If a PR delivers only part of its issue, it
+says "Part of" and the issue stays open.
 
 | Pattern | When to use | Result |
 |---------|------------|--------|

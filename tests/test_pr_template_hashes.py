@@ -36,6 +36,7 @@ def test_shipped_lists_every_released_template_with_its_releases() -> None:
         "fb699f86c3fe2bf4e18933ed7147249f7716fb4b4684d9440b332f29f6d4c140": "0.23.0 - 0.27.0",
         "4148435d3c5bc169dd7c18cdbb7c717177f722cf50c38df8d9d108fed9d49093": "0.28.0 - 0.31.0",
         "dbdcfe08cbd18eb745afb30548b0fa4d3fc09ed2eab24b1da77ef8c497fd935b": "0.32.0",
+        "524f5c9e71fde640fa591bfc82567344eb0c880c943634d856c748992a463889": "0.33.0 - 0.36.0",
     }
 
 
