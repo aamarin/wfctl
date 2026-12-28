@@ -72,8 +72,20 @@ this order:
    requirements, acceptance criteria, or architectural decisions.
 2. The realistic alternatives, and what each one would mean for the people affected.
    Leave out an option nobody would choose.
-3. What you recommend, and why. Recommend the smallest action that is enough. If the
-   evidence doesn't favor an option, say that instead.
+3. What you recommend, and why. Before you recommend a consequential action, identify
+   what would make your recommendation wrong, and check the most consequential
+   realistic possibility against the available evidence. That covers your own claims,
+   claims from a reviewer, a handoff, or another agent, and whether the option fits
+   the accepted decisions. If you're authorized to run a check that would settle it,
+   run it before you ask. If the check needs approval, say what stays unknown and ask
+   for the smallest check that would settle it.
+
+   If the evidence can't distinguish the alternatives, say so, and recommend the
+   smallest authorized action that can resolve the uncertainty. Otherwise, recommend
+   the smallest action that meets the agreed outcome, which can be no further work.
+   Saving a review round isn't enough reason on its own to accept a known problem.
+   Give each decision its own reason. A routine choice needs none of this, and don't
+   print the check.
 4. The risk that stays open, what you don't know, and the cost of more work when it
    affects the choice.
 5. The decision, as a question ending in a question mark. Each question asks for one
