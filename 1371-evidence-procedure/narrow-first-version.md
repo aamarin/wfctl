@@ -3,6 +3,16 @@
 - Status: adopted for #1371 and #1438 on 2026-12-28, except that content no longer waits on the machine after a run. "What stays on disk" has the rule that replaced it. The procedure isn't accepted for use, and no real history was read.
 - Applies to: #1305's first evaluation. #1302's long-term goal, learning engineering preferences from any history the developer may share, doesn't change.
 
+## Solo projects from before 2021, approved last on 2026-12-28
+
+Where the rest of this file differs, this list applies:
+
+1. A project is read only if nobody else wrote anything in it, comments included. That replaces the rules for contributors and shared commits.
+2. The cutoff is January 1, 2021, for every project. That replaces each project's AI start date.
+3. A sign of a coding agent before the cutoff leaves out the whole project, because its dates can't be trusted.
+4. Content that may be private discards the run, the same as content that is.
+5. If a choice that counted turns out after the run not to count, the report and the skill are deleted.
+
 ## Changes approved later on 2026-12-28
 
 The independent check of the first text for this scope found ten material problems. The maintainer then approved leaving more out. Where the rest of this file differs, this list applies:
