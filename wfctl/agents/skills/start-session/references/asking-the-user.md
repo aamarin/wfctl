@@ -83,15 +83,19 @@ this order:
    If the evidence can't distinguish the alternatives, say so, and recommend the
    smallest authorized action that can resolve the uncertainty. If only a check that
    needs approval can resolve it, ask for that check. If no check can, such as when the
-   choice depends on a priority only the user can set, give the trade-off and the
-   missing priority, and don't invent a reason to favor one option.
+   choice depends on a priority only the user can set, give the trade-off and what's
+   missing, such as that priority, and don't invent a reason to favor one option.
+
+   Don't recommend or ask for a check that costs more than a wrong choice would, unless
+   a rule requires the check. Instead, say what stays unknown, and recommend going on or
+   stopping without it.
 
    If the evidence favors an option, recommend the smallest action that meets the
    agreed outcome, which can be no further work. Saving a review round isn't enough
    reason on its own to accept a known problem. Give each decision its own reason.
 
-   A routine choice needs none of this. Say what a check you ran showed, and don't
-   print these steps as a checklist.
+   A routine choice needs none of this. Say in a sentence what a check you ran showed,
+   and don't print these steps as a checklist.
 4. The risk that stays open, what you don't know, and the cost of more work when it
    affects the choice.
 5. The decision, as a question ending in a question mark. Each question asks for one
