@@ -2917,14 +2917,20 @@ main()
         signal did nothing and the run went on to test every fault left."""
         started: list[Any] = []
         sent: list[int] = []
+        # Python can free an earlier test's process here, before wfctl sets its
+        # handlers, and a signal sent then would kill pytest.
+        own: set[int] = set()
         real_init, real_del = subprocess.Popen.__init__, subprocess.Popen.__del__
 
         def init(self: Any, *args: Any, **kwargs: Any) -> None:
             real_init(self, *args, **kwargs)
+            own.add(self.pid)
             if kwargs.get("start_new_session"):
                 started.append(self.pid)
 
         def freeing(self: Any) -> bool:
+            if self.pid not in own:
+                return False
             if freed == "the first fault's git apply":
                 return "apply" in self.args and "--cached" not in self.args
             nth = 2 if freed == "the first fault's command" else 3
@@ -2975,18 +2981,21 @@ main()
         doesn't apply, which no later run corrects."""
         lost: list[int] = []
         stopped: list[int] = []
+        # As above, an earlier test's process must not send the signal.
+        own: set[int] = set()
         real_init, real_del = subprocess.Popen.__init__, subprocess.Popen.__del__
 
         def init(self: Any, *args: Any, **kwargs: Any) -> None:
             stop = bool(lost) and not stopped and stopped_at in args[0]
             real_init(self, *((["sleep", "60"],) + args[1:] if stop else args), **kwargs)
+            own.add(self.pid)
             if stop:
                 stopped.append(self.pid)
                 signal.raise_signal(signal.SIGHUP)
 
         def delete(self: Any) -> None:
             real_del(self)
-            if not lost and lost_at in self.args:
+            if not lost and self.pid in own and lost_at in self.args:
                 lost.append(self.pid)
                 signal.raise_signal(signal.SIGHUP)
 
