@@ -160,7 +160,6 @@ class Workspace:
         self.collects_with(collect)
 
     def collects_with(self, collect: object) -> None:
-        self.monkeypatch.setattr("wfctl.evidence.collect", collect)
         self.monkeypatch.setattr("wfctl.evidence._measure._collect.collect", collect)
 
     def private(self, branch: str) -> Path:
@@ -1100,13 +1099,15 @@ def test_work_that_starts_while_the_worktree_is_saved_keeps_it(
 ) -> None:
     """Saving takes seconds, and the agent in the worktree can start in them."""
     ws.add("41-done", merged=True)
-    stub = __import__("wfctl.evidence", fromlist=["collect"]).collect
+    from wfctl.evidence._measure import _collect
+
+    stub = _collect.collect
 
     def busy_meanwhile(repo_root: Path, branch: str, *a: object, **k: object) -> object:
         ws.set("41-done", **change)
         return stub(repo_root, branch)
 
-    monkeypatch.setattr("wfctl.evidence.collect", busy_meanwhile)
+    ws.collects_with(busy_meanwhile)
 
     code, out = ws.run("--remove", "41-done")
 
