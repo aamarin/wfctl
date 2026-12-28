@@ -22,6 +22,7 @@ from tests.test_measure_concurrent import (
 )
 from tests.test_measure_concurrent import machine as _machine
 from tests.test_measure_sync import FILES, _git, sent_to
+from wfctl.core import record_checkout
 
 machine = _machine
 WHERE = f"measurements/app/{BRANCH}"
@@ -188,6 +189,42 @@ def test_every_kind_of_clone_can_send(machine: Machine, kind: str) -> None:
     assert len(machine.remote_copies("9-z")) == 1
 
 
+def test_a_branch_named_inside_another_does_not_stop_the_sync(machine: Machine) -> None:
+    """Git can't hold `feat` and `feat/add` at once, but this machine keeps
+    the measurement of a deleted branch. After `feat` was deleted and
+    `feat/add` made, every sync failed on a folder that already existed."""
+    machine.choose()
+    for branch in ("feat", "feat/add"):
+        write_measurement(machine.folder(branch), branch)
+        record_checkout(machine.main, machine.folder(branch), has_reports=False)
+
+    result = machine.sync()
+
+    assert (result.state, result.sent, result.exit_code) == ("sent", 2, 0), result
+    for branch in ("feat", "feat/add"):
+        assert machine.remote_copies(branch)[-1] == contents(machine.folder(branch))
+
+
+def test_a_replaced_commit_in_the_clone_does_not_change_what_is_sent(machine: Machine) -> None:
+    """`git replace` shows one commit in place of another, in that clone only.
+    With the remote's latest commit replaced by an older one, the sync built on
+    the older files, and its commit deleted `keep.md` from the remote."""
+    clone = machine.private
+    (clone / "keep.md").write_text("keep\n")
+    _git(clone, "add", "keep.md")
+    _git(clone, *ME, "commit", "-qm", "keep")
+    _git(clone, "push", "-q")
+    _git(clone, "replace", "HEAD", "HEAD~1")
+    machine.choose()
+    ours = machine.measure()
+
+    result = machine.sync()
+
+    assert (result.state, result.sent, result.exit_code) == ("sent", 1, 0), result
+    assert machine.remote_copies()[-1] == ours
+    assert "keep.md" in _git(machine.remote, "ls-tree", "--name-only", "main")
+
+
 def test_a_branch_the_remote_does_not_have_is_named(machine: Machine) -> None:
     """The clone still has an upstream after its branch is deleted on the
     remote. Creating the branch again would undo what someone did there."""
@@ -285,6 +322,24 @@ def test_syncs_that_run_at_once_on_one_machine_all_succeed(machine: Machine) -> 
 
 
 # --- Rejected pushes and lost answers -----------------------------------------
+
+
+def test_a_sync_never_waits_on_the_clones_record_of_the_remote(machine: Machine) -> None:
+    """Syncs that ran at once in a clone that was behind failed about half the
+    time. Each fetch also updated `origin/main` in the clone, and Git lets one
+    process at a time do that. The lock file here stands for the other process."""
+    machine.choose()
+    ours = machine.measure()
+    theirs = from_another_machine(machine, "9-z")
+    lock = machine.private / ".git" / "refs" / "remotes" / "origin" / "main.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.touch()
+
+    result = machine.sync()
+
+    assert (result.state, result.sent, result.exit_code) == ("sent", 1, 0), result
+    assert machine.remote_copies() == [ours]
+    assert machine.remote_copies("9-z") == [theirs]
 
 
 @pytest.fixture
