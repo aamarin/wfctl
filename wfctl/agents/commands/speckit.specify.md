@@ -43,7 +43,8 @@ the reminder, and correct that claim:
 
 1. The issue closes only when every criterion and the goal have evidence, or the
    user accepted the gap, as `opening-a-change` Step 4 says.
-2. `end-session` asks the user before it closes an issue.
+2. `end-session` asks the user before it closes an issue, and says what it will do
+   if nobody answers. A run nobody is watching then goes ahead.
 
 ## When the spec is written
 
