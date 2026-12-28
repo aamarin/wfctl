@@ -139,7 +139,9 @@ class AttemptResult:
 
     @property
     def gone(self) -> tuple[CheckResult, ...]:
-        return self.observed_gone if self.valid else ()
+        """The removed checks that count, which are the ones that failed. A
+        recommendation on one is only shown."""
+        return tuple(one for one in self.observed_gone if one.failures) if self.valid else ()
 
 
 # Steps: what a check found, each time it found something new
@@ -385,6 +387,13 @@ def report(run: SavedRun) -> str:
     return "\n".join([*lines, *report_end(run, results)])
 
 
+def _printed(lines: Iterable[str]) -> list[str]:
+    """Each line with nothing in it that starts another one or moves the cursor.
+    Evidence and notes can quote what an agent wrote, and a line break there
+    would print the agent's text where the runner's own results go."""
+    return ["".join(one if one.isprintable() else " " for one in line) for line in lines]
+
+
 def report_scenario(run: SavedRun, number: int, results: Sequence[AttemptResult]) -> list[str]:
     own = [result for result in results if result.planned.scenario == number]
     finished = sum(result.finished for result in own)
@@ -399,7 +408,7 @@ def report_scenario(run: SavedRun, number: int, results: Sequence[AttemptResult]
         lines.append(f"  Attempts: {', '.join(f'{counts[one]} {one}' for one in _ORDER if counts[one])}")
     for result in own:
         lines += _report_attempt(run, result)
-    return lines
+    return _printed(lines)
 
 
 def _by_variant(results: Iterable[AttemptResult]) -> dict[str, list[AttemptResult]]:
@@ -506,14 +515,14 @@ def report_end(run: SavedRun, results: Sequence[AttemptResult]) -> list[str]:
                   "started the run owes the maintainer a recommendation for each, and it changes no result:", *pending]
     else:
         lines.append("Reviews pending: none")
-    return [
+    return _printed([
         *lines,
         f"Checks that needed a person: {len(asked)} of {len(every)}",
         f"Variants not selected: {', '.join(run.record['not_selected']) or 'none'}",
         "Total cost: " + (
             f"at least ${cost.known:.2f}, with {cost.unknown} unknown" if cost.unknown else str(cost)
         ),
-    ]
+    ])
 
 
 def _pending(run: SavedRun, result: AttemptResult, check: CheckResult) -> list[str]:
@@ -661,7 +670,7 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
     if pending:
         lines += ["", "Some of these wait for the maintainer. To see what to read, run:",
                   *(f"  uv run python -m live_scenarios recheck {run.folder.name}" for run in runs if run.folder.name in pending)]
-    return "\n".join(lines), 2 if broken else 0
+    return "\n".join(_printed(lines)), 2 if broken else 0
 
 
 def _counts(results: Iterable[AttemptResult], check: str) -> str:
