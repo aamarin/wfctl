@@ -334,7 +334,7 @@ def unstored(
     A changed measurement isn't counted, since the store never commits one. An
     unpushed commit that holds one still counts, because that folder does need
     a push. With `measurements`, for the private repository, only the changed
-    measurements are counted. A failing `git status`
+    measurements are counted, and not a deleted one, since a sync only adds. A failing `git status`
     raises instead, because the one answer this must never give for a broken
     checkout is an empty list, which reads as everything stored.
     """
@@ -352,6 +352,8 @@ def unstored(
         touched = {entry[3:]}
         if "R" in entry[:2] or "C" in entry[:2]:
             touched.add(next(fields, ""))
+        if measurements and "D" in entry[:2]:
+            continue
         for name in {_folder(p) for p in touched if "/" in p and is_measurement(p) is measurements}:
             counts[name] = counts.get(name, 0) + 1
     log = _read(top, "log", "-z", "--format=", "--name-only", "@{u}..HEAD", "--", *specs)
@@ -714,6 +716,10 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     # the private repository ignores would do, so the files are named instead.
     stored = tuple(f":(top,literal){name}/{file}" for file in changed) if sending else (name, *_LEAVE_OUT)
 
+    # A sync carries no deletion. The repository is the user's own, and one they
+    # staged there goes in a commit of theirs.
+    only = ["--diff-filter=d"] if sending else []
+
     def carried(nul_separated: str) -> tuple[str, ...]:
         return tuple(f for f in _in_folder(nul_separated) if is_measurement(f) is sending)
 
@@ -733,6 +739,14 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     def failed(proc: subprocess.CompletedProcess[str]) -> StoreResult:
         return result("git_failed", message=_said(proc))
 
+    # The user or an older wfctl can have staged one, and git refuses every
+    # branch's merge while the index holds a file its commit left out. So this
+    # comes before the check that ends a store with nothing else to do.
+    if measurements and not _merging(git):
+        unstaged = git("reset", "-q", "--", *(f":(top,literal){name}/{path}" for path in measurements))
+        if unstaged.returncode:
+            return failed(unstaged)
+
     if not unstored(found.root, [name], measurements=sending):
         return result("already_stored" if upstream else "committed_not_backed_up")
 
@@ -744,12 +758,6 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     if _merging(git):
         return result("merge_in_progress")
 
-    # The user or an older wfctl can have staged one, and git refuses a merge
-    # while the index holds a file the commit left out.
-    if measurements:
-        unstaged = git("reset", "-q", "--", *(f":(top,literal){name}/{path}" for path in measurements))
-        if unstaged.returncode:
-            return failed(unstaged)
     if stored:
         added = git("add", "-A", "--", *stored)
         if added.returncode:
@@ -757,18 +765,19 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     # `--no-renames` because a rename would print only its new name, and the
     # file it replaced is one the push deletes from the remote.
     against = ["@{u}"] if upstream else []
-    listed = git("diff", "--cached", "--name-only", "--no-renames", "-z", *against, "--", name)
+    listed = git("diff", "--cached", "--name-only", "--no-renames", "-z", *only, *against, "--", name)
     if listed.returncode:
         return failed(listed)
     files = carried(listed.stdout)
 
     # The subject names what this commit holds, which is not `files` when an
     # earlier commit of this branch's never reached the remote.
-    staged = git("diff", "--cached", "--name-only", "--no-renames", "-z", "--", name)
+    staged = git("diff", "--cached", "--name-only", "--no-renames", "-z", *only, "--", name)
     if staged.returncode:
         return failed(staged)
     in_commit = carried(staged.stdout)
-    if in_commit:
+    # With no path given, git would commit everything the user has staged.
+    if in_commit and stored:
         subject = _measurements_subject(in_commit) if sending else _subject(branch, repo_root, in_commit, name)
         committed = git("commit", "-m", subject, "--", *stored)
         if committed.returncode:
