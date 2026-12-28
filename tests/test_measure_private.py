@@ -5,6 +5,7 @@ written where either one could commit it would be published on the next store.
 """
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -12,6 +13,9 @@ import pytest
 
 from tests.fixtures.measure import builders as b
 from tests.test_measure_cli import FILES, T, Measured, measured_repo
+from tests.test_review_cap_facts import entry
+from wfctl import _review
+from wfctl.evidence import collect
 
 
 @pytest.fixture
@@ -67,3 +71,59 @@ def test_each_sub_issue_of_an_epic_keeps_its_own_measurement(measured: Measured)
     output = {branch: measured.summary(measured.private(branch))["values"]["tokens.output"]["value"]
               for branch in (b.BRANCH, other)}
     assert output == {b.BRANCH: 40, other: 7}
+
+
+def _records(folder: Path) -> set[str]:
+    lines = (folder / "measurement-records.jsonl").read_text().splitlines()[1:]
+    return {json.loads(line)["id"] for line in lines}
+
+
+@pytest.mark.parametrize("epic", [False, True], ids=["own-folder", "epics-folder"])
+def test_the_first_private_measurement_keeps_the_spec_folders_records(
+        epic: bool, measured: Measured) -> None:
+    """C24, for O21. Claude Code deletes its logs after a while, so the older
+    file can be the only record of a branch's first weeks."""
+    made = collect(measured.repo, b.BRANCH).folder
+    kept = {name: (made / name).read_bytes() for name in FILES}
+    for name in FILES:
+        (made / name).unlink()
+    old = measured.spec
+    if epic:
+        measured.spec.rmdir()
+        folder = measured.specs / "1-epic"
+        folder.mkdir()
+        (folder / "delivery.md").write_text(
+            "## Issue Grouping Map\n\n| Issue | Tasks |\n| --- | --- |\n| #7 | T001 |\n| #8 | T002 |\n")
+        old = folder / "measurements" / b.BRANCH
+        old.mkdir(parents=True)
+    for name, content in kept.items():
+        (old / name).write_bytes(content)
+    for log in measured.logs.rglob("*.jsonl"):
+        log.unlink()
+
+    measured.run()
+
+    assert (measured.folder / "measurement-records.jsonl").is_file()
+    assert "m1" in _records(measured.folder)
+    assert measured.summary()["values"]["tokens.output"]["value"] == 40
+    assert {name: (old / name).read_bytes() for name in FILES} == kept
+
+
+def test_the_spec_folders_records_are_read_only_the_first_time(measured: Measured) -> None:
+    """O21. The private records already hold them, and a sibling can change the
+    folder an epic's children share."""
+    measured.run()
+    (measured.spec / "measurement-records.jsonl").write_text("not a records file\n")
+
+    measured.run()
+
+
+def test_the_cost_of_a_round_comes_from_the_private_measurement_first(measured: Measured) -> None:
+    """C22, for O20. An older wfctl left a measurement in the spec folder, and
+    its figures stop at the upgrade."""
+    for folder, tokens in ((measured.spec, 111), (measured.folder, 222)):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "measurement.json").write_text(json.dumps(
+            {"schema": 2, "reviews": [entry("code", 1, tokens, seconds=60)]}))
+
+    assert "code: 222 output tokens" in _review._cost_at_cap(measured.repo, b.BRANCH, ["code"])
