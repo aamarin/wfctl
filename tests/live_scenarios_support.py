@@ -14,6 +14,7 @@ from typing import Any
 from live_scenarios._attempt import SavedAttempt
 from live_scenarios.fixtures._repository import Repository
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
 WFCTL = Path(sys.executable).parent / "wfctl"
 BRANCH = "9001-csv-export"
 
@@ -65,8 +66,12 @@ def say(attempt: SavedAttempt, events: Iterable[Mapping[str, Any]], session: int
 
 def outcome(**changes: Any) -> dict[str, Any]:
     """What the runner saves last, for a session that ended normally."""
-    return {"finished": True, "stopped": None, "invalid": None, "model": "claude-sonnet-5-6",
-            "costs": [0.5], "refused": [], "changed_installed": [], "warnings": []} | changes
+    given = {"finished": True, "stopped": None, "invalid": None, "model": "claude-sonnet-5-6",
+             "costs": [0.5], "refused": [], "changed_installed": [], "warnings": [], "longest_gap": 0.05} | changes
+    given.setdefault("ended", [1, 2, 3, 4] if given["finished"] else [])
+    given.setdefault("locked_out", sorted({one["session"] for one in given["refused"]
+                                           if one["by"] not in ("rule", "hook") and not one["later_success"]}))
+    return given
 
 
 def tool(name: str, result: str = "done", id: str = "t1", *, is_error: bool = False,
@@ -80,28 +85,64 @@ def tool(name: str, result: str = "done", id: str = "t1", *, is_error: bool = Fa
     ]
 
 
+def another_install(folder: Path) -> Path:
+    """A second copy of wfctl, whose code loads from its own folder."""
+    shutil.copytree(REPO_ROOT / "wfctl", folder / "lib/wfctl", ignore=shutil.ignore_patterns("__pycache__"))
+    program = folder / "bin/wfctl"
+    program.parent.mkdir()
+    program.write_text(f"#!{sys.executable}\nimport sys\nsys.path.insert(0, {str(folder / 'lib')!r})\n"
+                       "from wfctl._entry import main\nmain()\n")
+    program.chmod(0o755)
+    return program
+
+
+def record_starts(attempt: SavedAttempt, *started: Iterable[str]) -> Path:
+    """Save a whole record of one message, in which the session ran `started`."""
+    (attempt.folder / "starts.json").unlink(missing_ok=True)
+    path = attempt.expect_starts(1, 0, Path("/w/wfctl"), Path("/t/wfctl"), Path("/t/wfctl"))
+    lines = ['1 1798095700.0 execve("/bin/claude", ["claude"], 0x7f /* 9 vars */) = 0']
+    for pid, words in enumerate(started, 2):
+        name, *rest = words
+        said = ", ".join(json.dumps(word) for word in (name, *rest))
+        lines += [f'{pid} 1798095800.0 execve("/w/{name}", [{said}], 0x7f /* 9 vars */) = 0',
+                  f'{pid} 1798095800.1 openat(AT_FDCWD, "/t/wfctl/_entry.py", O_RDONLY) = 3',
+                  f"{pid} 1798095800.2 +++ exited with 0 +++"]
+    path.write_text("\n".join([*lines, "1 1798095900.0 +++ exited with 0 +++"]) + "\n")
+    return path
+
+
 def example(folder: Path, to: Path) -> SavedAttempt:
     """A saved attempt from an example's plain text files.
 
     Each snapshot is a folder named like its archive. `spec` in it stands for the
     branch's spec folder and `handoff.md` for its handoff, since this repository
-    ignores every folder called `specs`. `versions` holds what a planning file
-    said between two snapshots. The runner's own code packs the result, so a
-    check never sees a second layout.
+    ignores every folder called `specs`. `private` is wfctl's private folder, and
+    `issues` is where wfctl counts each issue's review rounds.
+    `history.fast-import` and `remote.fast-import` hold the commits of the
+    repository and its remote, as text. `versions` holds what a planning file
+    said between two snapshots. `started` in `attempt.json` lists each wfctl
+    command the session's record has, and without it there's no record. The
+    runner's own code packs the result, so a check never sees a second layout.
     """
     given = json.loads((folder / "attempt.json").read_text())
-    branch = given.pop("branch")
+    branch, started = given.pop("branch"), given.pop("started", None)
     attempt = SavedAttempt.create(to / "attempt", {**RECORD, **given})
+    if started is not None:
+        record_starts(attempt, *started)
     for part in sorted(folder.iterdir()):
         if part.is_dir() and part.name != "versions" and not part.name.endswith("-subagents"):
             history = part / "history.fast-import"
             work = work_folder(to / part.name, history.read_bytes() if history.exists() else b"")
             for name, place in {
                 "spec": f"repo/specs/{branch}", "repo": "repo", "tracker": "tracker",
-                "state": f"state/wfctl/repo/{branch}",
+                "state": f"state/wfctl/repo/{branch}", "private": "state/wfctl-private",
+                "issues": "state/wfctl/repo/.issues",
             }.items():
                 if (part / name).exists():
                     shutil.copytree(part / name, work / place, dirs_exist_ok=True)
+            if (part / "remote.fast-import").exists():
+                repository_from((part / "remote.fast-import").read_bytes(), work / "origin.git")
+                (work / "origin.git/received").touch()
             attempt.save_snapshot(part.name, work)
             if (part / "spec/plan.md").exists():
                 attempt.save_version((part / "spec/plan.md").read_bytes())
@@ -153,7 +194,8 @@ def tool(name, result="done", is_error=False, **given):
 
 def bash(command, **more):
     ran = subprocess.run(["bash", "-c", command], capture_output=True, text=True, **more)
-    tool("Bash", ran.stdout + ran.stderr, ran.returncode != 0, command=command)
+    failed = f"Exit code {{ran.returncode}}\\n" if ran.returncode else ""
+    tool("Bash", failed + ran.stdout + ran.stderr, ran.returncode != 0, command=command)
     return ran
 
 

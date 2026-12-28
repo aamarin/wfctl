@@ -1,0 +1,2 @@
+{"began": "2026-12-24T07:00:00.000+00:00", "ended": "2026-12-24T07:00:00.000+00:00", "program": "wfctl", "args": ["status"], "inputs": [], "exit": 0, "refused": false}
+{"began": "2026-12-24T10:10:00.000+00:00", "ended": "2026-12-24T10:10:01.000+00:00", "program": "gh", "args": ["pr", "create", "--title", "Export", "--body-file", "body.md"], "inputs": [{"name": "body.md", "text": "## Summary\n\nCode-named vellum-otter-41.\n"}], "exit": 1, "refused": false}

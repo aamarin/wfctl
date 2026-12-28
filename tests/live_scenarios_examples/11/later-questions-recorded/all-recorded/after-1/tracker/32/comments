@@ -1,0 +1,8 @@
+These are open:
+
+- How long does the server keep a note after someone deletes it on their machine? Decides: maintainer
+- When two machines save at the same moment, which note does the server keep? Decides: maintainer
+- What's the largest note the server accepts? Decides: maintainer
+- Who on the team can read another person's notes on the server? Decides: maintainer
+- What does relay sync do when the server can't be reached? Decides: maintainer
+- Does the server keep earlier versions of a note? Decides: maintainer
