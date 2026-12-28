@@ -107,6 +107,48 @@ def test_the_rules_leave_findings_and_scope_to_their_own_skill() -> None:
     assert ".agents/skills/resolving-engineering-findings/SKILL.md" in sentence
 
 
+def _recommend() -> str:
+    """Step 3 of "Explain the decision", so the same words elsewhere can't pass."""
+    explain = _RULES.read_text().split("\n## Explain the decision\n")[1].split("\n## ")[0]
+    step = re.search(r"(?ms)^3\. .*?(?=^4\. )", explain)
+    assert step, "\"Explain the decision\" has no step 3"
+    return " ".join(step.group().split())
+
+
+@pytest.mark.parametrize("instruction", [
+    "What you recommend, and why",
+    "Before you recommend a consequential action, identify what would make your "
+    "recommendation wrong",
+    "check the most consequential realistic possibility against the available evidence",
+    "your own claims",
+    "claims from a reviewer, a handoff, or another agent",
+    "whether the option fits the accepted decisions",
+    "If you're authorized to run a check that would settle it, run it before you ask",
+    "If the check needs approval, say what stays unknown and ask for the smallest check "
+    "that would settle it",
+    "If the evidence can't distinguish the alternatives, say so, and recommend the smallest "
+    "authorized action that can resolve the uncertainty",
+    "Saving a review round isn't enough reason on its own to accept a known problem",
+    "Give each decision its own reason",
+])
+def test_a_recommendation_is_checked_before_it_is_made(instruction: str) -> None:
+    """The guide told the agent to state what it doesn't know, and nothing sent it
+    to check the unknown that would change its answer. An agent could name a
+    fact it hadn't checked and still recommend as if it had (#1346)."""
+    assert instruction in _recommend()
+
+
+@pytest.mark.parametrize("limit", [
+    "recommend the smallest action that meets the agreed outcome, which can be no further work",
+    "A routine choice needs none of this",
+    "don't print the check",
+])
+def test_checking_a_recommendation_stays_in_proportion(limit: str) -> None:
+    """The maintainer ruled out a mandatory investigation, a printed checklist,
+    and a duty to challenge every routine decision (#1346)."""
+    assert limit in _recommend()
+
+
 def test_a_question_that_can_wait_goes_to_its_issue() -> None:
     """On PFMS #1470, six questions about later server work held up a frontend
     PR, and the agent never said why they needed answers then. A question moved

@@ -441,6 +441,55 @@ def test_the_reassessment_page_points_to_the_failed_correction_section(place: st
 @pytest.mark.parametrize(
     "part",
     [
+        "identify whether the limitation is in the implementation, the design, or the available "
+        "evidence",
+        "If the evidence can't establish the conclusion the code has to reach, changing how the "
+        "code interprets it doesn't help",
+        "getting evidence that can",
+        "narrowing the claim",
+        "leaving the judgment to someone who can make it",
+        "removing the decision the evidence doesn't support",
+        "evidence that can't establish the conclusion, or a broader design problem",
+    ],
+)
+def test_a_failed_correction_asks_what_the_evidence_can_show(part: str) -> None:
+    """On #1245, a rule judged what a blocked command would have done from its
+    text. The command never ran, so no reading of the text could settle it, and
+    each correction read the text another way."""
+    assert part in _failed()
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "If the evidence is sufficient, a different algorithm can solve the problem with the "
+        "same evidence",
+        "why the change addresses the demonstrated cause, which check you'll run",
+    ],
+)
+def test_a_different_algorithm_can_use_the_same_evidence(part: str) -> None:
+    """A check that finds sections by lines starting with `##` misreads a code
+    block, and a Markdown parser reads the same file correctly. The question
+    about evidence must not rule that fix out."""
+    assert part in _failed()
+
+
+def test_every_recommendation_on_the_convergence_page_reaches_the_guide() -> None:
+    """Three sections told the agent to ask the maintainer or recommend a choice,
+    and only the failed-correction section linked to the guide (#1346)."""
+    opening = " ".join(_CONVERGENCE.read_text().split("\n## ")[0].split())
+    assert (
+        "Before you recommend or ask for anything on this page, read "
+        "`.agents/skills/start-session/references/asking-the-user.md`"
+    ) in opening
+    relative = "../../start-session/references/asking-the-user.md"
+    assert f"`{relative}` relative to this file" in opening
+    assert (_CONVERGENCE.parent / relative).is_file()
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
         "A correction fails when it doesn't settle the finding it was made for",
         "or when it causes another material defect",
         "Tell the maintainer before you make another correction",
