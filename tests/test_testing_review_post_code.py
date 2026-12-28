@@ -366,6 +366,22 @@ def test_every_question_for_a_person_gets_a_place_in_the_plan_and_an_answer_clos
     assert re.search(r"deferral, `accepted risk`, quoting the answer where rule 21 read it", contract)
 
 
+def test_the_reviewer_looks_for_unchanged_readers_without_waiting_for_a_list() -> None:
+    """The rubric told the reviewer to check a list that #986 would add to the
+    test plan. #986 ended with no list, so a reviewer following that sentence
+    would look for a section no plan has, and could take its absence as nothing
+    to check. The whole item is compared, so a deferral worded without the
+    issue number fails too."""
+    rubric = _skill_text("testing-review/references/post-code-rubric.md")
+    item = rubric.split("3. **Unchanged code the change affects.**", 1)[1].split("\n4. ", 1)[0]
+    assert _flat(item) == (
+        "Read the diff for each function or value the change modifies, then look "
+        "for unchanged code that calls or reads it. Each one needs an obligation, "
+        "or a reason in the plan that it's unaffected. Report a missing one as a "
+        "missing scenario."
+    )
+
+
 def test_the_rubric_judges_survivors_recorded_results_and_open_questions_by_source() -> None:
     """Each of these rules is one a later issue owns the evidence for, so the
     rubric is the only place the reviewer learns what to do once that evidence
