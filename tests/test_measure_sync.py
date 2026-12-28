@@ -5,13 +5,9 @@ what's refused and what's sent both come from what git reports.
 """
 from __future__ import annotations
 
-import fcntl
 import json
-import os
 import shutil
 import subprocess
-import threading
-import time
 from pathlib import Path
 
 import pytest
@@ -19,9 +15,9 @@ from typer.testing import CliRunner
 
 from tests.conftest import git_repo
 from tests.fixtures.measure.builders import write_measurement
-from wfctl import _spec_store
 from wfctl.cli import app
 from wfctl.core import private_dir, record_checkout
+from wfctl.evidence._measure import _publish
 
 runner = CliRunner()
 FILES = ("measurement-records.jsonl", "measurement.json", "measurement.md")
@@ -367,7 +363,7 @@ def test_a_sync_leaves_the_private_repositorys_other_changes_alone(sync: Sync) -
     sync.send()
 
     assert _git(sync.private, "status", "--porcelain").splitlines() == [
-        " M README.md", "A  draft.md", "?? measurements/notes.md"]
+        " M README.md", "A  draft.md", "?? measurements/"]
     changed = _git(sync.remote, "show", "--name-only", "--format=", "main").split()
     assert sorted(changed) == sorted(f"measurements/app/41-x/{name}" for name in FILES)
 
@@ -379,6 +375,7 @@ def test_a_measurement_the_user_deletes_there_carries_nothing_else_along(sync: S
     sync.saved("41-x", "42-y")
     sync.choose()
     sync.send()
+    _git(sync.private, "pull", "-q")
     shutil.rmtree(sync.folder("41-x"))
     gone = sync.private / "measurements" / "app" / "41-x"
     if staged:
@@ -429,31 +426,6 @@ def test_a_send_ssh_refuses_says_why(sync: Sync, reason: str) -> None:
     assert reason in sync.send(code=1)
 
 
-@pytest.mark.parametrize("change", ["added", "deleted"])
-def test_a_file_staged_at_the_top_is_not_called_a_folder(sync: Sync, change: str) -> None:
-    """O19. The private repository is the user's own, so a file can be anywhere."""
-    if change == "deleted":
-        (sync.private / "draft.md").write_text("mine\n")
-        _git(sync.private, "add", "draft.md")
-        _git(sync.private, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "draft")
-        _git(sync.private, "push", "-q")
-    other = sync.tmp / "elsewhere"
-    _git(sync.tmp, "clone", "-q", str(sync.remote), str(other))
-    (other / "theirs.md").write_text("theirs\n")
-    _git(other, "add", ".")
-    _git(other, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "theirs")
-    _git(other, "push", "-q")
-    sync.saved("41-x")
-    sync.choose()
-    if change == "deleted":
-        _git(sync.private, "rm", "-q", "draft.md")
-    else:
-        (sync.private / "draft.md").write_text("mine\n")
-        _git(sync.private, "add", "draft.md")
-
-    assert "files staged in draft.md;" in sync.send(code=1)
-
-
 def test_an_empty_private_repository_asks_for_a_first_commit(sync: Sync) -> None:
     """O14. A clone of a new repository has an upstream but nothing in it, so
     saying it has no upstream sends the user the wrong way."""
@@ -461,41 +433,6 @@ def test_an_empty_private_repository_asks_for_a_first_commit(sync: Sync) -> None
     _git(sync.tmp, "clone", "-q", "new.git", "new")
 
     assert "it has no commits yet, so make one and push it" in sync.choose(sync.tmp / "new", code=1)
-
-
-def test_a_conflict_in_a_file_at_the_top_is_not_called_a_folder(sync: Sync) -> None:
-    """O19. The same wording as a staged file, on the other path that names one."""
-    for repo, text in ((sync.tmp / "elsewhere", "theirs\n"), (sync.private, "mine\n")):
-        if repo != sync.private:
-            _git(sync.tmp, "clone", "-q", str(sync.remote), str(repo))
-        (repo / "notes.md").write_text(text)
-        _git(repo, "add", "notes.md")
-        _git(repo, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "notes")
-        if repo != sync.private:
-            _git(repo, "push", "-q")
-    sync.saved("41-x")
-    sync.choose()
-
-    assert "merge conflicts in notes.md;" in sync.send(code=1)
-
-
-def test_a_conflict_in_the_private_repository_says_how_to_clear_it(sync: Sync) -> None:
-    """O17. Two machines can measure one branch. Running the command again
-    fails the same way, for every branch, until the user merges by hand."""
-    other = sync.tmp / "elsewhere"
-    _git(sync.tmp, "clone", "-q", str(sync.remote), str(other))
-    theirs = other / "measurements" / "app" / "41-x" / "measurement.json"
-    theirs.parent.mkdir(parents=True)
-    theirs.write_text("theirs\n")
-    _git(other, "add", ".")
-    _git(other, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "theirs")
-    _git(other, "push", "-q")
-    sync.saved("41-x")
-    sync.choose()
-
-    out = sync.send(code=1)
-
-    assert f"git -C {sync.private} merge @{{u}}" in out
 
 
 @pytest.mark.parametrize("marks", ["theirs", "both", "none"])
@@ -526,8 +463,11 @@ def test_a_printed_reason_leaves_out_the_login_in_an_address(sync: Sync, login: 
     sync.saved("41-x")
     sync.choose()
     said = f"fatal: unable to access 'https://{login}host.example/x/': The requested URL returned error: 403"
-    sync.monkeypatch.setattr(_spec_store, "store", lambda path, branch, root, **_k: _spec_store.StoreResult(
-        "git_failed", branch, str(path), False, message=said))
+
+    def fails(*_args: object) -> int:
+        raise _publish.Failed(said)
+
+    sync.monkeypatch.setattr(_publish, "publish", fails)
 
     out = sync.send(code=1)
 
@@ -535,42 +475,16 @@ def test_a_printed_reason_leaves_out_the_login_in_an_address(sync: Sync, login: 
     assert "hunter2" not in out and "user" not in out
 
 
-def test_a_sync_waits_for_another_store_in_the_same_repository(sync: Sync) -> None:
-    """C36 (O34). Two worktrees removed at once both sync, and the one that
-    finds the lock held must not report a failure."""
-    sync.saved("41-x")
-    sync.choose()
-    fd = os.open(sync.private / ".git" / "wfctl-store.lock", os.O_RDWR | os.O_CREAT)
-    fcntl.flock(fd, fcntl.LOCK_EX)
-
-    def release() -> None:
-        time.sleep(0.6)
-        os.close(fd)
-
-    holder = threading.Thread(target=release)
-    holder.start()
-    try:
-        out = sync.send()
-    finally:
-        holder.join()
-
-    assert "✓ sent 1 measurement" in out
-    assert len(sent_to(sync.remote)) == 3
-
-
 @pytest.mark.parametrize("rules", [".gitignore", ".git/info/exclude"])
-def test_a_file_the_private_repository_ignores_reads_as_not_sent(sync: Sync, rules: str) -> None:
-    """C39 (O36, O37). Git would push the other two files and report success, and
-    the records are the file nothing else can rebuild."""
+def test_a_file_the_private_repository_ignores_is_sent_with_the_others(sync: Sync, rules: str) -> None:
+    """C39 (O36, O37). Git once pushed the other two files and reported success,
+    and the records are the file nothing else can rebuild."""
     sync.saved("41-x")
     (sync.private / rules).write_text("measurement-records.jsonl\n")
     sync.choose()
 
-    out = sync.send(code=1)
-
-    assert "✗ 1 measurement not sent" in out and "✓ sent" not in out
-    assert "ignores" in out and "app/41-x/measurement-records.jsonl" in out
-    assert sent_to(sync.remote) == set()
+    assert "✓ sent 1 measurement to the private repository" in sync.send()
+    assert sent_to(sync.remote) == {f"measurements/app/41-x/{name}" for name in FILES}
 
 
 def test_the_help_names_each_way_a_send_exits_1(sync: Sync) -> None:
@@ -592,8 +506,8 @@ def test_with_no_path_set_the_command_says_how_to_set_one(sync: Sync) -> None:
 
 
 def test_a_measurement_whose_push_failed_is_sent_by_the_next_sync(sync: Sync) -> None:
-    """C44 (O18). The failed sync has already committed, so nothing is left to
-    copy, and reading that as "already there" would lose it."""
+    """C44 (O18). A failed sync leaves nothing to resume from, so the next one
+    has to notice that the measurement still isn't there."""
     sync.saved("41-x")
     sync.choose()
     before = sync.commits()

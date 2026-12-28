@@ -20,8 +20,9 @@ import pytest
 
 from tests.fixtures.measure.builders import write_measurement
 from tests.test_measure_sync import FILES, Sync, _git, sent_to
+from wfctl.core import record_checkout
 from wfctl.evidence import collect, sync_measurements
-from wfctl.evidence._measure import _collect, _files, _records, _sources, _sync
+from wfctl.evidence._measure import _collect, _files, _publish, _records, _sources, _sync
 from wfctl.evidence._measure._render import render
 from wfctl.evidence._measure._summary import summarize
 
@@ -172,10 +173,10 @@ def test_a_sync_during_a_collection_never_sends_half_of_it(machine: Machine) -> 
 # --- Two syncs ----------------------------------------------------------------
 
 
-@pytest.mark.parametrize("step", ["read", "written"])
+@pytest.mark.parametrize("step", ["read", "committed"])
 def test_two_syncs_leave_the_newer_measurement_whole(machine: Machine, step: str) -> None:
-    """Both copy into one clone, so the slower one could put back an older file
-    after the faster one had sent the newer three."""
+    """The slower one could put back the older files after the faster one had
+    sent the newer three. It reads this machine's files again on each attempt."""
     machine.choose()
     machine.measure()
     machine.work()
@@ -189,9 +190,7 @@ def test_two_syncs_leave_the_newer_measurement_whole(machine: Machine, step: str
         once(machine.monkeypatch, Path, "read_bytes", lambda path: path == folder / RECORDS,
              lambda: machine.meanwhile(newer))
     else:
-        once(machine.monkeypatch, os, "replace",
-             lambda _, target: Path(target).is_relative_to(machine.private),
-             lambda: machine.meanwhile(newer))
+        once(machine.monkeypatch, _publish._Scratch, "commit", lambda *_: True, lambda: machine.meanwhile(newer))
 
     machine.sync()
     machine.settle()
@@ -355,25 +354,26 @@ def test_a_collection_that_is_always_overtaken_changes_nothing(machine: Machine)
 # --- Two machines -------------------------------------------------------------
 
 
-def from_another_machine(machine: Machine) -> dict[str, bytes]:
-    """Replace `41-x` on the remote, as a second machine's sync does, and
-    return what it sent."""
+def from_another_machine(machine: Machine, branch: str = BRANCH, push: bool = True) -> dict[str, bytes]:
+    """Replace `branch` on the remote, as a second machine's sync does, and
+    return what it sent. Without `push`, leave it committed in `their-clone`."""
     clone = machine.tmp / "their-clone"
     _git(machine.tmp, "clone", "-q", str(machine.remote), str(clone))
-    folder = clone / "measurements" / "app" / BRANCH
+    folder = clone / "measurements" / "app" / branch
     for name in FILES:
         (folder / name).unlink(missing_ok=True)
-    write_measurement(folder, BRANCH, at="2026-12-28T23:00:00Z")
+    write_measurement(folder, branch, at="2026-12-28T23:00:00Z")
     _git(clone, "add", "-A")
     _git(clone, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "theirs")
-    _git(clone, "push", "-q", "origin", "HEAD:main")
+    if push:
+        _git(clone, "push", "-q", "origin", "HEAD:main")
     return contents(folder)
 
 
 def test_a_sync_never_replaces_another_machines_measurement(machine: Machine) -> None:
-    """A sync brings the other machine's copy into the clone. The next one saw
-    that it differed from this machine's, put the older files back over it, and
-    called that sent. The newer copy was then only in the Git history."""
+    """The sync saw that the other machine's copy differed from this one's, put
+    the older files back over it, and called that sent. The newer copy was then
+    only in the Git history."""
     machine.choose()
     machine.measure()
     machine.sync()
@@ -394,11 +394,7 @@ def test_a_sync_never_replaces_another_machines_measurement(machine: Machine) ->
     assert machine.sync().unsent(folder)
     assert machine.remote_copies()[-1] == theirs
 
-    # The way out that the message gives.
-    _git(machine.private, "rm", "-rq", f"measurements/app/{BRANCH}")
-    _git(machine.private, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "ours")
-    machine.send()
-    assert machine.remote_copies()[-1] == ours
+    assert contents(folder) == ours
 
 
 def test_a_copy_in_a_newer_format_is_left_alone(machine: Machine) -> None:
@@ -407,69 +403,15 @@ def test_a_copy_in_a_newer_format_is_left_alone(machine: Machine) -> None:
     machine.choose()
     machine.measure()
     machine.sync()
+    _git(machine.private, "pull", "-q")
     records = machine.private / "measurements" / "app" / BRANCH / RECORDS
     records.write_text('{"format": "wfctl-records/99"}\n')
     _git(machine.private, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qam", "newer")
+    _git(machine.private, "push", "-q")
     machine.measure()
 
     assert machine.sync().unsent(machine.folder(BRANCH))
     assert machine.remote_copies()[-1][RECORDS] == records.read_bytes()
-
-
-# --- What Git takes from the clone --------------------------------------------
-
-
-@pytest.mark.parametrize("name", FILES)
-@pytest.mark.parametrize("rules", [".gitignore", ".git/info/exclude"])
-def test_a_measurement_with_an_ignored_file_is_not_sent_in_part(
-    machine: Machine, rules: str, name: str,
-) -> None:
-    """Git pushed the two files it took, and the sync reported the third only
-    afterward. The set on the remote then stayed incomplete on every run."""
-    machine.choose()
-    machine.measure()
-    machine.measure("42-y")
-    (machine.private / rules).write_text(f"/measurements/app/{BRANCH}/{name}\n")
-
-    out = machine.send(code=1)
-
-    assert "✓ sent 1 measurement" in out
-    assert "✗ 1 measurement not sent" in out and f"ignores app/{BRANCH}/{name}" in out
-    assert machine.remote_copies() == []
-    whole(machine.remote_copies("42-y")[-1])
-
-    (machine.private / rules).write_text("")
-    machine.send()
-    assert machine.remote_copies() == [contents(machine.folder(BRANCH))]
-
-
-@pytest.mark.parametrize("name", FILES)
-@pytest.mark.parametrize("flag", ["assume-unchanged", "skip-worktree"])
-def test_a_measurement_with_a_flagged_file_is_not_sent_in_part(
-    machine: Machine, flag: str, name: str,
-) -> None:
-    """Either flag tells Git to stop looking for changes in a file, so the sync
-    sent the other two beside the older one and called it sent."""
-    machine.choose()
-    older = machine.measure()
-    machine.sync()
-    path = f"measurements/app/{BRANCH}/{name}"
-    _git(machine.private, "update-index", f"--{flag}", path)
-    assert machine.sync().state == "current", "nothing changed yet, so nothing is wrong"
-    machine.measure()
-    folder = machine.folder(BRANCH)
-    # A branch with no usage can get the same report twice.
-    (folder / REPORT).write_bytes((folder / REPORT).read_bytes() + b"\nnewer\n")
-    newer = contents(folder)
-
-    out = machine.send(code=1)
-
-    assert "✗ 1 measurement not sent" in out and f"app/{BRANCH}/{name}" in out and flag in out
-    assert machine.remote_copies() == [older]
-
-    _git(machine.private, "update-index", f"--no-{flag}", path)
-    machine.send()
-    assert machine.remote_copies()[-1] == newer
 
 
 def test_line_endings_git_converts_do_not_read_as_an_older_file(machine: Machine) -> None:
@@ -499,6 +441,10 @@ def test_a_measurement_that_does_not_match_stays_here_and_is_sent_once_it_does(
     other branches still go, nothing on this machine changes, and the private
     repository keeps the last good copy."""
     machine.choose()
+    # Collections are named by the second, and the one after the records are
+    # lost can fall in the same second as the others here. This one can't.
+    write_measurement(machine.folder(BRANCH), BRANCH, at="2026-12-10T01:00:00Z")
+    record_checkout(machine.main, machine.folder(BRANCH), has_reports=False)
     good = machine.measure()
     machine.sync()
     machine.measure()

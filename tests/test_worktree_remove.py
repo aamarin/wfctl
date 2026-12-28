@@ -1588,7 +1588,7 @@ def test_a_measurement_that_could_not_be_sent_does_not_stop_the_removal(
     if problem == "push-fails":
         remote.rename(tmp_path / "away.git")
     elif problem == "raises":
-        monkeypatch.setattr("wfctl._spec_store.store", _raise(RuntimeError("disk on fire")))
+        monkeypatch.setattr("wfctl.evidence._measure._publish.publish", _raise(RuntimeError("disk on fire")))
         reason = "disk on fire"
     elif problem == "not-text":
         set_private_repo(repo.main, 7)
