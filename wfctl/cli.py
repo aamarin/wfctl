@@ -2407,7 +2407,11 @@ def _send_measurement(repo_root: Path, branch: str) -> list[str]:
 
     try:
         result = evidence.sync_measurements(repo_root, _state_repos(repo_root, branch))
-        reason = result.unsent(evidence.measured_folder(repo_root, branch))
+        folder = evidence.measured_folder(repo_root, branch)
+        reason = result.unsent(folder)
+        if folder in result.skipped:
+            return [f"⚠ measured {branch}, saved on this machine but not sent ({reason})",
+                    f"    it stays in {folder}, since wfctl can't tell whose it is"]
         unset = result.state == "unset"
     except Exception as exc:  # noqa: BLE001 — see the docstring
         reason, unset = str(exc), False

@@ -162,6 +162,8 @@ def _sync(repo_root: Path, state_repos: Sequence[str]) -> SyncResult:
     stored = _spec_store.store(repo / _FOLDER, _FOLDER, repo_root, measurements=True)
     if stored.outcome not in ("stored", "already_stored", "no_spec_dir"):
         said = _spec_store.report_lines(stored)[0].split(" ", 1)[1]
+        if stored.outcome == "git_failed" and stored.message:
+            said = f"store failed: {_cause(stored.message)}"
         remedy = _BY_HAND.get(stored.outcome)
         if remedy:
             said += f"; first, {remedy.format(git=f'git -C {shlex.quote(str(repo))}')}"
@@ -173,6 +175,17 @@ def _sync(repo_root: Path, state_repos: Sequence[str]) -> SyncResult:
     sent = len({os.path.dirname(file) for file in stored.files})
     return SyncResult("sent" if stored.outcome == "stored" else "current", sent=sent,
                       skipped=tuple(skipped))
+
+
+def _cause(message: str) -> str:
+    """The line of git's `message` that gives the reason. A refused push starts
+    with the remote's address, and a hook can print its progress first."""
+    lines = [line.strip() for line in message.splitlines() if line.strip()]
+    for mark in ("[remote rejected]", "fatal:", "error:"):
+        for line in lines:
+            if mark in line:
+                return line
+    return "; ".join(lines)
 
 
 def _measurement_folders(project: str) -> Iterator[tuple[str, Path]]:
@@ -236,6 +249,8 @@ def _problem(path: Path, repo_root: Path, state_repos: Sequence[str]) -> str | N
     for owner, other in others:
         if other.is_dir() and _share_commits(path, other):
             return f"it shares commits with the {owner}"
+    if not _git(path, "rev-parse", "--verify", "-q", "HEAD"):
+        return "it has no commits yet, so make one and push it"
     if _spec_store.layout(path, repo_root).kind != "store":
         return "its branch has no upstream to push to"
     return None
