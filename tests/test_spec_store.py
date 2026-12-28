@@ -1718,6 +1718,93 @@ def test_an_ignored_measurement_stays_out_and_the_rest_is_stored(
     assert _spec_store.unstored(env.here, ["."]) == []
 
 
+@pytest.mark.parametrize("measurement", ["new", "tracked", "hidden from git status"])
+@pytest.mark.parametrize("stopped_by, outcome", [
+    ("nothing", "stored"), ("ignored folder", "stored"), ("add", "git_failed"),
+    ("commit", "git_failed"), ("merge", "merge_blocked_staged"), ("push", "git_failed"),
+])
+def test_a_measurement_is_never_staged_or_committed_wherever_a_store_stops(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    stopped_by: str, outcome: str, measurement: str,
+) -> None:
+    """O4. The store staged the whole folder and then unstaged the measurements,
+    so a `git add` that failed partway left one staged, and the user's next
+    commit there would have held it. The index is read after every git command,
+    since a store can also be killed between two of them."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md", *([] if measurement == "new" else [_DATA]))
+    _commit(env.here)
+    _git(env.here, "push")
+    if measurement == "hidden from git status":
+        _git(env.here, "update-index", "--assume-unchanged", f"{BRANCH}/{_DATA}")
+    _write(env.spec_dir, _DATA, text="private figures\n")
+    _write(env.spec_dir, "spec.md", text="edited\n")
+    _write(env.here / "200", "tasks.md", text="staged by the user\n")
+    _git(env.here, "add", "200/tasks.md")
+    _write(env.here / "100", "spec.md", text="edited by the user\n")
+    if stopped_by == "ignored folder":
+        (env.here / ".git" / "info" / "exclude").write_text(f"{BRANCH}/\n")
+    if stopped_by == "add":
+        (env.here / ".git" / "info" / "attributes").write_text("spec.md filter=broken\n")
+        _git(env.here, "config", "filter.broken.clean", "false")
+        _git(env.here, "config", "filter.broken.required", "true")
+    if stopped_by in ("commit", "push"):
+        hooks = env.here / ".git" / "hooks" if stopped_by == "commit" else env.remote / "hooks"
+        hook = hooks / ("pre-commit" if stopped_by == "commit" else "pre-receive")
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+    if stopped_by == "merge":
+        _git(env.there, "pull", "-q")
+        _write(env.there / "300", "moved.md")
+        _commit(env.there)
+        _git(env.there, "push")
+    real = subprocess.run
+    staged_after: list[str] = []
+
+    def checked(argv: list[str], **kwargs: object) -> object:
+        done = real(argv, **kwargs)  # type: ignore[call-overload]
+        index = real(["git", "-C", str(env.here), "diff", "--cached", "--name-only"],
+                     capture_output=True, text=True, check=True).stdout
+        if _DATA in index:
+            staged_after.append(" ".join(argv))
+        return done
+
+    with monkeypatch.context() as patched:
+        patched.setattr(subprocess, "run", checked)
+        result = _store(env)
+
+    assert result.outcome == outcome, result.message
+    assert staged_after == []
+    assert "private figures" not in _git(env.here, "log", "--all", "-p", "--format=")
+    if (stopped_by, measurement) != ("merge", "hidden from git status"):
+        # There, git restores the hidden file itself when it refuses the merge.
+        assert (env.spec_dir / _DATA).read_text() == "private figures\n"
+    assert _git(env.here, "show", ":200/tasks.md") == "staged by the user\n"
+    assert (env.here / "100" / "spec.md").read_text() == "edited by the user\n"
+    assert "200/tasks.md" in _git(env.here, "diff", "--cached", "--name-only")
+    assert "100/spec.md" not in _git(env.here, "diff", "--cached", "--name-only")
+
+
+@pytest.mark.parametrize("ignored", [False, True], ids=["listed", "ignored"])
+def test_a_file_that_became_a_folder_brings_no_measurement_with_it(tmp_path: Path, ignored: bool) -> None:
+    """O4. Git takes a name as everything under it, so naming the old file to
+    store its deletion also staged a measurement in the new folder."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "notes", "spec.md")
+    _commit(env.here)
+    _git(env.here, "push")
+    (env.spec_dir / "notes").unlink()
+    _write(env.spec_dir, f"notes/{_DATA}", text="private figures\n")
+    if ignored:
+        (env.here / ".git" / "info" / "exclude").write_text(f"{_DATA}\n")
+
+    _store(env)
+
+    assert _DATA not in _git(env.here, "diff", "--cached", "--name-only")
+    assert "private figures" not in _git(env.here, "log", "--all", "-p", "--format=")
+
+
 @pytest.mark.parametrize("edited", [True, False], ids=["edited", "unedited"])
 @pytest.mark.parametrize("rule", [".gitignore", "info/exclude"])
 def test_an_untracked_and_ignored_measurement_is_never_committed(
