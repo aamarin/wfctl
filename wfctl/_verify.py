@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from rich.console import Console
 from rich.markup import escape
 
+from wfctl._spec_store import MEASUREMENT_FILES
 from wfctl.core import append_event, spec_root, write_atomic
 
 if TYPE_CHECKING:
@@ -184,10 +185,6 @@ def write_light_record(agent_dir: Path, record: dict) -> None:
     write_atomic(light_record_path(agent_dir), json.dumps(record, indent=2))
 
 
-# What `wfctl measure` writes into a spec folder.
-_MEASUREMENT_FILES = ("measurement-records.jsonl", "measurement.json", "measurement.md")
-
-
 def _measurement_excludes(repo_root: Path) -> list[str]:
     """Pathspecs leaving measurements out of the dirty check, when the specs are
     kept in the repo.
@@ -200,7 +197,7 @@ def _measurement_excludes(repo_root: Path) -> list[str]:
         return []
     inside = specs.relative_to(repo_root.resolve())
     # Joined as a path, so specs kept at the repo root give no leading `./`.
-    return [f":(exclude,top,glob){(inside / '**' / name).as_posix()}" for name in _MEASUREMENT_FILES]
+    return [f":(exclude,top,glob){(inside / '**' / name).as_posix()}" for name in MEASUREMENT_FILES]
 
 
 def code_identity(repo_root: Path) -> tuple[str, bool]:

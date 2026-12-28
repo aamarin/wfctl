@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from importlib.metadata import version
 from pathlib import Path
 
+from wfctl._spec_store import RECORDS_FILE, REPORT_FILE, SUMMARY_FILE
 from wfctl.core import (
     delivery_issue_keys,
     extract_issue_key,
@@ -27,10 +28,6 @@ from .._folders import review_folders
 from . import _claude, _enrollment, _records, _sources
 from ._render import render
 from ._summary import summarize
-
-RECORDS_FILE = "measurement-records.jsonl"
-SUMMARY_FILE = "measurement.json"
-REPORT_FILE = "measurement.md"
 
 
 @dataclass

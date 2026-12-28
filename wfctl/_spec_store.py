@@ -25,6 +25,22 @@ from pathlib import Path
 from typing import Literal, NamedTuple
 
 
+# The files `wfctl measure` writes. Measurements stay private, so no store
+# commits them (`measurements-stay-private`). The names are listed here because
+# the worktree guard loads this module before every command, and the measuring
+# code is slow to load.
+RECORDS_FILE = "measurement-records.jsonl"
+SUMMARY_FILE = "measurement.json"
+REPORT_FILE = "measurement.md"
+MEASUREMENT_FILES = (RECORDS_FILE, SUMMARY_FILE, REPORT_FILE)
+
+
+def is_measurement(path: str) -> bool:
+    """Whether `path` names a measurement file, in any folder. It ignores
+    letter case, since some disks treat `Measurement.json` as the same file."""
+    return path.rsplit("/", 1)[-1].lower() in MEASUREMENT_FILES
+
+
 def quiet_env(ssh_command: str | None = None) -> dict[str, str]:
     """The environment every git call here runs with, so that none of them
     can wait on a person.
