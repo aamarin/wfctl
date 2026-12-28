@@ -1332,7 +1332,7 @@ def test_a_plan_is_not_a_deliverable() -> None:
         "If the issue continues another issue's work, read that work's corrections and reassessments too",
         "`wfctl corrections` reads one branch only",
         "the earlier issue, with `wfctl issue view <n>`",
-        "its commits, with `git log --grep \"#<n>\"`",
+        "its commits, whose messages name its number",
         "any report it left",
         "They don't add to this branch's counts",
         "If you can't find them, say so",

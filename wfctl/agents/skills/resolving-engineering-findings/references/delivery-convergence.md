@@ -56,6 +56,35 @@ Don't assume a targeted review costs less. Cite a cost you observed and where
 you read it, or say the cost is unknown. A subagent's reported token total is
 its final context size, so don't cite it as usage.
 
+## Start from the goal
+
+Another section or page sends you here before you choose what to do next. Answer
+these first. Answer them from the goal and the accepted requirements, not from the
+current solution or the findings:
+
+1. What is the smallest solution that meets the goal?
+2. Which scenarios come from accepted requirements, and which came from reviews?
+   A finding can show that a scenario fails. It doesn't show that the goal needs
+   it.
+3. Which ones are required behavior, realistic risks, optional hardening, or
+   speculation, and which can be left out safely?
+4. Does the complexity come from the problem, or from the design we chose?
+5. Knowing what we know now, would we choose the same approach?
+
+Then use the findings to answer two more:
+
+1. Is the evaluation larger than the outcome needs?
+2. Is the scope right? Check whether one supported setup causes most of the
+   findings, and whether an agreed criterion needs that setup.
+
+If no requirement needs a scenario that keeps failing, compare leaving it out with
+correcting it again. If an accepted requirement needs it, a solution that drops it
+doesn't meet the goal. Keep every security, privacy, and correctness obligation.
+Only the maintainer changes an accepted requirement, so ask before you narrow one.
+
+Continuing can be the right answer. Whatever you choose, give these answers as the
+reason. They need no record of their own.
+
 ## When corrections have caused two material defects
 
 Count the material defects that earlier corrections on this branch caused,
@@ -82,7 +111,8 @@ Missing or incomplete history is unknown, not zero. If you can't recover it,
 reassess as if the count had reached two, and say that's the reason. If the
 saved rounds already show two, give those defects as the reason instead.
 
-Then read the whole change as one delivery, and not only the newest fixes, as
+Then answer the questions in "Start from the goal". With those answers, read the
+whole change as one delivery, and not only the newest fixes, as
 `delivery-assessment.md` says. Say whether each agreed criterion is met, and which
 part of the change is larger than the goal needs. Do this before another
 correction, since each review round reads only the commits since the last one.
@@ -93,10 +123,7 @@ With that result, answer these:
 2. Which component should own the rule? `reassessment.md` has the question.
    Check whether the change repeats a rule that another component, record, or
    skill owns.
-3. Is the evaluation larger than the outcome needs?
-4. Is the scope right? Check whether one supported setup causes most of the
-   findings, and whether an agreed criterion needs that setup.
-5. Was a better owner rejected only because another branch is changing it? That
+3. Was a better owner rejected only because another branch is changing it? That
    calls for coordinating with that branch. It isn't a reason to reject the
    owner.
 
@@ -105,8 +132,8 @@ design often appears there first. Ask the maintainer before you narrow anything
 a requirement names, and keep every security requirement.
 
 The count restarts after a reassessment. For a plan, the next time it reaches
-two, ask the maintainer instead of reassessing again. For code, "When a
-correction fails after a reassessment" below says when to ask.
+two, ask the maintainer instead of reassessing again. For any other deliverable,
+"When a correction fails after a reassessment" below says when to ask.
 
 ### Record the reassessment
 
@@ -123,18 +150,21 @@ Leave an unfixed security case out of all three, as step 6 of `SKILL.md` says.
 
 ## When a correction fails after a reassessment
 
-This section covers corrections to code. A correction to a plan follows
-`/plan-review` instead.
+This section covers corrections to every deliverable. A correction to a plan
+follows `/plan-review` instead.
 
 A correction fails when it doesn't settle the finding it was made for, or when
 it causes another material defect. After a reassessment of one rule, this
 section covers later corrections to that rule. After a reassessment of the
-delivery, it covers every later correction to code on the branch. The choice the
-reassessment made doesn't matter.
+delivery, it covers every later correction to a deliverable on the branch. The
+choice the reassessment made doesn't matter.
 
-First, identify whether the limitation is in the implementation, the design, or
-the available evidence. If the evidence can't establish the conclusion the code
-has to reach, changing how the code interprets it doesn't help. Recommend getting
+First, answer the questions in "Start from the goal". Put the answers in what you
+tell the maintainer. They don't count as another reassessment.
+
+Then identify whether the limitation is in the implementation, the design, or the
+available evidence. If the evidence can't establish the conclusion the deliverable
+has to reach, changing how the deliverable interprets it doesn't help. Recommend getting
 evidence that can, narrowing the claim, leaving the judgment to someone who can
 make it, or removing the decision the evidence doesn't support. If the evidence
 is sufficient, a different algorithm can solve the problem with the same

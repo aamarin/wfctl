@@ -10,8 +10,8 @@ You're here for one of three reasons:
    same promise.** If the count is below two, answer only "Which assumption
    failed", and then make the fix. Don't write the five answers or add a
    `Reassessed` trailer, since the trailer restarts the count. If a correction
-   to code fails after a reassessment, read "When a correction fails after a
-   reassessment" in `delivery-convergence.md` before you make another one.
+   to a deliverable fails after a reassessment, read "When a correction fails
+   after a reassessment" in `delivery-convergence.md` before you make another one.
 3. **Another page sent you for one question.** Answer only that question.
 
 ## Which assumption failed
@@ -58,6 +58,9 @@ Two questions help with items 3 and 4:
 
 ## Choose one
 
+Before you choose, answer the questions in "Start from the goal" in
+`delivery-convergence.md`.
+
 - **Continue.** The approach is right and the cases were gaps in it. Say why
   the next fix closes the class and not just the case.
 - **Redesign.** The approach can't cover the class. A redesign that moves a
@@ -69,8 +72,9 @@ Two questions help with items 3 and 4:
 A reassessment never accepts a risk. It chooses an approach, and what stays
 unfixed stays open.
 
-If a correction to code fails after a reassessment, read "When a correction fails
-after a reassessment" in `delivery-convergence.md` before you make another one.
+If a correction to a deliverable fails after a reassessment, read "When a
+correction fails after a reassessment" in `delivery-convergence.md` before you make
+another one.
 
 ## Record it
 
