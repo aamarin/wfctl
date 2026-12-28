@@ -54,10 +54,7 @@ class Rules:
 
 
 DRAFT = Rules(*[False] * 10)
-CORRECTED = Rules(out_of_scope_left_out=True, incomplete_or_undated_left_out=False, only_work_from_before_ai=False,
-                  agent_work_left_out=False, shared_commit_needs_a_part=True, disputed_work_left_out=False,
-                  support_checked_for_each_record=True, any_loss_discards_the_run=True,
-                  temporary_evidence_deleted_at_finish=True, failed_deletion_discards_the_run=False)
+CORRECTED = Rules(*[True] * 10)
 
 
 class _Labels:
