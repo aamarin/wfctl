@@ -64,9 +64,9 @@ command that clears the hold:
    `/testing-review`, which runs that review without the plan review.
 3. If the review left a BLOCKER open, the command is still `/testing-review`,
    but the run waits for a person, even under auto-approve. `attention` in
-   `wfctl status --json` names each open BLOCKER. You tell the agent how to
-   settle it, and the reviewer runs again. Your answer alone doesn't lift the
-   hold, since only the reviewer closes a finding.
+   `wfctl status --json` names each open BLOCKER. Once you've told the agent
+   how to settle each one, the reviewer runs again. Your answers alone don't
+   lift the hold, since only the reviewer closes a finding.
 
 wfctl doesn't hold a feature whose tasks are all complete, or a change that
 skips Spec Kit.
