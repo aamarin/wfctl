@@ -23,6 +23,10 @@ A run is one sitting. If you press Ctrl-C, close the terminal, or something priv
 4. Close the agent. Read the report and the rules, and type `save`. If something needs another look, type `back` instead.
 5. Open `report.md` and `SKILL.md` in `~/.local/share/history-analysis/result/`. Everything else from the run is gone.
 
+## Run it on your own projects
+
+This needs its own approval, and waits for #1305. Leave `~/.local/share/history-analysis/` out of your backups first. Each run needs a new `sources.toml`, because answers don't carry over.
+
 ## Use the personalized skill, or turn it off
 
 Tell your agent to read `~/.local/share/history-analysis/result/SKILL.md` for a task. To turn it off, start a session without that line. Use the file from there, and don't copy it into a skills folder or a repository.
@@ -30,7 +34,7 @@ Tell your agent to read `~/.local/share/history-analysis/result/SKILL.md` for a 
 ## If private content turns up, or a permission ends
 
 - **During a run**, you don't have to do anything if the agent finds it. If you notice it yourself, tell the agent or press Ctrl-C.
-- **After a run**, run `python3 -m history_analysis discard`. Read the list of what it can't remove.
+- **After a run**, or if a contributor asks you to delete their part, run `python3 -m history_analysis discard`. Read the list of what it can't remove.
 - **After a crash, a power loss, or a forced kill**, the content stays on your machine until you start either command again, so start one soon.
 
 ## What to check
@@ -42,4 +46,4 @@ Tell your agent to read `~/.local/share/history-analysis/result/SKILL.md` for a 
 | The formatting change | Never a candidate |
 | The rename that separates two domain concepts | A candidate or a question, with its reason marked |
 | Each rule in `SKILL.md` | An ID, its kinds, scope, exceptions, example, date, and evidence reference |
-| The private folder after `save` | Your source list, `report.md`, and `SKILL.md`, and nothing from the projects |
+| The private folder after `save` | Only `report.md` and `SKILL.md`, in `result/` |

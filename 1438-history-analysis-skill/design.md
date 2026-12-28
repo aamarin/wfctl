@@ -59,11 +59,11 @@ The two records below hold these decisions with their threat models. The first i
 
 Nothing from a run outlives it except the report and `SKILL.md`. `history-use-follows-permission.md` has what's guaranteed in each case, and the alternatives. In short:
 
-1. When the developer types `save`, `analyze` deletes the copies, notes, sessions, and answers. The two files become available only once that succeeds.
-2. If private content turns up, a permission ends, or a copy can't be read, `analyze` deletes the whole run. Ctrl-C and closing the terminal do the same.
+1. When the developer types `save`, `analyze` deletes the copies, notes, sessions, and answers. The two files become available only once that succeeds. The source list goes too, since it holds answers and other people's addresses.
+2. If private content turns up, a permission ends, someone asks for evidence to be deleted, or a copy can't be read, `analyze` deletes the whole run. Ctrl-C and closing the terminal do the same.
 3. After a crash, the next start deletes what's left before it does anything else. The maintainer approved this as the only exception.
 4. If something comes up after the run finished, the developer runs `discard`.
-5. The scripts keep a count of discarded runs, and the next report states it.
+5. The scripts keep the date and kind of reason for each discarded run, and the next report lists them.
 6. After a deletion for private content or an ended permission, the command lists what it can't remove, such as what the model provider received and copies made elsewhere.
 
 An agent that the developer starts by hand doesn't need its own rule. The folder it would read exists only while a run is open or after a crash, and it's deleted either way.
@@ -105,11 +105,11 @@ A question about a preference the method should have found counts as a question,
 - [ ] Ten questions is a reasonable limit. #1305 finds out with a real developer.
 - [ ] Personal projects have enough history. `analyze` counts the commits before anything is sent, and #1305 reads the count.
 - [ ] `analyze` can end a real agent and delete its sessions before anything is saved again. The tests use a stand-in, and the first approved run checks it.
-- [ ] An agent can save its sessions in the private folder. Claude Code documents a setting that moves its settings and session history, and nobody has tested it. If it doesn't work, the scripts can't delete the sessions, and the permissions record goes back to the maintainer.
+- [ ] An agent can save its sessions in the private folder. Claude Code documents a setting that moves its settings and session history, and nobody has tested it. #1371's procedure doesn't allow a run on real history without it, so `analyze` refuses an agent that hasn't passed this check. If it doesn't work, the permissions record goes back to the maintainer.
 
 ## MVP Scope
 
-**In:** whole personal projects from local Git history, GitHub pull requests and Gerrit reviews from exports the developer makes, the two commands, the agent's instructions, a made-up example, a usage guide, and tests.
+**In:** whole personal projects from local Git history, GitHub pull requests from exports the developer makes, Gerrit reviews in the made-up example only, the two commands, the agent's instructions, a made-up example, a usage guide, and tests.
 
 **Out:** everything under "Not Doing".
 
@@ -133,6 +133,6 @@ A question about a preference the method should have found counts as a question,
 
 ## Open Questions
 
-- #1371 is rewriting its procedure and script to the same scope. The rewrite needs an independent check and the maintainer's approval. The analysis skill keeps those rules in one module, and isn't released until the two agree.
+- #1371 rewrote its procedure and script to the same scope (`b2cd1f10`), and this design follows them. The rewrite still needs an independent check and the maintainer's approval, so it can change. The analysis skill keeps those rules in one module, and isn't released until the two agree.
 - #1438's criteria still have their original wording. `criteria-changes.md` has the draft for the two that get smaller.
 - `developer-confirms-history-preferences.md` was accepted before the scope narrowed. It mentions a later run recognizing a rejected rule, and the agent's session as a lasting record, and neither is true now. Its threat model can't be edited in place, so the maintainer decides on a replacement.

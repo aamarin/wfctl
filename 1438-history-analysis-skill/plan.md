@@ -108,7 +108,9 @@ These existing files change too: `pyproject.toml` (`[tool.mypy]`), `wfctl.json` 
 
 `analyze` first calls `_cleanup.py` to finish any deletion a crash left behind. It takes a file lock, so only one run is open at a time, and the system releases the lock if the process dies. It refuses to continue if a finished report is there.
 
-It reads `sources.toml` and refuses a project that fails any part of FR-006. It copies each remaining project with a single-branch local `git clone` at a fixed commit, and reads everything after that from the copy. `_check.py` then lists the authors, folders, file names, license headers, likely secrets, and confidentiality notices. A private project with an author who isn't listed as agreed is refused here, since the authors come from the history. It counts the commits that could qualify, by project and period.
+It refuses an agent that isn't on a short list of tested ones, except with `--example`. The list is empty until the first approved run on made-up history passes that check.
+
+It reads `sources.toml` and refuses a project that fails any part of FR-006. When the first copy starts, it moves the file into `run/`, so the answers are deleted with the run. It copies each remaining project with a single-branch local `git clone` at a fixed commit, and reads everything after that from the copy. `_check.py` then lists the authors, folders, file names, license headers, likely secrets, and confidentiality notices. A private project with an author who isn't listed as agreed is refused here, since the authors come from the history. It counts the commits that could qualify, by project and period.
 
 Likely secrets and notices are shown and don't hold back a file, because leaving out part of a project would bring back mixed sources. The developer takes the project off the list or approves it.
 
@@ -154,20 +156,31 @@ Step 7 can run in parallel with the others.
 
 ## Reconciling with #1371
 
-Three independent checks found material problems in #1371's broader rules. On 2026-12-28, the maintainer adopted a narrower first version for both issues, described in `narrow-first-version.md` in #1371's spec folder. This plan follows that file. #1371 is still rewriting its procedure and script, so three things wait:
+Three independent checks found material problems in #1371's broader rules. On 2026-12-28, the maintainer adopted a narrower first version for both issues, described in `narrow-first-version.md` in #1371's spec folder. This plan follows that file. #1371 rewrote its procedure and script at `b2cd1f10`. We compared this plan with steps 1 to 8 of that version, and it follows them. Three things still wait:
 
 | What waits | Why |
 | --- | --- |
-| Code in `_rules.py` that uses the script's labels | The names aren't settled |
-| The expected results of #1371's examples | Several change, since lost evidence now deletes the run |
+| Merging code that uses the script's labels | They can change if the independent check finds a defect |
+| The expected results of #1371's examples | They're in the same script and tests, and can change with it |
 | The release | The rewrite needs an independent check and the maintainer's approval |
+
+This is how `_rules.py` fills in the script's labels:
+
+| Label | Where it comes from |
+| --- | --- |
+| `Source.kind` | `repository` for a project, and `pull_requests` for its GitHub export. The made-up Gerrit reviews use `pull_requests` too |
+| `Source.owner`, `public`, `contributors` | `owner`, `client_material`, `visibility`, and `contributors_agreed` in `sources.toml`, checked against the authors in the history |
+| `Source.permission` | `granted` only if access, model analysis, and storage are all granted |
+| `Commit` | The author and coauthor lines, `my_emails`, and the developer's answer about who wrote it |
+| `Record` and `Choice` | The candidate, and the developer's answers |
+| The reason given to `discard` | The stop note's kind, or what `analyze` found |
 
 ## Risks
 
 | Risk | What we do about it |
 | --- | --- |
 | #1371 changes its rules after we build | One module uses them, and its tests run their examples |
-| The agent's sessions land outside the private folder, so they can't be deleted | Nobody has tested it. The first approved run checks it before anything else, and `analyze` says so when `run/agent/` is empty |
+| The agent's sessions land outside the private folder, so they can't be deleted | Nobody has tested it. `analyze` refuses real projects until the first approved run on made-up history shows it works |
 | Ending the agent doesn't work the same for every agent | Tests use a stand-in that keeps writing until it's ended. The first approved run checks a real one |
 | One surprise deletes hours of the developer's work | The guide says so before the first step. The adopted scope names this cost |
 | Personal projects have too few commits | `analyze` counts them before anything is sent |

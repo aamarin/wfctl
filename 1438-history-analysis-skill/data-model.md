@@ -4,9 +4,10 @@ Everything from a run is in one private folder, `~/.local/share/history-analysis
 
 ```text
 ~/.local/share/history-analysis/
-├── sources.toml          the developer writes this, and the scripts never change it
-├── discarded.json        the date and kind of reason for each discarded run
+├── sources.toml          the developer writes this for one run. It moves into run/ when the first copy starts
+├── discarded.json        the date and kind of reason for each discarded run, and whether anything was sent
 ├── run/                  temporary, and deleted when the run ends
+│   ├── sources.toml      the list and answers for this run
 │   ├── state.json        process IDs and start times
 │   ├── copies/           each project at a fixed commit
 │   ├── prepared/         the only folder the agent is told to read
@@ -21,7 +22,7 @@ Everything from a run is in one private folder, `~/.local/share/history-analysis
     └── SKILL.md          the personalized skill, confirmed rules only
 ```
 
-The first `analyze` writes a blank `sources.toml`. It has two settings for the whole run: `agent`, the command that starts the agent, and `my_emails`, the developer's own author addresses.
+If there's no `sources.toml`, `analyze` writes a blank one. Every run needs a new one, since answers don't carry over. It has two settings for the whole run: `agent`, the command that starts the agent, and `my_emails`, the developer's own author addresses.
 
 ## Source
 
@@ -29,7 +30,7 @@ The first `analyze` writes a blank `sources.toml`. It has two settings for the w
 | --- | --- |
 | `id` | A short name, such as `ledger` |
 | `location` | A full path to a Git repository. A relative path is refused |
-| `exports` | GitHub or Gerrit files with this project's reviews, if any |
+| `exports` | GitHub files with this project's pull requests and reviews, if any. Gerrit files are accepted only in the made-up example |
 | `owner` | `me`, or the project is refused |
 | `visibility` | `public` or `private` |
 | `contributors_agreed` | Addresses of the other contributors who agreed. Needed for a private project |
@@ -75,7 +76,7 @@ A limit is `{choice, kind, source, date}`, and holds no content.
 ### r3 · accepted · changes: ledger 57c1fe3, ledger 9a0b2d4, atlas 1c22e07
 ```
 
-Each candidate has the project, commit IDs, and dates, the choice in plain words, the evidence against it, and what the developer decided. A question has the same kind of heading. The report also has the counts, the gaps, the limits, and the number of discarded runs.
+Each candidate has the project, commit IDs, and dates, the period of each choice, the choice in plain words, the evidence against it, and what the developer decided. A question has the same kind of heading. The report also has the counts, the gaps, the limits, the commits that weren't read, the private folder's location, and each discarded run's kind of reason.
 
 ## Rule, in `SKILL.md`
 

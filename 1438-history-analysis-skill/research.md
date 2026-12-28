@@ -17,7 +17,7 @@ The method itself was researched in `docs/architecture/scans/1438-evaluation.md`
 
 ## 3. How exports are read
 
-- **Decision**: Accept the JSON that `gh` and Gerrit already print. For GitHub, that's `gh pr view --json` for the pull request and its reviews, and `gh api` for the line-by-line comments, since `gh pr view` has no field for them. For Gerrit, it's `gerrit query --format=JSON` with patch sets and comments.
+- **Decision**: Accept the JSON that `gh` and Gerrit already print. For GitHub, that's `gh pr view --json` for the pull request and its reviews, and `gh api` for the line-by-line comments, since `gh pr view` has no field for them. For the made-up Gerrit reviews, it's the output of `gerrit query --format=JSON` with patch sets and comments.
 - **Rationale**: The developer makes the export, so the analysis skill needs no login and contacts nobody.
 - **Alternatives considered**: Calling either service from the scripts. That would be a collection service, which #1438 leaves out.
 
@@ -26,7 +26,7 @@ The method itself was researched in `docs/architecture/scans/1438-evaluation.md`
 - **Decision**: The source list's `agent` command starts the agent so that it saves its sessions in `run/agent/`. For Claude Code, that's `CLAUDE_CONFIG_DIR` for settings and sessions, and `CLAUDE_CODE_TMPDIR` for temporary files. Both are documented at https://code.claude.com/docs/en/env-vars.
 - **Rationale**: Deleting `run/` then deletes the sessions too, which is a rule a test can check. It also starts the agent without the developer's other instructions and notes, which is the clean session #1438 asks for.
 - **Alternatives considered**: Deleting from the agent's usual folder, which risks other projects' sessions and ties the scripts to one agent. Turning off session saving, which other agents may not support.
-- **Not checked yet**: We read the documentation and didn't run it. The rule that no evidence outlives a run depends on it, so the first approved agent run checks it before anything else. If `run/agent/` is empty when the agent ends, `analyze` says the sessions were saved somewhere else.
+- **Not checked yet**: We read the documentation and didn't run it. The rule that no evidence outlives a run depends on it, so the first approved agent run checks it before anything else. Until then, `analyze` refuses real projects. If `run/agent/` is empty when the agent ends, it deletes the run and says the sessions were saved somewhere else.
 - **Cost**: The developer may have to sign in again for each run.
 
 ## 5. How a run deletes its own evidence
@@ -47,7 +47,7 @@ The method itself was researched in `docs/architecture/scans/1438-evaluation.md`
 
 - **Decision**: One module, `_rules.py`, loads `evidence_rules.py` by path and turns our data into its labels. If the file is missing, every command that needs it stops.
 - **Rationale**: Its folder name can't be imported, and #1371's own test loads it the same way. One module means the approved version replaces the draft in one place.
-- **Gap**: The script on #1371's branch didn't cover periods or the threshold of three. It's being rewritten for the narrower scope. `_rules.py` applies those from the procedure's text, and #1371's final text decides them.
+- **Gap**: The script on #1371's branch didn't cover periods or the threshold of three. The rewrite at `b2cd1f10` takes both as inputs, so `_rules.py` still applies them from the procedure's text. `_rules.py` applies those from the procedure's text, and #1371's final text decides them.
 - **Dependency**: The file is on #1371's branch and not on `main`. Work that needs it waits for that merge, and the rest doesn't.
 
 ## 8. How layout-only changes are found

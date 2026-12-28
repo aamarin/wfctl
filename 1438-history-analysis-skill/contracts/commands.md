@@ -12,10 +12,10 @@ Each one runs from a clone of this repository, as `python3 -m history_analysis a
 
 With `--example`, it builds the made-up projects in `run/` and uses their own source list. An example run is never counted as discarded.
 
-1. With no `sources.toml`, it writes a blank one with every permission empty, and stops.
-2. It checks the private folder's location, refuses if a finished report is there, and refuses each project that fails FR-006.
+1. With no `sources.toml`, it writes a blank one with every permission empty, and stops. Each run needs a new one.
+2. It checks the private folder's location and the agent, refuses if a finished report is there, and refuses each project that fails FR-006.
 3. It copies each project at a fixed commit, checks the copies, and counts the commits that could qualify.
-4. It prints what would be sent, what stays behind and why, what the check found, the counts, and the number of discarded runs.
+4. It prints what would be sent, what stays behind and why, what the check found, the counts, and each discarded run's kind of reason.
 5. After `send`, it prepares the material, starts the agent in the same terminal, and waits until the agent ends.
 6. It checks every quote, count, and answer, and drops what fails, with the reason. It then shows the report, and each rule beside the developer's recorded words.
 7. The developer types `save` to keep what was shown, or `back` to start the agent again on the same material.
@@ -39,14 +39,15 @@ At any point, a stop note, a copy that can't be read, Ctrl-C, a closed terminal,
 | No rule is supported | `No preference has enough evidence. The report has <n> questions.` |
 | A quote isn't in its change | `Candidate <id> cites a line that isn't in <change>. It won't be saved.` |
 | Text is copied from a source | `Candidate <id> repeats text from <change>. Type back to have the agent reword it.` |
-| `run/agent/` is empty | `Your agent saved its sessions somewhere else. Delete them there.` |
+| The agent hasn't been tested | `I don't know where this agent saves its sessions, so I can't delete them afterward. Nothing was read.` |
+| `run/agent/` is empty when the agent ends | `Your agent saved its sessions somewhere else, so I deleted this run. Delete the sessions there.` |
 | Finished | `Saved report.md and SKILL.md. Everything else from this run is deleted.` |
 
 ## `discard`
 
 1. If a run is open, it asks that run to end, and waits until it's deleted.
 2. If a finished report is there, it asks the developer to type `discard`, deletes the report and `SKILL.md`, and records the date and the kind of reason they pick.
-3. It prints what it can't remove, and the ID line to search for.
+3. It prints what it can't remove, the ID line to search for, and a reminder to correct anything already published.
 
 | Situation | Output |
 | --- | --- |

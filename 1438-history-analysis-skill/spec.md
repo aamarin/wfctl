@@ -28,7 +28,7 @@ These are #1438's seven criteria, word for word. The last column shows where eac
 | # | Criterion | Requirements |
 | --- | --- | --- |
 | AC1 | A second developer can follow the instructions from a clean session with synthetic Git, GitHub and Gerrit inputs and generate a private report and a separate, editable SKILL.md. Missing sources are reported as gaps. | FR-001 to FR-004, FR-036 |
-| AC2 | Apply #1371's approved rules. Enforce separate access, model analysis, storage and publication permissions. Test denied access, unexpected private content, coauthors, missing code and withdrawn permissions, including effects on derived guidance. No real evidence or private output enters a repository, managed skill directory, synced folder or public report. | FR-005 to FR-022, FR-053 to FR-062 |
+| AC2 | Apply #1371's approved rules. Enforce separate access, model analysis, storage and publication permissions. Test denied access, unexpected private content, coauthors, missing code and withdrawn permissions, including effects on derived guidance. No real evidence or private output enters a repository, managed skill directory, synced folder or public report. | FR-005 to FR-022, FR-053 to FR-063 |
 | AC3 | Start with confirmed pre-AI work. Separate AI-assisted work and unknown periods. Distinguish who proposed, reasoned about and chose each solution. An account name or acceptance of agent output alone establishes no preference. Unresolved authorship stays Unknown. | FR-023 to FR-025 |
 | AC4 | Reconstruct decisions from changes, tests and review explanations. Compare independent opportunities across projects, deduplicate backports and show supporting and contrary examples. Check project rules, reviewer requests and viable alternatives. Include naming, domain modeling, decomposition, responsibility, state, error handling and tests where evidence permits. | FR-026 to FR-029 |
 | AC5 | Show the difference between an observed pattern, a hypothesis about reasoning and a confirmed preference. A synthetic rename that distinguishes two domain concepts and a mandatory formatting change yield different conclusions. Sparse evidence can produce zero rules. | FR-030 to FR-033 |
@@ -37,7 +37,7 @@ These are #1438's seven criteria, word for word. The last column shows where eac
 
 The maintainer added two requirements on 2026-12-28:
 
-1. Define what a withdrawn permission and unexpected private content do to everything kept, and name what the system can't remove. Covered by User Story 3, FR-014 to FR-022, and FR-053 to FR-062.
+1. Define what a withdrawn permission and unexpected private content do to everything kept, and name what the system can't remove. Covered by User Story 3, FR-014 to FR-022, and FR-053 to FR-063.
 2. Report correct candidates, questions, missed preferences, and wrong interpretations separately. A question alone never shows that the method found something. Covered by User Story 6 and FR-043 to FR-049.
 
 ### Two criteria get smaller
@@ -99,14 +99,15 @@ A run finishes, the developer stops it, or something private turns up. The evide
 
 1. **Given** a run the developer approves with `save`, **When** `analyze` exits, **Then** only the report and `SKILL.md` are left from it, and neither holds text copied from a project.
 2. **Given** an open run, **When** the developer presses Ctrl-C or closes the terminal, **Then** `analyze` ends the agent and deletes the whole run before it exits.
-3. **Given** the agent finds private content nobody permitted, **When** it writes a stop note, **Then** `analyze` ends the agent and deletes the whole run, with nothing for the developer to run or confirm.
-4. **Given** a permission that ends during a run, **When** the developer stops the run or tells the agent, **Then** the whole run is deleted.
+3. **Given** the agent finds private content nobody permitted, or client or employer material, **When** it writes a stop note, **Then** `analyze` ends the agent and deletes the whole run, with nothing for the developer to run or confirm.
+4. **Given** a permission that ends, or a request to delete evidence, during a run, **When** the developer stops the run or tells the agent, **Then** the whole run is deleted.
 5. **Given** a copy or cited evidence that can't be read during a run, **When** `analyze` finds out, **Then** the whole run is deleted.
 6. **Given** a finished run, **When** the developer notices private content or withdraws a permission and runs `discard`, **Then** the report and `SKILL.md` are deleted.
-7. **Given** a deletion caused by private content or an ended permission, **When** it finishes, **Then** the command lists what it can't remove, without repeating the content.
+7. **Given** a deletion caused by private content, an ended permission, or a request, **When** it finishes, **Then** the command lists what it can't remove, without repeating the content.
 8. **Given** a crash, a power loss, or a forced kill, **When** either command starts next, **Then** it ends an agent that's still running, and deletes the run before it does anything else.
 9. **Given** any deletion that fails, **When** the command reports it, **Then** no new evidence is read, and the report and `SKILL.md` aren't made available, until it succeeds.
-10. **Given** a run that was discarded, **When** the next one finishes, **Then** its report says how many runs were discarded and why, with no other detail from them.
+10. **Given** a run that was discarded, even before anything was sent, **When** the next one finishes, **Then** its report says how many runs were discarded and why, with no other detail from them.
+11. **Given** an agent that hasn't been shown to save its sessions in the run's folder, **When** the developer runs `analyze` on their own projects, **Then** it refuses to start.
 
 ---
 
@@ -182,7 +183,7 @@ The maintainer reads a validation report that separates what the method found fr
 **Running it**
 
 - **FR-001**: A developer MUST be able to complete the analysis from a clean session by following the usage guide alone.
-- **FR-002**: The analysis skill MUST accept local Git history, and GitHub pull requests and Gerrit reviews from exports the developer made.
+- **FR-002**: The analysis skill MUST accept local Git history, and GitHub pull requests from exports the developer made. It MUST read Gerrit reviews only in the made-up example, since #1371's rules don't cover them as a real source yet.
 - **FR-003**: The analysis skill MUST write the report and `SKILL.md` as separate files that the developer can edit.
 - **FR-004**: The report MUST list every source that was missing, denied, or only partly read, as a gap.
 
@@ -197,7 +198,7 @@ Missing numbers belong to requirements that the narrower scope removed.
 - **FR-009**: The analysis skill MUST take or refuse a project as a whole. It MUST refuse permission for part of a project, agent transcripts, and evidence from an earlier run.
 - **FR-010**: The analysis skill MUST leave data files, environment files, database dumps, and binaries behind.
 - **FR-011**: The prepared material MUST replace people's names and email addresses with roles, and MUST leave out where each project is.
-- **FR-012**: The analysis skill MUST keep everything from a run in one private folder that only the developer can read, at a fixed place. It MUST refuse to run if that folder is inside a Git repository, a skills folder, wfctl's synced state, or a synced folder it recognizes.
+- **FR-012**: The analysis skill MUST keep everything from a run in one private folder that only the developer can read, at a fixed place. It MUST refuse to run if that folder is inside a Git repository, a skills folder, wfctl's synced state, or a synced folder it recognizes. The report MUST name the folder, and the usage guide MUST tell the developer to leave it out of backups.
 - **FR-013**: Sending, saving, and discarding a finished run MUST each need the developer at a terminal. Deleting an open run MUST NOT wait for one.
 - **FR-058**: The analysis skill MUST copy each project at a fixed commit, and MUST use only that copy.
 - **FR-059**: Before anything is sent, the list MUST show how many commits could qualify, by project and period. If fewer than three could, `analyze` MUST stop and delete the copies.
@@ -205,31 +206,32 @@ Missing numbers belong to requirements that the narrower scope removed.
 
 **When a run ends**
 
+- **FR-063**: `analyze` MUST refuse to start with an agent that hasn't been shown to save its sessions in the run's folder, except on the made-up example. If no session is there when the agent ends, it MUST delete the run and say that the sessions are somewhere else.
 - **FR-054**: `analyze` MUST start the agent after `send`, and MUST stay in the foreground until the run ends. Nothing MUST keep running after that.
-- **FR-014**: When a run finishes, `analyze` MUST delete the temporary evidence with no further step from the developer. That covers the copies, the prepared material, the agent's sessions and notes, excerpts, candidates, and answers. The report and `SKILL.md` MUST become available only once that deletion succeeds.
-- **FR-015**: If a permission ends, private content turns up, or a copy or cited evidence can't be read during a run, `analyze` MUST end the agent and delete the whole run, including any report and rules. It MUST NOT ask the developer to confirm, and MUST NOT keep part of the run.
-- **FR-021**: If the agent finds private content nobody permitted, or the developer tells it that a permission ended, it MUST write a stop note that quotes nothing. Any stop note MUST have the effect of FR-015.
+- **FR-014**: When a run finishes, `analyze` MUST delete the temporary evidence with no further step from the developer. That covers the source list, the copies, the prepared material, the agent's sessions and notes, excerpts, candidates, and answers. The report and `SKILL.md` MUST become available only once that deletion succeeds.
+- **FR-015**: If a permission ends, private, client, or employer content turns up, someone asks for evidence to be deleted, or a copy or cited evidence can't be read during a run, `analyze` MUST end the agent and delete the whole run, including any report and rules. It MUST NOT ask the developer to confirm, and MUST NOT keep part of the run.
+- **FR-021**: If the agent finds content that FR-015 names, or the developer tells it that a permission ended or that evidence has to be deleted, it MUST write a stop note that quotes nothing. Any stop note MUST have the effect of FR-015.
 - **FR-055**: If `analyze` is stopped by Ctrl-C, a closed terminal, or a request to end, it MUST end the agent and delete the whole run before it exits.
 - **FR-057**: After a crash, a power loss, or a forced kill, the next start of either command MUST end an agent that's still running, and MUST delete the run before it reads anything else. If any deletion fails, the command MUST stop, tell the developer, and read no new evidence until it succeeds.
 - **FR-016**: `discard` MUST delete a finished report and `SKILL.md`. If a run is open, it MUST end that run and wait until it's deleted.
-- **FR-018**: After discarding a run that had sent anything, the analysis skill MUST keep only the date and the kind of reason. The next list and report MUST say how many runs were discarded.
-- **FR-019**: Each run MUST start from nothing.
-- **FR-022**: After a deletion caused by private content or an ended permission, the command MUST list what the scripts can't remove: what the provider received, sessions saved elsewhere, copies made elsewhere, sessions that loaded the personalized skill and code written with it, backups and terminal history, and anything already shared.
+- **FR-018**: After discarding a run, the analysis skill MUST keep only the date and the kind of reason, including whether anything had been sent. The next list and report MUST say how many runs were discarded and why. No command enforces #1371's limit of one restart, since the maintainer checks it with the source list.
+- **FR-019**: Each run MUST start from nothing. The developer MUST answer for each project again, and the source list MUST be deleted with the run it was written for.
+- **FR-022**: After a deletion caused by private content, an ended permission, or a request, the command MUST remind the developer to correct anything already published, and MUST list what the scripts can't remove: what the provider received, sessions saved elsewhere, copies made elsewhere, sessions that loaded the personalized skill and code written with it, backups and terminal history, and anything already shared.
 - **FR-053**: Before the first step, the usage guide MUST say that a run is one sitting, that one surprise deletes the whole run, and that after a crash the content stays on the machine until the next start.
-- **FR-056**: The original projects, the exports, and the source list MUST never be changed or deleted.
+- **FR-056**: The original projects and exports MUST never be changed or deleted.
 - **FR-061**: The report and `SKILL.md` MUST hold no code, message, or comment copied from a source, and nobody else's name. `analyze` MUST refuse to save text that does.
 - **FR-062**: Only one run MUST be open at a time.
 
 **Who made each choice**
 
-- **FR-023**: The analysis skill MUST analyze confirmed work from before the developer used AI first, and MUST report AI-assisted work and unknown periods apart.
+- **FR-023**: The analysis skill MUST analyze confirmed work from before the developer used AI first, and MUST report AI-assisted work and unknown periods apart. The report MUST also say which commits weren't read. It MUST NOT call a candidate with no choice from before AI an original practice.
 - **FR-024**: The analysis skill MUST ask the developer whether they wrote all of a change themselves, without an agent or another person, and MUST record who proposed, reasoned about, and chose each solution. An account name, or accepting an agent's output, MUST NOT support a preference alone.
 - **FR-025**: Authorship nobody has settled MUST stay Unknown and count toward nothing.
 
 **What counts as evidence**
 
 - **FR-026**: The analysis skill MUST apply #1371's rules from one place, and MUST NOT carry its own version of them.
-- **FR-027**: The analysis skill MUST count a copy or a backport once, and MUST show the changes that support a pattern and the ones against it. For each one, the report gives the project, the commit ID, the date, and the choice in plain words.
+- **FR-027**: The analysis skill MUST count a copy or a backport once, and MUST show the changes that support a pattern and the ones against it. For each one, the report gives the project, the commit ID, the date, the period, and the choice in plain words.
 - **FR-028**: The analysis skill MUST check written project rules, reviewer requests, tools, and whether there was a real alternative, before it proposes a candidate.
 - **FR-029**: The analysis skill MUST look for naming, domain modeling, decomposition, responsibility, state, error handling, and tests, where the evidence allows.
 
@@ -310,9 +312,9 @@ SC-005 and SC-006 are the proposed bar for the paid runs. The maintainer can cha
 - Pre-specify design context loaded from `design.md`.
 - The developer has a clone of this repository, Python 3.11 or later, and Git.
 - The developer can say who owns a project and what it has held. The analysis skill can't check that.
-- #1371 rewrites its procedure and script to the scope the maintainer adopted on 2026-12-28 (`narrow-first-version.md` in its spec folder), and the result passes its independent check. The script's labels aren't settled, so nothing here depends on them yet.
+- #1371's rewritten procedure and script (`b2cd1f10`) pass their independent check, and the maintainer approves them. This spec follows steps 1 to 8 of that version. The labels can still change.
 - The agent can save its sessions in the private folder. Claude Code documents this, and nobody has tested it.
-- Gerrit is read because AC1 asks for it. #1305's first run doesn't need it.
+- Gerrit is read in the made-up example because AC1 asks for it. #1305's first run doesn't need it.
 - The made-up example stands in for GitHub and Gerrit. Nobody contacts either one in this issue.
 - Activation is outside this issue, whether at a workflow step, at session start, or after a compaction. FR-037 is the only part of it that belongs here.
 
