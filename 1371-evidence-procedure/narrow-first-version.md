@@ -1,11 +1,11 @@
 # Proposal: a narrower first evaluation
 
-- Status: proposal, 2026-12-28. The maintainer approved writing it. No rule, issue, or code has changed, and no real history was read.
+- Status: adopted for #1371 and #1438 on 2026-12-28, except that content no longer waits on the machine after a run. "What stays on disk" has the rule that replaced it. The procedure isn't accepted for use, and no real history was read.
 - Applies to: #1305's first evaluation. #1302's long-term goal, learning engineering preferences from any history the developer may share, doesn't change.
 
 ## The proposal in short
 
-The first evaluation reads only the developer's personal projects, in one run, and keeps everything from that run in one folder. If a permission ends, evidence disappears, or private content turns up that nobody permitted, the whole folder is deleted.
+The first evaluation reads only the developer's personal projects, in one run. When the run finishes, only the report and the personalized skill stay. If a permission ends, evidence disappears, or private content turns up that nobody permitted, everything from the run is deleted.
 
 We recommend it. It answers the question that matters now, which is whether history can produce useful, accurate, and personal guidance for reasonable effort. It also removes the part of the procedure that caused most of the problems in the three independent checks. All nine material problems from the last check come from keeping part of the evidence, or from having more than one run.
 
@@ -18,11 +18,11 @@ It has three costs:
 ## How the first evaluation works
 
 1. **List the sources.** The developer lists personal projects with no client or employer material, now or in their Git history. That includes a personal project an employer has a claim to.
-2. **Give one permission per source.** Reading, model analysis, and storage until a set date are all granted, or the source stays off the list. Only counts and a verdict can be published, once the developer approves them.
+2. **Give one permission per source.** Reading, model analysis, temporary storage during the run, and keeping the report and the skill afterward are all granted, or the source stays off the list. Only counts and a verdict can be published, once the developer approves them.
 3. **Copy and count.** A script copies each source at a fixed commit into the run's private folder. It counts the commits that could qualify, by project and period, before any model sees them. If there are too few, the evaluation stops there.
 4. **Approve what's sent.** The developer sees what would go to the model and approves it.
 5. **Analyze and confirm.** This follows steps 2 to 7 of the current procedure, with the changes below. The developer confirms who made each choice, then accepts, narrows, rejects, or defers each candidate.
-6. **Finish.** The report, the guidance, and the evidence stay in the run's folder until the storage date. The developer can move that date before it passes.
+6. **Finish.** The developer approves the final report and skill. The temporary evidence is then deleted automatically, and only those two files stay.
 
 The run works from its own copy, so a later change to the original repository doesn't count as lost evidence. A source that can't be read when the run starts comes off the list first.
 
@@ -32,8 +32,8 @@ The run works from its own copy, so a later change to the original repository do
 
 Any of these discards the whole run, whether it's still going or finished:
 
-1. A permission for any source ends or is withdrawn, or the storage date passes.
-2. The run's copy of any source, or any evidence it cites, can't be read.
+1. A permission for any source ends or is withdrawn.
+2. During the run, its copy of any source, or any evidence it cites, can't be read.
 3. Private content turns up that nobody permitted, or a source turns out to hold client or employer material.
 4. A crash, a forced kill, or a power loss interrupts the run. The next start ends anything still running and deletes what's left before it does anything else, as already agreed.
 
@@ -41,19 +41,39 @@ Any of these discards the whole run, whether it's still going or finished:
 
 Discarding deletes the run's folder: the copies, notes, answers, candidates, report, guidance, every dated version of it, and the agent's own sessions. The original repositories are never touched. Only the date and the kind of reason are kept, so that the final report can say how many runs were discarded.
 
-**This changes an earlier decision.** Today, content whose permission was withdrawn is set aside until its storage date, and content nobody permitted is deleted at once. Here, both are deleted at once. The reason recorded still says which one it was.
+**This changes an earlier decision.** Before this, content whose permission was withdrawn was set aside until its storage date, and content nobody permitted was deleted at once. Here, both are deleted at once. The reason recorded still says which one it was.
 
 A new run starts from nothing. We propose at most one restart, with the maintainer approving its source list. The report has to say that it was a second attempt, because the developer remembers what the first one showed.
+
+## What stays on disk
+
+| | What it is | When it's deleted |
+| --- | --- | --- |
+| **Temporary evidence** | The source copies, the material prepared for the model, the agent's sessions, excerpts, notes, draft candidates, and the developer's answers | Automatically, when the run finishes or is stopped |
+| **Kept on purpose** | The report and the personalized skill | When the developer deletes them, or the run is discarded |
+
+**Two files need to stay, and nothing else does:**
+
+1. **The personalized skill,** because it's the result. It holds only the rules the developer approved, in the wording they approved. Its examples are made up, not copied from a source.
+2. **The report,** so that the developer can check where a rule came from. For each candidate, it has the project, the commit IDs and dates, the choice in plain words, the evidence against it, and what the developer decided. It also has the counts and limits. It holds no copied code, message, or comment, and no other person's name.
+
+The evidence itself can go because the original repositories are still there. The developer can open a commit from its ID. If a repository disappears later, its rules can't be checked again, and the report says so.
+
+**This removes the question about storage dates.** Temporary evidence never outlives the run, so nothing expires while nothing is running (known limit 23).
+
+A run is one sitting. Ctrl-C, or closing the terminal before the end, stops the run, and everything from it is deleted. The crash exception stays as it was approved: after a crash, a forced kill, or a power loss, the next start finishes the deletion before it does anything else. Until then, the content stays on the machine. There's no scheduled cleanup.
+
+The run is finished only once the deletion succeeds. If it fails, the developer is told, and the files aren't ready to use until it's fixed.
 
 ## If private content is found after the report
 
 The same rule applies, because any part of the report or the guidance could rest on that content. Keeping the rules that look unaffected would bring back the judgment that failed the checks.
 
-1. **Stop using the guidance.** The developer runs one command that deletes the run's folder. Nothing is running by then, so no program can notice the content for them, and reporting it is what starts the deletion.
+1. **Stop using the guidance.** The developer runs one command that deletes the report and the skill. The evidence is already gone. Nothing is running by then, so no program can notice the content for them, and reporting it is what starts the deletion.
 2. **Say what can't be undone.** The command lists it: what the model provider received, sessions that loaded the guidance, code written with it, copies made elsewhere, and backups.
 3. **Correct what was published.** The public scan holds only counts and a verdict. It gets a dated note that the run was discarded and its verdict no longer stands.
 
-For this to work, the guidance has to stay in the run's folder. An agent uses it by its path, and nobody copies it into a skills folder or a repository.
+For this to work, both files have to stay in the run's folder. An agent uses it by its path, and nobody copies it into a skills folder or a repository.
 
 The developer can still write down a preference in their own words, as long as it doesn't describe the private content. It's then a stated preference, and it doesn't count as a result of this evaluation.
 
@@ -67,7 +87,7 @@ Whether a project can be read depends on who owns what's in it:
 | --- | --- |
 | Public, owned by the developer, with or without other contributors | Yes. The maintainer's rule from 2026-12-22 needs no separate approval for it once the analysis is approved |
 | Private, and only the developer contributed | Yes, with the developer's explicit approval |
-| Private, with other contributors | Only if each of them agrees to the reading, the named model, and the storage date. Otherwise it's left out |
+| Private, with other contributors | Only if each of them agrees to the reading, the named model, and the temporary copy. Otherwise it's left out |
 | Holds client or employer material, even if it's public | No |
 
 What counts in a project that can be read:
@@ -153,12 +173,11 @@ The agent that wrote this proposal worked these through by hand. Nobody else has
 
 Six of the 18 discarded cases used to give a Yes: A5, A6, the first choice in C15, D1, D4, and E9. In each one, the source was gone and a stored excerpt stood in for it.
 
-**This version adds four problems of its own:**
+**This version adds three problems of its own:**
 
 1. **A restart can forget a warning.** Suppose the only sign of an agent was in a project that's then removed. A copy of the same commit in another project could count in the next run, if the developer says they wrote it. To reduce this, a project and its forks and copies go on and off the list together. The rest depends on the developer's answer.
 2. **Reporting private content costs the whole run,** so there's a reason not to report it. Keeping the run small helps, and the developer should know the rule before they start.
 3. **Repeated runs could pick a favorable result.** That's why there's at most one restart, and the report counts discarded runs.
-4. **Content past its storage date stays until the next command,** since nothing runs in the background. We recommend allowing that here, because the content is public, the developer's own, or shared with a contributor's agreement. This is known limit 23, and the maintainer hasn't decided it.
 
 ## Acceptance criteria that would change
 
@@ -180,7 +199,7 @@ The criteria on shared commits, on the check being able to fail, on the independ
 **#1305:** its criteria mostly stay. These parts change:
 
 1. The AI-assisted part, transcripts, and professional sources are deferred. AI-assisted commits come in only as described above.
-2. The dated copy of the guidance is kept only as long as the run is. A later evaluation can lose its baseline.
+2. The dated copy of the guidance is the skill itself. If the run is discarded later, a later evaluation loses its baseline.
 3. The report adds the number of discarded runs, the effort, and the four questions above.
 
 **#1438:** two criteria get smaller. Withdrawn permission deletes the run instead of updating the guidance. Keeping a rejection when the skill is generated again is deferred, and so is #1302's criterion for it.
@@ -206,10 +225,12 @@ The criteria on shared commits, on the check being able to fail, on the independ
 
 We'd build nothing for these now, including settings, unused fields, or commands that wait for them. Each one comes back only if the first evaluation shows it's worth its rules.
 
-## What the maintainer decides
+## What the maintainer decided on 2026-12-28
 
-1. **Whether #1371 adopts this scope.** We recommend yes. A yes means the changes above to #1371's criteria, including the lost Yes results in 3a and 3b and the immediate deletion in 1b. #1371 then rewrites the text and tests, and asks before the independent check.
-2. **Whether content past its storage date may wait for the next command,** in this scope only. We recommend yes.
-3. **Whether #1438 follows this scope.** We recommend yes, once the first decision is made.
+1. **#1371 adopts this scope,** including its criteria, rules, script, and tests. "Preserve the distinction between the initial evaluation scope and the long-term capabilities of the reusable skill."
+2. **Content past its storage date doesn't wait for the next command.** "Prefer deleting temporary evidence automatically when the run completes. Distinguish temporary evidence from the intentionally retained report and personalized skill." The crash exception stays, with no scheduled cleanup.
+3. **#1438 follows this scope.** "Defer support for professional history, mixed sources, and evidence reuse across runs. Avoid building infrastructure for those capabilities prematurely."
+
+The independent check of the rewritten text needs its own approval.
 
 The remaining privacy risk and the real source list are decided later, with #1305's own approval.
