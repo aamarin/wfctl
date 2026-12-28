@@ -445,7 +445,9 @@ class StoreResult(NamedTuple):
 
     `measurements` are the changed measurement files the store left out,
     relative to the spec dir. `commits` are the unpushed commits that hold one,
-    and `folders` then names every spec dir the unpushed commits changed.
+    and `folders` then names every spec dir the unpushed commits changed. If the
+    upstream has those commits and another push address doesn't, `message`
+    names the remote instead.
 
     `inside_worktree` is kept rather than `stops_removal` itself, so the rule
     lives in one place and the removal command cannot apply a second one. It
@@ -804,6 +806,24 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
         unpushed = tuple(d.name for d in unstored(found.root, ["."]) if d.unpushed)
         return result("holds_measurement", files, folders=unpushed, commits=held)
 
+    # A remote can push to more than one address, and one that's behind the
+    # upstream would receive every measurement the upstream already had.
+    for address in () if sending else _other_push_addresses(git, found.remote):
+        check_remote(address)
+        try:
+            listed = git("ls-remote", address, merge_ref, timeout=NETWORK_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return result("not_pushed", files)
+        if listed.returncode:
+            return _network_failure(result, files, listed)
+        tip = listed.stdout.split()[:1]
+        known = tip and not git("cat-file", "-e", f"{tip[0]}^{{commit}}").returncode
+        held = _holding_measurements(git, f"{tip[0]}..HEAD" if known else "HEAD")
+        if isinstance(held, subprocess.CompletedProcess):
+            return result("git_failed", files, message=_said(held))
+        if held:
+            return result("holds_measurement", files, commits=held, message=found.remote)
+
     check_remote(_remote_url(git, found.remote, "--push"))
     try:
         pushed = git("push", found.remote, f"HEAD:{merge_ref}", timeout=NETWORK_TIMEOUT)
@@ -829,15 +849,26 @@ def _changed_measurements(git: Git, name: str) -> tuple[str, ...]:
     return tuple(sorted(p for p in _in_folder("\0".join(changed)) if is_measurement(p)))
 
 
-def _holding_measurements(git: Git) -> tuple[str, ...] | subprocess.CompletedProcess[str]:
-    """The unpushed commits that add or change a measurement anywhere in the
-    store, newest first, or the failed call when git can't list them.
+def _other_push_addresses(git: Git, remote: str) -> tuple[str, ...]:
+    """The addresses `remote` pushes to that it doesn't fetch from."""
+    listed = git("remote", "get-url", "--push", "--all", remote)
+    listed.check_returncode()
+    return tuple(url for url in listed.stdout.splitlines() if url != _remote_url(git, remote))
+
+
+def _holding_measurements(
+    git: Git, commits: str = "@{u}..HEAD",
+) -> tuple[str, ...] | subprocess.CompletedProcess[str]:
+    """Which of `commits`, by default the unpushed ones, add or change a
+    measurement anywhere in the store, newest first, or the failed call when git
+    can't list them.
 
     `-c` lists what a merge commit itself changed, which `git log` leaves out
-    otherwise. A path never starts with a slash, so one marks each commit.
+    otherwise, and `log.showRoot` can hide what the first commit holds. A path
+    never starts with a slash, so one marks each commit.
     """
-    listed = git("log", "-c", "-z", "--no-renames", "--no-show-signature", "--name-only",
-                 "--diff-filter=d", "--format=/%h", "@{u}..HEAD")
+    listed = git("-c", "log.showRoot=true", "log", "-c", "-z", "--no-renames", "--no-show-signature", "--name-only",
+                 "--diff-filter=d", "--format=/%h", commits)
     if listed.returncode:
         return listed
     commit = ""
@@ -1127,6 +1158,17 @@ def _outcome_lines(result: StoreResult) -> list[str]:
             "    every branch's store fails until that merge is finished or aborted",
             f"    to finish it, fix the files and run `git commit` in {root},"
             " or run `git merge --abort` there",
+        ]
+    if result.outcome == "holds_measurement" and result.message:
+        # The upstream has these commits already, so undoing them isn't the way out.
+        what = (f"commit {result.commits[0]} holds a measurement" if len(result.commits) == 1
+                else f"{len(result.commits)} earlier commits hold a measurement")
+        remote = result.message
+        listing = f"git -C {shlex.quote(root)} remote get-url --push --all {remote}"
+        return [
+            f"✗ not pushed: {what}, and a push address of {remote} doesn't have it",
+            "    every branch's store fails until that address is removed",
+            f"    to see the addresses, run `{listing}`",
         ]
     if result.outcome == "holds_measurement":
         one = len(result.commits) == 1

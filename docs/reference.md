@@ -1222,7 +1222,9 @@ An older wfctl wrote the three files to the branch's spec folder. A branch's
 first measurement now starts from those records and leaves the old files as they
 are. If the spec store has a commit you haven't pushed that holds a measurement,
 `wfctl store specs` pushes nothing, names the commit, and prints the commands
-that undo it and keep every file.
+that undo it and keep every file. It also pushes nothing if its remote has a
+second push address that lacks a commit holding a measurement, since that push
+would send the old measurements there.
 
 You can run it on any branch, and it reads the agent's logs from
 `~/.claude/projects`, or from `projects` under `CLAUDE_CONFIG_DIR` when that is
