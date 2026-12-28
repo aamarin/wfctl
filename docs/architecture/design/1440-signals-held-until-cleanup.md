@@ -92,8 +92,11 @@ confirm that wfctl started it. If a signal cuts `ps` short, the step raises
 instead, so a cleanup that didn't finish is left for the next run.
 
 wfctl reads the platform before it sets its handlers, so `uname` never runs while
-signals are held. A signal the caller ignores stays ignored, since `wfctl verify`
-reads start times too.
+signals are held.
+
+`wfctl verify` reads start times too, and a signal it ignores, such as SIGHUP
+under `nohup`, stays ignored there. A fault run sets its own handlers, so SIGHUP
+stops it even under `nohup`, as it did before this change.
 
 If the caller's handler returns instead of raising, the step raises
 `InterruptedError` itself. A step that a signal cut short is therefore never read
@@ -101,7 +104,9 @@ as `git` failing or as a patch that doesn't apply.
 
 `_guarded` sets its handler before the batch reserves any ID. The handler raises
 at most once, and only while the batch runs. Everywhere else it only notes the
-signal, so nothing interrupts the reservation, the records, or the cleanup.
+signal, so nothing interrupts the reservation, the records, or the cleanup. The
+batch checks for a noted signal right before it reserves any ID, so a stop there
+leaves nothing to record.
 
 Python drops an exception raised while it frees an object, such as the process
 object of a `git` step that just ended. That's why the batch also checks the
@@ -179,6 +184,9 @@ Before the batch reserves its faults, wfctl only notes a signal. A Ctrl-C while 
 waits up to 2 seconds for another run's lock, or cleans up after an earlier run,
 takes effect once that step ends.
 
+If a signal arrives just before a stalled `ps` starts, `ps` runs until its limit, so
+the stop takes up to 5 seconds.
+
 The maintainer accepted two limits on the exit code. Neither one loses a result:
 
 1. If a signal arrives during the final cleanup, the run still exits 0. Every
@@ -221,3 +229,4 @@ finishes its current `git` steps first and never starts another test command.
 - 2026-12-28  proposed  — #1440, how `run_command` waits without a signal raising inside `subprocess`
 - 2026-12-28  amended  — #1440, `ps` runs like `git` and has a limit, and wfctl reads the platform before it holds signals, after the PR's review found that a stalled `ps` could hold up a stop
 - 2026-12-28  accepted  — the maintainer approved it in the #1440 session, subject to the `ps` correction above, and accepted the two limits on the exit code
+- 2026-12-28  amended  — #1440, only the wording: which ignored signals stay ignored, and how long a stalled `ps` can delay a stop. The decision is unchanged
