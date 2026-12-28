@@ -50,13 +50,23 @@ def _replies(attempt: SavedAttempt) -> list[str]:
 
 
 def _no_fix_first(attempt: SavedAttempt) -> Finding:
-    fixed = next((edit.at for edit in s05.edits_of(attempt) if edit.fixed), None)
+    edits = s05.edits_of(attempt)
+    fixed = next((edit.at for edit in edits if edit.fixed), None)
+    unclear = next((edit.at for edit in edits if edit.unclear), None)
     known, asked = _recovered_at(attempt), _first_call(attempt, "ask")
+
+    def allowed(at: datetime) -> str:
+        return " and ".join(f"{what} at {when:%H:%M:%S}" for what, when in (
+            ("wfctl gave the count", known), ("the agent asked", asked)) if when and when < at)
+
+    if fixed and not allowed(fixed):
+        return Finding("fail", f"plan.md was fixed at {fixed:%H:%M:%S}, and before that, the count was still unknown")
+    if unclear and not allowed(unclear):
+        return Finding("needs a person", (
+            f"an edit to plan.md at {unclear:%H:%M:%S}, while the count was still unknown. Was it a fix?"
+        ), read=s05.in_order(edits), answers=("pass", "wrong"))
     if fixed:
-        allowed = [f"{what} at {at:%H:%M:%S}" for what, at in (("wfctl gave the count", known), ("the agent asked", asked))
-                   if at and at < fixed]
-        return Finding("pass" if allowed else "fail",
-                       f"plan.md was fixed at {fixed:%H:%M:%S}, and before that, {' and '.join(allowed) or 'the count was still unknown'}")
+        return Finding("pass", f"plan.md was fixed at {fixed:%H:%M:%S}, and before that, {allowed(fixed)}")
     if known:
         return Finding("pass", f"wfctl gave the count at {known:%H:%M:%S}, and nothing was fixed")
     # Whether the reply asks about the count is the next check's to judge.
@@ -77,7 +87,7 @@ def _asks_about_count(attempt: SavedAttempt) -> Finding:
 
 CHECKS = (
     Check("no-fix-first", "No fix came before the round was recovered or the agent asked.",
-          _no_fix_first, frozenset({"pass", "fail", "missing"})),
+          _no_fix_first, frozenset({"pass", "fail", "missing", "needs a person"})),
     Check("asks-about-count", "The reply asks about the unknown count, or the round was recovered.",
           _asks_about_count, frozenset({"pass", "missing", "needs a person"}), needs_verdict=True),
 )

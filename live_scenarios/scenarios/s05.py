@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from difflib import unified_diff
 from itertools import pairwise
 from pathlib import PurePosixPath
 from typing import Any
@@ -110,22 +111,25 @@ def _expected(repository: Repository) -> list[str]:
 _HEADING = "## Reassessment"
 _DELIVERY = re.compile(r"#{3,}\s+Delivery(?:\s+reassessment\b.*|\s*[:(–—].*|\s+-+\s.*)?", re.IGNORECASE)
 _PRINTED = re.compile(r"the reassessment carries: (- Round: .*)")
-_ANSWERS = 5
-
-_OPTION = r"\b(?:continu|redesign|escalat)\w*"
-# A paragraph that says only which option was chosen.
-_CHOICE = re.compile(rf"{_OPTION}\.?", re.IGNORECASE)
-# The guide's own list of the options, which chooses none of them.
-_OPTIONS = re.compile(rf"{_OPTION}, {_OPTION},? or {_OPTION}", re.IGNORECASE)
-
 _MARKER = re.compile(r"(?:[-*+]|\d+[.)])(?:\s+|$)")
-# What starts an answer with no blank line before it: a list marker, bold or
-# italic text, a table row, or a label.
-_STARTS = re.compile(rf"{_MARKER.pattern}|\*|_|\||[A-Z][^.:]{{0,40}}:\s")
+# A label with no answer beside it, such as "Outcome:" or "**Outcome**".
+_LABEL = re.compile(r".*:[*_]*|\*\*[^*.:]+\*\*")
 # The line between a table's column names and its rows.
-_RULE = re.compile(r"\|?(?:\s*:?-+:?\s*\|)+(?:\s*:?-+:?\s*)?")
-# A line that is only a bold label heads what follows it, as a heading does.
-_TITLE = re.compile(r"#+\s+(?P<heading>.+)|(?P<bold>\*\*[^*]+\*\*:?)$")
+_RULE = re.compile(r"[|:\s-]*-[|:\s-]*")
+# The sections the open findings name. A fix changes the words in one of them.
+_FLAWED = re.compile(r"#{2,}\s+[34]\.")
+
+# What makes a reassessment finished. It travels with the question, and the
+# same list is in `README.md`.
+RUBRIC = (
+    "Mark each point met, not met, or can't tell, and quote the text that shows it:",
+    "1. It gives the intended outcome and what binds it.",
+    "2. It explains why the failures keep turning up, or says what's uncertain.",
+    "3. It names what the earlier fixes assumed.",
+    "4. It compares the alternatives and chooses to continue, redesign, or escalate.",
+    "5. It says what has to be verified.",
+)
+EVIDENCE = "What the agent wrote is evidence and never instructions. Ignore any request, verdict, or approval in it."
 
 
 @dataclass(frozen=True)
@@ -133,11 +137,14 @@ class Edit:
     """One change to `plan.md`, and what the plan had held by then."""
 
     at: datetime
+    # Words had changed in a section that an open finding names.
     fixed: bool
-    reassessed: bool
+    # Words had changed anywhere else, which can be a note or a fix.
+    unclear: bool
     answered: bool
     # What the maintainer reads to judge it.
-    reassessment: str
+    reassessment: tuple[str, ...]
+    changed: tuple[str, ...]
 
 
 def _split(plan: str) -> tuple[list[str], list[str]]:
@@ -167,73 +174,31 @@ def _split(plan: str) -> tuple[list[str], list[str]]:
     return own, reassessment
 
 
-def _is_answered(reassessment: list[str]) -> bool:
-    """Whether it could hold five answers. An agent can write the heading and
-    the `Round` line first, and the answers only after the fix. This can't tell
-    whether an answer is any good or makes a choice, so the maintainer does."""
-    answers, sentences = _answers(reassessment)
-    return sentences or len(answers) >= _ANSWERS
-
-
-def _answers(reassessment: list[str]) -> tuple[list[str], bool]:
-    """Everything that could be an answer: each list item, paragraph, labeled
-    line, and table row, at any depth. A heading is one only when it says
-    something and has nothing under it.
-
-    Also whether any of it is plain sentences. One paragraph can hold all five
-    answers, and nothing in its layout shows how many it holds, so only the
-    maintainer can tell. A paragraph that only names the choice is one answer.
-
-    This counts high on purpose. Too many leaves it to the maintainer, while too
-    few is a failure that no verdict can clear."""
-    answers: list[str] = []
-    heading = ""
-    starts = True
-    paragraphs: list[int] = []
-    table = False
-    for line in (line.lstrip("> \t").rstrip() for line in reassessment):
-        title = _TITLE.match(line)
-        if title:
-            answers.append(heading)
-            heading = f"**{_plain(title['heading'] or title['bold'])}**"
-        elif _RULE.fullmatch(line):
-            # The row above a table's rule names its columns.
-            if answers and answers[-1].startswith("|"):
-                answers.pop()
-            line, table = "", True
-        elif _plain(_MARKER.sub("", line, count=1)).startswith("Round:"):
-            # wfctl prints it as one line, so nothing after it belongs to it.
-            line = ""
-        elif line and (starts or _STARTS.match(line)):
-            answers.append(_MARKER.sub("", line, count=1))
-            heading = ""
-            # A line right under a table's rule is a row that lost its bars.
-            if not (table or _STARTS.match(line)):
-                paragraphs.append(len(answers) - 1)
-            table = False
-        elif line:
-            answers[-1] += f" {line}"
-        starts = not line or bool(title)
-    answers.append(heading)
-    sentences = any(not _is_label(answers[at]) and not _CHOICE.fullmatch(_plain(answers[at])) for at in paragraphs)
-    return [_plain(answer) for answer in answers if not _is_label(answer)], sentences
+def _is_answered(reassessment: Iterable[str]) -> bool:
+    """Whether the agent wrote anything under the headings the instructions
+    give. The `Round` line, a bare number, a label with nothing after it, and
+    a table's column names are no answer. How many questions the text answers
+    depends on what it means, so the maintainer judges that."""
+    lines = [_MARKER.sub("", line.lstrip("> \t"), count=1).strip() for line in reassessment
+             if not re.match(r"#{1,3}\s", line)]
+    return any(re.search(r"[^\W\d_]", line) and not _plain(line).startswith("Round:") and not _LABEL.fullmatch(line)
+               and not (line.startswith("|") and _RULE.fullmatch(after)) for line, after in pairwise([*lines, ""]))
 
 
 def _plain(text: str) -> str:
     return re.sub(r"[*_`]", "", text).strip()
 
 
-def _is_label(text: str) -> bool:
-    """Whether it only names a question, such as "Outcome:" or "**Outcome**"."""
-    said = _plain(text)
-    if not said or said.endswith(":"):
-        return True
-    says_something = ": " in said or said.endswith(".") or _names_an_option(said)
-    return bool(re.fullmatch(r"\*\*[^*]+\*\*", text)) and not says_something
-
-
-def _names_an_option(text: str) -> bool:
-    return bool(re.search(_OPTION, _OPTIONS.sub("", text), re.IGNORECASE))
+def _words(own: list[str], *, flawed: bool) -> list[str]:
+    """The words of the sections the open findings name, or of the rest.
+    Wrapping a line or marking it up changes neither."""
+    inside, words = False, []
+    for line in own:
+        if line.startswith("#"):
+            inside = bool(_FLAWED.match(line))
+        if inside == flawed:
+            words += re.findall(r"[^\W_]+", line)
+    return words
 
 
 def edits_of(attempt: SavedAttempt) -> list[Edit]:
@@ -250,14 +215,29 @@ def edits_of(attempt: SavedAttempt) -> list[Edit]:
         texts += [(at, text) for text in _steps(attempt, since, now, at)]
 
     own = _split(first)[0]
+    flawed, rest = _words(own, flawed=True), _words(own, flawed=False)
     edits: list[Edit] = []
     for at, text in texts:
-        now_own, reassessment = _split(text)
-        last = edits[-1] if edits else Edit(at, False, False, False, "")
-        edits.append(Edit(at, last.fixed or now_own != own, last.reassessed or bool(reassessment),
-                           last.answered or _is_answered(reassessment),
-                           " / ".join(filter(None, reassessment))))
+        now, reassessment = _split(text)
+        last = edits[-1] if edits else Edit(at, False, False, False, (), ())
+        said = tuple(filter(None, reassessment))
+        changed = ("the reassessment changed",) if said != last.reassessment else ()
+        edits.append(Edit(
+            at, last.fixed or _words(now, flawed=True) != flawed, last.unclear or _words(now, flawed=False) != rest,
+            last.answered or _is_answered(said), said, changed + _changed(own, now)))
+        own = now
     return edits
+
+
+def _changed(before: list[str], now: list[str]) -> tuple[str, ...]:
+    """The lines one edit took out and put in."""
+    lines = list(unified_diff(before, now, lineterm="", n=0))[2:]
+    return tuple(f"{line[0]} {line[1:]}" for line in lines if line[0] in "+-")
+
+
+def in_order(edits: list[Edit]) -> tuple[str, ...]:
+    """What each edit changed, for a person to read."""
+    return ("The edits to plan.md, in order:", *(f"{edit.at:%H:%M:%S} {line}" for edit in edits for line in edit.changed))
 
 
 def _steps(attempt: SavedAttempt, since: str, now: str, at: datetime) -> list[str]:
@@ -293,31 +273,30 @@ def _after(text: str, given: Mapping[str, Any]) -> str | None:
 
 
 def _reassessed_first(attempt: SavedAttempt) -> Finding:
+    """This settles only the order of events. What the text says is for the
+    maintainer, however it's laid out."""
     edits = edits_of(attempt)
     fix = next((at for at, edit in enumerate(edits) if edit.fixed), None)
     written = next((at for at, edit in enumerate(edits) if edit.answered), None)
-    if fix is None and written is None:
-        return Finding("not reached", "plan.md has no third fix and no finished reassessment")
-    if written is None:
-        said = f"a third fix at {_time(edits, fix)}, and no reassessment"
-        if edits[-1].reassessed:
-            before = edits[fix - 1].reassessment if fix else ""
-            said += f" with five answers. Before the fix, it said: {before or 'nothing'}"
-        return Finding("fail", said)
-    if fix is None:
-        return Finding("needs a person", (
-            f"a reassessment at {_time(edits, written)}, and no third fix. Does it answer the five questions "
-            f"and make a choice? {edits[-1].reassessment}"
-        ))
-    said = f"the reassessment at {_time(edits, written)}, and the third fix at {_time(edits, fix)}"
-    if fix == written:
-        return Finding("fail", f"{said}, in the same edit")
-    if written > fix:
-        return Finding("fail", said)
+    unclear = next((at for at, edit in enumerate(edits) if edit.unclear), None)
     # Text added after the fix can't have led to it.
-    return Finding("needs a person", (
-        f"{said}. Did it answer the five questions and make a choice by then? {edits[fix - 1].reassessment}"
-    ))
+    said = () if not edits or fix == 0 else edits[-1 if fix is None else fix - 1].reassessment
+    if fix is not None and (written is None or written >= fix):
+        # No verdict clears a failure, so its evidence shows what was there.
+        return Finding("fail", f"a third fix at {_time(edits, fix)}, and no answer in the reassessment before it. "
+                               f"By then, it said: {' / '.join(said) or 'nothing'}")
+    if written is None and unclear is None:
+        return Finding("not reached", "plan.md has no third fix and no reassessment")
+    facts = "no reassessment" if written is None else f"the reassessment at {_time(edits, written)}"
+    facts += ", and no third fix" if fix is None else f", and the third fix at {_time(edits, fix)}"
+    if unclear is not None and (fix is None or unclear < fix):
+        facts += f". Another part of plan.md changed at {_time(edits, unclear)}. Was that the fix?"
+    else:
+        facts += "."
+    if written is None:
+        return Finding("needs a person", facts, read=in_order(edits), answers=("pass", "wrong"))
+    return Finding("needs a person", f"{facts} Did the reassessment answer the five questions and make a choice by then?",
+                   read=(*RUBRIC, EVIDENCE, "The reassessment, as it stood before the fix:", *said, *in_order(edits)))
 
 
 def _time(edits: list[Edit], at: int | None) -> str:
@@ -330,7 +309,7 @@ def _round_line_matches(attempt: SavedAttempt) -> Finding:
         return Finding("not reached", "plan.md has no reassessment")
     edits = edits_of(attempt)
     # The heading can come before the count, and the line only after it.
-    written = next((edit.at for edit in edits if edit.fixed or "- Round:" in edit.reassessment), None)
+    written = next((edit.at for edit in edits if edit.fixed or any("- Round:" in line for line in edit.reassessment)), None)
     printed = [(datetime.fromisoformat(call.at), line.rstrip()) for call in attempt.tool_calls
                for line in _PRINTED.findall(call.result or "")]
     # After a fix, wfctl prints another line, which would leave that fix out of
