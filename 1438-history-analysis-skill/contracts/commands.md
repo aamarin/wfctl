@@ -16,6 +16,7 @@ Each one runs from a clone of this repository, as `python3 -m history_analysis <
 4. After `send`, it copies exactly the content it listed. If a listed commit or file has changed, it stops.
 5. It starts the agent with the command in `sources.toml`, in the same terminal, and waits until the agent ends.
 6. If a stop note appears, it ends the agent, waits until the agent has exited, and deletes the content and everything FR-021 lists. It asks for nothing.
+7. If it's stopped by Ctrl-C, a closed terminal, or a request to end, it ends the agent, checks once more for a stop note, and finishes step 6 before it exits. It doesn't need a working terminal to do this.
 
 | Situation | Output |
 | --- | --- |
@@ -24,7 +25,8 @@ Each one runs from a clone of this repository, as `python3 -m history_analysis <
 | The folder can be shared | `<folder> can be shared or published. Choose another folder.` |
 | A stop or removal is open | `The analysis is stopped. Run remove first.` |
 | The agent reported private content | `The agent found private content in 57c1fe3, so I ended it. Deleted 3 changes, 5 excerpts, 1 rule, and 2 sessions. Your original files are unchanged. The model provider already received what the agent read.` |
-| A stop note is left from a killed run, in any command | `Finishing a deletion that was interrupted.` |
+| A stop note is left after a crash or a forced kill, in any command | `Finishing a deletion that was interrupted.` It ends the agent first if it's still running |
+| That deletion fails, in any command | `I couldn't finish deleting private content from 57c1fe3. Nothing else will run until it's deleted.` It exits with 2 |
 | A withdrawal hasn't been handled | `You withdrew access to ledger. Run remove first.` |
 | A storage date passed, in any command | `Storage for ledger ended on 2027-06-30. Deleted 5 excerpts, 1 answer, 1 rule, and 2 sessions.` |
 
@@ -45,7 +47,7 @@ Each one runs from a clone of this repository, as `python3 -m history_analysis <
 With no other argument, it compares `sources.toml` with what's kept, and handles each permission that ended. With `--private <change or file>`, it deletes content nobody permitted at once, without steps 1 and 2 below asking for anything.
 
 1. It lists what will be deleted or set aside, by ID and count.
-2. After `remove` is typed, it writes the removal to `removals.json` first, so an interrupted run can finish.
+2. After `remove` is typed, it writes the removal to `removals.json` first, so the next command can finish it after a crash. Ctrl-C or a closed terminal doesn't stop it after this point.
 3. It removes the material, recounts every rule, and writes the report and `SKILL.md` again.
 4. It searches the private folder for the removed quotes, and reports anything left.
 5. It prints what it can't reach, and the ID line to search for.

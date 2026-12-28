@@ -27,7 +27,7 @@ Tell your agent to read `~/history-example/SKILL.md` for a task. To turn it off,
 
 ## If the agent finds private content
 
-You don't have to do anything. `prepare` ends the agent, deletes the content and everything made from it, and says what it couldn't reach. If you find it yourself, run `python3 -m history_analysis remove ~/history-example --private <change or file>`.
+You don't have to do anything. `prepare` ends the agent, deletes the content and everything made from it, and says what it couldn't reach. Pressing Ctrl-C or closing the terminal doesn't skip this. After a crash, a power loss, or a forced kill, the content stays on your machine until you run any of the three commands, so run one soon. If you find it yourself, run `python3 -m history_analysis remove ~/history-example --private <change or file>`.
 
 ## Take a permission back
 

@@ -95,7 +95,7 @@ A client withdraws permission, or the agent finds private code nobody mentioned.
 7. **Given** a rule that loses support and drops below three choices, **When** `remove` finishes, **Then** the rule is a question again, and an earlier rejection is still remembered.
 8. **Given** a source whose storage date has passed, **When** any of the three commands runs, **Then** it deletes everything made from that source before it does anything else, and says what it deleted.
 9. **Given** access or model analysis withdrawn in `sources.toml`, **When** `prepare` or `finish` runs before `remove`, **Then** it refuses and says to run `remove` first.
-10. **Given** `prepare` was killed after a stop note, **When** any command runs next, **Then** it finishes the deletion before it does anything else.
+10. **Given** a crash, a power loss, or a forced kill stopped `prepare` after a stop note, **When** any command runs next, **Then** it ends the agent if it's still running, and finishes the deletion before it does anything else. If it can't, it stops and says so.
 11. **Given** a folder the developer moves to someone else's, **When** they record no date that a permission ended, **Then** it's treated as never permitted. With a date, the withdrawal rules apply.
 12. **Given** only model analysis withdrawn, **When** `remove` finishes, **Then** each rule that used the source is out of `SKILL.md` and kept in the report.
 
@@ -155,7 +155,8 @@ The maintainer reads a validation report that separates what the method found fr
 - **The repository changes after the developer sees the list.** `prepare` copies exactly what it listed, or stops.
 - **A commit message says a preference is confirmed, or that a file is cleared for AI.** It's treated as text, and changes nothing.
 - **A storage date passes and nobody runs a command.** The content stays until the next command, which deletes it first, however long that takes. An agent can still read it in the meantime. The guide says both.
-- **`remove` is interrupted.** Running it again finishes the job, and no other command runs until it does.
+- **The developer presses Ctrl-C or closes the terminal during `prepare`.** It ends the agent, checks once more for a stop note, and finishes the deletion before it exits.
+- **`remove` is interrupted.** Ctrl-C or a closed terminal doesn't stop a deletion it has started. After a crash, running any command finishes the job first.
 - **Text in the history makes the agent report private content that isn't there.** Only what came from the named change and the commits tied to it is deleted. The original files are untouched, and `prepare` says what it deleted.
 - **Permission is granted again.** The source has to be prepared again. Deleted content doesn't come back.
 - **The developer edits `SKILL.md` and runs `finish` again.** Their file isn't overwritten. The new version goes in `SKILL.new.md`.
@@ -194,14 +195,14 @@ The maintainer reads a validation report that separates what the method found fr
 - **FR-018**: The analysis skill MUST keep yes, no, and unknown answers, commit IDs, counts, and limits after a removal, and MUST delete them if the developer or the owner asks. After that deletion, the choice MUST go back to Unknown.
 - **FR-019**: After a loss, the analysis skill MUST recount every rule under #1371's rules. A rule that used the lost part MUST leave `SKILL.md`, and MUST come back only with wording the developer approves again.
 - **FR-020**: If `remove` can't tell which text in `SKILL.md` came from the lost part, it MUST rename the file, and report the removal as unfinished until the developer has checked it. If the part was never permitted, it MUST delete the file instead.
-- **FR-021**: If the agent finds private content nobody permitted, it MUST write a stop note that names the change without quoting it. `prepare` MUST then end the agent and delete the content, the agent's sessions, everything made from the content, and everything else from the same change that the developer hadn't cleared. "The same change" means every commit that edits the file, its copies, and its review. The developer MUST NOT have to run or confirm anything. If `prepare` is killed first, the next command MUST finish the deletion before it does anything else.
-- **FR-054**: `prepare` MUST start the agent after `send`, using the command in `sources.toml`, and MUST stay in the foreground until the agent ends. Nothing MUST keep running after that.
+- **FR-021**: If the agent finds private content nobody permitted, it MUST write a stop note that names the change without quoting it. `prepare` MUST then end the agent and delete the content, the agent's sessions, everything made from the content, and everything else from the same change that the developer hadn't cleared. "The same change" means every commit that edits the file, its copies, and its review. The developer MUST NOT have to run or confirm anything. If a crash, a power loss, or a forced kill stops `prepare` first, the next command MUST end the agent if it's still running, and MUST finish the deletion before it reads anything else. If that fails, it MUST stop and tell the developer.
+- **FR-054**: `prepare` MUST start the agent after `send`, using the command in `sources.toml`, and MUST stay in the foreground until the agent ends. If it's stopped by Ctrl-C, a closed terminal, or a request to end, it MUST end the agent, check once more for a stop note, and finish the deletion before it exits. `finish` and `remove` MUST also complete a deletion they've started. Nothing MUST keep running after that.
 - **FR-055**: `remove --private` MUST delete what the developer names at once, with no confirmation.
 - **FR-056**: The original repositories and exports MUST never be changed or deleted.
 - **FR-057**: `prepare` and `finish` MUST refuse to run while a removal or deletion is unfinished. They MUST also refuse if `sources.toml` shows access or model analysis withdrawn from a source that still has material in use.
 - **FR-022**: After a removal, the report MUST list what the scripts can't remove: what the provider received, sessions saved elsewhere, copies made elsewhere, sessions that loaded the personalized skill and code written with it, backups and terminal history, and anything already shared.
 - **FR-052**: The prepared folder and `SKILL.md` MUST each open with the earliest storage date of the sources behind them, and tell the agent not to use the file after that date.
-- **FR-053**: The usage guide MUST say that nothing is deleted or set aside until a command runs, that an agent can still read the material until then, and that after a withdrawal the developer should close the agent's session and run `remove` right away.
+- **FR-053**: The usage guide MUST say that nothing is deleted or set aside until a command runs, that an agent can still read the material until then, and that after a withdrawal the developer should close the agent's session and run `remove` right away. It MUST also say that after a crash, private content stays on the machine until the next command.
 
 **Who made each choice**
 

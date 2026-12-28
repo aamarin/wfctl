@@ -104,7 +104,7 @@ These existing files change too: `pyproject.toml` (`[tool.mypy]`), `wfctl.json` 
 
 ### `prepare`
 
-It reads `sources.toml`, asks Git for each commit and its files, and sorts each file into "send" or "stays behind" with a reason. A file is sent only when every rule in FR-006 allows it. A change with one held file is held whole, until the developer clears the rest by name. After `send`, it copies the contents by their Git IDs, so what was listed is what's sent. It then starts the agent as a child process in the same terminal, and checks for a stop note until the agent ends. When a note appears, it ends the agent, waits for it to exit, and calls `_remove.py`.
+It reads `sources.toml`, asks Git for each commit and its files, and sorts each file into "send" or "stays behind" with a reason. A file is sent only when every rule in FR-006 allows it. A change with one held file is held whole, until the developer clears the rest by name. After `send`, it copies the contents by their Git IDs, so what was listed is what's sent. It then starts the agent as a child process in the same terminal, and checks for a stop note until the agent ends. When a note appears, it ends the agent, waits for it to exit, and calls `_remove.py`. It handles the signals for Ctrl-C, a closed terminal, and a request to end the same way, checking for a note once the agent has exited. During a deletion it ignores all three, and a failed write to a closed terminal doesn't stop it. If the agent doesn't end when asked, `prepare` forces it to. It also saves the agent's process ID and start time in the private folder, so the next command after a crash can end the right process.
 
 ### The analysis skill
 
@@ -116,7 +116,7 @@ It treats `candidates.json` as untrusted. It checks every quote against the prep
 
 ### `remove`
 
-It writes down what it's about to do, does it, recounts every rule, and searches the folder for leftover text. If it stops halfway, the next run continues from that note. It changes only the private folder.
+It writes down what it's about to do, does it, recounts every rule, and searches the folder for leftover text. If a crash stops it halfway, the next run of any command continues from that note. It changes only the private folder.
 
 Nothing runs between commands. `__main__.py` deletes expired material before it calls any of the three modules. `prepare` and `finish` compare `sources.toml` with what's kept, and refuse if a withdrawal hasn't been handled.
 

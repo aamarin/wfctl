@@ -95,7 +95,7 @@ The file opens with an ID line for finding copies, the line that project rules a
 
 **A rule after a loss**: in `SKILL.md` → out. With three or more choices left, it's a candidate again and needs new approval. With fewer, it's a question.
 
-**Material nobody permitted**: in use → reported → deleted, while `prepare` is still open. If `prepare` was killed, the next command deletes it first.
+**Material nobody permitted**: in use → reported → deleted, while `prepare` is still open. Ctrl-C and a closed terminal don't skip the deletion. After a crash or a forced kill, the next command ends any agent that's still running and deletes the material first.
 
 **Material after a loss**: in use → ended, still in the folder → deleted or set aside by the next command → if set aside, deleted by the first command after the storage date. How long it stays in "ended" depends only on the developer.
 
