@@ -416,8 +416,9 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
    holds for everything except two edits made while writing a case: an
    `Escalations` entry for an outcome no source states, and a change to
    an obligation's `Level`. Each is a refinement, as `implementing-the-plan.md`
-   says. On the spec route implement sends the plan back to `/plan-review`, and
-   on the no-spec route the testing reviewer reassesses it.
+   says. On the spec route, implement sends the plan back to `/plan-review`, or
+   to `/testing-review` if the plan review has an exception, and on the
+   no-spec route the testing reviewer reassesses it.
 9. The `Coverage` line says which coverage was read, branch or line, and the
    command, or "none: no coverage tool; decisions read from the diff".
 10. After a rebase or an amend, the agent reruns each affected test at its new
