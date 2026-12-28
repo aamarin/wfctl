@@ -164,11 +164,10 @@ tell the maintainer. They don't count as another reassessment.
 
 Then identify whether the limitation is in the implementation, the design, or the
 available evidence. If the evidence can't establish the conclusion the deliverable
-has to reach, changing how the deliverable interprets it doesn't help. Recommend getting
-evidence that can, narrowing the claim, leaving the judgment to someone who can
-make it, or removing the decision the evidence doesn't support. If the evidence
-is sufficient, a different algorithm can solve the problem with the same
-evidence.
+has to reach, changing how the deliverable interprets it doesn't help. Recommend
+getting evidence that can, narrowing the claim, leaving the judgment to someone who
+can make it, or removing the decision the evidence doesn't support. If the evidence
+is sufficient, a different algorithm can solve the problem with the same evidence.
 
 Tell the maintainer before you make another correction. Say what failed, what it
 means in practice, the cause or that it's unknown, and what you'll do next. Stop

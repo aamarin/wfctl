@@ -25,8 +25,7 @@ Nothing repeats it between a compaction in the middle of a turn and the user's
 next message. Until then, only the count points here: at two corrections of a
 rule, `wfctl corrections <rule>` prints a line that sends you to step 4. That
 doesn't help if you don't run the count, the count is below two, or the defects
-are in different rules. So before you correct a finding, check whether this skill
-is still in your context, and read it again if it isn't.
+are in different rules. In those cases, nothing points here until the user writes.
 
 A host that doesn't run wfctl's prompt hook gets no reminder.
 
@@ -218,10 +217,10 @@ counts. They show which approaches already failed. If you can't find them, say s
 Work out what caused each finding, and not only where it shows. Read the code that
 produces the behavior, including code from before the branch, and not only the
 lines the findings name. For a deliverable that isn't code, read the part that
-gives the wrong result and what it was based on. Match how far you read to the behavior at risk, how
-complex the code is, and what a wrong fix would cost. Stop when more reading
-couldn't change what the set needs. Then decide what the set needs, and say what
-showed it:
+gives the wrong result and what it was based on. Match how far you read to the
+behavior at risk, how complex the code is, and what a wrong fix would cost. Stop
+when more reading couldn't change what the set needs. Then decide what the set
+needs, and say what showed it:
 
 1. **Separate fixes.** The findings share no cause. Fix each one on its own.
 2. **One rework.** The design is right, but the findings share a cause in the
