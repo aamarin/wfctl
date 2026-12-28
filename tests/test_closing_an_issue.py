@@ -143,6 +143,13 @@ def test_opening_a_change_looks_for_a_closing_keyword_in_the_commits() -> None:
     assert "say so in the PR body too" in section
 
 
+def test_the_pr_body_says_who_reopens_an_issue_a_pushed_commit_will_close() -> None:
+    """The body said the merge would close the issue, and nothing said who would
+    reopen it, so a reader could take the closed issue as finished (#1419)."""
+    section = _section(_SKILLS / "opening-a-change" / "SKILL.md", "**The linked issue:")
+    assert "say so in the PR body too, along with who reopens it" in section
+
+
 def test_the_commit_check_comes_before_the_push_and_the_reviews() -> None:
     """It first sat after the PR opened, when every commit was pushed and
     reviewed, so rewording one needed a force-push and another review."""
@@ -171,36 +178,200 @@ def test_the_delivery_plan_forms_point_to_the_closing_rule(path: str) -> None:
     assert "every parent acceptance criterion" not in text
 
 
-def test_end_session_recommends_closing_an_issue_only_on_evidence() -> None:
-    """Its tracker step offered to close the issue right after a commit step
-    that asked for evidence."""
-    text = _prose((_SKILLS / "end-session" / "SKILL.md").read_text())
-    assert "Recommend closing it only if every criterion and the goal have evidence" in text
+_TEMPLATE_RULE = (
+    "Use the tracker's closing keyword only if every criterion and the goal of the issue"
+    " have evidence now, or the maintainer accepted the gap.",
+    "The same rule decides whether it closes the epic",
+)
+_ACCEPTED_GAP = {
+    "repository-template": (_TEMPLATES[0], "\n## Related work\n", _TEMPLATE_RULE),
+    "shipped-template": (_TEMPLATES[1], "\n## Related work\n", _TEMPLATE_RULE),
+    "delivery-plan-template": (
+        _PLAN_FORMS[0],
+        "\n## PR Decomposition\n",
+        (
+            "If this is the final PR for a parent epic, add the parent close separately:"
+            " `{Closes #{parent}}`. `opening-a-change` Step 4 decides which form each issue gets",
+        ),
+    ),
+    "issue-grouping-patterns": (
+        _PLAN_FORMS[1],
+        "\n**PR closing convention:**\n",
+        (
+            "`opening-a-change` Step 4 decides whether it closes its issue",
+            "The parent close follows the same rule",
+        ),
+    ),
+    "issue-grouping-core-rule": (
+        _PLAN_FORMS[1],
+        "\n## Core Rule\n",
+        (
+            "When a PR opens, `opening-a-change` Step 4 decides whether it closes the issue and the"
+            " epic or says \"Part of\".",
+        ),
+    ),
+    "issue-grouping-sub-features": (
+        _PLAN_FORMS[1],
+        "\n## Pattern 2: Sub-Feature Split\n",
+        ("the final PR may also close the parent, under the condition Pattern 4 gives",),
+    ),
+    "delivery-plan-skill": (
+        "wfctl/agents/skills/speckit-delivery-plan/SKILL.md",
+        "\n## Issue Grouping Rules\n",
+        (
+            "`opening-a-change` Step 4 decides whether it closes the issue or says \"Part of\","
+            " and the parent epic follows the same rule.",
+        ),
+    ),
+    "delivery-plan-existing-issue": (
+        "wfctl/agents/skills/speckit-delivery-plan/SKILL.md",
+        "\n## Process (7 Steps)\n",
+        (
+            "That's the plan, and `opening-a-change` Step 4 decides the form when the PR opens.",
+            "If the existing issue covers more work, `Closes With` says the PR references that issue"
+            " rather than closing it",
+        ),
+    ),
+    "delivery-plan-checklist": (
+        "wfctl/agents/skills/speckit-delivery-plan/SKILL.md",
+        "\n## Verification Checklist\n",
+        ("`opening-a-change` Step 4 decides the form when the PR opens",),
+    ),
+    # The reminder is in speckit-specify, which comes from Spec Kit, so its
+    # condition is in the command that wraps it.
+    "specify-reminder": (
+        "wfctl/agents/commands/speckit.specify.md",
+        "\n## When you remind the user about the tracker\n",
+        (
+            "The issue closes only when every criterion and the goal have evidence, or the user"
+            " accepted the gap, as `opening-a-change` Step 4 says.",
+            "`end-session` asks the user before it closes an issue, and says what it will do if"
+            " nobody answers.",
+        ),
+    ),
+    "commit-check": (
+        "wfctl/agents/skills/opening-a-change/SKILL.md",
+        "\n## Order\n",
+        ("If a commit would close an issue that Step 4 says to leave open, reword it",),
+    ),
+    "step-4": (
+        "wfctl/agents/skills/opening-a-change/SKILL.md",
+        "\n## Step 4: Fill every section\n",
+        (
+            "Use a closing keyword only when every criterion and the goal have evidence now,"
+            " or the maintainer accepted the gap.",
+        ),
+    ),
+    "linked-issue-check": (
+        "wfctl/agents/skills/opening-a-change/SKILL.md",
+        "\n## Step 6: Fill the sidebar\n",
+        ("If the list names an issue that Step 4 says to leave open, take the closing keyword out",),
+    ),
+    "after-each-push": (
+        "wfctl/agents/skills/opening-a-change/SKILL.md",
+        "\n## After each push\n",
+        ("whether it still closes its issue, as Step 4 says",),
+    ),
+    "digest": (
+        "wfctl/agents/skills/opening-a-change/digest.md",
+        "\n4. ",
+        ('only on evidence or a maintainer-accepted gap, else "Part of"',),
+    ),
+    "delivery-assessment": (
+        "wfctl/agents/skills/resolving-engineering-findings/references/delivery-assessment.md",
+        "\n## Recommend\n",
+        (
+            "**Ready to close.** Every criterion and the goal have evidence now, or the"
+            " maintainer accepted the gap.",
+        ),
+    ),
+    "end-session": (
+        "wfctl/agents/skills/end-session/SKILL.md",
+        "\n## Workflow\n",
+        (
+            "only if every criterion and the goal have evidence, or the user accepted the gap,"
+            " since the tracker can close the issue",
+            # The tracker step offered to close the issue right after a commit step
+            # that asked for evidence.
+            "Recommend closing it only if every criterion and the goal have evidence, or the"
+            " user accepted the gap.",
+        ),
+    ),
+}
+
+
+@pytest.mark.parametrize("place", _ACCEPTED_GAP)
+def test_each_place_that_closes_an_issue_allows_a_gap_the_maintainer_accepted(place: str) -> None:
+    """The epic rule and the commit check each left out an accepted gap, so an
+    agent would keep an epic open after the maintainer had accepted what was
+    missing (#1419). A place that points to Step 4 is right only while Step 4
+    allows the gap, so this reads Step 4 too."""
+    path, heading, rules = _ACCEPTED_GAP[place]
+    section = _section(_ROOT / path, heading)
+    for rule in rules:
+        assert rule in section, f"{path} no longer says: {rule}"
+
+
+# What a section shows when it tells an agent which form to use, and what it has to
+# say beside it. A bare "Step 4" counts only in `opening-a-change`, since
+# `speckit-delivery-plan` has a Step 4 of its own.
+_SHOWS_A_FORM = ("Closes #", "`Closes`", "closing keyword", '"Part of"')
+_GIVES_THE_CONDITION = (
+    "the goal have evidence now, or the maintainer accepted the gap",
+    "the goal of the issue have evidence now, or the maintainer accepted the gap",
+    "the goal have evidence, or the user accepted the gap",
+    "evidence or a maintainer-accepted gap",
+    "`opening-a-change` Step 4",
+)
 
 
 def test_every_shipped_file_that_shows_a_closing_keyword_gives_the_condition() -> None:
-    """Two review rounds each found a file that still closed an issue with no
-    condition, so this reads every shipped file and not a list of them. It shows
-    that a file mentions the condition or points to it. It can't show that each
-    place in the file does, or that an agent follows it."""
+    """Review rounds kept finding a place that closed an issue with no
+    condition, after a search by hand had missed it. So this reads every section
+    of every shipped file. It can't tell two places in one section apart, and it
+    can't see a place that uses none of the words in `_SHOWS_A_FORM`, such as the
+    specify step's reminder, or a section that covers the issue and leaves out its
+    epic. The table above holds the ones we know of. It also can't show that an
+    agent follows the condition."""
     agents = _ROOT / "wfctl" / "agents"
-    shown = [p for p in sorted(agents.rglob("*.md")) if "Closes #" in p.read_text()]
+    shown, missing = 0, []
+    for path in sorted(agents.rglob("*.md")):
+        name = str(path.relative_to(agents))
+        gives = _GIVES_THE_CONDITION + (("Step 4",) if name == "skills/opening-a-change/SKILL.md" else ())
+        for section in path.read_text().split("\n## "):
+            prose = _prose(section)
+            if any(form in prose for form in _SHOWS_A_FORM):
+                shown += 1
+                if not any(rule in prose for rule in gives):
+                    missing.append(f"{name}: {section.splitlines()[0]}")
     assert shown, "no shipped file shows a closing keyword, so this test reads nothing"
-    missing = [
-        str(p.relative_to(agents))
-        for p in shown
-        if not any(rule in _prose(p.read_text()) for rule in ("the goal have evidence", "`opening-a-change` Step 4"))
-    ]
     assert not missing
 
 
-def test_the_digest_repeats_the_evidence_condition() -> None:
+def test_the_digest_asks_for_a_reread_and_for_no_bare_closing_keyword() -> None:
     """The digest prints on every prompt, long after the skill was read. It
-    asked for a closing keyword with no condition."""
+    asked for a closing keyword with no condition, and the table above holds the
+    condition it gives now."""
     digest = _prose((_SKILLS / "opening-a-change" / "digest.md").read_text())
     assert "the closing keyword your tracker parses" not in digest
-    assert 'Close the issue only on evidence, else "Part of"' in digest
     assert "Reread the body after each push" in digest
+
+
+def test_the_digest_lets_the_template_decide_which_section_to_leave_out() -> None:
+    """The digest has almost no room left under its 500 characters. A trim to
+    'unless "Omit" applies' lost that the template's own line decides, so it could
+    read as the agent's choice (#1419)."""
+    digest = _prose((_SKILLS / "opening-a-change" / "digest.md").read_text())
+    assert '"N/A" over deletion unless its "Omit" line holds' in digest
+
+
+def test_the_tracker_reminder_doesnt_say_every_unattended_run_closes_the_issue() -> None:
+    """The reminder said a run nobody is watching goes ahead. An automatic restart
+    leaves the tracker alone, so a user could be told an issue was closed when it
+    wasn't (#1419)."""
+    path = _ROOT / "wfctl" / "agents" / "commands" / "speckit.specify.md"
+    section = _section(path, "\n## When you remind the user about the tracker\n")
+    assert "goes ahead" not in section
 
 
 def test_end_session_puts_a_closing_keyword_in_a_commit_only_on_evidence() -> None:

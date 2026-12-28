@@ -1535,6 +1535,7 @@ def next_cmd() -> None:
         outstanding=outstanding, auto_approve=granted,
         block_action=block.action if block is not None else None,
         verify_command=verify_command_for(ev),
+        hold=next((s.hold for s in steps if s.name == step_name), None),
     )
 
     # Shared with `build_report`, which applies it to the same step's `reason`

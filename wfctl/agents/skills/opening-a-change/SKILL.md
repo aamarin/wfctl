@@ -865,9 +865,9 @@ A PR that says `Part of` closes nothing, so its list is empty. If the list
 names an issue that Step 4 says to leave open, take the closing keyword out of the
 body. The list leaves out a keyword in a commit message. If a pushed commit has
 one for such an issue, don't rewrite it on your own. Tell the maintainer that the
-merge will close the issue, and say so in the PR body too. They can have you
-rewrite the commit before the merge, which takes a force-push and another review,
-or reopen the issue after it.
+merge will close the issue, and say so in the PR body too, along with who reopens
+it. The maintainer can have you rewrite the commit before the merge, which takes a
+force-push and another review, or reopen the issue after it.
 
 An empty sidebar here is this step unfinished, not a PR that happens to have no
 attributes.

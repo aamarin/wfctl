@@ -83,7 +83,13 @@ None.
    scope lists ran."
 6. `## Disagreements` records where the reviewer read a source differently
    from the plan without calling it a gap, or "None."
-7. The report never says the plan is approved, rejected, or ready, and it
+7. A BLOCKER left open although an `answered:` line names it has an `Answers
+   read` field after its other fields. The field quotes each of those lines
+   whole, then says what is still unresolved, such as `- Answers read: "- TR-001
+   answered: maintainer: print the key (session of 2026-12-06)". Still
+   unresolved: whether the key is quoted.` Each re-review writes the field again
+   from the lines the plan holds then.
+8. The report never says the plan is approved, rejected, or ready, and it
    never says the tests are adequate. It reports gaps, and the gates that read
    it decide.
 
