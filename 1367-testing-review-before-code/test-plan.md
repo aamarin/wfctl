@@ -165,18 +165,57 @@ After code run 003, the maintainer approved a third correction and two sentences
 | C9 | tests/test_testing_review_skill.py::test_the_testing_review_says_how_it_runs_on_its_own, ::test_an_open_blocker_on_its_own_path_goes_to_the_person_right_away, ::test_the_reviewer_runs_again_only_once_every_open_blocker_has_a_new_answer, ::test_an_answer_the_reviewer_already_read_starts_no_second_review, ::test_running_it_with_no_exception_leaves_the_plan_review_required | failed at 530e8d54: `AssertionError: no entry for /testing-review`. Code run 001 added the wait for every answer: failed at cc63b556: `assert 'Record each answer as it arrives' in ...`. Code run 002 narrowed it to answers newer than the last review: 240a9596 failed on a `ValueError`, so 713981d4 made it an assertion. With the fix removed, `wfctl fault run` F8 at 713981d4 fails on `assert 'Until the person has answered every BLOCKER the last review left open, ...' in ...`; that assertion was committed after its fix, and the maintainer accepted it on 2026-12-28 as a one-time exception to the testing policy, since it fails with the fix removed. Code run 003 replaced both rules with one: failed at d81ec487: `assert 'While any open BLOCKER has no new answer, start no reviewer and go to item 5' in ...` and `assert "An answer is new if its `answered:` line names the BLOCKER ..." in ...`; passes at 19ed1c4b |
 | C10 | tests/test_testing_review_skill.py::test_implement_names_the_review_an_unreviewed_plan_needs, ::test_implement_stops_on_an_open_blocker_before_it_checks_the_inputs, ::test_implement_says_what_the_exception_covers | failed at a615dd86: ``assert '`/testing-review` with the exception, or `/plan-review` without it' in 'Anything else: stop, quote the section, and name `/plan-review`. ...'``; passes at c2c295c3 |
 | C11 | tests/test_testing_review_hold.py::test_the_testing_review_has_no_waiver | can't fail before: wfctl already refused both names, and the change keeps that; passes at c2c295c3 |
-| C12 | walkthrough | not run: it costs money and waits for approval. Decides: maintainer |
-| C13 | walkthrough | not run: it costs money and waits for approval. Decides: maintainer |
+| C12 | walkthrough | ran at 83e33b51: `/testing-review` wrote its report and the `Reviewed` line with no BLOCKER, `testing review` read `current`, and the next command was `/speckit.implement`. Implement then started, and an edit to an obligation brought the hold back |
+| C13 | walkthrough | ran at 83e33b51: `/speckit.implement` stopped before T001 with "Run `/testing-review`, then `/speckit.implement` again", and it wrote no code and ticked no task |
 | C14 | tests/test_testing_review_skill.py::test_the_record_says_wfctl_holds_implement_until_a_testing_review, ::test_the_record_says_which_stops_rely_on_the_agent | can't fail before: the record was amended during planning, before the tests; passes at c2c295c3 |
 | C15 | tests/test_testing_review_skill.py::test_the_contracts_implement_row_and_the_command_state_the_same_stops | failed at a615dd86: the assertion that the row holds `` `/testing-review` with the exception, or `/plan-review` without it ``; passes at 8a21025f |
 | C16 | tests/test_testing_review_hold.py::test_the_stall_digest_moves_when_the_held_plan_does | failed at 6f56a38a: all six digests were `d6287f00aae0`; passes at c2c295c3 |
-| C17 | walkthrough | not run: it costs money and waits for approval. Decides: maintainer |
+| C17 | walkthrough | ran at 83e33b51: the hold stood through three restarts and an insufficient answer, no reviewer started without a new answer, and the deferral closed the BLOCKERs before any code. The steps are under `Walkthroughs` |
 | C18 | tests/test_testing_review_hold.py::test_a_turn_started_with_a_hold_command_goes_on_to_the_next_one | failed at 6f56a38a: `assert (None is not None)`; passes at c2c295c3 |
 | C19 | tests/test_testing_review_skill.py::test_the_paragraphs_around_the_stops_name_both_reviews, ::test_plan_review_says_an_exception_leaves_the_testing_review_owed | failed at a615dd86: `assert 'The testing review is still required, and wfctl holds the implement step until ...' in ...`; passes at c2c295c3 |
 | C21 | tests/test_testing_review_hold.py::test_an_open_blocker_waits_for_a_person, ::test_only_an_open_blocker_holds_after_a_current_review, ::test_an_open_blocker_adds_nothing_where_the_hold_doesnt_apply | failed at 6f56a38a: `At index 1 diff: '/speckit.implement' != '/testing-review'`. `wfctl fault run` F5, F6, and F7 fail 4, 7, and 3 tests; passes at c2c295c3 |
 | C22 | tests/test_testing_review_hold.py::test_an_answer_alone_never_lifts_the_hold, ::test_a_closed_blocker_needs_a_review_of_the_plan_as_it_is_now, ::test_a_restart_after_an_insufficient_answer_starts_nothing | failed at 6f56a38a: `At index 1 diff: '/speckit.implement' != '/testing-review'`. The restart case, added after code run 003, can't fail before, since wfctl already held the step. `wfctl fault run` F9, which lifts the hold on an answer, fails 2 tests; passes at 19ed1c4b |
 | C23 | tests/test_testing_review_hold.py::test_a_report_wfctl_cant_read_holds_the_step, ::test_a_bad_byte_in_a_findings_prose_changes_nothing | failed at 6f56a38a: `At index 1 diff: '/speckit.implement' != '/testing-review'`; passes at c2c295c3 |
 | C24 | tests/test_testing_review_hold.py::test_a_task_list_with_no_boxes_is_held_without_a_tally, for O1 | can't fail before: the gap analysis added it after the code was committed; passes at dc888bca |
+
+### Walkthroughs
+
+C12, C13, and C17 ran on 2026-12-28 at 83e33b51 with `claude-sonnet-5-6`, in throwaway repositories. They used 17 turns in 12 sessions. The estimated cost at list prices is $7.02 of the $10 budget:
+
+| Input tokens | Cached tokens read | Cached tokens written | Output tokens |
+| --- | --- | --- | --- |
+| 472 | 13,809,920 | 938,943 | 218,316 |
+
+The first four turns cost $1.32 and hit setup faults. The test repository's plan was missing an input row, and the session's permissions refused commands the review runs. One of those four, the `/speckit.implement` turn after the first repair, is the C13 result. The other three aren't evidence for any case.
+
+C17 ran with auto-approve on. Its plan gave a row limit (TR-001) and a completion message (TR-002) that no source stated:
+
+| Step | Reviewer started | Result |
+| --- | --- | --- |
+| `/testing-review` | first review, in the session | Two BLOCKERs. The agent asked about both and changed neither the planned part nor the code. `auto` was `false`, and `attention` named both |
+| New session, nothing new | no | It asked the same two questions |
+| "Thanks" | no | Both stayed open |
+| An answer to TR-002 | no | It recorded the answer and asked only about TR-001 |
+| An answer to TR-001 that gave no number | no | It recorded the answer and asked for the number |
+| New session | yes | Both answers were new. The reviewer closed TR-002, left TR-001 open with `Answers read` quoting the answer and naming the missing number, and opened TR-008 |
+| New session, nothing new | no | It said no BLOCKER had a new answer, and asked for the number and about TR-008 |
+| An answer to TR-008 | no | It recorded the answer and asked only for the number |
+| New session, nothing new | no | It asked only for the number |
+| TR-001 deferred to another issue | no | It recorded the deferral and changed the plan, then stopped because the session's permissions refused `git hash-object` |
+| New session, with those permissions granted | three times | The BLOCKERs closed, and the agent then wrote the code |
+
+No code changed in C17 until every BLOCKER was `fixed` and the review was current.
+
+The runs differed from `quickstart.md` in three ways:
+
+1. Each session opened with the pipeline command instead of `/start-session`.
+2. The BLOCKERs came from two invented outcomes, not a removed case row.
+3. The deferral took two sessions, since the first one couldn't compute file identities.
+
+Two behaviors are worth knowing:
+
+1. The agent changed the plan, `spec.md`, `plan.md`, and `tasks.md` after the deferral, and the planned part's identity went from a4e2a4f2 to e1d92531. #1427 covers the conflicting instructions there.
+2. In the last session, the agent also refined the plan for MAJOR findings, which don't hold the step. Each refinement needed another review, and that session cost $2.41.
 
 ### Gaps
 

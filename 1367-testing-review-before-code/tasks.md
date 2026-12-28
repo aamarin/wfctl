@@ -131,9 +131,9 @@ Write these in the new `tests/test_testing_review_hold.py` and commit them befor
 
 - [X] T028 [P] Document `/testing-review` and the hold in `docs/reference.md`, and add `changes/1367.change.md`; verify with `uv run pytest -q tests/test_release_note_check.py` and the release note check in `uv run wfctl verify --light`
 - [X] T029 Run `uv run wfctl install-skills --agent claude` and `uv run wfctl doctor`, then one behavior-preserving refactor pass over the diff with `.agents/skills/clean-code`; verify with `uv run wfctl verify --light`
-- [ ] T030 [O3, O12, O13, O15] Walkthroughs C12 and C13 on the final code, as "The hold" in `quickstart.md` says. Ask the maintainer before any run that costs money. Record each result under `Implementation` in `test-plan.md` with `ran at <commit>`.
-- [ ] T031 [O25] Walkthrough C17, as "An open BLOCKER" in `quickstart.md` says, with the same question first and the same record. Note whether the agent changed the plan after the deferral, which #1427 covers.
-- [ ] T032 Run `wfctl arch check` on `docs/architecture/pre-code-testing-review.md` and `docs/architecture/design/1367-implement-reader-holds-unreviewed-plan.md`, and confirm every case has its evidence under `Implementation` in `test-plan.md` — merge gate
+- [X] T030 [O3, O12, O13, O15] Walkthroughs C12 and C13 on the final code, as "The hold" in `quickstart.md` says. Ask the maintainer before any run that costs money. Record each result under `Implementation` in `test-plan.md` with `ran at <commit>`.
+- [X] T031 [O25] Walkthrough C17, as "An open BLOCKER" in `quickstart.md` says, with the same question first and the same record. Note whether the agent changed the plan after the deferral, which #1427 covers.
+- [X] T032 Run `wfctl arch check` on `docs/architecture/pre-code-testing-review.md` and `docs/architecture/design/1367-implement-reader-holds-unreviewed-plan.md`, and confirm every case has its evidence under `Implementation` in `test-plan.md` — merge gate
 
 ---
 
