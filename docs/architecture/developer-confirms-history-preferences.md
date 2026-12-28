@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded
 diagram: data-flow
 governs: design-method, agent-host
 ---
@@ -100,3 +100,4 @@ The script decides whether the evidence is real and allowed to count. The agent 
 
 - 2026-12-28  proposed    — #1438: the analysis skill needs one place that says who turns a pattern into a rule
 - 2026-12-28  accepted    — confirmed with --yes at a terminal · drawing drawings/developer-confirms-history-preferences-data-flow.svg sha256:843215734688
+- 2026-12-28  superseded  — by developer-confirms-run-preferences
