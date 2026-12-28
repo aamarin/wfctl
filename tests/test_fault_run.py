@@ -3009,20 +3009,35 @@ main()
         assert env.record("F1")["reason"].startswith("wfctl was stopped by SIGHUP")
         assert result.exit_code == 143, result.output
 
-    def test_ctrl_c_while_waiting_for_another_run_exits_as_stopped(self, env: Env) -> None:
-        """wfctl only noted the Ctrl-C while it waited for the lock, then
-        reported the other run as if nobody had pressed it."""
+    @pytest.mark.parametrize("held", [True, False], ids=["the other run goes on", "the other run ends"])
+    def test_ctrl_c_while_waiting_for_another_run_reserves_nothing(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch, held: bool,
+    ) -> None:
+        """wfctl only noted the Ctrl-C while it waited for the lock. It then
+        reported the other run as if nobody had pressed it, or got the lock and
+        used up an ID for every fault."""
+        from wfctl.evidence._fault_copy import RunLock
+
+        noted: list[int] = []
+        real = RunLock.acquire
+
+        def acquire(self: Any, *args: Any, **kwargs: Any) -> None:
+            signal.raise_signal(signal.SIGINT)
+            # Not reached if anything but wfctl's own handler got the signal.
+            noted.append(signal.SIGINT)
+            real(self, *args, **kwargs)
+
         env.faults.mkdir(parents=True)
+        p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        monkeypatch.setattr(RunLock, "acquire", acquire)
         fd = os.open(env.faults / "run.lock", os.O_RDWR | os.O_CREAT)
-        timer = threading.Timer(0.3, os.kill, (os.getpid(), signal.SIGINT))
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
-            p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
-            timer.start()
+            if held:
+                fcntl.flock(fd, fcntl.LOCK_EX)
             result = runner.invoke(app, ["fault", "run", str(p)])
         finally:
-            timer.join()
             os.close(fd)
+        assert noted == [signal.SIGINT]
         assert result.exit_code == 130, result.output
         assert "Another fault run" not in result.output
         assert not list(env.faults.glob("F*"))
