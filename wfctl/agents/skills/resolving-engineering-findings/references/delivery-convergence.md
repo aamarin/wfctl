@@ -154,10 +154,9 @@ and ask if any of these is true:
 If none is true, go on only when the next correction is localized and a focused
 check can show whether it worked. Say why the approach still fits, why the change
 addresses the demonstrated cause, which check you'll run, and that no decision is
-needed. Otherwise, ask. This section adds no
-extra attempt. The counts for one rule and for the delivery still decide when
-you reassess and when you ask, and required reviews, security checks, and
-approvals still apply.
+needed. Otherwise, ask. This section adds no extra attempt. The counts for one
+rule and for the delivery still decide when you reassess and when you ask, and
+required reviews, security checks, and approvals still apply.
 
 This section handles each failure once. Once the maintainer has answered, follow
 their answer, and don't ask again about the same failure. If you didn't have to
