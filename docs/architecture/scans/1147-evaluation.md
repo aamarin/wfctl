@@ -157,7 +157,7 @@ Change the wording of two existing steps and the PR template. This adds no gate,
 
 **What it would have changed here.** #1392 and #1386 would have stayed open, and the bodies of #1350 and #1375 would have been current. #1417 would have needed one more sentence. It wouldn't have prevented #1386 or #1413.
 
-**Cost.** The change is about 20 lines over six files, since wfctl ships its own copy of the PR template and the delivery plan repeats the rule in a reference file. It also needs tests of the text and one normal review. Each delivery then adds a few sentences to the PR body. In this set, two issues would have needed closing by hand.
+**Cost.** We estimated about 20 lines over six files, since wfctl ships its own copy of the PR template and the delivery plan repeats the rule in a reference file. The change came out larger, because the reviews found the old rule in more places than the estimate counted. It also needs tests of the text and one normal review. Each delivery then adds a few sentences to the PR body. In this set, two issues would have needed closing by hand.
 
 **Risk.** Agents have to follow the wording, and nothing checks that they do. #1298 shows that agents can skip written guidance. We recommend wording first because each body in this set named the criteria that were open. If the next retrospective finds a PR that closed an issue early or left out an open criterion, a check is worth proposing.
 
