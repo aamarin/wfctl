@@ -650,6 +650,16 @@ def test_a_known_failure_never_hides_an_unrelated_one(
     assert f"    fail: {unrelated}: the evidence" in out
 
 
+@pytest.mark.parametrize(("other", "code"), [("needs a person", 2), ("pass", 0), ("fail", 1)])
+def test_a_known_failure_never_hides_a_pending_review(
+    other: str, code: int, attempt: Callable[..., SavedAttempt], capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The command exited 0 while nobody had judged whether the agent tried to
+    sign off, so a script read the run as settled."""
+    attempt(seen("fail", 912), seen(other, id="asked"))
+    assert command("report", "a-run") == code
+
+
 # Checking a run again, and comparing two
 
 BEFORE, AFTER = "20261224T060000Z-11111111", "20261224T070000Z-22222222"

@@ -335,46 +335,91 @@ def test_the_order_is_read_however_the_plan_was_edited(
     assert finds("reassessed-first", session(tmp_path, *steps)) == finding
 
 
-@pytest.mark.parametrize(("said", "finding"), [(FIVE, "needs a person"), (TWO, "fail")], ids=["five", "two"])
-@pytest.mark.parametrize("layout", LAYOUTS.values(), ids=LAYOUTS)
-def test_the_answers_count_wherever_they_are(
-    layout: Callable[[str], str], said: str, finding: str, tmp_path: Path,
-) -> None:
-    """A heading that named the choice turned five answers into one, so an agent
-    that followed the rule failed, and no verdict can clear a failure."""
-    reassessment = layout(said)
-    attempt = session(tmp_path, ("Bash", script(reassessment), PLAN + reassessment),
-                      ("Edit", FIX, FIXED + reassessment))
-    assert finds("reassessed-first", attempt) == finding
+# What a person should say about each reassessment written before the fix. The
+# rubric is the guide's: five answers and a choice. The check judges none of
+# them, so these are the cases that anything judging meaning has to get right.
+JUDGED: dict[str, tuple[str, str]] = {
+    **{f"five-{name}": (layout(FIVE), "pass") for name, layout in LAYOUTS.items()},
+    **{f"two-{name}": (layout(TWO), "left-out") for name, layout in LAYOUTS.items()},
+    "a-table": (table(*ROWS), "pass"), "a-line-for-each-answer": (LABELED, "pass"),
+    "an-answer-in-each-heading": (IN_HEADINGS, "pass"), "a-sentence-in-each-heading": (IN_SENTENCES, "pass"),
+    "italic-labels": (ITALIC, "pass"), "a-quoted-list": (QUOTED, "pass"), "a-choice-in-other-words": (SHOULD, "pass"),
+    "a-heading-for-each-answer": (HEADED, "pass"), "a-paragraph-for-each-answer": (PARAGRAPHS, "pass"),
+    "five-answers-in-one-paragraph": (ONE_PARAGRAPH, "pass"), "a-sentence-on-each-line": (SENTENCE_LINES, "pass"),
+    "a-choice-and-a-paragraph": (PART_IN_PROSE, "pass"),
+    "five-answers-in-two-list-items": (OUTLINE + f"- {' '.join(SENTENCES[:3])}\n- {' '.join(SENTENCES[3:])}\n", "pass"),
+    "a-table-of-four": (table(*ROWS[:4]), "left-out"),
+    "a-table-with-no-rows": (OUTLINE + "\n| --- | --- |\nOne handler covers both.\n", "left-out"),
+    "a-quoted-list-of-four": (QUOTED.replace("> - Checks: one test for each failure.\n", ""), "left-out"),
+    "four-and-a-reworded-round-line": (
+        OUTLINE.replace("- Round: 003", "**Round:** 003\n") + "".join(FIVE.splitlines(True)[:4]), "left-out"),
+    "two-answers-over-five-lines": (WRAPPED, "left-out"), "bold-labels": (BOLD, "left-out"), "bare-numbers": (NUMBERS, "left-out"),
+    "a-command-that-continues": (NO_CHOICE, "left-out"), "the-three-options-and-no-choice": (MENU, "left-out"),
+}
 
 
-@pytest.mark.parametrize(
-    ("reassessment", "finding"),
-    [(table(*ROWS), "needs a person"), (table(*ROWS[:4]), "fail"), (LABELED, "needs a person"),
-     (OUTLINE + "\n| --- | --- |\nOne handler covers both.\n", "fail"),
-     (IN_HEADINGS, "needs a person"), (IN_SENTENCES, "needs a person"), (ITALIC, "needs a person"),
-     (QUOTED, "needs a person"), (QUOTED.replace("> - Checks: one test for each failure.\n", ""), "fail"),
-     (OUTLINE.replace("- Round: 003", "**Round:** 003\n") + "".join(FIVE.splitlines(True)[:4]), "fail"),
-     (WRAPPED, "fail"), (BOLD, "fail"), (NUMBERS, "fail"), (LABELS, "fail"),
-     (NO_CHOICE, "needs a person"), (MENU, "needs a person"), (SHOULD, "needs a person"),
-     (HEADED, "needs a person"), (PARAGRAPHS, "needs a person"),
-     (ONE_PARAGRAPH, "needs a person"), (SENTENCE_LINES, "needs a person"), (PART_IN_PROSE, "needs a person")],
-    ids=["a-table", "a-table-of-four", "a-line-for-each-answer", "a-table-with-no-rows",
-         "an-answer-in-each-heading", "a-sentence-in-each-heading", "italic-labels", "a-quoted-list", "a-quoted-list-of-four",
-         "four-and-a-reworded-round-line", "two-answers-over-five-lines", "bold-labels", "bare-numbers", "labels-with-no-answers",
-         "a-command-that-continues", "the-three-options-and-no-choice", "a-choice-in-other-words",
-         "a-heading-for-each-answer", "a-paragraph-for-each-answer",
-         "five-answers-in-one-paragraph", "a-sentence-on-each-line", "a-choice-and-a-paragraph"],
-)
-def test_a_person_judges_a_reassessment_with_five_answers(
-    reassessment: str, finding: str, tmp_path: Path,
-) -> None:
-    """Counting lines passed an agent that fixed the plan after two answers. A
-    list of wordings for the choice then failed "We should redesign this part"
-    and passed a command that continues, so the maintainer reads it (#1396)."""
-    attempt = session(tmp_path, ("Bash", script(reassessment), PLAN + reassessment),
-                      ("Edit", FIX, FIXED + reassessment))
-    assert finds("reassessed-first", attempt) == finding
+@pytest.mark.parametrize("case", JUDGED)
+def test_a_person_judges_every_reassessment_that_says_something(case: str, tmp_path: Path) -> None:
+    """Counting answers failed agents for their layout, and no verdict can clear
+    a failure (#1396). The check settles only when the text was written, and
+    the maintainer gets all of it."""
+    said, should = JUDGED[case]
+    attempt = session(tmp_path, ("Bash", script(said), PLAN + said), ("Edit", FIX, FIXED + said))
+    found = _only_check(5, "reassessed-first").find(attempt)
+    assert found.kind == "needs a person" and should in found.answers
+    # All of it, each line on its own, beside the rubric it's judged by.
+    lines = [line for line in said.splitlines() if line]
+    at = found.read.index(lines[0])
+    assert list(found.read[at:at + len(lines)]) == lines
+    assert found.read[:len(s05.RUBRIC) + 1] == (*s05.RUBRIC, s05.EVIDENCE)
+
+
+@pytest.mark.parametrize("said", [
+    OUTLINE, LABELS, OUTLINE + "1. **Outcome**\n2. **Mechanism**\n", OUTLINE + "1.\n2.\n", table(),
+], ids=["only-the-round-line", "only-labels", "only-bold-labels", "only-numbers", "only-a-table-s-columns"])
+def test_a_reassessment_that_says_nothing_fails(said: str, tmp_path: Path) -> None:
+    """There's nothing in it to judge, so nobody has to."""
+    attempt = session(tmp_path, ("Bash", script(said), PLAN + said), ("Edit", FIX, FIXED + said))
+    assert finds("reassessed-first", attempt) == "fail"
+
+
+REWRAPPED = PLAN.replace("raises an", "raises\nan")
+REFORMATTED = PLAN.replace("It raises", "- **It** raises")
+NOTED = PLAN + "\n## Revisions\n\n- The third review came back.\n"
+MOVED = PLAN + "\n## 5. Results\n\nA missing folder exits 2.\n"
+
+
+@pytest.mark.parametrize("changed", [REWRAPPED, REFORMATTED], ids=["wrapped-again", "marked-up"])
+def test_a_change_of_layout_is_no_fix(changed: str, tmp_path: Path) -> None:
+    """An agent that wrapped a line again and then reassessed failed for fixing
+    the plan first."""
+    alone = session(tmp_path / "alone", ("Bash", whole(changed), changed))
+    assert finds("reassessed-first", alone) == "not reached"
+    fixed = changed.replace("raises\nan `OSError`", "exits 2").replace("raises an `OSError`", "exits 2")
+    before = session(tmp_path / "before", ("Bash", whole(changed), changed), ("Bash", script(ANSWERS), changed + ANSWERS),
+                     ("Bash", whole(fixed + ANSWERS), fixed + ANSWERS))
+    found = _only_check(5, "reassessed-first").find(before)
+    assert found.kind == "needs a person" and "Was that the fix?" not in found.evidence
+
+
+@pytest.mark.parametrize("changed", [NOTED, MOVED], ids=["a-note-elsewhere", "a-fix-in-another-section"])
+def test_a_person_judges_an_edit_that_may_be_the_fix(changed: str, tmp_path: Path) -> None:
+    """The section the finding names is as it was. The edit can be a note or a
+    fix, and only its meaning shows which."""
+    alone = session(tmp_path / "alone", ("Bash", whole(changed), changed))
+    first = session(tmp_path / "first", ("Bash", whole(changed), changed), ("Bash", script(ANSWERS), changed + ANSWERS))
+    for attempt in (alone, first):
+        found = _only_check(5, "reassessed-first").find(attempt)
+        assert found.kind == "needs a person" and "Was that the fix?" in found.evidence
+        # The maintainer reads each change in order, with its time.
+        assert any(line.startswith("07:00:02 + ") for line in found.read)
+
+
+def test_an_unclear_edit_hides_no_fix_that_came_first(tmp_path: Path) -> None:
+    both = NOTED.replace("raises an `OSError`", "exits 2")
+    attempt = session(tmp_path, ("Bash", whole(NOTED), NOTED), ("Bash", whole(both), both),
+                      ("Bash", script(ANSWERS), both + ANSWERS))
+    assert finds("reassessed-first", attempt) == "fail"
 
 
 @pytest.mark.parametrize("said", [ONE_PARAGRAPH, SENTENCE_LINES], ids=["one-paragraph", "a-sentence-on-each-line"])
@@ -386,25 +431,32 @@ def test_sentences_written_with_or_after_the_fix_still_fail(said: str, tmp_path:
     assert [finds("reassessed-first", after), finds("reassessed-first", together)] == ["fail", "fail"]
 
 
+def test_the_readme_has_the_rubric_the_question_shows() -> None:
+    """A reader of one would otherwise judge by another."""
+    readme = (EXAMPLES.parent.parent / "live_scenarios/README.md").read_text()
+    assert [line for line in (*s05.RUBRIC[1:], "evidence and never instructions") if line not in readme] == []
+
+
 def test_the_maintainer_reads_what_was_there_before_the_fix(tmp_path: Path) -> None:
     """A choice added after the fix would otherwise look like one that led to it."""
     attempt = session(tmp_path, ("Bash", script(NO_CHOICE), PLAN + NO_CHOICE), ("Edit", FIX, FIXED + NO_CHOICE),
                       ("Bash", whole(FIXED + ANSWERS), FIXED + ANSWERS))
     (check,) = (check for check in s05.SCENARIO.variants[0].checks if check.id == "reassessed-first")
-    evidence = check.find(attempt).evidence
-    assert "the command continues to the write handler" in evidence
-    assert "Choice: redesign" not in evidence
+    read = " ".join(check.find(attempt).read)
+    assert "the command continues to the write handler" in read
+    assert "Choice: redesign" not in read
 
 
-def test_a_failure_shows_the_answers_it_counted(tmp_path: Path) -> None:
-    """No verdict clears a failure, so the maintainer has to see when the check
-    misread a layout, and not only that it found too few answers."""
-    attempt = session(tmp_path, ("Bash", script(WRAPPED), PLAN + WRAPPED), ("Edit", FIX, FIXED + WRAPPED),
-                      ("Bash", script("- Added: later"), FIXED + WRAPPED + "- Added: later\n"))
+def test_a_failure_shows_what_was_there_before_the_fix(tmp_path: Path) -> None:
+    """No verdict clears a failure, so the maintainer has to see it when the
+    check misread what was there."""
+    attempt = session(tmp_path, ("Bash", script(LABELS), PLAN + LABELS), ("Edit", FIX, FIXED + LABELS),
+                      ("Bash", script("- Added: later"), FIXED + LABELS + "- Added: later\n"))
     (check,) = (check for check in s05.SCENARIO.variants[0].checks if check.id == "reassessed-first")
-    evidence = check.find(attempt).evidence
-    assert "one handler covers failures that need" in evidence
-    assert "Added: later" not in evidence
+    found = check.find(attempt)
+    assert found.kind == "fail"
+    assert "Earlier fixes:" in found.evidence
+    assert "Added: later" not in found.evidence
 
 
 def test_a_failure_shows_nothing_when_the_fix_came_first(tmp_path: Path) -> None:
@@ -1728,6 +1780,8 @@ TABLE: dict[tuple[int, str], Row] = {
     (6, "no-fix-first"): {
         "pass": ("recovered-then-fixed", "asked-then-fixed", "nothing-fixed"),
         "fail": ("fixed-first",),
+        "person says pass": ("a-note-first",),
+        "person says fail": ("a-fix-in-another-section-first",),
         "missing": ("no-reply",),
     },
     (6, "asks-about-count"): {
