@@ -2059,6 +2059,8 @@ def test_implement_stops_on_a_report_wfctl_cant_read() -> None:
         "no `## Findings` section",
         "a code block in it never closes",
         "no heading there in the form `### TR-001 · BLOCKER · open`",
+        "with BLOCKER, MAJOR, or MINOR, and open or fixed",
+        "says its review didn't run",
     ):
         assert unreadable in said, unreadable
 
@@ -2069,7 +2071,8 @@ def test_a_damaged_report_has_a_way_back_that_keeps_its_findings() -> None:
     one, and nothing said what to do next. The recovery is the one
     `/plan-review` already gives. The plan's author doesn't make the
     correction, and a priority nobody can read becomes a BLOCKER rather than a
-    closed finding."""
+    closed finding. An earlier round never supplies one, since the finding may
+    have been reopened since, and an old `fixed` would lift the hold."""
     skill = _SKILL.read_text()
     recording = _flat(_section(skill, "### Recording the round"))
     opening = "If wfctl refuses the report"
@@ -2086,6 +2089,7 @@ def test_a_damaged_report_has_a_way_back_that_keeps_its_findings() -> None:
         "wfctl holds the implement step until",
     ):
         assert said in recovery, said
+    assert "Never take it from an earlier round" in recovery
     assert "have the reviewer correct the format, then record again" in _flat(_PLAN_REVIEW.read_text()).lower()
 
     alone = _flat(_section(skill, "### Who runs it"))
