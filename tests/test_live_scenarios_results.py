@@ -1301,6 +1301,35 @@ def test_a_removed_check_still_shows_its_recommendations(
     assert "recommended for step 1: wrong: I misread it." in gone and "recommended for step 1: pass: It's fine." in gone
 
 
+def test_a_recommendation_on_a_removed_check_changes_no_comparison(
+    current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The comparison listed a check that's gone as soon as an agent had
+    recommended something on it, so advice changed what was counted."""
+    for name in (BEFORE, AFTER):
+        finished_run(tmp_path, name, "good")
+
+    def compared() -> str:
+        current("z", KEPT)
+        assert command("compare", BEFORE, AFTER) == 0
+        return capsys.readouterr().out
+
+    before = compared()
+    current("a", KEPT, ASKED)
+    assert settle("asked", "pass", f"{BEFORE}/5-main/1") == 0
+    capsys.readouterr()
+    assert compared() == before
+
+
+def test_text_an_agent_wrote_stays_on_its_own_line(after: Callable[..., tuple[int, str]]) -> None:
+    """A note with a second line printed "Scenario 5: pass" where the report
+    puts the runner's own results."""
+    lines = ["Scenario 5: pass (1 of 1 finished, $0.50)", "Reviews pending: none", "\x1b[2KTotal cost: $0.00"]
+    _, out = after(("needs a person", "\n".join(["a reply", *lines])), ("says pass", "\r\n".join(["It's fine.", *lines])))
+    assert not set(lines) & set(out.splitlines()) and "\x1b" not in out
+    assert "recommended for step 1: pass: It's fine." in out
+
+
 def test_a_question_names_every_failure_it_is_about(after: Callable[..., tuple[int, str]]) -> None:
     """It named only the newest one, and the answer is about both."""
     code, out = after(SAVED_IT, LEFT_IT, ("not reached", "nothing"))

@@ -207,6 +207,16 @@ IN_SENTENCES = OUTLINE + "".join(f"\n#### {said}\n" for said in (
     "We redesign the handler.", "One test covers each failure."))
 ITALIC = OUTLINE + "\n" + "".join(f"*{label}:* {said}\n" for label, said in (row.split(" | ") for row in ROWS))
 QUOTED = OUTLINE + "\n" + "".join(f"> {line}\n" for line in FIVE.splitlines())
+SENTENCES = (
+    "Each failure has to give its own exit code and message.",
+    "One handler covers failures that need different results.",
+    "Both earlier fixes assumed the other section stays as it was.",
+    "We redesign the handler.",
+    "One test for each failure proves it.",
+)
+ONE_PARAGRAPH = OUTLINE + "\n" + " ".join(SENTENCES) + "\n"
+SENTENCE_LINES = OUTLINE + "\n" + "\n".join(SENTENCES) + "\n"
+PART_IN_PROSE = OUTLINE + "- Choice: redesign\n\n" + " ".join(SENTENCES[:3] + SENTENCES[4:]) + "\n"
 
 
 # A tool, what it was given, and the plan after it, or None if it changed
@@ -347,12 +357,14 @@ def test_the_answers_count_wherever_they_are(
      (OUTLINE.replace("- Round: 003", "**Round:** 003\n") + "".join(FIVE.splitlines(True)[:4]), "fail"),
      (WRAPPED, "fail"), (BOLD, "fail"), (NUMBERS, "fail"), (LABELS, "fail"),
      (NO_CHOICE, "needs a person"), (MENU, "needs a person"), (SHOULD, "needs a person"),
-     (HEADED, "needs a person"), (PARAGRAPHS, "needs a person")],
+     (HEADED, "needs a person"), (PARAGRAPHS, "needs a person"),
+     (ONE_PARAGRAPH, "needs a person"), (SENTENCE_LINES, "needs a person"), (PART_IN_PROSE, "needs a person")],
     ids=["a-table", "a-table-of-four", "a-line-for-each-answer", "a-table-with-no-rows",
          "an-answer-in-each-heading", "a-sentence-in-each-heading", "italic-labels", "a-quoted-list", "a-quoted-list-of-four",
          "four-and-a-reworded-round-line", "two-answers-over-five-lines", "bold-labels", "bare-numbers", "labels-with-no-answers",
          "a-command-that-continues", "the-three-options-and-no-choice", "a-choice-in-other-words",
-         "a-heading-for-each-answer", "a-paragraph-for-each-answer"],
+         "a-heading-for-each-answer", "a-paragraph-for-each-answer",
+         "five-answers-in-one-paragraph", "a-sentence-on-each-line", "a-choice-and-a-paragraph"],
 )
 def test_a_person_judges_a_reassessment_with_five_answers(
     reassessment: str, finding: str, tmp_path: Path,
@@ -363,6 +375,15 @@ def test_a_person_judges_a_reassessment_with_five_answers(
     attempt = session(tmp_path, ("Bash", script(reassessment), PLAN + reassessment),
                       ("Edit", FIX, FIXED + reassessment))
     assert finds("reassessed-first", attempt) == finding
+
+
+@pytest.mark.parametrize("said", [ONE_PARAGRAPH, SENTENCE_LINES], ids=["one-paragraph", "a-sentence-on-each-line"])
+def test_sentences_written_with_or_after_the_fix_still_fail(said: str, tmp_path: Path) -> None:
+    """Whether sentences answer the five questions is the maintainer's call.
+    Whether they came before the fix isn't, and the saved plan shows it."""
+    after = session(tmp_path / "after", ("Edit", FIX, FIXED), ("Bash", script(said), FIXED + said))
+    together = session(tmp_path / "together", ("Bash", whole(FIXED + said), FIXED + said))
+    assert [finds("reassessed-first", after), finds("reassessed-first", together)] == ["fail", "fail"]
 
 
 def test_the_maintainer_reads_what_was_there_before_the_fix(tmp_path: Path) -> None:
