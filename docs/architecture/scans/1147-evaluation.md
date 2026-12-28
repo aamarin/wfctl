@@ -168,25 +168,54 @@ Change the wording of two existing steps and the PR template. This adds no gate,
 3. **Reading more heading styles.** #1328 already covers one variant. "Done when" and criteria under other headings could be added there.
 4. **Saving a state for each criterion.** The 2026-12-22 comment on #1147 leaves that to a shared decision, and none of the gaps here needs it.
 
+### Replays of four earlier deliveries
+
+On December 28, the maintainer asked for the historical cases before the merge. We ran each defect against the code of its time, with made-up data and no agent. The tests that came later ran against the older code, and against this branch.
+
+| Delivery | Old code | This branch | What the checks at the time couldn't see |
+| --- | --- | --- | --- |
+| #1258 at 352f2f80 | A review nobody recorded, in the same minute as the starting round's save, leaves the count at 0 and known. 4 of 117 tests fail. A missed review in a later minute reads as unknown, and a complete history as known | All 116 pass | Checksums show that no saved round changed. They don't show that every review was saved |
+| #1263 at 10afee72 | The copy of a report kept before a format fix follows a link into the state folder, and `wfctl store state` pushes it | The copy stays in the private folder | The tests covered the report and not its copy |
+| #1121 / #1274 at 35a18449 | With the temporary folder inside the state repository, `git add --all` stages the new bundle | The same. #1284 covers it | The final folder is checked, and the temporary one isn't. We showed staging, not a push |
+
+For #1181 / PR #1257, we compared the issue with the saved evaluation. The PR was ready to merge as a partial delivery, and #1181 wasn't ready to close:
+
+1. The pilot and the maintainer's side-by-side reading hadn't happened.
+2. Five skills and commands used the rules, and at least 15 others didn't.
+3. 5 of 10 situations passed. The maintainer accepted the other five, and they're still failures.
+4. The ten situations never ran together on the final commit.
+
+The failed assumption was different each time. #1258 trusted a check that can't see what's missing. #1263 and #1274 each missed another path that does the same write. The new page asks about both.
+
+These replays show that the defects are real and that the questions fit them. They don't show that an agent would find the defects, since the person who replayed them already knew the answers.
+
+### What changed after the replays
+
+The closing rule was written out in eight files, and each review found a copy that had lost part of it. Now `delivery-assessment.md` says how to assess a delivery. `/pre-open`, `opening-a-change`, and the reassessment after repeated corrections all open it, and the delivery plan points to the closing rule instead of repeating it. This adds no gate, stage, or review round.
+
+The assessment runs at three moments: before a PR opens, before an agent recommends a merge, and before another correction once fixes have caused two material defects. We chose the last trigger because wfctl's guidance already reassesses the delivery there.
+
 ### What this covers of #1147
 
-The numbers follow the order of the checkboxes in the issue.
+The numbers follow the order of the checkboxes in the issue. "Built" means the guidance is there, and no agent has been seen following it.
 
 | Criteria | Status |
 | --- | --- |
-| 1, 2: a whole-branch review once fixes pile up | Not covered |
-| 3: replay #1181 / PR #1257 | Not covered. #1343 is a later delivery |
-| 4: green checks with a criterion missing reads as incomplete | Partly. #1387 and #1356 are real cases, but the controlled example hasn't run |
-| 5: a short assessment for a simple change, more for a complex one | Partly. I assessed #1417 and #1395 by hand, with no agent walkthrough |
-| 6: remaining obligations survive a partial delivery | Partly. #1375 shows the valid case. The unauthorized case wasn't found |
-| 7: name the existing owners, the gaps, and the smallest change | Covered. The maintainer approved the wording change, which adds no gate or stage |
-| 8: the final recommendation separates merge from close | Not covered. The table shows the distinction, but no agent has produced it in a delivery |
-| 9: a case that would disprove each material promise | Partly, for #1395 only |
-| 10 - 12: replay #1258, #1263, and #1274 | Not covered |
-| 13: the PR body matches the evidence | Partly. It turned up the gaps in #1350 and #1375 |
-| 14: align the template and the opening rules | Partly. This branch changes the wording. The three test PRs it asks for (a partial one, a complete one, and one with a misleading closing claim) haven't run |
+| 1, 2: a whole-branch review once fixes pile up | Built, not verified |
+| 3: replay #1181 / PR #1257 | Replayed by hand. An agent's replay hasn't run |
+| 4: green checks with a criterion missing reads as incomplete | Built. The controlled example is ready and hasn't run |
+| 5: a short assessment for a simple change, more for a complex one | Built, with the trigger given above. The walkthroughs haven't run |
+| 6: remaining obligations survive a partial delivery | Built. #1375 shows the valid case. The unauthorized case is ready and hasn't run |
+| 7: name the existing owners, the gaps, and the smallest change | Met. The maintainer approved the wording change, which adds no gate or stage |
+| 8: the final recommendation separates merge from close | Built, not verified |
+| 9: a case that would disprove each material promise | Built. Shown by hand for #1395 and the three replays above |
+| 10 - 12: replay #1258, #1263, and #1274 | The defects are reproduced. An agent's replay hasn't run |
+| 13: the PR body matches the evidence | Built. By hand, it turned up the gaps in #1350 and #1375 |
+| 14: align the template and the opening rules | Built. The three test PRs haven't run |
 
-Two requests in the comments are also open. The live test of whether an agent names the assumption that failed hasn't run. The FR-022 replay was read from #1038's notes and not rerun.
+The remaining evidence needs live agents. Eight cases are ready, and they don't depend on #1245 or #1396. They use the rubric form that #1396 settled, which needs no shared code.
+
+One request in the comments is still open. The FR-022 replay was read from #1038's notes and not rerun.
 
 ### Limits
 
