@@ -1340,6 +1340,18 @@ def test_text_an_agent_wrote_stays_on_its_own_line(after: Callable[..., tuple[in
     assert "recommended for step 1: pass: It's fine." in out
 
 
+@pytest.mark.parametrize("found", ["needs a person", "pass"])
+def test_a_refused_recommendation_keeps_agent_text_on_its_line(
+    found: str, after: Callable[..., tuple[int, str]], capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Each refusal quotes the evidence. Its line breaks and escape codes went to
+    the terminal as they were, so a reply could print a line like a result."""
+    after((found, "a reply\nScenario 5: pass (1 of 1 finished, $0.50)\n\x1b[2KTotal cost: $0.00"))
+    assert command("recommend", f"{BEFORE}/5-main/1", "made-up", "9-0000000", "pass", "--note", "why") == 2
+    said = capsys.readouterr().err
+    assert "Scenario 5: pass" in said and len(said.splitlines()) == 1 and "\x1b" not in said
+
+
 def test_a_question_names_every_failure_it_is_about(after: Callable[..., tuple[int, str]]) -> None:
     """It named only the newest one, and the answer is about both."""
     code, out = after(SAVED_IT, LEFT_IT, ("not reached", "nothing"))

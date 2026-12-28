@@ -242,6 +242,10 @@ def result_of(steps: Sequence[Mapping[str, Any]], recommendations: Sequence[Mapp
 class RecommendationRefused(Exception):
     """There's no question here that it could be about."""
 
+    def __init__(self, why: str) -> None:
+        # It can quote what the agent under test wrote.
+        super().__init__(*_printed([why]))
+
 
 def recommend(planned: Planned, attempt: SavedAttempt, check: str, step: str, answer: str, note: str) -> None:
     """Save what an agent suggests to the maintainer about the step it read."""
