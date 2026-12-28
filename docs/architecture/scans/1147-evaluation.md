@@ -1,6 +1,8 @@
 # Evaluation scan for #1147
 
-This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It replays the 17 PRs merged into wfctl from December 21 to 27, 2026, and asks which delivery gaps the current workflow finds and which it leaves to the agent or the maintainer. Rows A to J below come from the questions and the PR list in the handoff, which was written before the replay started. Nothing here changes wfctl, and the recommendation waits for the maintainer.
+This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It replays the 17 PRs merged into wfctl from December 21 to 27, 2026, and asks which delivery gaps the current workflow finds and which it leaves to the agent or the maintainer. Rows A to J below come from the questions and the PR list in the handoff, which was written before the replay started. The replay itself changes nothing in wfctl.
+
+**Update, 2026-12-28.** The maintainer approved the wording change, and this branch now makes items 1 to 4 of the recommendation. No agent has followed the new wording in a live session yet.
 
 ## Session 2026-12-27
 
@@ -177,12 +179,12 @@ The numbers follow the order of the checkboxes in the issue.
 | 4: green checks with a criterion missing reads as incomplete | Partly. #1387 and #1356 are real cases, but the controlled example hasn't run |
 | 5: a short assessment for a simple change, more for a complex one | Partly. I assessed #1417 and #1395 by hand, with no agent walkthrough |
 | 6: remaining obligations survive a partial delivery | Partly. #1375 shows the valid case. The unauthorized case wasn't found |
-| 7: name the existing owners, the gaps, and the smallest change | Covered, waiting on the maintainer's approval |
+| 7: name the existing owners, the gaps, and the smallest change | Covered. The maintainer approved the wording change, which adds no gate or stage |
 | 8: the final recommendation separates merge from close | Not covered. The table shows the distinction, but no agent has produced it in a delivery |
 | 9: a case that would disprove each material promise | Partly, for #1395 only |
 | 10 - 12: replay #1258, #1263, and #1274 | Not covered |
 | 13: the PR body matches the evidence | Partly. It turned up the gaps in #1350 and #1375 |
-| 14: align the template and the opening rules | Not covered. Items 2 to 4 of the recommendation propose it |
+| 14: align the template and the opening rules | Partly. This branch changes the wording. The three test PRs it asks for (a partial one, a complete one, and one with a misleading closing claim) haven't run |
 
 Two requests in the comments are also open. The live test of whether an agent names the assumption that failed hasn't run. The FR-022 replay was read from #1038's notes and not rerun.
 
