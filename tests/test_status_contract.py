@@ -7,14 +7,17 @@ this file proves what it says is true.
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
+import sys
 import tempfile
 from importlib import resources
 from pathlib import Path
 
 import pytest
 
-from tests.conftest import CONTRACT_FIXTURE_PAYLOADS, CONTRACT_FIXTURES
+import wfctl
+from tests.conftest import CONTRACT_FIXTURE_PAYLOADS, CONTRACT_FIXTURES, git_repo
 from wfctl import _contract
 from wfctl._contract import (
     bump,
@@ -243,29 +246,42 @@ def test_agreement_reports_nothing() -> None:
 
 # --- T026: the command works with the shape file absent --------------------
 
-def test_the_command_emits_the_same_version_with_the_shape_file_absent() -> None:
+def test_the_command_emits_the_same_version_with_the_shape_file_absent(tmp_path: Path) -> None:
     """FR-011's second clause: the version comes from a constant `status_cmd`
     reads directly, never from `wfctl/contracts/status-payload.json` — proven
-    by removing the real installed file and confirming the command still
-    succeeds and still emits `STATUS_PAYLOAD_VERSION`. Without this, nothing
+    by running a copy of the package without that file and confirming the command
+    still succeeds and still emits `STATUS_PAYLOAD_VERSION`. Without this, nothing
     tells a version read off the file from one produced by the constant; the
     file happening to agree today is not evidence of which one `status_cmd`
     actually reads (FR-011, the Edge Case naming a package built without it).
+
+    A copy, because deleting the shipped file fails any test on another worker
+    that reads it (#942). The run prints where it imported wfctl from, so a run
+    that found the installed package instead can't pass.
     """
-    target = Path(str(resources.files("wfctl").joinpath("contracts/status-payload.json")))
-    original = target.read_bytes()
-    target.unlink()
-    try:
-        from typer.testing import CliRunner
+    package = tmp_path / "copy" / "wfctl"
+    shutil.copytree(
+        Path(wfctl.__file__).parent, package, ignore=shutil.ignore_patterns("__pycache__", "agents"),
+    )
+    (package / "contracts" / "status-payload.json").unlink()
+    env = isolated_subprocess_env(
+        WFCTL_STATE_DIR=str(tmp_path / "state"), PYTHONPATH=str(package.parent),
+    )
+    # Coverage would record the copy as a second `wfctl` and report both.
+    env = {name: value for name, value in env.items() if not name.startswith("COV")}
+    script = (
+        "import sys, wfctl; print(wfctl.__file__, file=sys.stderr); "
+        "sys.argv = ['wfctl', 'status', '--json']; from wfctl._entry import main; main()"
+    )
 
-        from wfctl.cli import app
+    result = subprocess.run(
+        [sys.executable, "-c", script], cwd=git_repo(tmp_path / "repo"), env=env,
+        capture_output=True, text=True,
+    )
 
-        result = CliRunner().invoke(app, ["status", "--json"])
-        assert result.exit_code == 0
-        payload = json.loads(result.output)
-        assert payload["version"] == STATUS_PAYLOAD_VERSION
-    finally:
-        target.write_bytes(original)
+    assert result.returncode == 0, result.stderr
+    assert result.stderr.splitlines()[0] == str(package / "__init__.py")
+    assert json.loads(result.stdout)["version"] == STATUS_PAYLOAD_VERSION
 
 
 # --- #1009: each step's progress number --------------------------------------

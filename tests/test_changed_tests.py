@@ -9,6 +9,7 @@ change broke, and the first to fail is the full run before the PR.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -54,7 +55,8 @@ def scratch(tmp_path: Path) -> Path:
     ):
         path = tmp_path / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("x\n")
+        # A comment is valid Python and valid TOML, so the real pytest can start here.
+        path.write_text("# x\n")
     _git(tmp_path, "add", "-A")
     _git(tmp_path, "commit", "-m", "base")
     _git(tmp_path, "checkout", "-b", "feature")
@@ -196,3 +198,62 @@ def test_a_live_scenario_or_example_change_selects_the_scenario_tests(
         "tests/test_live_scenarios_checks.py",
         "tests/test_live_scenarios_runner.py",
     ]
+
+
+_ECHO_PYTEST = "import sys\nprint('pytest', *sys.argv[1:])\n"
+
+
+def _command(root: Path) -> str:
+    """The pytest command the script runs, read from a stand-in `pytest` module.
+    `python -m` looks in the current folder first, so the stand-in is what runs."""
+    (root / "pytest.py").write_text(_ECHO_PYTEST)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--base", "main"], cwd=root, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout.strip()
+
+
+def test_the_whole_suite_runs_on_four_workers(scratch: Path) -> None:
+    """A change to `conftest.py` makes every light run a full one, which is the
+    slow case the four workers are for (#942)."""
+    _change(scratch, "tests/conftest.py")
+    assert _command(scratch) == "pytest -q -n 4"
+
+
+def test_one_test_file_runs_without_workers(scratch: Path) -> None:
+    """Each worker imports the whole test setup before it runs anything, and a
+    quick file finishes sooner than that pays back (#1402)."""
+    _change(scratch, "tests/test_other.py")
+    assert _command(scratch) == "pytest -q tests/test_other.py"
+
+
+def test_two_test_files_run_on_four_workers(scratch: Path) -> None:
+    """#1402. A module with a slow test file and one more beside it ran both on
+    one worker after every review fix, which took about twice as long."""
+    _change(scratch, "wfctl/_verify.py")
+    assert _command(scratch) == (
+        "pytest -q -n 4 tests/test_verify.py tests/test_verify_light_records.py"
+    )
+
+
+def test_a_failure_on_a_worker_fails_the_script(scratch: Path) -> None:
+    """The light run reads only the exit code, so a failure lost between a
+    worker and the script would record a broken change as passing."""
+    (scratch / "tests" / "test_other.py").write_text("def test_passes():\n    pass\n")
+    (scratch / "tests" / "test_verify.py").write_text(
+        "import os\n\n\ndef test_breaks():\n"
+        "    raise AssertionError(f\"ran on {os.environ.get('PYTEST_XDIST_WORKER')}\")\n"
+    )
+    _git(scratch, "add", "-A")
+    _git(scratch, "commit", "-m", "break a test")
+    # The full suite runs this test on a worker, whose name the script's pytest
+    # would inherit and print even when it started no workers.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST_XDIST")}
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--base", "main"],
+        cwd=scratch, capture_output=True, text=True, env=env,
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "test_verify.py::test_breaks" in result.stdout
+    assert "ran on gw" in result.stdout

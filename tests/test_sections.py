@@ -1218,7 +1218,8 @@ def _growth(make: "Callable[[int], str]", n: int) -> float:
 
     Each size is timed three times with garbage collection off, and the
     fastest counts. One timing failed a linear reader twice on CI's full 3.13
-    run, with ratios of 33 and 19 (#1152).
+    run, with ratios of 33 and 19 (#1152). CPU time leaves out the time other
+    programs held the CPU, so a busy machine doesn't change the ratio (#942).
     """
     import gc
     import time
@@ -1230,9 +1231,9 @@ def _growth(make: "Callable[[int], str]", n: int) -> float:
             gc.collect()
             gc.disable()
             try:
-                started = time.perf_counter()
+                started = time.process_time()
                 _sections.visible(body)
-                took.append(time.perf_counter() - started)
+                took.append(time.process_time() - started)
             finally:
                 gc.enable()
         return min(took)

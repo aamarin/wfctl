@@ -224,7 +224,8 @@ def test_the_step_table_rejects_a_row_without_a_predicate(tmp_path: Path) -> Non
         "}\n"
     )
     result = subprocess.run(
-        [sys.executable, "-m", "mypy", "--no-error-summary", str(module)],
+        [sys.executable, "-m", "mypy", "--no-error-summary",
+         "--cache-dir", str(tmp_path / "mypy"), str(module)],
         capture_output=True, text=True, cwd=Path(__file__).parent.parent,
     )
     assert result.returncode != 0, "a row without a reader type-checked"
@@ -246,7 +247,8 @@ def test_a_predicate_cannot_return_a_state_outside_the_four(tmp_path: Path) -> N
         '    return Assessment("finished")\n'
     )
     result = subprocess.run(
-        [sys.executable, "-m", "mypy", "--no-error-summary", str(module)],
+        [sys.executable, "-m", "mypy", "--no-error-summary",
+         "--cache-dir", str(tmp_path / "mypy"), str(module)],
         capture_output=True, text=True, cwd=Path(__file__).parent.parent,
     )
     assert result.returncode != 0, '"finished" type-checked as a state'

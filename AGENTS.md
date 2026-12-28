@@ -36,12 +36,25 @@ There is no setup step. `uv run` resolves the environment from `uv.lock` on
 first use:
 
 ```bash
-uv run pytest -q          # 5838 tests, ~17min
+uv run pytest -q -n 4     # 14687 tests, ~12min
 uv run ruff check wfctl/ tests/ live_scenarios/
 uv run mypy               # the folders [tool.mypy] lists
 ```
 
 Without uv: `pip install -e ".[dev]"`.
+
+`-n 4` runs the tests on four workers. Leave it out when the files take under
+about 7 seconds, since starting the workers takes longer than it saves. That limit
+is higher while other worktrees run tests. Four rather than one for each CPU,
+because other worktrees run their suites on the same machine.
+
+A test has to pass while any other test runs, so it can't write to a file in this
+repository, even one it restores afterwards. The one exception is the wheel test in
+`tests/test_live_scenarios_cli.py`, which builds here, so any other test that builds
+a wheel does it from a copy, as `tests/test_packaging.py` does. A test that a reader
+stays linear uses `cpu_time_under` in `tests/conftest.py`, since elapsed time also
+counts whatever else the machine is doing. A limit on how long a user waits
+measures elapsed time, as the 200-log test in `tests/test_timings.py` does.
 
 Use `uv run` rather than a bare `pytest`. Not because a bare run fails today — it
 does not — but because the dev deps are pinned on purpose, `ruff` to a minor. An
@@ -56,10 +69,11 @@ on 3.11 and 3.13, and runs the release note check as its own `release-note` job.
 
 This repo also declares a `verify_light` list, which runs ruff, mypy, the two
 checks, and only the tests whose names match the files the branch changed
-(`.github/scripts/changed_tests.py`). `wfctl verify --light` runs it after each
-review fix, and the pipeline asks for one full `wfctl verify` before the PR.
-A light pass is not the bar above. It skips any test whose name doesn't match
-a changed file, and the full run is what catches those.
+(`.github/scripts/changed_tests.py`). The script runs two or more test files on
+four workers, and a single one without workers. `wfctl verify --light` runs the
+list after each review fix, and the pipeline asks for one full `wfctl verify`
+before the PR. A light pass is not the bar above. It skips any test whose name
+doesn't match a changed file, and the full run is what catches those.
 
 Then `uv run wfctl doctor` — it reports drift between what wfctl installed in this
 repo and what it now ships. Exit 1 means a finding that still stands.

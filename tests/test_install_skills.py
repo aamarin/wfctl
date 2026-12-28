@@ -1860,8 +1860,10 @@ def test_doctor_errors_on_a_missing_bundle(bundle: Path, agent_dir: Path) -> Non
 
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 1
-    assert "no bundled trees" in result.output
-    assert "reinstall the package" in result.output
+    # The line names the bundle's path, so where it wraps depends on the path's length.
+    output = " ".join(result.output.split())
+    assert "no bundled trees" in output
+    assert "reinstall the package" in output
 
 
 def test_install_skills_errors_on_a_missing_bundle(bundle: Path, agent_dir: Path) -> None:
@@ -1875,7 +1877,7 @@ def test_install_skills_errors_on_a_missing_bundle(bundle: Path, agent_dir: Path
 
     result = runner.invoke(app, ["install-skills", "--agent", "claude"])
     assert result.exit_code == 1
-    assert "no bundled trees" in result.output
+    assert "no bundled trees" in " ".join(result.output.split())
     assert not (repo_root / ".wf-skills-manifest.json").exists()
     assert not (repo_root / ".agents").exists()
 
@@ -2055,7 +2057,7 @@ def test_install_summary_reports_per_layer_counts(agent_dir: Path) -> None:
 
 
 def test_a_file_beside_the_skills_is_not_counted_as_one(
-    agent_dir: Path, repo_root: Path, bundle: Path
+    agent_dir: Path, tmp_path: Path, bundle: Path
 ) -> None:
     """`NOTICES.md` has to sit inside `agents/skills` to reach an installed
     project — `install-skills` mirrors that directory and nothing above it — and
@@ -2072,7 +2074,7 @@ def test_a_file_beside_the_skills_is_not_counted_as_one(
 
     assert result.exit_code == 0
     counts = _summary_layers(result.output)["base"]
-    installed = repo_root / ".agents" / "skills"
+    installed = tmp_path / ".agents" / "skills"
     assert (installed / "NOTICES.md").exists(), "the notice still has to be installed"
     assert "1 skill" in counts and "2 skill" not in counts, counts
     assert "1 notice" in counts, counts
