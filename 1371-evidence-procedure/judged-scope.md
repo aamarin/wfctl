@@ -67,8 +67,19 @@ Dependencies: starts after #1304's report merges. **Blocks #1305.** The block co
 - **Assumed** that the four rules can be corrected without changing the accepted method. A correction that needs a different permission, or different evidence of authorship, would show it's wrong. That goes back to the maintainer.
 - **Proposed form**, for the maintainer to approve before the work starts. Write the rules as a decision table and a short exhaustive check in plain Python, and make the table part of the procedure. #1079's evaluation recommends the lightest method that can express a rule, and it found that a table alone misses failures that need several steps in order. That's why the examples below include sequences.
 - **The maintainer decides** whether the check stays in the repository. We recommend keeping it beside the report, because #1304 threw its scripts away and nobody can run them again.
-- **Effort limit:** one correction of the four rules together, and one independent check. If that check finds a new material defect, stop and bring the maintainer the defect and a recommendation. Don't start a second correction. Any review round or paid run needs its own approval.
+- **Effort limit:** this replacement of the rules, and one independent check of it on synthetic data. If that check finds another material defect, stop and report it. Any review round or paid run needs its own approval.
 - **Deliverable:** the corrected procedure, the table, the check, and a short scan with a coverage row for each criterion.
+
+### Changes to the agreed results, 2026-12-28
+
+Two corrections each left material defects, four and then five. The maintainer then approved a smaller set of rules that leaves evidence out instead of trying to save part of it: "Conservative exclusion is an intentional design decision. Obtaining sufficient reliable evidence takes priority over preserving every potentially valid contribution."
+
+Two examples changed from Yes to No for judgment:
+
+1. **4b.** The choice was judged from a transcript, and permission for it is withdrawn. Keeping the choice because the developer remembers who wrote the commit would need a rule for which answers outlive a withdrawal, and those rules kept failing. A withdrawal now ends every use of what it covers.
+2. **6.** The commit message is in the same repository as a client's module that nobody allowed. Keeping it would mean judging, one item at a time, what describes private content, and both independent checks found cases where that went wrong. The whole repository is now left out.
+
+The agreed permission boundaries didn't change. Content that was never permitted is still deleted when it's found, and content whose permission was withdrawn later still follows step 8. Cleanup may wait for the next run only after a crash or a power loss.
 
 ### Synthetic examples
 
@@ -78,22 +89,22 @@ Every example is made up. Unless a row says otherwise, the developer proposed th
 
 | # | Example | Judgment | Coding | What else must be true |
 | --- | --- | --- | --- | --- |
-| 1a | A read of the developer's repository reaches a client's private module. The client was never asked | No | No | The module's content, its temporary copy, and every excerpt and note from it are deleted when it's found |
+| 1a | A read of the developer's repository reaches a client's private module. The client was never asked | No | No | Everything the method took from the repository is deleted when the module is found: its temporary copy and every excerpt and note |
 | 1b | Control: the client gave permission, and withdraws access later | No | No | The content is set aside and deleted when its storage time runs out, as step 8 says today |
 | 2a | The commit names a human coauthor. The developer says no agent was used, and hasn't said which part they wrote | No | No | The record is Unknown |
 | 2b | Control: the same commit, and the developer names the part they wrote | Yes | Yes, for that part | Nothing from the colleague's part is credited to the developer |
 | 3a | The developer wrote the code and its commit message without an agent. The code is gone, and a stored excerpt of the message shows the choice | Yes | No | |
 | 3b | Control: the message is gone, and a stored excerpt of the code shows the choice | Yes | Yes | |
 | 4a | The developer hasn't said who wrote the commit. The only sign of an agent was in a transcript, and permission for it is withdrawn | No | No | Before the withdrawal, judgment is Yes |
-| 4b | Control: the same, but the developer says from memory that an agent wrote the commit | Yes | No | |
-| 4c | Control: the same, but the developer says they wrote it without an agent, and hasn't been shown the conflict | No | No | The sign still counts against the answer |
+| 4b | The same, but the developer says from memory that an agent wrote the commit | No (was Yes) | No | Before the withdrawal, judgment is Yes |
+| 4c | Control: the same, but the developer says they wrote it without an agent, and hasn't been shown the conflict | No | No | The choice is dropped, so a new answer doesn't bring it back |
 
 **The rules together:**
 
 | # | Problems | Example | Judgment | Coding | What else must be true |
 | --- | --- | --- | --- | --- | --- |
 | 5 | 1 and 4 | The only sign of an agent is in a private part whose owner was never asked. The developer says they wrote the commit without an agent | No | No | The content is deleted. Deleting it doesn't make the choice count |
-| 6 | 1 and 3 | The code is in a private part whose owner was never asked. The commit message is in a part the developer may read, and they wrote both | Yes | No | The code is deleted, and the message gives nothing away about the private part |
+| 6 | 1 and 3 | The code is in a private part whose owner was never asked. The commit message is in a part the developer may read, and they wrote both | No (was Yes) | No | Everything from the repository is deleted, including the message |
 | 7 | 2 and 3 | The developer named the part they wrote. The code is gone, and the stored excerpt shows only the colleague's part, which doesn't show the choice | No | No | |
 | 8 | 2 and 4 | The commit names a human coauthor. A withdrawn transcript held a sign of an agent, and the developer hasn't said who wrote what | No | No | |
 | 9 | 3 and 4 | The code is gone and the message is stored. A withdrawn transcript held the only sign of an agent, and the developer hasn't said who wrote either one | No | No | |
@@ -124,14 +135,15 @@ These come from the independent reviews of #1304. We judged them minor, and none
 
 ## Acceptance criteria
 
-- [ ] Private content whose owner never gave permission is deleted when it's found, and content whose permission was withdrawn later still follows step 8. Verified by examples 1a and 1b.
+- [ ] Private content whose owner never gave permission is deleted when it's found, along with everything else from its source, and content whose permission was withdrawn later still follows step 8. Verified by examples 1a and 1b.
 - [ ] Code with another human author counts only for the part the developer says they wrote. Verified by examples 2a and 2b.
 - [ ] A coding claim counts only while the code supports it. Verified by examples 3a and 3b.
-- [ ] A sign of an agent never makes a choice count after its source is withdrawn, and it still counts against a claim that the developer wrote the code. Verified by examples 4a to 4c.
+- [ ] A choice judged from a source whose permission is withdrawn never counts again, whether the source helped it or counted against it. Verified by examples 4a to 4c.
 - [ ] The four rules give the listed results together. Verified by examples 5 to 10, and by the five statements holding for every combination of the inputs.
-- [ ] The check can fail. Verified by running it on the rules in `149cfc0a`, where 1a, 2a, 3a, and 4a give the wrong result, and by breaking each corrected rule on purpose and seeing at least one example fail.
-- [ ] The corrections break nothing that worked. Verified by examples written again from the earlier cases #1304's report describes, since its scripts are gone. They include the six problems in its finding 6 and the results table in its finding 3.
+- [ ] The check can fail. Verified by running it on the rules in `149cfc0a`, where 1a, 2a, 3a, and 4a give the wrong result (and so does 4b, since its result changed), and by breaking each corrected rule on purpose and seeing at least one example fail.
+- [ ] The corrections break nothing that worked, apart from the evidence the maintainer agreed to give up. Verified by examples written again from the earlier cases #1304's report describes, since its scripts are gone. They include the six problems in its finding 6 and the results table in its finding 3.
 - [ ] The text gives these results, not only the check. Verified by someone who didn't write the corrections. They work out each result from the corrected procedure alone, before they see the expected ones, and record every difference. They also add at least three examples of their own that combine two or more of the rules.
+- [ ] The report lists what protects private content before it reaches a model, what those safeguards can't detect, and each risk the maintainer has to accept before real use. Verified by reading the list against the procedure.
 - [ ] Each of known limits 13 to 22 is corrected or kept as a limit, with a reason. Verified by the list in the report.
 - [ ] No real history was listed, counted, or read. Verified by the list of inputs.
 - [ ] The maintainer has read the independent result and approved the procedure for use, in a dated comment here that names the commit. Finishing the other criteria doesn't give this approval.
@@ -142,3 +154,4 @@ These come from the independent reviews of #1304. We judged them minor, and none
 - #1305, which this blocks.
 - [#1079's evaluation](https://github.com/aamarin/wfctl/blob/main/docs/architecture/scans/1079-evaluation.md) on choosing between a decision table, an exhaustive check, and a model.
 - #1062 holds the case study of #1304's reviews.
+
