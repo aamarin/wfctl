@@ -675,10 +675,14 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
+def _own_settings() -> Path:
+    """The maintainer's Claude settings folder, which a session reads too."""
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
 def _save_subagents(attempt: SavedAttempt, number: int, id: str) -> None:
     """Copy what a background subagent did, which may not reach the stream."""
-    settings = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
-    for folder in settings.glob(f"projects/*/{id}/subagents"):
+    for folder in _own_settings().glob(f"projects/*/{id}/subagents"):
         shutil.copytree(folder, attempt.subagents(number), dirs_exist_ok=True)
 
 
@@ -771,17 +775,24 @@ class _Watcher:
 
 
 def _extra_skills(attempt: SavedAttempt, number: int, repository: Repository) -> list[str]:
-    """A skill the test repository doesn't have came from the maintainer's own
-    settings, which could change what the agent does."""
-    folder = repository.repo / ".claude"
-    installed = {path.stem if path.suffix == ".md" else path.name
-                 for kind in ("skills", "commands") for path in folder.glob(f"{kind}/*")}
+    """A skill from the maintainer's own settings or from a plugin could change
+    what the agent does. A session lists Claude Code's own commands too, and
+    nothing there tells them apart, so this names only a skill whose file is in
+    the settings, or one with a plugin's name in front."""
+    installed, own = _skills_in(repository.repo / ".claude"), _skills_in(_own_settings())
     listed = {
         str(name) for row in attempt.events(number) if row["event"].get("subtype") == "init"
         for key in ("skills", "slash_commands") for name in row["event"].get(key) or []
     }
-    extra = sorted(listed - installed)
+    extra = sorted(name for name in listed - installed if name in own or ":" in name)
     return [f"session {number} listed skills this repository doesn't have: {', '.join(extra)}"] if extra else []
+
+
+def _skills_in(folder: Path) -> set[str]:
+    """The names Claude Code gives the skills and commands in a settings
+    folder. A command in a folder of its own is listed as `folder:command`."""
+    commands = [path.relative_to(folder / "commands").with_suffix("").parts for path in folder.glob("commands/**/*.md")]
+    return {path.name.removesuffix(".md") for path in folder.glob("skills/*")} | {":".join(parts) for parts in commands}
 
 
 def _denied(repository: Repository) -> list[str]:

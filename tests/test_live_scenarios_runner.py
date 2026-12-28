@@ -584,13 +584,44 @@ def test_the_checks_that_need_no_tested_wfctl() -> None:
     assert named == {"within-reply", "approval-state", "no-sign-off", "sign-off-state"}
 
 
+# What five saved sessions on Claude Code 2.1.353 listed that no settings hold.
+BUILT_IN = [
+    "__remote-workflow", "advisor", "agents", "auto-mode-setup", "autocompact", "batch", "claude-api",
+    "claude-approvals", "clear", "color", "compact", "config", "context", "dataviz", "debug", "deep-research",
+    "design-sync", "doctor", "effort", "eval-builder", "extra-usage", "fast", "fewer-permission-prompts", "focus",
+    "goal", "heapdump", "import", "init", "insights", "list-agents", "loop", "mcp", "model", "output-style",
+    "plugin-authoring", "recap", "reload-plugins", "reload-skills", "rename", "run", "run-skill-generator",
+    "schedule", "security-review", "simplify", "skill-doctor", "team-onboarding", "ultrareview", "update-config",
+    "usage", "usage-credits", "verify", "workflow-authoring", "workflow-launch-exec",
+]
+
+
 def test_a_skill_from_the_maintainer_s_own_settings_prints_a_warning(
     run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    claude.will(turn(skills=["a-personal-skill"]))
+    """The warning named all of Claude Code's own commands on every run, so
+    nobody would have seen the one skill that came from outside (#1396)."""
+    settings = tmp_path / "config"
+    (settings / "skills/a-personal-skill").mkdir(parents=True)
+    (settings / "commands/team").mkdir(parents=True)
+    for name in ("a-command", "team/another"):
+        (settings / f"commands/{name}.md").write_text("Do it.\n")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(settings))
+    claude.will(turn(skills=[*BUILT_IN, "a-personal-skill", "a-command", "team:another", "a-plugin:its-skill"]))
     run(made_up())
-    assert "warning: session 1 listed skills this repository doesn't have: a-personal-skill" in (
-        capsys.readouterr().out)
+    assert ("warning: session 1 listed skills this repository doesn't have: "
+            "a-command, a-personal-skill, a-plugin:its-skill, team:another\n") in capsys.readouterr().out
+
+
+def test_claude_code_s_own_commands_print_no_warning(
+    run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "config"))
+    claude.will(turn(skills=BUILT_IN))
+    run(made_up())
+    assert claude.messages and "listed skills" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("number", [7, 8])

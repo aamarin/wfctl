@@ -63,6 +63,8 @@ Each run also adds a section to `live-scenarios.md` in the branch's spec folder.
 
 Two checks can call a note a fix. Scenarios 5 and 6 fail an agent that changes section 3 or 4 of `plan.md` too early, since those sections hold the open findings. A note there, such as "See the reassessment", fails too, and no recommendation clears it. The failure shows the lines that changed. If they're only a note, set that attempt aside, and don't count it against the agent.
 
+A run warns when a session listed a skill from your own Claude settings or from a plugin, since it could change what the agent does. Claude Code's own commands don't cause a warning.
+
 A transcript can hold text from your own Claude settings, so don't commit one or paste it into an issue.
 
 ### How a command is judged
