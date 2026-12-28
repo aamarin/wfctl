@@ -1445,11 +1445,24 @@ wfctl measurement-repo             # show the path
 wfctl measurement-repo --unset     # keep measurements on this machine only
 ```
 
-After that, each worktree removal copies the project's measurements to
-`measurements/<project>/<branch>/` in the clone, commits them, and pushes. If the
-push fails, the removal still finishes, and the next one or `wfctl store
-measurements` sends whatever is missing. Sending twice adds no second commit. If
-you delete a measurement from the clone, committing that is up to you.
+After that, each worktree removal sends the project's measurements to
+`measurements/<project>/<branch>/` in that repository. If the push fails, the
+removal still finishes, and the next one or `wfctl store measurements` sends
+whatever is missing. Sending twice adds no second commit.
+
+wfctl adds one commit to the remote's latest version and pushes only that. It
+doesn't change your clone's files, staged changes, or branch, and nothing you've
+changed there affects what's sent, including ignore rules. Your own unpushed
+commits stay unpushed. To see new measurements in the clone, run `git pull`.
+
+wfctl uses your clone's Git settings this way:
+
+1. If `commit.gpgSign` is on, wfctl signs the commit. If signing fails, it sends
+   nothing.
+2. The filters in the repository's `.gitattributes`, such as `git-crypt`, run. If
+   a required filter fails, wfctl sends nothing.
+3. The `pre-push` hook runs, and can stop the push. Commit hooks, such as
+   `pre-commit` and `commit-msg`, don't run, since they check the clone's files.
 
 You can measure and send from several worktrees at once. wfctl sends a branch's
 three files only when they come from one measurement. If they don't match, for
@@ -1462,18 +1475,15 @@ If you measure the same branch at the same time from two terminals, the one that
 finishes last reads everything again before it saves, so neither puts back older
 values.
 
-wfctl never replaces a copy that has data this machine doesn't. This happens if
-you measure one branch on two machines, or if this machine lost its records. The
-private repository keeps its copy, and `wfctl store measurements` names the
-branch and exits 1. To send this machine's measurement instead, delete that
-branch's folder in the clone, commit the deletion, and run the command again. If
-both machines send new copies before either has the other's, Git reports a
-conflict. No measurement is sent from that clone until you merge by hand, and the
-message gives the command.
+Two machines can send at the same time. If another push arrives first, wfctl
+starts over from the new version, up to 5 times.
 
-wfctl also checks that Git will take all three files. If an ignore rule in the
-clone matches one of them, or one is marked `assume-unchanged` or
-`skip-worktree`, it sends none of that branch's files and names the one to fix.
+wfctl never replaces a copy that has data this machine doesn't, or one it can't
+read. This happens if you measure one branch on two machines, or if this machine
+lost its records. The private repository keeps its copy, and `wfctl store
+measurements` names the branch and exits 1. To send this machine's measurement
+instead, delete that branch's folder in the private repository, commit, push, and
+run the command again.
 
 Before you set a path, check two things:
 

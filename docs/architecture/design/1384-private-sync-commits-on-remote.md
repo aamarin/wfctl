@@ -40,7 +40,7 @@ wfctl builds the commit apart from the clone's files, on top of the remote's lat
 One attempt runs these steps:
 
 1. Ask the remote for its branch's latest commit, and fetch it if the clone doesn't have it.
-2. Read that commit into a temporary index, with a temporary folder as the working copy.
+2. Read that commit into a temporary index, with a temporary folder as the working copy. Both are in the clone's `.git` folder, which only holds what the clone already has.
 3. Read each branch's three measurement files from this machine, under that branch's lock.
 4. Compare them with the remote's copy, and leave out a branch that must not be replaced.
 5. Add the other branches' files to the temporary index, and make one commit whose parent is the commit from step 1.
@@ -133,6 +133,8 @@ If the user force-pushes the private branch back to an older commit while a sync
 
 If the remote has two push addresses and only one accepts a push, that run reports a failure, but the next one says everything is sent. This gap is described in #1436.
 
+If the remote fetches from one repository and pushes to another, wfctl compares with the one it fetches from. The next sync is then refused until that one has the pushed commit, and wfctl reports it.
+
 A failed sync leaves unused objects in the clone, and Git removes them on its own.
 
 ## Verification
@@ -141,7 +143,7 @@ A failed sync leaves unused objects in the clone, and Git removes them on its ow
 - Tests push from a second machine between two steps of a sync, and find both measurements on the remote.
 - Tests refuse a push, lose the answer to one, and run the sync again, and find one commit.
 - Tests sign with a real SSH key, with a key that's missing, and with a filter that changes the stored content.
-- Nobody has tried this with an NFS disk, a GPG key that asks for a passphrase, `git-crypt`, Git LFS, or a hosted Git service's rules. The tests use a local bare repository.
+- Nobody has tried this with an NFS disk, a remote that fetches from one repository and pushes to another, a GPG key that asks for a passphrase, `git-crypt`, Git LFS, or a hosted Git service's rules. The tests use a local bare repository.
 
 ## Log
 
