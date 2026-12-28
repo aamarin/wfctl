@@ -274,7 +274,7 @@ def test_a_collection_keeps_records_written_while_it_was_reading(machine: Machin
 # --- A measurement that doesn't match -----------------------------------------
 
 
-@pytest.mark.parametrize("broken", ["older-summary", "no-report", "unreadable-summary"])
+@pytest.mark.parametrize("broken", ["older-summary", "no-summary", "no-report", "no-records", "unreadable-summary"])
 def test_a_measurement_that_does_not_match_stays_here_and_is_sent_once_it_does(
     machine: Machine, broken: str,
 ) -> None:
@@ -289,8 +289,8 @@ def test_a_measurement_that_does_not_match_stays_here_and_is_sent_once_it_does(
     folder = machine.folder(BRANCH)
     if broken == "older-summary":
         (folder / SUMMARY).write_bytes(good[SUMMARY])
-    elif broken == "no-report":
-        (folder / REPORT).unlink()
+    elif broken.startswith("no-"):
+        (folder / {"no-summary": SUMMARY, "no-report": REPORT, "no-records": RECORDS}[broken]).unlink()
     else:
         (folder / SUMMARY).write_text("{")
     left = contents(folder)
@@ -310,12 +310,15 @@ def test_a_measurement_that_does_not_match_stays_here_and_is_sent_once_it_does(
     assert machine.remote_copies()[-1] == again
 
 
-def test_a_collection_killed_before_its_summary_is_not_sent(machine: Machine) -> None:
+@pytest.mark.parametrize("first", [True, False], ids=["first", "later"])
+def test_a_collection_killed_before_its_summary_is_not_sent(machine: Machine, first: bool) -> None:
     """The report has to be written before the summary. If it came last, a kill
     between them would leave a new summary that matches its records beside an
-    old report, and nothing would show it."""
+    old report, and nothing would show it. A branch's first collection leaves no
+    summary at all, and the sync used to look for branches by that file."""
     machine.choose()
-    machine.measure()
+    if not first:
+        machine.measure()
     machine.work()
     last: list[Path] = []
     real = _collect.write_atomic
@@ -331,8 +334,81 @@ def test_a_collection_killed_before_its_summary_is_not_sent(machine: Machine) ->
         with pytest.raises(KeyboardInterrupt):
             collect(machine.main, BRANCH)
 
-    assert machine.sync().exit_code == 1
+    out = machine.send(code=1)
+    assert "✗ 1 measurement not sent" in out and str(machine.folder(BRANCH)) in out
+    assert "sent 1 measurement" not in out
     assert machine.remote_copies() == []
+
+
+@pytest.mark.parametrize("theirs", [True, False], ids=["another-project", "this-project"])
+def test_files_left_staged_in_the_clone_do_not_count_as_sent(machine: Machine, theirs: bool) -> None:
+    """A sync killed between git's add and its commit leaves its files staged.
+    The next sync that didn't copy them doesn't commit them either, and it
+    counted them as sent."""
+    machine.choose()
+    if theirs:
+        machine.measure()
+        machine.sync()
+        left = machine.private / "measurements" / "other" / "9-y"
+    else:
+        machine.measure()
+        left = machine.private / "measurements" / "app" / BRANCH
+    left.mkdir(parents=True)
+    for name in FILES:
+        (left / name).write_text("half\n")
+    _git(machine.private, "add", "measurements")
+    if not theirs:
+        (machine.folder(BRANCH) / SUMMARY).write_text("{")
+    before = machine.commits()
+
+    result = machine.sync()
+
+    assert (result.state, result.sent) == ("current", 0)
+    assert result.exit_code == (0 if theirs else 1)
+    assert machine.commits() == before
+
+
+@pytest.mark.parametrize("clone", ["nothing", "older-sent", "older-staged", "older-unpushed", "half-copied"])
+@pytest.mark.parametrize("missing", [
+    [n for i, n in enumerate(FILES) if bits & 1 << i] for bits in range(7)], ids=lambda m: "-".join(m) or "none")
+def test_a_sync_never_calls_a_measurement_sent_that_is_not(
+    machine: Machine, clone: str, missing: list[str],
+) -> None:
+    """Every set of files a branch can be left with here, against every state an
+    earlier sync can leave the clone in. Either the remote has this machine's
+    three files, or the sync names the branch and exits 1."""
+    machine.choose()
+    dest = machine.private / "measurements" / "app" / BRANCH
+    if clone != "nothing":
+        older = machine.measure()
+        if clone == "older-sent":
+            machine.sync()
+        else:
+            dest.mkdir(parents=True)
+            for name in FILES[:1] if clone == "half-copied" else FILES:
+                (dest / name).write_bytes(older[name])
+        if clone in ("older-staged", "older-unpushed"):
+            _git(machine.private, "add", "measurements")
+        if clone == "older-unpushed":
+            _git(machine.private, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "m")
+    machine.measure()
+    folder = machine.folder(BRANCH)
+    for name in missing:
+        (folder / name).unlink()
+    before = machine.remote_copies()
+
+    result = machine.sync()
+
+    copies = machine.remote_copies()
+    for copy in copies:
+        whole(copy)
+    if missing:
+        assert result.exit_code == 1 and result.unsent(folder)
+        assert not copies or copies[-1] != contents(folder)
+    else:
+        assert (result.state, result.exit_code, result.unsent(folder)) == ("sent", 0, None)
+        assert copies[-1] == contents(folder)
+    assert (result.sent > 0) == (copies != before)
 
 
 # --- Who waits for whom -------------------------------------------------------
