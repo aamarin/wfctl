@@ -27,8 +27,11 @@ pipeline step and no approval of its own:
    covers the plan review only. wfctl holds `implement` while a task is
    incomplete and no testing review names the current planned part, and
    `wfctl status` gives `/testing-review` as the next command. No plan review
-   carries the findings on this path, so an open BLOCKER follows the no-spec
-   route's rule in item 2.
+   carries the findings on this path, so an open BLOCKER stops the change before
+   code, and the agent asks the person who decides it right away. The agent
+   doesn't refine the plan first, as it does on the no-spec route. Once the
+   person answers, the agent refines the plan to match, and the reviewer
+   assesses it again.
 2. On the no-spec route, step 4 of the design passes runs the testing reviewer
    after `/test-planning` and before the failing test. When a BLOCKER finding
    is open, the agent refines the plan with `/test-planning` and the reviewer
@@ -56,7 +59,7 @@ question is open, or while a review finding says the change departs from the
 testing policy, whatever its priority. wfctl's round-cap line tells the agent
 the same.
 
-Two of these stops rely on the agent for now:
+Three of these stops rely on the agent for now:
 
 1. Nothing checks which session ran the review, since the report's `Context`
    line is the reviewer's own.
@@ -64,6 +67,9 @@ Two of these stops rely on the agent for now:
    policy departure, and nothing checks who wrote an `answered:` line. The PR
    body copies each `answered:` line whole, so the maintainer reads who
    answered before the merge.
+3. If the plan review has an exception, wfctl holds `implement` on a missing or
+   outdated testing review, and not on an open BLOCKER. The `testing-review`
+   skill and `speckit.implement` tell the agent to stop there.
 
 Most open questions on the stop list are a fixed marker in a file, such as
 an `escalated:` row, and a walkthrough or review that wasn't run has none.
@@ -157,7 +163,8 @@ grant one, since the testing policy gives that authority to the maintainer
 
 The existing gates decide whether work goes on. On the spec route that is the
 plan review's BLOCKER count, and on the no-spec route it's step 4 of the design
-passes. A report on its own proves nothing about adequacy, so no step reads the
+passes. If the plan review has an exception, the person who decides an open
+BLOCKER settles it before any code. A report on its own proves nothing about adequacy, so no step reads the
 existence of `testing-review.md` as a pass.
 
 ## Considered
@@ -183,6 +190,12 @@ existence of `testing-review.md` as a pass.
 - On the no-spec route, reassessing until no BLOCKER is open. We didn't choose
   it because a finding the planning agent can't fix in one refinement is
   usually one only a person can decide, such as an outcome no source states.
+- If the plan review has an exception, letting the agent refine the plan once
+  before it asks, as the no-spec route does. We didn't choose it because a
+  restarted session would have to know whether that refinement was already used,
+  and getting that wrong allows a second one with nobody asked. The person is
+  also asked about a BLOCKER the agent could have fixed, but only when someone
+  skipped the plan review.
 - Folding the no-spec answer check from #681 into this reviewer. We didn't
   choose it because that check asks whether the change needs a spec, which is a
   separate question from whether its tests are adequate. The testing reviewer
@@ -226,3 +239,4 @@ removes none.
 - 2026-12-08  amended     — an answer that gives an expected outcome is recorded as an `answered:` line the refinement cites (PR #1030 review)
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-28  amended     — an exception for the plan review no longer lets implementation start without a testing review, wfctl holds the step, and the testing review can run on its own (#1367)
+- 2026-12-28  amended     — if the plan review has an exception, an open BLOCKER goes to the person who decides it right away, with no refinement first (maintainer's decision, #1367)
