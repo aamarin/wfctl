@@ -10,7 +10,7 @@ The maintainer clarified what this work is for (see #1302) and asked which exist
 
 ## What's missing
 
-1. **Nothing asks whether an old preference still holds.** #1305 has to tell an earlier habit from a change of mind, but work from before 2021 can't show a later change. A possible change: before a preference is confirmed, the developer says whether it still holds and whether it came from the language, framework, or tools of the time.
+1. **Nothing asks whether an old preference still holds.** #1305 has to tell an earlier habit from a change of mind, but work from before 2023 can't show a later change. A possible change: before a preference is confirmed, the developer says whether it still holds and whether it came from the language, framework, or tools of the time.
 2. **Nothing tests the purpose itself.** #1305 and #1438 check that rules trace to evidence and that an agent can use them. #1306 and #1308 measure the developer's comprehension and debugging, but the parts read don't say whether they work without AI, and #1308 tests stated preferences instead of the ones found in history.
 
 ## What can't be met with solo projects
