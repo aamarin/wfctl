@@ -1578,6 +1578,103 @@ def test_a_store_refuses_to_push_a_commit_that_holds_a_measurement(
     assert _recorded_actions(state) == []
 
 
+@pytest.mark.parametrize("address", ["the upstream", "a second push address"])
+def test_a_replaced_commit_still_shows_the_measurement_it_holds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, address: str,
+) -> None:
+    """O5. Git shows the replacement of a commit made with `git replace`, but a
+    push sends the original. So a replacement with no measurement hid one from
+    the check, and the store published it."""
+    env = _store_setup(tmp_path)
+    if address == "a second push address":
+        # The upstream already has the commit, so only the second check can find it.
+        second = _second_push_address(env, tmp_path, current=True)
+    held = _held(env, "another folder")
+    if address == "a second push address":
+        _git(env.here, "push", str(env.remote), "HEAD:refs/heads/specs-trunk")
+        _git(env.here, "fetch")
+    _git(env.here, "replace", held, _git(
+        env.here, "commit-tree", f"{held}^^{{tree}}", "-p", f"{held}^", "-m", "nothing here").strip())
+    before = _git(env.remote, "rev-parse", "specs-trunk")
+    _write(env.spec_dir, "spec.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 1, out
+    assert f"commit {held} holds a measurement" in out.splitlines()[0]
+    assert _git(env.remote, "rev-parse", "specs-trunk") == before
+    if address == "a second push address":
+        assert _measurements_in(_remote_paths(second)) == set()
+
+
+def test_a_replacement_that_holds_a_measurement_does_not_stop_a_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O5. The push sends the original commit, which holds no measurement, so
+    there is nothing for the user to undo."""
+    env = _store_setup(tmp_path)
+    _write(env.here / "360-other", "spec.md")
+    clean = _commit(env.here)
+    held = _held(env, "another folder")
+    _git(env.here, "reset", "-q", "--hard", clean)
+    _write(env.here / "360-other", "plan.md")
+    _commit(env.here)
+    _git(env.here, "replace", clean, _git(
+        env.here, "commit-tree", f"{held}^{{tree}}", "-p", f"{clean}^", "-m", "holds one").strip())
+    _write(env.spec_dir, "spec.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 0, out
+    assert f"{BRANCH}/spec.md" in _remote_files(env.remote)
+    assert _measurements_in(_remote_paths(env.remote)) == set()
+
+
+@pytest.mark.parametrize("check", [1, 2], ids=["the-upstream", "a-second-push-address"])
+def test_the_commit_a_store_checks_is_the_one_it_pushes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, check: int,
+) -> None:
+    """O5. Other worktrees commit to the same spec store, and an older wfctl
+    commits measurements. One that lands after the check was pushed unread. It
+    stays on this machine, and the next store refuses it."""
+    env = _store_setup(tmp_path)
+    remotes = [env.remote]
+    if check == 2:
+        remotes.append(_second_push_address(env, tmp_path, current=True))
+    _write(env.spec_dir, "spec.md")
+    real = subprocess.run
+    checks: list[str] = []
+    late: list[str] = []
+
+    def commits_after_the_check(argv: list[str], **kwargs: object) -> object:
+        done = real(argv, **kwargs)  # type: ignore[call-overload]
+        if "log" in argv and "--diff-filter=d" in argv:
+            checks.append(real(["git", "-C", str(env.here), "rev-parse", "HEAD"],
+                               capture_output=True, text=True, check=True).stdout.strip())
+            if len(checks) == check:
+                monkeypatch.setattr(_spec_store.subprocess, "run", real)
+                late.append(_held(env, "another folder"))
+        return done
+
+    monkeypatch.setattr(_spec_store.subprocess, "run", commits_after_the_check)
+
+    result = _store(env)
+
+    monkeypatch.setattr(_spec_store.subprocess, "run", real)
+    assert late, "nothing was committed after the check"
+    assert result.outcome == "stored", result.message
+    for remote in remotes:
+        assert _git(remote, "rev-parse", "specs-trunk").strip() == checks[-1]
+        assert _measurements_in(_remote_paths(remote)) == set()
+    assert result.sha and checks[-1].startswith(result.sha)
+
+    _write(env.spec_dir, "plan.md")
+    again = _store(env)
+
+    assert again.outcome == "holds_measurement" and again.commits == (late[0],)
+    assert _measurements_in(_remote_paths(env.remote)) == set()
+
+
 def test_the_printed_commands_clear_every_branchs_held_commit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
