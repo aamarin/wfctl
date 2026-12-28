@@ -1658,7 +1658,29 @@ def test_a_folder_whose_only_change_is_a_measurement_reads_as_stored(
     assert out.splitlines() == [
         "✓ spec dir already stored on origin/specs-trunk",
         "ℹ left out 2 measurement files, which stay private",
+        *(["ℹ the spec store still has an older copy of measurement.json; to take it out, "
+           "move the file out of the folder and store again"] if tracked else []),
     ]
+
+
+def test_untracking_a_stored_measurement_says_the_old_copy_is_still_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O4. A user who untracks an old measurement and keeps the file expects it
+    gone from the public store. Git commits what's on disk, so the store can't
+    send that deletion, and saying only that it stays private would be false."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md", _DATA)
+    _commit(env.here)
+    _git(env.here, "push")
+    _git(env.here, "rm", "-q", "--cached", f"{BRANCH}/{_DATA}")
+
+    _, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert "the spec store still has an older copy of measurement.json" in out
+    (env.spec_dir / _DATA).unlink()
+    assert _store(env).outcome == "stored"
+    assert f"{BRANCH}/{_DATA}" not in _remote_files(env.remote)
 
 
 def test_a_store_that_cannot_list_the_unpushed_commits_pushes_nothing(
