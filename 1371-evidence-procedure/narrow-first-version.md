@@ -43,7 +43,7 @@ Discarding deletes the run's folder: the copies, notes, answers, candidates, rep
 
 **This changes an earlier decision.** Before this, content whose permission was withdrawn was set aside until its storage date, and content nobody permitted was deleted at once. Here, both are deleted at once. The reason recorded still says which one it was.
 
-A new run starts from nothing. We propose at most one restart, with the maintainer approving its source list. The report has to say that it was a second attempt, because the developer remembers what the first one showed.
+A new run starts from nothing. We propose at most one restart, with the maintainer approving its source list. The report has to say that it was a second attempt, because the developer remembers what the first one showed. A run that stopped before anything was sent to a model showed nothing, so it doesn't use up the restart, and the report still counts it.
 
 ## What stays on disk
 
@@ -102,7 +102,7 @@ What counts in a project that can be read:
 
 **One question has to change.** The procedure asks "Did you write this without an agent?" When a contributor's pull request is squashed or applied by hand, the commit can name only the developer. The question should be "Did you write all of this yourself, without an agent or another person?"
 
-Pull request discussions follow the same table. They're worth including, because a small project's commit messages often leave out the reason. Other people's names are replaced with roles, and the report quotes only the developer.
+Pull request discussions follow the same table. They're worth including, because a small project's commit messages often leave out the reason. Other people's names are replaced with roles. The report copies nothing from a source, and it can quote only what the developer said during the run.
 
 ## What protects content before a model receives it
 
