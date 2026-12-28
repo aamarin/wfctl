@@ -18,7 +18,8 @@ description from this project's template."
 ## Order
 
 `finishing-a-development-branch` owns the integration decision and everything up
-to the push. This skill owns the body. Run that skill first, unmodified —
+to the push. This skill owns the body. Run that skill first, with one check added
+before its push, which the third note below gives —
 `.agents/skills/finishing-a-development-branch/SKILL.md`. It verifies the tests,
 detects the environment and determines the base branch, and its Option 2 ends at
 
@@ -35,8 +36,8 @@ Pick up there. Three notes on running it from here:
 - Before its push, read the message of each commit the branch adds, and do the
   same before each later push. GitHub closes an issue named with a closing keyword
   in a commit message once the commit reaches the default branch, whatever the PR
-  body says. If a commit would close an issue the PR only partly delivers, reword
-  it before you push it. A reworded commit and every commit after it get new IDs,
+  body says. If a commit would close an issue that Step 4 says to leave open,
+  reword it before you push it. A reworded commit and every commit after it get new IDs,
   so each review group has to review it again. That's why this check comes before
   Step 1.
 
@@ -861,11 +862,12 @@ is something else, the keyword is verified by reading the body — the tracker's
 own link, if it draws one, is not this field.
 
 A PR that says `Part of` closes nothing, so its list is empty. If the list
-names an issue the PR only partly delivers, take the closing keyword out of the
+names an issue that Step 4 says to leave open, take the closing keyword out of the
 body. The list leaves out a keyword in a commit message. If a pushed commit has
-one for an issue the PR only partly delivers, don't rewrite the pushed commit. Tell
-the maintainer that the merge will close the issue, and that someone has to reopen
-it.
+one for such an issue, don't rewrite it on your own. Tell the maintainer that the
+merge will close the issue, and say so in the PR body too. They can have you
+rewrite the commit before the merge, which takes a force-push and another review,
+or reopen the issue after it.
 
 An empty sidebar here is this step unfinished, not a PR that happens to have no
 attributes.
@@ -881,8 +883,15 @@ reports that. After each push, read the whole body again and update these:
 3. its follow-ups, including any issue filed since the last edit
 4. whether it still closes its issue, as Step 4 says
 
-Before you recommend a merge, compare the commit the body names with the PR's
-newest commit. If only a merge from the trunk came after it, say so.
+## Before you recommend a merge
+
+This applies to a PR you opened and to one you were asked to look at. Compare the
+commit the body names with the PR's newest commit. If only a merge from the trunk
+came after it, say so. Then assess the delivery as
+`.agents/skills/resolving-engineering-findings/references/delivery-assessment.md`
+says, and give the maintainer its two answers, whether the PR is ready to merge and
+whether the issue is ready to close. If you did this in `/pre-open` and nothing it
+relied on has changed, use that result.
 
 ## Red flags
 

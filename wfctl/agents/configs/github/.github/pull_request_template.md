@@ -116,10 +116,10 @@ change. Otherwise tick the box that applies.
 Use the tracker's closing keyword only if every criterion and the goal of the
 issue have evidence now, or the maintainer accepted the gap. Otherwise, write
 "Part of" with the issue, and say what's left and who closes it. A PR closes at
-most one issue, plus its parent epic if it finishes the epic. It finishes the
-epic when every parent acceptance criterion and the epic's goal have evidence,
-including any manual step the code can't do. If the epic still has outstanding
-work, list it here and close it by hand. Reference related issues without a closing keyword.
+most one issue, plus its parent epic if it finishes the epic. The same rule
+decides whether it closes the epic, including any manual step the code can't do.
+If the epic still has outstanding work, list it here and close it by hand.
+Reference related issues without a closing keyword.
 
 Also list follow-ups you're leaving, and anything working on this change
 turned up in passing, such as a second instance of a bug, with whether you

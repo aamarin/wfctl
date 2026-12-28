@@ -100,10 +100,10 @@ def test_the_assessment_keeps_an_unfixed_security_case_out_of_the_pr_body() -> N
     assert "step 6 of `SKILL.md`" in text
 
 
-def test_pre_open_reads_the_issue_the_pr_will_close_without_adding_it_to_the_scope() -> None:
+def test_the_assessment_reads_the_issue_the_pr_will_close_without_adding_it_to_the_scope() -> None:
     """#1395 closed #1392 from a branch that had saved #1245's text, so nothing
     read #1392's criteria. Reading them mustn't turn them into agreed work."""
-    section = _section(_SKILLS / "pre-open" / "SKILL.md", "\n## Go through the agreed criteria\n")
+    section = _section(_ASSESSMENT, "\n## Read these first\n")
     assert "will close a different issue" in section
     assert "don't add to the agreed scope" in section
 

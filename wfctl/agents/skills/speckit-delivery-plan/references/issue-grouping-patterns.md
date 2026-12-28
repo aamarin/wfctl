@@ -92,9 +92,9 @@ Parent issue (#251): umbrella, stays open until all PRs merge
 - PR 2 description: `Closes #266`
 - PR 3 description: `Closes #267, Closes #251`
 
-A PR that delivers only part of its issue says `Part of` instead. The parent close
-is allowed only on the final PR, and only when every parent acceptance criterion and
-the epic's goal have evidence.
+These are the planned forms. When each PR opens, `opening-a-change` Step 4 decides
+whether it closes its issue or says `Part of`. The parent close follows the same
+rule, and only the final PR can carry it.
 
 ---
 

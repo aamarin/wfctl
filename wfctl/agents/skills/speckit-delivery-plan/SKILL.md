@@ -214,8 +214,8 @@ issue. **Never close multiple issues from one PR.**
 ## Issue Grouping Rules
 
 **The rule: plan one issue for each PR.** A PR closes at most one issue, plus its
-parent epic if it finishes the epic. If a PR delivers only part of its issue, it
-says "Part of" and the issue stays open.
+parent epic if it finishes the epic. When the PR opens, `opening-a-change` Step 4
+decides whether it closes the issue or says "Part of".
 
 | Pattern | When to use | Result |
 |---------|------------|--------|

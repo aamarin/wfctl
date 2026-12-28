@@ -35,19 +35,12 @@ agreed outcome needs it, go back and finish it. Otherwise leave it open and
 name it in the PR body. `.agents/skills/resolving-engineering-findings/SKILL.md`
 step 9 says when the work is enough.
 
-If the PR will close a different issue from the one `agreed-scope.md` holds,
-read that issue's criteria too. They don't add to the agreed scope. A criterion
-with no evidence means the PR can't close that issue yet.
-
-Then read the goal of the issue the PR will close. Name one realistic case where
-every criterion is met and the goal still fails, such as a check that passes its
-saved examples and misses an answer that is only partly written. Say which
-evidence rules that case out. If nothing does, the goal is unproven, and the PR
-body says so. This is a few sentences for the PR body, and it doesn't call for
-another review round. If the case is a security weakness that isn't fixed, keep
-its details out of the PR body and handle it as
-`.agents/skills/resolving-engineering-findings/SKILL.md` step 6 says. The body
-says only that the goal is unproven.
+Then assess the delivery as
+`.agents/skills/resolving-engineering-findings/references/delivery-assessment.md`
+says. It covers what counts as evidence, how to look for a case where the goal
+still fails, and an issue the PR will close that's different from the one
+`agreed-scope.md` holds, whose criteria don't add to the agreed scope. A small
+change with evidence for each criterion needs a few sentences.
 
 ## 2. Run the checks
 
