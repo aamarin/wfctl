@@ -438,6 +438,9 @@ class _Batch:
         self.repo_root = repo_root
         self.emit = emit
         self.current: str | None = None
+        # The signal the handler got, kept because the exception it raises can
+        # be lost. `stop_if_signalled` reads it.
+        self.signum: int | None = None
         # Absolute, since the command runs in the copy.
         self.faults = state.resolve() / "faults"
         self.work = self.faults / "work"
@@ -634,6 +637,9 @@ class _Batch:
             self.tmp = make_run_temp(self.work, self.run_id)
         tmp = self.tmp
         env = {**os.environ, "TMPDIR": str(tmp), "TMP": str(tmp), "TEMP": str(tmp)}
+        # Starting the command is the step that can take minutes, so a signal
+        # lost in the short git steps before it has to stop the batch here.
+        self.stop_if_signalled()
         return run_command(argv, self.copy.path, limit, log, started, ended, env=env)
 
     def record(self, entry: _Pending, outcome: Outcome, **fields: object) -> bool:
@@ -669,6 +675,14 @@ class _Batch:
             # one, so a lock still listing it changes nothing.
             pass
         return True
+
+    def stop_if_signalled(self) -> None:
+        """Raise `_Stopped` for a signal whose own `_Stopped` was lost.
+
+        Python prints and drops an exception raised while it frees an object,
+        such as the `Popen` of a git step that just ended."""
+        if self.signum is not None:
+            raise _Stopped(self.signum)
 
     def stopped(self, pending: list[_Pending], signum: int) -> None:
         """Record every reserved ID that has no record as `inconclusive`,
@@ -828,11 +842,13 @@ def _guarded(batch: _Batch, pending: list[_Pending], body: Callable[[], None]) -
         # git, a second exception could leave `Popen`'s wait lock taken, and
         # the wait for git would never end (#1440).
         if not _stopping():
+            batch.signum = signum
             raise _Stopped(signum)
 
     previous = {sig: signal.signal(sig, stop) for sig in STOP_SIGNALS}
     try:
         body()
+        batch.stop_if_signalled()
         return 0
     except _Stopped as stopped:
         _ignore_signals()

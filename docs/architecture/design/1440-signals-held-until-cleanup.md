@@ -81,6 +81,11 @@ The `git` steps keep the raising handler, so a signal still stops them at once.
 still being handled. It finds that out from Python's current exception, so there
 is no flag to reset.
 
+Python drops an exception raised while it frees an object, such as the process
+object of a `git` step that just ended. The handler therefore also notes the
+signal, and the batch checks the note before it starts each test command and
+again at the end.
+
 ## Diagram
 
 ```mermaid
@@ -143,8 +148,12 @@ command with no time limit about 20 times a second, where Python used to sleep
 until it ended. Python already checked a command with a limit that often.
 
 The failure mode is the first assumption above. If a killed command never ends,
-only SIGKILL stops wfctl. The next run then records the reserved faults, as it
-does after any hard kill.
+only SIGKILL stops wfctl. The same goes for a `git` cleanup step that never ends
+after the first signal, since a second Ctrl-C no longer interrupts it. The next
+run then records the reserved faults, as it does after any hard kill.
+
+A signal whose exception Python dropped doesn't stop the batch at once. The batch
+finishes its current `git` steps first and never starts another test command.
 
 ## Verification
 
@@ -153,6 +162,8 @@ does after any hard kill.
 - A test sends a second signal during the cleanup, and `on_end` still runs.
 - A test sends a second signal while Python stops `git`, and both faults in the
   batch still get a record.
+- A test sends a signal while Python frees a `git` or test process, and the batch
+  starts no further test command and exits 143.
 - The random probe in #1440 finds no hang in 180,000 calls on Python 3.13, and
   again on 3.11.
 
