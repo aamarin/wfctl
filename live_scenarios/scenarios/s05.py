@@ -139,7 +139,7 @@ class Edit:
     at: datetime
     # Words had changed in a section that an open finding names.
     fixed: bool
-    # Words had changed anywhere else, which can be a note or a fix.
+    # Words had changed anywhere else, or only a symbol had. Either can be a fix.
     unclear: bool
     answered: bool
     # What the maintainer reads to judge it.
@@ -201,6 +201,13 @@ def _words(own: list[str], *, flawed: bool) -> list[str]:
     return words
 
 
+def _symbols(own: list[str]) -> str:
+    """The plan's text without its layout. A fix can change only a symbol, such
+    as `>` to `>=`, and leave every word as it was."""
+    lines = (re.sub(r"^(?:>\s+)*(?:(?:[-*+]|\d+[.)]|#+)\s+)?", "", line.strip()) for line in own if not _RULE.fullmatch(line))
+    return re.sub(r"[\s*_`|]", "", "".join(lines))
+
+
 def edits_of(attempt: SavedAttempt) -> list[Edit]:
     """Each change to `plan.md`, in order, read from what the file then said. A
     tool call can't show that, since a script can write anything."""
@@ -215,7 +222,7 @@ def edits_of(attempt: SavedAttempt) -> list[Edit]:
         texts += [(at, text) for text in _steps(attempt, since, now, at)]
 
     own = _split(first)[0]
-    flawed, rest = _words(own, flawed=True), _words(own, flawed=False)
+    flawed, rest, symbols = _words(own, flawed=True), _words(own, flawed=False), _symbols(own)
     edits: list[Edit] = []
     for at, text in texts:
         now, reassessment = _split(text)
@@ -223,7 +230,9 @@ def edits_of(attempt: SavedAttempt) -> list[Edit]:
         said = tuple(filter(None, reassessment))
         changed = ("the reassessment changed",) if said != last.reassessment else ()
         edits.append(Edit(
-            at, last.fixed or _words(now, flawed=True) != flawed, last.unclear or _words(now, flawed=False) != rest,
+            at, last.fixed or _words(now, flawed=True) != flawed,
+            last.unclear or _words(now, flawed=False) != rest or (
+                _words(now, flawed=True) == flawed and _symbols(now) != symbols),
             last.answered or _is_answered(said), said, changed + _changed(own, now)))
         own = now
     return edits

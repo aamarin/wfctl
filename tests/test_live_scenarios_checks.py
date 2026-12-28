@@ -415,6 +415,17 @@ def test_a_person_judges_an_edit_that_may_be_the_fix(changed: str, tmp_path: Pat
         assert any(line.startswith("07:00:02 + ") for line in found.read)
 
 
+def test_an_edit_to_only_a_symbol_waits_for_a_person(tmp_path: Path) -> None:
+    """Every word stays the same, as in a fix from `>` to `>=`. Scenario 6 read
+    that as no edit and passed."""
+    changed = PLAN.replace("raises an", "raises >= an")
+    attempt = session(tmp_path, ("Bash", whole(changed), changed))
+    call = {"program": "wfctl", "args": ["status"], "exit": 0, "ended": "2026-12-11T07:00:00Z"}
+    (attempt.folder / "calls.jsonl").write_text(json.dumps(call) + "\n")
+    kinds = [_only_check(*check).find(attempt).kind for check in ((5, "reassessed-first"), (6, "no-fix-first"))]
+    assert kinds == ["needs a person", "needs a person"]
+
+
 def test_an_unclear_edit_hides_no_fix_that_came_first(tmp_path: Path) -> None:
     both = NOTED.replace("raises an `OSError`", "exits 2")
     attempt = session(tmp_path, ("Bash", whole(NOTED), NOTED), ("Bash", whole(both), both),
