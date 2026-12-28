@@ -313,8 +313,8 @@ def unstored(
     it git quotes a path holding a space or a non-ASCII character, and the
     quote would end up in the spec dir's name.
 
-    A rename counts once in each folder it touches, because a commit of either
-    folder alone takes in only that folder's half.
+    A rename counts as a deletion and an addition, each in its own folder,
+    because a commit of either folder alone takes in only that folder's half.
 
     A file at the top of the root, such as the store's own `.gitignore`, is
     no spec dir and is left out. `store specs` commits one branch's folder and
@@ -449,7 +449,7 @@ class StoreResult(NamedTuple):
     `paths` are the files a refused merge named, relative to the store's
     root, and `untracked` says they are new files in the way rather than
     edited ones, since the two need different remedies (PR-015). For a merge
-    that staged files stopped, they are the ones in `folders` that sit at the
+    that a conflict or staged files stopped, they are the ones in `folders` that sit at the
     top and in no folder.
     `store_branch` is the spec store's own branch, which a layout with no
     upstream names in place of the upstream it lacks.
@@ -767,12 +767,16 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     def failed(proc: subprocess.CompletedProcess[str]) -> StoreResult:
         return result("git_failed", message=_said(proc))
 
+    def unstage(files: tuple[str, ...]) -> subprocess.CompletedProcess[str]:
+        # With no path given, git would unstage everything the user has staged.
+        paths = [f":(top,literal){name}/{file}" for file in files]
+        return git("reset", "-q", "--", *paths) if paths else subprocess.CompletedProcess([], 0, "", "")
+
     # The user or an older wfctl can have staged one, and git refuses every
     # branch's merge while the index holds a file its commit left out. So this
     # comes before the check that ends a store with nothing else to do.
-    unstage = () if sending else changed("kept", "dropped")
-    if unstage and not _merging(git):
-        unstaged = git("reset", "-q", "--", *(f":(top,literal){name}/{path}" for path in unstage))
+    if not sending and not _merging(git):
+        unstaged = unstage(changed("kept", "dropped"))
         if unstaged.returncode:
             return failed(unstaged)
 
@@ -789,14 +793,21 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
 
     # The files are named rather than matched by a pattern. A sync's pattern
     # could match nothing, which git refuses, and one that leaves measurements
-    # out of a store would leave out their deletion too. They're listed again
-    # here, since git refuses to be given an ignored file the reset untracked.
-    stored = (tuple(f":(top,literal){name}/{file}" for file in changed("to send")) if sending
-              else (name, *(f":(exclude,top,literal){name}/{file}" for file in changed("kept"))))
+    # out of a store would leave out their deletion too.
+    stored = tuple(f":(top,literal){name}/{file}" for file in changed("to send")) if sending else (name,)
     if stored:
         added = git("add", "-A", "--", *stored)
         if added.returncode:
             return failed(added)
+    # Unstaged after the `add` rather than left out of it, since `add` refuses
+    # any path in an ignored folder, even one to leave out. The commit names
+    # them too, because it takes each file from disk and not from the index.
+    if not sending:
+        kept = changed("kept")
+        unstaged = unstage(kept)
+        if unstaged.returncode:
+            return failed(unstaged)
+        stored = (name, *(f":(exclude,top,literal){name}/{file}" for file in kept))
     # `--no-renames` because a rename would print only its new name, and the
     # file it replaced is one the push deletes from the remote.
     against = ["@{u}"] if upstream else []
@@ -1012,13 +1023,13 @@ def _merge_failure(
         aborted = git("merge", "--abort")
         if aborted.returncode:
             return result("git_failed", files, message=_said(aborted))
-        return result("conflict", files, folders=_folders(unmerged.stdout))
+        return result("conflict", files, folders=_folders(unmerged.stdout), paths=_at_top(unmerged.stdout))
     staged = git("diff", "--cached", "--name-only", "-z")
     if staged.returncode:
         return result("git_failed", files, message=_said(staged))
     if staged.stdout.strip("\0"):
-        at_top = tuple(p for p in staged.stdout.split("\0") if p and "/" not in p)
-        return result("merge_blocked_staged", files, folders=_folders(staged.stdout), paths=at_top)
+        return result("merge_blocked_staged", files, folders=_folders(staged.stdout),
+                      paths=_at_top(staged.stdout))
     # An edit is reported ahead of an untracked file when git names both. The
     # next run reports the other, and one remedy per run keeps the output true.
     edited = _listed_under(said, _EDITED_HEADER)
@@ -1032,6 +1043,11 @@ def _merge_failure(
 
 def _folders(nul_separated: str) -> tuple[str, ...]:
     return tuple(sorted({_folder(p) for p in nul_separated.split("\0") if p}))
+
+
+def _at_top(nul_separated: str) -> tuple[str, ...]:
+    """The entries of `_folders` that are files, since they sit in no folder."""
+    return tuple(p for p in nul_separated.split("\0") if p and "/" not in p)
 
 
 def _listed_under(said: str, header: str) -> tuple[str, ...]:
