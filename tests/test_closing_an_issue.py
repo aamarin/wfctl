@@ -226,7 +226,11 @@ _ACCEPTED_GAP = {
     "delivery-plan-existing-issue": (
         "wfctl/agents/skills/speckit-delivery-plan/SKILL.md",
         "\n## Process (7 Steps)\n",
-        ("That's the plan, and `opening-a-change` Step 4 decides the form when the PR opens.",),
+        (
+            "That's the plan, and `opening-a-change` Step 4 decides the form when the PR opens.",
+            "If the existing issue covers more work, `Closes With` says the PR references that issue"
+            " rather than closing it",
+        ),
     ),
     "delivery-plan-checklist": (
         "wfctl/agents/skills/speckit-delivery-plan/SKILL.md",
@@ -313,9 +317,10 @@ def test_each_place_that_closes_an_issue_allows_a_gap_the_maintainer_accepted(pl
 # `speckit-delivery-plan` has a Step 4 of its own.
 _SHOWS_A_FORM = ("Closes #", "`Closes`", "closing keyword", '"Part of"')
 _GIVES_THE_CONDITION = (
-    "the goal have evidence",
-    "the goal of the issue have evidence",
-    "maintainer-accepted gap",
+    "the goal have evidence now, or the maintainer accepted the gap",
+    "the goal of the issue have evidence now, or the maintainer accepted the gap",
+    "the goal have evidence, or the user accepted the gap",
+    "evidence or a maintainer-accepted gap",
     "`opening-a-change` Step 4",
 )
 
@@ -325,8 +330,9 @@ def test_every_shipped_file_that_shows_a_closing_keyword_gives_the_condition() -
     condition, after a search by hand had missed it. So this reads every section
     of every shipped file. It can't tell two places in one section apart, and it
     can't see a place that uses none of the words in `_SHOWS_A_FORM`, such as the
-    specify step's reminder. The table above holds those. It also can't show that
-    an agent follows the condition."""
+    specify step's reminder, or a section that covers the issue and leaves out its
+    epic. The table above holds the ones we know of. It also can't show that an
+    agent follows the condition."""
     agents = _ROOT / "wfctl" / "agents"
     shown, missing = 0, []
     for path in sorted(agents.rglob("*.md")):
@@ -349,6 +355,23 @@ def test_the_digest_asks_for_a_reread_and_for_no_bare_closing_keyword() -> None:
     digest = _prose((_SKILLS / "opening-a-change" / "digest.md").read_text())
     assert "the closing keyword your tracker parses" not in digest
     assert "Reread the body after each push" in digest
+
+
+def test_the_digest_lets_the_template_decide_which_section_to_leave_out() -> None:
+    """The digest has almost no room left under its 500 characters. A trim to
+    'unless "Omit" applies' lost that the template's own line decides, so it could
+    read as the agent's choice (#1419)."""
+    digest = _prose((_SKILLS / "opening-a-change" / "digest.md").read_text())
+    assert '"N/A" over deletion unless its "Omit" line holds' in digest
+
+
+def test_the_tracker_reminder_doesnt_say_every_unattended_run_closes_the_issue() -> None:
+    """The reminder said a run nobody is watching goes ahead. An automatic restart
+    leaves the tracker alone, so a user could be told an issue was closed when it
+    wasn't (#1419)."""
+    path = _ROOT / "wfctl" / "agents" / "commands" / "speckit.specify.md"
+    section = _section(path, "\n## When you remind the user about the tracker\n")
+    assert "goes ahead" not in section
 
 
 def test_end_session_puts_a_closing_keyword_in_a_commit_only_on_evidence() -> None:
