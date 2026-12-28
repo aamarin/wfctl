@@ -463,6 +463,22 @@ def test_an_empty_private_repository_asks_for_a_first_commit(sync: Sync) -> None
     assert "it has no commits yet, so make one and push it" in sync.choose(sync.tmp / "new", code=1)
 
 
+def test_a_conflict_in_a_file_at_the_top_is_not_called_a_folder(sync: Sync) -> None:
+    """O19. The same wording as a staged file, on the other path that names one."""
+    for repo, text in ((sync.tmp / "elsewhere", "theirs\n"), (sync.private, "mine\n")):
+        if repo != sync.private:
+            _git(sync.tmp, "clone", "-q", str(sync.remote), str(repo))
+        (repo / "notes.md").write_text(text)
+        _git(repo, "add", "notes.md")
+        _git(repo, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "notes")
+        if repo != sync.private:
+            _git(repo, "push", "-q")
+    sync.saved("41-x")
+    sync.choose()
+
+    assert "merge conflicts in notes.md;" in sync.send(code=1)
+
+
 def test_a_conflict_in_the_private_repository_says_how_to_clear_it(sync: Sync) -> None:
     """O17. Two machines can measure one branch. Running the command again
     fails the same way, for every branch, until the user merges by hand."""

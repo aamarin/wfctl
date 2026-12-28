@@ -1683,6 +1683,41 @@ def test_untracking_a_stored_measurement_says_the_old_copy_is_still_there(
     assert f"{BRANCH}/{_DATA}" not in _remote_files(env.remote)
 
 
+@pytest.mark.parametrize("untracked", [True, False], ids=["untracked", "tracked"])
+@pytest.mark.parametrize("rule, name", [
+    (_DATA, _DATA), (_DATA, f"measurements/42-child/{_DATA}"),
+    ("measurements/", f"measurements/42-child/{_DATA}"),
+])
+@pytest.mark.parametrize("where", [".gitignore", "info/exclude"])
+def test_an_ignored_measurement_stays_out_and_the_rest_is_stored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, where: str, rule: str, name: str, untracked: bool,
+) -> None:
+    """O4. Git status lists an untracked and ignored file only as deleted, and
+    `git commit` with a path takes it from disk anyway, so the store committed
+    the private figures. And `git add` refuses to be given a file in an
+    ignored folder, so a rule for the folder failed the store every time."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md", name)
+    _commit(env.here)
+    _git(env.here, "push")
+    if untracked:
+        _git(env.here, "rm", "-q", "--cached", f"{BRANCH}/{name}")
+    ignore = env.spec_dir / where if where == ".gitignore" else env.here / ".git" / where
+    ignore.write_text(f"{rule}\n")
+    _write(env.spec_dir, name, text="private figures\n")
+    _write(env.spec_dir, "plan.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 0, out
+    assert f"{BRANCH}/plan.md" in _remote_files(env.remote)
+    assert "private figures" not in _git(env.here, "log", "-p", "--format=")
+    assert f"the spec store still has an older copy of {name}" in out
+    assert _git(env.here, "diff", "--cached", "--name-only") == ""
+    assert _store(env).outcome == "already_stored"
+    assert _spec_store.unstored(env.here, ["."]) == []
+
+
 @pytest.mark.parametrize("edited", [True, False], ids=["edited", "unedited"])
 @pytest.mark.parametrize("rule", [".gitignore", "info/exclude"])
 def test_an_untracked_and_ignored_measurement_is_never_committed(
