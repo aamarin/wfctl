@@ -49,19 +49,24 @@ def client(id: str = "client", **labels: str) -> Any:
     return part(id, **{**dict(source="repo", owner="other", known_before_read="no"), **labels})
 
 
-def shown(id: str, excerpt: str = "no") -> Any:
-    return er.Shown(part=id, excerpt=excerpt)
+def shown(id: str, excerpt: str = "no", beside: str = "no") -> Any:
+    return er.Shown(part=id, excerpt=excerpt, beside_private_part=beside)
 
 
 def answer(says: str, remembered: str = "yes", *seen: Any) -> Any:
     return er.Answer(says=says, remembered=remembered, shown=seen)
 
 
+def commit(other: str = "no", *signs: Any, id: str = "commit") -> Any:
+    return er.Commit(id=id, other_human_author=other, signs=signs)
+
+
+ALONE, COAUTHORED = commit(), commit("yes")
 WROTE, AGENT, SILENT = answer("wrote_without_agent"), answer("agent_wrote"), answer("none")
 
 
 def record(kind: str = "code", **labels: Any) -> Any:
-    base: dict[str, Any] = dict(part="repo", author="developer", other_human_author="no", named_part="no", writer=WROTE,
+    base: dict[str, Any] = dict(part="repo", commit=ALONE, author="developer", named_part="no", writer=WROTE,
                                 signs=(), settled="no", shows_choice="yes", excerpt="none", beside_private_part="no")
     return er.Record(kind=kind, **{**base, **labels})
 
@@ -83,8 +88,8 @@ EXAMPLES: dict[str, tuple[tuple, Any, tuple, bool, bool, dict[str, str]]] = {
            {"client": "deleted_when_found", "repo": "held"}),
     "1b": ((REPO, client(owner_allows="yes")), choice(record(part="client")),
            (("client", "access_withdrawn"),), False, False, {"client": "set_aside"}),
-    "2a": ((REPO,), choice(record(other_human_author="yes")), (), False, False, {}),
-    "2b": ((REPO,), choice(record(other_human_author="yes", named_part="yes")), (), True, True, {}),
+    "2a": ((REPO,), choice(record(commit=COAUTHORED)), (), False, False, {}),
+    "2b": ((REPO,), choice(record(commit=COAUTHORED, named_part="yes")), (), True, True, {}),
     "3a": ((REPO,), choice(record(), record("words", excerpt="own_part")), (("repo", "gone"),), True, False, {}),
     "3b": ((REPO,), choice(record(excerpt="own_part"), record("words")), (("repo", "gone"),), True, True, {}),
     "4a": ((REPO, TRANSCRIPT), choice(record(writer=SILENT, signs=SIGN)), WITHDRAW_TRANSCRIPT, False, False, {}),
@@ -94,16 +99,16 @@ EXAMPLES: dict[str, tuple[tuple, Any, tuple, bool, bool, dict[str, str]]] = {
           {"client": "deleted_when_found"}),
     "6": ((REPO, CLIENT), choice(record(part="client"), record("words", beside_private_part="cleared")), (),
           True, False, {"client": "deleted_when_found", "repo": "held"}),
-    "7": ((REPO,), choice(record(other_human_author="yes", named_part="yes", excerpt="other_part")),
+    "7": ((REPO,), choice(record(commit=COAUTHORED, named_part="yes", excerpt="other_part")),
           (("repo", "gone"),), False, False, {}),
-    "8": ((REPO, TRANSCRIPT), choice(record(writer=SILENT, other_human_author="yes", signs=SIGN)),
+    "8": ((REPO, TRANSCRIPT), choice(record(writer=SILENT, commit=commit("yes", *SIGN))),
           WITHDRAW_TRANSCRIPT, False, False, {}),
     "9": ((REPO, TRANSCRIPT),
           choice(record(writer=SILENT, signs=SIGN), record("words", writer=SILENT, signs=SIGN, excerpt="own_part")),
           (("repo", "gone"), *WITHDRAW_TRANSCRIPT), False, False, {}),
     "10": ((REPO, CLIENT, TRANSCRIPT),
-           choice(*(record(kind, other_human_author="yes", named_part="yes", signs=SIGN, excerpt=kept)
-                    for kind, kept in (("code", "none"), ("words", "own_part")))),
+           choice(record(commit=commit("yes", *SIGN), named_part="yes"),
+                  record("words", commit=commit("yes", *SIGN), excerpt="own_part")),
            (("repo", "gone"), *WITHDRAW_TRANSCRIPT), False, False, {"client": "deleted_when_found"}),
 }
 
@@ -114,8 +119,8 @@ REVIEW = record("words", part="review")
 # Examples #1371 doesn't list. Each settles a point its examples leave open.
 ADDED: dict[str, tuple[tuple, Any, tuple, bool, bool, dict[str, str]]] = {
     "coauthor beside a sign": ((REPO, TRANSCRIPT),
-                               choice(record(writer=SILENT, other_human_author="yes", signs=SIGN)), (), False, False, {}),
-    "coauthor, and an agent wrote it": ((REPO,), choice(record(writer=AGENT, other_human_author="yes")), (),
+                               choice(record(writer=SILENT, commit=commit("yes", *SIGN))), (), False, False, {}),
+    "coauthor, and an agent wrote it": ((REPO,), choice(record(writer=AGENT, commit=COAUTHORED)), (),
                                         False, False, {}),
     "sign expired": ((REPO, TRANSCRIPT), choice(record(writer=SILENT, signs=SIGN)), (("transcript", "gone"),),
                      False, False, {}),
@@ -137,6 +142,39 @@ ADDED: dict[str, tuple[tuple, Any, tuple, bool, bool, dict[str, str]]] = {
                                                choice(record(writer=replace(FROM_TRANSCRIPT, remembered="yes"))),
                                                WITHDRAW_TRANSCRIPT, True, False, {}),
     "a review the developer wrote": ((part("review"),), choice(REVIEW), (), True, False, {}),
+    # Shared authorship. The label in parentheses is the independent check's case.
+    "coauthored, only the message left, and nobody said who wrote it": (
+        (REPO,), choice(record(commit=COAUTHORED, named_part="yes"), record("words", commit=COAUTHORED, excerpt="own_part")),
+        (("repo", "gone"),), False, False, {}),
+    "coauthored, and the developer wrote the message": (
+        (REPO,), choice(record(commit=COAUTHORED), record("words", commit=COAUTHORED, named_part="yes", excerpt="own_part")),
+        (("repo", "gone"),), True, False, {}),
+    "coauthored, and only the colleague's code shows it (O4)": (
+        (REPO,), choice(record(commit=COAUTHORED, named_part="yes", shows_choice="no", excerpt="other_part"),
+                        record("words", commit=COAUTHORED, named_part="yes", excerpt="own_part")),
+        (("repo", "gone"),), True, False, {}),
+    "coauthored, and an agent wrote the colleague's lines (O2)": (
+        (REPO, TRANSCRIPT), choice(record(commit=commit("yes", *SIGN), named_part="yes")), (), False, False, {}),
+    "a commit that names only other people": (
+        (REPO,), choice(record(author="third_party", commit=COAUTHORED, named_part="yes")), (), False, False, {}),
+    "an agent's coauthor line, and a message the developer typed (O5)": (
+        (REPO,), choice(record(writer=AGENT, commit=commit("no", shown("repo"))),
+                        record("words", commit=commit("no", shown("repo")), excerpt="own_part")),
+        (("repo", "gone"),), False, False, {}),
+    # What's beside a never-permitted part.
+    "own code beside a private part, not cleared (O9)": (
+        (REPO, CLIENT), choice(record(excerpt="own_part", beside_private_part="not_answered")), (("repo", "gone"),),
+        False, False, {"client": "deleted_when_found"}),
+    "own code beside a private part, cleared": (
+        (REPO, CLIENT), choice(record(excerpt="own_part", beside_private_part="cleared")), (("repo", "gone"),),
+        True, True, {"client": "deleted_when_found"}),
+    "a record from another change isn't held back": (
+        (REPO, CLIENT), choice(record(beside_private_part="not_answered"), record(commit=commit(id="other"))), (),
+        True, True, {"client": "deleted_when_found", "repo": "held"}),
+    "an answer that rests on a held-back message": (
+        (REPO, CLIENT), choice(record(commit=commit(id="other")),
+                               contributions=(answer("proposed", "no", shown("repo", beside="not_answered")),)), (),
+        False, False, {}),
 }
 
 
@@ -219,6 +257,54 @@ def test_words_with_no_answer_are_deleted_when_the_run_ends() -> None:
     assert er.record_content(state, record("words", beside_private_part="gives_away")) == "deleted_when_found"
 
 
+def test_a_later_run_holds_back_what_an_earlier_one_stored() -> None:
+    """The independent check's O3. The message was stored before anyone knew the change
+    held a client's module, so which was read first decided whether it was kept."""
+    first = er.end_run(after((REPO,), (("repo", "gone"),)))
+    stored = record("words", excerpt="own_part")
+    assert er.evaluate(first, choice(stored)).judgment
+
+    later = er.find_in_later_run(first, CLIENT)
+    assert later.of("client") == "deleted_when_found"
+    for kind in ("words", "code"):
+        held = record(kind, excerpt="own_part", beside_private_part="not_answered")
+        assert not er.evaluate(later, choice(held)).judgment, kind
+        assert er.record_content(later, held) == "set_aside", kind
+        assert er.record_content(er.end_run(later), held) == "deleted", kind
+        assert er.evaluate(later, choice(replace(held, beside_private_part="cleared"))).judgment, kind
+    assert er.evaluate(er.end_run(later), choice(stored)).judgment  # it came from another change
+
+
+def test_a_part_stored_before_anyone_knew_whose_it_was_is_deleted() -> None:
+    """Immediate deletion covers earlier runs. A withdrawal is different, since that
+    content was permitted once."""
+    module = part("module", source="repo")
+    first = er.end_run(after((REPO, module)))
+    assert first.of("module") == "held"
+    later = er.find_in_later_run(first, client("module"))
+    assert later.of("module") == "deleted_when_found" and later.of("repo") == "held"
+    assert er.item_content(later, ["module"]) == "deleted_when_found"
+    assert er.lose(first, "module", "access_withdrawn").of("module") == "set_aside"
+    for known in (REPO, client(known_before_read="yes")):
+        with pytest.raises(ValueError, match="nobody permitted"):
+            er.find_in_later_run(first, known)
+
+
+def test_a_coauthored_commit_counts_for_nothing_until_a_contribution_is_named() -> None:
+    """The maintainer's rule from 2026-12-28. No sign, answer, or settled conflict stands
+    in for the developer saying what they wrote."""
+    states = [after((REPO, TRANSCRIPT), seq) for seq in ((), WITHDRAW_TRANSCRIPT, (("repo", "gone"),))]
+    counted = 0
+    for named, kind, writer, signs, settled, state in itertools.product(
+            ("no", "yes"), ("code", "words"), writers(), ((), SIGN),
+            ("no", "after_seeing_source", "after_being_told"), states):
+        one = record(kind, commit=commit("yes", *signs), named_part=named, writer=writer, settled=settled, excerpt="own_part")
+        result = er.evaluate(state, choice(one))
+        assert named == "yes" or (result.groups, result.judgment, result.coding) == (("unknown",), False, False)
+        counted += result.judgment
+    assert counted
+
+
 def test_a_source_without_storage_stops_supporting_when_the_run_ends() -> None:
     """#1438 asked what such a source leaves behind. Its sign still counts against the choice."""
     unstored = part("transcript", storage="never_granted")
@@ -235,7 +321,7 @@ def test_a_named_part_limits_what_a_coding_claim_covers() -> None:
     """Example 2b. Nothing from the colleague's part is credited to the developer."""
     parts, chosen, *_ = EXAMPLES["2b"]
     assert er.evaluate(after(parts), chosen).coding_scope == "named_part"
-    hidden = choice(record(other_human_author="yes", named_part="yes", shows_choice="no"))
+    hidden = choice(record(commit=COAUTHORED, named_part="yes", shows_choice="no"))
     assert er.evaluate(after(parts), hidden) == er.Result(False, False, "none", (), ("human_authored",))
     assert er.evaluate(after(parts), choice(record())).coding_scope == "whole_record"
 
@@ -339,10 +425,11 @@ def writers() -> Iterator[Any]:
 
 
 def sweep_choices() -> Iterator[Any]:
+    """The code and its message share one commit, so a coauthor covers both."""
     words: list[Any] = [None]
-    for writer, kept in itertools.product((SILENT, WROTE, AGENT), ("none", "own_part")):
-        words.append(record("words", writer=writer, excerpt=kept))
-        words += [record("words", writer=writer, excerpt=kept, beside_private_part=b) for b in ("cleared", "not_answered")]
+    for writer, kept, beside, named in itertools.product((SILENT, WROTE, AGENT), ("none", "own_part"),
+                                                         ("no", "cleared", "not_answered"), ("no", "yes")):
+        words.append(record("words", writer=writer, excerpt=kept, beside_private_part=beside, named_part=named))
     contributions = [(answer("proposed"),), (answer("proposed", "not_said", shown("transcript")),)]
     for where, (other, named), writer, sign, kept in itertools.product(
             ("repo", "client"), (("no", "no"), ("yes", "no"), ("yes", "yes")), writers(),
@@ -353,9 +440,13 @@ def sweep_choices() -> Iterator[Any]:
         for settled, message, given in itertools.product(settling, words, contributions):
             if message is not None and (message.beside_private_part != "no") != (where == "client"):
                 continue
-            code = record(part=where, other_human_author=other, named_part=named, writer=writer,
-                          signs=(shown(sign),) if sign else (), settled=settled, excerpt=kept)
-            yield choice(*((code,) if message is None else (code, message)), contributions=given)
+            if message is not None and other == "no" and message.named_part == "yes":
+                continue
+            signs = (shown(sign),) if sign else ()
+            made = commit(other, *(signs if other == "yes" else ()))
+            code = record(part=where, commit=made, named_part=named, writer=writer,
+                          signs=signs if other == "no" else (), settled=settled, excerpt=kept)
+            yield choice(*((code,) if message is None else (code, replace(message, commit=made))), contributions=given)
 
 
 def as_if_never_read(chosen: Any, lost: str) -> Any | None:
@@ -363,7 +454,11 @@ def as_if_never_read(chosen: Any, lost: str) -> Any | None:
     def strip(a: Any) -> Any:
         rests_on_it = a.remembered != "yes" and any(s.part == lost for s in a.shown)
         return replace(a, says="none", shown=()) if rests_on_it else a
-    records = tuple(replace(r, writer=strip(r.writer), signs=tuple(s for s in r.signs if s.part != lost))
+    def without(signs: tuple) -> tuple:
+        return tuple(s for s in signs if s.part != lost)
+
+    records = tuple(replace(r, writer=strip(r.writer), signs=without(r.signs),
+                            commit=replace(r.commit, signs=without(r.commit.signs)))
                     for r in chosen.records if r.part != lost)
     given = tuple(a for a in chosen.contributions if a.remembered == "yes" or all(s.part != lost for s in a.shown))
     return replace(chosen, records=records, contributions=given) if records else None
@@ -375,7 +470,7 @@ def code_backs_it(chosen: Any, losses: tuple) -> bool:
     if how & {"access_withdrawn", "storage_ended"}:
         return False
     return any(r.kind == "code" and r.part == "repo" and r.writer.says == "wrote_without_agent"
-               and (r.other_human_author == "no" or r.named_part == "yes")
+               and (r.commit.other_human_author == "no" or r.named_part == "yes")
                and ("gone" not in how or r.excerpt == "own_part") for r in chosen.records)
 
 
@@ -455,14 +550,18 @@ CELLS = {"Yes": (True,), "No": (False,), "Yes or no": (True, False), "Code": ("c
 TABLE_HEADER = ["Who wrote the record", "The record is still supported", "What it is", "Judgment", "Coding"]
 
 
+def table_rows(header: list[str]) -> list[list[str]]:
+    """The rows under one header in the procedure, up to the first line that isn't a row."""
+    lines = [[c.strip() for c in line.strip().strip("|").split("|")] if line.startswith("|") else []
+             for line in PROCEDURE.read_text().splitlines()]
+    assert lines.count(header) == 1, f"the procedure needs one table with the columns {header}"
+    return list(itertools.takewhile(bool, lines[lines.index(header) + 2:]))
+
+
 def decision_table() -> dict[tuple[str, bool, str], tuple[bool, bool]]:
     """The table in step 7 of the procedure. An unknown cell raises, so a reworded row can't be skipped."""
-    rows = [[c.strip() for c in line.strip().strip("|").split("|")] for line in PROCEDURE.read_text().splitlines()
-            if line.startswith("|")]
-    if TABLE_HEADER not in rows:
-        return {}
     found: dict[tuple[str, bool, str], tuple[bool, bool]] = {}
-    for row in itertools.takewhile(lambda r: r[0] in GROUPS, rows[rows.index(TABLE_HEADER) + 2:]):
+    for row in table_rows(TABLE_HEADER):
         who, supported, kind, judgment, coding = row
         for key in itertools.product(GROUPS[who], CELLS[supported], CELLS[kind]):
             value = (CELLS[judgment][0], CELLS[coding][0])
@@ -486,6 +585,47 @@ def test_the_procedures_decision_table_matches_the_script() -> None:
         assert (result.judgment, result.coding) == expected, (who, supported, kind)
 
 
+COAUTHORED_HEADER = ["What the developer says they wrote themselves, without an agent", "It shows the choice",
+                     "Judgment", "Coding"]
+SAID = {"Nothing, or no answer": [record(k, commit=COAUTHORED, writer=w) for k in ("code", "words") for w in (SILENT, AGENT)],
+        "Everything in the commit": [record(k, commit=COAUTHORED) for k in ("code", "words")],
+        "Code they point out": [record(commit=COAUTHORED, named_part="yes")],
+        "The message": [record("words", commit=COAUTHORED, named_part="yes")]}
+
+
+def test_the_coauthored_commit_table_matches_the_script() -> None:
+    """The first correction said it for judgment and left it out for coding, so the
+    table credited a colleague's code to the developer (the check's O4)."""
+    seen = set()
+    for said, shows, judgment, coding in table_rows(COAUTHORED_HEADER):
+        for one, visible in itertools.product(SAID[said], CELLS[shows]):
+            result = er.evaluate(after((REPO,)), choice(replace(one, shows_choice="yes" if visible else "no")))
+            assert (result.judgment, result.coding) == (CELLS[judgment][0], CELLS[coding][0]), (said, shows)
+            seen.add((said, visible))
+    assert seen == set(itertools.product(SAID, (True, False)))
+
+
+HELD_HEADER = ["What the developer says about the item", "During the run", "When the run ends"]
+CLEARING = {"It gives nothing away about the part": "cleared", "It gives something away": "gives_away",
+            "Nothing yet": "not_answered"}
+FATE = {"Used": "held", "Kept as before": "held", "Deleted right away": "deleted_when_found",
+        "Already deleted": "deleted_when_found", "Held back": "set_aside", "Deleted": "deleted"}
+
+
+@pytest.mark.parametrize("kind", ["code", "words"])
+def test_the_held_back_table_matches_the_script(kind: str) -> None:
+    """The first correction held back words only, so a code comment about a client's
+    module was kept (the check's O9)."""
+    state, answers = after((REPO, CLIENT)), set()
+    for says, during, at_the_end in table_rows(HELD_HEADER):
+        item = record(kind, beside_private_part=CLEARING[says])
+        assert er.record_content(state, item) == FATE[during], says
+        assert er.record_content(er.end_run(state), item) == FATE[at_the_end], says
+        assert er.evaluate(state, choice(item)).judgment == (during == "Used"), says
+        answers.add(says)
+    assert answers == set(CLEARING)
+
+
 def test_a_label_the_procedure_doesnt_name_is_refused() -> None:
     """A typo read as the nearest value could grant a permission."""
     for bad in ("Granted", "", None, True):
@@ -497,6 +637,8 @@ def test_a_label_the_procedure_doesnt_name_is_refused() -> None:
         choice(record(), contributions=(answer("agreed"),))
     with pytest.raises(ValueError, match="isn't a tuple"):
         record(signs=shown("repo"))
+    with pytest.raises(ValueError, match="disagree about commit"):
+        choice(record(), record("words", commit=COAUTHORED))
     state = after((REPO,))
     with pytest.raises(ValueError, match="loss"):
         er.lose(state, "repo", "expired")
@@ -507,10 +649,10 @@ def test_a_label_the_procedure_doesnt_name_is_refused() -> None:
 
 
 @pytest.mark.parametrize("cls, label", [("Part", "access"), ("Part", "owner_allows"), ("Part", "storage"),
-                                        ("Record", "other_human_author"), ("Record", "writer"), ("Answer", "remembered")])
+                                        ("Record", "commit"), ("Commit", "other_human_author"), ("Record", "writer"), ("Answer", "remembered")])
 def test_a_label_left_out_is_refused(cls: str, label: str) -> None:
     """A default would read a forgotten permission as granted, so no label has one."""
-    whole = {"Part": REPO, "Record": record(), "Answer": WROTE}[cls]
+    whole = {"Part": REPO, "Record": record(), "Commit": ALONE, "Answer": WROTE}[cls]
     labels = {f.name: getattr(whole, f.name) for f in fields(whole) if f.name != label}
     with pytest.raises(TypeError, match=label):
         getattr(er, cls)(**labels)

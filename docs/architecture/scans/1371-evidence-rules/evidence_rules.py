@@ -13,6 +13,9 @@ Every label is required. A label with a default would let a caller who forgot a
 permission have it read as granted. For the same reason, a value outside the
 listed ones raises `ValueError` instead of being read as the nearest one.
 
+The caller fills in what the developer said about who wrote what. Nothing here
+works it out, and `git blame` or a line history isn't an answer.
+
 `DRAFT` holds the rules as they read at `149cfc0a`, and `CORRECTED` holds the
 ones in force. They differ only in the fields of `Rules`, so a test can turn one
 correction off and see which example breaks.
@@ -45,6 +48,8 @@ class Rules:
     support_checked_for_each_record: bool  # problem 3, steps 7 and 8
     sign_supports_only_with_its_source: bool  # problem 4, steps 3 and 8
     words_beside_private_part_need_clearing: bool  # step 1, example 6
+    held_back_covers_everything: bool  # step 1: code and stored items too, not only words
+    coauthor_line_covers_whole_commit: bool  # step 3: the message too, not only the code
     items_name_their_part: bool  # known limit 13, step 1
     unsaid_basis_is_the_source_shown: bool  # known limit 17, step 1
     limits_outlive_their_source: bool  # step 8, unchanged since the draft
@@ -56,6 +61,8 @@ DRAFT = Rules(
     support_checked_for_each_record=False,
     sign_supports_only_with_its_source=False,
     words_beside_private_part_need_clearing=False,
+    held_back_covers_everything=False,
+    coauthor_line_covers_whole_commit=False,
     items_name_their_part=False,
     unsaid_basis_is_the_source_shown=False,
     limits_outlive_their_source=True,
@@ -66,6 +73,8 @@ CORRECTED = Rules(
     support_checked_for_each_record=True,
     sign_supports_only_with_its_source=True,
     words_beside_private_part_need_clearing=True,
+    held_back_covers_everything=False,
+    coauthor_line_covers_whole_commit=False,
     items_name_their_part=True,
     unsaid_basis_is_the_source_shown=True,
     limits_outlive_their_source=True,
@@ -109,13 +118,19 @@ class Part(_Labels):
     known_before_read: str
 
 
+BESIDE_PRIVATE_PART = ("no", "cleared", "gives_away", "not_answered")
+"""Whether an item came from the same change or session as a never-permitted part,
+and what the developer said after reading it. `no` means it came from another one."""
+
+
 @dataclass(frozen=True, kw_only=True)
 class Shown(_Labels):
     """A part that shows something, and whether a stored excerpt shows it too."""
 
-    ALLOWED = {"excerpt": YES_NO}
+    ALLOWED = {"excerpt": YES_NO, "beside_private_part": BESIDE_PRIVATE_PART}
     part: str
     excerpt: str
+    beside_private_part: str
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -134,20 +149,36 @@ CONTRIBUTIONS = ("proposed", "reasoned", "turned_down", "accepted_only", "not_sp
 
 
 @dataclass(frozen=True, kw_only=True)
+class Commit(_Labels):
+    """What a commit says about its authors, which covers its code and its message.
+    A review comment or a typed message has an author of its own, so it gets its own
+    `Commit`. `signs` holds an agent's coauthor line, and in a commit with another
+    human author, every sign of an agent."""
+
+    ALLOWED = {"other_human_author": YES_NO}
+    id: str
+    other_human_author: str
+    signs: tuple[Shown, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
 class Record(_Labels):
-    """One place a choice shows up."""
+    """One place a choice shows up. `author` is `third_party` only when the commit
+    doesn't name the developer at all. `named_part` is `yes` when the developer said
+    what they wrote themselves in this record, and `no` when they said they wrote
+    everything in a commit that names someone else."""
 
     ALLOWED = {
         "kind": ("code", "words"), "author": ("developer", "third_party", "unidentified"),
-        "other_human_author": YES_NO, "named_part": YES_NO,
+        "named_part": YES_NO,
         "settled": ("no", "after_seeing_source", "after_being_told"), "shows_choice": YES_NO,
         "excerpt": ("none", "own_part", "other_part"),
-        "beside_private_part": ("no", "cleared", "gives_away", "not_answered"),
+        "beside_private_part": BESIDE_PRIVATE_PART,
     }
     kind: str
     part: str
+    commit: Commit
     author: str
-    other_human_author: str
     named_part: str
     writer: Answer
     signs: tuple[Shown, ...]
@@ -182,6 +213,9 @@ class Choice(_Labels):
         for answer in self.contributions:
             if answer.says not in CONTRIBUTIONS:
                 raise ValueError(f"Choice.contributions: {answer.says!r} isn't one of {', '.join(CONTRIBUTIONS)}")
+        for record in self.records:
+            if any(r.commit.id == record.commit.id and r.commit != record.commit for r in self.records):
+                raise ValueError(f"Choice.records: two records disagree about commit {record.commit.id!r}")
 
 
 @dataclass(frozen=True)
@@ -207,6 +241,8 @@ class State:
         """Step 8: a source supports what it shows while its content is held, and
         once the original is gone, only through a stored excerpt."""
         i = self.index(shown.part)
+        if self.rules.held_back_covers_everything and shown.beside_private_part not in ("no", "cleared"):
+            return False
         return self.content[i] == "held" and (self.readable[i] or shown.excerpt == "yes")
 
     def was_seen(self, shown: Shown) -> bool:
@@ -271,6 +307,18 @@ def end_run(state: State) -> State:
     return State(state.parts, content, state.readable, True, state.rules)
 
 
+def find_in_later_run(state: State, part: Part) -> State:
+    """A later run finds a part nobody permitted. An earlier run may have stored it
+    without knowing whose it was, and that copy goes too. Records from the same
+    change need a new `beside_private_part` label from here on."""
+    if permitted(part) or part.known_before_read == "yes":
+        raise ValueError(f"part {part.id!r} has to be one that nobody permitted and nobody had listed")
+    kept = [(p, c, r) for p, c, r in zip(state.parts, state.content, state.readable) if p.id != part.id]
+    kept.append((part, _first_content(part, state.rules), True))
+    parts, content, readable = zip(*kept)
+    return State(parts, content, readable, False, state.rules)
+
+
 def item_content(state: State, parts: Iterable[str]) -> str:
     """What happens to an excerpt, a note, a copy, or an answer that came from these
     parts. The draft listed only the whole source, so an item followed whatever was
@@ -286,8 +334,9 @@ def item_content(state: State, parts: Iterable[str]) -> str:
 
 
 def record_content(state: State, record: Record) -> str:
-    """What happens to a record, including words found beside never-permitted content."""
-    if state.rules.words_beside_private_part_need_clearing:
+    """What happens to a record, including one found beside never-permitted content."""
+    rules = state.rules
+    if rules.words_beside_private_part_need_clearing and (record.kind == "words" or rules.held_back_covers_everything):
         if record.beside_private_part == "gives_away":
             return "deleted_when_found"
         if record.beside_private_part == "not_answered":
@@ -308,13 +357,20 @@ def answer_lasts(state: State, answer: Answer) -> bool:
 def group(state: State, record: Record) -> str:
     """Step 3: the first group that fits."""
     rules = state.rules
-    signs = [s for s in record.signs if state.was_seen(s)]
+    from_commit = rules.coauthor_line_covers_whole_commit or record.kind == "code"
+    shared = from_commit and record.commit.other_human_author == "yes" and record.author != "third_party"
+    signs = [s for s in record.signs + (record.commit.signs if from_commit else ()) if state.was_seen(s)]
     live_signs = [s for s in signs if state.supports(s)]
     against = signs if rules.limits_outlive_their_source else live_signs
     for_ai = live_signs if rules.sign_supports_only_with_its_source else against
     says = record.writer.says if answer_lasts(state, record.writer) else "none"
     if record.writer.says == "conflicting":
         says = "conflicting"
+
+    # Checked first, so what's left has the developer as its only human author.
+    if rules.shared_authorship_needs_named_part and shared:
+        if says != "wrote_without_agent" or record.named_part != "yes":
+            return "unknown"
 
     # An answer given after seeing the sign's source rests on that source.
     settled = record.settled == "after_being_told" or (
@@ -328,9 +384,6 @@ def group(state: State, record: Record) -> str:
         return "third_party"
     if record.author == "unidentified" and says == "none":
         return "unknown_identity"
-    if rules.shared_authorship_needs_named_part and record.other_human_author == "yes":
-        if says != "wrote_without_agent" or record.named_part != "yes":
-            return "unknown"
     if says == "wrote_without_agent":
         return "human_authored"
     if says == "agent_wrote" or for_ai:
@@ -367,5 +420,5 @@ def evaluate(state: State, choice: Choice) -> Result:
     own_code = [r for r, g in supported if g == "human_authored" and r.kind == "code"]
     scope = "none"
     if own_code:
-        scope = "whole_record" if any(r.other_human_author == "no" for r in own_code) else "named_part"
+        scope = "whole_record" if any(r.commit.other_human_author == "no" for r in own_code) else "named_part"
     return Result(judgment, bool(own_code), scope, about if judgment else (), groups)
