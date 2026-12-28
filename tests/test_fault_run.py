@@ -3227,6 +3227,33 @@ main()
             live.kill()
             live.wait()
 
+    def test_a_ps_that_never_answers_isnt_read_as_an_exited_command(
+        self, env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The warning said that the killed run's command had exited while it was
+        still running. No later run stops it, so the user has to."""
+        from wfctl.evidence import _fault_copy
+
+        live = subprocess.Popen(["sleep", "60"], start_new_session=True)
+        try:
+            env.faults.mkdir(parents=True, exist_ok=True)
+            (env.faults / "run.lock").write_text(json.dumps(leftover(
+                env, child_pgid=live.pid, child_started=_fault_copy.leader_started(live.pid),
+            )))
+            monkeypatch.setattr(_fault_copy, "_PS_SECONDS", 0.5)
+            hide_proc(monkeypatch.setattr)
+            stall_ps(tmp_path, monkeypatch)
+            code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+            assert out[0] == (
+                f"⚠ Left process group {live.pid} from an earlier fault run running: "
+                "wfctl can't confirm it started it."
+            )
+            assert code == 0, out
+            assert live.poll() is None
+        finally:
+            live.kill()
+            live.wait()
+
     def test_a_signal_can_stop_every_program_a_fault_run_starts(
         self, env: Env, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
