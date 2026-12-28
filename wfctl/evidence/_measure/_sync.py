@@ -170,8 +170,11 @@ def _sync(repo_root: Path, state_repos: Sequence[str]) -> SyncResult:
     def may_replace(there: str, ours: Path, theirs: Path | None) -> bool:
         why = _kept(ours, theirs)
         if why:
+            # The files by name, since `feat`'s folder can hold `feat/add` too.
+            *first, last = MEASUREMENT_FILES
             unready[folders[there]] = (
-                f"the private repository's copy {why}; to replace it, delete {there} there, commit, and push")
+                f"the private repository's copy {why}; to replace it, "
+                f"delete only {', '.join(first)}, and {last} from {there} there, commit, and push")
         return why is None
 
     def result(state: Literal["sent", "current", "failed"], reason: str = "", sent: int = 0) -> SyncResult:

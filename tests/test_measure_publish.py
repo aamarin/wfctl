@@ -636,7 +636,6 @@ def test_deleting_a_measurement_as_told_keeps_the_branches_inside_its_folder(mac
 
     assert machine.sync().state == "sent"
 
-    assert machine.remote_copies("feat")[-1] == ours
-    assert machine.remote_copies("feat/add")[-1] == nested
-    kept = _git(machine.remote, "ls-tree", "-r", "--name-only", "main", "--", "measurements/app/feat/add/")
-    assert len(kept.splitlines()) == len(FILES)
+    for branch, files in (("feat", ours), ("feat/add", nested)):
+        assert {name: _git(machine.remote, "show", f"main:measurements/app/{branch}/{name}").encode()
+                for name in FILES} == files

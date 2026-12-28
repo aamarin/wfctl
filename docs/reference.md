@@ -1511,8 +1511,18 @@ wfctl never replaces a copy that has data this machine doesn't, or one it can't
 read. This happens if you measure one branch on two machines, or if this machine
 lost its records. The private repository keeps its copy, and `wfctl store
 measurements` names the branch and exits 1. To send this machine's measurement
-instead, delete that branch's folder in the private repository, commit, push, and
-run the command again.
+instead:
+
+1. In the private repository, open `measurements/<project>/<branch>/`.
+2. Delete only `measurement-records.jsonl`, `measurement.json`, and
+   `measurement.md`. Don't delete the folder. If the branch is `feat`, its folder
+   also holds the measurements of branches such as `feat/add`.
+3. Commit, push, and run `wfctl store measurements` again.
+
+If two branch names differ only in case, such as `Feat` and `feat`, keep the
+clone on a disk that tells them apart. On one that doesn't, such as a Windows
+drive under WSL, wfctl can store one branch's measurement under both names and
+report both as sent. The copies on this machine stay correct.
 
 Before you set a path, check two things:
 
