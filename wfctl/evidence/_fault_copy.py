@@ -340,8 +340,9 @@ _WAIT_SECONDS = 0.05
 
 @contextlib.contextmanager
 def _signals_held() -> Iterator[list[int]]:
-    """Note each stop signal instead of handling it, and hand the first one to
-    the caller's handler at the end. Yields the list they're noted in.
+    """Note each stop signal instead of handling it, and hand them to the
+    caller's handler at the end, in order, until it raises. Yields the list
+    they're noted in.
 
     If that handler returns instead of raising, this raises InterruptedError.
     The step inside was cut short, and its result would read as a failure of

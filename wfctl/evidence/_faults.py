@@ -848,12 +848,14 @@ def _guarded(
                 running = False
             batch.stop_if_signalled()
             return 0
-        except (_Stopped, OSError) as error:
-            # git fails when a signal stops it, so a noted signal is the reason
-            # whichever of the two came out.
+        except (_Stopped, OSError, Refused) as error:
+            # git fails when a signal stops it, and `start` can refuse after one
+            # it only noted, so a noted signal is the reason whichever came out.
             if batch.signum is not None:
                 batch.stopped(pending, batch.signum)
                 return 130 if batch.signum == signal.SIGINT else 143
+            if isinstance(error, Refused):
+                raise
             # `Copy.make` and `Copy.reset` raise it when git fails. The run can't
             # go on without a clean copy, so what's left is recorded, not run.
             batch.failed(pending, error)

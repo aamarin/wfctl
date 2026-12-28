@@ -41,17 +41,15 @@ doesn't change.
   signals while the command started and gave them back before the wait.
 - The unchanged `run_command` hung in 6 of 6 workers, about once in 2,800
   calls, always at the untimed `proc.wait()` in the cleanup (#1440).
-- `wfctl/evidence/_fault_copy.py`, `_git`: it uses `subprocess.run` with no
-  limit. One signal there stops `git` cleanly. With a second one sent while
-  Python stops `git`, it hung on both Python versions.
+- `wfctl/evidence/_fault_copy.py`, `_git`: before this change, it used
+  `subprocess.run` with no limit. One signal there stopped `git` cleanly. With a
+  second one sent while Python stopped `git`, it hung on both Python versions.
 
 ## Assumed
 
 - A command killed with SIGKILL ends promptly. A process stuck in the kernel,
   such as on a network drive that stopped answering, would falsify it. wfctl
   would then wait for it and hold any further Ctrl-C.
-- Every caller's handler raises. A handler that returns would get the signal
-  after the command was already stopped, with no exit code to read.
 
 ## Direct baseline
 
@@ -162,6 +160,10 @@ The failure mode is the first assumption above. If a killed command never ends,
 only SIGKILL stops wfctl. The next run then records the reserved faults, as it
 does after any hard kill. A `git` cleanup step that never ends is different, since
 a second Ctrl-C kills it.
+
+Before the batch reserves its faults, wfctl only notes a signal. A Ctrl-C while it
+waits up to 2 seconds for another run's lock, or cleans up after an earlier run,
+takes effect once that step ends.
 
 A signal whose exception Python dropped doesn't stop the batch at once. The batch
 finishes its current `git` steps first and never starts another test command.
