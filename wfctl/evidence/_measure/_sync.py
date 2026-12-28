@@ -20,7 +20,7 @@ from typing import Literal
 from urllib.parse import unquote
 
 from wfctl import _spec_store
-from wfctl._spec_store import SUMMARY_FILE
+from wfctl._spec_store import MEASUREMENT_FILES
 from wfctl.core import (
     MANIFEST_PATH,
     checkout_id,
@@ -200,10 +200,15 @@ def _sync(repo_root: Path, state_repos: Sequence[str]) -> SyncResult:
 
 
 def _measurement_folders(project: str) -> Iterator[tuple[str, Path]]:
-    """Each branch of `project` with a measurement here, and its folder."""
+    """Each branch of `project` with any measurement file here, and its folder.
+
+    Any of the three, since a branch whose first collection was killed has no
+    summary, and the sync still has to say that it wasn't sent.
+    """
     root = private_root() / project
-    for summary in sorted(root.rglob(f"measurement/{SUMMARY_FILE}")):
-        yield summary.parent.parent.relative_to(root).as_posix(), summary.parent
+    for folder in sorted(root.rglob("measurement")):
+        if any((folder / name).is_file() for name in MEASUREMENT_FILES):
+            yield folder.parent.relative_to(root).as_posix(), folder
 
 
 def _put(files: dict[str, bytes], dest: Path) -> None:

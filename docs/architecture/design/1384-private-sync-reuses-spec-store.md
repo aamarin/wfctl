@@ -63,6 +63,8 @@ The push sends every unpushed commit on the private checkout's branch, including
 - A test leaves another file uncommitted in the checkout and finds it still uncommitted afterward.
 - A test fails the push, runs the sync again, and finds the measurement on the remote once.
 
+Each branch's folder has its own lock, and whoever reads or writes the three files holds it. A collection writes the summary last, with the hash of its records, so a sync can tell a finished measurement from one that was cut short. The sync sends only finished ones and names the others.
+
 A sync waits for a branch that's being written, for up to 10 seconds, and then sends the others without it.
 
 ## Log

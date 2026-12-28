@@ -830,7 +830,7 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     staged = git("diff", "--cached", "--name-only", "--no-renames", "-z", *only, "--", name)
     if staged.returncode:
         return failed(staged)
-    in_commit = carried(staged.stdout)
+    in_commit = tuple(file for file in carried(staged.stdout) if copied is None or file in copied)
     # With no path given, git would commit everything the user has staged.
     to_commit = to_send if sending else named(in_commit)
     if in_commit and to_commit:
@@ -838,6 +838,14 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
         committed = git("commit", "-m", subject, "--", *to_commit)
         if committed.returncode:
             return failed(committed)
+    if sending and upstream:
+        # Read from the commits, which are all a push carries. The index can also
+        # hold files a sync that was cut short left there. An earlier commit that
+        # never reached the remote counts.
+        listed = git("diff", "--name-only", "--no-renames", "-z", *only, "@{u}...HEAD", "--", name)
+        if listed.returncode:
+            return failed(listed)
+        files = carried(listed.stdout)
     if not upstream:
         return result("committed_not_backed_up", files)
 
