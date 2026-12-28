@@ -143,6 +143,13 @@ def test_opening_a_change_looks_for_a_closing_keyword_in_the_commits() -> None:
     assert "say so in the PR body too" in section
 
 
+def test_the_pr_body_says_who_reopens_an_issue_a_pushed_commit_will_close() -> None:
+    """The body said the merge would close the issue, and nothing said who would
+    reopen it, so a reader could take the closed issue as finished (#1419)."""
+    section = _section(_SKILLS / "opening-a-change" / "SKILL.md", "**The linked issue:")
+    assert "say so in the PR body too, along with who reopens it" in section
+
+
 def test_the_commit_check_comes_before_the_push_and_the_reviews() -> None:
     """It first sat after the PR opened, when every commit was pushed and
     reviewed, so rewording one needed a force-push and another review."""
@@ -169,6 +176,76 @@ def test_the_delivery_plan_forms_point_to_the_closing_rule(path: str) -> None:
     text = _prose((_ROOT / path).read_text())
     assert "`opening-a-change` Step 4" in text
     assert "every parent acceptance criterion" not in text
+
+
+_TEMPLATE_RULE = (
+    "Use the tracker's closing keyword only if every criterion and the goal of the issue"
+    " have evidence now, or the maintainer accepted the gap.",
+    "The same rule decides whether it closes the epic",
+)
+_ACCEPTED_GAP = {
+    "repository-template": (_TEMPLATES[0], "\n## Related work\n", _TEMPLATE_RULE),
+    "shipped-template": (_TEMPLATES[1], "\n## Related work\n", _TEMPLATE_RULE),
+    "delivery-plan-template": (
+        _PLAN_FORMS[0],
+        "\n## PR Decomposition\n",
+        (
+            "If this is the final PR for a parent epic, add the parent close separately:"
+            " `{Closes #{parent}}`. `opening-a-change` Step 4 decides which form each issue gets",
+        ),
+    ),
+    "issue-grouping-patterns": (
+        _PLAN_FORMS[1],
+        "\n**PR closing convention:**\n",
+        (
+            "`opening-a-change` Step 4 decides whether it closes its issue",
+            "The parent close follows the same rule",
+        ),
+    ),
+    "commit-check": (
+        "wfctl/agents/skills/opening-a-change/SKILL.md",
+        "\n## Order\n",
+        ("If a commit would close an issue that Step 4 says to leave open, reword it",),
+    ),
+    "step-4": (
+        "wfctl/agents/skills/opening-a-change/SKILL.md",
+        "\n## Step 4: Fill every section\n",
+        (
+            "Use a closing keyword only when every criterion and the goal have evidence now,"
+            " or the maintainer accepted the gap.",
+        ),
+    ),
+    "delivery-assessment": (
+        "wfctl/agents/skills/resolving-engineering-findings/references/delivery-assessment.md",
+        "\n## Recommend\n",
+        (
+            "**Ready to close.** Every criterion and the goal have evidence now, or the"
+            " maintainer accepted the gap.",
+        ),
+    ),
+    "end-session": (
+        "wfctl/agents/skills/end-session/SKILL.md",
+        "\n## Workflow\n",
+        (
+            "only if every criterion and the goal have evidence, or the user accepted the gap,"
+            " since the tracker can close the issue",
+            "Recommend closing it only if every criterion and the goal have evidence, or the"
+            " user accepted the gap.",
+        ),
+    ),
+}
+
+
+@pytest.mark.parametrize("place", _ACCEPTED_GAP)
+def test_each_place_that_closes_an_issue_allows_a_gap_the_maintainer_accepted(place: str) -> None:
+    """The epic rule and the commit check each left out an accepted gap, so an
+    agent would keep an epic open after the maintainer had accepted what was
+    missing (#1419). A place that points to Step 4 is right only while Step 4
+    allows the gap, so this reads Step 4 too."""
+    path, heading, rules = _ACCEPTED_GAP[place]
+    section = _section(_ROOT / path, heading)
+    for rule in rules:
+        assert rule in section, f"{path} no longer says: {rule}"
 
 
 def test_end_session_recommends_closing_an_issue_only_on_evidence() -> None:
