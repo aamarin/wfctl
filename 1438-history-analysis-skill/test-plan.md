@@ -8,9 +8,9 @@ Depth: full
 | Input | Identity |
 | --- | --- |
 | agreed-scope.md | 53ab82227b3c5660d566772a2c5bb3e95bfe55fe |
-| design.md | aadf2e76e3e96e4646e5412a5a6eec18ed68ad28 |
+| design.md | 07dfa50b3c1df16513578a416b2239b4a22c1981 |
 | spec.md | 420620d3de8f896d73fca119dd6aeda6358ee035 |
-| plan.md | 824adb1789fafec45883c712238967bfdc8449ae |
+| plan.md | 933e212b653d312ccf826d409f122937c36fdb30 |
 | research.md | 7a84de36717837d604c4df248e3bb8e91869a093 |
 | data-model.md | 871abb9b53e00433dc893750bab3fe0da5e1af14 |
 | quickstart.md | 054aa12b23f26bd2f6fb6a0070ea3091368feb1e |
@@ -18,7 +18,7 @@ Depth: full
 | contracts/validation.md | 01bec92d0aa4ba760a6cc742dc9e34fcfe23dc7a |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | docs/architecture/history-use-follows-permission.md | 5fafa8eb93c72f47bf6a353d45cd06b46bb2255c |
-| docs/architecture/developer-confirms-run-preferences.md | 628b72adf67d627c4db79d54c645f5c22db4fad3 |
+| docs/architecture/developer-confirms-run-preferences.md | 0f5e71a6bc01b0f739841cd08d9530c5cc27caa1 |
 | docs/architecture/design/1438-history-analysis-own-folder.md | dfe8ebf81da746add44c10e000533f92cd4af347 |
 | docs/architecture/scans/1438-evaluation.md | 1ad165dc814bef6bca6c69a0218b006c5b0cb50f |
 

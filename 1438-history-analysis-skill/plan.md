@@ -35,7 +35,7 @@ This repository has no constitution, so the gates come from `AGENTS.md`, the acc
 - [x] A failing test is committed before the code that makes it pass (`testing-policy.md`).
 - [x] Nothing installs for every wfctl user (`design/1438-history-analysis-own-folder.md`).
 - [x] Private output stays outside anything wfctl pushes (`review-reports-stay-local.md` is the closest precedent).
-- [ ] Both level-2 records are accepted. `developer-confirms-run-preferences` is `proposed`, and replaces the accepted `developer-confirms-history-preferences`. `history-use-follows-permission` is `proposed`, and waits until #1371's problems are settled and the maintainer approves its procedure. Only the maintainer accepts them. **Tasks don't start until then.**
+- [ ] Both level-2 records are accepted. `developer-confirms-run-preferences` is. `history-use-follows-permission` is `proposed`, and waits until #1371's problems are settled and the maintainer approves its procedure. Only the maintainer accepts them. **Tasks don't start until then.**
 
 ### Who decides what
 

@@ -50,7 +50,7 @@ The maintainer approved the first design on 2026-12-28, with its three limits, a
 3. **The scripts** decide whether a quote is real, whether a choice is allowed to count, and whether a run's evidence is gone. The agent would be checking its own work.
 4. **The agent** proposes patterns, hypotheses, and questions, and records the developer's words. It can't approve anything.
 
-The two records below hold these decisions with their threat models. Both are proposed. The second replaces `developer-confirms-history-preferences.md`, which the maintainer accepted before the scope narrowed and which stays in force until they accept the new one:
+The two records below hold these decisions with their threat models. The first is proposed. The maintainer accepted the second on 2026-12-28, and it replaces `developer-confirms-history-preferences.md`, which described the broader version:
 
 - `docs/architecture/history-use-follows-permission.md`
 - `docs/architecture/developer-confirms-run-preferences.md`
@@ -143,5 +143,5 @@ A question about a preference the method should have found counts as a question,
 ## Open Questions
 
 - #1371 rewrote its procedure and script to the same scope (`b2cd1f10`), and this design follows them. An independent check found material problems in it on 2026-12-28, so it will change, and it still needs the maintainer's approval. The analysis skill keeps those rules in one module, and isn't released until the two agree.
-- The maintainer still has to accept both records. `developer-confirms-run-preferences.md` can be accepted now, and `history-use-follows-permission.md` waits until #1371's problems are settled and they approve its procedure.
+- The maintainer still has to accept `history-use-follows-permission.md`, which waits until #1371's problems are settled and they approve its procedure.
 
