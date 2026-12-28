@@ -202,6 +202,14 @@ _ACCEPTED_GAP = {
             "The parent close follows the same rule",
         ),
     ),
+    "issue-grouping-core-rule": (
+        _PLAN_FORMS[1],
+        "\n## Core Rule\n",
+        (
+            "When a PR opens, `opening-a-change` Step 4 decides whether it closes the issue and the"
+            " epic or says \"Part of\".",
+        ),
+    ),
     "issue-grouping-sub-features": (
         _PLAN_FORMS[1],
         "\n## Pattern 2: Sub-Feature Split\n",
@@ -213,6 +221,22 @@ _ACCEPTED_GAP = {
         (
             "`opening-a-change` Step 4 decides whether it closes the issue or says \"Part of\","
             " and the parent epic follows the same rule.",
+        ),
+    ),
+    "delivery-plan-checklist": (
+        "wfctl/agents/skills/speckit-delivery-plan/SKILL.md",
+        "\n## Verification Checklist\n",
+        ("`opening-a-change` Step 4 decides the form when the PR opens",),
+    ),
+    # The reminder is in speckit-specify, which comes from Spec Kit, so its
+    # condition is in the command that wraps it.
+    "specify-reminder": (
+        "wfctl/agents/commands/speckit.specify.md",
+        "\n## When you remind the user about the tracker\n",
+        (
+            "The issue closes only when every criterion and the goal have evidence, or the user"
+            " accepted the gap, as `opening-a-change` Step 4 says.",
+            "`end-session` asks the user before it closes an issue",
         ),
     ),
     "commit-check": (
@@ -294,9 +318,10 @@ def test_every_shipped_file_that_shows_a_closing_keyword_gives_the_condition() -
     assert not missing
 
 
-def test_the_digest_repeats_the_evidence_condition() -> None:
+def test_the_digest_asks_for_a_reread_and_for_no_bare_closing_keyword() -> None:
     """The digest prints on every prompt, long after the skill was read. It
-    asked for a closing keyword with no condition."""
+    asked for a closing keyword with no condition, and the table above holds the
+    condition it gives now."""
     digest = _prose((_SKILLS / "opening-a-change" / "digest.md").read_text())
     assert "the closing keyword your tracker parses" not in digest
     assert "Reread the body after each push" in digest
