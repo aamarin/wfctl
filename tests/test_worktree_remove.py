@@ -17,7 +17,7 @@ from tests.test_spec_copy import make_bare_worktree
 from tests.test_spec_store import BRANCH, _git, _remote_files, _store_setup, _write
 from tests.test_spec_store import _store as store_once
 from wfctl.cli import app
-from wfctl.core import resolve_agent_dir
+from wfctl.core import private_dir, resolve_agent_dir
 
 runner = CliRunner()
 
@@ -1163,111 +1163,352 @@ def test_a_list_that_cant_be_written_is_reported(tmp_path: Path, state_dir: Path
     assert f"⚠ couldn't write {in_the_way}, so nothing records what was kept" in out
 
 
-# --- The hook measures the branch before its spec push (#1287) ---------------
+# --- The hook measures the branch and keeps the measurement private (#1384) ---
+
+MEASUREMENT = ("measurement-records.jsonl", "measurement.json", "measurement.md")
+_COLLECT = "wfctl.evidence._measure._collect"
 
 
-def _tracker(project: Path, history: Path) -> None:
-    """A tracker whose label history is `history`, so measuring reads no network."""
+def _tracker(project: Path, *command: str) -> None:
+    """A tracker whose label history is what `command` prints, so measuring reads
+    no network."""
     import json
 
     folder = project / ".agents" / "trackers"
     folder.mkdir(parents=True)
-    (folder / "fake.json").write_text(json.dumps({"verbs": {
-        "label-events": ["sh", "-c", 'cat "$0"', str(history), "{id}", "{label}"],
-    }}))
+    (folder / "fake.json").write_text(json.dumps({"verbs": {"label-events": [*command, "{id}", "{label}"]}}))
     (project / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "fake"}))
 
 
-@pytest.mark.real_removal_measure
-@pytest.mark.parametrize("labelled", [True, False], ids=["measure-label", "no-label"])
-def test_removal_measures_the_branch_and_pushes_the_measurement_with_the_spec_folder(
-    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, labelled: bool,
-) -> None:
-    """C5 (O5). A plain `workmux remove` used to lose the final measurement,
-    since nothing measured the branch before its worktree went. The hook
-    measures every branch, as `wfctl measure` does, so a branch whose issue
-    never had the `measure` label is measured too."""
-    env = _store_setup(tmp_path)
-    _write(env.spec_dir, "spec.md")
-    history = tmp_path / "history.tsv"
-    history.write_text("labeled\t2026-12-18T01:00:00Z\n" if labelled else "")
-    _tracker(env.project, history)
+_NO_LABEL = ("sh", "-c", "true")
+_LABEL = ("sh", "-c", r"printf 'labeled\t2026-12-18T01:00:00Z\n'")
+_UNREADABLE = ("sh", "-c", "exit 1")
+
+
+@pytest.fixture
+def no_logs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A home folder with no agent logs, so nothing reads this machine's."""
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+
+
+def _private(root: Path, branch: str) -> Path:
+    return private_dir(root, branch) / "measurement"
+
+
+def _is_saved(folder: Path) -> bool:
+    """The three files are there, and the summary was made from these records."""
+    import hashlib
+    import json
+
+    if not all((folder / name).is_file() for name in MEASUREMENT):
+        return False
+    records = (folder / "measurement-records.jsonl").read_bytes()
+    summary = json.loads((folder / "measurement.json").read_text())
+    return summary["records"]["sha256"] == hashlib.sha256(records).hexdigest()
+
+
+def _on_remote(remote: Path, ref: str) -> list[str]:
+    """Every measurement file any commit on `ref` holds."""
+    named = _git(remote, "log", "--name-only", "--format=", ref).splitlines()
+    return [path for path in named if Path(path).name in MEASUREMENT]
+
+
+def _breaks(monkeypatch: pytest.MonkeyPatch, how: str) -> str:
+    """Make the next measurement fail in one way, and return part of the reason."""
+    import wfctl.evidence._measure._collect as collecting
+
+    if how == "raises":
+        def fails(*_a: object, **_k: object) -> dict:
+            raise RuntimeError("no logs to read")
+
+        monkeypatch.setattr(f"{_COLLECT}.summarize", fails)
+        return "no logs to read"
+    write, summarize = collecting.write_atomic, collecting.summarize
+    if how == "empty":
+        monkeypatch.setattr(f"{_COLLECT}.write_atomic", lambda path, text: write(
+            path, "" if path.name == "measurement.json" else text))
+        return "measurement.json"
+    assert how == "mismatch"
+    monkeypatch.setattr(f"{_COLLECT}.summarize", lambda *a, **k: summarize(
+        *a, **{**k, "records_sha": "0" * 64}))
+    return "measurement.json"
+
+
+@pytest.mark.real_removal_measure
+@pytest.mark.parametrize("answer", [_LABEL, _NO_LABEL, _UNREADABLE],
+                         ids=["label", "no-label", "unreadable-label"])
+def test_removal_saves_the_measurement_on_this_machine_and_sends_it_nowhere(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None,
+    answer: tuple[str, ...],
+) -> None:
+    """C3 and C7, for O2, O6, O8, and O16. The spec store can be public, and
+    the `measure` label says only that the maintainer wants the figures. So
+    neither the label nor a tracker that can't answer sends a measurement
+    anywhere, and the removal still finishes."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md")
+    _tracker(env.project, *answer)
+    state_remote = _state_repo(tmp_path, state_dir)
 
     code, out = _removal(monkeypatch, env)
 
     assert code == 0, out
-    assert f"✓ measured {BRANCH}" in out
-    assert out.index(f"✓ measured {BRANCH}") < out.index("✓ stored")
-    assert f"{BRANCH}/measurement.json" in _remote_files(env.remote)
+    assert _on_remote(env.remote, "specs-trunk") == []
+    assert _on_remote(state_remote, "main") == []
+    assert _is_saved(_private(env.project, BRANCH)), out
+    assert f"✓ measured {BRANCH}, saved on this machine" in out
+    assert f"{BRANCH}/spec.md" in _remote_files(env.remote)
 
 
 @pytest.mark.real_removal_measure
 @pytest.mark.parametrize("measured, again", [(BRANCH, False), ("another-branch", True), (None, True)])
 def test_the_hook_does_not_measure_a_branch_the_cleanup_already_measured(
-    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None,
     measured: str | None, again: bool,
 ) -> None:
-    """A second measurement is newer than the one the cleanup pushed, and if its
-    push fails the removal still goes ahead, leaving the newest one here only.
-    A manual `workmux remove` sets nothing, and measures."""
+    """The cleanup saves the measurement before it asks workmux to remove the
+    worktree, so a second one in the hook repeats work already done. A manual
+    `workmux remove` sets nothing, and measures."""
     env = _store_setup(tmp_path)
     _write(env.spec_dir, "spec.md")
-    calls: list[str] = []
-    monkeypatch.setattr("wfctl.evidence.collect", lambda root, branch: calls.append(branch))
+    _tracker(env.project, *_NO_LABEL)
     if measured:
         monkeypatch.setenv("WFCTL_MEASURED", measured)
 
     code, out = _removal(monkeypatch, env)
 
     assert code == 0, out
-    assert bool(calls) is again
+    assert _private(env.project, BRANCH).exists() is again
 
 
-@pytest.mark.real_removal_measure
-def test_a_measurement_that_fails_warns_and_the_removal_goes_ahead(
-    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """C6 (O6). The measurement can be repeated from the main checkout after
-    the removal, so a bug in `wfctl measure` must not strand the worktree
-    (`removal-hook-measures-branch.md`)."""
-    env = _store_setup(tmp_path)
-    _write(env.spec_dir, "spec.md")
-
-    def fails(*args: object, **kwargs: object) -> object:
-        raise RuntimeError("no logs to read")
-
-    monkeypatch.setattr("wfctl.evidence.collect", fails)
-
-    code, out = _removal(monkeypatch, env)
-
-    assert code == 0, out
-    assert (f"⚠ couldn't measure {BRANCH} (no logs to read) — the stored measurement is from"
-            " before this removal") in out
-    assert f"{BRANCH}/spec.md" in _remote_files(env.remote)
-
-
-@pytest.mark.real_removal_measure
-def test_a_spec_folder_inside_the_worktree_is_not_measured_and_the_removal_goes_on(
-    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """C20 (O21). The hook compares a spec folder inside the worktree with the
-    main checkout's copy, and a new measurement that differs from the copy
-    there would stop the removal. So the hook doesn't measure in that layout,
-    and says which two commands keep a final measurement."""
-    calls: list[str] = []
-    monkeypatch.setattr("wfctl.evidence.collect", lambda root, branch, *a, **k: calls.append(branch))
+def _worktree(tmp_path: Path) -> Repo:
     repo = make_repo(tmp_path)
-    spec_dir = _spec(repo.worktree, **{"spec.md": "s\n", "measurement.json": "{}\n"})
-    dest = repo.main / "specs" / "40-feature"
-    dest.mkdir(parents=True)
-    (dest / "measurement.json").write_text("{}\n")
+    _tracker(repo.worktree, *_NO_LABEL)
+    return repo
+
+
+def _commands_come_last(out: str, repo: Repo) -> None:
+    """The way out is the last thing on screen, and removing comes after it."""
+    last = out.rstrip().splitlines()[-3:]  # the third says a tmux window stays
+    assert last[0].split() == ["Try", "again:", "wfctl", "measure", repo.branch], out
+    assert last[1].strip().startswith("Remove anyway:"), out
+    assert "git worktree remove --force" in last[1]
+
+
+@pytest.mark.real_removal_measure
+@pytest.mark.parametrize("earlier", [False, True], ids=["first", "earlier-measurement"])
+@pytest.mark.parametrize("how", ["raises", "unwritable", "empty", "mismatch"])
+def test_a_measurement_that_is_not_saved_keeps_the_worktree(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None,
+    how: str, earlier: bool,
+) -> None:
+    """C10 and C11, for O9. Once the worktree is gone, part of what a
+    measurement reads is gone too. An earlier measurement doesn't stand in for
+    this one, and neither does a file that's there but can't be used. The
+    untracked files are saved first, so removing the worktree by hand then
+    costs only the measurement."""
+    repo = _worktree(tmp_path)
+    (repo.worktree / "notes.md").write_text("notes\n")
+    folder = _private(repo.worktree, repo.branch)
+    if earlier:
+        assert _remove(repo)[0] == 0
+        assert _is_saved(folder)
+    if how == "unwritable":
+        import shutil
+
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        folder.write_text("in the way\n")
+        reason = str(folder)
+    else:
+        reason = _breaks(monkeypatch, how)
+
+    code, out = _remove(repo)
+
+    assert code == 1, out
+    line = next((ln for ln in out.splitlines() if "couldn't save the measurement" in ln), "")
+    assert line.startswith(f"✗ couldn't save the measurement for {repo.branch} (")
+    assert reason in line
+    assert (state_dir / "unsaved" / "notes.md").read_text() == "notes\n"
+    assert "Save the other files first:" not in out
+    _commands_come_last(out, repo)
+
+
+@pytest.mark.real_removal_measure
+def test_a_measurement_and_an_unsaved_copy_that_both_fail_print_both_reasons(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None,
+) -> None:
+    """C45, for O9. The failed copy stops the hook partway, and the user would
+    fix it and only then learn that the measurement failed too."""
+    repo = _worktree(tmp_path)
+    (repo.worktree / "notes.md").write_text("notes\n")
+    _breaks(monkeypatch, "raises")
+    monkeypatch.setattr("wfctl.session.save_unsaved", _raise(OSError("read-only file system")))
+
+    code, out = _remove(repo)
+
+    assert code == 1, out
+    assert f"✗ couldn't save the measurement for {repo.branch} (no logs to read)" in out
+    assert "couldn't save unsaved files (read-only file system)" in out
+    assert f"wfctl measure {repo.branch}" in out
+    assert out.rstrip().splitlines()[-1].strip().startswith("Remove anyway:")
+
+
+def _raise(error: Exception) -> object:
+    def raises(*_a: object, **_k: object) -> None:
+        raise error
+
+    return raises
+
+
+@pytest.mark.real_removal_measure
+def test_a_spec_folder_inside_the_worktree_is_measured_too(
+    tmp_path: Path, state_dir: Path, no_logs: None,
+) -> None:
+    """C26, for O23. A measurement in the spec folder would differ from the
+    `main` checkout's copy and stop the removal, so this layout used to go
+    unmeasured. The private folder is in neither."""
+    repo = _worktree(tmp_path)
+    _spec(repo.worktree, **{"spec.md": "s\n"})
 
     code, out = _remove(repo)
 
     assert code == 0, out
-    assert (f"ℹ not measured: {spec_dir} is inside the worktree — run `wfctl measure 40-feature`"
-            " and `wfctl store specs --overwrite` first to keep a final measurement") in out
-    assert calls == []
-    assert "removal stopped" not in out
+    assert _is_saved(_private(repo.main, repo.branch))
+    assert [p.name for p in (repo.main / "specs" / repo.branch).iterdir()] == ["spec.md"]
+    assert "not measured" not in out
+
+
+@pytest.mark.real_removal_measure
+def test_a_worktree_with_no_branch_checked_out_has_nothing_to_measure(
+    tmp_path: Path, state_dir: Path, no_logs: None,
+) -> None:
+    """C31, for O28. A measurement belongs to a branch, and a worktree left
+    partway through a rebase has none. Its short commit hash isn't a name to
+    file one under."""
+    repo = _worktree(tmp_path)
+    _git(repo.worktree, "checkout", "--detach", "-q")
+    head = _git(repo.worktree, "rev-parse", "--short", "HEAD").strip()
+
+    code, out = _remove(repo)
+
+    assert code == 0, out
+    assert "ℹ no branch checked out, so there's nothing to measure" in out
+    assert not _private(repo.main, head).exists()
+
+
+@pytest.mark.real_removal_measure
+def test_an_error_elsewhere_in_the_hook_does_not_skip_the_measurement(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None,
+) -> None:
+    """C32, for O29. Any other error in the hook lets the removal go on, so
+    without a measurement there, an unrelated bug would lose one."""
+    repo = _worktree(tmp_path)
+    monkeypatch.setattr("wfctl.session.check_unsaved", _raise(RuntimeError("disk on fire")))
+
+    code, out = _remove(repo)
+
+    assert code == 0, out
+    assert "worktree-remove failed (disk on fire)" in out
+    assert _is_saved(_private(repo.main, repo.branch))
+    assert f"✓ measured {repo.branch}, saved on this machine" in out
+
+
+@pytest.mark.real_removal_measure
+def test_an_error_and_a_failed_measurement_print_how_to_save_the_files_first(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None,
+) -> None:
+    """C32's exit 1 half, for O29. The error came before anything was saved, so
+    the command that removes the worktree would delete the untracked file and
+    the spec folder. The commands printed ahead of it have to save both, so the
+    test runs them from the `main` checkout as a person would."""
+    repo = _worktree(tmp_path)
+    (repo.worktree / "notes.md").write_text("notes\n")
+    _spec(repo.worktree, **{"spec.md": "new\n"})
+    kept = repo.main / "specs" / repo.branch / "spec.md"
+    kept.parent.mkdir(parents=True)
+    kept.write_text("old\n")
+    with monkeypatch.context() as broken:
+        broken.setattr("wfctl.session.check_unsaved", _raise(RuntimeError("disk on fire")))
+        _breaks(broken, "raises")
+        code, out = _remove(repo)
+
+    assert code == 1, out
+    assert "continuing so the removal is not blocked" not in out
+    archive = f"wfctl archive unsaved {repo.worktree}"
+    store = f"cd {repo.worktree} && wfctl store specs --overwrite"
+    assert (out.index("Try again:") < out.index("Save the other files first:")
+            < out.index(archive) < out.index(store) < out.index("Remove anyway:")), out
+
+    monkeypatch.chdir(repo.main)
+    assert runner.invoke(app, shlex.split(archive)[1:]).exit_code == 0
+    monkeypatch.chdir(repo.worktree)
+    assert runner.invoke(app, ["store", "specs", "--overwrite"]).exit_code == 0
+    assert (state_dir / "unsaved" / "notes.md").read_text() == "notes\n"
+    assert kept.read_text() == "new\n"
+
+
+@pytest.mark.real_removal_measure
+def test_a_branch_the_hook_cannot_find_is_reported_as_not_measured(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None,
+) -> None:
+    """C32's last half, for O29. With no branch there's nothing to measure and
+    nothing to try again, so the removal goes on and says what it skipped."""
+    repo = _worktree(tmp_path)
+    monkeypatch.setattr("wfctl.cli.resolve_branch", _raise(RuntimeError("git vanished")))
+
+    code, out = _remove(repo)
+
+    assert code == 0, out
+    assert "⚠ not measured: couldn't find the worktree's branch (git vanished)" in out
+
+
+@pytest.mark.real_removal_measure
+@pytest.mark.parametrize("layout", ["plain-folder", "no-main-checkout", "save-on-remove"])
+def test_an_older_measurement_copied_to_unsaved_stays_on_this_machine(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None, layout: str,
+) -> None:
+    """C33, for O30. An older wfctl left measurements in spec folders, and the
+    removal copies some of those folders into the state repository. The copy
+    has to stay, since it can be the only one, and no push may carry it."""
+    if layout == "no-main-checkout":
+        worktree = make_bare_worktree(tmp_path)
+        repo = Repo(remote=tmp_path, main=tmp_path, worktree=worktree, branch="40-feature")
+        _tracker(worktree, *_NO_LABEL)
+    else:
+        repo = _worktree(tmp_path)
+    old = {
+        "plain-folder": tmp_path / "outside-specs" / repo.branch,
+        "no-main-checkout": repo.worktree / "specs" / repo.branch,
+        "save-on-remove": repo.worktree / "scratch",
+    }[layout]
+    old.mkdir(parents=True)
+    # Empty but for its header, as a branch with nothing to count leaves it.
+    (old / "measurement-records.jsonl").write_text(_records_header())
+    (old / "measurement.json").write_text("{}\n")
+    (old / "notes.md").write_text("n\n")
+    if layout == "plain-folder":
+        monkeypatch.setenv("WFCTL_SPEC_DIR", str(old.parent))
+    if layout == "save-on-remove":
+        (repo.worktree / "wfctl.json").write_text('{"save_on_remove": ["scratch/"]}')
+    state = resolve_agent_dir(repo.worktree, repo.branch)
+    state_remote = _state_repo(tmp_path, state)
+
+    code, out = _remove(repo)
+
+    assert code == 0, out
+    kept = state / "unsaved" / (repo.branch if layout == "plain-folder"
+                                else old.relative_to(repo.worktree))
+    assert (kept / "measurement.json").read_text() == "{}\n"
+    pushed = _git(state_remote, "ls-tree", "-r", "--name-only", "main")
+    assert f"{kept.relative_to(tmp_path / 'state')}/notes.md" in pushed
+    assert _on_remote(state_remote, "main") == []
+
+
+def _records_header() -> str:
+    import json
+
+    from wfctl.evidence._measure._records import FORMAT
+
+    return json.dumps({"format": FORMAT, "skipped": {}}) + "\n"

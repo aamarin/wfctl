@@ -118,3 +118,26 @@ def write_run(state_dir: Path, group: str, run: int, *, reports: dict[str, str] 
     for slot, text in (reports or {}).items():
         (folder / f"{slot}.md").write_text(text)
     return folder
+
+
+def write_measurement(folder: Path, branch: str) -> None:
+    """The three files `wfctl measure` leaves for a branch with nothing to
+    count, for a test that needs a valid measurement and not its figures."""
+    import hashlib
+    from datetime import datetime, timezone
+
+    from wfctl.evidence._measure._records import Records, write_records
+    from wfctl.evidence._measure._render import render
+    from wfctl.evidence._measure._summary import summarize
+
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    records = Records({("extraction", now): {
+        "kind": "extraction", "id": now, "ts": now, "source": "wfctl", "cutoff": now,
+        "branch": branch, "head": None, "extractor": "wfctl 0", "layers": {}, "trunk_config": None,
+    }})
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "measurement-records.jsonl"
+    write_records(path, records)
+    summary = summarize(records, records_sha=hashlib.sha256(path.read_bytes()).hexdigest())
+    (folder / "measurement.json").write_text(json.dumps(summary) + "\n")
+    (folder / "measurement.md").write_text(render(summary))
