@@ -324,6 +324,29 @@ def test_syncs_that_run_at_once_on_one_machine_all_succeed(machine: Machine) -> 
 # --- Rejected pushes and lost answers -----------------------------------------
 
 
+def test_a_download_that_was_cut_off_is_finished_by_the_next_sync(machine: Machine) -> None:
+    """Git writes a small download's commit before its files. After a download
+    was cut off, the clone had the remote's latest commit without them, and
+    every sync failed until someone ran `git fetch` there."""
+    machine.choose()
+    theirs = from_another_machine(machine, "9-z")
+    tip = _git(machine.remote, "rev-parse", "main").strip()
+    commit = subprocess.run(["git", "-C", str(machine.remote), "cat-file", "commit", tip],
+                            capture_output=True, check=True).stdout
+    subprocess.run(["git", "-C", str(machine.private), "hash-object", "-t", "commit", "-w", "--stdin"],
+                   input=commit, capture_output=True, check=True)
+    cut_off = subprocess.run(["git", "-C", str(machine.private), "ls-tree", tip], capture_output=True)
+    assert cut_off.returncode, "the clone has to have the commit without its files"
+    ours = machine.measure()
+
+    result = machine.sync()
+
+    assert (result.state, result.sent, result.exit_code) == ("sent", 1, 0), result
+    assert machine.remote_copies() == [ours]
+    assert machine.remote_copies("9-z") == [theirs]
+    assert machine.sync().state == "current"
+
+
 def test_a_sync_never_waits_on_the_clones_record_of_the_remote(machine: Machine) -> None:
     """Syncs that ran at once in a clone that was behind failed about half the
     time. Each fetch also updated `origin/main` in the clone, and Git lets one
@@ -576,14 +599,44 @@ def test_a_measurement_deleted_on_the_remote_can_be_sent_again(machine: Machine)
     machine.sync()
     from_another_machine(machine)
     machine.measure()
-    out = machine.send(code=1)
-    assert f"delete {WHERE} there, commit, and push" in " ".join(out.split())
-    _git(machine.private, "pull", "-q")
-    _git(machine.private, "rm", "-rq", WHERE)
-    _git(machine.private, *ME, "commit", "-qm", "ours")
-    _git(machine.private, "push", "-q")
+    delete_as_told(machine, WHERE, machine.send(code=1))
 
     machine.send()
 
     assert whole(machine.remote_copies()[-1]) == contents(machine.folder(BRANCH))
     assert (machine.folder(BRANCH) / SUMMARY).exists()
+
+
+def delete_as_told(machine: Machine, where: str, out: str) -> None:
+    """Do what the message says to do in the clone, and nothing else."""
+    said = " ".join(out.split())
+    assert f"delete only {RECORDS}, {SUMMARY}, and {REPORT} from {where} there, commit, and push" in said
+    _git(machine.private, "pull", "-q")
+    _git(machine.private, "rm", "-q", *(f"{where}/{name}" for name in (RECORDS, SUMMARY, REPORT)))
+    _git(machine.private, *ME, "commit", "-qm", "ours")
+    _git(machine.private, "push", "-q")
+
+
+def test_deleting_a_measurement_as_told_keeps_the_branches_inside_its_folder(machine: Machine) -> None:
+    """The message said to delete the branch's folder. For `feat`, that folder
+    also holds `feat/add`, and this machine can't send that one again when
+    another machine measured it."""
+    machine.choose()
+    machine.measure("feat")
+    machine.sync()
+    from_another_machine(machine, "feat", push=False)
+    clone = machine.tmp / "their-clone"
+    write_measurement(clone / "measurements" / "app" / "feat" / "add", "feat/add")
+    nested = contents(clone / "measurements" / "app" / "feat" / "add")
+    _git(clone, "add", "-A")
+    _git(clone, *ME, "commit", "-qm", "nested")
+    _git(clone, "push", "-q", "origin", "HEAD:main")
+    ours = machine.measure("feat")
+    delete_as_told(machine, "measurements/app/feat", machine.send(code=1))
+
+    assert machine.sync().state == "sent"
+
+    assert machine.remote_copies("feat")[-1] == ours
+    assert machine.remote_copies("feat/add")[-1] == nested
+    kept = _git(machine.remote, "ls-tree", "-r", "--name-only", "main", "--", "measurements/app/feat/add/")
+    assert len(kept.splitlines()) == len(FILES)
