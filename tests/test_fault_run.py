@@ -2597,9 +2597,12 @@ def read_pid(path: Path) -> int:
 class TestSignalAtTheWrongMoment:
     @pytest.fixture(autouse=True)
     def alarm(self) -> Iterator[None]:
-        """A hang here would block the suite, so it becomes a failed assertion."""
+        """A hang here would block the suite, so it becomes a failed assertion.
+        wfctl can replace that error with its own, so it's checked again after."""
+        hung: list[bool] = []
 
         def rang(*_: Any) -> None:
+            hung.append(True)
             raise AssertionError("wfctl was still waiting for the command after 5 seconds")
 
         previous = signal.signal(signal.SIGALRM, rang)
@@ -2607,6 +2610,7 @@ class TestSignalAtTheWrongMoment:
         yield
         signal.alarm(0)
         signal.signal(signal.SIGALRM, previous)
+        assert not hung, "wfctl was still waiting for the command after 5 seconds"
 
     @pytest.fixture
     def handlers(self) -> Iterator[dict[int, Any]]:
@@ -3126,6 +3130,9 @@ from typing import Any
 {inspect.getsource(hide_proc)}
 hide_proc()
 from wfctl._entry import main
+from wfctl.evidence import _fault_copy
+# Longer than the test waits, so only the signal can end `ps`.
+_fault_copy._PS_SECONDS = 60
 main()
 """
             proc = subprocess.Popen(
@@ -3192,16 +3199,20 @@ main()
     ) -> None:
         """A check that Ctrl-C cut short isn't an unknown start time. Read as
         one, it would leave the killed run's command running for good."""
-        from wfctl.evidence._fault_copy import leader_started
+        from wfctl.evidence import _fault_copy
 
         live = subprocess.Popen(["sleep", "60"], start_new_session=True)
         try:
             lock = env.faults / "run.lock"
             lock.parent.mkdir(parents=True, exist_ok=True)
-            lock.write_text(json.dumps(leftover(env, child_pgid=live.pid, child_started=leader_started(live.pid))))
+            lock.write_text(json.dumps(leftover(
+                env, child_pgid=live.pid, child_started=_fault_copy.leader_started(live.pid),
+            )))
             before = lock.read_text()
             patch = str(env.patch("a", "src/mod.py", "x * 2", "x * 3"))
             with monkeypatch.context() as stalled:
+                # Longer than the test waits, so only the signal can end `ps`.
+                stalled.setattr(_fault_copy, "_PS_SECONDS", 60)
                 hide_proc(stalled.setattr)
                 ps = stall_ps(tmp_path, stalled)
 
