@@ -23,6 +23,7 @@ from wfctl._spec_store import MEASUREMENT_FILES, SUMMARY_FILE
 from wfctl.core import (
     MANIFEST_PATH,
     checkout_id,
+    inherited_git_location,
     load_manifest,
     main_checkout,
     private_root,
@@ -129,6 +130,11 @@ def _sync(repo_root: Path, state_repos: Sequence[str]) -> SyncResult:
     repo = measurement_repo(repo_root)
     if repo is None:
         return SyncResult("unset")
+    # The store's git calls keep this variable, and would write to the
+    # repository it names as well.
+    location = inherited_git_location()
+    if location:
+        raise MeasurementRepoRefused(f"{location} is set, so git could write to another repository")
     # Checked again on every use, since the checkout's remote and branch can
     # change after the path was saved.
     problem = _problem(repo, repo_root, state_repos)
