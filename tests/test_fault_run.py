@@ -2779,6 +2779,36 @@ main()
         assert env.record("F1")["reason"] == f"wfctl was stopped by {signum.name} while this fault ran"
         assert env.record("F2")["outcome"] == "inconclusive"
 
+    def test_a_command_run_outside_the_main_thread_still_finishes(
+        self, command: Command, handlers: dict[int, Any],
+    ) -> None:
+        """Python refuses to set a handler outside the main thread, so holding
+        signals there would raise instead of running the command."""
+        ran: list[Any] = []
+        thread = threading.Thread(target=lambda: ran.append(command.run("sh", "-c", "exit 3")))
+        thread.start()
+        thread.join()
+        assert [r.exit for r in ran] == [3]
+        assert command.ended == 1
+        assert {sig: signal.getsignal(sig) for sig in STOP_SIGNALS} == handlers
+
+    def test_a_stop_is_seen_through_a_later_error_and_ends_with_it(self) -> None:
+        """git can fail while a signal unwinds the batch, and a second signal
+        then has to find the first behind git's error. Once nothing handles
+        the first any more, the next signal has to stop the batch again."""
+        from wfctl.evidence import _faults
+
+        seen: list[bool] = []
+        try:
+            raise _faults._Stopped(signal.SIGHUP)
+        except _faults._Stopped:
+            try:
+                raise OSError("git reset failed")
+            except OSError:
+                seen.append(_faults._stopping())
+        seen.append(_faults._stopping())
+        assert seen == [True, False]
+
     def test_a_second_signal_while_git_is_being_stopped_saves_every_result(
         self, env: Env, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
