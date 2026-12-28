@@ -2559,6 +2559,41 @@ def at_wait_lock(
     monkeypatch.setattr(subprocess.Popen, "__init__", init)
 
 
+def hide_proc(patch: Any = setattr) -> None:
+    """Make `/proc` unreadable, as on macOS, so start times come from `ps`.
+    Another process can run this function's source."""
+    real = Path.read_text
+
+    def read_text(self: Any, *args: Any, **kwargs: Any) -> str:
+        if str(self).startswith("/proc/"):
+            raise FileNotFoundError(str(self))
+        return real(self, *args, **kwargs)
+
+    patch(Path, "read_text", read_text)
+
+
+def write_ps(tmp: Path, monkeypatch: pytest.MonkeyPatch, script: str) -> None:
+    """Put a `ps` that runs `script` first on `PATH`."""
+    ps = tmp / "bin" / "ps"
+    ps.parent.mkdir()
+    ps.write_text(f"#!/bin/sh\n{script}\n")
+    ps.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{ps.parent}{os.pathsep}{os.environ['PATH']}")
+
+
+def stall_ps(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Put a `ps` that never answers first on `PATH`. It writes its process ID
+    to the file this returns."""
+    pid = tmp / "ps-pid"
+    write_ps(tmp, monkeypatch, f'echo $$ > "{pid}.new"; mv "{pid}.new" "{pid}"; exec sleep 60')
+    return pid
+
+
+def read_pid(path: Path) -> int:
+    assert wait_until(path.exists)
+    return int(path.read_text())
+
+
 class TestSignalAtTheWrongMoment:
     @pytest.fixture(autouse=True)
     def alarm(self) -> Iterator[None]:
@@ -3065,6 +3100,190 @@ main()
         assert result.exit_code == 130, repr(result.exception)
         assert not list(env.faults.glob("F*"))
         assert not (env.faults / "run.lock").read_text()
+
+    @pytest.mark.parametrize(("signum", "code"), [(signal.SIGINT, 130), (signal.SIGHUP, 143)])
+    def test_a_stalled_ps_doesnt_hold_up_a_stop(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, signum: signal.Signals, code: int,
+    ) -> None:
+        """Without `/proc`, wfctl runs `ps` right after each test command
+        starts. Signals were held for as long as `ps` took, so while it was
+        stuck, Ctrl-C did nothing: no result was saved, and no other run could
+        start."""
+        pids = tmp_path / "pids"
+        monkeypatch.setenv("FAULT_FIXTURE_PIDS", str(pids))
+        env = make_env(tmp_path, monkeypatch, faults=faults_key(timeout=30))
+        (env.repo / "src" / "other.py").write_text(OTHER + "# SLEEP\n")
+        git(env.repo, "commit", "-qam", "slow")
+        p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        p2 = env.patch("b", "src/mod.py", "VALUE = 1", "VALUE = 2")
+        signal.alarm(40)
+        with monkeypatch.context() as stalled:
+            ps = stall_ps(tmp_path, stalled)
+            script = f"""
+from pathlib import Path
+from typing import Any
+
+{inspect.getsource(hide_proc)}
+hide_proc()
+from wfctl._entry import main
+main()
+"""
+            proc = subprocess.Popen(
+                [sys.executable, "-c", script, "fault", "run", str(p1), str(p2)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+        leader = ps_pid = 0
+        try:
+            leader, _ = read_pids(pids)
+            ps_pid = read_pid(ps)
+            proc.send_signal(signum)
+            assert wait_until(lambda: proc.poll() is not None, 10), "a stalled ps held up the stop"
+            assert proc.returncode == code
+            assert not alive(ps_pid)
+            assert not group_exists(leader)
+        finally:
+            proc.kill()
+            proc.wait()
+            for left in (leader, ps_pid):
+                if left:
+                    kill_quietly(left)
+                    with contextlib.suppress(ProcessLookupError):
+                        os.kill(left, signal.SIGKILL)
+        for fid in ("F1", "F2"):
+            assert env.record(fid)["outcome"] == "inconclusive"
+            assert env.record(fid)["reason"] == f"wfctl was stopped by {signum.name} before this fault ran"
+        assert not (env.faults / "run.lock").read_text()
+        assert list((env.faults / "work").iterdir()) == []
+        (env.repo / "src" / "other.py").write_text(OTHER)
+        git(env.repo, "commit", "-qam", "fast")
+        exit_code, out = fault_cmd("run", str(p1))
+        assert exit_code == 0, out
+        assert out[0].startswith("✓ F3 killed")
+
+    def test_a_ps_that_never_answers_doesnt_stop_the_run(
+        self, env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """With no signal either, wfctl waited for a stuck `ps` forever. It
+        only gives up on the start time, which a later run already treats as
+        unknown."""
+        from wfctl.evidence import _fault_copy
+
+        monkeypatch.setattr(_fault_copy, "_PS_SECONDS", 0.5, raising=False)
+        hide_proc(monkeypatch.setattr)
+        ps = stall_ps(tmp_path, monkeypatch)
+        when: list[str | None] = []
+        real = _fault_copy.RunLock.write
+
+        def write(self: Any, content: dict | None) -> None:
+            if content and content.get("child_pgid"):
+                when.append(content["child_started"])
+            real(self, content)
+
+        monkeypatch.setattr(_fault_copy.RunLock, "write", write)
+        result = runner.invoke(app, ["fault", "run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3"))])
+        assert not isinstance(result.exception, AssertionError), result.exception
+        assert result.exit_code == 0, result.output
+        assert result.output.startswith("✓ F1 killed")
+        assert when == [None, None]
+        assert not alive(read_pid(ps))
+
+    def test_ctrl_c_while_ps_checks_a_killed_runs_command_leaves_the_cleanup_to_the_next_run(
+        self, env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A check that Ctrl-C cut short isn't an unknown start time. Read as
+        one, it would leave the killed run's command running for good."""
+        from wfctl.evidence._fault_copy import leader_started
+
+        live = subprocess.Popen(["sleep", "60"], start_new_session=True)
+        try:
+            lock = env.faults / "run.lock"
+            lock.parent.mkdir(parents=True, exist_ok=True)
+            lock.write_text(json.dumps(leftover(env, child_pgid=live.pid, child_started=leader_started(live.pid))))
+            before = lock.read_text()
+            patch = str(env.patch("a", "src/mod.py", "x * 2", "x * 3"))
+            with monkeypatch.context() as stalled:
+                hide_proc(stalled.setattr)
+                ps = stall_ps(tmp_path, stalled)
+
+                def stop() -> None:
+                    read_pid(ps)
+                    os.kill(os.getpid(), signal.SIGINT)
+
+                sender = threading.Thread(target=stop)
+                sender.start()
+                result = runner.invoke(app, ["fault", "run", patch])
+                sender.join()
+            assert not isinstance(result.exception, AssertionError), result.exception
+            assert result.exit_code == 130, repr(result.exception)
+            assert not alive(read_pid(ps))
+            assert lock.read_text() == before
+            assert live.poll() is None
+            assert not (env.faults / "orphans.json").exists()
+            code, out = fault_cmd("run", patch)
+            assert code == 0, out
+            assert out[0].startswith("✓ F1 killed")
+            assert live.wait(5) == -signal.SIGKILL
+        finally:
+            live.kill()
+            live.wait()
+
+    def test_a_signal_can_stop_every_program_a_fault_run_starts(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """`ps` was missed because nothing checked for a program started some
+        other way. One that wfctl's own loop doesn't wait for can hold up a
+        stop. Python itself runs `uname` to describe the platform."""
+        import platform
+
+        from wfctl.evidence import _fault_copy, _faults
+
+        hide_proc(monkeypatch.setattr)
+        monkeypatch.setattr(platform, "_platform_cache", {})
+        monkeypatch.setattr(platform, "_uname_cache", None)
+        started: list[Any] = []
+        waited: list[Any] = []
+        inside: list[bool] = []
+        real_init, real_wait, real_guarded = subprocess.Popen.__init__, _fault_copy._wait, _faults._guarded
+
+        def init(self: Any, *args: Any, **kwargs: Any) -> None:
+            real_init(self, *args, **kwargs)
+            if inside:
+                started.append(self)
+
+        def wait(proc: Any, *args: Any) -> int | None:
+            waited.append(proc)
+            return real_wait(proc, *args)
+
+        def guarded(*args: Any) -> int:
+            inside.append(True)
+            try:
+                return real_guarded(*args)
+            finally:
+                inside.clear()
+
+        monkeypatch.setattr(subprocess.Popen, "__init__", init)
+        monkeypatch.setattr(_fault_copy, "_wait", wait)
+        monkeypatch.setattr(_faults, "_guarded", guarded)
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+        assert code == 0, out
+        assert any(proc.args[0] == "ps" for proc in started)
+        assert [proc.args for proc in started if proc not in waited] == []
+
+    def test_a_signal_the_caller_ignores_doesnt_cut_ps_short(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """`wfctl verify` reads start times too, and `nohup` has it ignore
+        SIGHUP. Closing the terminal mustn't end a check it was told to finish."""
+        from wfctl.evidence._fault_copy import leader_started
+
+        hide_proc(monkeypatch.setattr)
+        write_ps(tmp_path, monkeypatch, f"kill -HUP {os.getpid()}; sleep 0.2; echo Mon")
+        previous = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        try:
+            assert leader_started(os.getpid()) == "Mon"
+            assert signal.getsignal(signal.SIGHUP) == signal.SIG_IGN
+        finally:
+            signal.signal(signal.SIGHUP, previous)
 
     def test_a_second_signal_while_git_is_being_stopped_saves_every_result(
         self, env: Env, monkeypatch: pytest.MonkeyPatch,
