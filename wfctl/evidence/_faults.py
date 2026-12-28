@@ -41,6 +41,7 @@ from ._fault_copy import (
     load_orphans,
     make_run_temp,
     peek,
+    process_alive,
     remove_leftover,
     remove_own_temp,
     remove_run_temps,
@@ -535,7 +536,7 @@ class _Batch:
                 # With either start time missing, wfctl can't tell its group
                 # from another one, so it neither kills the group nor deletes
                 # the copy the group may still be running in.
-                why = "its leader has exited, so " if now is None else ""
+                why = "" if process_alive(pgid) else "its leader has exited, so "
                 self.emit(
                     f"⚠ Left process group {pgid} from an earlier fault run running: "
                     f"{why}wfctl can't confirm it started it."

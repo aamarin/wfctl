@@ -330,6 +330,16 @@ def usable_pgid(pgid: object) -> TypeGuard[int]:
     return isinstance(pgid, int) and 1 < pgid < _PID_LIMIT and pgid != os.getpgrp()
 
 
+def process_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 def group_alive(pgid: int) -> bool:
     try:
         os.killpg(pgid, 0)

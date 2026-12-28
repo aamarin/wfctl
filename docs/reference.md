@@ -1054,10 +1054,14 @@ the final cleanup, every fault already has its result, so the run still exits 0.
 If wfctl is killed outright, the next run stops the leftover test command,
 records the faults, and deletes the leftover copy before it starts.
 
-There's one exception. If the leftover command has exited but its children are
-still running, wfctl can't confirm it started them. It prints a `⚠` line, leaves
-them running, and keeps the copy they may be using. A later run deletes the
-copy once they've all exited.
+There are two exceptions, since wfctl stops only what it can confirm it started:
+
+1. The leftover command has exited, but its children are still running.
+2. wfctl can't tell when the leftover command started, such as on macOS when `ps`
+   doesn't answer within 5 seconds.
+
+In both cases, wfctl prints a `⚠` line, leaves the processes running, and keeps the
+copy they may be using. A later run deletes the copy once they've all exited.
 
 ## What lands in your repo
 
