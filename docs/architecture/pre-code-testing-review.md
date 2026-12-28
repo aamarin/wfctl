@@ -1,7 +1,7 @@
 ---
 status: accepted
 diagram: data-flow
-governs: design-method
+governs: design-method, evidence-and-derivation
 ---
 
 # An independent reviewer assesses the test plan before code
@@ -20,7 +20,15 @@ pipeline step and no approval of its own:
 1. On the spec route, `/plan-review` runs the testing reviewer first. The plan
    review then carries each open testing finding into `plan-review.md` at the
    same priority, so its BLOCKER count, revise mode, review cap, and plan
-   walkthrough cover the test plan the same way they cover `plan.md`.
+   walkthrough cover the test plan the same way they cover `plan.md`. If the
+   plan review has an exception (using `wfctl step none plan.plan-review`),
+   the agent runs the testing review on its own with `/testing-review`, which
+   runs the same pre-code mode and writes the same two results. The exception
+   covers the plan review only. wfctl holds `implement` while a task is
+   incomplete and no testing review names the current planned part, and
+   `wfctl status` gives `/testing-review` as the next command. No plan review
+   carries the findings on this path, so an open BLOCKER follows the no-spec
+   route's rule in item 2.
 2. On the no-spec route, step 4 of the design passes runs the testing reviewer
    after `/test-planning` and before the failing test. When a BLOCKER finding
    is open, the agent refines the plan with `/test-planning` and the reviewer
@@ -48,7 +56,7 @@ question is open, or while a review finding says the change departs from the
 testing policy, whatever its priority. wfctl's round-cap line tells the agent
 the same.
 
-Three of these stops rely on the agent for now:
+Two of these stops rely on the agent for now:
 
 1. Nothing checks which session ran the review, since the report's `Context`
    line is the reviewer's own.
@@ -56,8 +64,6 @@ Three of these stops rely on the agent for now:
    policy departure, and nothing checks who wrote an `answered:` line. The PR
    body copies each `answered:` line whole, so the maintainer reads who
    answered before the merge.
-3. `speckit.implement` goes on past an unreviewed plan when an agent recorded
-   `wfctl step none plan.plan-review`.
 
 Most open questions on the stop list are a fixed marker in a file, such as
 an `escalated:` row, and a walkthrough or review that wasn't run has none.
@@ -187,9 +193,11 @@ existence of `testing-review.md` as a pass.
 
 The `testing-review` skill, the `/plan-review` command, step 4 of the design
 passes, and the test plan contract carry the decision. wfctl's code changes in
-one place, the line `wfctl review start` prints at the round cap under
-auto-approve, which names the stop on an open test-plan question and on a
-testing policy departure.
+two places. The line `wfctl review start` prints at the round cap under
+auto-approve names the stop on an open test-plan question and on a testing
+policy departure. The `implement` step reads the plan's `Reviewed` line when
+the plan review has an exception, and holds until it names the current planned
+part.
 
 `testing-review.md` records the identity of every input the reviewer read. The
 plan's `Assessment` names the identity of the part of `test-plan.md` the
@@ -217,3 +225,4 @@ removes none.
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-08  amended     — an answer that gives an expected outcome is recorded as an `answered:` line the refinement cites (PR #1030 review)
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
+- 2026-12-28  amended     — an exception for the plan review no longer lets implementation start without a testing review, wfctl holds the step, and the testing review can run on its own (#1367)
