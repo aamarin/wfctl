@@ -2809,6 +2809,48 @@ main()
         seen.append(_faults._stopping())
         assert seen == [True, False]
 
+    @pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptionWarning")
+    @pytest.mark.parametrize("freed, outcomes, commands", [
+        ("the first fault's git apply", ["inconclusive", "inconclusive"], 1),
+        ("the first fault's command", ["killed", "inconclusive"], 2),
+        ("the last fault's command", ["killed", "killed"], 3),
+    ])
+    def test_a_signal_while_python_frees_a_process_still_stops_the_run(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch, freed: str, outcomes: list[str], commands: int,
+    ) -> None:
+        """Python drops an exception raised while it frees an object, so the
+        signal did nothing and the run went on to test every fault left."""
+        started: list[Any] = []
+        sent: list[int] = []
+        real_init, real_del = subprocess.Popen.__init__, subprocess.Popen.__del__
+
+        def init(self: Any, *args: Any, **kwargs: Any) -> None:
+            real_init(self, *args, **kwargs)
+            if kwargs.get("start_new_session"):
+                started.append(self.pid)
+
+        def freeing(self: Any) -> bool:
+            if freed == "the first fault's git apply":
+                return "apply" in self.args and "--cached" not in self.args
+            nth = 2 if freed == "the first fault's command" else 3
+            return len(started) == nth and self.pid == started[-1]
+
+        def delete(self: Any) -> None:
+            real_del(self)
+            if not sent and freeing(self):
+                sent.append(signal.SIGHUP)
+                signal.raise_signal(signal.SIGHUP)
+
+        monkeypatch.setattr(subprocess.Popen, "__init__", init)
+        monkeypatch.setattr(subprocess.Popen, "__del__", delete)
+        p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        p2 = env.patch("b", "src/mod.py", "x * 2", "x * 4")
+        result = runner.invoke(app, ["fault", "run", str(p1), str(p2)])
+        assert sent == [signal.SIGHUP]
+        assert [env.record(f)["outcome"] for f in ("F1", "F2")] == outcomes, result.output
+        assert len(started) == commands
+        assert result.exit_code == 143, result.output
+
     def test_a_second_signal_while_git_is_being_stopped_saves_every_result(
         self, env: Env, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
