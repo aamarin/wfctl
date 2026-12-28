@@ -1049,9 +1049,10 @@ Then run `/tmp/F-m7.patch` with `wfctl fault run` in your worktree.
 Only one fault run or probe runs at a time on a branch, and a second waits up
 to 2 seconds before it refuses. If wfctl is stopped by Ctrl-C, SIGTERM, or
 SIGHUP, it stops the test command and its children, records every fault it
-reserved as `inconclusive`, and exits 130 or 143. If it is killed outright, the
-next run stops the leftover test command, records the faults, and deletes the
-leftover copy before it starts.
+reserved as `inconclusive`, and exits 130 or 143. If the signal arrives during
+the final cleanup, every fault already has its result, so the run still exits 0.
+If wfctl is killed outright, the next run stops the leftover test command,
+records the faults, and deletes the leftover copy before it starts.
 
 There's one exception. If the leftover command has exited but its children are
 still running, wfctl can't confirm it started them. It prints a `⚠` line, leaves

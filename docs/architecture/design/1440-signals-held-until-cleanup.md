@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 governs: evidence-and-derivation
 ---
 
@@ -44,6 +44,9 @@ doesn't change.
 - `wfctl/evidence/_fault_copy.py`, `_git`: before this change, it used
   `subprocess.run` with no limit. One signal there stopped `git` cleanly. With a
   second one sent while Python stopped `git`, it hung on both Python versions.
+- A log of every program one fault run starts, with `/proc` unreadable: besides
+  `git` and the test command, it starts `ps` for a process's start time, and
+  `uname`, which Python runs to describe the platform for a record.
 
 ## Assumed
 
@@ -80,6 +83,17 @@ left writing a copy that wfctl is deleting. `git` reads and writes temp files
 rather than pipes, so the same loop can wait for it. With a pipe, Python 3.11 and
 3.12 stop sending a large patch after the first check, and `git` waits forever
 for the rest.
+
+Without `/proc`, such as on macOS, wfctl runs `ps` to read when a process
+started. It runs the same way as `git`, with a limit of 5 seconds, since it runs
+while signals are held. If `ps` passes the limit, the start time is unknown. A
+later run never kills a process whose start time is unknown, because it can't
+confirm that wfctl started it. If a signal cuts `ps` short, the step raises
+instead, so a cleanup that didn't finish is left for the next run.
+
+wfctl reads the platform before it sets its handlers, so `uname` never runs while
+signals are held. A signal the caller ignores stays ignored, since `wfctl verify`
+reads start times too.
 
 If the caller's handler returns instead of raising, the step raises
 `InterruptedError` itself. A step that a signal cut short is therefore never read
@@ -165,6 +179,13 @@ Before the batch reserves its faults, wfctl only notes a signal. A Ctrl-C while 
 waits up to 2 seconds for another run's lock, or cleans up after an earlier run,
 takes effect once that step ends.
 
+The maintainer accepted two limits on the exit code. Neither one loses a result:
+
+1. If a signal arrives during the final cleanup, the run still exits 0. Every
+   fault already has its result by then.
+2. If two different signals arrive, and the second one lands while `run_command`
+   puts the handlers back, the exit code and the saved reason name the second.
+
 A signal whose exception Python dropped doesn't stop the batch at once. The batch
 finishes its current `git` steps first and never starts another test command.
 
@@ -184,6 +205,12 @@ finishes its current `git` steps first and never starts another test command.
   one, and no fault is recorded as invalid.
 - A test sends a second signal during a `git` cleanup that never ends, and the run
   exits.
+- A test stalls `ps` and sends a signal. The run exits, `ps` and the test command
+  are gone, both faults have a record, and the next run starts.
+- A test stalls `ps` with no signal, and the run still finishes.
+- A test sends a signal while `ps` checks a killed run's command, and the next run
+  still stops that command.
+- A test checks that wfctl's own loop waits for every program a fault run starts.
 - A test sends a signal while Python frees a `git` or test process, and the batch
   starts no further test command and exits 143.
 - The random probe in #1440 finds no hang in 180,000 calls on Python 3.13, and
@@ -192,3 +219,5 @@ finishes its current `git` steps first and never starts another test command.
 ## Log
 
 - 2026-12-28  proposed  — #1440, how `run_command` waits without a signal raising inside `subprocess`
+- 2026-12-28  amended  — #1440, `ps` runs like `git` and has a limit, and wfctl reads the platform before it holds signals, after the PR's review found that a stalled `ps` could hold up a stop
+- 2026-12-28  accepted  — the maintainer approved it in the #1440 session, subject to the `ps` correction above, and accepted the two limits on the exit code
