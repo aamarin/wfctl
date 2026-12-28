@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from wfctl._pipeline import pipeline_commands
 from wfctl.arch import _records as _arch
 
 # Resolved through `files("wfctl")` rather than the working tree, as in
@@ -230,6 +231,18 @@ def test_the_testing_review_command_ships_and_points_to_the_pre_code_mode() -> N
     assert "skills/testing-review/SKILL.md" in body
     assert "`## Pre-code mode`" in body
     assert "## Pre-code mode\n" in _SKILL.read_text()
+
+
+def test_every_command_the_hold_names_ships_and_moves_the_pipeline(tmp_path: Path) -> None:
+    """C8 [O12]. The hold names a command no step or pass has, so the check that
+    walks the step table can't see it. If the file were missing, the agent would
+    be sent to nothing. If the prompt hook didn't know the command, a run
+    started with it would stop after one turn (#1367)."""
+    hold = {"/testing-review", "/test-planning"}
+
+    assert hold <= pipeline_commands(tmp_path)
+    for command in sorted(hold):
+        assert (_AGENTS / "commands" / f"{command.removeprefix('/')}.md").is_file(), command
 
 
 # --- The references and examples -------------------------------------------
