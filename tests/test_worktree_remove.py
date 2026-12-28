@@ -13,6 +13,7 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.test_archive_unsaved import Repo, make_repo
+from tests.test_measure_sync import sent_to, set_private_repo, with_remote
 from tests.test_spec_copy import make_bare_worktree
 from tests.test_spec_store import BRANCH, _git, _remote_files, _store_setup, _write
 from tests.test_spec_store import _store as store_once
@@ -1512,3 +1513,82 @@ def _records_header() -> str:
     from wfctl.evidence._measure._records import FORMAT
 
     return json.dumps({"format": FORMAT, "skipped": {}}) + "\n"
+
+
+# --- The removal sends the measurement to the private repository -------------
+
+
+@pytest.mark.real_removal_measure
+def test_a_removal_sends_the_measurement_to_the_private_repository(
+    tmp_path: Path, state_dir: Path, no_logs: None,
+) -> None:
+    """C18 (O15), through the hook."""
+    repo = _worktree(tmp_path)
+    private, remote = with_remote(tmp_path, "notes")
+    set_private_repo(repo.main, private)
+
+    code, out = _remove(repo)
+
+    assert code == 0, out
+    assert sent_to(remote) == {f"measurements/main/{repo.branch}/{name}" for name in MEASUREMENT}
+    assert f"✓ measured {repo.branch}, saved and sent to the private repository" in out
+
+
+@pytest.mark.real_removal_measure
+@pytest.mark.parametrize("problem", ["push-fails", "raises", "not-text", "refused", "another-checkout"])
+def test_a_measurement_that_could_not_be_sent_does_not_stop_the_removal(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None, problem: str,
+) -> None:
+    """C19 and C41 (O17), through the hook. The measurement is safe on this
+    machine by then, so a network or a setting that's wrong can't be what
+    strands a worktree or costs its untracked files."""
+    repo = _worktree(tmp_path)
+    (repo.worktree / "notes.md").write_text("notes\n")
+    private, remote = with_remote(tmp_path, "notes")
+    set_private_repo(repo.main, private)
+    reason = "unreachable"
+    if problem == "push-fails":
+        remote.rename(tmp_path / "away.git")
+    elif problem == "raises":
+        monkeypatch.setattr("wfctl._spec_store.store", _raise(RuntimeError("disk on fire")))
+        reason = "disk on fire"
+    elif problem == "not-text":
+        set_private_repo(repo.main, 7)
+        reason = "measurement_repo"
+    elif problem == "refused":
+        set_private_repo(repo.main, repo.main)
+        reason = "it's the code repository"
+    else:
+        marks = _private(repo.main, repo.branch) / ".written-by"
+        marks.mkdir(parents=True)
+        (marks / "another-1").write_text("/home/someone/oss/main\n")
+        reason = "another checkout"
+
+    code, out = _remove(repo)
+
+    assert code == 0, out
+    line = next((ln for ln in out.splitlines() if "saved on this machine but not sent (" in ln), "")
+    assert line.startswith(f"⚠ measured {repo.branch}, "), out
+    assert reason in line
+    assert "    run `wfctl store measurements` to send it" in out
+    assert _is_saved(_private(repo.main, repo.branch))
+    assert (state_dir / "unsaved" / "notes.md").read_text() == "notes\n"
+
+
+@pytest.mark.real_removal_measure
+def test_the_hook_does_not_send_what_the_cleanup_already_sent(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None,
+) -> None:
+    """C43 (O38). The cleanup has just reported what it sent, and a second try
+    could add a minute of waiting on a network that's down."""
+    repo = _worktree(tmp_path)
+    assert _remove(repo)[0] == 0
+    private, remote = with_remote(tmp_path, "notes")
+    set_private_repo(repo.main, private)
+    monkeypatch.setenv("WFCTL_MEASURED", repo.branch)
+
+    code, out = _remove(repo)
+
+    assert code == 0, out
+    assert sent_to(remote) == set()
+    assert "measured" not in out

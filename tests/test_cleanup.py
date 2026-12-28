@@ -20,10 +20,11 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.fixtures.measure.builders import write_measurement
+from tests.test_measure_sync import sent_to, set_private_repo, with_remote
 from tests.test_spec_store import _remote_and_clones
 from tests.test_worktree_remove import _LABEL, _NO_LABEL, _is_saved, _on_remote, _tracker
 from wfctl.cli import app
-from wfctl.core import private_dir
+from wfctl.core import private_dir, record_checkout
 
 runner = CliRunner()
 
@@ -164,6 +165,10 @@ class Workspace:
 
     def private(self, branch: str) -> Path:
         return private_dir(self.main, branch) / "measurement"
+
+    def marked(self, branch: str) -> Path:
+        self.private(branch).mkdir(parents=True, exist_ok=True)
+        return self.private(branch)
 
     def current(self, current: bool, line: str = "", remedy: str = "") -> None:
         """Stand in for the installed-wfctl checks, which `test_currency.py` tests."""
@@ -583,6 +588,35 @@ def test_a_measurement_that_is_not_saved_keeps_that_worktree_and_says_how_to_go_
             < out.index(f"git worktree remove --force {path}")), out
     assert runner.invoke(app, archive.split()[1:]).exit_code == 0
     assert list(ws.state.rglob("unsaved/scratch/notes.md"))
+
+
+@pytest.mark.parametrize("pushes", [True, False], ids=["sent", "push-fails"])
+def test_the_cleanup_sends_the_measurement_and_a_failed_push_does_not_keep_the_worktree(
+    ws: Workspace, tmp_path: Path, pushes: bool,
+) -> None:
+    """C13, C18, and C19 (O11, O15, O17), through the cleanup. It keeps a
+    worktree whose spec folder can't be pushed, but the measurement is already
+    saved outside the worktree, so a failed push only waits for the next sync."""
+    private, remote = with_remote(tmp_path, "notes")
+    set_private_repo(ws.main, private)
+    if not pushes:
+        remote.rename(tmp_path / "away.git")
+    ws.add("41-done", merged=True)
+    # Only this checkout's own measurements are sent, so the stub's needs its mark.
+    record_checkout(ws.main, ws.marked("41-done"), has_reports=False)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 0, out
+    assert _removes(ws) == ["41-done"]
+    assert _is_saved(ws.private("41-done"))
+    if pushes:
+        assert "✓ 41-done: measured 41-done, saved and sent to the private repository" in out
+        assert "measurements/main/41-done/measurement.json" in sent_to(remote)
+    else:
+        assert "⚠ 41-done: measured 41-done, saved on this machine but not sent (" in out
+        assert "unreachable" in out
+        assert "    run `wfctl store measurements` to send it" in out
 
 
 @pytest.mark.parametrize("specs", ["store", "inside-the-worktree"])
