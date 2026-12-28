@@ -11,8 +11,8 @@ handoffs:
 allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(git branch --show-current*) Bash(mkdir*) Bash(cat *) Bash(git hash-object*) Bash(wfctl feature-paths*)
 ---
 
-Read `.agents/skills/speckit-specify/SKILL.md` (or `../skills/speckit-specify/SKILL.md` relative to this file, if `.agents/skills` isn't present) for the complete specify workflow, and come back here: the two sections below
-are wfctl's over it, and the second is the step's only exit.
+Read `.agents/skills/speckit-specify/SKILL.md` (or `../skills/speckit-specify/SKILL.md` relative to this file, if `.agents/skills` isn't present) for the complete specify workflow, and come back here: the sections below
+are wfctl's over it, and the last is the step's only exit.
 
 The skill is upstream-derived, so its link to the shared rules is here. Before you ask the user anything while following it, read `.agents/skills/start-session/references/asking-the-user.md` (or `../skills/start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it for each question.
 
@@ -34,6 +34,16 @@ it. The spec states the requirements most obligations trace to, so the plan
 brainstorm seeded is missing them until this run. If there's no `test-plan.md`,
 the same command writes one, since a missing plan isn't a plan with nothing to
 test.
+
+## When you remind the user about the tracker
+
+The skill's last step reminds the user to reconcile the tracker once the PR
+merges, and says `end-session` does it automatically. Give this condition with
+the reminder, and correct that claim:
+
+1. The issue closes only when every criterion and the goal have evidence, or the
+   user accepted the gap, as `opening-a-change` Step 4 says.
+2. `end-session` asks the user before it closes an issue.
 
 ## When the spec is written
 

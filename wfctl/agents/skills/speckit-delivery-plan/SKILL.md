@@ -294,7 +294,8 @@ Before marking decompose complete:
       reads decompose as unfinished while any row still lacks a key, and
       re-running this skill is not what fills them in
 - [ ] Each issue's `Closes` line references exactly one PR. That's the plan, and
-      a PR that turns out partial says "Part of" instead
+      a PR that turns out partial says "Part of" instead. `opening-a-change`
+      Step 4 decides the form when the PR opens
 - [ ] Sub-feature issues linked to parent epic issue (if L-size split)
 
 ---
