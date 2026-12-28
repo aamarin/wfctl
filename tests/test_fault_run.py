@@ -2792,9 +2792,13 @@ main()
         assert command.ended == 1
         assert {sig: signal.getsignal(sig) for sig in STOP_SIGNALS} == handlers
 
+    # wfctl puts SIGINT's handler back first and SIGHUP's last, so only SIGINT
+    # can arrive with some of them still wfctl's.
+    @pytest.mark.parametrize("signum", [signal.SIGINT, signal.SIGHUP], ids=lambda s: s.name)
     @pytest.mark.parametrize("ending", ["the batch finishes", "git fails"])
     def test_a_signal_at_any_line_around_the_batch_leaves_nothing_behind(
         self, env: Env, monkeypatch: pytest.MonkeyPatch, handlers: dict[int, Any], ending: str,
+        signum: signal.Signals,
     ) -> None:
         """The code that turns a signal into a stop could be interrupted by one
         itself, before it had set every handler or while it recorded a git
@@ -2826,7 +2830,7 @@ main()
                     seen.append(frame.f_lineno)
                     if len(seen) == line and not sent:
                         sent.append(frame.f_lineno)
-                        signal.raise_signal(signal.SIGHUP)
+                        signal.raise_signal(signum)
                 return trace
 
             signal.alarm(5)
@@ -2874,17 +2878,19 @@ main()
         self, env: Env, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Ignoring every signal after the first also ignored a second Ctrl-C,
-        the only way out of a git that's stuck."""
+        the only way out of a git that's stuck. Every `git reset` hangs here,
+        so trying it again would need a third."""
         commands: list[int] = []
         stuck: list[int] = []
         real = subprocess.Popen.__init__
 
         def init(self: Any, *args: Any, **kwargs: Any) -> None:
-            hang = len(commands) == 2 and not stuck and "reset" in args[0]
+            hang = len(commands) == 2 and "reset" in args[0]
             real(self, *((["sleep", "60"],) + args[1:] if hang else args), **kwargs)
             if hang:
                 stuck.append(self.pid)
-                signal.raise_signal(signal.SIGINT)
+                if len(stuck) == 1:
+                    signal.raise_signal(signal.SIGINT)
             elif kwargs.get("start_new_session"):
                 commands.append(self.pid)
                 if len(commands) == 2:
@@ -2993,6 +2999,24 @@ main()
         assert [env.record(f)["outcome"] for f in ("F1", "F2")] == ["inconclusive"] * 2, result.output
         assert env.record("F1")["reason"].startswith("wfctl was stopped by SIGHUP")
         assert result.exit_code == 143, result.output
+
+    def test_ctrl_c_while_waiting_for_another_run_exits_as_stopped(self, env: Env) -> None:
+        """wfctl only noted the Ctrl-C while it waited for the lock, then
+        reported the other run as if nobody had pressed it."""
+        env.faults.mkdir(parents=True)
+        fd = os.open(env.faults / "run.lock", os.O_RDWR | os.O_CREAT)
+        timer = threading.Timer(0.3, os.kill, (os.getpid(), signal.SIGINT))
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+            timer.start()
+            result = runner.invoke(app, ["fault", "run", str(p)])
+        finally:
+            timer.join()
+            os.close(fd)
+        assert result.exit_code == 130, result.output
+        assert "Another fault run" not in result.output
+        assert not list(env.faults.glob("F*"))
 
     def test_ctrl_c_before_any_fault_is_reserved_reserves_none(
         self, env: Env, monkeypatch: pytest.MonkeyPatch,
