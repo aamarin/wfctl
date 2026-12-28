@@ -2079,3 +2079,72 @@ def test_no_outcome_prints_a_credential(outcome: _state_store.Outcome, files: in
 
     assert "github.com/o/r.git" in printed
     assert "ghp_secret" not in printed and "me:" not in printed
+
+
+# Measurements stay private (#1384) ------------------------------------------
+
+
+def _remote_paths(env: types.SimpleNamespace) -> set[str]:
+    return {p for p in _git(env.remote, "log", "-z", "--format=", "--name-only", "main").split("\0") if p}
+
+
+def test_storing_the_state_after_a_measurement_sends_none_of_it(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C27, for O24. The measurement is beside the state folder, which this
+    command pushes."""
+    project = git_repo(env.tmp / "project")
+    _git(project, "checkout", "-q", "-b", "41-x")
+    monkeypatch.setenv("HOME", str(env.tmp / "home"))
+    monkeypatch.setenv("WFCTL_SPEC_DIR", str(env.tmp / "specs"))
+    monkeypatch.chdir(project)
+    measured = runner.invoke(app, ["measure"])
+    assert measured.exit_code == 0, measured.output
+    _write(env.state, "project/41-x/note.md")
+
+    result = runner.invoke(app, ["store", "state"])
+
+    assert result.exit_code == 0, result.output
+    assert "project/41-x/note.md" in _remote_paths(env)
+    assert not [p for p in _remote_paths(env) if "measurement" in p]
+
+
+OLD_COPIES = (
+    "wfctl/40-x/unsaved/measurement.json",
+    "wfctl/40-x/unsaved/specs/40-x/Measurement-Records.JSONL",
+    "wfctl/40-x/unsaved/specs/40-x/measurements/41-y/measurement.md",
+)
+
+
+def test_an_older_measurement_a_removal_saved_stays_on_this_machine(env: types.SimpleNamespace) -> None:
+    """C46, for O24. A removal copies untracked files into `unsaved/`, which
+    the state repository commits, and an older wfctl left measurements there."""
+    for name in (*OLD_COPIES, "wfctl/40-x/unsaved/notes.md", "wfctl/40-x/unsaved/measurement-notes.md"):
+        _write(env.state, name)
+
+    result = _run()
+
+    assert result.outcome == "stored", _lines(result)
+    assert {"wfctl/40-x/unsaved/notes.md", "wfctl/40-x/unsaved/measurement-notes.md"} <= _remote_paths(env)
+    assert not set(OLD_COPIES) & _remote_paths(env)
+    assert all((env.state / name).is_file() for name in OLD_COPIES)
+
+
+@pytest.mark.parametrize("name", OLD_COPIES)
+def test_an_unpushed_commit_that_holds_a_measurement_stops_the_push(
+    env: types.SimpleNamespace, name: str,
+) -> None:
+    """C46, for O24. An older wfctl can have committed one and failed to push
+    it, and the next push would send it."""
+    _write(env.state, name)
+    _git(env.state, "add", "-A")
+    _git(env.state, "commit", "-q", "-m", "by an older wfctl")
+    before = _git(env.remote, "rev-parse", "main")
+    _write(env.state, "wfctl/40-x/note.md")
+
+    result = _run()
+
+    assert (result.outcome, result.exit_code) == ("reports_held", 1), _lines(result)
+    assert _git(env.remote, "rev-parse", "main") == before
+    assert "unpushed commits hold review reports or measurements" in _lines(result)
+    assert f"1 file, such as {name}" in _lines(result)
