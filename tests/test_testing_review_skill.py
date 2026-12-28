@@ -302,6 +302,16 @@ def test_the_reviewer_runs_again_only_once_every_open_blocker_has_an_answer() ->
         "reviewer" in entry
     )
     assert "Once every open BLOCKER has one, start the reviewer" in entry
+    # The paragraph in `design-passes` refines the plan for every open BLOCKER
+    # after any answer, so an agent sent there with one answer of two could close
+    # the other with nobody asked (code run 001, c1, c2).
+    stop = entry[entry.index("**Stop on an open BLOCKER.**") :]
+    assert "Record each answer as it arrives" in stop
+    wait = stop.index(
+        "While any open BLOCKER has no `answered:` line, ask for the rest, and run "
+        "neither `/test-planning` nor the reviewer"
+    )
+    assert wait < stop.index("Once every open BLOCKER has one, go on with that paragraph")
     assert "An `answered:` line on its own lets no code start" in entry
     assert "until the reviewer marks every BLOCKER `fixed`" in entry
 
