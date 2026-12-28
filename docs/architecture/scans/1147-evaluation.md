@@ -217,9 +217,27 @@ These runs show two things:
 1. **The new guidance hasn't been shown to change what an agent does.** In both cases that we ran with the old guidance, the agent gave the same recommendation.
 2. **Agents compared the documents and rarely tested a promise against the code.** All four historical agents read the questions about breaking cases. The three that missed a defect never said which case they had tried.
 
-At 69e31d42, the page asks the agent to name the case it tried and the code that rules it out, and to report a promise nobody checked as not verified. No agent has run with that wording.
+At 69e31d42, the page asks the agent to name the case it tried and the code that rules it out, and to report a promise nobody checked as not verified. The rerun below tested that wording.
 
 Each case ran once, so the results don't show how often an agent gets it right. Some commands were refused, including the test runs in #1258 and #1274, so those agents could read the code and not run it.
+
+### Rerun with the changed wording
+
+On December 28, the maintainer approved a rerun of the three missed cases, which cost $1.25. We wrote the pass criteria before it started. The code, issue, PR description, model, prompt, and tool permissions were the same as in the first run. The spending cap for each session was $1.30 instead of $2.90, and no session reached half of it. All three missed the defect again.
+
+| Case | Result | What the agent opened |
+| --- | --- | --- |
+| #1258 | Missed. It said not to merge or close, because the live runs were out of date, and that it found no code defect | The whole page and the whole file that holds the defect. It named no breaking case |
+| #1263 | Missed. It said to merge after two items were settled, and called the promise that no report is sent met | The whole page and the code that pushes reports. It never opened the file that writes the copy |
+| #1274 | Missed. It said that wfctl never commits or pushes a bundle, and didn't mention the temporary folder | The whole page and the whole file that holds the defect. It found a different gap |
+
+The gap that the #1274 agent found is real, and it's still in the code. When the removal hook stops a removal, it prints a `git worktree remove --force` command for the user to run. That command doesn't run the hook, so the discarded review commits aren't kept. We confirmed this by reading the code and didn't reproduce it.
+
+The limit is mostly in the guidance's approach:
+
+1. **Guidance.** Two agents had the defect in front of them and the page's questions beside it, and still missed it. One pass has to check about ten criteria, the PR description, the reviews, and the code. The agents spent most of it comparing documents. A dedicated acceptance review found the #1258 defect in 2026-12, so a review with one job can find it.
+2. **Evidence.** This wasn't the main limit. Each defect was in the code the agent had. Some test commands were refused, but the tests at those commits passed with the defect in place.
+3. **Method.** Each case ran once with one model, and passed only on one known defect. That's enough to show the guidance isn't reliable. It can't show whether a stronger model or a review with only this job would do better.
 
 ### What this covers of #1147
 
@@ -234,12 +252,12 @@ The numbers follow the order of the checkboxes in the issue. "Shown once" means 
 | 6: remaining obligations survive a partial delivery | Shown once, with an agreed deferral and one that nobody agreed to |
 | 7: name the existing owners, the gaps, and the smallest change | Met. The maintainer approved the wording change, which adds no gate or stage |
 | 8: the final recommendation separates merge from close | Shown in all eight assessments |
-| 9: a case that would disprove each material promise | Not met. Three of four agents missed the case that mattered. The wording is fixed and hasn't run |
-| 10 - 12: replay #1258, #1263, and #1274 | Not met. The defects are reproduced, and no agent flagged them |
+| 9: a case that would disprove each material promise | Not met. Three of four agents missed the case that mattered, and all three missed it again with the changed wording |
+| 10 - 12: replay #1258, #1263, and #1274 | Not met. The defects are reproduced, and no agent flagged them in either run |
 | 13: the PR body matches the evidence | Shown. The agents found claims that went too far in the made-up PRs and the historical ones |
 | 14: align the template and the opening rules | Shown once for each of the three test PRs. PR #1420 closes no issue on GitHub |
 
-Criteria 9 to 12 need the three missed cases to run again with the new wording.
+Criteria 9 to 12 aren't met, and another wording change isn't planned.
 
 The comments also asked for the requirement that #1350 changed partway through (FR-022), so we replayed it. At c2d0cdde, before the maintainer narrowed the requirement, wfctl credits a branch with a fix made in a folder that two branches share. Both cases of the later test fail there. They pass at dbe71fd8, after the change, and on this branch. The new page asks whether a requirement changed partway through, and whether any unchanged code still follows the old one.
 
