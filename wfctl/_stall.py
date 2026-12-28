@@ -117,6 +117,11 @@ def digest(ev: "Evidence") -> str:
     for text in (ev.spec_text, ev.plan_text, ev.tasks_text):
         h.update(text.encode("utf-8"))
         h.update(_SEP)
+    # Writing, refining, and reviewing the test plan change none of the three
+    # either. The whole hold goes in, so a refinement that leaves the reason as it
+    # was still moves the digest through the plan's identity.
+    if ev.testing_hold is not None:
+        h.update(json.dumps(ev.testing_hold).encode("utf-8"))
     # The three artifacts never change while `review` is current, so without
     # the review state a panel run that moved one group's last reviewed commit
     # would read as no progress, and the bound would stop a review that is
