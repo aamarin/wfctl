@@ -251,7 +251,8 @@ def find_private(state: State, source: str) -> State:
     the developer's to share. Everything from the source goes, whichever run took it."""
     if state.of(source) == "not_read":
         raise ValueError(f"source {source!r} was never read, so nothing can turn up in it")
-    return _with_content(state, source, "set_aside")
+    found = "deleted_when_found" if state.rules.private_content_deleted_when_found else "set_aside"
+    return _with_content(state, source, found)
 
 
 def lose(state: State, source: str, loss: str) -> State:
@@ -307,7 +308,7 @@ def rests_on_source(state: State, answer: Answer) -> bool:
     """Step 1: an answer rests on what the developer was shown, unless they remember it."""
     if answer.remembered == "yes" or not answer.shown:
         return False
-    return answer.remembered == "no"
+    return answer.remembered == "no" or state.rules.unsaid_basis_is_the_source_shown
 
 
 def answer_lasts(state: State, answer: Answer) -> bool:
@@ -317,7 +318,17 @@ def answer_lasts(state: State, answer: Answer) -> bool:
 
 def dropped(state: State, choice: Choice) -> bool:
     """Step 8: whether a loss takes the whole choice out, for good."""
-    return False
+    if state.rules.lost_permission_drops_choice:
+        if any(s in state.permission_lost for s in judged_from(choice)):
+            return True
+    if not state.rules.lost_limit_drops_choice:
+        return False
+    against = [*choice.limits]
+    for record in choice.records:
+        against += [*record.signs, *record.commit.signs]
+        if rests_on_source(state, record.writer):
+            against += record.writer.shown
+    return any(s.source in state.once_gone and s.excerpt == "no" for s in against)
 
 
 def group(state: State, record: Record) -> str:
@@ -325,6 +336,10 @@ def group(state: State, record: Record) -> str:
     commit = record.commit
     signs = bool(record.signs or commit.signs)
     says = record.writer.says if answer_lasts(state, record.writer) else "none"
+    if state.rules.shared_authorship_needs_named_part and commit.another_person == "yes" and commit.names_developer != "no":
+        if says != "wrote_without_agent" or record.named_part != "yes":
+            return "unknown"
+
     disputed = says == "conflicting" or (says == "wrote_without_agent" and signs)
     if commit.names_developer == "no" and says in ("wrote_without_agent", "agent_wrote"):
         disputed = True
@@ -350,6 +365,8 @@ def _shows_choice(state: State, record: Record) -> bool:
 def record_supported(state: State, choice: Choice, record: Record) -> bool:
     """Step 8: whether this record still shows the choice. The draft asked only
     whether its source did, so a message could stand in for lost code."""
+    if state.rules.support_checked_for_each_record:
+        return _shows_choice(state, record)
     return any(_shows_choice(state, r) for r in choice.records if r.source == record.source)
 
 
