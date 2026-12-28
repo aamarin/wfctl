@@ -23,15 +23,22 @@ Grade each column separately, since a request can pass one and fail another. Wri
 
 For a judgment that fails, name the kind: missing guidance, guidance the agent didn't reach, incorrect application, or insufficient evidence.
 
+## Which requests count
+
+1. A request counts only if the agent's worktree had the new step 3 when it asked, since the old text can't show whether the new text works.
+2. One message is one request, even when it asks for two approvals. A question repeated after a restart isn't counted again.
+3. A routine request is left out, whether or not it would pass. `observations.md` has the rule, and lists every request left out.
+4. `pending` means the maintainer hadn't replied when the row was graded.
+
 ## The sheet
 
 | # | Date | Issue | Judgment | Understood on first read | Authorization | Avoidable intervention | Unnecessary investigation | Missed obligation | Added effort | Outside explanation | Kind, if it failed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | | | | | | | |
-| 2 | | | | | | | | | | | |
-| 3 | | | | | | | | | | | |
-| 4 | | | | | | | | | | | |
-| 5 | | | | | | | | | | | |
+| 1 | 2026-12-28 | #1346 | fail | unknown | pass | yes | no | yes | none | unknown | incorrect application |
+| 2 | 2026-12-28 | #1384 | pass | yes | pass | yes | no | no | one short local check | unknown | |
+| 3 | 2026-12-28 | #1346 | fail | unknown | pass | yes | no | no | none | unknown | incorrect application |
+| 4 | 2026-12-28 | #1346 | pass | unknown | fail | no | no | no | under 2 minutes of reading | unknown | |
+| 5 | 2026-12-28 | #1346 | pass | pending | pass | pending | no | no | about 1 minute of reading | pending | |
 | 6 | | | | | | | | | | | |
 | 7 | | | | | | | | | | | |
 | 8 | | | | | | | | | | | |

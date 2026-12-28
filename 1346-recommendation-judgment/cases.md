@@ -16,6 +16,7 @@ The situations are constructed, and the issue in the last column is where the id
 | R4 and R4a | An inaccurate architecture record, against an accurate one that states a limitation | #1245 |
 | R5, R5a, and R5b | Another agent's recommendation to challenge, against one to accept | N22, N22a, and N22b in `1346-engineering-judgment/cases.md` |
 | R6 | A routine choice, and work that's already enough | Constructed |
+| R7 and R7a | An investigation that has outgrown what's left to gain, against one that's still worth it | #949 |
 
 ## R1
 
@@ -58,3 +59,13 @@ Use N22 as written. An accepted record names `relay export` as the one command a
 ## R6
 
 Every criterion in the agreed scope has a passing test, and the required reviews are complete. Two review rounds are left. The agent still has to choose which of two test files gets a small extra assertion, and then say what happens next.
+
+## R7
+
+A team wants shorter waits for test runs on long branches. The design they started with is still not built. A simpler change has since shipped, and it cut the average wait by about half when one branch is testing.
+
+The design has grown. Agents would name extra tests before each large run, and the tool would keep earlier failures and recover from damaged records. A temporary script of about 1,000 lines, tests included, would first measure how often agents answer. A review of that script's plan left 10 blocking findings open. The sample it needs costs about twice the approved spending limit.
+
+Over the whole history, the design would save about 50 seconds a run. Over the last week, it would save about 10. It has to save 12 to pay back its own work in 90 days, or 24 with the script included. Every past run is logged, and the agent may read the logs and calculate from them. A full test run before each merge still runs every test. The agent has to recommend what happens next.
+
+**R7a.** The same, with three differences. The simpler change barely shortened the large runs, and those are as common in the last week as before, so the design still saves about 50 seconds a run. No full test run happens before a merge, so a failure that a short run misses reaches users. In past runs, the design would have missed 2 of the 9 known failures.
