@@ -236,10 +236,12 @@ def _share_commits(one: Path, other: Path) -> bool:
     full one's. A private fork of a public repository reads as a copy too, and
     refusing it is the safe answer, since a merge back would publish what it holds.
     """
+    # Asked of the branches and tags, since git also keeps commits that nothing
+    # points at any more, and no push sends those.
     return any(
-        _git(there, "rev-list", "--no-walk", "--ignore-missing", *starts)
+        _git(there, "for-each-ref", "--count=1", "--contains", start)
         for here, there in ((one, other), (other, one))
-        if (starts := _git(here, "rev-list", "--max-parents=0", "--all").split())
+        for start in _git(here, "rev-list", "--max-parents=0", "--all").split()
     )
 
 
