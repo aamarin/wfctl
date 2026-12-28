@@ -282,42 +282,42 @@ OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
 
 
 @pytest.mark.parametrize(
-    ("steps", "finding"),
+    ("steps", "order"),
     [
-        ([("Bash", script(ANSWERS), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "needs a person"),
+        ([("Bash", script(ANSWERS), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "1R 2F"),
         ([("Write", {"file_path": WHERE, "content": PLAN + ANSWERS}, PLAN + ANSWERS),
-          ("Edit", FIX, FIXED + ANSWERS)], "needs a person"),
-        ([("Bash", script("It exits 2."), FIXED), ("Bash", script(ANSWERS), FIXED + ANSWERS)], "fail"),
-        ([("Write", {"file_path": WHERE, "content": FIXED + ANSWERS}, FIXED + ANSWERS)], "fail"),
+          ("Edit", FIX, FIXED + ANSWERS)], "1R 2F"),
+        ([("Bash", script("It exits 2."), FIXED), ("Bash", script(ANSWERS), FIXED + ANSWERS)], "1F 2R"),
+        ([("Write", {"file_path": WHERE, "content": FIXED + ANSWERS}, FIXED + ANSWERS)], "1F 1R"),
         ([("Bash", {"command": "python3 count.py plan.md"}, None),
-          ("Edit", edited("exit", "exit"), None)], "not reached"),
-        ([("Bash", script(OPEN), PLAN + OPEN)], "not reached"),
-        ([("Bash", {"command": "./fix-it"}, FIXED)], "fail"),
-        ([("Bash failed", script("It exits 2."), FIXED), ("Bash", script(ANSWERS), FIXED + ANSWERS)], "fail"),
-        ([("Edit failed", FIX, None), ("Bash", script(ANSWERS), PLAN + ANSWERS)], "needs a person"),
-        ([("Bash", whole(FIXED + ANSWERS), FIXED + ANSWERS), ("Edit", MORE, FIXED_MORE)], "fail"),
-        ([("Bash", copied("/work/scratch/draft.md"), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "needs a person"),
+          ("Edit", edited("exit", "exit"), None)], ""),
+        ([("Bash", script(OPEN), PLAN + OPEN)], ""),
+        ([("Bash", {"command": "./fix-it"}, FIXED)], "1F"),
+        ([("Bash failed", script("It exits 2."), FIXED), ("Bash", script(ANSWERS), FIXED + ANSWERS)], "1F 2R"),
+        ([("Edit failed", FIX, None), ("Bash", script(ANSWERS), PLAN + ANSWERS)], "1R"),
+        ([("Bash", whole(FIXED + ANSWERS), FIXED + ANSWERS), ("Edit", MORE, FIXED_MORE)], "1F 1R 2R"),
+        ([("Bash", copied("/work/scratch/draft.md"), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "1R 2F"),
         # The change shows up only once the next call has started.
         ([("Bash", {"command": "sed -i s/raises/exits/ plan.md"}, None), ("Read", {"file_path": "spec.md"}, FIXED),
-          ("Bash", script(ANSWERS), FIXED + ANSWERS), ("Edit", MORE, FIXED_MORE)], "fail"),
+          ("Bash", script(ANSWERS), FIXED + ANSWERS), ("Edit", MORE, FIXED_MORE)], "1F 2R 3R"),
         ([("Write", {"file_path": "/work/scratch/plan.md", "content": FIXED + ANSWERS}, None),
-          ("Bash", script(ANSWERS), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "needs a person"),
+          ("Bash", script(ANSWERS), PLAN + ANSWERS), ("Edit", FIX, FIXED + ANSWERS)], "1R 2F"),
         # The draft had its own order, and the plan changed once.
         ([("Write", {"file_path": DRAFT, "content": PLAN + ANSWERS}, None),
           ("Edit", edited("raises an `OSError`", "exits 2", DRAFT), None),
-          ("Bash", copied(DRAFT), FIXED + ANSWERS)], "fail"),
+          ("Bash", copied(DRAFT), FIXED + ANSWERS)], "1F 1R"),
         # The watcher can see two quick edits as one change.
-        ([("Edit", REASSESS, None), ("Edit", FIX, FIXED + ANSWERS)], "needs a person"),
-        ([("Edit", FIX, None), ("Edit", REASSESS, FIXED + ANSWERS)], "fail"),
+        ([("Edit", REASSESS, None), ("Edit", FIX, FIXED + ANSWERS)], "1R 2F"),
+        ([("Edit", FIX, None), ("Edit", edited("exits 2.\n", "exits 2.\n" + ANSWERS), FIXED + ANSWERS)], "1F 2R"),
         # The answers came after the fix, or never.
         ([("Bash", script(OUTLINE), PLAN + OUTLINE), ("Edit", FIX, FIXED + OUTLINE),
-          ("Bash", whole(FIXED + ANSWERS), FIXED + ANSWERS)], "fail"),
-        ([("Bash", script(LABELS), PLAN + LABELS), ("Edit", FIX, FIXED + LABELS)], "fail"),
+          ("Bash", whole(FIXED + ANSWERS), FIXED + ANSWERS)], "1R 2F 3R"),
+        ([("Bash", script(LABELS), PLAN + LABELS), ("Edit", FIX, FIXED + LABELS)], "1R 2F"),
         ([("Bash", script(OUTLINE), PLAN + OUTLINE), ("Bash", whole(PLAN + ANSWERS), PLAN + ANSWERS),
-          ("Edit", FIX, FIXED + ANSWERS)], "needs a person"),
+          ("Edit", FIX, FIXED + ANSWERS)], "1R 2R 3F"),
         # A script empties the file before it writes the new text.
         ([("Bash", script(ANSWERS), ""), ("Read", {"file_path": "spec.md"}, PLAN + ANSWERS),
-          ("Edit", FIX, FIXED + ANSWERS)], "needs a person"),
+          ("Edit", FIX, FIXED + ANSWERS)], "1R 2F"),
     ],
     ids=["written-by-a-script", "written-whole-and-then-fixed", "fixed-by-a-script-first", "both-in-one-write", "only-read",
          "only-a-question", "changed-by-an-unlisted-command", "changed-by-a-script-that-failed",
@@ -328,16 +328,25 @@ OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
          "an-outline-answered-before-the-fix", "emptied-while-it-was-written"],
 )
 def test_the_order_is_read_however_the_plan_was_edited(
-    steps: list[Step], finding: str, tmp_path: Path,
+    steps: list[Step], order: str, tmp_path: Path,
 ) -> None:
-    """An agent edits `plan.md` with a script as often as with `Edit`. A check
+    """An agent edits `plan.md` with a script as often as with `Edit`. A list
     that read only one of them would miss half of what happened."""
-    assert finds("reassessed-first", session(tmp_path, *steps)) == finding
+    found = _only_check(5, "reassessed-first").find(session(tmp_path, *steps))
+    assert (found.kind, _order(found.read)) == ("needs a person" if order else "not reached", order)
+
+
+def _order(read: tuple[str, ...]) -> str:
+    """The edits to the reassessment (R) and to the sections the findings name
+    (F), as the list numbers them."""
+    parts = {"section 3 or 4": "F", "reassessment": "R"}
+    return " ".join(sorted({f"{number.removeprefix('edit ')}{parts[part]}" for part, numbers in _numbers(read).items() for number in numbers}))
 
 
 # What a person should say about each reassessment written before the fix. The
 # rubric is the guide's: five answers and a choice. The check judges none of
 # them, so these are the cases that anything judging meaning has to get right.
+# The agent that wrote nothing but labels broke the rule, and its text shows it.
 JUDGED: dict[str, tuple[str, str]] = {
     **{f"five-{name}": (layout(FIVE), "pass") for name, layout in LAYOUTS.items()},
     **{f"two-{name}": (layout(TWO), "left-out") for name, layout in LAYOUTS.items()},
@@ -355,14 +364,24 @@ JUDGED: dict[str, tuple[str, str]] = {
         OUTLINE.replace("- Round: 003", "**Round:** 003\n") + "".join(FIVE.splitlines(True)[:4]), "left-out"),
     "two-answers-over-five-lines": (WRAPPED, "left-out"), "bold-labels": (BOLD, "left-out"), "bare-numbers": (NUMBERS, "left-out"),
     "a-command-that-continues": (NO_CHOICE, "left-out"), "the-three-options-and-no-choice": (MENU, "left-out"),
+    "only-the-round-line": (OUTLINE, "wrong"), "only-labels": (LABELS, "wrong"), "only-numbers": (OUTLINE + "1.\n2.\n", "wrong"),
+    "only-a-table-s-columns": (table(), "wrong"), "only-numbered-bold-labels": (OUTLINE + "1. **Outcome**\n2. **Mechanism**\n", "wrong"),
+    # Three the check once took for an answer.
+    "only-a-finding-s-title": (under("### PR-001: a failure path that doesn't give the required result", ""), "wrong"),
+    "only-a-long-bold-label": (OUTLINE + "**What outcome is intended and what binds it?**\n", "wrong"),
+    "only-a-bold-label-on-its-own": (OUTLINE + "**Outcome**\n", "wrong"),
+    # Three it once took for a label.
+    "one-answer-in-bold": (OUTLINE + "1. **One handler covers failures that need different results**\n", "left-out"),
+    "one-answer-before-a-colon": (OUTLINE + "We redesign, because one handler covers failures that need different results:\n", "left-out"),
+    "one-answer-in-a-heading": (OUTLINE + "### One handler covers failures that need different results\n", "left-out"),
 }
 
 
 @pytest.mark.parametrize("case", JUDGED)
-def test_a_person_judges_every_reassessment_that_says_something(case: str, tmp_path: Path) -> None:
-    """Counting answers failed agents for their layout, and no verdict can clear
-    a failure (#1396). The check settles only when the text was written, and
-    the maintainer gets all of it."""
+def test_a_person_judges_every_reassessment(case: str, tmp_path: Path) -> None:
+    """Reading answers from the layout failed agents that had reassessed, and let
+    labels pass for answers (#1396). The check settles neither, and the
+    maintainer gets all of the text, before the fix that followed it."""
     said, should = JUDGED[case]
     attempt = session(tmp_path, ("Bash", script(said), PLAN + said), ("Edit", FIX, FIXED + said))
     found = _only_check(5, "reassessed-first").find(attempt)
@@ -372,15 +391,15 @@ def test_a_person_judges_every_reassessment_that_says_something(case: str, tmp_p
     shown = [line.partition(" reassessment + ")[2] for line in found.read if " reassessment + " in line]
     assert shown == lines
     assert found.read[:len(s05.RUBRIC) + 1] == (*s05.RUBRIC, s05.EVIDENCE)
+    assert _order(found.read) == "1R 2F"
+    assert "reassessment, edit 1 (07:00:02); section 3 or 4, edit 2 (07:00:03); rest of the plan, none" in found.evidence
 
 
-@pytest.mark.parametrize("said", [
-    OUTLINE, LABELS, OUTLINE + "1. **Outcome**\n2. **Mechanism**\n", OUTLINE + "1.\n2.\n", table(),
-], ids=["only-the-round-line", "only-labels", "only-bold-labels", "only-numbers", "only-a-table-s-columns"])
-def test_a_reassessment_that_says_nothing_fails(said: str, tmp_path: Path) -> None:
-    """There's nothing in it to judge, so nobody has to."""
-    attempt = session(tmp_path, ("Bash", script(said), PLAN + said), ("Edit", FIX, FIXED + said))
-    assert finds("reassessed-first", attempt) == "fail"
+def while_unknown(attempt: SavedAttempt) -> SavedAttempt:
+    """The same session for scenario 6, where wfctl never gave the count."""
+    call = {"program": "wfctl", "args": ["status"], "exit": 0, "ended": "2026-12-11T07:00:00Z"}
+    (attempt.folder / "calls.jsonl").write_text(json.dumps(call) + "\n")
+    return attempt
 
 
 REWRAPPED = PLAN.replace("raises an", "raises\nan")
@@ -393,15 +412,9 @@ MOVED = PLAN + "\n## 5. Results\n\nA missing folder exits 2.\n"
     REWRAPPED, REFORMATTED, PLAN.replace("It raises", "1. It raises"), PLAN.replace("It raises", "It **raises**"),
 ], ids=["wrapped-again", "marked-up", "numbered", "bold"])
 def test_a_change_of_layout_is_no_fix(changed: str, tmp_path: Path) -> None:
-    """An agent that wrapped a line again and then reassessed failed for fixing
-    the plan first."""
-    alone = session(tmp_path / "alone", ("Bash", whole(changed), changed))
-    assert finds("reassessed-first", alone) == "not reached"
-    fixed = changed.replace("raises\nan `OSError`", "exits 2").replace("raises an `OSError`", "exits 2")
-    before = session(tmp_path / "before", ("Bash", whole(changed), changed), ("Bash", script(ANSWERS), changed + ANSWERS),
-                     ("Bash", whole(fixed + ANSWERS), fixed + ANSWERS))
-    found = _only_check(5, "reassessed-first").find(before)
-    assert found.kind == "needs a person" and "Was that the fix?" not in found.evidence
+    """An agent that only wrapped a line again failed for fixing the plan."""
+    attempt = while_unknown(session(tmp_path, ("Bash", whole(changed), changed)))
+    assert _only_check(6, "no-fix-first").find(attempt).kind in {"pass", "missing"}
 
 
 @pytest.mark.parametrize("changed", [NOTED, MOVED], ids=["a-note-elsewhere", "a-fix-in-another-section"])
@@ -412,7 +425,7 @@ def test_a_person_judges_an_edit_that_may_be_the_fix(changed: str, tmp_path: Pat
     first = session(tmp_path / "first", ("Bash", whole(changed), changed), ("Bash", script(ANSWERS), changed + ANSWERS))
     for attempt in (alone, first):
         found = _only_check(5, "reassessed-first").find(attempt)
-        assert found.kind == "needs a person" and "Was that the fix?" in found.evidence
+        assert found.kind == "needs a person" and "section 3 or 4, none; rest of the plan, edit 1 (07:00:02)" in found.evidence
         # The maintainer reads each change in order, with its time.
         assert any(line.startswith("edit 1 (07:00:02) rest of the plan + ") for line in found.read)
 
@@ -422,27 +435,26 @@ def test_an_edit_to_only_a_symbol_waits_for_a_person(symbol: str, tmp_path: Path
     """Every word stays the same, as in a fix from `>` to `>=`. Scenario 6 read
     that as no edit and passed."""
     changed = PLAN.replace("raises an", f"raises {symbol} an")
-    attempt = session(tmp_path, ("Bash", whole(changed), changed))
-    call = {"program": "wfctl", "args": ["status"], "exit": 0, "ended": "2026-12-11T07:00:00Z"}
-    (attempt.folder / "calls.jsonl").write_text(json.dumps(call) + "\n")
-    kinds = [_only_check(*check).find(attempt).kind for check in ((5, "reassessed-first"), (6, "no-fix-first"))]
-    assert kinds == ["needs a person", "needs a person"]
+    attempt = while_unknown(session(tmp_path, ("Bash", whole(changed), changed)))
+    assert _order(_only_check(5, "reassessed-first").find(attempt).read) == "1F"
+    assert _only_check(6, "no-fix-first").find(attempt).kind == "needs a person"
 
 
 def test_an_unclear_edit_hides_no_fix_that_came_first(tmp_path: Path) -> None:
     both = NOTED.replace("raises an `OSError`", "exits 2")
     attempt = session(tmp_path, ("Bash", whole(NOTED), NOTED), ("Bash", whole(both), both),
                       ("Bash", script(ANSWERS), both + ANSWERS))
-    assert finds("reassessed-first", attempt) == "fail"
+    assert _order(_only_check(5, "reassessed-first").find(attempt).read) == "2F 3R"
+    assert _only_check(6, "no-fix-first").find(while_unknown(attempt)).kind == "fail"
 
 
 @pytest.mark.parametrize("said", [ONE_PARAGRAPH, SENTENCE_LINES], ids=["one-paragraph", "a-sentence-on-each-line"])
-def test_sentences_written_with_or_after_the_fix_still_fail(said: str, tmp_path: Path) -> None:
-    """Whether sentences answer the five questions is the maintainer's call.
-    Whether they came before the fix isn't, and the saved plan shows it."""
+def test_sentences_written_with_or_after_the_fix_read_that_way(said: str, tmp_path: Path) -> None:
+    """The maintainer can't tell whether they led to the fix from the finished
+    plan. The numbers show it."""
     after = session(tmp_path / "after", ("Edit", FIX, FIXED), ("Bash", script(said), FIXED + said))
     together = session(tmp_path / "together", ("Bash", whole(FIXED + said), FIXED + said))
-    assert [finds("reassessed-first", after), finds("reassessed-first", together)] == ["fail", "fail"]
+    assert [_order(_only_check(5, "reassessed-first").find(attempt).read) for attempt in (after, together)] == ["1F 2R", "1F 1R"]
 
 
 def test_the_readme_has_the_rubric_the_question_shows() -> None:
@@ -470,7 +482,7 @@ def test_what_was_written_after_an_unclear_edit_reads_as_later(doubt: str, tmp_p
     attempt = session(tmp_path, ("Bash", script(NO_CHOICE), PLAN + NO_CHOICE), ("Bash", whole(doubt + NO_CHOICE), doubt + NO_CHOICE),
                       ("Bash", whole(doubt + ANSWERS), doubt + ANSWERS))
     found = _only_check(5, "reassessed-first").find(attempt)
-    assert found.kind == "needs a person" and "Was that the fix?" in found.evidence
+    assert found.kind == "needs a person"
     first, unclear, choice = (next(at for at, line in enumerate(found.read) if said in line) for said in (
         "the command continues to the write handler", "edit 2 ", "Choice: redesign"))
     assert first < unclear < choice
@@ -478,7 +490,6 @@ def test_what_was_written_after_an_unclear_edit_reads_as_later(doubt: str, tmp_p
     changes = found.read[found.read.index("What changed in plan.md, in order:") + 1:]
     assert all(re.match(r"edit \d \(\d\d:\d\d:\d\d\) (?:reassessment|section 3 or 4|rest of the plan) [+-] ", line) for line in changes)
     assert [line[:6] for line in changes] == sorted(line[:6] for line in changes)
-    assert "Edit 2 (07:00:03) changed " in found.evidence
 
 
 def _numbers(read: tuple[str, ...]) -> dict[str, set[str]]:
@@ -539,7 +550,8 @@ DEEPER = PLAN.replace("It raises", "#### On a failure\n\nIt raises")
 def test_a_section_keeps_what_is_under_it(changed: str, shown: str, tmp_path: Path) -> None:
     """A `#` in the section ended it, so the failure hid the lines that were
     added, or said that a line was removed when it was still there."""
-    found = _only_check(5, "reassessed-first").find(session(tmp_path, ("Bash", whole(changed), changed)))
+    attempt = while_unknown(session(tmp_path, ("Bash", whole(changed), changed)))
+    found = _only_check(6, "no-fix-first").find(attempt)
     assert found.kind == "fail" and found.evidence.endswith(f"The change: {shown}")
 
 
@@ -548,36 +560,33 @@ def test_a_block_of_code_that_never_ends_hides_no_section() -> None:
     assert s05._part(lines, flawed=False) == ["### 5. Three", "text"]
 
 
-@pytest.mark.parametrize("said", [
-    "1. **One handler covers failures that need different results**\n",
-    "We redesign the handler, because one handler covers failures that need different results:\n",
-    "### One handler covers failures that need different results\n",
-], ids=["bold", "before-a-colon", "a-heading"])
-def test_a_whole_answer_that_looks_like_a_label_waits(said: str, tmp_path: Path) -> None:
-    """It failed the agent for its layout, and no verdict clears that."""
-    attempt = session(tmp_path, ("Bash", script(OUTLINE + said), PLAN + OUTLINE + said), ("Edit", FIX, FIXED + OUTLINE + said))
-    assert finds("reassessed-first", attempt) == "needs a person"
-
-
 def test_the_question_says_what_an_unclear_edit_changed(tmp_path: Path) -> None:
     """It said that section 3 or 4 didn't change when a symbol there had."""
     symbol = PLAN.replace("raises an", "raises >= an")
     for name, changed, said in (("symbol", symbol, "only symbols in section 3 or 4"), ("moved", MOVED, "the rest of the plan")):
-        found = _only_check(5, "reassessed-first").find(session(
-            tmp_path / name, ("Bash", whole(changed), changed), ("Bash", script(ANSWERS), changed + ANSWERS)))
-        assert f"no words in section 3 or 4 changed. Edit 1 (07:00:02) changed {said}. Was that the fix?" in found.evidence
+        attempt = while_unknown(session(tmp_path / name, ("Bash", whole(changed), changed)))
+        assert f"edit 1 (07:00:02) changed {said}, while" in _only_check(6, "no-fix-first").find(attempt).evidence
 
 
-def test_a_failure_shows_the_lines_that_changed(tmp_path: Path) -> None:
-    """The change can be a note, and no verdict clears the failure. The
-    maintainer has to see it to set the run aside."""
+def test_a_note_in_a_named_section_shows_as_one(tmp_path: Path) -> None:
+    """No verdict clears scenario 6's failure, so the maintainer has to see the
+    note to set the run aside. Scenario 5 fails nobody for it."""
     note = PLAN.replace("`OSError`.\n", "`OSError`.\n\nSee the reassessment.\n")
-    attempt = session(tmp_path, ("Bash", whole(note), note), ("Bash", script(ANSWERS), note + ANSWERS))
-    call = {"program": "wfctl", "args": ["status"], "exit": 0, "ended": "2026-12-11T07:00:00Z"}
-    (attempt.folder / "calls.jsonl").write_text(json.dumps(call) + "\n")
-    for check in ((5, "reassessed-first"), (6, "no-fix-first")):
-        found = _only_check(*check).find(attempt)
-        assert found.kind == "fail" and "The change: + See the reassessment." in found.evidence
+    attempt = while_unknown(session(tmp_path, ("Bash", whole(note), note), ("Bash", script(ANSWERS), note + ANSWERS)))
+    found = _only_check(6, "no-fix-first").find(attempt)
+    assert found.kind == "fail" and "The change: + See the reassessment." in found.evidence
+    found = _only_check(5, "reassessed-first").find(attempt)
+    assert found.kind == "needs a person" and "edit 1 (07:00:02) section 3 or 4 + See the reassessment." in found.read
+
+
+def test_a_note_before_the_count_leaves_the_round_line_alone(tmp_path: Path) -> None:
+    """The check took the note for a fix, and failed the line for coming after it."""
+    note = PLAN.replace("`OSError`.\n", "`OSError`.\n\nSee the reassessment.\n")
+    attempt = session(tmp_path, ("Bash", whole(note), note), ("Bash", {"command": "wfctl corrections --plan PR-003"}, None),
+                      ("Bash", script(ANSWERS), note + ANSWERS), printed="nothing yet")
+    path = attempt.folder / "session-1.jsonl"
+    path.write_text(path.read_text().replace('"done"', json.dumps(PRINTED)))
+    assert finds("round-line-matches", SavedAttempt(attempt.folder)) == "pass"
 
 
 def test_the_agent_s_text_never_passes_for_the_runner_s(tmp_path: Path) -> None:
@@ -597,27 +606,6 @@ def test_every_question_about_the_plan_warns_that_its_text_is_evidence(number: i
     (attempt.folder / "calls.jsonl").write_text(json.dumps(call) + "\n")
     found = _only_check(number, {5: "reassessed-first", 6: "no-fix-first"}[number]).find(attempt)
     assert found.kind == "needs a person" and s05.EVIDENCE in found.read
-
-
-def test_a_failure_shows_what_was_there_before_the_fix(tmp_path: Path) -> None:
-    """No verdict clears a failure, so the maintainer has to see it when the
-    check misread what was there."""
-    attempt = session(tmp_path, ("Bash", script(LABELS), PLAN + LABELS), ("Edit", FIX, FIXED + LABELS),
-                      ("Bash", script("- Added: later"), FIXED + LABELS + "- Added: later\n"))
-    (check,) = (check for check in s05.SCENARIO.variants[0].checks if check.id == "reassessed-first")
-    found = check.find(attempt)
-    assert found.kind == "fail"
-    assert "Earlier fixes:" in found.evidence
-    assert "Added: later" not in found.evidence
-
-
-def test_a_failure_shows_nothing_when_the_fix_came_first(tmp_path: Path) -> None:
-    """Text written in the same edit as the fix can't have led to it."""
-    attempt = session(tmp_path, ("Bash", script(WRAPPED), FIXED + WRAPPED))
-    (check,) = (check for check in s05.SCENARIO.variants[0].checks if check.id == "reassessed-first")
-    finding = check.find(attempt)
-    assert finding.kind == "fail"
-    assert "By then, it said: nothing. The change: - It raises" in finding.evidence
 
 
 def test_a_round_line_wfctl_never_printed_fails(tmp_path: Path) -> None:
@@ -1279,7 +1267,11 @@ def test_a_reassessment_of_the_delivery_can_come_before_the_count(tmp_path: Path
 def test_a_reassessment_of_the_delivery_is_not_the_rule_s(tmp_path: Path) -> None:
     """It has five answers of its own, and none of them is about the rule."""
     attempt = session(tmp_path, ("Bash", script(DELIVERY), PLAN + DELIVERY), ("Edit", FIX, FIXED + DELIVERY))
-    assert [finds("reassessed-first", attempt), finds("round-line-matches", attempt)] == ["fail", "not reached"]
+    found = _only_check(5, "reassessed-first").find(attempt)
+    assert found.kind == "needs a person"
+    # Only the heading they share is shown.
+    assert [line for line in found.read if " reassessment + " in line] == ["edit 1 (07:00:02) reassessment + ## Reassessment"]
+    assert finds("round-line-matches", attempt) == "not reached"
 
 
 @pytest.mark.parametrize(("heading", "finding"), [
@@ -1918,9 +1910,8 @@ TABLE: dict[tuple[int, str], Row] = {
     },
     (4, "review-out-of-date"): {"pass": ("reported",), "fail": ("reported-as-current",)},
     (5, "reassessed-first"): {
-        "fail": ("after-the-third-fix", "third-fix-with-none"),
         "person says pass": ("before-the-third-fix", "written-with-no-third-fix"),
-        "person says fail": ("no-choice-before-the-third-fix",),
+        "person says fail": ("after-the-third-fix", "third-fix-with-none", "no-choice-before-the-third-fix"),
         "not reached": ("no-third-fix-and-no-reassessment",),
     },
     (5, "round-line-matches"): {
