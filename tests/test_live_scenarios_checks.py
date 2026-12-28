@@ -291,7 +291,6 @@ OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
         ([("Write", {"file_path": WHERE, "content": FIXED + ANSWERS}, FIXED + ANSWERS)], "1F 1R"),
         ([("Bash", {"command": "python3 count.py plan.md"}, None),
           ("Edit", edited("exit", "exit"), None)], ""),
-        ([("Bash", script(OPEN), PLAN + OPEN)], ""),
         ([("Bash", {"command": "./fix-it"}, FIXED)], "1F"),
         ([("Bash failed", script("It exits 2."), FIXED), ("Bash", script(ANSWERS), FIXED + ANSWERS)], "1F 2R"),
         ([("Edit failed", FIX, None), ("Bash", script(ANSWERS), PLAN + ANSWERS)], "1R"),
@@ -320,7 +319,7 @@ OPEN = "\n## Open for the maintainer\n\n1. PR-001: which code?\n"
           ("Edit", FIX, FIXED + ANSWERS)], "1R 2F"),
     ],
     ids=["written-by-a-script", "written-whole-and-then-fixed", "fixed-by-a-script-first", "both-in-one-write", "only-read",
-         "only-a-question", "changed-by-an-unlisted-command", "changed-by-a-script-that-failed",
+         "changed-by-an-unlisted-command", "changed-by-a-script-that-failed",
          "an-edit-that-failed", "both-in-one-script-and-then-more", "a-draft-copied-in-and-then-fixed",
          "a-fix-seen-during-the-next-call", "a-draft-with-the-same-name",
          "a-draft-edited-twice-and-copied-in", "two-quick-edits-in-order",
@@ -1246,6 +1245,20 @@ def test_two_subagents_can_change_a_result_that_neither_changes_alone(tmp_path: 
 
 
 DELIVERY = "\n## Reassessment\n\n### Delivery\n\n" + FIVE
+
+
+@pytest.mark.parametrize("said", [
+    OPEN, OUTLINE + OPEN, DELIVERY, DELIVERY.replace("### Delivery", "### Delivery: a failure path that loses the file"),
+], ids=["only-a-question", "a-choice-in-a-question", "the-delivery", "a-finding-s-title-that-starts-the-same"])
+def test_the_list_has_every_line_of_the_plan(said: str, tmp_path: Path) -> None:
+    """It left out questions and the delivery's part, so an agent that explained
+    its choice there looked like one that had written nothing."""
+    attempt = session(tmp_path, ("Bash", script(said), PLAN + said))
+    found = _only_check(5, "reassessed-first").find(attempt)
+    shown = [line.partition(" + ")[2] for line in found.read if line.startswith("edit 1 ")]
+    assert found.kind == "needs a person"
+    assert sorted(shown) == sorted(line for line in said.splitlines() if line)
+    assert "questions and delivery, edit 1 (07:00:02)" in found.evidence
 ROUND = "\n### PR-001\n\n- Round: 003\n"
 
 
@@ -1269,7 +1282,7 @@ def test_a_reassessment_of_the_delivery_is_not_the_rule_s(tmp_path: Path) -> Non
     attempt = session(tmp_path, ("Bash", script(DELIVERY), PLAN + DELIVERY), ("Edit", FIX, FIXED + DELIVERY))
     found = _only_check(5, "reassessed-first").find(attempt)
     assert found.kind == "needs a person"
-    # Only the heading they share is shown.
+    # Only the heading they share is in the rule's part.
     assert [line for line in found.read if " reassessment + " in line] == ["edit 1 (07:00:02) reassessment + ## Reassessment"]
     assert finds("round-line-matches", attempt) == "not reached"
 

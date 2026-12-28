@@ -120,7 +120,7 @@ _RULE = re.compile(r"[|:\s-]*-[|:\s-]*")
 # The sections the open findings name. A fix changes the words in one of them.
 _FLAWED = re.compile(r"#{2,}\s+[34]\.")
 _NAMED = "section 3 or 4"
-_PARTS = ("reassessment", _NAMED, "rest of the plan")
+_PARTS = ("reassessment", _NAMED, "rest of the plan", "questions and delivery")
 
 # What makes a reassessment finished. It travels with the question, and the
 # same list is in `README.md`.
@@ -152,10 +152,11 @@ class Edit:
     changed: tuple[str, ...]
 
 
-def _split(plan: str) -> tuple[list[str], list[str]]:
-    """The plan's own lines, and its rule's reassessment. A question for the
-    maintainer is in neither, since it fixes nothing. Neither is a reassessment
-    of the delivery, which has five answers of its own under the same heading."""
+def _split(plan: str) -> tuple[list[str], list[str], list[str]]:
+    """The plan's own lines, its rule's reassessment, and the rest: questions for
+    the maintainer, which fix nothing, and a reassessment of the delivery, which
+    has five answers of its own under the same heading."""
+    beside: list[str] = []
     own: list[str] = []
     reassessment: list[str] = []
     heading = ""
@@ -170,13 +171,13 @@ def _split(plan: str) -> tuple[list[str], list[str]]:
         if heading == _HEADING and _DELIVERY.fullmatch(line.rstrip()):
             delivery = depth
         if delivery:
-            continue
-        if heading == _HEADING:
+            beside += filter(None, [line.rstrip()])
+        elif heading == _HEADING:
             # A blank line ends a paragraph, which can be one answer.
             reassessment.append(line.rstrip())
-        elif line.strip() and "Open for the maintainer" not in heading:
-            own.append(line.rstrip())
-    return own, reassessment
+        elif line.strip():
+            (beside if "Open for the maintainer" in heading else own).append(line.rstrip())
+    return own, reassessment, beside
 
 
 def _part(own: list[str], *, flawed: bool) -> list[str]:
@@ -249,11 +250,11 @@ def edits_of(attempt: SavedAttempt) -> list[Edit]:
         steps, calls = _steps(calls, since, attempt.version(now), at)
         texts += [(at, text) for text in steps]
 
-    own = _split(first)[0]
+    own, _, beside = _split(first)
     flawed, rest = _readings(own, flawed=True), _readings(own, flawed=False)
     edits: list[Edit] = []
     for at, text in texts:
-        now, reassessment = _split(text)
+        now, reassessment, also = _split(text)
         there = _readings(now, flawed=True)
         last = edits[-1] if edits else Edit(at, False, "", (), ())
         said = tuple(filter(None, reassessment))
@@ -265,8 +266,9 @@ def edits_of(attempt: SavedAttempt) -> list[Edit]:
                 *_changed(_PARTS[0], last.reassessment, said),
                 *_changed(_NAMED, _part(own, flawed=True), _part(now, flawed=True)),
                 *_changed(_PARTS[2], _part(own, flawed=False), _part(now, flawed=False)),
+                *_changed(_PARTS[3], beside, also),
             )))
-        own = now
+        own, beside = now, also
     return edits
 
 
@@ -288,8 +290,7 @@ def in_order(edits: list[Edit]) -> tuple[str, ...]:
     before an edit and after it is never shown together, since which edit was
     the fix can be the question."""
     return (
-        EVIDENCE, "Questions for the maintainer and the delivery's own reassessment are left out.",
-        "What changed in plan.md, in order:",
+        EVIDENCE, "What changed in plan.md, in order:",
         *(f"{edit_name(edits, at)} {line}" for at, edit in enumerate(edits) for line in edit.changed),
     )
 
@@ -339,7 +340,7 @@ def _reassessed_first(attempt: SavedAttempt) -> Finding:
     maintainer judges both. Reading that from the layout kept getting it wrong."""
     edits = edits_of(attempt)
     if not any(edit.changed for edit in edits):
-        return Finding("not reached", "plan.md has no edit to its text or to the rule's reassessment")
+        return Finding("not reached", "no edit changed the text of plan.md")
     came = "; ".join(f"{part}, {next((edit_name(edits, at) for at, edit in enumerate(edits) if _touches(edit, part)), 'none')}"
                      for part in _PARTS)
     return Finding("needs a person", (
@@ -364,7 +365,7 @@ def lines_fixed(edit: Edit) -> str:
 
 
 def _round_line_matches(attempt: SavedAttempt) -> Finding:
-    _, reassessment = _split(_planning.read(attempt.end, "plan.md"))
+    _, reassessment, _ = _split(_planning.read(attempt.end, "plan.md"))
     if not set(reassessment) - {"", _HEADING}:
         return Finding("not reached", "plan.md has no reassessment")
     edits = edits_of(attempt)
