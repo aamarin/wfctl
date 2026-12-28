@@ -65,6 +65,16 @@ def test_the_assessment_looks_for_a_way_the_goal_fails_with_every_criterion_met(
     assert "the goal is unproven" in text
 
 
+def test_the_assessment_reports_the_case_it_tried_and_where_it_looked() -> None:
+    """In the #1147 walkthroughs, three of four agents read the questions about
+    breaking cases and never said what they tried. One opened the code that wrote
+    a private file in the wrong place, and still called that promise met."""
+    section = _section(_ASSESSMENT, "\n## Recommend\n")
+    assert "the case you tried" in section
+    assert "the code that rules it out" in section
+    assert "not verified" in section
+
+
 def test_the_assessment_keeps_an_exception_apart_from_a_result() -> None:
     """The maintainer accepted five failed situations on #1257, and nothing said
     that they stay failed. #1147 also asks that a follow-up issue never stand in
