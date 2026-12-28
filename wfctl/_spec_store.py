@@ -448,7 +448,8 @@ class StoreResult(NamedTuple):
     relative to the spec dir. `commits` are the unpushed commits that hold one,
     and `folders` then names every spec dir the unpushed commits changed. If the
     upstream has those commits and another push address doesn't, `message`
-    names the remote instead.
+    names the remote instead. `still_stored` are the `measurements` the spec
+    store's last commit has an older copy of.
 
     `inside_worktree` is kept rather than `stops_removal` itself, so the rule
     lives in one place and the removal command cannot apply a second one. It
@@ -471,6 +472,7 @@ class StoreResult(NamedTuple):
     ignored: tuple[str, ...] = ()
     measurements: tuple[str, ...] = ()
     commits: tuple[str, ...] = ()
+    still_stored: tuple[str, ...] = ()
 
     @property
     def exit_code(self) -> int:
@@ -711,6 +713,9 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     ignored = _hidden_here(found.root, name)
     changed, gone = _changed_measurements(git, name)
     measurements = () if sending else changed
+    still_stored = _in_folder(git(
+        "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", *(f"{name}/{file}" for file in measurements),
+    ).stdout) if measurements else ()
     # The files are named rather than matched by a pattern. A sync's pattern
     # could match nothing, which git refuses, and one that leaves measurements
     # out of a store would leave out their deletion too.
@@ -735,7 +740,7 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
             outcome, branch, path, inside, found, files=files, sha=sha, message=message,
             folders=folders, paths=paths, untracked=untracked,
             store_branch=None if upstream else local_branch(found.root), ignored=ignored,
-            measurements=measurements, commits=commits,
+            measurements=measurements, commits=commits, still_stored=still_stored,
         )
 
     def failed(proc: subprocess.CompletedProcess[str]) -> StoreResult:
@@ -1129,6 +1134,12 @@ def report_lines(result: StoreResult) -> list[str]:
     if result.measurements:
         n = len(result.measurements)
         lines.append(f"ℹ left out {_count(n, 'measurement file')}, which {'stays' if n == 1 else 'stay'} private")
+    if result.still_stored:
+        one = len(result.still_stored) == 1
+        lines.append(
+            f"ℹ the spec store still has an older copy of {', '.join(result.still_stored)}; to take"
+            f" {'it' if one else 'them'} out, move the {'file' if one else 'files'} out of the folder and store again"
+        )
     if result.ignored:
         shown, more = result.ignored[:5], len(result.ignored) - 5
         listed = ", ".join(shown) + (f" and {_count(more, 'other')}" if more > 0 else "")
