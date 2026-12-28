@@ -66,7 +66,9 @@ command that clears the hold:
    but the run waits for a person, even under auto-approve. `attention` in
    `wfctl status --json` names each open BLOCKER. Once you've told the agent
    how to settle each one, the reviewer runs again. Your answers alone don't
-   lift the hold, since only the reviewer closes a finding.
+   lift the hold, since only the reviewer closes a finding. If an answer isn't
+   enough, the report says what's still missing, and the reviewer doesn't run
+   again until you've answered that.
 
 wfctl doesn't hold a feature whose tasks are all complete, or a change that
 skips Spec Kit.

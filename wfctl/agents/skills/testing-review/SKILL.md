@@ -137,6 +137,10 @@ Each pre-code finding is one gap in the plan, and it carries these fields:
    exemption outside the policy, or a BLOCKER on an `accepted risk`, which
    takes the escalation's `Decides`, or the maintainer when the escalation
    names nobody. `Decides: maintainer` is the usual value.
+9. `Answers read`: on a BLOCKER left open although an `answered:` line names it,
+   each of those lines, quoted whole, and what is still unresolved. A new
+   session has only the files, so this field is how it tells an answer the
+   reviewer already read from a new one, and what it still has to ask.
 
 The report's format, with a full example, is in
 `references/report-format.md`.
@@ -216,11 +220,14 @@ lets the agent answer design questions, not grade its own plan.
       `Inputs` table doesn't match, or a planning file has no row, run
       `/test-planning` first and pass it no finding ID.
    2. **Look for a BLOCKER that's already open.** If `testing-review.md` has
-      one and the planned part still matches its review, read the plan's
-      `Open clarifications`. While any open BLOCKER has no `answered:` line that
-      names it, start no reviewer and go to item 5, since another review of the
-      same plan would find the same BLOCKER. Once every open BLOCKER has one,
-      start the reviewer, which reads the answers and decides what they close.
+      one and the planned part still matches its review, compare the plan's
+      `Open clarifications` with the report. An answer is new if its `answered:`
+      line names the BLOCKER and the BLOCKER's `Answers read` field doesn't quote
+      that line. While any open BLOCKER has no new answer, start no reviewer and
+      go to item 5, since another review of the same plan and the same answers
+      would find the same BLOCKER. This holds after a restart too. Once every
+      open BLOCKER has a new answer, start the reviewer, which reads the answers
+      and decides what they close.
    3. **Run the review.** Start the reviewer in a fresh context, as
       `### Independence` says, and record the round, as `### Recording the
       round` says.
@@ -231,12 +238,12 @@ lets the agent answer design questions, not grade its own plan.
       plan first, since the one refinement above belongs to the no-spec route.
       Their answer follows step 4 of `.agents/skills/design-passes/SKILL.md`,
       from the paragraph that starts "A person lifts the stop by answering it".
-      Record each answer as it arrives. Until the person has answered every
-      BLOCKER the last review left open, ask for the rest, and run neither
-      `/test-planning` nor the reviewer, since that paragraph refines the plan
-      for every open BLOCKER. An answer from before that review doesn't count,
-      since the reviewer read it and left the BLOCKER open. Once each one has a
-      new answer, go on with that paragraph.
+      Record each answer as it arrives. Until every open BLOCKER has a new
+      answer, as item 2 defines it, run neither `/test-planning` nor the
+      reviewer, since that paragraph refines the plan for every open BLOCKER.
+      Ask only about the BLOCKERs that still need one. If the reviewer already
+      read an answer to one, say what `Answers read` lists as unresolved, and
+      ask for that. Once each one has a new answer, go on with that paragraph.
       An `answered:` line on its own lets no code start. wfctl holds the step
       until the reviewer marks every BLOCKER `fixed`.
 
