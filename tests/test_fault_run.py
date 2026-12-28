@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import hashlib
+import inspect
 import json
 import os
 import shutil
@@ -20,7 +21,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -2463,3 +2464,347 @@ class TestIndependentReview:
         code, out = fault_cmd("run", str(p))
         assert code == 1, out
         assert not (env.faults / "F1.json").exists()
+
+
+# A signal at the wrong moment (#1440) ------------------------------------
+
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+
+
+class WaitLock:
+    """Stands in for the lock `Popen` takes for each check of its process, and
+    calls `then` while it holds the lock, before Python enters the `try` that
+    releases it. A signal reaches that moment by chance about once in 2,800
+    runs, so the tests put it there.
+
+    It calls `then` for both ways Python takes the lock, `acquire` and `with`.
+    Only `acquire` can leave the lock taken, but a fix can change which one
+    Python uses, and the signal still has to be sent."""
+
+    def __init__(self, inner, then):
+        self.inner, self.then = inner, then
+
+    def acquire(self, *args):
+        taken = self.inner.acquire(*args)
+        if taken:
+            self.then()
+        return taken
+
+    def release(self):
+        self.inner.release()
+
+    def __enter__(self):
+        self.acquire()
+        return self
+
+    def __exit__(self, *exc):
+        self.release()
+
+
+class Stop(Exception):
+    """What the caller's handler raises, as `fault run`'s own does."""
+
+
+class Command:
+    """Runs a command through `run_command` and records what a caller sees:
+    the process group it started, and each `on_end` that ran to its end."""
+
+    def __init__(self, tmp: Path) -> None:
+        self.tmp = tmp
+        self.pgid = 0
+        self.ended = 0
+
+    def run(
+        self, *argv: str, limit: int | None = 30,
+        on_start: Callable[[], None] = lambda: None, on_end: Callable[[], None] = lambda: None,
+    ) -> Any:
+        from wfctl.evidence import _fault_copy
+
+        def started(pgid: int, _when: str | None) -> None:
+            self.pgid = pgid
+            on_start()
+
+        def ended() -> None:
+            on_end()
+            self.ended += 1
+
+        return _fault_copy.run_command(list(argv), self.tmp, limit, self.tmp / "log", started, ended)
+
+
+def send_once(signum: int, sent: list[int], when: Callable[[], bool] = lambda: True) -> Callable[..., None]:
+    """Sends `signum` to this process the first time it's called while `when`
+    holds, and notes it in `sent`, so a test can tell the moment was reached."""
+
+    def send(*_: Any) -> None:
+        if not sent and when():
+            sent.append(signum)
+            signal.raise_signal(signum)
+
+    return send
+
+
+def at_wait_lock(
+    monkeypatch: pytest.MonkeyPatch, then: Callable[[], None],
+    match: Callable[[Any, dict], bool] = lambda _argv, kwargs: bool(kwargs.get("start_new_session")),
+) -> None:
+    """Give each process `match` picks, the test command by default, a
+    `WaitLock` that calls `then`."""
+    real = subprocess.Popen.__init__
+
+    def init(self: Any, *args: Any, **kwargs: Any) -> None:
+        real(self, *args, **kwargs)
+        if match(args[0], kwargs):
+            self._waitpid_lock = WaitLock(self._waitpid_lock, then)
+
+    monkeypatch.setattr(subprocess.Popen, "__init__", init)
+
+
+class TestSignalAtTheWrongMoment:
+    @pytest.fixture(autouse=True)
+    def alarm(self) -> Iterator[None]:
+        """A hang here would block the suite, so it becomes a failed assertion."""
+
+        def rang(*_: Any) -> None:
+            raise AssertionError("wfctl was still waiting for the command after 5 seconds")
+
+        previous = signal.signal(signal.SIGALRM, rang)
+        signal.alarm(5)
+        yield
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
+
+    @pytest.fixture
+    def handlers(self) -> Iterator[dict[int, Any]]:
+        """The caller's handlers, one for each stop signal."""
+
+        def stop(signum: int, _frame: object) -> None:
+            raise Stop(signum)
+
+        change = signal.signal
+        previous = {sig: change(sig, stop) for sig in STOP_SIGNALS}
+        yield dict.fromkeys(STOP_SIGNALS, stop)
+        for sig, handler in previous.items():
+            change(sig, handler)
+
+    @pytest.fixture
+    def command(self, tmp_path: Path, handlers: dict[int, Any]) -> Iterator[Command]:
+        command = Command(tmp_path)
+        yield command
+        if command.pgid:
+            kill_quietly(command.pgid)
+
+    @pytest.mark.parametrize("signum", STOP_SIGNALS, ids=lambda s: s.name)
+    def test_a_signal_right_after_python_takes_its_wait_lock_stops_the_command(
+        self, monkeypatch: pytest.MonkeyPatch, command: Command, signum: signal.Signals,
+    ) -> None:
+        """The handler raised with the lock taken, and the cleanup then waited
+        for that lock forever, so `fault run` hung and saved no results."""
+        sent: list[int] = []
+        at_wait_lock(monkeypatch, send_once(signum, sent))
+        with pytest.raises(Stop) as stopped:
+            command.run("sleep", "60")
+        assert sent == [signum]
+        assert stopped.value.args == (signum,)
+        assert not group_exists(command.pgid)
+        assert command.ended == 1
+
+    @pytest.mark.parametrize("step", ["kill", "wait", "on_end"])
+    def test_a_second_signal_doesnt_cut_the_cleanup_short(
+        self, monkeypatch: pytest.MonkeyPatch, command: Command, step: str,
+    ) -> None:
+        """A closing terminal can send SIGHUP twice. The second one ended the
+        cleanup, so `on_end` never cleared the group from the run's lock."""
+        from wfctl.evidence import _fault_copy
+
+        killed: list[int] = []
+        sent: list[int] = []
+        second = send_once(signal.SIGHUP, sent, when=lambda: bool(killed))
+        real_kill = _fault_copy.kill_group
+
+        def kill(pgid: int) -> None:
+            real_kill(pgid)
+            killed.append(pgid)
+            if step == "kill":
+                second()
+
+        monkeypatch.setattr(_fault_copy, "kill_group", kill)
+        if step == "wait":
+            at_wait_lock(monkeypatch, second)
+        with pytest.raises(Stop):
+            command.run(
+                "sleep", "60",
+                on_start=lambda: signal.raise_signal(signal.SIGHUP),
+                on_end=second if step == "on_end" else lambda: None,
+            )
+        assert sent == [signal.SIGHUP]
+        assert not group_exists(command.pgid)
+        assert command.ended == 1
+
+    def test_a_signal_stops_a_command_with_no_time_limit(self, command: Command) -> None:
+        """A baseline can run with no limit, which Python waits for in
+        different code."""
+        timer = threading.Timer(0.3, os.kill, (os.getpid(), signal.SIGTERM))
+        with pytest.raises(Stop):
+            command.run("sleep", "60", limit=None, on_start=timer.start)
+        assert not group_exists(command.pgid)
+        assert command.ended == 1
+
+    @pytest.mark.parametrize("argv, limit", [(["true"], 30), (["sleep", "60"], 1)], ids=["finished", "past its limit"])
+    def test_a_first_signal_during_the_cleanup_reaches_the_caller(
+        self, monkeypatch: pytest.MonkeyPatch, command: Command, argv: list[str], limit: int,
+    ) -> None:
+        """A signal noted after the last check could be dropped, and Ctrl-C
+        would then do nothing while the batch went on to the next fault."""
+        from wfctl.evidence import _fault_copy
+
+        sent: list[int] = []
+        send = send_once(signal.SIGINT, sent)
+        real_kill = _fault_copy.kill_group
+
+        def kill(pgid: int) -> None:
+            real_kill(pgid)
+            send()
+
+        monkeypatch.setattr(_fault_copy, "kill_group", kill)
+        with pytest.raises(Stop):
+            command.run(*argv, limit=limit)
+        assert sent == [signal.SIGINT]
+        assert not group_exists(command.pgid)
+        assert command.ended == 1
+
+    @pytest.mark.parametrize("ending", ["finishes", "passes its limit", "can't start", "is stopped", "on_end fails"])
+    def test_the_callers_handlers_come_back_however_the_run_ends(
+        self, command: Command, handlers: dict[int, Any], ending: str,
+    ) -> None:
+        """A handler left behind would only note the next Ctrl-C, and nothing
+        would act on it."""
+
+        def fail() -> None:
+            raise OSError(28, "No space left on device")
+
+        if ending == "finishes":
+            assert command.run("sh", "-c", "exit 3").exit == 3
+        elif ending == "passes its limit":
+            assert command.run("sleep", "60", limit=1).timed_out
+        elif ending == "can't start":
+            assert command.run("/nonexistent/command").exit == 127
+        elif ending == "is stopped":
+            with pytest.raises(Stop):
+                command.run("sleep", "60", on_start=lambda: signal.raise_signal(signal.SIGTERM))
+        else:
+            with pytest.raises(OSError, match="No space left"):
+                command.run("true", on_end=fail)
+        assert {sig: signal.getsignal(sig) for sig in STOP_SIGNALS} == handlers
+
+    @pytest.mark.parametrize("change", range(1, 7))
+    def test_a_signal_between_two_handler_changes_leaves_no_handler_behind(
+        self, monkeypatch: pytest.MonkeyPatch, command: Command, handlers: dict[int, Any], change: int,
+    ) -> None:
+        """wfctl swaps three handlers in and three back, one at a time. A
+        signal between two of them raised, and the rest stayed as they were."""
+        from wfctl.evidence import _fault_copy
+
+        real = signal.signal
+        changes: list[int] = []
+        sent: list[int] = []
+        send = send_once(signal.SIGHUP, sent, when=lambda: len(changes) == change)
+
+        def counted(signum: int, handler: Any) -> Any:
+            before = real(signum, handler)
+            changes.append(signum)
+            send()
+            return before
+
+        monkeypatch.setattr(_fault_copy.signal, "signal", counted)
+        with pytest.raises(Stop):
+            command.run("true")
+        assert sent == [signal.SIGHUP]
+        assert {sig: signal.getsignal(sig) for sig in STOP_SIGNALS} == handlers
+
+    @pytest.mark.parametrize("signum, code", [(signal.SIGHUP, 143), (signal.SIGINT, 130)], ids=["SIGHUP", "SIGINT"])
+    def test_a_fault_run_stopped_at_that_moment_saves_every_result(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, signum: signal.Signals, code: int,
+    ) -> None:
+        """The command itself: with its terminal closed, it hung, and neither
+        fault got a record. A failure here kills wfctl too, since a hung one
+        would outlive the test."""
+        pids, sent = tmp_path / "pids", tmp_path / "sent"
+        monkeypatch.setenv("FAULT_FIXTURE_PIDS", str(pids))
+        env = make_env(tmp_path, monkeypatch, faults=faults_key(timeout=30))
+        p1 = env.patch("s", "src/mod.py", "VALUE = 1", "VALUE = 1  # SLEEP")
+        p2 = env.patch("b", "src/mod.py", "x * 2", "x * 3")
+        script = f"""
+import signal, subprocess
+from pathlib import Path
+
+{inspect.getsource(WaitLock)}
+
+pids, sent = Path({str(pids)!r}), Path({str(sent)!r})
+
+def then():
+    if not sent.exists() and pids.exists() and len(pids.read_text().split()) == 2:
+        sent.touch()
+        signal.raise_signal({int(signum)})
+
+real = subprocess.Popen.__init__
+
+def init(self, *args, **kwargs):
+    real(self, *args, **kwargs)
+    if kwargs.get("start_new_session"):
+        self._waitpid_lock = WaitLock(self._waitpid_lock, then)
+
+subprocess.Popen.__init__ = init
+from wfctl._entry import main
+main()
+"""
+        signal.alarm(30)
+        proc = subprocess.Popen(
+            [sys.executable, "-c", script, "fault", "run", str(p1), str(p2)],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        )
+        assert proc.stdout is not None
+        proc.stdout.close()
+        try:
+            leader, _ = read_pids(pids)
+            try:
+                assert wait_until(lambda: proc.poll() is not None, 10), "wfctl hung after the signal"
+            finally:
+                kill_quietly(leader)
+        finally:
+            proc.kill()
+            proc.wait()
+        assert sent.exists()
+        assert proc.returncode == code
+        assert env.record("F1")["outcome"] == "inconclusive"
+        assert env.record("F1")["reason"] == f"wfctl was stopped by {signum.name} while this fault ran"
+        assert env.record("F2")["outcome"] == "inconclusive"
+
+    def test_a_second_signal_while_git_is_being_stopped_saves_every_result(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A fault run also waits on git. The first signal makes Python stop
+        git, and a second one there left the same lock taken."""
+        first: list[int] = []
+        second: list[int] = []
+        send_first = send_once(signal.SIGHUP, first)
+
+        def applies(argv: Any, _kwargs: dict) -> bool:
+            return "apply" in argv and "--cached" not in argv
+
+        at_wait_lock(monkeypatch, send_once(signal.SIGHUP, second, when=lambda: bool(first)), applies)
+        real = subprocess.Popen.communicate
+
+        def communicate(self: Any, *args: Any, **kwargs: Any) -> Any:
+            if applies(self.args, {}):
+                send_first()
+            return real(self, *args, **kwargs)
+
+        monkeypatch.setattr(subprocess.Popen, "communicate", communicate)
+        p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        p2 = env.patch("b", "src/other.py", "'other'", "'Other'")
+        result = runner.invoke(app, ["fault", "run", str(p1), str(p2)])
+        assert (first, second) == ([signal.SIGHUP], [signal.SIGHUP])
+        assert not isinstance(result.exception, AssertionError), result.exception
+        assert result.exit_code == 143, result.output
+        assert env.record("F1")["outcome"] == "inconclusive"
+        assert env.record("F2")["outcome"] == "inconclusive"
