@@ -9,7 +9,7 @@ governs: design-method, agent-host
 
 #1438 needs instructions for an agent, two commands, a made-up example, and a usage guide. It has to run for one developer who chooses it, and #1438 leaves out installing it for everyone. #1302 gives that a later issue.
 
-Two records decide what the commands enforce: `history-use-follows-permission.md` and `developer-confirms-history-preferences.md`. The evidence rules come from #1371 and are still changing, so they have to be replaceable in one place.
+Two records decide what the commands enforce: `history-use-follows-permission.md` and `developer-confirms-run-preferences.md`. The evidence rules come from #1371 and are still changing, so they have to be replaceable in one place.
 
 This record decides where the analysis skill's files go. The personalized `SKILL.md` that a run produces goes in the developer's private folder, never here. Deciding when an agent loads it is wfctl's, and belongs to another issue.
 

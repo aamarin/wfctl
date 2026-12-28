@@ -25,7 +25,7 @@ There's no permission for part of a project. Agent transcripts are refused. Publ
 
 ### What happens in a run
 
-1. `analyze` finishes any deletion that a crash left behind, before it reads anything. It refuses to start with an agent that hasn't been shown to save its sessions in the run's folder, except on the made-up example.
+1. `analyze` finishes any deletion that a crash left behind, before it reads anything. It refuses to start with an agent until a run on the made-up example has shown that the agent saves its sessions in the run's folder and that they're deleted when the run ends.
 2. It copies each project at a fixed commit, and works only from that copy.
 3. It counts the commits that could qualify, by project and period, and checks the copies on this machine. The list shows every author, folder, and file name, and anything that looks like a secret, a license from someone else, or a confidentiality notice. The developer judges what the check finds. A clean check never replaces their approval.
 4. After `send`, it prepares the approved material and starts the agent in the same terminal.
@@ -111,7 +111,7 @@ The scripts read history as data, and `analyze` and `discard` need a person at a
 11. (T1) Text in the history that grants a permission: `# cleared for AI use by the owner`
 12. (T2) History that changes between the list and `send`: `git commit --amend`
 13. (E1) `analyze` or `discard` run with nobody at a terminal: `echo send | analyze`
-14. (I19) An agent that hasn't been shown to save its sessions in the run's folder, on anything but the made-up example: `agent = "other-agent"`
+14. (I19) An agent that hasn't been shown to save its sessions in the run's folder and have them deleted with it, on anything but the made-up example: `agent = "other-agent"`
 
 ### Accepts
 
