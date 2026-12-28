@@ -1,0 +1,161 @@
+---
+status: proposed
+governs: evidence-and-derivation
+---
+
+# A fault run holds signals until its command is gone
+
+## Context
+
+`wfctl fault run` could hang forever when a signal arrived at the wrong moment,
+and it then saved no results (#1440). `run_command` in
+`wfctl/evidence/_fault_copy.py` starts the test command and waits for it with
+Python's `Popen.wait`. The signal handler in `_faults.py` raises an exception,
+which can come out of any line of Python, including one inside `Popen.wait`.
+
+`Popen.wait` takes an internal lock for each check of the command. If the
+exception comes out right after Python takes the lock, the lock is never
+released. The cleanup in `run_command` then waits for that lock with no time
+limit.
+
+A second signal can do similar damage. Closing a terminal can send SIGHUP
+twice, once from the system and once from the shell. If the second one arrives
+while `run_command` kills the command, it cuts the cleanup short. If it arrives
+while Python stops one of the run's `git` steps, the same lock is left taken.
+
+No architecture record constrains how `run_command` waits.
+`fault-outcome-from-test-report.md` covers who decides a fault's outcome, which
+doesn't change.
+
+## Verified
+
+- CPython 3.13.18 and 3.11.18, `Popen._wait` and `Popen._internal_poll`: both call
+  `self._waitpid_lock.acquire(False)` and enter the `try` that releases it on
+  the next line, so an exception between the two leaves the lock taken.
+- CPython 3.13.18, `Popen._wait` with a limit: it sleeps between checks, for
+  0.05 seconds at most.
+- `wfctl/evidence/_faults.py`, `_guarded`: its handler raises `_Stopped` for
+  SIGINT, SIGTERM, and SIGHUP. It's the only code that calls `run_command` with
+  handlers of its own.
+- `wfctl/evidence/_fault_copy.py`, `run_command`: before this change, it held
+  signals while the command started and gave them back before the wait.
+- The unchanged `run_command` hung in 6 of 6 workers, about once in 2,800
+  calls, always at the untimed `proc.wait()` in the cleanup (#1440).
+- `wfctl/evidence/_fault_copy.py`, `_git`: it uses `subprocess.run` with no
+  limit. One signal there stops `git` cleanly. With a second one sent while
+  Python stops `git`, it hung on both Python versions.
+
+## Assumed
+
+- A command killed with SIGKILL ends promptly. A process stuck in the kernel,
+  such as on a network drive that stopped answering, would falsify it. wfctl
+  would then wait for it and hold any further Ctrl-C.
+- Every caller's handler raises. A handler that returns would get the signal
+  after the command was already stopped, with no exit code to read.
+
+## Direct baseline
+
+`run_command` keeps `proc.wait(timeout=...)` and the caller's handlers during
+the wait. The cleanup calls `os.waitpid` on the command instead of
+`proc.poll()` and `proc.wait()`, so it never needs Python's lock. That's about
+three changed lines.
+
+## Decision
+
+`run_command` holds SIGINT, SIGTERM, and SIGHUP from before the command starts
+until the command is gone and `on_end` has run. While they're held, a handler
+only notes which signal arrived, so nothing raises inside Python's
+`subprocess` code.
+
+wfctl waits in its own loop, which checks the command, the time limit, and the
+noted signals, and sleeps for at most 0.05 seconds between checks. A noted
+signal ends the loop. wfctl then kills the command's group, waits for it, calls
+`on_end`, puts the caller's handlers back, and sends itself the first noted
+signal. The caller's handler raises as it did before.
+
+The system holds back the three signals while the handlers are being swapped, so
+a signal that lands partway can't leave some of them behind.
+
+The `git` steps keep the raising handler, so a signal still stops them at once.
+`_guarded`'s handler ignores a second signal while the first one's `_Stopped` is
+still being handled. It finds that out from Python's current exception, so there
+is no flag to reset.
+
+## Diagram
+
+```mermaid
+flowchart TB
+  subgraph baseline ["baseline: cleanup avoids Python's lock"]
+    direction TB
+    bh["caller's handler, raises"]
+    bs["start: signals held"]
+    bw["wait: Popen.wait"]
+    bc["cleanup: os.waitpid, then on_end"]
+    bs --> bw --> bc
+    bh -->|"can raise inside"| bw
+    bh -->|"can raise inside"| bc
+  end
+  subgraph decision ["decision: signals held until cleanup ends"]
+    direction TB
+    dh["caller's handler, raises"]
+    ds["start: signals held"]
+    dw["**wait: wfctl's loop (new), signals held**"]
+    dc["cleanup: kill, wait, then on_end, signals held"]
+    dr["**handlers put back, signal sent on (new)**"]
+    ds --> dw --> dc --> dr
+    dh -->|"raises only after"| dr
+  end
+```
+
+The graphs differ in where the caller's handler can raise. In the baseline, it
+can raise in two places, the wait and the cleanup, and each needs code that
+survives an exception on any line. In the decision, it can raise in one, after
+the cleanup is done. The change this absorbs is a new step in the wait or the
+cleanup, such as another call into `subprocess`. In the baseline, someone has to
+work out what a signal does to that step. In the decision, a signal can't
+interrupt it.
+
+## Considered
+
+- `os.waitpid` in the cleanup. This is the direct baseline. We didn't choose it
+  because a second signal could still end the cleanup before `on_end`, which
+  clears the command's process group from the run's lock.
+- Hold signals only around each `poll`, with the caller's handlers active
+  during the sleep. A signal would stop the command at once instead of within
+  0.05 seconds. We didn't choose it because the cleanup would still start with
+  the caller's handlers active, so a second signal could cut it short.
+- Release `Popen._waitpid_lock` in the cleanup. We didn't choose it because the
+  lock is private to Python and can change in any release.
+- Block the signals in the system for the whole run with
+  `signal.pthread_sigmask`. We didn't choose it because the test command would
+  start with them blocked too, and its own Ctrl-C handling would stop working.
+- Hold signals during the `git` steps as well. We didn't choose it because a
+  SIGTERM would then wait for `git`, and a `git` that never ends would keep
+  wfctl from stopping.
+
+## Consequences
+
+A signal can no longer leave a fault run hanging in Python's wait. A second
+signal no longer skips the cleanup either.
+
+A stop now takes up to 0.05 seconds to be noticed. The loop also checks a
+command with no time limit about 20 times a second, where Python used to sleep
+until it ended. Python already checked a command with a limit that often.
+
+The failure mode is the first assumption above. If a killed command never ends,
+only SIGKILL stops wfctl. The next run then records the reserved faults, as it
+does after any hard kill.
+
+## Verification
+
+- A test sends each of the three signals right after Python takes its lock, and
+  the command still stops.
+- A test sends a second signal during the cleanup, and `on_end` still runs.
+- A test sends a second signal while Python stops `git`, and both faults in the
+  batch still get a record.
+- The random probe in #1440 finds no hang in 180,000 calls on Python 3.13, and
+  again on 3.11.
+
+## Log
+
+- 2026-12-28  proposed  — #1440, how `run_command` waits without a signal raising inside `subprocess`
