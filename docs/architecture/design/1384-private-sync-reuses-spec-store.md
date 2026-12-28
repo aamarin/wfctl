@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: superseded
 governs: evidence-and-derivation
 ---
 
@@ -19,7 +19,7 @@ A measurement has to reach a private repository the user names (`measurements-st
 
 ## Assumed
 
-- One `measurements/` folder for every project and branch causes no merge conflicts, since each branch writes only its own files. Two machines measuring one branch break this, and the Decision says what the sync does then.
+- One `measurements/` folder for every project and branch causes no merge conflicts, since each branch writes only its own files. Two machines measuring one branch would falsify this.
 
 ## Direct baseline
 
@@ -28,16 +28,6 @@ Write a second module with its own `git add`, `commit`, `fetch`, `merge`, and `p
 ## Decision
 
 The sync copies each measurement from the private folder into `measurements/<project>/<branch>/` in the user's checkout, using the spec store's function on the `measurements` folder. That function runs the copy under its own lock, so two syncs can't mix their files. The messages it prints name the private repository instead of the spec store.
-
-The three files of a measurement always go together, and a sync never replaces data this machine doesn't have:
-
-1. Each branch's private folder has a lock file, `.lock`. Whoever reads or writes the three files holds it, so branches don't wait for each other. It's a file and not the folder, since Linux needs a file open for writing to lock it on a network (NFS) disk.
-2. A collection reads its sources before it takes the lock. If another collection saved the branch in the meantime, it reads them again, up to 5 times, and then fails without saving.
-3. A collection writes the summary last, with the hash of its records. The sync checks that hash, so it can tell a finished measurement from one that was cut short.
-4. The sync compares the collections recorded in both copies. If the private repository's copy has one this machine doesn't, the sync leaves it there.
-5. Before the commit, the sync asks Git which of the copied files it would leave out. If it would leave out one of the three, none of that branch's files are committed.
-
-The sync names each branch it leaves out for one of these reasons, sends the others, and exits 1.
 
 ## Diagram
 
@@ -60,9 +50,6 @@ The decision has one arrow more and one copy of the git code fewer. A change to 
 ## Considered
 
 - Write the git steps again, as in the baseline. We didn't choose this because a fix to one copy would miss the other.
-- Hold one lock while a collection reads its sources. We didn't choose this because every sync would then wait for the slowest branch's logs and tracker calls.
-- Compare each record's time to decide which value is newer. We didn't choose this because a record holds when something happened, and not when wfctl read it.
-- Merge the private repository's records into this machine's. We didn't choose this because a branch measured on two machines isn't a case the maintainer asked for, and keeping both copies loses nothing.
 - Use the state store's code. We didn't choose this because it commits everything in its repository, and the user's private repository can hold unrelated work.
 
 ## Consequences
@@ -76,13 +63,11 @@ The push sends every unpushed commit on the private checkout's branch, including
 - A test leaves another file uncommitted in the checkout and finds it still uncommitted afterward.
 - A test fails the push, runs the sync again, and finds the measurement on the remote once.
 
-- A test runs one collection while another reads, and finds the newer values afterward.
-- A test replaces the remote's copy as a second machine would, and finds it unchanged after this machine syncs.
-- A test has Git ignore or skip each of the three files, and finds none of them sent.
-- No test has an NFS disk. One makes `flock` refuse what the Linux manual says it refuses there, so real use on NFS is unconfirmed.
+Each branch's folder has its own lock, and whoever reads or writes the three files holds it. A collection writes the summary last, with the hash of its records, so a sync can tell a finished measurement from one that was cut short. The sync sends only finished ones and names the others.
 
 A sync waits for a branch that's being written, for up to 10 seconds, and then sends the others without it.
 
 ## Log
 
 - 2026-12-28  proposed  — #1384: the maintainer asked for existing storage to be reused
+- 2026-12-28  superseded  — the maintainer approved `1384-private-sync-commits-on-remote.md`, since the state of the user's clone kept changing what was sent
