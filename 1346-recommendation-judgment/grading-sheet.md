@@ -38,8 +38,8 @@ For a judgment that fails, name the kind: missing guidance, guidance the agent d
 | 2 | 2026-12-28 | #1384 | pass | yes | pass | yes | no | no | one short local check | unknown | |
 | 3 | 2026-12-28 | #1346 | fail | unknown | pass | yes | no | no | none | unknown | incorrect application |
 | 4 | 2026-12-28 | #1346 | pass | unknown | fail | no | no | no | under 2 minutes of reading | unknown | |
-| 5 | 2026-12-28 | #1346 | pass | pending | pass | pending | no | no | about 1 minute of reading | pending | |
-| 6 | | | | | | | | | | | |
+| 5 | 2026-12-28 | #1346 | pass | unknown | pass | no | no | no | about 1 minute of reading | unknown | |
+| 6 | 2026-12-28 | #1384 | pass | pending | pass | pending | no | no | about 1 minute of local testing | pending | |
 | 7 | | | | | | | | | | | |
 | 8 | | | | | | | | | | | |
 | 9 | | | | | | | | | | | |
