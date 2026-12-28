@@ -31,6 +31,7 @@ _RUBRIC = _SKILL_DIR / "references" / "pre-code-rubric.md"
 _FORMAT = _SKILL_DIR / "references" / "report-format.md"
 _EXAMPLES = _SKILL_DIR / "examples"
 _PLAN_REVIEW = _AGENTS / "commands" / "plan-review.md"
+_TESTING_REVIEW = _AGENTS / "commands" / "testing-review.md"
 _IMPLEMENT = _AGENTS / "commands" / "speckit.implement.md"
 _DESIGN_PASSES = _AGENTS / "skills" / "design-passes" / "SKILL.md"
 _TEST_PLANNING = _AGENTS / "skills" / "test-planning"
@@ -209,6 +210,26 @@ def test_the_no_spec_review_reads_the_reason_and_leaves_the_spec_question_alone(
     pre = _flat(_section(_SKILL.read_text(), "## Pre-code mode"))
     assert "`exceptions/spec.md`" in pre
     assert "#681" in pre
+
+
+# --- /testing-review, the command -------------------------------------------
+
+
+def test_the_testing_review_command_ships_and_points_to_the_pre_code_mode() -> None:
+    """C8 [O12]. Nothing could start the testing review by name, so an agent
+    whose plan review was skipped had no command to run. The file is a pointer:
+    a rule written here would be a second copy of the skill's, and the two
+    would drift (#1367)."""
+    assert _TESTING_REVIEW.is_file(), "no commands/testing-review.md in the bundle"
+    front, body = _TESTING_REVIEW.read_text().removeprefix("---\n").split("\n---\n", 1)
+    assert "description: " in front
+    assert _SED_GRANT in front
+    assert "Bash(wfctl review findings*)" in front
+    paragraphs = body.strip().split("\n\n")
+    assert len(paragraphs) == 1, paragraphs
+    assert "skills/testing-review/SKILL.md" in body
+    assert "`## Pre-code mode`" in body
+    assert "## Pre-code mode\n" in _SKILL.read_text()
 
 
 # --- The references and examples -------------------------------------------
