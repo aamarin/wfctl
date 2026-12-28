@@ -1683,6 +1683,62 @@ def test_untracking_a_stored_measurement_says_the_old_copy_is_still_there(
     assert f"{BRANCH}/{_DATA}" not in _remote_files(env.remote)
 
 
+@pytest.mark.parametrize("edited", [True, False], ids=["edited", "unedited"])
+@pytest.mark.parametrize("rule", [".gitignore", "info/exclude"])
+def test_an_untracked_and_ignored_measurement_is_never_committed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rule: str, edited: bool,
+) -> None:
+    """O4. Git status lists the file only as deleted, and `git commit` with a
+    path takes it from disk anyway. The store committed the private figures,
+    and every branch's push then failed until someone undid the commit."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md", _DATA)
+    _commit(env.here)
+    _git(env.here, "push")
+    _git(env.here, "rm", "-q", "--cached", f"{BRANCH}/{_DATA}")
+    ignore = env.spec_dir / rule if rule == ".gitignore" else env.here / ".git" / rule
+    ignore.write_text(f"{_DATA}\n")
+    if edited:
+        _write(env.spec_dir, _DATA, text="private figures\n")
+    _write(env.spec_dir, "plan.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 0, out
+    assert "private figures" not in _git(env.here, "log", "-p", "--format=")
+    assert "the spec store still has an older copy of measurement.json" in out
+    assert _store(env).outcome == "already_stored"
+    assert _spec_store.unstored(env.here, ["."]) == []
+
+
+def test_a_moved_measurement_reads_as_not_stored(tmp_path: Path) -> None:
+    """O4 and O22. Git lists the move as a rename, so the folder read as stored
+    while the old file was still on the remote."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md", _DATA, "sub/notes.md")
+    _commit(env.here)
+    _git(env.here, "push")
+    _git(env.here, "mv", f"{BRANCH}/{_DATA}", f"{BRANCH}/sub/{_DATA}")
+
+    assert [d.name for d in _spec_store.unstored(env.here, ["."])] == [BRANCH]
+    assert _store(env).outcome == "stored"
+    assert _measurements_in(_remote_files(env.remote)) == set()
+    assert _spec_store.unstored(env.here, ["."]) == []
+
+
+def test_a_refused_push_gives_one_way_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """O5. The commit has to be undone. Moving the file out and storing again,
+    which the line about an older copy says, fails with the same refusal."""
+    env = _store_setup(tmp_path)
+    _held(env, "this branch's folder")
+    _write(env.spec_dir, _DATA, text="newer\n")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 1 and "holds a measurement" in out
+    assert "older copy" not in out
+
+
 def test_a_store_that_cannot_list_the_unpushed_commits_pushes_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

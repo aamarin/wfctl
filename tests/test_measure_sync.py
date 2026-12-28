@@ -409,8 +409,34 @@ def test_a_send_the_remote_refuses_says_why(sync: Sync) -> None:
     assert "pre-receive hook declined" in sync.send(code=1)
 
 
-def test_a_file_staged_at_the_top_is_not_called_a_folder(sync: Sync) -> None:
+# The ssh command is a script that only prints, so nothing leaves the machine.
+@pytest.mark.real_remote
+@pytest.mark.parametrize("reason", [
+    "git@example.com: Permission denied (publickey).", "ERROR: Repository not found.",
+    "Host key verification failed.",
+])
+def test_a_send_ssh_refuses_says_why(sync: Sync, reason: str) -> None:
+    """O17. SSH prints the reason first, and git's own error after it says only
+    that it couldn't read from the remote."""
+    ssh = sync.tmp / "ssh"
+    ssh.write_text(f"#!/bin/sh\necho '{reason}' >&2\nexit 255\n")
+    ssh.chmod(0o755)
+    _git(sync.private, "config", "core.sshCommand", str(ssh))
+    _git(sync.private, "remote", "set-url", "origin", "ssh://git@example.com/acme/notes.git")
+    sync.saved("41-x")
+    sync.choose()
+
+    assert reason in sync.send(code=1)
+
+
+@pytest.mark.parametrize("change", ["added", "deleted"])
+def test_a_file_staged_at_the_top_is_not_called_a_folder(sync: Sync, change: str) -> None:
     """O19. The private repository is the user's own, so a file can be anywhere."""
+    if change == "deleted":
+        (sync.private / "draft.md").write_text("mine\n")
+        _git(sync.private, "add", "draft.md")
+        _git(sync.private, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "draft")
+        _git(sync.private, "push", "-q")
     other = sync.tmp / "elsewhere"
     _git(sync.tmp, "clone", "-q", str(sync.remote), str(other))
     (other / "theirs.md").write_text("theirs\n")
@@ -419,8 +445,11 @@ def test_a_file_staged_at_the_top_is_not_called_a_folder(sync: Sync) -> None:
     _git(other, "push", "-q")
     sync.saved("41-x")
     sync.choose()
-    (sync.private / "draft.md").write_text("mine\n")
-    _git(sync.private, "add", "draft.md")
+    if change == "deleted":
+        _git(sync.private, "rm", "-q", "draft.md")
+    else:
+        (sync.private / "draft.md").write_text("mine\n")
+        _git(sync.private, "add", "draft.md")
 
     assert "files staged in draft.md;" in sync.send(code=1)
 
