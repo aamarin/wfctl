@@ -35,6 +35,13 @@ agreed outcome needs it, go back and finish it. Otherwise leave it open and
 name it in the PR body. `.agents/skills/resolving-engineering-findings/SKILL.md`
 step 9 says when the work is enough.
 
+Then assess the delivery as
+`.agents/skills/resolving-engineering-findings/references/delivery-assessment.md`
+says. It covers what counts as evidence, what shows the goal apart from the
+criteria, and an issue the PR will close that's different from the one
+`agreed-scope.md` holds, whose criteria don't add to the agreed scope. A small
+change with evidence for each criterion needs a few sentences.
+
 ## 2. Run the checks
 
 ```bash
