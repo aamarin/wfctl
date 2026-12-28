@@ -1,6 +1,6 @@
 ---
 name: testing-review
-description: "Review whether a change's testing is adequate, as a reviewer who didn't write it. The pre-code mode reads test-plan.md before any code: on the spec route `/plan-review` runs it first, and on the no-spec route steps 4 and 5 of the design passes run it, after `/test-planning` and again when writing the cases changes the plan, and it writes testing-review.md and the plan's Assessment section. The post-code mode runs as a review group once the code is committed, reads the tests, the run's commits, and the plan's Implementation evidence, and writes one report to the run's reports folder. Neither mode edits the plan."
+description: "Review whether a change's testing is adequate, as a reviewer who didn't write it. The pre-code mode reads test-plan.md before any code: on the spec route `/plan-review` runs it first, or `/testing-review` runs it on its own, and on the no-spec route steps 4 and 5 of the design passes run it, after `/test-planning` and again when writing the cases changes the plan, and it writes testing-review.md and the plan's Assessment section. The post-code mode runs as a review group once the code is committed, reads the tests, the run's commits, and the plan's Implementation evidence, and writes one report to the run's reports folder. Neither mode edits the plan."
 ---
 
 # Testing review
@@ -207,6 +207,35 @@ lets the agent answer design questions, not grade its own plan.
    stops the change before code. Step 5 runs it again once the code works,
    when writing the cases changed the plan, and a BLOCKER still open after
    one refinement there stops the change before the refactor.
+3. **On its own.** `/testing-review` runs it without the plan review. Use it
+   when the plan review has an exception, which is the file
+   `exceptions/plan.plan-review.md` in the spec folder. The exception covers the
+   plan review only, so wfctl holds the implement step until this review reads
+   the current plan and leaves no BLOCKER open. Run it in this order:
+   1. **Check the plan.** If `test-plan.md` is missing or empty, a row of its
+      `Inputs` table doesn't match, or a planning file has no row, run
+      `/test-planning` first and pass it no finding ID.
+   2. **Look for a BLOCKER that's already open.** If `testing-review.md` has
+      one and the planned part still matches its review, read the plan's
+      `Open clarifications`. While any open BLOCKER has no `answered:` line that
+      names it, start no reviewer and go to item 5, since another review of the
+      same plan would find the same BLOCKER. Once every open BLOCKER has one,
+      start the reviewer, which reads the answers and decides what they close.
+   3. **Run the review.** Start the reviewer in a fresh context, as
+      `### Independence` says, and record the round, as `### Recording the
+      round` says.
+   4. **Go on.** With no BLOCKER open, invoke `speckit-orchestrate`, which gives
+      the next command.
+   5. **Stop on an open BLOCKER.** If the plan review has an exception, stop
+      before code and ask the person who decides it right away. Don't refine the
+      plan first, since the one refinement above belongs to the no-spec route.
+      Their answer follows step 4 of `.agents/skills/design-passes/SKILL.md`,
+      from the paragraph that starts "A person lifts the stop by answering it".
+      An `answered:` line on its own lets no code start. wfctl holds the step
+      until the reviewer marks every BLOCKER `fixed`.
+
+   If the plan review has no exception, this review still counts, and
+   `/plan-review` stays required and settles an open BLOCKER.
 
 ### Depth
 
