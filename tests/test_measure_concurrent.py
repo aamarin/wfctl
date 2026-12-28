@@ -7,6 +7,7 @@ chosen step and runs the other one there, so nothing depends on timing.
 """
 from __future__ import annotations
 
+import errno
 import fcntl
 import hashlib
 import json
@@ -17,9 +18,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.measure.builders import write_measurement
 from tests.test_measure_sync import FILES, Sync, _git, sent_to
 from wfctl.evidence import collect, sync_measurements
-from wfctl.evidence._measure import _collect, _records, _sync
+from wfctl.evidence._measure import _collect, _files, _records, _sources, _sync
 from wfctl.evidence._measure._render import render
 from wfctl.evidence._measure._summary import summarize
 
@@ -271,6 +273,214 @@ def test_a_collection_keeps_records_written_while_it_was_reading(machine: Machin
     assert commits[0].encode() in files[RECORDS]
 
 
+def test_a_slower_collection_keeps_the_findings_a_faster_one_saved(machine: Machine) -> None:
+    """A run's finding table replaces the one stored for it. The slower
+    collection had read the table before two findings were added, so writing it
+    last dropped both, and the summary matched the records that were left."""
+    machine.measure()
+    now = "2026-12-28T10:00:00Z"
+    rows = 1
+
+    def tables(*_: object) -> list[dict]:
+        about = {"ts": now, "source": "review", "group": "code", "run": 1}
+        return [{"kind": "finding-table", "id": "code/1", "availability": "measured", "slots": [], **about},
+                *({"kind": "finding", "id": f"code/1/c1/{n}", **about} for n in range(rows))]
+
+    def second() -> None:
+        nonlocal rows
+        rows = 3
+        collect(machine.main, BRANCH)
+
+    machine.monkeypatch.setattr(_sources, "finding_records", tables)
+    once(machine.monkeypatch, _sources, "pr_records", lambda *_: True, lambda: machine.meanwhile(second))
+    collect(machine.main, BRANCH)
+    machine.settle()
+
+    whole(contents(machine.folder(BRANCH)))
+    stored = _records.read_records(machine.folder(BRANCH) / RECORDS).by_id
+    assert sum(kind == "finding" for kind, _ in stored) == 3
+
+
+def test_a_slower_collection_does_not_put_an_older_verdict_back(machine: Machine) -> None:
+    """The same overlap with a value that changed instead of one that was
+    added. The review was finished between the two reads."""
+    machine.choose()
+    scan = machine.specs / BRANCH / "scans" / "plan-review.md"
+    scan.parent.mkdir(parents=True)
+    review = "## Review 2026-12-10T01:00Z\n\n- Verdict: {}\n- Open: BLOCKER {}\n"
+    scan.write_text(review.format("unsatisfied", 2))
+    machine.measure()
+
+    def second() -> None:
+        scan.write_text(review.format("satisfied", 0))
+        collect(machine.main, BRANCH)
+
+    once(machine.monkeypatch, _sources, "pr_records", lambda *_: True, lambda: machine.meanwhile(second))
+    collect(machine.main, BRANCH)
+    machine.settle()
+
+    stored = _records.read_records(machine.folder(BRANCH) / RECORDS).by_id
+    [section] = [r for (kind, _), r in stored.items() if kind == "scan-section"]
+    assert (section["verdict"], section["severities"]) == ("satisfied", {"blocker": 0})
+    assert machine.sync().state == "sent"
+    assert whole(machine.remote_copies()[-1]) == contents(machine.folder(BRANCH))
+
+
+def test_a_collection_that_is_always_overtaken_changes_nothing(machine: Machine) -> None:
+    """Reading again ends, and it ends with an error rather than older values. A
+    removal that gets it keeps the worktree."""
+    machine.measure()
+    folder = machine.folder(BRANCH)
+    minute = 0
+    real = _sources.pr_records
+
+    def overtaken(*args: object) -> object:
+        nonlocal minute
+        minute += 1
+        write_measurement(folder, BRANCH, at=f"2026-12-10T01:{minute:02d}:00Z")
+        return real(*args)
+
+    machine.monkeypatch.setattr(_sources, "pr_records", overtaken)
+    with pytest.raises(TimeoutError, match="kept measuring"):
+        collect(machine.main, BRANCH)
+
+    whole(contents(folder))
+    assert minute < 10
+    assert ("extraction", f"2026-12-10T01:{minute:02d}:00Z") in _records.read_records(folder / RECORDS).by_id
+
+
+# --- Two machines -------------------------------------------------------------
+
+
+def from_another_machine(machine: Machine) -> dict[str, bytes]:
+    """Replace `41-x` on the remote, as a second machine's sync does, and
+    return what it sent."""
+    clone = machine.tmp / "their-clone"
+    _git(machine.tmp, "clone", "-q", str(machine.remote), str(clone))
+    folder = clone / "measurements" / "app" / BRANCH
+    for name in FILES:
+        (folder / name).unlink(missing_ok=True)
+    write_measurement(folder, BRANCH, at="2026-12-28T23:00:00Z")
+    _git(clone, "add", "-A")
+    _git(clone, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "theirs")
+    _git(clone, "push", "-q", "origin", "HEAD:main")
+    return contents(folder)
+
+
+def test_a_sync_never_replaces_another_machines_measurement(machine: Machine) -> None:
+    """A sync brings the other machine's copy into the clone. The next one saw
+    that it differed from this machine's, put the older files back over it, and
+    called that sent. The newer copy was then only in the Git history."""
+    machine.choose()
+    machine.measure()
+    machine.sync()
+    theirs = from_another_machine(machine)
+    machine.measure("42-y")
+    machine.sync()
+    folder = machine.folder(BRANCH)
+    ours = contents(folder)
+
+    out = machine.send(code=1)
+
+    assert "✗ 1 measurement not sent" in out and str(folder) in out
+    assert f"measurements/app/{BRANCH}" in out
+    assert machine.remote_copies()[-1] == theirs
+    assert contents(folder) == ours
+    # Measuring here again doesn't bring in what the other machine has.
+    ours = machine.measure()
+    assert machine.sync().unsent(folder)
+    assert machine.remote_copies()[-1] == theirs
+
+    # The way out that the message gives.
+    _git(machine.private, "rm", "-rq", f"measurements/app/{BRANCH}")
+    _git(machine.private, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "ours")
+    machine.send()
+    assert machine.remote_copies()[-1] == ours
+
+
+def test_a_copy_in_a_newer_format_is_left_alone(machine: Machine) -> None:
+    """A newer wfctl on the other machine can write records this one can't
+    read, so it can't tell what replacing them would lose."""
+    machine.choose()
+    machine.measure()
+    machine.sync()
+    records = machine.private / "measurements" / "app" / BRANCH / RECORDS
+    records.write_text('{"format": "wfctl-records/99"}\n')
+    _git(machine.private, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qam", "newer")
+    machine.measure()
+
+    assert machine.sync().unsent(machine.folder(BRANCH))
+    assert machine.remote_copies()[-1][RECORDS] == records.read_bytes()
+
+
+# --- What Git takes from the clone --------------------------------------------
+
+
+@pytest.mark.parametrize("name", FILES)
+@pytest.mark.parametrize("rules", [".gitignore", ".git/info/exclude"])
+def test_a_measurement_with_an_ignored_file_is_not_sent_in_part(
+    machine: Machine, rules: str, name: str,
+) -> None:
+    """Git pushed the two files it took, and the sync reported the third only
+    afterward. The set on the remote then stayed incomplete on every run."""
+    machine.choose()
+    machine.measure()
+    machine.measure("42-y")
+    (machine.private / rules).write_text(f"/measurements/app/{BRANCH}/{name}\n")
+
+    out = machine.send(code=1)
+
+    assert "✓ sent 1 measurement" in out
+    assert "✗ 1 measurement not sent" in out and f"ignores app/{BRANCH}/{name}" in out
+    assert machine.remote_copies() == []
+    whole(machine.remote_copies("42-y")[-1])
+
+    (machine.private / rules).write_text("")
+    machine.send()
+    assert machine.remote_copies() == [contents(machine.folder(BRANCH))]
+
+
+@pytest.mark.parametrize("name", FILES)
+@pytest.mark.parametrize("flag", ["assume-unchanged", "skip-worktree"])
+def test_a_measurement_with_a_flagged_file_is_not_sent_in_part(
+    machine: Machine, flag: str, name: str,
+) -> None:
+    """Either flag tells Git to stop looking for changes in a file, so the sync
+    sent the other two beside the older one and called it sent."""
+    machine.choose()
+    older = machine.measure()
+    machine.sync()
+    path = f"measurements/app/{BRANCH}/{name}"
+    _git(machine.private, "update-index", f"--{flag}", path)
+    assert machine.sync().state == "current", "nothing changed yet, so nothing is wrong"
+    newer = machine.measure()
+
+    out = machine.send(code=1)
+
+    assert "✗ 1 measurement not sent" in out and f"app/{BRANCH}/{name}" in out and flag in out
+    assert machine.remote_copies() == [older]
+
+    _git(machine.private, "update-index", f"--no-{flag}", path)
+    machine.send()
+    assert machine.remote_copies()[-1] == newer
+
+
+def test_line_endings_git_converts_do_not_read_as_an_older_file(machine: Machine) -> None:
+    """`core.autocrlf` makes the stored bytes differ from the ones on disk, so
+    comparing them directly would hold a measurement back for good."""
+    machine.choose()
+    _git(machine.private, "config", "core.autocrlf", "input")
+    machine.measure()
+    folder = machine.folder(BRANCH)
+    with (folder / REPORT).open("ab") as report:
+        report.write(b"\r\n")
+
+    assert machine.sync().state == "sent"
+    again = machine.sync()
+
+    assert (again.state, again.unready) == ("current", ())
+
+
 # --- A measurement that doesn't match -----------------------------------------
 
 
@@ -420,10 +630,30 @@ def busy(machine: Machine) -> Iterator[Path]:
     machine.choose()
     machine.measure()
     folder = machine.folder(BRANCH)
-    fd = os.open(folder, os.O_RDONLY)
-    fcntl.flock(fd, fcntl.LOCK_EX)
-    yield folder
-    os.close(fd)
+    with _files.held(folder):
+        yield folder
+
+
+def test_the_lock_works_where_only_a_writable_file_can_be_locked(machine: Machine) -> None:
+    """Not a reproduction, since no test here has an NFS disk. flock(2) says
+    that Linux locks a file on one only if it's open for writing, and a folder
+    never is, so this makes `flock` follow that rule. Without a lock, nothing
+    could be measured there, and every removal would keep its worktree."""
+    real = fcntl.flock
+
+    def flock(fd: int, operation: int) -> None:
+        if fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE == os.O_RDONLY:
+            raise OSError(errno.EBADF, os.strerror(errno.EBADF))
+        real(fd, operation)
+
+    machine.monkeypatch.setattr(fcntl, "flock", flock)
+    machine.choose()
+
+    ours = machine.measure()
+
+    assert machine.sync().state == "sent"
+    assert machine.remote_copies() == [ours]
+    assert sent_to(machine.remote) == {f"measurements/app/{BRANCH}/{name}" for name in FILES}
 
 
 def test_a_busy_branch_does_not_stop_another_from_being_measured(machine: Machine, busy: Path) -> None:

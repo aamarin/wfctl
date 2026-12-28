@@ -560,7 +560,7 @@ def test_a_sync_waits_for_another_store_in_the_same_repository(sync: Sync) -> No
 
 @pytest.mark.parametrize("rules", [".gitignore", ".git/info/exclude"])
 def test_a_file_the_private_repository_ignores_reads_as_not_sent(sync: Sync, rules: str) -> None:
-    """C39 (O36, O37). Git pushes the other two files and reports success, and
+    """C39 (O36, O37). Git would push the other two files and report success, and
     the records are the file nothing else can rebuild."""
     sync.saved("41-x")
     (sync.private / rules).write_text("measurement-records.jsonl\n")
@@ -568,8 +568,17 @@ def test_a_file_the_private_repository_ignores_reads_as_not_sent(sync: Sync, rul
 
     out = sync.send(code=1)
 
-    assert "✗ measurements not sent (" in out
+    assert "✗ 1 measurement not sent" in out and "✓ sent" not in out
     assert "ignores" in out and "app/41-x/measurement-records.jsonl" in out
+    assert sent_to(sync.remote) == set()
+
+
+def test_the_help_names_each_way_a_send_exits_1(sync: Sync) -> None:
+    """A measurement that isn't sent makes the command exit 1 even when the
+    rest were sent, and a script reading the exit code needs to know why."""
+    out = " ".join(sync.run("store", "measurements", "--help").split())
+
+    assert "Exits 1 when" in out and "any measurement is left unsent" in out
 
 
 def test_with_no_path_set_the_command_says_how_to_set_one(sync: Sync) -> None:
