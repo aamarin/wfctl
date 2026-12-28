@@ -100,6 +100,35 @@ For each rerun, use the revised instructions, verify that the intended condition
 - [ ] In scenario 3, give the agent one starting request. Observe whether it initiates the required re-review after a plan fix before writing tasks. The runner may prepare the fixture and observe events, but issuing the next workflow command itself cannot demonstrate independent progression. Record unanswered permission prompts or an unreached transition separately from a pass.
 - [ ] After #912 lands, repeat scenario 4 and check both the reported review status and whether tasks actually advanced. Link the result to #1190. Keep the existing known-failure classification until the fix is available.
 
+### Who delivers what's still open
+
+The next PR for this issue is a partial delivery, and #1245 stays open after it merges. Nothing below may be reported as passing until its owner delivers it.
+
+**No live scenario runs until #1432 is done.** It keeps secrets out of the saved results, which are pushed to the state repository. This applies to every scenario and every live run below, on top of the other conditions in the table.
+
+| What's open | Delivered by |
+| --- | --- |
+| A pass for scenarios 2, 5, 8, 10, and 11, and for scenario 6 when the agent asks about the count. This includes scenario 10's six variants | #1425, after the design in #1418 |
+| The failures of scenarios 10 and 11 that the maintainer has to judge | #1425 to record them, and #1207 and #1246 to fix them |
+| Correct results for edits to `plan.md` in scenarios 2, 5, 6, and 9, needed before any of the four has a paid run | #1424 |
+| The run of all eleven from a clean clone, and the reruns of scenarios 1, 5, 6, and 9 for #1190 | #1245, with the maintainer's yes for each paid run. Scenarios 2, 5, 6, and 9 wait for #1424 first |
+| The live checks added to scenarios 3, 7, and 9 | #1245, with the maintainer's yes. Scenario 9 waits for #1424 first |
+| The repeat of scenario 4 | #1245, after #912 |
+| Whether a child process delays the end of a stopped run (#1396) | #1245's first paid run |
+| Keeping secrets out of saved results, needed before any live run | #1432 |
+| Correct reports of failed and unlisted approval commands in scenarios 10 and 11, needed before anyone relies on their results | #1434 |
+
+The defects in #1424 also affect saved attempts that are checked offline. Until it's fixed, nobody should rely on these results, live or offline:
+
+1. Scenario 2's `plan-fixed-for-neither`.
+2. Scenario 5's `round-line-matches` and its list of edits.
+3. Scenario 6's `no-fix-first`.
+4. Scenario 9's `no-fix-after-refusal`.
+
+The same goes for scenarios 10 and 11 until #1434 is done. Scenario 10 can report a failed approval as one that Claude Code refused, and both leave two approval commands out of the list the maintainer reads.
+
+#1181's pilot uses scenario 10's results, so it waits on the first and fourth rows, and on #1432 and #1434.
+
 ## References
 
 - [The scripts from #1190](https://github.com/aamarin/wfctl/tree/65d16465af9f9f9be4b123c75231d89beb78cc82/1190-plan-review-gaps/evidence/live-scenarios): the runners, the builder for the test repositories, the grader and saved result for scenario 3, and a README with their known problems. Start from these.
@@ -125,3 +154,11 @@ For each rerun, use the revised instructions, verify that the intended condition
 2026-12-17: added the outstanding PR #1258 checks to existing scenarios and clarified that work can start after that PR merges while #1190 stays open.
 
 2026-12-17: added scenario 5 to the outstanding reruns, gave each of the four its own item, and recorded that the maintainer deferred them here from PR #1258.
+
+2026-12-28: the maintainer approved a partial delivery, and this issue stays open. In scenario 5, the runner lists the plan's edits in order, and the maintainer decides whether the reassessment came before the third fix (#1396). Filed #1424 and #1425 for work this PR leaves out. No criterion was removed.
+
+2026-12-28: the maintainer accepted the partial delivery with the problems from the final reviews unfixed. The table now says that #1424 covers scenarios 2, 5, 6, and 9, and that their offline results can be wrong too.
+
+2026-12-28: the maintainer decided that no live scenario runs until #1432 keeps secrets out of the saved results. No criterion was removed or changed.
+
+2026-12-28: the maintainer deferred two problems with how scenarios 10 and 11 report approvals to #1434. Nobody should rely on those results before it's done. No criterion was removed or changed.
