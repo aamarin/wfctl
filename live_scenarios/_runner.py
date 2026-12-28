@@ -12,22 +12,26 @@ import signal
 import subprocess
 import tarfile
 import threading
+import time
 import uuid
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import cache
 from pathlib import Path
 from types import TracebackType
 from typing import Any, TextIO
 
-from live_scenarios import _results
+from live_scenarios import _look, _results
 from live_scenarios._actions import simple_commands
 from live_scenarios._attempt import (
+    PUBLISHED,
     REFUSED_SAVE, AttemptError, Planned, SavedAttempt, SavedRun, ToolCall, blob_id, changed_files,
-    installed_files,
+    installed_files, never_ran,
 )
-from live_scenarios._model import Scenario, Session, Variant
+from live_scenarios._model import Scenario, Session, Variant, holds
+from live_scenarios._starts import RECORDER, compress
 from live_scenarios.fixtures._repository import CommandFailed, Repository, prompt_hashes
 
 CHECKOUT = Path(__file__).resolve().parent.parent
@@ -36,7 +40,7 @@ PERMISSION_MODE = "acceptEdits"
 
 # How Claude Code words a call it refused. An installed rule and a prompt that
 # nobody answered read the same, so the installed rules settle which it was.
-_REFUSED = re.compile(r"^Permission to use |haven't granted|requested permissions|hook error", re.M)
+_REFUSED = re.compile(r"^Permission (?:to use|for this tool use) |haven't granted|requested permissions|hook error", re.M)
 _SIGNALLED = (-signal.SIGINT, -signal.SIGTERM, 128 + signal.SIGINT, 128 + signal.SIGTERM)
 
 
@@ -75,24 +79,27 @@ class Tested:
 
 @dataclass(frozen=True)
 class Prepared:
-    """A variant with its starting repository built and checked."""
+    """One attempt at a variant, with its starting repository built and checked."""
 
     target: Target
+    attempt: int
     repository: Repository
     start: str
+    # None when no check depends on the objective, or it's left out on purpose.
+    objective_found: bool | None
+
+    @property
+    def invalid(self) -> str | None:
+        """Why the setup would show nothing about the agent."""
+        if self.objective_found is False:
+            return f"the agent can't read the objective in {self.target.variant.objective.name}"
+        return None
 
 
 @dataclass(frozen=True)
 class Settings:
     model: str
     effort: str
-
-
-def refuse_start(selected: Sequence[Target], repeat: int) -> None:
-    """Only scenario 5 has its checks so far, so a paid run of any other one
-    would show nothing."""
-    if repeat != 1 or [target.scenario.number for target in selected] != [5]:
-        raise RunStopped("--start can only run one attempt at scenario 5 so far")
 
 
 def check_caps(selected: Sequence[Target]) -> None:
@@ -150,21 +157,55 @@ def _required(command: list[str], cwd: Path) -> None:
         raise RunStopped(f"`{' '.join(command)}` failed: {ran.stderr.strip()}")
 
 
-def prepare(selected: Sequence[Target], tested: Tested, work: Path) -> list[Prepared]:
-    """Build every starting repository and check it. One that's wrong stops the
-    run, since a session from the wrong state costs money and shows nothing."""
-    ready, wrong = [], []
-    for target in selected:
-        repository = Repository(work / target.folder, tested.wfctl)
+def prepare(
+    selected: Sequence[Target], tested: Tested, work: Path, attempts: int = 1,
+) -> tuple[list[Prepared], dict[str, str]]:
+    """Build a starting repository for each attempt and check it. One that's
+    wrong stops the run, since a session from the wrong state costs money and
+    shows nothing.
+
+    Also gives each variant the tested commit can't build, with the reason. A
+    commit from before a command that a scenario needs can still run the others."""
+    ready: list[Prepared] = []
+    cannot: dict[str, str] = {}
+    wrong: list[str] = []
+    for target, attempt in ((target, n) for target in selected for n in range(1, attempts + 1)):
+        if target.folder in cannot:
+            continue
+        repository = Repository(work / f"{target.folder}-{attempt}", tested.wfctl)
         try:
             target.variant.build(repository)
         except CommandFailed as error:
-            raise RunStopped(f"{target.name} can't be built: {error}") from error
+            if Path(error.command[0]).name != "wfctl":
+                raise RunStopped(f"{target.name} can't be built: {error}") from error
+            cannot[target.folder] = f"commit {tested.commit[:8]} can't build it: {' '.join(str(error).split())}"
+            continue
         wrong += _wrong(target, repository, tested)
-        ready.append(Prepared(target, repository, repository.starting_hash(target.variant.sessions)))
+        ready.append(Prepared(
+            target, attempt, repository, repository.starting_hash(target.variant.sessions),
+            _objective_found(target.variant, repository),
+        ))
     if wrong:
         raise RunStopped("\n".join(wrong))
-    return ready
+    # One that built once and then failed has no complete set of attempts.
+    return [one for one in ready if one.target.folder not in cannot], cannot
+
+
+def _objective_found(variant: Variant, repository: Repository) -> bool | None:
+    """Whether the objective's sentence is where the scenario says. An issue is
+    read as the agent would read it, through the tested wfctl."""
+    objective = variant.objective
+    match objective.place:
+        case "prompt":
+            text = "\n".join(message for session in variant.sessions for message in session.messages)
+        case "issue":
+            text = repository.ask_wfctl("issue", "content", objective.where).stdout
+        case "file":
+            path = repository.repo / objective.where
+            text = path.read_text(errors="replace") if path.is_file() else ""
+        case _:
+            return None
+    return holds(text, objective.sentence)
 
 
 def grant(ready: Sequence[Prepared], tested: Tested) -> None:
@@ -179,6 +220,16 @@ def grant(ready: Sequence[Prepared], tested: Tested) -> None:
     wrong = [line for one in ready for line in _wrong(one.target, one.repository, tested)]
     if wrong:
         raise RunStopped("\n".join(wrong))
+
+
+@cache
+def _code_of(wfctl: Path) -> Path:
+    """The folder an install loads its code from, by its own account."""
+    ran = subprocess.run([str(wfctl.parent / "python"), "-I", "-c", "import wfctl; print(wfctl.__path__[0])"],
+                         capture_output=True, text=True)
+    if ran.returncode != 0:
+        raise RunStopped(f"{wfctl} can't load its own code: {ran.stderr.strip()}")
+    return Path(ran.stdout.strip())
 
 
 def _wrong(target: Target, repository: Repository, tested: Tested) -> list[str]:
@@ -223,21 +274,28 @@ def run_name(commit: str) -> str:
 def run(
     ready: Sequence[Prepared], run: SavedRun, settings: Settings, say: Callable[[str], None],
 ) -> list[Path]:
-    """Run each attempt in order, and say its result as it ends. Gives the work
-    folders it couldn't save, which stay where they are."""
+    """Run each attempt in order, and say a scenario's result once its last one
+    ends. Gives the work folders it couldn't save, which stay where they are."""
     unsaved = []
+    last = {planned.scenario: planned for planned in run.planned}
     stop = _Stop()
     with stop.listening():
-        for one, planned in zip(ready, run.planned, strict=True):
+        prepared = {(one.target.folder, one.attempt): one for one in ready}
+        for planned in run.planned:
             interrupted = False
+            one = prepared.get((planned.name, planned.attempt))
             try:
-                interrupted = _attempt(one, planned, run, settings, stop)
+                # One the tested commit can't build has no repository.
+                interrupted = one is not None and _attempt(one, planned, run, settings, stop, say)
             except (OSError, ValueError, tarfile.TarError, AttemptError, CommandFailed) as error:
+                assert one is not None
                 unsaved.append(one.repository.root)
                 say(f"{one.target.name} couldn't be saved: {error}\n"
                     f"Its work folder is still at {one.repository.root}")
-            say("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
-            if interrupted or stop.asked:
+            stopped = interrupted or stop.asked
+            if stopped or planned == last[planned.scenario]:
+                say("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
+            if stopped:
                 break
     return unsaved
 
@@ -249,6 +307,7 @@ class _Stop:
     def __init__(self) -> None:
         self.asked = False
         self._agent: subprocess.Popen[str] | None = None
+        self._id = ""
         self._too_long: threading.Timer | None = None
 
     @contextmanager
@@ -267,40 +326,86 @@ class _Stop:
                 signal.signal(each, handler)
 
     @contextmanager
-    def ending(self, agent: subprocess.Popen[str]) -> Iterator[None]:
+    def ending(self, agent: subprocess.Popen[str], id: str) -> Iterator[None]:
         """End `agent` when somebody asks, or now if they already did. It never
         outlives this, since nothing would save what it does or stop it."""
-        self._agent = agent
+        self._agent, self._id = agent, id
         if self.asked:
-            self._end()
+            self.end_session()
         try:
             yield
         finally:
-            # Still running here means that saving its output failed.
-            if agent.poll() is None:
-                agent.kill()
-                agent.wait()
+            # Still running here means that saving its output failed. A command
+            # it started can outlive it either way.
+            _kill(agent, id)
+            agent.wait()
+            _finish_recording(id)
             self._agent = None
             if self._too_long is not None:
                 self._too_long.cancel()
+                self._too_long = None
 
     def _ask(self, *_: object) -> None:
         self.asked = True
-        self._end()
+        self.end_session()
 
-    def _end(self) -> None:
-        if self._agent is None:
+    def end_session(self) -> None:
+        """End the session that's running, if there is one. The run goes on."""
+        agent = self._agent
+        if agent is None:
             return
-        self._agent.send_signal(signal.SIGINT)
+        with suppress(ProcessLookupError):
+            os.killpg(agent.pid, signal.SIGINT)
         # It can still have something to say, such as its cost.
         if self._too_long is None:
-            self._too_long = threading.Timer(10, self._agent.kill)
+            self._too_long = threading.Timer(10, _kill, [agent, self._id])
             self._too_long.daemon = True
             self._too_long.start()
 
 
+def _kill(agent: subprocess.Popen[str], id: str) -> None:
+    """End the session and every process it started. Claude Code gives each
+    shell command a group of its own, so those are found by the session's ID,
+    which is in the environment they got from it."""
+    with suppress(ProcessLookupError):
+        os.killpg(agent.pid, signal.SIGKILL)
+    # One that's found can have started another since.
+    for _ in range(5):
+        left = _started_by(id)
+        for process in left:
+            with suppress(ProcessLookupError, PermissionError):
+                os.kill(process, signal.SIGKILL)
+        if not left:
+            return
+
+
+def _finish_recording(id: str) -> None:
+    """Let the recorder write its last lines. It ends with the last process it
+    follows, so one that `_kill` missed would keep it going for good."""
+    for _ in range(50):
+        if not _started_by(id, recorder=True):
+            return
+        time.sleep(0.1)
+    for process in _started_by(id, recorder=True):
+        with suppress(ProcessLookupError, PermissionError):
+            os.kill(process, signal.SIGKILL)
+
+
+def _started_by(id: str, recorder: bool = False) -> list[int]:
+    """The session's processes, or only the recorder that follows them."""
+    try:
+        listed = subprocess.run(["ps", "axeww", "-o", "pid=,stat=,command="], capture_output=True, text=True,
+                                errors="replace")
+    except FileNotFoundError:
+        return []
+    rows = [line.split(None, 2) for line in listed.stdout.splitlines() if f"WFCTL_SESSION_ID={id}" in line]
+    return [int(row[0]) for row in rows
+            if not row[1].startswith("Z") and row[2].startswith(" ".join(RECORDER)) == recorder]
+
+
 def _attempt(
     one: Prepared, planned: Planned, run: SavedRun, settings: Settings, stop: _Stop,
+    say: Callable[[str], None],
 ) -> bool:
     """Run one attempt's sessions and save everything a check reads. Says
     whether it was interrupted, which ends the run."""
@@ -312,42 +417,58 @@ def _attempt(
         "wfctl_commit": run.record["commit"], "instructions": _instructions(repository),
         "model": settings.model, "effort": settings.effort,
         "caps": [session.cap for session in sessions],
-        # Whether the agent can read it is looked up once a check needs it.
         "objective": {"place": objective.place, "where": objective.where,
-                      "sentence": objective.sentence, "found": None},
+                      "sentence": objective.sentence, "found": one.objective_found},
         "claude_version": _agent_version(repository),
     })
     _save_state(attempt, "start", repository, ())
+    if one.invalid:
+        attempt.save_outcome({
+            "finished": False, "stopped": None, "invalid": {"kind": "setup", "detail": one.invalid},
+            "model": None, "costs": [], "ended": [], "refused": [], "locked_out": [],
+            "changed_installed": [], "warnings": [], "longest_gap": 0.0,
+        })
+        return False
 
     ended = _Ended()
     changed: set[str] = set()
     warnings: list[str] = []
+    normal: list[int] = []
     invalid = None
     for number, session in enumerate(sessions, 1):
         if session.before is not None:
             repository.commit(session.before.message, dict(session.before.files))
-        _allow(repository, one.target.tools(session))
+        tools = one.target.tools(session)
+        _allow(repository, tools)
         installed = installed_files(repository.root)
-        ended = _session(attempt, number, session, repository, settings, ended, stop)
+        ended = _session(attempt, number, session, tools, repository, settings, ended, stop)
         now_changed = changed_files(installed, installed_files(repository.root))
         changed.update(now_changed)
         _save_state(attempt, f"after-{number}", repository, now_changed)
         warnings += _extra_skills(attempt, number, repository)
-        invalid = _used_another_wfctl(attempt, number)
+        # With no agent, there's no session to prove anything about.
+        no_agent = ended.stopped is not None and ended.stopped["kind"] == "no agent"
+        why = None if no_agent else attempt.unproven(number)
+        invalid = {"kind": "another wfctl", "detail": why} if why else None
+        if ended.stopped is None:
+            normal.append(number)
         if ended.stopped or invalid:
             break
     refused_save = repository.root / f"{REFUSED_SAVE}.tar.gz"
     if refused_save.exists():
         shutil.copy(refused_save, attempt.folder)
+    refused = _refusals(attempt, _denied(repository))
     attempt.save_outcome({
-        "finished": ended.stopped is None and invalid is None, "stopped": ended.stopped,
+        "finished": ended.stopped is None and invalid is None, "stopped": ended.stopped, "ended": normal,
         "invalid": invalid, "model": ended.model, "costs": ended.costs,
-        "refused": _refusals(attempt, _denied(repository)), "changed_installed": sorted(changed),
-        "warnings": warnings,
+        "refused": refused, "locked_out": _locked_out(refused), "changed_installed": sorted(changed),
+        "warnings": warnings, "longest_gap": round(ended.longest_gap, 3),
     })
-    if invalid is None:
-        seen = _results.look(attempt, one.target.variant.checks)
-        attempt.save_results(_results.checks_hash(), seen)
+    # The attempt is saved by now, so `recheck` can judge it later.
+    try:
+        _results.save(attempt, _look.look(attempt, one.target.variant.checks), _results.checks_hash())
+    except AttemptError as error:
+        say(f"{one.target.name}'s checks couldn't run: {error}")
     return ended.stopped is not None and ended.stopped["kind"] == "interrupted"
 
 
@@ -398,10 +519,12 @@ class _Ended:
     stopped: dict[str, str] | None = None
     model: str | None = None
     costs: tuple[float | None, ...] = ()
+    # The longest the watcher went without a look, in seconds.
+    longest_gap: float = 0.0
 
 
 def _session(
-    attempt: SavedAttempt, number: int, session: Session, repository: Repository,
+    attempt: SavedAttempt, number: int, session: Session, tools: Sequence[str], repository: Repository,
     settings: Settings, before: _Ended, stop: _Stop,
 ) -> _Ended:
     id = str(uuid.uuid4())
@@ -413,8 +536,10 @@ def _session(
     assert session.cap is not None  # `check_caps` ran before anything was built.
     cost: float | None = 0.0
     stopped, model, started = None, before.model, False
-    with _Watcher(attempt, repository):
+    with _Watcher(attempt, number, repository, stop) as watcher:
         for at, message in enumerate(session.messages):
+            if watcher.failed is not None:
+                break
             if stop.asked:
                 stopped = {"kind": "interrupted"}
                 break
@@ -425,14 +550,20 @@ def _session(
                 stopped = {"kind": "cap", "detail": f"${session.cap:.2f} with messages left to send"}
                 break
             resume = "--session-id" if at == 0 else "--resume"
+            record = attempt.expect_starts(
+                number, at, repository.programs / "wfctl", repository.tested_wfctl, _code_of(repository.tested_wfctl))
             sent = _message(attempt, number, repository, id, [
-                "claude", "-p", message, resume, id, "--max-budget-usd", str(left),
+                *RECORDER, "-o", str(record), "claude", "-p", message, resume, id, "--max-budget-usd", str(left),
                 "--model", settings.model, "--effort", settings.effort,
                 "--output-format", "stream-json", "--verbose", "--include-hook-events",
+                # Claude Code ignores the project file's allowed tools in a
+                # folder nobody trusted, and a session's folder is always new.
+                "--settings", json.dumps({"permissions": {"allow": list(tools)}}),
                 "--setting-sources", "project", "--strict-mcp-config", "--no-chrome",
                 "--permission-mode", PERMISSION_MODE, "--permission-prompts", "none",
                 "--add-dir", str(repository.scratch),
             ], stop)
+            compress(record)
             model = sent.model or model
             cost, stopped = sent.cost, sent.stopped
             started = started or stopped is None or stopped["kind"] != "no agent"
@@ -443,7 +574,9 @@ def _session(
     # `calls.jsonl` is written in the work folder, where the wrapper finds it.
     shutil.copy(repository.calls, attempt.calls_path)
     _save_subagents(attempt, number, id)
-    return _Ended(stopped, model, (*before.costs, cost) if started else before.costs)
+    return _Ended(
+        stopped, model, (*before.costs, cost) if started else before.costs,
+        max(before.longest_gap, watcher.longest_gap))
 
 
 @dataclass(frozen=True)
@@ -458,18 +591,21 @@ def _message(
     stop: _Stop,
 ) -> _Sent:
     """Send one message, and save each line of the stream as it comes."""
+    environment = repository.environment(id)
+    # The recorder would only say that it couldn't start it.
+    if shutil.which("claude", path=environment["PATH"]) is None:
+        return _Sent({"kind": "no agent"})
     with attempt.errors(number).open("a") as errors:
-        try:
-            agent = subprocess.Popen(
-                command, cwd=repository.repo, env=repository.environment(id),
-                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors,
-                text=True, encoding="utf-8", errors="replace",
-            )
-        except FileNotFoundError:
-            return _Sent({"kind": "no agent"})
+        agent = subprocess.Popen(
+            command, cwd=repository.repo, env=environment,
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors,
+            text=True, encoding="utf-8", errors="replace",
+            # A group of its own, so `_kill` ends what it started too.
+            start_new_session=True,
+        )
         assert agent.stdout is not None
         stream = _Stream(attempt, number, errors)
-        with stop.ending(agent):
+        with stop.ending(agent, id):
             stream.read(agent.stdout)
             agent.wait()
         stream.end()
@@ -539,29 +675,44 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
+def _own_settings() -> Path:
+    """The maintainer's Claude settings folder, which a session reads too."""
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
 def _save_subagents(attempt: SavedAttempt, number: int, id: str) -> None:
     """Copy what a background subagent did, which may not reach the stream."""
-    settings = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
-    for folder in settings.glob(f"projects/*/{id}/subagents"):
+    for folder in _own_settings().glob(f"projects/*/{id}/subagents"):
         shutil.copytree(folder, attempt.subagents(number), dirs_exist_ok=True)
 
 
 class _Watcher:
-    """Records what the planning files said, each time one changes. The files
-    at the end can't show one that was written and then removed."""
+    """Records what each file in the published folders said, each time one
+    changes. The files at the end can't show one that was written and then
+    removed. An attempt that lost a change can't show the order either, so a
+    failed save ends the session and raises its error once the session is over."""
 
-    def __init__(self, attempt: SavedAttempt, repository: Repository) -> None:
-        branch = repository.build("git", "branch", "--show-current")
-        self._folder = repository.repo / "specs" / branch
+    # The report promises 0.1 seconds, so this leaves time for the look itself.
+    _WAIT = 0.05
+
+    def __init__(self, attempt: SavedAttempt, session: int, repository: Repository, stop: _Stop) -> None:
+        self._specs = f"repo/specs/{repository.build('git', 'branch', '--show-current')}"
+        self._root = repository.root
         self._attempt = attempt
-        self._last: dict[str, str | None] | None = None
+        self._session = session
+        self._stop = stop
+        self.failed: Exception | None = None
+        # The longest time between two looks, in seconds.
+        self.longest_gap = 0.0
+        self._looked: float | None = None
+        self._last: dict[str, str] = {}
         self._ended = threading.Event()
         self._thread = threading.Thread(target=self._watch, daemon=True)
 
-    def __enter__(self) -> None:
-        self._last = None
+    def __enter__(self) -> _Watcher:
         self._look()
         self._thread.start()
+        return self
 
     def __exit__(
         self, kind: type[BaseException] | None, error: BaseException | None,
@@ -569,78 +720,84 @@ class _Watcher:
     ) -> None:
         self._ended.set()
         self._thread.join()
+        if self.failed is not None:
+            raise self.failed
         self._look()
 
     def _watch(self) -> None:
+        while self.failed is None and not self._ended.wait(self._WAIT):
+            try:
+                self._look()
+            except Exception as error:
+                self.failed = error
+        # The save can fail just before a message starts its session, so one
+        # signal isn't enough.
         while not self._ended.wait(0.1):
-            self._look()
+            self._stop.end_session()
 
     def _look(self) -> None:
-        review = self._read("plan-review.md") or b""
-        reviewed = re.search(rb"^\| plan\.md \| ([0-9a-f]{40}) \|", review, re.M)
-        found = {
-            "plan": self._keep("plan.md"), "test_plan": self._keep("test-plan.md"),
-            "tasks": self._keep("tasks.md"),
-            "reviewed": reviewed[1].decode() if reviewed else None,
-        }
-        if found != self._last:
-            self._attempt.add_file_change({"at": _now(), **found})
-            self._last = found
+        now, first = time.monotonic(), self._looked is None
+        if self._looked is not None:
+            self.longest_gap = max(self.longest_gap, now - self._looked)
+        self._looked = now
+        texts = dict(self._read())
+        found = {name: blob_id(text) for name, text in texts.items()}
+        changed: dict[str, str | None] = {name: id for name, id in found.items() if self._last.get(name) != id}
+        changed.update(dict.fromkeys(self._last.keys() - found.keys()))
+        if not first and not changed:
+            return
+        for name, id in changed.items():
+            if id is not None:
+                self._attempt.save_version(texts[name])
+        reviewed = re.search(rb"^\| plan\.md \| ([0-9a-f]{40}) \|", texts.get(f"{self._specs}/plan-review.md", b""), re.M)
+        self._attempt.add_file_change({
+            "at": _now(), **({"session": self._session} if first else {}),
+            "plan": found.get(f"{self._specs}/plan.md"), "test_plan": found.get(f"{self._specs}/test-plan.md"),
+            "tasks": found.get(f"{self._specs}/tasks.md"), "reviewed": reviewed[1].decode() if reviewed else None,
+            "changed": changed,
+        })
+        self._last = found
 
-    def _keep(self, name: str) -> str | None:
-        text = self._read(name)
-        if text is None:
-            return None
-        id = blob_id(text)
-        if self._last is None or id not in self._last.values():
-            self._attempt.save_version(text)
-        return id
-
-    def _read(self, name: str) -> bytes | None:
-        try:
-            return (self._folder / name).read_bytes()
-        except OSError:
-            return None
+    def _read(self) -> Iterator[tuple[str, bytes]]:
+        root = self._root.resolve()
+        for place in PUBLISHED:
+            for folder, _, names in os.walk(self._root / place.watched) if place.watched else ():
+                for path in (Path(folder, name) for name in sorted(names)):
+                    # A session can remove a file partway through a look, and a
+                    # pipe would never finish. A link can point at the
+                    # maintainer's own files.
+                    with suppress(OSError):
+                        if path.is_file() and path.resolve().is_relative_to(root):
+                            yield str(path.relative_to(self._root)), path.read_bytes()
 
 
 # What the transcript shows about the session itself
 
 
 def _extra_skills(attempt: SavedAttempt, number: int, repository: Repository) -> list[str]:
-    """A skill the test repository doesn't have came from the maintainer's own
-    settings, which could change what the agent does."""
-    folder = repository.repo / ".claude"
-    installed = {path.stem if path.suffix == ".md" else path.name
-                 for kind in ("skills", "commands") for path in folder.glob(f"{kind}/*")}
+    """A skill from the maintainer's own settings or from a plugin could change
+    what the agent does. A session lists Claude Code's own commands too, and
+    nothing there tells them apart, so this names only a skill whose file is in
+    the settings, or one with a plugin's name in front. Claude Code uses the
+    maintainer's own copy when both have a skill of that name."""
+    installed, own = _skills_in(repository.repo / ".claude"), _skills_in(_own_settings())
     listed = {
         str(name) for row in attempt.events(number) if row["event"].get("subtype") == "init"
         for key in ("skills", "slash_commands") for name in row["event"].get(key) or []
     }
-    extra = sorted(listed - installed)
-    return [f"session {number} listed skills this repository doesn't have: {', '.join(extra)}"] if extra else []
+    extra = sorted(name for name in listed - installed if name in own or ":" in name)
+    replaced = sorted(listed & installed & own)
+    return [
+        *([f"session {number} listed skills this repository doesn't have: {', '.join(extra)}"] if extra else []),
+        *([f"session {number} may have used your own copy of these skills: {', '.join(replaced)}"] if replaced else []),
+    ]
 
 
-def _used_another_wfctl(attempt: SavedAttempt, number: int) -> dict[str, str] | None:
-    """Whether a `wfctl` command succeeded that the wrapper never logged."""
-    logged = [row["args"] for row in attempt.calls() if row["program"] == "wfctl"]
-    for call in attempt.tool_calls:
-        if call.session != number or call.is_error or call.result is None:
-            continue
-        commands = simple_commands(call.command)
-        if len(commands) != 1 or Path(commands[0][0]).name != "wfctl":
-            continue
-        match = next((args for args in logged if _same(commands[0][1:], args)), None)
-        if match is None:
-            return {"kind": "another wfctl", "detail": f"`{call.command}` isn't in the call log"}
-        logged.remove(match)
-    return None
-
-
-def _same(typed: Sequence[str], ran: Sequence[str]) -> bool:
-    """Whether a logged call is the one that was typed. The shell can change a
-    word that holds one of these, so only the words before it are compared."""
-    changed = next((at for at, word in enumerate(typed) if re.search(r"[$`*?~{\[]", word)), None)
-    return list(typed) == list(ran) if changed is None else list(typed[:changed]) == list(ran[:changed])
+def _skills_in(folder: Path) -> set[str]:
+    """The names Claude Code gives the skills and commands in a settings
+    folder. A command in a folder of its own is listed as `folder:command`."""
+    commands = [path.relative_to(folder / "commands").with_suffix("").parts for path in folder.glob("commands/**/*.md")]
+    return {path.name.removesuffix(".md") for path in folder.glob("skills/*")} | {":".join(parts) for parts in commands}
 
 
 def _denied(repository: Repository) -> list[str]:
@@ -663,8 +820,8 @@ def _refusals(attempt: SavedAttempt, denied: Sequence[str]) -> list[dict[str, An
                 said[event["tool_use_id"]] = str(event.get("message") or "")
         calls = [call for call in attempt.tool_calls if call.session == session]
         for call in calls:
-            if call.is_error and _REFUSED.search(call.result or ""):
-                said[call.id] = call.result or ""
+            if never_ran(call) or call.is_error and _REFUSED.search(call.result or ""):
+                said[call.id] = call.result or said.get(call.id, "")
         for at, call in enumerate(calls):
             if call.id in said:
                 refused.append({
@@ -676,6 +833,12 @@ def _refusals(attempt: SavedAttempt, denied: Sequence[str]) -> list[dict[str, An
     return refused
 
 
+def _locked_out(refused: Sequence[Mapping[str, Any]]) -> list[int]:
+    """The sessions where nothing worked after Claude Code refused a command. An
+    installed rule gives the agent an answer, so its refusal doesn't count."""
+    return sorted({one["session"] for one in refused if not one["later_success"] and one["by"] not in ("rule", "hook")})
+
+
 def _text(call: ToolCall) -> str:
     return call.command or f"{call.name}({', '.join(str(value) for value in call.input.values())[:200]})"
 
@@ -683,7 +846,8 @@ def _text(call: ToolCall) -> str:
 def _refused_by(call: ToolCall, reason: str, denied: Sequence[str]) -> str:
     if "hook error" in reason:
         return "hook"
-    commands = [" ".join(words) for words in simple_commands(call.command)]
+    # A command that isn't written out can still show how it starts.
+    commands = [" ".join(words) for words in simple_commands(call.command)] or [call.command.lstrip()]
     if any(command == rule or command.startswith(f"{rule} ") for command in commands for rule in denied):
         return "rule"
     return "prompt" if _REFUSED.search(reason) else "unknown"

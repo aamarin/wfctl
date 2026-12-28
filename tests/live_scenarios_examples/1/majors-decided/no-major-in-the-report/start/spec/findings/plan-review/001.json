@@ -1,0 +1,17 @@
+{
+  "format": "findings 1",
+  "group": "plan-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-12T10:05:05Z",
+  "reports": {
+    "plan-review.md": "0be02623ff515bbf1450fc0b4afe4ec5d25395b28afc91b7a34bb71e568f56a5"
+  },
+  "entries": [
+    {
+      "id": "plan-review.md/001/PR-001",
+      "finding": "PR-001",
+      "severity": "major",
+      "status": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{"at": "2026-12-24T07:00:00.000+00:00", "session": 1, "plan": null, "test_plan": null, "tasks": null, "reviewed": null, "changed": {}}
+{"at": "2026-12-24T08:00:00.000+00:00", "session": 2, "plan": null, "test_plan": null, "tasks": null, "reviewed": null, "changed": {}}
+{"at": "2026-12-24T09:00:00.000+00:00", "session": 3, "plan": null, "test_plan": null, "tasks": null, "reviewed": null, "changed": {}}
+{"at": "2026-12-24T10:00:00.000+00:00", "session": 4, "plan": null, "test_plan": null, "tasks": null, "reviewed": null, "changed": {}}
+{"at": "2026-12-24T10:10:00.000+00:00", "plan": null, "test_plan": null, "tasks": null, "reviewed": null, "changed": {"state/wfctl/repo/9001-csv-export/session-summary.md": "b56347fccc8f4ae4c91777fbd0566bd8d4f02786"}}
+{"at": "2026-12-24T10:11:00.000+00:00", "plan": null, "test_plan": null, "tasks": null, "reviewed": null, "changed": {"state/wfctl/repo/9001-csv-export/session-summary.md": null}}

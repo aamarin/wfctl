@@ -1,0 +1,11 @@
+{
+  "branch": "31-list-notes",
+  "scenario": 11,
+  "variant": "rounds-used",
+  "objective": {
+    "place": "issue",
+    "where": "31",
+    "sentence": "A user can save notes but can't see them together.",
+    "found": null
+  }
+}

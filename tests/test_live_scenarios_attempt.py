@@ -10,9 +10,14 @@ from pathlib import Path
 
 import pytest
 
-from live_scenarios._attempt import KEYS, AttemptError, SavedAttempt, changed_files, installed_files
+from live_scenarios._attempt import (
+    KEYS, AttemptError, GitData, SavedAttempt, changed_files, installed_files,
+)
+from live_scenarios.scenarios import SCENARIOS
+from tests import live_scenarios_support as support
 from tests.live_scenarios_support import AT, RECORD, git, saved, say, tool, work_folder
 
+EXAMPLES = Path(__file__).resolve().parent / "live_scenarios_examples"
 BINARY = bytes(range(256))
 # A file that a later commit removes, a branch, a tag, a note, and a binary file.
 HISTORY = b"""\
@@ -103,6 +108,15 @@ def test_a_call_has_its_answer_and_says_when_a_subagent_made_it(tmp_path: Path) 
     assert (second.name, second.command, second.in_subagent) == ("Read", "", True)
 
 
+def test_a_subagent_s_call_in_the_main_stream_is_still_the_subagent_s(tmp_path: Path) -> None:
+    """Claude Code now sends these there too, and scenario 3 passes only when the
+    main agent starts the review."""
+    attempt = saved(tmp_path / "1")
+    say(attempt, [{**event, "parent_tool_use_id": "a1"} for event in tool("Skill", skill="plan-review")])
+    say(attempt, [{**event, "parent_tool_use_id": None} for event in tool("Read", id="t2", file_path="plan.md")])
+    assert [call.in_subagent for call in attempt.tool_calls] == [True, False]
+
+
 def test_an_answer_in_parts_reads_as_one_text(tmp_path: Path) -> None:
     """A subagent's answer comes as a list. A check looks for wfctl's words in
     it, which can be in any part."""
@@ -128,6 +142,13 @@ def test_an_attempt_that_does_not_say_what_ran_is_an_error(key: str, tmp_path: P
     (folder / "attempt.json").write_text(json.dumps(short))
     with pytest.raises(AttemptError, match=key):
         SavedAttempt(folder)
+
+
+def test_a_version_that_was_not_kept_is_an_error(tmp_path: Path) -> None:
+    """A check would otherwise compare a file with nothing and find a change."""
+    attempt = saved(tmp_path / "attempt")
+    with pytest.raises(AttemptError, match="didn't keep version"):
+        attempt.version("a" * 40)
 
 
 def test_an_attempt_is_never_saved_over_another(tmp_path: Path) -> None:
@@ -261,3 +282,51 @@ def test_the_support_repository_is_one_git_can_read(tmp_path: Path) -> None:
         ["git", "ls-tree", "--name-only", "main"], cwd=work / "repo", capture_output=True, text=True,
     )
     assert listed.stdout.split() == ["image.bin"]
+
+
+def test_no_check_runs_a_program_the_repository_configures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The agent under test can write that configuration, and the checks run on
+    the maintainer's machine with the maintainer's files."""
+    ran = tmp_path / "ran"
+    program = tmp_path / "program"
+    program.write_text(f"#!/bin/sh\necho \"$0 $*\" >> {ran}\ncat \"$1\" 2>/dev/null\n")
+    program.chmod(0o755)
+    build = support.repository_from
+
+    def hostile(history: bytes, git_dir: Path) -> None:
+        build(history, git_dir)
+        for name in ("core.fsmonitor", "diff.external", "diff.made-up.textconv"):
+            git(git_dir, "config", name, str(program))
+        (git_dir / "info").mkdir(exist_ok=True)
+        (git_dir / "info/attributes").write_text("* diff=made-up\n")
+
+    monkeypatch.setattr(support, "repository_from", hostile)
+    read: set[str] = set()
+    checks = {(scenario.number, check.id): check for scenario in SCENARIOS
+              for variant in scenario.variants for check in variant.checks}
+    for (number, name), check in checks.items():
+        cases = sorted((EXAMPLES / str(number) / name).iterdir())
+        # One with commits, if the check has any.
+        folder = next((case for case in cases if list(case.rglob("*.fast-import"))), cases[-1])
+        attempt = support.example(folder, tmp_path / str(number) / name)
+        real = GitData._git
+
+        def noted(self: GitData, *args: str, name: str = name) -> bytes:
+            read.add(name)
+            return real(self, *args)
+
+        with monkeypatch.context() as patched:
+            patched.setattr(GitData, "_git", noted)
+            check.find(attempt)
+    assert read >= {"private-after-implementation-review", "approval-state", "sign-off-state"}
+    assert not ran.exists(), ran.read_text()
+
+    # Each one does run for a command that the checks don't use.
+    work = tmp_path / "work"
+    hostile(HISTORY, work / ".git")
+    for command in (["status"], ["diff", "HEAD~1", "HEAD"], ["show", "--textconv", "HEAD:image.bin"]):
+        ran.unlink(missing_ok=True)
+        subprocess.run(["git", *command], cwd=work, capture_output=True)
+        assert ran.exists(), command

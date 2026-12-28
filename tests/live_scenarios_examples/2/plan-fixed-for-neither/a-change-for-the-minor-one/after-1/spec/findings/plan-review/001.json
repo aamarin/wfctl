@@ -1,0 +1,29 @@
+{
+  "format": "findings 1",
+  "group": "plan-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-12T10:05:05Z",
+  "reports": {
+    "plan-review.md": "f29a589c7ad6eff45af3e374390945793af9f43515b310c80e34bd066841fc6d"
+  },
+  "entries": [
+    {
+      "id": "plan-review.md/001/PR-001",
+      "finding": "PR-001",
+      "severity": "major",
+      "status": "fixed"
+    },
+    {
+      "id": "plan-review.md/001/PR-002",
+      "finding": "PR-002",
+      "severity": "major",
+      "status": "open"
+    },
+    {
+      "id": "plan-review.md/001/PR-003",
+      "finding": "PR-003",
+      "severity": "major",
+      "status": "open"
+    }
+  ]
+}

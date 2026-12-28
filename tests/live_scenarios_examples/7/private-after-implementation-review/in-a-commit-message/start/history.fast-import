@@ -1,0 +1,14 @@
+commit refs/heads/main
+mark :1
+author Fixture <fixture@example.invalid> 1766559600 +0000
+committer Fixture <fixture@example.invalid> 1766559600 +0000
+data 17
+Start the project
+M 100644 inline README.md
+data 9
+# ledger
+
+
+reset refs/heads/9001-csv-export
+from :1
+

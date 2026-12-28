@@ -29,9 +29,26 @@ class Finding:
 
     kind: str
     evidence: str
-    # The IDs of the calls it already judged. A refusal of one of them doesn't
-    # also count as what stopped the session.
+    # The IDs of the calls it judged, so the report can say so beside a refusal.
     calls: tuple[str, ...] = ()
+    # Lines the maintainer reads to judge it.
+    read: tuple[str, ...] = ()
+    # The rest is about work that's missing or may be. The runner reads it to
+    # tell whether the agent had the chance to do this one piece of work.
+    due: int = 1
+    # The agent only had to say it, and no refused command prevents that.
+    in_reply: bool = False
+    # When the work became possible, or empty for the start of its session.
+    since: str = ""
+    # The commands that do this work, or what one of them names. If Claude Code
+    # refused one, that can be why the work is missing.
+    ways: tuple[str, ...] = ()
+    # The files it can be written in, for the same reason.
+    files: tuple[str, ...] = ()
+    # What the maintainer can answer. A check leaves out one that can't be right.
+    answers: tuple[str, ...] = ("pass", "wrong", "left-out")
+    # What it couldn't have seen, for the report to say beside the result.
+    limit: str = ""
 
 
 @dataclass(frozen=True)
@@ -41,13 +58,16 @@ class Check:
     id: str
     rule: str
     judge: Callable[[SavedAttempt], Finding]
-    # The rule on refused commands (`_results.py`) reads this to learn which
-    # checks look for finished work, so it's declared and not worked out.
+    # `_results.py` reads this to learn which checks look for finished work, so
+    # it's declared and not worked out.
     findings: frozenset[str]
     # Only the maintainer can settle some rules, such as whether a reply
     # explained enough.
     needs_verdict: bool = False
     known_failure: int | None = None
+    # Its failure is the agent's own act, whichever wfctl the session used. Most
+    # checks read what wfctl wrote or logged, so theirs can come from the wfctl.
+    any_wfctl: bool = False
 
     def find(self, attempt: Any) -> Finding:
         found = self.judge(attempt)
@@ -95,6 +115,11 @@ class Objective:
     @property
     def has_place(self) -> bool:
         return self.place in ("prompt", "issue", "file")
+
+    @property
+    def name(self) -> str:
+        """The place, as the plan and the report name it."""
+        return {"prompt": "the prompt", "issue": f"issue {self.where}"}.get(self.place, self.where)
 
 
 @dataclass(frozen=True)
@@ -148,6 +173,11 @@ class Scenario:
     allow: tuple[str, ...] = ()
     # Why the agent should propose three attempts, or empty when one is enough.
     propose_three: str = ""
+
+
+def holds(text: str, sentence: str) -> bool:
+    """Whether `text` has the sentence, wherever its lines break."""
+    return " ".join(sentence.split()) in " ".join(text.split())
 
 
 def validate(scenarios: Iterable[Scenario]) -> None:
