@@ -215,7 +215,7 @@ The numbers follow the order of the checkboxes in the issue. "Built" means the g
 
 The remaining evidence needs live agents. Eight cases are ready, and they don't depend on #1245 or #1396. They use the rubric form that #1396 settled, which needs no shared code.
 
-One request in the comments is still open. The FR-022 replay was read from #1038's notes and not rerun.
+The comments also asked for the requirement that #1350 changed partway through (FR-022), so we replayed it. At c2d0cdde, before the maintainer narrowed the requirement, wfctl credits a branch with a fix made in a folder that two branches share. Both cases of the later test fail there. They pass at dbe71fd8, after the change, and on this branch. The new page asks whether a requirement changed partway through, and whether any unchanged code still follows the old one.
 
 ### Limits
 
