@@ -219,7 +219,10 @@ lets the agent answer design questions, not grade its own plan.
    1. **Check the plan.** If `test-plan.md` is missing or empty, a row of its
       `Inputs` table doesn't match, or a planning file has no row, run
       `/test-planning` first and pass it no finding ID.
-   2. **Look for a BLOCKER that's already open.** If `testing-review.md` has
+   2. **Look for a BLOCKER that's already open.** If wfctl can't read
+      the findings in `testing-review.md`, first recover the report as
+      `### Recording the round` says. A missing or empty one has nothing to
+      recover, so go to item 3. If `testing-review.md` has
       one and the planned part still matches its review, compare the plan's
       `Open clarifications` with the report. An answer is new if its `answered:`
       line names the BLOCKER and the BLOCKER's `Answers read` field doesn't quote
@@ -369,6 +372,24 @@ published with the spec folder. The row gives its disposition and evidence,
 with `material` as its only judgment field. Tell the
 user where the finding came from, who decides, and what they need to decide in
 the conversation instead.
+
+If wfctl refuses the report, it names what it can't read and writes nothing.
+Recover the report before a reviewer overwrites it, since the round's findings
+aren't recorded yet:
+
+1. If the report is missing or empty, or says its review didn't run, it has no
+   findings to keep. Skip this record, and record the report the next review writes.
+2. Otherwise, have the reviewer correct the format, then record again. If the
+   reviewer has already exited, start one in a fresh context with the report,
+   the refusal, and that one instruction. It changes only what the refusal
+   names. If a heading lacks its priority or status, the reviewer takes it from
+   the finding's own text or the last recorded round. If neither gives it, write
+   `BLOCKER` and `open` for what's missing, so the finding still holds the
+   step. Check that no finding was added, removed, or changed.
+
+A session that can't run the review, as `### Independence` says, never corrects
+the report itself. If it can't start a reviewer, it stops there too. wfctl holds
+the implement step until it can read the report and no BLOCKER is open.
 
 ### What it doesn't do
 

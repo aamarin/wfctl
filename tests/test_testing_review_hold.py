@@ -342,7 +342,10 @@ def test_an_open_blocker_adds_nothing_where_the_hold_doesnt_apply(branch: Branch
     None,
     b"# Testing review\n\n## Findings\n\n### TR-001 BLOCKER open\n\nNo dots.\n",
     b"# Testing review\n\n## Findings\n\n### TR-001 \xff BLOCKER \xff open\n\nBad bytes.\n",
-], ids=["missing", "refused heading", "bytes that break a heading"])
+    "# Testing review\n\n### TR-001 · BLOCKER · open\n\nNo section.\n".encode(),
+    "# Testing review\n\n## Findings\n\n```text\n### TR-001 · BLOCKER · open\n".encode(),
+], ids=["missing", "refused heading", "bytes that break a heading", "no findings section",
+        "code block that never closes"])
 def test_a_report_wfctl_cant_read_holds_the_step(branch: Branch, report: bytes | None) -> None:
     """C23 [O6, O9, O29]. The `Reviewed` line says a review ran, but a report
     that can't be read might hold an open BLOCKER. wfctl asks for the review

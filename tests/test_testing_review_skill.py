@@ -19,7 +19,6 @@ from pathlib import Path
 
 import pytest
 
-from wfctl._evidence import TESTING_UNREADABLE
 from wfctl._pipeline import pipeline_commands
 from wfctl.arch import _records as _arch
 
@@ -2045,20 +2044,23 @@ def test_implement_stops_on_a_report_wfctl_cant_read() -> None:
     line, the command went on past a missing or damaged `testing-review.md`,
     since it stopped only on a BLOCKER it could read. wfctl holds the step for
     both, because the report might hold an open BLOCKER. The stop comes before
-    the BLOCKER check, which needs a report it can read, and quotes the reason
-    wfctl prints, so the two can't disagree on what counts as unreadable."""
+    the BLOCKER check, which needs a report it can read. It lists what makes a
+    report unreadable, since the command isn't granted `wfctl status`, and
+    `test_a_report_wfctl_cant_read_holds_the_step` shows wfctl holds for each."""
     text = _plan_check()
-    opening = "stop if `FEATURE_DIR/testing-review.md` is missing"
+    opening = "stop if `FEATURE_DIR/testing-review.md` is missing or unreadable, and name `/testing-review`"
     assert opening in text
     stop = text.index(opening)
     blocker = text.index("has an open BLOCKER, stop")
     said = text[stop:blocker]
 
     assert stop < blocker < text.index("recompute each row of its `Inputs` table")
-    reason = TESTING_UNREADABLE.partition(";")[0]
-    assert f"`{reason}`" in said
-    assert "name `/testing-review`" in said
-    assert "Bash(wfctl status*)" in _IMPLEMENT.read_text().split("---")[1]
+    for unreadable in (
+        "no `## Findings` section",
+        "a code block in it never closes",
+        "no heading there in the form `### TR-001 · BLOCKER · open`",
+    ):
+        assert unreadable in said, unreadable
 
 
 def test_a_damaged_report_has_a_way_back_that_keeps_its_findings() -> None:
@@ -2134,7 +2136,7 @@ def test_the_contracts_implement_row_and_the_command_state_the_same_stops() -> N
         ("With the exception, it also stops on an open BLOCKER and names `/testing-review`",
          "has an open BLOCKER, stop"),
         ("does the same for a `testing-review.md` that's missing or that wfctl can't read",
-         "stop if `FEATURE_DIR/testing-review.md` is missing"),
+         "stop if `FEATURE_DIR/testing-review.md` is missing or unreadable"),
     ):
         assert in_row in row, in_row
         assert in_command in command, in_command

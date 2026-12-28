@@ -66,6 +66,14 @@ that command as well as a person, so the file doesn't mean a person checked the
 skip. The exception covers the plan review only. The testing review is still
 owed, and `/testing-review` runs it.
 
+If the exception and `FEATURE_DIR/test-plan.md` both exist, stop if
+`FEATURE_DIR/testing-review.md` is missing or unreadable, and name
+`/testing-review`, which says how to recover it. The report is unreadable if it
+has no `## Findings` section, if a code block in it never closes, or if a `TR`
+finding has no heading there in the form `### TR-001 · BLOCKER · open`. wfctl
+holds the step for the same report, since it might hide an open BLOCKER. A
+`Reviewed` line that matches the plan doesn't lift this stop.
+
 If the exception exists and `FEATURE_DIR/testing-review.md` has an open
 BLOCKER, stop before the `Inputs` check and name `/testing-review`, which says
 who decides it. The check below hands each open BLOCKER to `/test-planning`,
