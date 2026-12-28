@@ -53,6 +53,24 @@ status` shows which are done):
 | review | `/fanning-out-code-review` | a completed run from each review group covering the newest commit, or a person's sign-off ([details](#review-groups-review)) |
 | pre-open | `/pre-open` | a pre-open result that `wfctl pre-open` records, covering the newest commit on a clean tree with nothing left to fix, with no later edit to the agreed scope or test plan. Under auto-approve, a problem that needs a person goes in the PR body instead |
 
+If you skip the plan review (using `wfctl step none plan.plan-review`), the
+testing review is still required. While a task is incomplete, wfctl holds
+`implement` until a testing review has read the current test plan and left no
+BLOCKER open. `wfctl status`, `wfctl next`, and `wfctl resume` name the
+command that clears the hold:
+
+1. If there's no test plan, the command is `/test-planning`.
+2. If no testing review has read the current plan, the command is
+   `/testing-review`, which runs that review without the plan review.
+3. If the review left a BLOCKER open, the command is still `/testing-review`,
+   but the run waits for a person, even under auto-approve. `attention` in
+   `wfctl status --json` names each open BLOCKER. You tell the agent how to
+   settle it, and the reviewer runs again. Your answer alone doesn't lift the
+   hold, since only the reviewer closes a finding.
+
+wfctl doesn't hold a feature whose tasks are all complete, or a change that
+skips Spec Kit.
+
 `brainstorm` is where the `design-levels` skill runs, and it is the step most
 worth not skipping. It descends four levels — behavior, architecture, data and
 ownership, implementation — presenting one per approval instead of a finished
