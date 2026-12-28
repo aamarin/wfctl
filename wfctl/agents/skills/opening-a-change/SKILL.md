@@ -855,7 +855,10 @@ own link, if it draws one, is not this field.
 
 A PR that says `Part of` closes nothing, so its list is empty. If the list
 names an issue the PR only partly delivers, take the closing keyword out of the
-body.
+body. GitHub also closes an issue named with a closing keyword in a commit message
+once the commit reaches the default branch. Read the messages of the branch's
+commits too. If one closes an issue the PR only partly delivers, reword it before
+you push it, or tell the maintainer if it's already pushed.
 
 An empty sidebar here is this step unfinished, not a PR that happens to have no
 attributes.

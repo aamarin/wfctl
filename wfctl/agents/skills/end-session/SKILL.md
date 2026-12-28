@@ -283,8 +283,10 @@ same close as the hook; nothing here can tell the two apart, and it does not try
 
 6. **Ask before committing.** If step 2 showed uncommitted changes, ask the user:
    "Commit these with a message referencing the active issue?" On yes, commit with
-   a clear message (include your tracker's close keyword if it has one, e.g. GitHub
-   `Closes #N`). On no, leave them as-is and note it in the report.
+   a clear message that names the issue. Add a closing keyword (e.g. GitHub
+   `Closes #N`) only if every criterion and the goal have evidence, or the user
+   accepted the gap, since the tracker can close the issue when the commit merges.
+   On no, leave them as-is and note it in the report.
 
 7. **Ask before touching the tracker.** Ask the user: "Update the issue tracker —
    close it (work complete), add a progress comment (partial), or skip?" Act on
