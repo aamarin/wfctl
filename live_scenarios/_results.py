@@ -355,11 +355,11 @@ def total(results: Iterable[AttemptResult]) -> Cost:
 
 
 def exit_code(results: Sequence[AttemptResult]) -> int:
-    """A broken check gives 2 here and not through its result, since a known
-    failure counts before "not run" and would hide it."""
+    """A broken check or one that waits for a person gives 2 here and not through
+    its result, since a known failure counts before "not run" and would hide it."""
     shown = {result.result for result in results}
-    broke = any(check.broken for result in results for check in result.checks)
-    return 1 if FAIL in shown else 2 if NOT_RUN in shown or broke or not results else 0
+    unsettled = any(check.broken or check.pending for result in results for check in result.checks)
+    return 1 if FAIL in shown else 2 if NOT_RUN in shown or unsettled or not results else 0
 
 
 def matching_attempts(root: Path, wanted: Mapping[str, Any]) -> int:
