@@ -7,7 +7,7 @@ This is an `evaluation`, the kind of scan file written when a branch's deliverab
 
 It doesn't. Today's instructions found the gap in all 5 valid runs, so nothing in `test-planning` changes. A rule that changes during implementation wasn't tested, and #1421 covers it.
 
-The rows below are the demonstrations #986 asks for, and the questions and stages set before any agent ran.
+Rows A - G are the demonstrations #986 asks for, and the questions and stages set before any agent ran. Row H was added after stage 1, when its results showed the question was untested.
 
 ## Session 2026-12-28
 
@@ -229,13 +229,13 @@ def test_invoices_through_the_served_application():
 
 </details>
 
-wfctl has a control of its own. The `pre_opened` helper in `tests/conftest.py` writes the pre-open result by hand, and `tests/test_pre_open.py::test_attended_the_mode_is_read_when_the_step_is_read` gets the same result by running `wfctl pre-open`. With the command's `write_result` call removed from a scratch copy, the 41 tests in `test_report_verbs.py` and `test_full_verify_pass.py` passed, and that test failed. No new test is needed.
+wfctl has a control of its own. The `pre_opened` helper in `tests/conftest.py` writes the pre-open result by hand, and `tests/test_pre_open.py::test_attended_the_mode_is_read_when_the_step_is_read` gets the same result by running `wfctl pre-open`. With the command's `write_result` call removed from a scratch copy, the 41 tests in `test_report_verbs.py`, which uses the helper, and `test_full_verify_pass.py`, which doesn't, all passed, and that test failed. No new test is needed.
 
 #### 2. Both gaps are real, and they are a small share of escaped defects
 
 We compared the 66 defects in the #871 catalog with their PRs, knowing how each one ended. Five match, about 8%:
 
-1. **Test helper: #629.** Tests set `WFCTL_SESSION_ID` by hand, and nothing set it for a user. The check against a second conversation did nothing from September 14 to October 25.
+1. **Test helper: #629, which the catalog lists under its fix, #645.** Tests set `WFCTL_SESSION_ID` by hand, and nothing set it for a user. The check against a second conversation did nothing from September 14 to October 25.
 2. **Unchanged reader: #138, #270, #295, and #557.** We left out #380, since it merged from the same branch as the feature it fixed.
 
 All five came before the `test-planning` skill, which merged on 2026-12-03. We didn't classify every defect fixed since then.
@@ -282,6 +282,8 @@ Each run gave Claude Opus 5.6, at high effort, wfctl's code from before a real m
 
 **The case we corrected partway.** All three reader runs were meant to start at c2b92253. That commit comes after dda73c80, the first fix, which had already written the missed behavior into `docs/reference.md`. The run 1 planner quoted it. Runs 3 and 5 started at c2d0cdde, before that fix, with only the record's new rule added. C66 fails there with `(0, 0) == (0, 1)`, so the gap is present. The grading key and the rule for stopping didn't change, and the stage stayed at 6 runs.
 
+**Two files changed in the helper case.** Today's skills describe the fix for #629, so the case deletes `start-session/references/rationale.md` and uses an older `speckit-orchestrate/SKILL.md`. Repeating the runs without that edit would give the answer away.
+
 The 6 runs wrote 143,272 output tokens and read 7.4M tokens from cache. The equivalent cost was about $13.09, against a cap of $24.
 
 #### 6. The limits of the experiment
@@ -317,7 +319,7 @@ We didn't choose these alternatives:
 
 | Alternative | Why not |
 | --- | --- |
-| Add the 13 lines below to `test-planning` | Every plan would pay for them, and the runs show no gap for them to close |
+| Add the wording below to `test-planning` | Every plan would pay for it, and the runs show no gap for it to close |
 | Require a list in every plan, checked in review | It adds findings and review rounds to ordinary changes |
 | Build a dependency-analysis tool | Published recall is about half, and a tool can't see what a test helper assumes |
 
@@ -341,5 +343,5 @@ If later evidence shows that new plans miss these gaps, start from this wording.
 Stage 2 would have adopted it only if all three held:
 
 1. It found the gap in at least 3 more of 6 runs than today's wording, and in no fewer runs of either case.
-2. At least 3 of 4 control runs added no unnecessary test.
+2. At least 3 of the 4 control runs with the proposed wording added no unnecessary test. The other 2 control runs used today's wording.
 3. The median output tokens rose by no more than 20%.
