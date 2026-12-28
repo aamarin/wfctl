@@ -139,7 +139,7 @@ Every new test is in `tests/test_evidence_rules.py`.
 | C7 | test_finding_6s_six_problems_stay_fixed | can't fail before: shows behavior the change keeps; passes at 08e9f664 |
 | C8 | test_the_script_reads_nothing | can't fail before: the script never read anything; passes at 08e9f664 |
 | C9 | test_the_procedures_decision_table_matches_the_script | failed at 6fb2adf6: `assert set() == {...}`, since the procedure had no table; passes at 08e9f664 |
-| C10 | walkthrough: `independent-check/result.md` | ran at 08e9f664: 42 of 42 cases match, and the checker's own nine cases found four gaps. Not accepted. Decides: maintainer |
+| C10 | walkthrough: `independent-check/result.md` and `independent-check-2/result.md` | The first ran at 08e9f664: 42 of 42 cases match, and four gaps found. The second ran at bb150d7d: 51 of 51 cases match, and five material problems found. Not accepted. Decides: maintainer |
 | C11 | walkthrough: limits 13 to 22 | not written: the scan waits for the maintainer's answer on C10. Decides: maintainer |
 | C12 | test_each_example_gives_its_listed_result (the `ADDED` examples) and test_a_source_without_storage_stops_supporting_when_the_run_ends | failed at 6fb2adf6 for O17, O18, and O19. The draft already gave O16's result; passes at 08e9f664 |
 | C13 | test_a_label_the_procedure_doesnt_name_is_refused and test_a_label_left_out_is_refused | can't fail before: the script refused bad labels from its first commit; passes at 08e9f664 |
