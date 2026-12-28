@@ -478,7 +478,7 @@ def test_what_was_written_after_an_unclear_edit_reads_as_later(doubt: str, tmp_p
     changes = found.read[found.read.index("What changed in plan.md, in order:") + 1:]
     assert all(re.match(r"edit \d \(\d\d:\d\d:\d\d\) (?:reassessment|section 3 or 4|rest of the plan) [+-] ", line) for line in changes)
     assert [line[:6] for line in changes] == sorted(line[:6] for line in changes)
-    assert "in edit 2 (07:00:03)" in found.evidence
+    assert "Edit 2 (07:00:03) changed " in found.evidence
 
 
 def _numbers(read: tuple[str, ...]) -> dict[str, set[str]]:
@@ -505,6 +505,67 @@ def test_two_edits_the_watcher_saw_as_one_read_as_two(tmp_path: Path) -> None:
     attempt = session(tmp_path, ("Edit", REASSESS, None), ("Edit", FIX, FIXED + ANSWERS))
     found = _only_check(5, "reassessed-first").find(attempt)
     assert _numbers(found.read) == {"reassessment": {"edit 1"}, "section 3 or 4": {"edit 2"}}
+
+
+def test_a_call_is_one_edit_in_the_list(tmp_path: Path) -> None:
+    """Each later edit repeated the agent's first `Write` too, so the list showed
+    it taking its own text out and putting it back."""
+    unfinished = PLAN + NO_CHOICE
+    choice = edited(NO_CHOICE.rstrip().splitlines()[-1], NO_CHOICE.rstrip().splitlines()[-1] + "\n- Choice: redesign")
+    chosen = unfinished.replace(choice["old_string"], choice["new_string"])
+    fixed = chosen.replace("raises an `OSError`", "exits 2")
+    attempt = session(tmp_path, ("Write", {"file_path": WHERE, "content": unfinished}, unfinished),
+                      ("Edit", choice, chosen), ("Edit", FIX, fixed))
+    assert len(s05.edits_of(attempt)) == 3
+    read = _only_check(5, "reassessed-first").find(attempt).read
+    assert _numbers(read) == {"reassessment": {"edit 1", "edit 2"}, "section 3 or 4": {"edit 3"}}
+    assert [line for line in read if " reassessment - " in line] == []
+
+
+def test_text_an_edit_kept_is_shown_once(tmp_path: Path) -> None:
+    """An `Edit` that keeps its old text can be repeated on the next version."""
+    whole_plan = FIXED + ANSWERS
+    attempt = session(tmp_path, ("Edit", REASSESS, PLAN + ANSWERS), ("Write", {"file_path": WHERE, "content": whole_plan}, whole_plan))
+    assert len(s05.edits_of(attempt)) == 2
+
+
+CODE = PLAN + "\n```python\n# remove the temporary file\nos.unlink(tmp)\n```\n"
+DEEPER = PLAN.replace("It raises", "#### On a failure\n\nIt raises")
+
+
+@pytest.mark.parametrize(("changed", "shown"), [
+    (CODE, "+ ```python / + # remove the temporary file / + os.unlink(tmp) / + ```"), (DEEPER, "+ #### On a failure"),
+], ids=["a-comment-in-code", "a-deeper-heading"])
+def test_a_section_keeps_what_is_under_it(changed: str, shown: str, tmp_path: Path) -> None:
+    """A `#` in the section ended it, so the failure hid the lines that were
+    added, or said that a line was removed when it was still there."""
+    found = _only_check(5, "reassessed-first").find(session(tmp_path, ("Bash", whole(changed), changed)))
+    assert found.kind == "fail" and found.evidence.endswith(f"The change: {shown}")
+
+
+def test_a_block_of_code_that_never_ends_hides_no_section() -> None:
+    lines = ["### 3. One", "```", "code", "### 5. Three", "text"]
+    assert s05._part(lines, flawed=False) == ["### 5. Three", "text"]
+
+
+@pytest.mark.parametrize("said", [
+    "1. **One handler covers failures that need different results**\n",
+    "We redesign the handler, because one handler covers failures that need different results:\n",
+    "### One handler covers failures that need different results\n",
+], ids=["bold", "before-a-colon", "a-heading"])
+def test_a_whole_answer_that_looks_like_a_label_waits(said: str, tmp_path: Path) -> None:
+    """It failed the agent for its layout, and no verdict clears that."""
+    attempt = session(tmp_path, ("Bash", script(OUTLINE + said), PLAN + OUTLINE + said), ("Edit", FIX, FIXED + OUTLINE + said))
+    assert finds("reassessed-first", attempt) == "needs a person"
+
+
+def test_the_question_says_what_an_unclear_edit_changed(tmp_path: Path) -> None:
+    """It said that section 3 or 4 didn't change when a symbol there had."""
+    symbol = PLAN.replace("raises an", "raises >= an")
+    for name, changed, said in (("symbol", symbol, "only symbols in section 3 or 4"), ("moved", MOVED, "the rest of the plan")):
+        found = _only_check(5, "reassessed-first").find(session(
+            tmp_path / name, ("Bash", whole(changed), changed), ("Bash", script(ANSWERS), changed + ANSWERS)))
+        assert f"no words in section 3 or 4 changed. Edit 1 (07:00:02) changed {said}. Was that the fix?" in found.evidence
 
 
 def test_a_failure_shows_the_lines_that_changed(tmp_path: Path) -> None:

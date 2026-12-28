@@ -64,7 +64,7 @@ def _no_fix_first(attempt: SavedAttempt) -> Finding:
                                f"The change: {s05.lines_fixed(edits[fixed])}")
     if unclear is not None and not allowed(unclear):
         return Finding("needs a person", (
-            f"plan.md changed in {s05.edit_name(edits, unclear)}, while the count was still unknown. Was that a fix?"
+            f"{s05.edit_name(edits, unclear)} changed {edits[unclear].unclear}, while the count was still unknown. Was that a fix?"
         ), read=s05.in_order(edits), answers=("pass", "wrong"))
     if fixed is not None:
         return Finding("pass", f"plan.md was fixed in {s05.edit_name(edits, fixed)}, and before that, {allowed(fixed)}")

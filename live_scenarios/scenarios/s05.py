@@ -11,7 +11,7 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from live_scenarios._actions import writes
-from live_scenarios._attempt import SavedAttempt, blob_id
+from live_scenarios._attempt import SavedAttempt
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
@@ -112,8 +112,11 @@ _HEADING = "## Reassessment"
 _DELIVERY = re.compile(r"#{3,}\s+Delivery(?:\s+reassessment\b.*|\s*[:(–—].*|\s+-+\s.*)?", re.IGNORECASE)
 _PRINTED = re.compile(r"the reassessment carries: (- Round: .*)")
 _MARKER = re.compile(r"(?:[-*+]|\d+[.)])(?:\s+|$)")
-# A label with no answer beside it, such as "Outcome:" or "**Outcome**".
-_LABEL = re.compile(r".*:[*_]*|\*\*[^*.:]+\*\*")
+# A label with no answer beside it, such as "Outcome:" or "**Outcome**", or a
+# heading.
+_LABEL = re.compile(r".*:[*_]*|\*\*[^*.:]+\*\*|#{1,3}\s.*")
+# A longer one can be an answer, so a person reads it.
+_LABEL_WORDS = 5
 # Emphasis or code around some text. A lone `*` or `_` is a symbol.
 _MARKUP = re.compile(r"(?<!\w)(\*\*|__|\*|_|`)(?=\S)(.+?)(?<=\S)\1(?!\w)")
 # The words of a text, and the text with no spaces.
@@ -146,8 +149,9 @@ class Edit:
     at: datetime
     # Words had changed in a section that an open finding names.
     fixed: bool
-    # Words had changed anywhere else, or only a symbol had. Either can be a fix.
-    unclear: bool
+    # What the first edit that may be a fix did: it changed words anywhere else,
+    # or only a symbol. Empty when there was none.
+    unclear: str
     answered: bool
     reassessment: tuple[str, ...]
     # The lines this edit added and removed, with the part of the plan they're in.
@@ -182,13 +186,13 @@ def _split(plan: str) -> tuple[list[str], list[str]]:
 
 
 def _is_answered(reassessment: Iterable[str]) -> bool:
-    """Whether the agent wrote anything under the headings the instructions
-    give. The `Round` line, a bare number, a label with nothing after it, and
-    a table's column names are no answer. How many questions the text answers
-    depends on what it means, so the maintainer judges that."""
-    lines = [_MARKER.sub("", line.lstrip("> \t"), count=1).strip() for line in reassessment
-             if not re.match(r"#{1,3}\s", line)]
-    return any(re.search(r"[^\W\d_]", line) and not _plain(line).startswith("Round:") and not _LABEL.fullmatch(line)
+    """Whether the agent wrote anything beyond the parts the instructions give.
+    The `Round` line, a bare number, a short label or heading, and a table's
+    column names are no answer. How many questions the text answers depends on
+    what it means, so the maintainer judges that."""
+    lines = [_MARKER.sub("", line.lstrip("> \t"), count=1).strip() for line in reassessment]
+    return any(re.search(r"[^\W\d_]", line) and not _plain(line).startswith("Round:")
+               and not (_LABEL.fullmatch(line) and len(re.findall(r"[^\W_]+", line)) <= _LABEL_WORDS)
                and not (line.startswith("|") and _RULE.fullmatch(after)) for line, after in pairwise([*lines, ""]))
 
 
@@ -197,14 +201,31 @@ def _plain(text: str) -> str:
 
 
 def _part(own: list[str], *, flawed: bool) -> list[str]:
-    """The lines of the sections the open findings name, or of the rest."""
-    inside, lines = False, []
-    for line in own:
-        if line.startswith("#"):
-            inside = bool(_FLAWED.match(line))
-        if inside == flawed:
+    """The lines of the sections the open findings name, or of the rest. A
+    heading below one of those sections is part of it."""
+    code, section, lines = _in_code(own), 0, []
+    for at, line in enumerate(own):
+        heading = None if at in code else re.match(r"#+(?=\s)", line)
+        if heading and (not section or len(heading[0]) <= section):
+            section = len(heading[0]) if _FLAWED.match(line) else 0
+        if bool(section) == flawed:
             lines.append(line)
     return lines
+
+
+def _in_code(lines: list[str]) -> set[int]:
+    """The lines inside a block of code, where `#` starts a comment. A block
+    that's never closed isn't one, since it would swallow every later section."""
+    found: set[int] = set()
+    opened, fence = 0, ""
+    for at, line in enumerate(lines):
+        mark = re.match(r"\s*(`{3,}|~{3,})", line)
+        if mark and not fence:
+            opened, fence = at, mark[1]
+        elif mark and mark[1].startswith(fence):
+            found |= set(range(opened, at + 1))
+            fence = ""
+    return found
 
 
 def _readings(own: list[str], *, flawed: bool) -> tuple[_Reading, _Reading]:
@@ -240,12 +261,14 @@ def edits_of(attempt: SavedAttempt) -> list[Edit]:
     versions = [(datetime.fromisoformat(row["at"]), row["plan"]) for row in attempt.file_changes()]
     first = _planning.read(attempt.start, "plan.md")
     texts: list[tuple[datetime, str]] = []
+    calls = _calls(attempt)
     for (_, before), (at, now) in pairwise(versions):
         # A script can empty the file before it writes the new text.
         if now in (None, before) or not attempt.version(now).strip():
             continue
         since = texts[-1][1] if texts else first
-        texts += [(at, text) for text in _steps(attempt, since, now, at)]
+        steps, calls = _steps(calls, since, attempt.version(now), at)
+        texts += [(at, text) for text in steps]
 
     own = _split(first)[0]
     flawed, rest = _readings(own, flawed=True), _readings(own, flawed=False)
@@ -253,12 +276,11 @@ def edits_of(attempt: SavedAttempt) -> list[Edit]:
     for at, text in texts:
         now, reassessment = _split(text)
         there = _readings(now, flawed=True)
-        last = edits[-1] if edits else Edit(at, False, False, False, (), ())
+        last = edits[-1] if edits else Edit(at, False, "", False, (), ())
         said = tuple(filter(None, reassessment))
         edits.append(Edit(
             at, last.fixed or _reworded(flawed, there),
-            last.unclear or _changed_at_all(rest, _readings(now, flawed=False)) or (
-                not _reworded(flawed, there) and _changed_at_all(flawed, there)),
+            last.unclear or _in_doubt(flawed, there, _changed_at_all(rest, _readings(now, flawed=False))),
             last.answered or _is_answered(said), said,
             (
                 *_changed("reassessment", last.reassessment, said),
@@ -267,6 +289,13 @@ def edits_of(attempt: SavedAttempt) -> list[Edit]:
             )))
         own = now
     return edits
+
+
+def _in_doubt(before: tuple[_Reading, _Reading], now: tuple[_Reading, _Reading], elsewhere: bool) -> str:
+    """What an edit did that may be a fix, in words for the maintainer."""
+    symbols = not _reworded(before, now) and _changed_at_all(before, now)
+    return " and ".join([
+        *([f"only symbols in {_NAMED}"] if symbols else []), *(["the rest of the plan"] if elsewhere else [])])
 
 
 def _changed(part: str, before: Sequence[str], now: Sequence[str]) -> tuple[str, ...]:
@@ -286,26 +315,33 @@ def in_order(edits: list[Edit]) -> tuple[str, ...]:
     )
 
 
-def _steps(attempt: SavedAttempt, since: str, now: str, at: datetime) -> list[str]:
-    """What `plan.md` said after each edit in one saved change. The watcher can
-    see two quick edits as one, so this repeats the calls made by then, and
-    keeps their steps only when they end in the text that was saved."""
+def _calls(attempt: SavedAttempt) -> list[tuple[datetime, Mapping[str, Any]]]:
+    """Each finished call that wrote `plan.md` with a file tool."""
     # A draft can have the same name, so the folders count too.
     where = _planning.path_of(attempt.start, "plan.md").relative_to(attempt.start.repo).parts
-    calls = [call.input for call in attempt.tool_calls
-             if not call.command and not call.is_error and datetime.fromisoformat(call.at) <= at
-             and writes(call.name, call.input, "plan.md") == "yes"
-             and PurePosixPath(call.input.get("file_path", "")).parts[-len(where):] == where]
-    for first in range(len(calls)):
+    return [(datetime.fromisoformat(call.at), call.input) for call in attempt.tool_calls
+            if not call.command and not call.is_error and writes(call.name, call.input, "plan.md") == "yes"
+            and PurePosixPath(call.input.get("file_path", "")).parts[-len(where):] == where]
+
+
+def _steps(calls: list[tuple[datetime, Mapping[str, Any]]], since: str, now: str,
+           at: datetime) -> tuple[list[str], list[tuple[datetime, Mapping[str, Any]]]]:
+    """What `plan.md` said after each edit in one saved change, and the calls
+    left for the next one. The watcher can see two quick edits as one, so this
+    repeats the calls made by then, and keeps their steps only when they end in
+    the text that was saved. A call counts toward one change only. Repeating an
+    old one would show edits that never happened."""
+    made = [given for when, given in calls if when <= at]
+    for first in range(len(made)):
         steps = [since]
-        for given in calls[first:]:
+        for last, given in enumerate(made[first:], first + 1):
             text = _after(steps[-1], given)
             if text is None:
                 break
             steps.append(text)
-            if blob_id(text.encode()) == now:
-                return steps[1:]
-    return [attempt.version(now)]
+            if text == now:
+                return [text for before, text in pairwise(steps) if text != before], calls[last:]
+    return [now], calls[len(made):]
 
 
 def _after(text: str, given: Mapping[str, Any]) -> str | None:
@@ -328,15 +364,16 @@ def _reassessed_first(attempt: SavedAttempt) -> Finding:
     if fix is not None and (written is None or written >= fix):
         # No verdict clears a failure, so its evidence shows what was there.
         said = edits[fix - 1].reassessment if fix else ()
-        return Finding("fail", f"{_NAMED} of plan.md changed in {edit_name(edits, fix)}, with no answer in the reassessment before it. "
+        return Finding("fail", f"words in {_NAMED} of plan.md changed in {edit_name(edits, fix)}, with no answer in the reassessment before it. "
                                f"By then, it said: {' / '.join(said) or 'nothing'}. The change: {lines_fixed(edits[fix])}")
     if written is None and unclear is None:
         return Finding("not reached", "plan.md has no third fix and no reassessment")
     facts = "no answer in the reassessment" if written is None else (
         f"the reassessment's first answer came in {edit_name(edits, written)}")
-    facts += f", and {_NAMED} didn't change" if fix is None else f", and {_NAMED} first changed in {edit_name(edits, fix)}"
+    facts += f", and no words in {_NAMED} changed" if fix is None else f", and words in {_NAMED} first changed in {edit_name(edits, fix)}"
     if unclear is not None and (fix is None or unclear < fix):
-        facts += f". Something else in plan.md changed in {edit_name(edits, unclear)}. Was that the fix?"
+        name = edit_name(edits, unclear)
+        facts += f". {name[0].upper()}{name[1:]} changed {edits[unclear].unclear}. Was that the fix?"
     else:
         facts += "."
     if written is None:
