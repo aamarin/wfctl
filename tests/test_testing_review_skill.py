@@ -2044,9 +2044,11 @@ def test_implement_stops_on_a_report_wfctl_cant_read() -> None:
     line, the command went on past a missing or damaged `testing-review.md`,
     since it stopped only on a BLOCKER it could read. wfctl holds the step for
     both, because the report might hold an open BLOCKER. The stop comes before
-    the BLOCKER check, which needs a report it can read. It lists what makes a
-    report unreadable, since the command isn't granted `wfctl status`, and
-    `test_a_report_wfctl_cant_read_holds_the_step` shows wfctl holds for each."""
+    the BLOCKER check, which needs a report it can read. The command isn't
+    granted `wfctl status`, so it says what a readable report looks like and
+    stops on anything else. A list of bad forms missed one twice (security run
+    005, code run 005). `test_a_report_wfctl_cant_read_holds_the_step` shows
+    wfctl holds for each condition."""
     text = _plan_check()
     opening = "stop if `FEATURE_DIR/testing-review.md` is missing or unreadable, and name `/testing-review`"
     assert opening in text
@@ -2055,14 +2057,16 @@ def test_implement_stops_on_a_report_wfctl_cant_read() -> None:
     said = text[stop:blocker]
 
     assert stop < blocker < text.index("recompute each row of its `Inputs` table")
-    for unreadable in (
-        "no `## Findings` section",
-        "a code block in it never closes",
-        "no heading there in the form `### TR-001 · BLOCKER · open`",
+    for readable in (
+        "It's readable only if all of these hold",
+        "has a `## Findings` section, and doesn't say its review didn't run",
+        "Every code block in it closes",
+        "Every `###` heading in that section has the form `### TR-001 · BLOCKER · open`",
         "with BLOCKER, MAJOR, or MINOR, and open or fixed",
-        "says its review didn't run",
+        "Every `TR` ID it names has exactly one such heading",
     ):
-        assert unreadable in said, unreadable
+        assert readable in said, readable
+    assert "`### TR-001 · BLOCKER · open`" in _IMPLEMENT.read_text(), "split across lines"
 
 
 def test_a_damaged_report_has_a_way_back_that_keeps_its_findings() -> None:
@@ -2090,6 +2094,12 @@ def test_a_damaged_report_has_a_way_back_that_keeps_its_findings() -> None:
     ):
         assert said in recovery, said
     assert "Never take it from an earlier round" in recovery
+    copy = "copy the damaged report to your scratch folder"
+    assert copy in recovery
+    copied = recovery.index(copy)
+    assert copied < recovery.index("have the reviewer correct the format")
+    assert "Compare the corrected report with your copy" in recovery
+    assert "number new findings after the highest ID" in recovery
     assert "have the reviewer correct the format, then record again" in _flat(_PLAN_REVIEW.read_text()).lower()
 
     alone = _flat(_section(skill, "### Who runs it"))
