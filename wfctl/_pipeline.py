@@ -196,6 +196,11 @@ _STEP_NAMES = list(_STEPS)
 # own. `/start-session` is what the restart hook types into a cleared pane.
 _RUN_COMMANDS = ("/start-session", "/speckit.orchestrate")
 
+# Commands a hold on `implement` names in place of the step's own
+# (`_evidence.TestingHold`). Apart from `_LOOSE_COMMANDS`, since that tuple
+# holds `/end-session`, which must not count as moving the pipeline.
+_HOLD_COMMANDS = ("/testing-review", "/test-planning")
+
 
 def pipeline_commands(repo_root: Path) -> frozenset[str]:
     """Every command that moves the pipeline, as a person would type it.
@@ -203,12 +208,13 @@ def pipeline_commands(repo_root: Path) -> frozenset[str]:
     The prompt hook compares a prompt's first word against these to record
     whether a pipeline command started the turn (#1009, research R7). It holds
     each step's command, each built-in pass's, each pass this repository
-    declares in `wfctl.json`, and the two in `_RUN_COMMANDS`. Read from the
-    table rather than kept as a list, so a declared pass is never missed.
+    declares in `wfctl.json`, and those in `_RUN_COMMANDS` and
+    `_HOLD_COMMANDS`. Read from the table rather than kept as a list, so a
+    declared pass is never missed.
     """
     from wfctl import _declared
 
-    commands = set(_RUN_COMMANDS)
+    commands = {*_RUN_COMMANDS, *_HOLD_COMMANDS}
     for step in _STEPS.values():
         commands.add(step.command)
         commands.update(sub.command for sub in step.sub_steps if sub.command)
@@ -418,12 +424,23 @@ class _PipelineStep:
     # `Assessment.approval`. Read by `_derive_attention`, never emitted on the
     # step, since `attention` is where the payload says a person is needed.
     approval: str | None = None
+    # What the step routes to in place of its own command, from the reader's
+    # `Assessment.command`. Not emitted on the step, since `next_command`
+    # already carries it.
+    hold_command: str | None = None
     # Always present, always complete — every pass this step has, including a
     # settled-away one (FR-020). Empty only for a step with no pass, built-in
     # or declared. A report built with no spec dir still lists every pass,
     # each `pending`, since a pass is declared per repository and not per
     # feature directory.
     sub_steps: list[_PipelineSubStep] = field(default_factory=list)
+
+    @property
+    def hold(self) -> tuple[str, bool] | None:
+        """The hold's command and whether the run stays automatic, as
+        `next_step_content` takes it. It stays automatic unless a person has to
+        act first."""
+        return None if self.hold_command is None else (self.hold_command, self.approval is None)
 
 
 def _infer_steps(
@@ -527,6 +544,7 @@ def _infer_steps(
         step_state = _PipelineStep(
             name, reading.state, reading.renders(), reading.reason,
             progress=_evidence.step_progress(name, ev), approval=reading.approval,
+            hold_command=reading.command,
         )
         step_state.sub_steps = _pass_states(
             name, passes_by_step.get(name, ()), ev, reading.state, claims,
@@ -892,6 +910,8 @@ def _apply_block_hold(
         step.reason = block.reason
         step.annotation = f"blocked: host refused {block.action}"
         step.remedy = _block_remedy(step.name, block.action)
+        # The block is the reason now, so the reader's route goes with its reason.
+        step.hold_command = None
     return steps, by_step
 
 
@@ -949,8 +969,15 @@ def next_step_content(
     auto_approve: bool = False,
     block_action: str | None = None,
     verify_command: str = "wfctl verify",
+    hold: tuple[str, bool] | None = None,
 ) -> tuple[str, bool]:
     """Return (command, auto_flag) for the given pipeline step.
+
+    `hold` is the step's own `_PipelineStep.hold`, returned as it is before
+    `blocked` is read. The held step has a reason too, and that reason would
+    send the agent to the step's own command, which is the one the hold is there
+    to stop. `_apply_block_hold` has already cleared it on a blocked step, so a
+    host block still comes first.
 
     `outstanding` is the pass holding `step` up, when one is (FR-007) —
     computed by the caller via `_outstanding_pass`, for the reason `blocked` is
@@ -1020,6 +1047,8 @@ def next_step_content(
     `tasks.md` itself, for the same reason `blocked` is passed rather than
     recomputed — one read of the evidence, held by the caller already.
     """
+    if hold is not None:
+        return hold
     if blocked and step in _STEPS:
         if outstanding is not None and block_action == outstanding.name:
             if outstanding.command is None:
@@ -1330,6 +1359,7 @@ def build_report(
         outstanding=outstanding, auto_approve=granted,
         block_action=block.action if block is not None else None,
         verify_command=verify_command_for(ev),
+        hold=next((s.hold for s in raw if s.name == name), None),
     )
     # After the routing call above, for the reason `manual_pass_reason` gives.
     # Written onto the step rather than kept beside the payload: `resume` and

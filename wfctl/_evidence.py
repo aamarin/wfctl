@@ -115,11 +115,18 @@ class Assessment(NamedTuple):
     step's own row decides that.
 
     `approval` is the command a person runs to clear a hold the agent can't,
-    such as the review group's sign-off past its round cap. Status reports it
+    such as the review group's sign-off past its round cap. When no command
+    clears it, it says what the person does instead. Status reports it
     as `attention` kind `approval`, which stops an unattended run
     (`1009-hold-names-person-approval`). A reader that sets it also sets
     `reason`. A hold the agent clears by itself, such as brainstorm waiting on
     a record, leaves it None.
+
+    `command` is what the step routes to when its own command can't clear the
+    hold. An unreviewed test plan is the case: `/speckit.implement` would start
+    the code the hold is there to stop, so the reader names the review instead
+    (`1367-implement-reader-holds-unreviewed-plan`). A reader that sets it also
+    sets `reason`.
     """
 
     state: State
@@ -128,6 +135,7 @@ class Assessment(NamedTuple):
     remedy: str | None = None
     on_finish: Continuation | None = None
     approval: str | None = None
+    command: str | None = None
 
     def renders(self) -> str | None:
         """What a view shows for this step."""
@@ -280,6 +288,21 @@ def blocks(verdict: Verdict, source: Source) -> bool:
     return verdict == "unsatisfied"
 
 
+class TestingHold(NamedTuple):
+    """Why implementation waits for a testing review, and what clears it.
+
+    `approval` is None when the agent can clear the hold by running `command`,
+    and otherwise says what a person does. `plan` is the planned part's identity,
+    or None with no plan, so the stall digest moves when the plan is refined and
+    the reason stays the same.
+    """
+
+    reason: str
+    command: str
+    approval: str | None
+    plan: str | None
+
+
 @dataclass(frozen=True)
 class Evidence:
     """The reads the walk already performed before its loop, given a name.
@@ -352,6 +375,10 @@ class Evidence:
     # `_TasksOpen.uncopied`: the tasks read open only because the completion
     # record holds no copy. Defaulted for the same reason as `agent_dir`.
     uncopied_record: bool = False
+    # Read only while a task is open, since it decides whether implementation
+    # may start and a finished branch isn't reopened for it. None when nothing
+    # holds.
+    testing_hold: TestingHold | None = None
     # The guard's reading of which groups haven't reviewed HEAD, through the
     # function the guard calls (`review-step-reads-guard-state`). None until
     # `implement` reads done, since it costs git calls a branch earlier in the
@@ -1832,14 +1859,17 @@ UNTRACKED_REASON = (
     "checks wfctl doesn't record aren't listed, such as a command the host "
     "refused or a run outside wfctl verify"
 )
-# The testing review has no reader with a reason of its own, so these two are
-# the list's (plan.md § Verification readiness, rule 3).
+# What the testing review entry and the hold on `implement` say. The first three
+# are the entry's, and the hold repeats them, so the two never give different
+# reasons for one review.
 TESTING_STALE = "the test plan changed since its testing review"
 TESTING_UNREVIEWED = "no testing review recorded"
 TESTING_UNCOVERED = (
     "no testing review recorded, and waiving the plan review doesn't cover it; "
-    "run `/plan-review`, which runs the testing review first"
+    "run `/testing-review`"
 )
+TESTING_NO_PLAN = "no test plan to review; run `/test-planning`"
+TESTING_UNREADABLE = "can't read the findings in testing-review.md; run `/testing-review`"
 # The scans the pipeline holds a step on (`_scan_hold`), in pipeline order.
 _CHECKED_SCANS = ("clarify", "plan-review", "analyze")
 _PLANNED_REVIEW = re.compile(
@@ -2139,6 +2169,48 @@ def _testing_review_check(spec_dir: Path, plan_waived: bool) -> Check:
     return Check(name, "current", "this-change", "", None)
 
 
+def _testing_hold(spec_dir: Path) -> TestingHold | None:
+    """What keeps implementation from starting on this test plan, or None.
+
+    Only an exception for the plan review brings it up. Without one,
+    `/plan-review` runs the testing review and holds the plan step itself. A
+    sign-off isn't an exception, since it accepts an edit to a reviewed plan.
+
+    `_testing_review_check` decides whether the review is current, so the hold
+    and the readiness list can't disagree about that. A current review can still
+    have left a BLOCKER open, which the list doesn't show, so the report is read
+    too. An `answered:` line isn't read here: the reviewer closes a finding, and
+    an answer the agent wrote down is what the reviewer checks.
+    """
+    from wfctl.evidence._findings import FindingsRefused
+    from wfctl.evidence._rounds import TESTING, load_report
+
+    if "plan.plan-review" not in _design_exceptions.passes(spec_dir):
+        return None
+    path = spec_dir / "test-plan.md"
+    if not _file_exists(path):
+        return TestingHold(TESTING_NO_PLAN, "/test-planning", None, None)
+    plan = _plan_review.planned_part_identity(path)
+    check = _testing_review_check(spec_dir, plan_waived=True)
+    if check.state != "current":
+        return TestingHold(check.reason, "/testing-review", None, plan)
+    try:
+        _, findings = load_report(spec_dir, TESTING)
+    except FindingsRefused:
+        return TestingHold(TESTING_UNREADABLE, "/testing-review", None, plan)
+    blockers = ", ".join(
+        f.id for f in findings if (f.severity, f.status) == ("blocker", "open")
+    )
+    if not blockers:
+        return None
+    return TestingHold(
+        f"the testing review left a BLOCKER open: {blockers}", "/testing-review",
+        # Not "answer them in testing-review.md": only the reviewer writes that
+        # file, and an answer typed into it would be overwritten.
+        f"tell the agent how to settle {blockers}, described in testing-review.md", plan,
+    )
+
+
 def _scan_check(spec_dir: Path, step: str) -> Check:
     """`scan_reason`, which holds the step until its scan shows it ran.
 
@@ -2268,6 +2340,9 @@ def build_evidence(
         light_declared=light_list(repo_root) is not None,
         agent_dir=agent_dir,
         uncopied_record=tasks_open.uncopied,
+        testing_hold=(
+            _testing_hold(spec_dir) if tasks_open.open and not tasks_open.uncopied else None
+        ),
         no_spec=_design_exceptions.spec_in_effect(spec_dir),
         stale_no_spec=(
             _design_exceptions.spec_artifact(spec_dir)
@@ -3198,6 +3273,12 @@ def implement(ev: Evidence) -> Assessment:
             # story that shipped, and only someone checking the tree can tell.
             reason = _UNCOPIED_RECORD
             return Assessment("in_progress", reason, f"{tally}  {reason}" if tally else reason)
+        if ev.testing_hold is not None:
+            hold = ev.testing_hold
+            return Assessment(
+                "in_progress", hold.reason, f"{tally}  {hold.reason}" if tally else hold.reason,
+                approval=hold.approval, command=hold.command,
+            )
         return Assessment("in_progress", None, tally)
     # Tasks read complete. Before #69 that was the whole check, and both routes
     # to it are written by the agent doing the work. A configured definition of

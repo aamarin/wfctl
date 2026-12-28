@@ -464,6 +464,7 @@ def test_every_view_names_the_command_that_clears_the_hold(
     """C5 [O7]. `next-step.md` is the file an agent acts on, and `next` and
     `resume` both write it. If either one missed the hold, the agent would start
     the code `status` says to wait for."""
+    assert runner.invoke(app, ["start"]).exit_code == 0
     branch.skip_plan_review()
     branch.test_plan(state)
     if blocker:
