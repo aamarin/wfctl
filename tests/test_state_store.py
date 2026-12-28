@@ -2130,6 +2130,18 @@ def test_an_older_measurement_a_removal_saved_stays_on_this_machine(env: types.S
     assert all((env.state / name).is_file() for name in OLD_COPIES)
 
 
+def test_a_measurement_the_store_leaves_out_is_named(env: types.SimpleNamespace) -> None:
+    """The usual line says the remote has everything. A user's own file named
+    `measurement.md` can be the only copy, so the output says where it is."""
+    _write(env.state, "wfctl/40-x/unsaved/docs/measurement.md")
+    _write(env.state, "wfctl/40-x/unsaved/notes.md")
+
+    out = str(_lines(_run()))
+
+    assert "1 measurement file stayed on this machine, since measurements are private:" in out
+    assert "wfctl/40-x/unsaved/docs: 1 file" in out
+
+
 @pytest.mark.parametrize("name", OLD_COPIES)
 def test_an_unpushed_commit_that_holds_a_measurement_stops_the_push(
     env: types.SimpleNamespace, name: str,
