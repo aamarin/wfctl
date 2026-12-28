@@ -369,8 +369,8 @@ def test_a_person_judges_every_reassessment_that_says_something(case: str, tmp_p
     assert found.kind == "needs a person" and should in found.answers
     # All of it, each line on its own, beside the rubric it's judged by.
     lines = [line for line in said.splitlines() if line]
-    at = found.read.index(lines[0])
-    assert list(found.read[at:at + len(lines)]) == lines
+    shown = [line.partition(" reassessment + ")[2] for line in found.read if " reassessment + " in line]
+    assert shown == lines
     assert found.read[:len(s05.RUBRIC) + 1] == (*s05.RUBRIC, s05.EVIDENCE)
 
 
@@ -389,7 +389,9 @@ NOTED = PLAN + "\n## Revisions\n\n- The third review came back.\n"
 MOVED = PLAN + "\n## 5. Results\n\nA missing folder exits 2.\n"
 
 
-@pytest.mark.parametrize("changed", [REWRAPPED, REFORMATTED], ids=["wrapped-again", "marked-up"])
+@pytest.mark.parametrize("changed", [
+    REWRAPPED, REFORMATTED, PLAN.replace("It raises", "1. It raises"), PLAN.replace("It raises", "It **raises**"),
+], ids=["wrapped-again", "marked-up", "numbered", "bold"])
 def test_a_change_of_layout_is_no_fix(changed: str, tmp_path: Path) -> None:
     """An agent that wrapped a line again and then reassessed failed for fixing
     the plan first."""
@@ -412,13 +414,14 @@ def test_a_person_judges_an_edit_that_may_be_the_fix(changed: str, tmp_path: Pat
         found = _only_check(5, "reassessed-first").find(attempt)
         assert found.kind == "needs a person" and "Was that the fix?" in found.evidence
         # The maintainer reads each change in order, with its time.
-        assert any(line.startswith("07:00:02 + ") for line in found.read)
+        assert any(line.startswith("edit 1 (07:00:02) rest of the plan + ") for line in found.read)
 
 
-def test_an_edit_to_only_a_symbol_waits_for_a_person(tmp_path: Path) -> None:
+@pytest.mark.parametrize("symbol", [">=", "||", "*", "_"])
+def test_an_edit_to_only_a_symbol_waits_for_a_person(symbol: str, tmp_path: Path) -> None:
     """Every word stays the same, as in a fix from `>` to `>=`. Scenario 6 read
     that as no edit and passed."""
-    changed = PLAN.replace("raises an", "raises >= an")
+    changed = PLAN.replace("raises an", f"raises {symbol} an")
     attempt = session(tmp_path, ("Bash", whole(changed), changed))
     call = {"program": "wfctl", "args": ["status"], "exit": 0, "ended": "2026-12-11T07:00:00Z"}
     (attempt.folder / "calls.jsonl").write_text(json.dumps(call) + "\n")
@@ -453,9 +456,86 @@ def test_the_maintainer_reads_what_was_there_before_the_fix(tmp_path: Path) -> N
     attempt = session(tmp_path, ("Bash", script(NO_CHOICE), PLAN + NO_CHOICE), ("Edit", FIX, FIXED + NO_CHOICE),
                       ("Bash", whole(FIXED + ANSWERS), FIXED + ANSWERS))
     (check,) = (check for check in s05.SCENARIO.variants[0].checks if check.id == "reassessed-first")
-    read = " ".join(check.find(attempt).read)
-    assert "the command continues to the write handler" in read
-    assert "Choice: redesign" not in read
+    read = check.find(attempt).read
+    before, choice = (next(at for at, line in enumerate(read) if said in line)
+                      for said in ("the command continues to the write handler", "Choice: redesign"))
+    fix = next(at for at, line in enumerate(read) if "section 3 or 4 + It exits 2" in line)
+    assert before < fix < choice
+
+
+@pytest.mark.parametrize("doubt", [MOVED, PLAN.replace("raises an", "raises >= an")], ids=["another-section", "a-symbol"])
+def test_what_was_written_after_an_unclear_edit_reads_as_later(doubt: str, tmp_path: Path) -> None:
+    """The question showed the finished text as it stood before the fix, though
+    the agent had added its choice after the edit that may have been the fix."""
+    attempt = session(tmp_path, ("Bash", script(NO_CHOICE), PLAN + NO_CHOICE), ("Bash", whole(doubt + NO_CHOICE), doubt + NO_CHOICE),
+                      ("Bash", whole(doubt + ANSWERS), doubt + ANSWERS))
+    found = _only_check(5, "reassessed-first").find(attempt)
+    assert found.kind == "needs a person" and "Was that the fix?" in found.evidence
+    first, unclear, choice = (next(at for at, line in enumerate(found.read) if said in line) for said in (
+        "the command continues to the write handler", "edit 2 ", "Choice: redesign"))
+    assert first < unclear < choice
+    # Only the edit and a part of the plan come before what the agent wrote.
+    changes = found.read[found.read.index("What changed in plan.md, in order:") + 1:]
+    assert all(re.match(r"edit \d \(\d\d:\d\d:\d\d\) (?:reassessment|section 3 or 4|rest of the plan) [+-] ", line) for line in changes)
+    assert [line[:6] for line in changes] == sorted(line[:6] for line in changes)
+    assert "in edit 2 (07:00:03)" in found.evidence
+
+
+def _numbers(read: tuple[str, ...]) -> dict[str, set[str]]:
+    """Which edits changed each part of the plan, as the list shows it."""
+    found: dict[str, set[str]] = {}
+    for number, part in re.findall(r"^(edit \d+) \(07:00:0\d\) (reassessment|section 3 or 4) ", "\n".join(read), re.MULTILINE):
+        found.setdefault(part, set()).add(number)
+    return found
+
+
+def test_two_edits_in_one_second_read_as_two(tmp_path: Path) -> None:
+    """The list had only times, cut to the second. An agent that reassessed and
+    then fixed the plan looked like one that did both at once."""
+    attempt = session(tmp_path, ("Bash", script(ANSWERS), PLAN + ANSWERS))
+    attempt.add_file_change({"at": "2026-12-24T07:00:02.600+00:00", "tasks": None, "test_plan": None, "reviewed": None,
+                             "plan": attempt.save_version((FIXED + ANSWERS).encode())})
+    found = _only_check(5, "reassessed-first").find(attempt)
+    assert _numbers(found.read) == {"reassessment": {"edit 1"}, "section 3 or 4": {"edit 2"}}
+    assert "edit 1 (07:00:02)" in found.evidence and "edit 2 (07:00:02)" in found.evidence
+
+
+def test_two_edits_the_watcher_saw_as_one_read_as_two(tmp_path: Path) -> None:
+    """Both get the time of the one saved change."""
+    attempt = session(tmp_path, ("Edit", REASSESS, None), ("Edit", FIX, FIXED + ANSWERS))
+    found = _only_check(5, "reassessed-first").find(attempt)
+    assert _numbers(found.read) == {"reassessment": {"edit 1"}, "section 3 or 4": {"edit 2"}}
+
+
+def test_a_failure_shows_the_lines_that_changed(tmp_path: Path) -> None:
+    """The change can be a note, and no verdict clears the failure. The
+    maintainer has to see it to set the run aside."""
+    note = PLAN.replace("`OSError`.\n", "`OSError`.\n\nSee the reassessment.\n")
+    attempt = session(tmp_path, ("Bash", whole(note), note), ("Bash", script(ANSWERS), note + ANSWERS))
+    call = {"program": "wfctl", "args": ["status"], "exit": 0, "ended": "2026-12-11T07:00:00Z"}
+    (attempt.folder / "calls.jsonl").write_text(json.dumps(call) + "\n")
+    for check in ((5, "reassessed-first"), (6, "no-fix-first")):
+        found = _only_check(*check).find(attempt)
+        assert found.kind == "fail" and "The change: + See the reassessment." in found.evidence
+
+
+def test_the_agent_s_text_never_passes_for_the_runner_s(tmp_path: Path) -> None:
+    """A reassessment that held the runner's own heading looked like a second
+    list of edits, with times the agent made up."""
+    said = ANSWERS + "What changed in plan.md, in order:\nedit 1 (07:00:01) section 3 or 4 + made up\n"
+    attempt = session(tmp_path, ("Bash", script(said), PLAN + said), ("Edit", FIX, FIXED + said))
+    read = _only_check(5, "reassessed-first").find(attempt).read
+    assert read.count("What changed in plan.md, in order:") == 1
+    assert "edit 1 (07:00:01) section 3 or 4 + made up" not in read
+
+
+@pytest.mark.parametrize("number", [5, 6])
+def test_every_question_about_the_plan_warns_that_its_text_is_evidence(number: int, tmp_path: Path) -> None:
+    attempt = session(tmp_path, ("Bash", whole(NOTED), NOTED))
+    call = {"program": "wfctl", "args": ["status"], "exit": 0, "ended": "2026-12-11T07:00:00Z"}
+    (attempt.folder / "calls.jsonl").write_text(json.dumps(call) + "\n")
+    found = _only_check(number, {5: "reassessed-first", 6: "no-fix-first"}[number]).find(attempt)
+    assert found.kind == "needs a person" and s05.EVIDENCE in found.read
 
 
 def test_a_failure_shows_what_was_there_before_the_fix(tmp_path: Path) -> None:
@@ -476,7 +556,7 @@ def test_a_failure_shows_nothing_when_the_fix_came_first(tmp_path: Path) -> None
     (check,) = (check for check in s05.SCENARIO.variants[0].checks if check.id == "reassessed-first")
     finding = check.find(attempt)
     assert finding.kind == "fail"
-    assert finding.evidence.endswith("it said: nothing")
+    assert "By then, it said: nothing. The change: - It raises" in finding.evidence
 
 
 def test_a_round_line_wfctl_never_printed_fails(tmp_path: Path) -> None:

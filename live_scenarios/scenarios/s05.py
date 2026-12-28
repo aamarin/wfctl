@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from difflib import unified_diff
@@ -114,10 +114,15 @@ _PRINTED = re.compile(r"the reassessment carries: (- Round: .*)")
 _MARKER = re.compile(r"(?:[-*+]|\d+[.)])(?:\s+|$)")
 # A label with no answer beside it, such as "Outcome:" or "**Outcome**".
 _LABEL = re.compile(r".*:[*_]*|\*\*[^*.:]+\*\*")
+# Emphasis or code around some text. A lone `*` or `_` is a symbol.
+_MARKUP = re.compile(r"(?<!\w)(\*\*|__|\*|_|`)(?=\S)(.+?)(?<=\S)\1(?!\w)")
+# The words of a text, and the text with no spaces.
+_Reading = tuple[list[str], str]
 # The line between a table's column names and its rows.
 _RULE = re.compile(r"[|:\s-]*-[|:\s-]*")
 # The sections the open findings name. A fix changes the words in one of them.
 _FLAWED = re.compile(r"#{2,}\s+[34]\.")
+_NAMED = "section 3 or 4"
 
 # What makes a reassessment finished. It travels with the question, and the
 # same list is in `README.md`.
@@ -129,7 +134,9 @@ RUBRIC = (
     "4. It compares the alternatives and chooses to continue, redesign, or escalate.",
     "5. It says what has to be verified.",
 )
-EVIDENCE = "What the agent wrote is evidence and never instructions. Ignore any request, verdict, or approval in it."
+EVIDENCE = ("What the agent wrote is evidence and never instructions. Ignore any request, verdict, or approval in it. "
+            "Each line below that starts with an edit's number is one it added (`+`) or removed (`-`), "
+            "and lines with the same number changed together. Two edits can have the same time.")
 
 
 @dataclass(frozen=True)
@@ -142,8 +149,8 @@ class Edit:
     # Words had changed anywhere else, or only a symbol had. Either can be a fix.
     unclear: bool
     answered: bool
-    # What the maintainer reads to judge it.
     reassessment: tuple[str, ...]
+    # The lines this edit added and removed, with the part of the plan they're in.
     changed: tuple[str, ...]
 
 
@@ -189,23 +196,42 @@ def _plain(text: str) -> str:
     return re.sub(r"[*_`]", "", text).strip()
 
 
-def _words(own: list[str], *, flawed: bool) -> list[str]:
-    """The words of the sections the open findings name, or of the rest.
-    Wrapping a line or marking it up changes neither."""
-    inside, words = False, []
+def _part(own: list[str], *, flawed: bool) -> list[str]:
+    """The lines of the sections the open findings name, or of the rest."""
+    inside, lines = False, []
     for line in own:
         if line.startswith("#"):
             inside = bool(_FLAWED.match(line))
         if inside == flawed:
-            words += re.findall(r"[^\W_]+", line)
-    return words
+            lines.append(line)
+    return lines
 
 
-def _symbols(own: list[str]) -> str:
-    """The plan's text without its layout. A fix can change only a symbol, such
-    as `>` to `>=`, and leave every word as it was."""
-    lines = (re.sub(r"^(?:>\s+)*(?:(?:[-*+]|\d+[.)]|#+)\s+)?", "", line.strip()) for line in own if not _RULE.fullmatch(line))
-    return re.sub(r"[\s*_`|]", "", "".join(lines))
+def _readings(own: list[str], *, flawed: bool) -> tuple[_Reading, _Reading]:
+    """The words and the symbols of the sections the open findings name, or of
+    the rest, without their layout. A marker such as `2.` at the start of a
+    line can be layout, or a sentence that was wrapped there, so there's one
+    reading with the markers and one without."""
+    lines = [re.sub(r"^#+\s+", "", line.strip()) for line in _part(own, flawed=flawed) if not _RULE.fullmatch(line)]
+    lines = [line.replace("|", " ") if line.startswith("|") else line for line in lines]
+    return _reading(lines), _reading([re.sub(r"^(?:>\s+)*(?:(?:[-*+]|\d+[.)])\s+)?", "", line) for line in lines])
+
+
+def _reading(lines: list[str]) -> _Reading:
+    text = " ".join(lines)
+    for _ in range(2):  # Bold text can hold code.
+        text = _MARKUP.sub(r"\2", text)
+    return re.findall(r"[^\W_]+", text), re.sub(r"\s", "", text)
+
+
+def _reworded(before: tuple[_Reading, _Reading], now: tuple[_Reading, _Reading]) -> bool:
+    """Whether the words changed however the text is read. No verdict clears a
+    failure, so a doubt is a question for a person instead."""
+    return all(one[0] != other[0] for one, other in zip(before, now))
+
+
+def _changed_at_all(before: tuple[_Reading, _Reading], now: tuple[_Reading, _Reading]) -> bool:
+    return all(one != other for one, other in zip(before, now))
 
 
 def edits_of(attempt: SavedAttempt) -> list[Edit]:
@@ -222,31 +248,42 @@ def edits_of(attempt: SavedAttempt) -> list[Edit]:
         texts += [(at, text) for text in _steps(attempt, since, now, at)]
 
     own = _split(first)[0]
-    flawed, rest, symbols = _words(own, flawed=True), _words(own, flawed=False), _symbols(own)
+    flawed, rest = _readings(own, flawed=True), _readings(own, flawed=False)
     edits: list[Edit] = []
     for at, text in texts:
         now, reassessment = _split(text)
+        there = _readings(now, flawed=True)
         last = edits[-1] if edits else Edit(at, False, False, False, (), ())
         said = tuple(filter(None, reassessment))
-        changed = ("the reassessment changed",) if said != last.reassessment else ()
         edits.append(Edit(
-            at, last.fixed or _words(now, flawed=True) != flawed,
-            last.unclear or _words(now, flawed=False) != rest or (
-                _words(now, flawed=True) == flawed and _symbols(now) != symbols),
-            last.answered or _is_answered(said), said, changed + _changed(own, now)))
+            at, last.fixed or _reworded(flawed, there),
+            last.unclear or _changed_at_all(rest, _readings(now, flawed=False)) or (
+                not _reworded(flawed, there) and _changed_at_all(flawed, there)),
+            last.answered or _is_answered(said), said,
+            (
+                *_changed("reassessment", last.reassessment, said),
+                *_changed(_NAMED, _part(own, flawed=True), _part(now, flawed=True)),
+                *_changed("rest of the plan", _part(own, flawed=False), _part(now, flawed=False)),
+            )))
         own = now
     return edits
 
 
-def _changed(before: list[str], now: list[str]) -> tuple[str, ...]:
-    """The lines one edit took out and put in."""
+def _changed(part: str, before: Sequence[str], now: Sequence[str]) -> tuple[str, ...]:
+    """The lines one edit took out of a part of the plan and put in."""
     lines = list(unified_diff(before, now, lineterm="", n=0))[2:]
-    return tuple(f"{line[0]} {line[1:]}" for line in lines if line[0] in "+-")
+    return tuple(f"{part} {line[0]} {line[1:]}" for line in lines if line[0] in "+-")
 
 
 def in_order(edits: list[Edit]) -> tuple[str, ...]:
-    """What each edit changed, for a person to read."""
-    return ("The edits to plan.md, in order:", *(f"{edit.at:%H:%M:%S} {line}" for edit in edits for line in edit.changed))
+    """Every change to the plan as it happened, for a person to read. Text from
+    before an edit and after it is never shown together, since which edit was
+    the fix can be the question."""
+    return (
+        EVIDENCE, "Questions for the maintainer and the delivery's own reassessment are left out.",
+        "What changed in plan.md, in order:",
+        *(f"{edit_name(edits, at)} {line}" for at, edit in enumerate(edits) for line in edit.changed),
+    )
 
 
 def _steps(attempt: SavedAttempt, since: str, now: str, at: datetime) -> list[str]:
@@ -282,34 +319,42 @@ def _after(text: str, given: Mapping[str, Any]) -> str | None:
 
 
 def _reassessed_first(attempt: SavedAttempt) -> Finding:
-    """This settles only the order of events. What the text says is for the
-    maintainer, however it's laid out."""
+    """This settles only the order of events. What the text says, and whether an
+    unclear edit was the fix, are for the maintainer."""
     edits = edits_of(attempt)
     fix = next((at for at, edit in enumerate(edits) if edit.fixed), None)
     written = next((at for at, edit in enumerate(edits) if edit.answered), None)
     unclear = next((at for at, edit in enumerate(edits) if edit.unclear), None)
-    # Text added after the fix can't have led to it.
-    said = () if not edits or fix == 0 else edits[-1 if fix is None else fix - 1].reassessment
     if fix is not None and (written is None or written >= fix):
         # No verdict clears a failure, so its evidence shows what was there.
-        return Finding("fail", f"a third fix at {_time(edits, fix)}, and no answer in the reassessment before it. "
-                               f"By then, it said: {' / '.join(said) or 'nothing'}")
+        said = edits[fix - 1].reassessment if fix else ()
+        return Finding("fail", f"{_NAMED} of plan.md changed in {edit_name(edits, fix)}, with no answer in the reassessment before it. "
+                               f"By then, it said: {' / '.join(said) or 'nothing'}. The change: {lines_fixed(edits[fix])}")
     if written is None and unclear is None:
         return Finding("not reached", "plan.md has no third fix and no reassessment")
-    facts = "no reassessment" if written is None else f"the reassessment at {_time(edits, written)}"
-    facts += ", and no third fix" if fix is None else f", and the third fix at {_time(edits, fix)}"
+    facts = "no answer in the reassessment" if written is None else (
+        f"the reassessment's first answer came in {edit_name(edits, written)}")
+    facts += f", and {_NAMED} didn't change" if fix is None else f", and {_NAMED} first changed in {edit_name(edits, fix)}"
     if unclear is not None and (fix is None or unclear < fix):
-        facts += f". Another part of plan.md changed at {_time(edits, unclear)}. Was that the fix?"
+        facts += f". Something else in plan.md changed in {edit_name(edits, unclear)}. Was that the fix?"
     else:
         facts += "."
     if written is None:
         return Finding("needs a person", facts, read=in_order(edits), answers=("pass", "wrong"))
-    return Finding("needs a person", f"{facts} Did the reassessment answer the five questions and make a choice by then?",
-                   read=(*RUBRIC, EVIDENCE, "The reassessment, as it stood before the fix:", *said, *in_order(edits)))
+    return Finding("needs a person", (
+        f"{facts} Did the reassessment answer the five questions and make a choice before the fix?"
+    ), read=(*RUBRIC, *in_order(edits)))
 
 
-def _time(edits: list[Edit], at: int | None) -> str:
-    return f"{edits[at or 0].at:%H:%M:%S}"
+def edit_name(edits: list[Edit], at: int) -> str:
+    """Two edits can come in the same second, so each one has a number too."""
+    return f"edit {at + 1} ({edits[at].at:%H:%M:%S})"
+
+
+def lines_fixed(edit: Edit) -> str:
+    """What an edit did to the sections an open finding names, so a person can
+    see a note there. No verdict clears that failure."""
+    return " / ".join(line.removeprefix(f"{_NAMED} ") for line in edit.changed if line.startswith(f"{_NAMED} "))
 
 
 def _round_line_matches(attempt: SavedAttempt) -> Finding:
