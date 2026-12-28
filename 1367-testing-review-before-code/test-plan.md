@@ -138,4 +138,45 @@ Reviewed: test-plan.md (planned part) 7e9540e8edc6c2e71aa6bbf31afef8baa0e28f1d o
 
 ## Implementation
 
-Pending: implementation hasn't started.
+Coverage: branch, `pytest --cov=wfctl --cov-branch` on `tests/test_testing_review_hold.py`, `tests/test_status_checks.py`, `tests/test_pipeline_commands.py`, `tests/test_testing_review_skill.py`, and `tests/test_stall.py`, read against the lines this branch changes in `wfctl/`
+
+The code follows two corrections the maintainer approved on 2026-12-28, after the last review of this plan. The contracts still have the older wording.
+
+1. PR-041: `contracts/testing-review-command.md` starts no reviewer while a BLOCKER is open on an unchanged plan, so a deferral could never be closed. The skill now starts the reviewer once every open BLOCKER has an `answered:` line. C9 and C22 test the limits.
+2. PR-042: `contracts/status-hold.md` gives a different `attention` detail for an open BLOCKER. The code says `tell the agent how to settle <ids>, described in testing-review.md`, since only the reviewer writes that file. C21 tests the wording.
+
+### Case evidence
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C1 | tests/test_testing_review_hold.py::test_an_exception_for_the_plan_review_leaves_the_testing_review_owed | failed at 6f56a38a: `At index 1 diff: '/speckit.implement' != '/testing-review'`; passes at c2c295c3 |
+| C2 | tests/test_testing_review_hold.py::test_a_plan_refined_after_its_review_is_held_again | failed at 6f56a38a: `At index 1 diff: '/speckit.implement' != '/testing-review'`; passes at c2c295c3 |
+| C3 | tests/test_testing_review_hold.py::test_with_no_exception_the_testing_review_holds_nothing, ::test_a_signed_off_plan_review_isnt_an_exception, ::test_a_testing_review_on_its_own_doesnt_stand_in_for_the_plan_review | can't fail before: shows routing the change keeps. `wfctl fault run` F1, which removes the exception check, fails 15 tests; passes at c2c295c3 |
+| C4 | tests/test_status_checks.py::test_a_skipped_plan_review_names_the_command_that_runs_the_testing_review | failed at 6f56a38a: ``assert '`/testing-review`' in "no testing review recorded, and waiving the plan review doesn't cover it; run `/plan-review`, which runs the testing review first"``; passes at c2c295c3 |
+| C5 | tests/test_testing_review_hold.py::test_every_view_names_the_command_that_clears_the_hold | failed at 6f56a38a: `assert '/speckit.implement' == '/testing-review'`. Its setup gained `wfctl start` in 3b3b6e8c, since `next` and `resume` need a session. `wfctl fault run` F4 shows it still fails when `next` loses the hold; passes at c2c295c3 |
+| C6 | tests/test_testing_review_hold.py::test_the_auto_continue_hook_sends_the_agent_to_the_review, ::test_the_auto_continue_hook_lets_an_open_blocker_wait | failed at 6f56a38a: `assert '/testing-review' in 'Auto-approve is on and nothing on the stop list holds. Run /speckit.implement now.'`, and for an open BLOCKER the hook returned `'decision': 'block'`; passes at c2c295c3 |
+| C7 | tests/test_testing_review_hold.py::test_a_change_with_no_spec_routes_as_before, ::test_finished_tasks_route_as_before, ::test_a_completion_record_with_no_copy_keeps_its_own_reason, ::test_a_host_block_comes_before_the_hold | can't fail before: shows routing the change keeps. `wfctl fault run` F2, which holds whatever the tasks say, fails the first three; passes at c2c295c3 |
+| C8 | tests/test_testing_review_skill.py::test_the_testing_review_command_ships_and_points_to_the_pre_code_mode, ::test_every_command_the_hold_names_ships_and_moves_the_pipeline | failed at 6333a23e: `AssertionError: no commands/testing-review.md in the bundle`; the second failed at 6f56a38a, since neither command was in `pipeline_commands`; passes at c2c295c3 |
+| C9 | tests/test_testing_review_skill.py::test_the_testing_review_says_how_it_runs_on_its_own, ::test_an_open_blocker_on_its_own_path_goes_to_the_person_right_away, ::test_the_reviewer_runs_again_only_once_every_open_blocker_has_an_answer, ::test_running_it_with_no_exception_leaves_the_plan_review_required | failed at 530e8d54: `AssertionError: no entry for /testing-review`; passes at c2c295c3 |
+| C10 | tests/test_testing_review_skill.py::test_implement_names_the_review_an_unreviewed_plan_needs, ::test_implement_stops_on_an_open_blocker_before_it_checks_the_inputs, ::test_implement_says_what_the_exception_covers | failed at a615dd86: ``assert '`/testing-review` with the exception, or `/plan-review` without it' in 'Anything else: stop, quote the section, and name `/plan-review`. ...'``; passes at c2c295c3 |
+| C11 | tests/test_testing_review_hold.py::test_the_testing_review_has_no_waiver | can't fail before: wfctl already refused both names, and the change keeps that; passes at c2c295c3 |
+| C12 | walkthrough | not run: it costs money and waits for approval. Decides: maintainer |
+| C13 | walkthrough | not run: it costs money and waits for approval. Decides: maintainer |
+| C14 | tests/test_testing_review_skill.py::test_the_record_says_wfctl_holds_implement_until_a_testing_review, ::test_the_record_says_which_stops_rely_on_the_agent | can't fail before: the record was amended during planning, before the tests; passes at c2c295c3 |
+| C15 | tests/test_testing_review_skill.py::test_the_contracts_implement_row_and_the_command_state_the_same_stops | failed at a615dd86: the assertion that the row holds `` `/testing-review` with the exception, or `/plan-review` without it ``; passes at c2c295c3 |
+| C16 | tests/test_testing_review_hold.py::test_the_stall_digest_moves_when_the_held_plan_does | failed at 6f56a38a: all six digests were `d6287f00aae0`; passes at c2c295c3 |
+| C17 | walkthrough | not run: it costs money and waits for approval. Decides: maintainer |
+| C18 | tests/test_testing_review_hold.py::test_a_turn_started_with_a_hold_command_goes_on_to_the_next_one | failed at 6f56a38a: `assert (None is not None)`; passes at c2c295c3 |
+| C19 | tests/test_testing_review_skill.py::test_the_paragraphs_around_the_stops_name_both_reviews, ::test_plan_review_says_an_exception_leaves_the_testing_review_owed | failed at a615dd86: `assert 'The testing review is still required, and wfctl holds the implement step until ...' in ...`; passes at c2c295c3 |
+| C21 | tests/test_testing_review_hold.py::test_an_open_blocker_waits_for_a_person, ::test_only_an_open_blocker_holds_after_a_current_review, ::test_an_open_blocker_adds_nothing_where_the_hold_doesnt_apply | failed at 6f56a38a: `At index 1 diff: '/speckit.implement' != '/testing-review'`. `wfctl fault run` F5, F6, and F7 fail 4, 7, and 3 tests; passes at c2c295c3 |
+| C22 | tests/test_testing_review_hold.py::test_an_answer_alone_never_lifts_the_hold, ::test_a_closed_blocker_needs_a_review_of_the_plan_as_it_is_now | failed at 6f56a38a: `At index 1 diff: '/speckit.implement' != '/testing-review'`; passes at c2c295c3 |
+| C23 | tests/test_testing_review_hold.py::test_a_report_wfctl_cant_read_holds_the_step, ::test_a_bad_byte_in_a_findings_prose_changes_nothing | failed at 6f56a38a: `At index 1 diff: '/speckit.implement' != '/testing-review'`; passes at c2c295c3 |
+| C24 | tests/test_testing_review_hold.py::test_a_task_list_with_no_boxes_is_held_without_a_tally, for O1 | can't fail before: the gap analysis added it after the code was committed; passes at dc888bca |
+
+### Gaps
+
+The analysis found no decision in the changed lines with a branch no test took. Coverage can't see a conditional written on one line, so those were read by hand:
+
+| Gap | Where | Disposition |
+| --- | --- | --- |
+| G1 | wfctl/_evidence.py, `implement`, the held step's annotation when `tasks.md` has no checkbox and there's no tally | supplemental case C24 |
