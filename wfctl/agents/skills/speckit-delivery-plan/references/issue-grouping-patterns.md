@@ -43,7 +43,7 @@ workflow.
 - Issue C: `[338] Scenario activation and validation`
 
 Each issue closes with its own PR. If a parent epic issue exists, the final PR may
-also close the parent after all child issues are complete.
+also close the parent, under the condition Pattern 4 gives.
 
 ---
 
@@ -92,8 +92,9 @@ Parent issue (#251): umbrella, stays open until all PRs merge
 - PR 2 description: `Closes #266`
 - PR 3 description: `Closes #267, Closes #251`
 
-The parent close is allowed only on the final PR and only when the parent issue's
-acceptance criteria are fully satisfied.
+A PR that delivers only part of its issue says `Part of` instead. The parent close
+is allowed only on the final PR, and only when every parent acceptance criterion and
+the epic's goal have evidence.
 
 ---
 

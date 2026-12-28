@@ -26,12 +26,19 @@ detects the environment and determines the base branch, and its Option 2 ends at
 git push -u origin <feature-branch>
 ```
 
-Pick up there. Two notes on running it from here:
+Pick up there. Three notes on running it from here:
 
 - A reader who said "open a PR" has already answered its Step 4 menu. Do not ask
   the four options again — take Option 2 and run the rest.
 - Its Step 1 still applies in full. A description written against a failing suite
   describes something that does not work yet.
+- Before its push, read the message of each commit the branch adds, and do the
+  same before each later push. GitHub closes an issue named with a closing keyword
+  in a commit message once the commit reaches the default branch, whatever the PR
+  body says. If a commit would close an issue the PR only partly delivers, reword
+  it before you push it. A reworded commit and every commit after it get new IDs,
+  so each review group has to review it again. That's why this check comes before
+  Step 1.
 
 Then this skill runs in this order: the review panel (Step 1), the pre-open
 checks with `/pre-open`, and only then the body (Steps 2 - 5). The pre-open
@@ -855,10 +862,10 @@ own link, if it draws one, is not this field.
 
 A PR that says `Part of` closes nothing, so its list is empty. If the list
 names an issue the PR only partly delivers, take the closing keyword out of the
-body. GitHub also closes an issue named with a closing keyword in a commit message
-once the commit reaches the default branch. Read the messages of the branch's
-commits too. If one closes an issue the PR only partly delivers, reword it before
-you push it, or tell the maintainer if it's already pushed.
+body. The list leaves out a keyword in a commit message. If a pushed commit has
+one for an issue the PR only partly delivers, don't rewrite the pushed commit. Tell
+the maintainer that the merge will close the issue, and that someone has to reopen
+it.
 
 An empty sidebar here is this step unfinished, not a PR that happens to have no
 attributes.

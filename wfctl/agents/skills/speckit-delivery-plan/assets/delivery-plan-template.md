@@ -17,8 +17,8 @@
 **PR closes**: `{Closes #{issue-for-this-PR}}`, or `Part of #{issue-for-this-PR}`
 if the PR delivers only part of it
 
-If this is the final PR for a parent epic and all parent acceptance criteria are
-satisfied, add the parent close separately: `{Closes #{parent}}`.
+If this is the final PR for a parent epic, and every parent acceptance criterion
+and the epic's goal have evidence, add the parent close separately: `{Closes #{parent}}`.
 
 ---
 

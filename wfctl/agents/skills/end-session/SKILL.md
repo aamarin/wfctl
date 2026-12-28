@@ -289,7 +289,9 @@ same close as the hook; nothing here can tell the two apart, and it does not try
    On no, leave them as-is and note it in the report.
 
 7. **Ask before touching the tracker.** Ask the user: "Update the issue tracker —
-   close it (work complete), add a progress comment (partial), or skip?" Act on
+   close it (work complete), add a progress comment (partial), or skip?"
+   Recommend closing it only if every criterion and the goal have evidence, or the
+   user accepted the gap. Act on
    their choice with `wfctl issue` (skip silently if no tracker is configured or a
    verb is unsupported — `wfctl issue` no-ops in both cases). The branch's issue
    key is already known — `wfctl status` prints it. Verbs are backend-agnostic
