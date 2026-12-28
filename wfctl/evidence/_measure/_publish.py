@@ -106,10 +106,10 @@ class _Remote:
             found = next((line.split("\t")[0] for line in listed.splitlines() if line.endswith(f"\t{self.ref}")), "")
             if not found:
                 raise Failed(f"{self.remote} has no branch {self.ref.removeprefix('refs/heads/')}")
-            if self._has(found):
-                return found
-            # Without `--refmap=`, this also updates the clone's `origin/main`,
-            # and syncs that run at once fail on its lock.
+            # Even when the clone has the commit. A download that was cut off, or
+            # is still running, can leave it there without its files, and a
+            # fetch gets what's missing. Without `--refmap=`, it also updates the
+            # clone's `origin/main`, and syncs that run at once fail on its lock.
             self._network("fetch", "--refmap=", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules",
                           self.remote, self.ref)
             if self._has(found):

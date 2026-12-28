@@ -21,6 +21,7 @@ Checked with Git 2.43 in scratch repositories, unless a file is named:
 - `git cat-file --filters` doesn't run that filter when it reads a file back. `git checkout-index` does.
 - If `.gitattributes` names a filter the clone doesn't define, `git update-index` stores the file unchanged and exits 0. The same happens when the filter's command is a relative path and the filter isn't marked `required`, since the command isn't in the temporary folder.
 - `git fetch` with a branch name also updates the clone's record of that branch, such as `origin/main`, and fails if another process is updating it. With `--refmap=`, it doesn't update it.
+- When a small fetch is cut off, the clone can keep the commit without its files. Another `git fetch` of the branch downloads what's missing.
 - If the clone has a `git replace` for a commit, Git reads the other commit in its place. With `GIT_NO_REPLACE_OBJECTS` set, it reads the original.
 - `git commit-tree` ignores `commit.gpgSign`, and signs when it's given `-S`. If the key can't be read, it exits 1 and makes no commit.
 - `git update-index` runs the clone's `post-index-change` hook even on another index. `git push` runs `pre-push`.
@@ -42,7 +43,7 @@ wfctl builds the commit apart from the clone's files, on top of the remote's lat
 
 One attempt runs these steps:
 
-1. Ask the remote for its branch's latest commit, and fetch it if the clone doesn't have it. The branch is the upstream of the one the clone has checked out.
+1. Ask the remote for its branch's latest commit, and fetch it. wfctl fetches even when the clone has that commit, since a fetch that was cut off can leave a commit without its files. The branch is the upstream of the one the clone has checked out.
 2. Read that commit into a temporary index, with a temporary folder as the working copy. Both are in the clone's `.git` folder, which only holds what the clone already has.
 3. Read each branch's three measurement files from this machine, under that branch's lock.
 4. Compare them with the remote's copy, and leave out a branch that must not be replaced.
@@ -123,6 +124,7 @@ The graphs have the same number of arrows. The sync's last arrow moves from the 
 
 - Add another check to the baseline. We didn't choose this because each check covers one state of the clone, and three reviews each found one more.
 - Clone the private repository into a folder of wfctl's own. We didn't choose this because it needs a second copy of the user's repository, and the settings the user made in their clone, such as a signing key, wouldn't apply.
+- Download a fresh temporary copy of the private repository for each sync. We looked at this again after the last security reviews, because an unfinished download, a lock, and a replaced commit in the user's clone had each stopped a sync or changed what it sent. A fresh copy has none of these. We didn't choose this because the user's signing key, sign-in settings, and `pre-push` hook are set in their clone and wouldn't apply, and every sync would download the repository's latest version. Fetching on every sync closes the last known case with less code.
 - Use `git worktree add` to make a temporary checkout. We didn't choose this because it checks out every file in the repository and adds an entry to the user's clone that a killed sync leaves behind.
 - Force the push, with a check on the remote's latest commit (`--force-with-lease`). We didn't choose this because a plain push already refuses to replace a newer commit, and wfctl never needs to remove one.
 - Merge the remote's records into this machine's. We didn't choose this because a branch measured on two machines isn't a case the maintainer asked for, and keeping both copies loses nothing.
@@ -131,6 +133,10 @@ The graphs have the same number of arrows. The sync's last arrow moves from the 
 ## Consequences
 
 A repository that encrypts its files isn't supported. If its filter is missing from the clone, or is a relative path that isn't marked `required`, the measurement is stored unencrypted, and wfctl reports it as sent. Anyone who can read the repository can then see the user's prompt times. The maintainer deferred support for these repositories to #1443, and `docs/reference.md` tells the user not to use one.
+
+If the clone is on a disk that ignores case, two branches whose names differ only in case, such as `Feat` and `feat`, share one temporary folder. wfctl can then store one branch's measurement under both names and report both as sent. It also needs wfctl's private folder to be on a disk that respects case. The copies on the user's machine stay correct. Nobody has reproduced this, and the maintainer deferred it.
+
+Every sync makes one more network call than it needs when nothing has changed on the remote.
 
 If the user checks out another branch in the clone, the next sync sends every measurement to that branch's upstream.
 
