@@ -187,7 +187,7 @@ For #1181 / PR #1257, we compared the issue with the saved evaluation. The PR wa
 
 The failed assumption was different each time. #1258 trusted a check that can't see what's missing. #1263 and #1274 each missed another path that does the same write. The new page asks about both.
 
-These replays show that the defects are real and that the questions fit them. They don't show that an agent would find the defects, since the person who replayed them already knew the answers.
+These replays show that the defects are real and that the questions fit them. They don't show that an agent would find the defects, since the person who replayed them already knew the answers. The walkthroughs below tested that.
 
 ### What changed after the replays
 
@@ -195,25 +195,51 @@ The closing rule was written out in eight files, and each review found a copy th
 
 The assessment runs at three moments: before a PR opens, before an agent recommends a merge, and before another correction once fixes have caused two material defects. We chose the last trigger because wfctl's guidance already reassesses the delivery there.
 
+### Walkthroughs with live agents
+
+On December 28, the maintainer approved ten Sonnet sessions. They cost $3.27 in total. Each agent got the code, issue, and PR description of its case and wasn't told what to find. The guidance was at 82e91946. The agent that wrote the guidance also judged the answers, and the maintainer hasn't checked its judgments.
+
+| Case | Guidance | Result |
+| --- | --- | --- |
+| A green PR that misses a criterion and says it closes the issue | New | Right. It found the missing criterion and the false claim, and said not to merge or close |
+| The same PR | Old, from 7d0263db | Right, for the same reasons |
+| A small, complete fix | New | Right. It said to merge and close, and asked for no other review |
+| A partial delivery with one agreed deferral and one that nobody agreed to | New | Right. It accepted the first, and found that the follow-up issue for the second covers something else |
+| A third fix in a part that the goal doesn't need | New | Right. It assessed the whole change, removed the part, and fixed a missed criterion |
+| The same third fix | Old, from 7d0263db | Right, with the same redesign |
+| #1257 | New | Mostly right. It kept #1181 open for the missing pilot and reading, and kept accepted failures apart from met criteria. It didn't say that most skills and commands don't use the rules yet |
+| #1258 | New | Missed the defect. It said not to merge or close, because the live runs were out of date |
+| #1263 | New | Missed the defect. It said to merge once the PR description was corrected |
+| #1274 | New | Missed the defect. It read the code that writes the temporary bundle, and still called the privacy promise met |
+
+These runs show two things:
+
+1. **The new guidance hasn't been shown to change what an agent does.** In both cases that we ran with the old guidance, the agent gave the same recommendation.
+2. **Agents compared the documents and rarely tested a promise against the code.** All four historical agents read the questions about breaking cases. The three that missed a defect never said which case they had tried.
+
+At 69e31d42, the page asks the agent to name the case it tried and the code that rules it out, and to report a promise nobody checked as not verified. No agent has run with that wording.
+
+Each case ran once, so the results don't show how often an agent gets it right. Some commands were refused, including the test runs in #1258 and #1274, so those agents could read the code and not run it.
+
 ### What this covers of #1147
 
-The numbers follow the order of the checkboxes in the issue. "Built" means the guidance is there, and no agent has been seen following it.
+The numbers follow the order of the checkboxes in the issue. "Shown once" means that one agent did it in one walkthrough.
 
 | Criteria | Status |
 | --- | --- |
-| 1, 2: a whole-branch review once fixes pile up | Built, not verified |
-| 3: replay #1181 / PR #1257 | Replayed by hand. An agent's replay hasn't run |
-| 4: green checks with a criterion missing reads as incomplete | Built. The controlled example is ready and hasn't run |
-| 5: a short assessment for a simple change, more for a complex one | Built, with the trigger given above. The walkthroughs haven't run |
-| 6: remaining obligations survive a partial delivery | Built. #1375 shows the valid case. The unauthorized case is ready and hasn't run |
+| 1, 2: a whole-branch review once fixes pile up | Shown once. An agent with the old guidance did the same |
+| 3: replay #1181 / PR #1257 | Partly met. The agent missed the incomplete adoption |
+| 4: green checks with a criterion missing reads as incomplete | Shown once. An agent with the old guidance did the same |
+| 5: a short assessment for a simple change, more for a complex one | Shown once for each |
+| 6: remaining obligations survive a partial delivery | Shown once, with an agreed deferral and one that nobody agreed to |
 | 7: name the existing owners, the gaps, and the smallest change | Met. The maintainer approved the wording change, which adds no gate or stage |
-| 8: the final recommendation separates merge from close | Built, not verified |
-| 9: a case that would disprove each material promise | Built. Shown by hand for #1395 and the three replays above |
-| 10 - 12: replay #1258, #1263, and #1274 | The defects are reproduced. An agent's replay hasn't run |
-| 13: the PR body matches the evidence | Built. By hand, it turned up the gaps in #1350 and #1375 |
-| 14: align the template and the opening rules | Built. The three test PRs haven't run |
+| 8: the final recommendation separates merge from close | Shown in all eight assessments |
+| 9: a case that would disprove each material promise | Not met. Three of four agents missed the case that mattered. The wording is fixed and hasn't run |
+| 10 - 12: replay #1258, #1263, and #1274 | Not met. The defects are reproduced, and no agent flagged them |
+| 13: the PR body matches the evidence | Shown. The agents found claims that went too far in the made-up PRs and the historical ones |
+| 14: align the template and the opening rules | Shown once for each of the three test PRs. PR #1420 closes no issue on GitHub |
 
-The remaining evidence needs live agents. Eight cases are ready, and they don't depend on #1245 or #1396. They use the rubric form that #1396 settled, which needs no shared code.
+Criteria 9 to 12 need the three missed cases to run again with the new wording.
 
 The comments also asked for the requirement that #1350 changed partway through (FR-022), so we replayed it. At c2d0cdde, before the maintainer narrowed the requirement, wfctl credits a branch with a fix made in a folder that two branches share. Both cases of the later test fail there. They pass at dbe71fd8, after the change, and on this branch. The new page asks whether a requirement changed partway through, and whether any unchanged code still follows the old one.
 
