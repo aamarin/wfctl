@@ -11,7 +11,7 @@ governs: design-method, agent-host
 
 Two proposed records decide what the commands enforce: `history-use-follows-permission.md` and `developer-confirms-history-preferences.md`. The evidence rules come from #1371 and are still changing, so they have to be replaceable in one place.
 
-This record decides where the files go.
+This record decides where the analysis skill's files go. The personalized `SKILL.md` that a run produces goes in the developer's private folder, never here. Deciding when an agent loads it is wfctl's, and belongs to another issue.
 
 ## Verified
 
@@ -30,7 +30,7 @@ This record decides where the files go.
 
 Add the feature to wfctl. A `wfctl history` command group holds the three commands, and `wfctl/agents/skills/` holds the instructions. This reuses the command line, the tests, and the install that already exist, and adds no folder.
 
-However, `install-skills` would then copy the skill into every project, for every wfctl user. Each fix to it would wait for a wfctl release, and reach a developer only after they install again.
+However, `install-skills` would then copy the analysis skill into every project, for every wfctl user. Each fix to it would wait for a wfctl release, and reach a developer only after they install again.
 
 ## Decision
 
@@ -48,7 +48,7 @@ The decision is built for changes to the instructions or the evidence rules, sin
 
 - **The direct baseline, inside wfctl.** We didn't choose this because it installs for everyone, which #1438 leaves out.
 - **Instructions only, with no scripts.** We didn't choose this because a bare request in the research sent a confidential file to the model and saved unconfirmed preferences.
-- **A separate repository.** This would work, and it would keep wfctl smaller. We didn't choose it because the skill uses #1371's script and wfctl's tests and review, and a second repository would need its own copies.
+- **A separate repository.** This would work, and it would keep wfctl smaller. We didn't choose it because the analysis skill uses #1371's script and wfctl's tests and review, and a second repository would need its own copies.
 - **Under `docs/`, beside the research.** We didn't choose this because ruff, mypy, and the tests don't treat `docs/` as code that has to keep working.
 
 ## Consequences
@@ -56,7 +56,7 @@ The decision is built for changes to the instructions or the evidence rules, sin
 - A developer needs a clone of this repository to run the analysis. The usage guide says so.
 - `ruff` and `mypy` have to list the new folder, in `pyproject.toml`, `wfctl.json`, `AGENTS.md`, and CI.
 - If #1302 later ships the method to everyone, the instructions move into `wfctl/agents/skills/`, and this record is superseded.
-- The skill can break if #1371's script changes its inputs. A test that runs #1371's examples through the loading module catches that.
+- The analysis skill can break if #1371's script changes its inputs. A test that runs #1371's examples through the loading module catches that.
 
 ## Verification
 
@@ -67,4 +67,4 @@ The decision is built for changes to the instructions or the evidence rules, sin
 
 ## Log
 
-- 2026-12-28  proposed  — the skill needs a home that isn't installed for everyone (#1438)
+- 2026-12-28  proposed  — the analysis skill needs a home that isn't installed for everyone (#1438)

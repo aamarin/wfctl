@@ -18,7 +18,7 @@ The four permissions stay separate: access, model analysis, storage, and publica
 
 ### What happens when a permission ends
 
-The rules come from step 8 of #1371's procedure. This table applies them to what the skill keeps:
+The rules come from step 8 of #1371's procedure. This table applies them to what the analysis skill keeps:
 
 | Material | Nobody permitted it, or storage ended | Access was withdrawn |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ Each rule in `SKILL.md` sits between two marker lines. If the developer removed 
 1. What the model provider already received.
 2. A session the agent saved outside the private folder, including its temporary files and its own memory.
 3. A copy of `SKILL.md` or the report that the developer put somewhere else, edited or not.
-4. Sessions in other projects that loaded the guidance, and code written with it.
+4. Sessions in other projects that loaded the personalized skill, and code written with it.
 5. Backups, disk snapshots, and terminal history.
 6. Anything the developer already shared.
 
@@ -60,11 +60,11 @@ A solid arrow is a step that runs when the developer or the agent acts. The dott
 
 ## Context
 
-#1438 builds a skill that reads a developer's old changes and proposes preferences for them to confirm. Old repositories often hold code that belongs to a client or an employer. In the research for #1438, an agent with a plain request read a client's confidential file before it noticed the warning inside.
+#1438 builds a reusable analysis skill. It reads old changes that a developer is allowed to share, and proposes preferences for them to confirm. Each run produces a private, personalized `SKILL.md` for that developer. #1305 owns the first run on real history. Old repositories often hold code that belongs to a client or an employer. In the research for #1438, an agent with a plain request read a client's confidential file before it noticed the warning inside.
 
 Permission can also end later. By then, the content may be quoted in a report, paraphrased in the developer's own answers, turned into a rule, and saved in an agent's session. The maintainer asked on 2026-12-28 for a definition that covers all of these and names what can't be removed.
 
-#1371 corrects the rules for permissions and lost evidence. Its procedure is still a draft, and an independent check on 2026-12-28 found four gaps in the wording. Two of them concern code and earlier excerpts beside private content, so this record holds back the whole change, which is stricter than the draft. The skill isn't released until the maintainer approves the procedure and the two agree.
+#1371 corrects the rules for permissions and lost evidence. Its procedure is still a draft, and an independent check on 2026-12-28 found four gaps in the wording. Two of them concern code and earlier excerpts beside private content, so this record holds back the whole change, which is stricter than the draft. The analysis skill isn't released until the maintainer approves the procedure and the two agree.
 
 ## Threat model
 
@@ -105,7 +105,7 @@ I9 is limited by the list. `prepare` names every file before the developer types
 
 I10 is limited to the tools the scripts recognize, which the usage guide lists. The developer chooses the folder.
 
-I11 can't be prevented, because the developer owns the files. Every file the skill writes carries an ID line, so the developer can search for copies, and `remove` prints that line.
+I11 can't be prevented, because the developer owns the files. Every file the analysis skill writes carries an ID line, so the developer can search for copies, and `remove` prints that line.
 
 E2 takes deliberate work rather than a mistake, and the session records the command.
 
@@ -122,7 +122,7 @@ Give the agent written instructions about permissions, with no scripts. The deve
 
 The developer decides whether a part of their history may be sent, and whether anything made from it may still be kept. The scripts and the agent can't decide this, because a file doesn't show who owns it or what its owner agreed to.
 
-#1371's procedure decides what losing a permission does to the evidence. The skill doesn't write its own rule.
+#1371's procedure decides what losing a permission does to the evidence. The analysis skill doesn't write its own rule.
 
 The scripts decide whether everything made from a part is out of the private folder. The agent shouldn't answer that, since it wrote most of the material and its own session is part of what has to go.
 
@@ -136,7 +136,7 @@ The scripts decide whether everything made from a part is out of the private fol
 
 ## Consequences
 
-1. The skill has three commands instead of the two in the approved design. `remove` is new.
+1. The analysis skill has three commands instead of the two in the approved design. `remove` is new.
 2. Every quote, note, question, answer, and rule lists the parts it came from. The scripts refuse an item that doesn't.
 3. Nothing deletes content on its own schedule. When a storage date passes, the next command run deletes what expired, before it does anything else. If the developer never runs another command, the content stays until they delete the folder.
 4. After a removal, the agent's sessions are gone, so the developer starts a new one. The answers and rejections that remain are in `decisions.json`.

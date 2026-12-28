@@ -10,7 +10,7 @@ governs: design-method, agent-host
 
 A rule found in a developer's history goes into their `SKILL.md` only after the developer approves its exact wording in their own terminal. The agent proposes rules and asks questions, a script checks the evidence, and neither one can approve. Finding no rule at all is a normal result.
 
-The skill keeps three kinds of statement apart, in the report and in every file it writes:
+The analysis skill keeps three kinds of statement apart, in the report and in every file it writes:
 
 | Kind | What it means | Where it goes |
 | --- | --- | --- |
@@ -32,9 +32,9 @@ The red line is the claim `finish` never accepts. Green circles are threats the 
 
 History shows what happened. It doesn't show whether the developer would choose it again, or why they chose it. A reviewer, a written guide, a formatter, a colleague, or an agent can each be the real cause of a pattern.
 
-In the research for #1438, an agent that was asked only for a report and a skill wrote four unconfirmed preferences into the skill. We also found no published method that recovers one developer's preferences and has that developer check them, so nothing supports trusting the agent's reading on its own.
+In the research for #1438, an agent that was asked only for a report and a skill wrote four unconfirmed preferences into the skill it generated. We also found no published method that recovers one developer's preferences and has that developer check them, so nothing supports trusting the agent's reading on its own.
 
-A coding agent follows `SKILL.md` as instructions. A wrong rule there would repeat in all the work it guides, and the developer might not notice where it came from.
+The analysis skill is the same for every developer. The `SKILL.md` it produces is personalized, and a coding agent follows it as instructions. A wrong rule there would repeat in all the work it guides, and the developer might not notice where it came from.
 
 ## Threat model
 
@@ -93,8 +93,9 @@ The script decides whether the evidence is real and allowed to count. The agent 
 1. The developer answers in two places. They discuss candidates with the agent, and then approve the final wording in a terminal.
 2. A rejected rule keeps its date and the choices behind it, so a later run can recognize it. If the agent finds the same idea in different changes, `finish` shows the earlier rejection beside it.
 3. Asking a question isn't the same as finding a preference. Validation reports correct candidates, questions, missed preferences, and wrong interpretations as four separate results, and a question never counts as a discovery.
-4. A developer with little history can finish with a report, some questions, and no `SKILL.md`.
+4. Each rule carries the kinds of engineering decision it applies to, such as naming or error handling, taken from a fixed list. It never names a wfctl step. That lets another tool choose when to load the personalized skill without the analysis skill knowing about it.
+5. A developer with little history can finish with a report, some questions, and no `SKILL.md`.
 
 ## Log
 
-- 2026-12-28  proposed    — #1438: the skill needs one place that says who turns a pattern into guidance
+- 2026-12-28  proposed    — #1438: the analysis skill needs one place that says who turns a pattern into a rule
