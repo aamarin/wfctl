@@ -1062,7 +1062,7 @@ def _response(number: int) -> str:
 @pytest.mark.parametrize(
     "part",
     [
-        "Do this each time a set of findings about code arrives",
+        "Do this each time a set of findings about a deliverable arrives",
         "after steps 1 to 3 have settled what happens to each one",
         "before you fix any",
         "Put the findings you'll fix beside the branch's earlier fixes, in any file",
@@ -1172,7 +1172,7 @@ def test_a_rule_name_neither_separates_findings_nor_repeats_an_id() -> None:
     [
         "If you can't tell, say so, fix them one at a time, and look again when the next "
         "set arrives",
-        "Skip it for one simple finding in code this branch hasn't fixed before",
+        "Skip it for one simple finding in a part this branch hasn't fixed before",
         "Findings on a plan follow `/plan-review` instead",
         "Put your reason in the report and in the body of the fix commit",
         "A sentence or two is enough",
@@ -1304,3 +1304,57 @@ def test_the_restructuring_study_is_cited_with_its_limits() -> None:
         "restructuring infrastructure resources caused 79%",
         "about 3.3% of scenarios",
     )
+
+
+def _opening() -> str:
+    text = _CORE.read_text().split("---", 2)[2]
+    return _flat(text[: text.index("\n## ")])
+
+
+@pytest.mark.parametrize("kind", ["code", "research", "a procedure", "a decision table"])
+def test_a_deliverable_is_more_than_code(kind: str) -> None:
+    """#1371 changed a written procedure, and the strictest rule covered only
+    code, so the agent had no rule to follow there (#1346)."""
+    opening = _opening()
+    assert "A deliverable is anything the branch hands over" in opening
+    assert kind in opening[opening.index("A deliverable is") :]
+
+
+def test_a_plan_is_not_a_deliverable() -> None:
+    """`/plan-review` has its own count and its own stop, so two sets of rules
+    would apply to one plan."""
+    assert "A plan isn't one, and findings on a plan follow `/plan-review`" in _opening()
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "If the issue continues another issue's work, read that work's corrections and reassessments too",
+        "`wfctl corrections` reads one branch only",
+        "the earlier issue, with `wfctl issue view <n>`",
+        "its commits, with `git log --grep \"#<n>\"`",
+        "any report it left",
+        "They don't add to this branch's counts",
+        "If you can't find them, say so",
+    ],
+)
+def test_the_reading_covers_the_issue_this_one_continues(part: str) -> None:
+    """#1304's six corrections of the same rules weren't in #1371's list, since
+    the command reads one branch (#1346)."""
+    assert part in _flat(_core_section(_TOGETHER))
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "comes back after a restart, and after a compaction once the user writes",
+        "Nothing repeats it between a compaction in the middle of a turn and the user's next message",
+        "at two corrections of a rule, `wfctl corrections <rule>` prints a line that sends you to step 4",
+        "you don't run the count, the count is below two, or the defects are in different rules",
+        "A host that doesn't run wfctl's prompt hook gets no reminder",
+    ],
+)
+def test_the_skill_says_when_its_reminder_comes_back_and_when_it_doesnt(part: str) -> None:
+    """On #1371, the session restarted after a failed correction, and the agent
+    corrected the rules again without opening this skill (#1346)."""
+    assert part in _flat(_core_section("After a restart or a compaction"))
