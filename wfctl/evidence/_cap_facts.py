@@ -115,7 +115,7 @@ def round_cost(folder: Path | None, groups: Sequence[str]) -> str:
 
     Only a group's runs the branch's records confirm are read. A plan or testing
     review pass shares a custom group's name, and in a spec folder siblings
-    share, the latest run can be a sibling's (`measurement-evidence-kept-with-specs`).
+    share, the latest run can be a sibling's (`measurements-stay-private`).
     """
     measured: dict[str, tuple[int, str]] = {}
     unmarked = False

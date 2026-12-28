@@ -51,7 +51,7 @@ _AUTHORIZATION_FIELDS = ("issue", "authorization", "delivery", "added", "approve
 # is comes from the entry digests in `decisions` and `rewrote`, since several
 # branches' saves build up one file. It's required because wfctl always
 # writes it, so an entry without one is incomplete, and an incomplete entry
-# never confirms a round (`measurement-evidence-kept-with-specs`).
+# never confirms a round (`measurements-stay-private`).
 _ROUND_CHECKS: dict[str, Callable[[object], bool]] = {
     "review": lambda v: v in REVIEWS,
     "round": lambda v: type(v) is int and v >= 1,
