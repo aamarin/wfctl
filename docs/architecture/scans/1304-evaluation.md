@@ -225,8 +225,8 @@ The three can come from more than one period. Each candidate lists the source an
 | **Temporary evidence** | The source copies, the material prepared for the model, the agent's session records, excerpts, notes, drafts, and the developer's answers | Automatically, when the run ends |
 | **Kept on purpose** | The report and the personalized skill | When the developer deletes them, or when something in the table below discards them |
 
-1. **The personalized skill stays because it's the result.** It holds only the rules the developer approved. Its examples are made up, not copied from a source.
-2. **The report stays so that the developer can check where a rule came from.** For each candidate, it has the project, the commit IDs and dates, the choice in plain words, the evidence against it, and what the developer decided. It also has the counts and the limits. It holds no copied code, message, or comment, and no other person's name.
+1. **The personalized skill stays because it's the result.** It holds only the rules the developer approved. Its examples are made up, not copied from a source. Since it holds no source text, using it with another model needs no new permission.
+2. **The report stays so that the developer can check where a rule came from.** For each candidate, it has the project, the commit IDs and dates, the choice in plain words, the evidence against it, and what the developer decided. It also has the counts and the limits. It holds no copied code, message, or comment, and no other person's name. A reason the developer gave during the run can stay in their own words.
 
 The evidence can go because the original repositories are still there, and the developer can open a commit from its ID. If a repository disappears later, its rules can't be checked again.
 
@@ -257,7 +257,7 @@ For that to work, both files stay in the run's folder. An agent uses the skill b
 
 **If a deletion fails, everything stops.** The developer is told, nothing from the run is used, and no other run starts until the deletion succeeds.
 
-**A new run starts from nothing.** It uses no evidence, answer, or list from the one before. At most one restart is allowed, whatever ended the first run, and the maintainer approves its source list. The report says that it was a second attempt and why the first one was discarded.
+**A new run starts from nothing.** It uses no evidence, answer, or list from the one before. At most one restart is allowed, and the maintainer approves its source list. The report says that it was a second attempt and why the first one was discarded. A run that stopped before anything was sent to a model doesn't use up the restart, since it showed the developer no result. The report still counts it. No program enforces the limit, so the maintainer checks it when they approve a source list.
 
 After a run is discarded, the developer can still write down a preference in their own words, as long as it doesn't describe the lost content. It's then a stated preference, and it doesn't count as a result of the evaluation.
 
