@@ -78,7 +78,14 @@ a signal that lands partway can't leave some of them behind.
 
 The `git` steps on the copy run the same way. A noted signal kills `git`, and
 wfctl waits for it before the caller's handler gets the signal, so `git` is never
-left writing a copy that wfctl is deleting.
+left writing a copy that wfctl is deleting. `git` reads and writes temp files
+rather than pipes, so the same loop can wait for it. With a pipe, Python 3.11 and
+3.12 stop sending a large patch after the first check, and `git` waits forever
+for the rest.
+
+If the caller's handler returns instead of raising, the step raises
+`InterruptedError` itself. A step that a signal cut short is therefore never read
+as `git` failing or as a patch that doesn't apply.
 
 `_guarded` sets its handler before the batch reserves any ID. The handler raises
 at most once, and only while the batch runs. Everywhere else it only notes the
@@ -148,8 +155,8 @@ A signal can no longer leave a fault run hanging in Python's wait. A second
 signal no longer skips the cleanup either.
 
 A stop now takes up to 0.05 seconds to be noticed. The loop also checks a
-command with no time limit about 20 times a second, where Python used to sleep
-until it ended. Python already checked a command with a limit that often.
+step with no time limit, such as each `git` step, about 20 times a second, where
+Python used to sleep until it ended. Python already checked a command with a limit that often.
 
 The failure mode is the first assumption above. If a killed command never ends,
 only SIGKILL stops wfctl. The next run then records the reserved faults, as it
@@ -170,6 +177,9 @@ finishes its current `git` steps first and never starts another test command.
   fault has a record, the copy is gone, and the caller's handlers are back.
 - A test sends a signal while `git` is starting, and wfctl still waits for that
   `git`.
+- A test gives a slow `git` a patch larger than a pipe holds, and the run ends.
+- A test loses the first signal's exception and stops a `git` step with a second
+  one, and no fault is recorded as invalid.
 - A test sends a second signal during a `git` cleanup that never ends, and the run
   exits.
 - A test sends a signal while Python frees a `git` or test process, and the batch

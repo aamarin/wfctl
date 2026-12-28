@@ -9,6 +9,7 @@ outcome a run gets, and which record it writes, is `_faults`'s business.
 from __future__ import annotations
 
 import contextlib
+import errno
 import fcntl
 import json
 import math
@@ -42,34 +43,43 @@ def is_run_id(name: str) -> bool:
 # The copy ---------------------------------------------------------------
 
 
-def _git(
+def run_git(
     cwd: Path, *args: str, env: dict[str, str] | None = None, stdin: bytes | None = None,
 ) -> subprocess.CompletedProcess[bytes]:
     """Run `git` with stop signals held, as `run_command` runs the tests.
 
     A signal kills git, and the caller's handler gets it only once git is gone.
     `subprocess.run` can't promise that: it has no process to kill while git is
-    starting, so git would go on writing a copy wfctl is deleting."""
+    starting, so git would go on writing a copy wfctl is deleting.
+
+    git reads and writes files here rather than pipes, so wfctl can wait for it
+    without feeding it. Python 3.11 and 3.12 can't resume sending input to a
+    pipe after a wait with a limit.
+    """
     argv = ["git", *args]
-    out = err = b""
-    with _signals_held() as held, subprocess.Popen(
-        argv, cwd=cwd, env=env, stdin=None if stdin is None else subprocess.PIPE,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-    ) as proc:
-        while not held:
-            try:
-                out, err = proc.communicate(stdin, timeout=_WAIT_SECONDS)
-                break
-            except subprocess.TimeoutExpired:
-                # `communicate` keeps what it has read and written, and takes
-                # its input only once.
-                stdin = None
-            except BaseException:
-                proc.kill()
-                raise
-        else:
+    with (
+        tempfile.TemporaryFile() as given,
+        tempfile.TemporaryFile() as out,
+        tempfile.TemporaryFile() as err,
+        _signals_held() as held,
+    ):
+        if stdin is not None:
+            given.write(stdin)
+            given.flush()
+            # git reads from the descriptor's own position, which `seek` on the
+            # buffered file can leave alone.
+            os.lseek(given.fileno(), 0, os.SEEK_SET)
+        proc = subprocess.Popen(
+            argv, cwd=cwd, env=env, stdin=None if stdin is None else given, stdout=out, stderr=err,
+        )
+        try:
+            _wait(proc, None, held)
+        finally:
             proc.kill()
-    return subprocess.CompletedProcess(argv, proc.returncode, out, err)
+            proc.wait()
+        out.seek(0)
+        err.seek(0)
+        return subprocess.CompletedProcess(argv, proc.returncode, out.read(), err.read())
 
 
 class Copy:
@@ -96,10 +106,10 @@ class Copy:
     @classmethod
     def make(cls, repo_root: Path, path: Path, sha: str) -> Copy:
         path.parent.mkdir(parents=True, exist_ok=True)
-        cloned = _git(repo_root, "clone", "-q", "--shared", "--no-checkout", str(repo_root), str(path))
+        cloned = run_git(repo_root, "clone", "-q", "--shared", "--no-checkout", str(repo_root), str(path))
         if cloned.returncode != 0:
             raise OSError(f"git clone failed: {cloned.stderr.decode(errors='replace').strip()}")
-        checked = _git(path, "checkout", "-q", "--detach", sha)
+        checked = run_git(path, "checkout", "-q", "--detach", sha)
         if checked.returncode != 0:
             raise OSError(f"git checkout failed: {checked.stderr.decode(errors='replace').strip()}")
         return cls(path, sha)
@@ -115,11 +125,11 @@ class Copy:
         index = self.path.parent / f"{self.path.name}.index"
         env = {**os.environ, "GIT_INDEX_FILE": str(index)}
         try:
-            if _git(self.path, "read-tree", self.sha, env=env).returncode != 0:
+            if run_git(self.path, "read-tree", self.sha, env=env).returncode != 0:
                 return None
-            if _git(self.path, "apply", "--cached", "-", env=env, stdin=patch).returncode != 0:
+            if run_git(self.path, "apply", "--cached", "-", env=env, stdin=patch).returncode != 0:
                 return None
-            diff = _git(self.path, "diff", "--cached", "--name-status", "-z", "--no-renames", self.sha, env=env)
+            diff = run_git(self.path, "diff", "--cached", "--name-status", "-z", "--no-renames", self.sha, env=env)
             if diff.returncode != 0:
                 return None
             return parse_name_status(diff.stdout)
@@ -129,7 +139,7 @@ class Copy:
     def apply(self, patch: bytes, paths: Iterable[str]) -> bool:
         """Apply the patch's bytes on stdin. The caller checked those bytes,
         and the file they came from stays writable by the test command."""
-        if _git(self.path, *self._pin(), "apply", "-", stdin=patch).returncode != 0:
+        if run_git(self.path, *self._pin(), "apply", "-", stdin=patch).returncode != 0:
             return False
         self.stamp(paths)
         return True
@@ -154,6 +164,8 @@ class Copy:
         try:
             self.restore()
             self._git_or_raise("clean", "-q", "-fd")
+        except InterruptedError:
+            raise
         except OSError:
             # A test can leave a folder read-only, and git can't write in it
             # or delete it. Opening every such folder costs a walk of the
@@ -169,7 +181,7 @@ class Copy:
         self.ignored = self._ignored_now()
 
     def _ignored_now(self) -> dict[str, tuple[int, int]]:
-        done = _git(self.path, *self._pin(), "ls-files", "-z", "--others", "--ignored", "--exclude-standard")
+        done = run_git(self.path, *self._pin(), "ls-files", "-z", "--others", "--ignored", "--exclude-standard")
         if done.returncode != 0:
             raise OSError(f"git ls-files failed: {done.stderr.decode(errors='replace').strip()}")
         out = {}
@@ -228,7 +240,7 @@ class Copy:
         return ("--git-dir", str(git_dir), "--work-tree", str(self.path))
 
     def _git_or_raise(self, *args: str) -> None:
-        done = _git(self.path, *self._pin(), *args)
+        done = run_git(self.path, *self._pin(), *args)
         if done.returncode != 0:
             raise OSError(f"git {args[0]} failed: {done.stderr.decode(errors='replace').strip()}")
 
@@ -331,6 +343,10 @@ def _signals_held() -> Iterator[list[int]]:
     """Note each stop signal instead of handling it, and hand the first one to
     the caller's handler at the end. Yields the list they're noted in.
 
+    If that handler returns instead of raising, this raises InterruptedError.
+    The step inside was cut short, and its result would read as a failure of
+    git or of the tests.
+
     A handler that raises can interrupt Python between any two steps. One that
     raises inside `Popen.wait` or `Popen.poll` can leave the lock they share
     taken, and the next wait then never ends (#1440).
@@ -352,6 +368,8 @@ def _signals_held() -> Iterator[list[int]]:
                 signal.signal(sig, handler)
         for signum in held:
             signal.raise_signal(signum)
+        if held:
+            raise InterruptedError(errno.EINTR, f"stopped by {signal.Signals(held[0]).name}")
 
 
 @contextlib.contextmanager
@@ -409,7 +427,7 @@ def run_command(
     however the wait ends, so a leftover child never outlives the run.
 
     A stop signal ends the wait. The caller's handler gets it only after the
-    group is gone and `on_end` has run, and it's expected to raise.
+    group is gone and `on_end` has run.
     """
     start = time.monotonic()
     with open_fresh(log) as out, _signals_held() as held:

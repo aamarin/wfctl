@@ -45,6 +45,7 @@ from ._fault_copy import (
     remove_own_temp,
     remove_run_temps,
     run_command,
+    run_git,
     save_orphans,
     signals_blocked,
     sweep_orphans,
@@ -168,11 +169,8 @@ class Refused(Exception):
 
 class _Stopped(Exception):
     """Raised by the signal handler, so the batch unwinds through its
-    `finally` blocks, which stop the test command and remove the copy."""
-
-    def __init__(self, signum: int) -> None:
-        super().__init__(signum)
-        self.signum = signum
+    `finally` blocks, which stop the test command and remove the copy. The
+    batch's `signum` says which signal it was."""
 
 
 def _quiet(emit: Emit) -> Emit:
@@ -247,9 +245,7 @@ def _in_commit(repo_root: Path, sha: str, name: str, patterns: Iterable[str]) ->
     Only exit 1 means the name isn't there. A `git grep` that fails counts
     as found, so the probe says to rename its test rather than count a test
     it may not have added."""
-    done = subprocess.run(
-        ["git", "grep", "-l", "-z", "-w", "-F", "-e", name, sha], cwd=repo_root, capture_output=True,
-    )
+    done = run_git(repo_root, "grep", "-l", "-z", "-w", "-F", "-e", name, sha)
     if done.returncode == 1:
         return False
     if done.returncode != 0:
@@ -458,7 +454,10 @@ class _Batch:
             )
         self.lock.acquire()
         self._clean_leftover()
-        sha = _git(self.repo_root, "rev-parse", "HEAD").strip()
+        head = run_git(self.repo_root, "rev-parse", "HEAD")
+        if head.returncode != 0:
+            raise OSError(f"git rev-parse failed: {head.stderr.decode(errors='replace').strip()}")
+        sha = head.stdout.decode().strip()
         started = datetime.now(timezone.utc)
         self.run_id = f"{started:%Y%m%dT%H%M%SZ}-{os.getpid()}"
         n = _next_number(self.faults, prefix)
@@ -669,7 +668,7 @@ class _Batch:
         Python prints and drops an exception raised while it frees an object,
         such as the `Popen` of a git step that just ended."""
         if self.signum is not None:
-            raise _Stopped(self.signum)
+            raise _Stopped
 
     def stopped(self, pending: list[_Pending], signum: int) -> None:
         """Record every reserved ID that has no record as `inconclusive`,
@@ -682,7 +681,7 @@ class _Batch:
 
         self._unfinished(pending, reason)
 
-    def failed(self, pending: list[_Pending], error: OSError) -> None:
+    def failed(self, pending: list[_Pending], error: Exception) -> None:
         """Record every reserved ID that has no record as `inconclusive`,
         after an error stopped the batch, such as git failing in the copy.
         The next run would otherwise record them as stopped by a signal,
@@ -802,11 +801,10 @@ def _start(
         return batch.start(kind, prefix, patches, data, tests)
     except Busy as busy:
         raise Refused(_busy_line(busy.content)) from None
-    except Refused:
-        batch.finish()
-        raise
     except OSError as exc:
-        batch.finish()
+        # A signal stopped a git step here, and `_guarded` ends the run for it.
+        if batch.signum is not None:
+            raise
         reason = f"{exc.strerror}: {exc.filename}" if exc.strerror and exc.filename else exc.strerror or exc
         raise Refused(f"✗ Couldn't start the fault run ({reason}).") from None
 
@@ -834,14 +832,15 @@ def _guarded(
             batch.signum = signum
         if running:
             running = False
-            raise _Stopped(batch.signum)
+            raise _Stopped
 
     with signals_blocked():
         previous = {sig: signal.signal(sig, stop) for sig in STOP_SIGNALS}
+    pending: list[_Pending] = []
     try:
-        pending = start()
         try:
             try:
+                pending = start()
                 running = True
                 batch.stop_if_signalled()
                 body(pending)
@@ -849,10 +848,12 @@ def _guarded(
                 running = False
             batch.stop_if_signalled()
             return 0
-        except _Stopped as stopped:
-            batch.stopped(pending, stopped.signum)
-            return 130 if stopped.signum == signal.SIGINT else 143
-        except OSError as error:
+        except (_Stopped, OSError) as error:
+            # git fails when a signal stops it, so a noted signal is the reason
+            # whichever of the two came out.
+            if batch.signum is not None:
+                batch.stopped(pending, batch.signum)
+                return 130 if batch.signum == signal.SIGINT else 143
             # `Copy.make` and `Copy.reset` raise it when git fails. The run can't
             # go on without a clean copy, so what's left is recorded, not run.
             batch.failed(pending, error)
