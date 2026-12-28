@@ -51,7 +51,7 @@ class Rules:
 
 
 DRAFT = Rules(False, False, False, False, False)
-CORRECTED = Rules(False, False, False, False, False)
+CORRECTED = Rules(True, True, True, True, True)
 
 
 class _Labels:
