@@ -1225,7 +1225,10 @@ README = " ".join((EXAMPLES.parent.parent / "live_scenarios/README.md").read_tex
 
 
 def test_the_readme_says_when_text_from_the_same_edit_can_count() -> None:
-    assert "Neither can text from the same edit, unless the list says that the order is unknown." in README
+    """The list can miss what an earlier command left running, so a missing note
+    alone doesn't prove the order. The step once said that it did."""
+    assert ("Neither can text from the same edit, unless the list says that the order is unknown "
+            "or an earlier command could have left something running.") in README
     assert "text from the same edit or a later one can't have led to the fix" not in README
 
 
