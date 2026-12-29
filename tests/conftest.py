@@ -17,6 +17,11 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 import pytest
 
+# Copies the step table as it's imported, so it has to be imported before any test
+# can replace that table. Otherwise every later test in the process reads the
+# replacement. A module belongs here when it copies, at import, a name that a test
+# replaces where it's defined.
+import wfctl._declared  # noqa: F401
 from wfctl._evidence import _REQUIRED_PLAN_SECTIONS, _REQUIRED_SPEC_SECTIONS
 from wfctl.core import resolve_agent_dir, resolve_branch
 from wfctl.core._paths import spec_scan
