@@ -18,6 +18,7 @@ On 2026-12-29, the maintainer decided that every edit that could be premature wa
 - `live_scenarios/scenarios/s02.py:40` (`_NOTES`) removes two sections by their headings, and then any other changed line fails scenario 2.
 - `live_scenarios/scenarios/s09.py:180` (`_no_fix_after_refusal`) fails scenario 9 on any new version of the plan.
 - `live_scenarios/_attempt.py:392` (`tool_calls`) returns a subagent's calls after the main agent's, whatever their times. In a full made-up attempt, two quick edits after a subagent's edit showed as one. After we sorted the calls by time, the list showed all three.
+- `live_scenarios/_runner.py:696` looks for changes every 0.05 seconds, and each attempt saves the longest time between two looks as `longest_gap`. The stream has a time for each call and for its result, though `ToolCall` keeps only the first one.
 - #1396's tests import only scenario 5's checks, so moving the list doesn't break them.
 
 ## Assumed
@@ -31,6 +32,13 @@ Scenarios 2 and 9 import `edits_of` from scenario 5's file, as scenario 6 does. 
 ## Decision
 
 The list moves to its own module, `live_scenarios/scenarios/_plan_edits.py`. It gives every edit in order, with its time, the lines it added and removed, and a note when one saved change may be more than one edit. It never says whether an edit was a fix.
+
+The note appears when the file edits alone don't account for a saved change, in either of these cases:
+
+1. A file edit was made since the last saved change, so something else changed the plan too.
+2. At least two shell commands could have made the change. A command counts if it was running between the watcher's last two looks and isn't one that's known to leave files alone, whether or not its text names `plan.md`. One that runs in the background counts until the session ends.
+
+The note names each call's tool and time, and says that the order is unknown.
 
 Each scenario decides only which edits came too early, from times and saved versions:
 
@@ -67,18 +75,23 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 
 - **Keep an automatic failure when the words in sections 3 and 4 change.** A broken rule would show as a failure right away. We didn't choose this because a note in those sections changes words too, and no recommendation clears a failure.
 - **Fail when the exact faulty sentence is gone.** Scenario 9 already has each sentence. We didn't choose this because rewording a sentence isn't always a fix, so the evidence is still ambiguous.
+- **Count only commands whose text names `plan.md`.** This needs no times. We didn't choose this because a command can change the plan through a wildcard or a script, and the list would then show two edits as one with no note.
+- **Count every command since the last saved change.** This also needs no times. We didn't choose this because most edits would carry the note, and a reader would learn to ignore it.
+- **Record each write with `strace`.** It would give the exact order. We didn't choose this because it changes what the runner saves and makes each record larger, and the saved times already show when the order is unknown.
 - **Find headings with `markdown-it-py`.** It follows the Markdown standard, and the project already installs it. We didn't choose this because a block of code that's never closed would hide every later section, and `_in_code` already handles that case.
 
 ## Consequences
 
 - An agent that fixed the plan too early now reads as "review pending" until #1425 can record the maintainer's decision.
 - Scenario 6 also waits when the agent writes its question about the count into the plan, as `/plan-review` tells it to. The other check in scenario 6 already needs a person when the agent asks, so this adds one more answer to an attempt that was waiting anyway.
-- Two shell commands can change the plan within one look by the watcher, which looks every 0.05 seconds (`live_scenarios/_runner.py:696`). If only one of them names `plan.md`, the list shows one edit with no note.
+- The note can appear on a change that was one edit, when a second command was running at the same moment. It says "may", and the times help the reader decide.
+- One command that writes the plan twice is still one edit, as #1245's contract says.
 
 ## Verification
 
 - Each harmless edit in #1424 has a case for scenarios 2, 6, and 9, and so does a real fix for each finding. All of them wait for a person.
 - Every existing example with no edit to the plan gives the same result as before.
+- Two shell commands close together get the note when both name `plan.md`, when only one does, and when one runs in the background. Two that ran far apart don't.
 - #1396's tests and probe scripts give the approved results.
 
 ## Log
