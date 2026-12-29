@@ -162,3 +162,4 @@ upstream pull undoing the edit.
 - 2026-12-24  accepted    — approved at the permission prompt
 - 2026-12-28  amended     — #1346: the sixth thing now covers findings about any deliverable, not only code
 - 2026-12-28  amended     — #1346: adds the seventh thing the skill covers, checking a fix to a plan before the edit, and names `/speckit.analyze` as the one place that doesn't use it
+- 2026-12-29  accepted    — confirmed with --yes at a terminal
