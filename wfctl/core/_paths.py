@@ -90,6 +90,42 @@ def resolve_branch(repo_root: Path, timeout: float | None = None) -> str:
         return "detached"
 
 
+class BranchUnknown(Exception):
+    """Git couldn't say which branch a worktree is on. The message is git's."""
+
+
+def checked_out_branch(repo_root: Path) -> str | None:
+    """The branch `repo_root` is on, or None when git confirms it's on none.
+    Raises `BranchUnknown` when git can't say.
+
+    `resolve_branch` and `is_detached` both read a git that failed as a
+    worktree on no branch. A caller about to delete the worktree asks here, since
+    it would lose what belongs to a branch it was never told about.
+
+    Exit 1 from `symbolic-ref -q` means HEAD holds a commit and no branch. That
+    commit has to exist too, since a damaged HEAD can hold any 40 characters.
+    """
+    override = os.environ.get(_BRANCH_OVERRIDE)
+    if override:
+        return override
+
+    def git(*args: str) -> subprocess.CompletedProcess[str]:
+        try:
+            return subprocess.run(["git", *args], cwd=repo_root, capture_output=True, text=True)
+        except OSError as e:
+            raise BranchUnknown(str(e)) from e
+
+    head = git("symbolic-ref", "-q", "HEAD")
+    if head.returncode == 0 and head.stdout.startswith("refs/heads/"):
+        return head.stdout.strip().removeprefix("refs/heads/")
+    if head.returncode == 1:
+        head = git("rev-parse", "--verify", "HEAD^{commit}")
+        if head.returncode == 0:
+            return None
+    said = head.stderr.strip() or f"HEAD is {head.stdout.strip() or 'unreadable'}"
+    raise BranchUnknown(said.splitlines()[0])
+
+
 def is_detached(repo_root: Path) -> bool:
     """HEAD names no branch, and nobody named one through `WFCTL_BRANCH`.
 

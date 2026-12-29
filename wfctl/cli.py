@@ -29,6 +29,7 @@ from wfctl.core import (
     SAVED_WORK_DIR,
     SAVED_WORK_STAGING_DIR,
     arch_root,
+    checked_out_branch,
     claim_conflicts,
     is_in_tree,
     extract_issue_key,
@@ -2123,7 +2124,7 @@ def _print_manual_route(
 
 
 def _manual_route(
-    worktree: Path, branch: str, keep_route: str | None = None, note: bool = True,
+    worktree: Path, branch: str | None, keep_route: str | None = None, note: bool = True,
     *, measured: bool | None = None, save_first: Sequence[str] = (),
 ) -> list[str]:
     """The commands a person runs by hand, with the one that deletes the
@@ -2131,7 +2132,8 @@ def _manual_route(
 
     `measured` is false when the branch's measurement isn't saved, which adds
     the command to try it again. `save_first` holds the commands that save the
-    worktree's other files, for a stop that came before anything did.
+    worktree's other files, for a stop that came before anything did. With no
+    `branch`, git couldn't name it, so the first command shows what's wrong.
 
     `git worktree remove` refuses on untracked files without `--force`, so the
     route carries it. It doesn't close the tmux window workmux would have, and
@@ -2139,12 +2141,13 @@ def _manual_route(
     """
     import shlex
 
-    remove = (
-        f"git worktree remove --force {shlex.quote(str(worktree))}"
-        f" && git branch -D {shlex.quote(branch)}"
-    )
+    remove = f"git worktree remove --force {shlex.quote(str(worktree))}"
     rows = [("Keep the worktree's spec files:", keep_route)] if keep_route else []
-    if measured is False:
+    if branch is None:
+        rows.append(("See what's wrong:", f"git -C {shlex.quote(str(worktree))} status"))
+    else:
+        remove += f" && git branch -D {shlex.quote(branch)}"
+    if branch is not None and measured is False:
         rows.append(("Try again:", f"wfctl measure {shlex.quote(branch)}"))
     rows += [("Save the other files first:" if i == 0 else "", command)
              for i, command in enumerate(save_first)]
@@ -2155,7 +2158,7 @@ def _manual_route(
     return [f"  {label:<{width}} {command}" for label, command in rows]
 
 
-def _save_first_commands(worktree: Path, branch: str) -> list[str]:
+def _save_first_commands(worktree: Path, branch: str | None) -> list[str]:
     """The commands that save what removing `worktree` would delete, for a
     removal that stopped before it saved anything.
 
@@ -2171,6 +2174,8 @@ def _save_first_commands(worktree: Path, branch: str) -> list[str]:
     path = shlex.quote(str(worktree))
     commands = [f"wfctl archive unsaved {path}"]
     try:
+        if branch is None:
+            raise LookupError("no branch to look one up for")
         planned = _session.copy_out(resolve_spec_dir(branch, worktree), branch, worktree, dry_run=True)
         copied_out = planned.outcome not in ("no_spec_dir", "not_applicable", "to_unsaved")
     except Exception:  # noqa: BLE001 — this runs while another error is being reported
@@ -2376,9 +2381,10 @@ def _measure_at_removal(repo_root: Path, branch: str) -> bool | None:
     (`removal-preserves-measurement`).
 
     Every branch is measured, with or without the `measure` label, except one
-    `wfctl cleanup` has just measured. A failure prints its reason right away,
-    since a later step can stop the hook first. It never raises, because the
-    hook's catch-all calls it too.
+    `wfctl cleanup` has just measured. Only an answer from git counts as no
+    branch, so a git that fails here reads as not saved. A failure prints its
+    reason right away, since a later step can stop the hook first. It never
+    raises, because the hook's catch-all calls it too.
     """
     try:
         from wfctl import evidence
@@ -2386,7 +2392,7 @@ def _measure_at_removal(repo_root: Path, branch: str) -> bool | None:
 
         if os.environ.get(_session.MEASURED_ENV) == branch:
             return None
-        if is_detached(repo_root):
+        if checked_out_branch(repo_root) is None:
             _print_plain(["ℹ no branch checked out, so there's nothing to measure"])
             return None
         evidence.save_measurement(repo_root, branch)
@@ -2738,6 +2744,10 @@ def worktree_remove_cmd(
     (`removal-preserves-measurement`). Once it's saved, the hook sends it to the
     private repository if one is set, and a failed send is only a warning.
 
+    If git can't say which branch the worktree is on, the removal stops, since
+    that branch's measurement would go with it. A worktree git confirms is on no
+    branch has none, and its removal goes ahead.
+
     Exits 1 only to stop the removal, since a failing `pre_remove` hook is what
     aborts it. Any failure other than those above warns and exits 0, so a bug
     here can't strand a worktree. The `except` catches SystemExit as well,
@@ -2796,7 +2806,8 @@ def worktree_remove_cmd(
             for name in os.environ.keys() - without_git_location(os.environ).keys():
                 del os.environ[name]
 
-        branch = resolve_branch(repo_root)
+        # On no branch, its other files are saved under the commit's short hash.
+        branch = checked_out_branch(repo_root) or resolve_branch(repo_root)
         story = handle or os.environ.get("WM_HANDLE") or branch
         # An explicit handle wins, because the caller knows which worktree is being
         # removed better than HEAD does.
@@ -2904,11 +2915,21 @@ def worktree_remove_cmd(
     except typer.Exit:
         raise
     except (Exception, SystemExit) as e:  # noqa: BLE001 — see the docstring
+        # Without the branch, wfctl can't tell whether there was anything to
+        # measure. Nothing has been checked or saved yet either.
+        if repo_root is None or branch is None:
+            where = repo_root or Path.cwd()
+            _print_plain([
+                f"✗ removal stopped: wfctl couldn't tell which branch this worktree is on ({e})",
+                "    its measurement isn't saved, so the worktree stays",
+                *_manual_route(where, None, save_first=_save_first_commands(where, None)),
+            ])
+            raise typer.Exit(1) from e
         # Any other failure lets the removal go ahead, so the branch is measured
         # here when the hook hadn't got to it.
-        if repo_root is not None and branch is not None and not asked:
+        if not asked:
             measured = _measure_at_removal(repo_root, branch)
-        if repo_root is not None and branch is not None and measured is False:
+        if measured is False:
             _print_plain([f"⚠ worktree-remove failed ({e})"])
             console.print()
             _print_plain(_manual_route(
@@ -2917,9 +2938,7 @@ def worktree_remove_cmd(
             raise typer.Exit(1) from e
         _print_plain([
             f"⚠ worktree-remove failed ({e}) — continuing so the removal is not blocked"])
-        if branch is None:
-            _print_plain([f"⚠ not measured: couldn't find the worktree's branch ({e})"])
-        elif repo_root is not None and measured:
+        if measured:
             _print_plain(_send_measurement(repo_root, branch))
         _record_span(repo_root, branch)
         _keep_review_heads(repo_root, branch)

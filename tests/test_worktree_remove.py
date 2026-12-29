@@ -341,7 +341,7 @@ def test_a_folder_git_cannot_read_stops_the_removal(
     result = runner.invoke(app, ["hook", "worktree-remove"])
 
     assert result.exit_code == 1
-    assert "git couldn't say which branch this worktree is on (wfctl: not a git repository)" in result.output
+    assert "wfctl couldn't tell which branch this worktree is on (wfctl: not a git repository)" in result.output
 
 
 def test_a_missing_worktree_is_reported_and_does_not_fail(tmp_path: Path, state_dir: Path) -> None:
@@ -1585,11 +1585,11 @@ def test_a_worktree_whose_branch_git_cannot_say_is_kept(
         code, out = _remove(repo)
 
     assert code == 1, out
-    assert "✗ removal stopped: git couldn't say which branch this worktree is on (" in out
+    assert "✗ removal stopped: wfctl couldn't tell which branch this worktree is on (" in out
     assert "nothing to measure" not in out
     assert "continuing so the removal is not blocked" not in out
     assert not _private(repo.main, "detached").exists()
-    last = out.rstrip().splitlines()[-1]
+    last = out.rstrip().splitlines()[-2]  # the one after it says a tmux window stays
     assert f"git -C {repo.worktree} status" in out
     assert f"wfctl archive unsaved {repo.worktree}" in out
     assert last.split() == ["Remove", "anyway:", "git", "worktree", "remove", "--force", str(repo.worktree)]
