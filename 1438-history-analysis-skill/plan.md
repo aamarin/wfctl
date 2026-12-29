@@ -158,9 +158,9 @@ Each script waits for a failure in one of the runs or in #1305. The maintainer d
 | The profile holds a name, an address, or a commit ID | A script that searches it for a list of words |
 | A history is too long for one session | Scan one repository or one period in each session, before any script |
 
-## Findings that still apply
+## Findings this plan addresses
 
-These ten come from the second review of the earlier plan. The next review decides whether each one is fixed. `deferred-work.md` sorts all 39.
+These ten come from the second review of the earlier plan. On 2026-12-29, the maintainer accepted them as addressed at the planning stage. Nothing shows the behavior yet, so each one still depends on the implementation and its tests. `deferred-work.md` sorts all 39.
 
 | Finding | What settles it here |
 | --- | --- |
@@ -190,8 +190,8 @@ Four records are gone from the branch, because they described the earlier design
 
 1. The maintainer accepts the two records. Done on 2026-12-29.
 2. PR #1459 merges, since the skill links to its text. Done on 2026-12-29. We compared the merged rules with the spec, plan, and test plan, and fixed the differences.
-3. This branch merges `main`, since it doesn't have the rules file yet. The reviewers read that file, and the link test needs it.
-4. The last plan review runs, once the maintainer approves it. Only one is left.
+3. This branch merges `main` to get the rules file, which the reviewers and the link test read. Done on 2026-12-29 (`c20ade73`).
+4. The last plan review runs. The maintainer approved it on 2026-12-29, and no further round is authorized.
 5. The two automated tests go in, failing. The made-up repositories, `SKILL.md`, and `README.md` follow.
 6. The maintainer approves the three runs, and the results go in `test-plan.md`.
 
@@ -209,3 +209,18 @@ Nothing is open.
 ## Complexity Tracking
 
 None. The skill ships no code, and adds no dependency or service.
+
+## Reassessment
+
+### Delivery
+
+After the first review of the earlier plan, we fixed all 54 findings. The second review found 39 more, and the reviewer traced 23 of them to those fixes. That's past the two that call for a reassessment, so on 2026-12-29 the maintainer and the agent looked at the whole delivery again instead of making another round of fixes.
+
+1. **The design wasn't right for the goal.** #1438 needs a developer to get a profile they confirmed. Most of the earlier plan prepared evidence, isolated the agent, and deleted runs. Nobody had tried the isolation, and we described it only from documentation.
+2. **Several documents repeated the same rules.** Fixing one copy made another one wrong. Now #1371 has the rules for what counts, and the skill links to them.
+3. **The evaluation was larger than the goal needed.** It had nine agent runs and a scored case. Three runs on made-up history now cover the five criteria.
+4. **The scope was too large.** The maintainer reduced it to five criteria, and #1461 has the rest.
+
+**Choice: redesign.** The skill is instructions that an agent follows, and code waits for a demonstrated failure. No agreed criterion is met yet, since nothing is built.
+
+The maintainer accepted an outcome for each of the 39 findings: 10 addressed at the planning stage, 8 that no longer apply, and 21 that stay open on #1461. Five of those 21 are security findings: PR-055, PR-064, PR-077, PR-089, and PR-091. **Nobody has accepted their risk.**

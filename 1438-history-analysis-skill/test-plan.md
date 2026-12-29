@@ -10,7 +10,7 @@ Depth: full
 | agreed-scope.md | 69b95ea597a21f2feb0fc411326cd06849815d6c |
 | design.md | 5df3984756abb5f00881e86270c10e7ccfaed2bf |
 | spec.md | 0eebcf79a3513050f1f99d717cabd77ac5da5133 |
-| plan.md | bb456fd017c4dc5298e63b46f342023f9272fbcf |
+| plan.md | be3b8f2dd4eb5039cb77353d283d3e5a127f6b23 |
 | research.md | 6bb33bf0e1a80b2cd6c598646c67fc66fc41b708 |
 | data-model.md | 702af7c0ff80e929c4e8493fc75600910e7cbc13 |
 | quickstart.md | fca3dcf219acc05708309fb4419f1cc46183213e |

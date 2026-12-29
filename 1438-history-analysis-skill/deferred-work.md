@@ -2,13 +2,13 @@
 
 On 2026-12-29, the maintainer changed #1438 to a skill that reads authorized Git repositories directly and writes a private coding profile. Its larger design is deferred, and #1461 tracks it. This file says where each open finding belongs now, so a later effort can resume without repeating the investigation.
 
-**All 39 findings below are still open.** Superseding or deferring one doesn't fix it. Only a change that's been checked can turn one into `fixed`. The 54 findings that were fixed are in the [plan review](https://github.com/aamarin/wfctl/blob/781807552ffacbcf5c243eee381b568d888fdb06/1438-history-analysis-skill/plan-review.md), PR-001 to PR-054.
+**The maintainer accepted an outcome for each of the 39 findings on 2026-12-29.** Ten are addressed at the planning stage, and their behavior still has to be built and checked. Eight no longer apply, and each one comes back if its requirement does. The other 21 stay open. Deferring a finding doesn't fix it, and the decision accepts no security risk. The 54 findings that were fixed are in the [plan review](https://github.com/aamarin/wfctl/blob/781807552ffacbcf5c243eee381b568d888fdb06/1438-history-analysis-skill/plan-review.md), PR-001 to PR-054.
 
 | Result | Findings | What it means |
 | --- | --- | --- |
 | Resolved | 54, PR-001 to PR-054 | Fixed in the earlier plan |
-| Open, still applies | 10 | #1438's new spec addresses it, and the next review checks that |
-| Open, superseded | 8 | The approved scope removed the requirement it was about |
+| Addressed in the plan | 10 | #1438's new spec addresses it. The behavior isn't verified yet |
+| No longer applies | 8 | The approved scope removed the requirement it was about |
 | Open, deferred | 21 | It has to be settled on #1461 before the matching work resumes |
 
 Five of the deferred findings are about security: PR-055, PR-064, PR-077, PR-089, and PR-091. Nobody has accepted their risk.
@@ -44,16 +44,16 @@ Five of the deferred findings are about security: PR-055, PR-064, PR-077, PR-089
 
 | Finding | Status | Priority | What it says | What the new spec does |
 | --- | --- | --- | --- | --- |
-| PR-060 (TR-046) | Open, still applies | MAJOR | No case checks that the instructions tell the agent to write a stop note | Its first half was about a stop note and is deferred. FR-014 now asks whether a preference still applies and where it came from |
-| PR-061 (TR-047) | Open, still applies | MAJOR | C45 has no quote cited to the wrong change | FR-010 opens each cited commit again |
-| PR-067 (TR-053) | Open, still applies | MAJOR | No case reads the hypothesis or the framework's name in the report | FR-009 names what required a choice, and FR-012 marks a reason as a guess and asks about it |
-| PR-068 (TR-054) | Open, still applies | MAJOR | No case shows which changes weren't read, or how a claim of originality is kept out | FR-004 lists what was not read, and FR-012 bars calling a preference original or lasting |
-| PR-074 (TR-060) | Open, still applies | MINOR | O81 leaves out two limits the guide has to state | FR-004 says what the scan cannot detect, such as a branch nobody fetched. Exports are gone from the scope |
-| PR-078 | Open, still applies | MAJOR | The layout-only check needs code that's gone or changed by the time it runs | FR-009 leaves out layout-only changes. The agent compares the original code, so nothing has been replaced in it |
-| PR-081 | Open, still applies | MAJOR | The agent decides whether a quote is code, and nothing checks it | FR-010 requires code for a claim about code |
-| PR-082 | Open, still applies | MAJOR | `decisions.json` can't say which piece an answer is about, or which answer is current | FR-008 ties each answer to one decision. There is no `decisions.json` |
-| PR-083 | Open, still applies | MAJOR | Nothing says how a turned-down rule is recognized when it comes back | FR-014 shows the earlier answer when a rejected idea comes back |
-| PR-085 | Open, still applies | MAJOR | The listed Git commands miss files added in a merge and people who made tags | FR-004 covers changes made in merges. The half about listing everyone in a project is superseded |
+| PR-060 (TR-046) | Addressed in the plan | MAJOR | No case checks that the instructions tell the agent to write a stop note | Its first half was about a stop note and is deferred. FR-014 now asks whether a preference still applies and where it came from |
+| PR-061 (TR-047) | Addressed in the plan | MAJOR | C45 has no quote cited to the wrong change | FR-010 opens each cited commit again |
+| PR-067 (TR-053) | Addressed in the plan | MAJOR | No case reads the hypothesis or the framework's name in the report | FR-009 names what required a choice, and FR-012 marks a reason as a guess and asks about it |
+| PR-068 (TR-054) | Addressed in the plan | MAJOR | No case shows which changes weren't read, or how a claim of originality is kept out | FR-004 lists what was not read, and FR-012 bars calling a preference original or lasting |
+| PR-074 (TR-060) | Addressed in the plan | MINOR | O81 leaves out two limits the guide has to state | FR-004 says what the scan cannot detect, such as a branch nobody fetched. Exports are gone from the scope |
+| PR-078 | Addressed in the plan | MAJOR | The layout-only check needs code that's gone or changed by the time it runs | FR-009 leaves out layout-only changes. The agent compares the original code, so nothing has been replaced in it |
+| PR-081 | Addressed in the plan | MAJOR | The agent decides whether a quote is code, and nothing checks it | FR-010 requires code for a claim about code |
+| PR-082 | Addressed in the plan | MAJOR | `decisions.json` can't say which piece an answer is about, or which answer is current | FR-008 ties each answer to one decision. There is no `decisions.json` |
+| PR-083 | Addressed in the plan | MAJOR | Nothing says how a turned-down rule is recognized when it comes back | FR-014 shows the earlier answer when a rejected idea comes back |
+| PR-085 | Addressed in the plan | MAJOR | The listed Git commands miss files added in a merge and people who made tags | FR-004 covers changes made in merges. The half about listing everyone in a project is superseded |
 
 ## Findings the new scope supersedes
 
@@ -61,14 +61,14 @@ They apply again only if the requirement comes back.
 
 | Finding | Status | Priority | What it says | Why |
 | --- | --- | --- | --- | --- |
-| PR-058 (TR-044) | Open, superseded | MAJOR | C102 expects one result for fields that have several | There is no evidence format for a script to read. Under #1371, missing support is Unknown |
-| PR-063 (TR-049) | Open, superseded | MAJOR | C15 never separates the author date from the commit date | There is no cutoff, so no date leaves out a change |
-| PR-065 (TR-051) | Open, superseded | MAJOR | C100 never answers `no` about a missing number | No missing issue number leaves out a project |
-| PR-066 (TR-052) | Open, superseded | MAJOR | C74 leaves out three ways a candidate can be wrong | There is no scored independent case. The expected results still fail a run that cites too few decisions, states a guess as fact, or credits someone else |
-| PR-076 | Open, superseded | BLOCKER | E2 and E4 are reserved for the maintainer with no recorded answer | The passing bar went with the independent case. Its second question, about session storage, is on #1461 |
-| PR-080 | Open, superseded | MAJOR | The GitHub export doesn't have the last-edit date the cutoff needs | There is no cutoff and no GitHub export |
-| PR-084 | Open, superseded | MAJOR | A service account is treated as a bot, so ordinary merges can be left out | No account leaves out a change. The developer's answer settles each decision |
-| PR-087 | Open, superseded | MINOR | Step 4 of the order of work needs rules that step 5 builds | It is about the build order of the earlier tool |
+| PR-058 (TR-044) | No longer applies | MAJOR | C102 expects one result for fields that have several | There is no evidence format for a script to read. Under #1371, missing support is Unknown |
+| PR-063 (TR-049) | No longer applies | MAJOR | C15 never separates the author date from the commit date | There is no cutoff, so no date leaves out a change |
+| PR-065 (TR-051) | No longer applies | MAJOR | C100 never answers `no` about a missing number | No missing issue number leaves out a project |
+| PR-066 (TR-052) | No longer applies | MAJOR | C74 leaves out three ways a candidate can be wrong | There is no scored independent case. The expected results still fail a run that cites too few decisions, states a guess as fact, or credits someone else |
+| PR-076 | No longer applies | BLOCKER | E2 and E4 are reserved for the maintainer with no recorded answer | The passing bar went with the independent case. Its second question, about session storage, is on #1461 |
+| PR-080 | No longer applies | MAJOR | The GitHub export doesn't have the last-edit date the cutoff needs | There is no cutoff and no GitHub export |
+| PR-084 | No longer applies | MAJOR | A service account is treated as a bot, so ordinary merges can be left out | No account leaves out a change. The developer's answer settles each decision |
+| PR-087 | No longer applies | MINOR | Step 4 of the order of work needs rules that step 5 builds | It is about the build order of the earlier tool |
 
 ## Findings deferred to #1461
 

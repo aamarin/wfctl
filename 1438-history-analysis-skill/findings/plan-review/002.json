@@ -1,0 +1,998 @@
+{
+  "format": "findings 1",
+  "group": "plan-review.md",
+  "run": 2,
+  "recorded_at": "2026-12-29T20:53:09Z",
+  "reports": {
+    "plan-review.md": "0f383c2070f88dbbded700e232fa491806e6b079dece19e36cd279290a1f1abf"
+  },
+  "entries": [
+    {
+      "id": "plan-review.md/002/PR-001",
+      "finding": "PR-001",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-001"
+    },
+    {
+      "id": "plan-review.md/002/PR-002",
+      "finding": "PR-002",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-002"
+    },
+    {
+      "id": "plan-review.md/002/PR-003",
+      "finding": "PR-003",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-003"
+    },
+    {
+      "id": "plan-review.md/002/PR-004",
+      "finding": "PR-004",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-004"
+    },
+    {
+      "id": "plan-review.md/002/PR-005",
+      "finding": "PR-005",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-005"
+    },
+    {
+      "id": "plan-review.md/002/PR-006",
+      "finding": "PR-006",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-006"
+    },
+    {
+      "id": "plan-review.md/002/PR-007",
+      "finding": "PR-007",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-007"
+    },
+    {
+      "id": "plan-review.md/002/PR-008",
+      "finding": "PR-008",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-008"
+    },
+    {
+      "id": "plan-review.md/002/PR-009",
+      "finding": "PR-009",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-009"
+    },
+    {
+      "id": "plan-review.md/002/PR-010",
+      "finding": "PR-010",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-010"
+    },
+    {
+      "id": "plan-review.md/002/PR-011",
+      "finding": "PR-011",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-011"
+    },
+    {
+      "id": "plan-review.md/002/PR-012",
+      "finding": "PR-012",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-012"
+    },
+    {
+      "id": "plan-review.md/002/PR-013",
+      "finding": "PR-013",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-013"
+    },
+    {
+      "id": "plan-review.md/002/PR-014",
+      "finding": "PR-014",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-014"
+    },
+    {
+      "id": "plan-review.md/002/PR-015",
+      "finding": "PR-015",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-015"
+    },
+    {
+      "id": "plan-review.md/002/PR-016",
+      "finding": "PR-016",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-016"
+    },
+    {
+      "id": "plan-review.md/002/PR-017",
+      "finding": "PR-017",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-017"
+    },
+    {
+      "id": "plan-review.md/002/PR-018",
+      "finding": "PR-018",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-018"
+    },
+    {
+      "id": "plan-review.md/002/PR-019",
+      "finding": "PR-019",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-019"
+    },
+    {
+      "id": "plan-review.md/002/PR-020",
+      "finding": "PR-020",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-020"
+    },
+    {
+      "id": "plan-review.md/002/PR-021",
+      "finding": "PR-021",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-021"
+    },
+    {
+      "id": "plan-review.md/002/PR-022",
+      "finding": "PR-022",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-022"
+    },
+    {
+      "id": "plan-review.md/002/PR-023",
+      "finding": "PR-023",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-023"
+    },
+    {
+      "id": "plan-review.md/002/PR-024",
+      "finding": "PR-024",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-024"
+    },
+    {
+      "id": "plan-review.md/002/PR-025",
+      "finding": "PR-025",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-025"
+    },
+    {
+      "id": "plan-review.md/002/PR-026",
+      "finding": "PR-026",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-026"
+    },
+    {
+      "id": "plan-review.md/002/PR-027",
+      "finding": "PR-027",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-027"
+    },
+    {
+      "id": "plan-review.md/002/PR-028",
+      "finding": "PR-028",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-028"
+    },
+    {
+      "id": "plan-review.md/002/PR-029",
+      "finding": "PR-029",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-029"
+    },
+    {
+      "id": "plan-review.md/002/PR-030",
+      "finding": "PR-030",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-030"
+    },
+    {
+      "id": "plan-review.md/002/PR-031",
+      "finding": "PR-031",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-031"
+    },
+    {
+      "id": "plan-review.md/002/PR-032",
+      "finding": "PR-032",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-032"
+    },
+    {
+      "id": "plan-review.md/002/PR-033",
+      "finding": "PR-033",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-033"
+    },
+    {
+      "id": "plan-review.md/002/PR-034",
+      "finding": "PR-034",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-034"
+    },
+    {
+      "id": "plan-review.md/002/PR-035",
+      "finding": "PR-035",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-035"
+    },
+    {
+      "id": "plan-review.md/002/PR-036",
+      "finding": "PR-036",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-036"
+    },
+    {
+      "id": "plan-review.md/002/PR-037",
+      "finding": "PR-037",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-037"
+    },
+    {
+      "id": "plan-review.md/002/PR-038",
+      "finding": "PR-038",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-038"
+    },
+    {
+      "id": "plan-review.md/002/PR-039",
+      "finding": "PR-039",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-039"
+    },
+    {
+      "id": "plan-review.md/002/PR-040",
+      "finding": "PR-040",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-040"
+    },
+    {
+      "id": "plan-review.md/002/PR-041",
+      "finding": "PR-041",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-041"
+    },
+    {
+      "id": "plan-review.md/002/PR-042",
+      "finding": "PR-042",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-042"
+    },
+    {
+      "id": "plan-review.md/002/PR-043",
+      "finding": "PR-043",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-043"
+    },
+    {
+      "id": "plan-review.md/002/PR-044",
+      "finding": "PR-044",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-044"
+    },
+    {
+      "id": "plan-review.md/002/PR-045",
+      "finding": "PR-045",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-045"
+    },
+    {
+      "id": "plan-review.md/002/PR-046",
+      "finding": "PR-046",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-046"
+    },
+    {
+      "id": "plan-review.md/002/PR-047",
+      "finding": "PR-047",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-047"
+    },
+    {
+      "id": "plan-review.md/002/PR-048",
+      "finding": "PR-048",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-048"
+    },
+    {
+      "id": "plan-review.md/002/PR-049",
+      "finding": "PR-049",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-049"
+    },
+    {
+      "id": "plan-review.md/002/PR-050",
+      "finding": "PR-050",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-050"
+    },
+    {
+      "id": "plan-review.md/002/PR-051",
+      "finding": "PR-051",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-051"
+    },
+    {
+      "id": "plan-review.md/002/PR-052",
+      "finding": "PR-052",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-052"
+    },
+    {
+      "id": "plan-review.md/002/PR-053",
+      "finding": "PR-053",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-053"
+    },
+    {
+      "id": "plan-review.md/002/PR-054",
+      "finding": "PR-054",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-054"
+    },
+    {
+      "id": "plan-review.md/002/PR-055",
+      "finding": "PR-055",
+      "severity": "blocker",
+      "status": "open",
+      "disposition": "unverified",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Open security finding on #1461. Not fixed, and nobody has accepted the risk.",
+      "material": "yes",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "security": true
+    },
+    {
+      "id": "plan-review.md/002/PR-056",
+      "finding": "PR-056",
+      "severity": "blocker",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "yes",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "4d2e3dcfaa09d521b64c522d4bb36c34e87bd847"
+    },
+    {
+      "id": "plan-review.md/002/PR-057",
+      "finding": "PR-057",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "557a6231a7598897d0fce3062f4710f327503ef5"
+    },
+    {
+      "id": "plan-review.md/002/PR-058",
+      "finding": "PR-058",
+      "severity": "major",
+      "status": "open",
+      "disposition": "accepted",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "No longer applies: no evidence format for a script to read. It comes back if the requirement does.",
+      "material": "no",
+      "material_of": "61658125713a944d45363bd23c588af4eafa6249"
+    },
+    {
+      "id": "plan-review.md/002/PR-059",
+      "finding": "PR-059",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "d03cab4b72f34f0a8eaf4cca874ac8b577586ada"
+    },
+    {
+      "id": "plan-review.md/002/PR-060",
+      "finding": "PR-060",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "Addressed at the planning stage. The behavior is not verified yet.",
+      "material": "yes",
+      "material_of": "08078ac82bb218bedace7ad677d96b7f74ca76e9"
+    },
+    {
+      "id": "plan-review.md/002/PR-061",
+      "finding": "PR-061",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "Addressed at the planning stage. The behavior is not verified yet.",
+      "material": "yes",
+      "material_of": "d90d3308f16eb07d62454aae5029ec390264988f"
+    },
+    {
+      "id": "plan-review.md/002/PR-062",
+      "finding": "PR-062",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "93f4bf6f6ff583dfc8115e7ea0bf80eeaa17ad57"
+    },
+    {
+      "id": "plan-review.md/002/PR-063",
+      "finding": "PR-063",
+      "severity": "major",
+      "status": "open",
+      "disposition": "accepted",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "No longer applies: no date cutoff. It comes back if the requirement does.",
+      "material": "no",
+      "material_of": "0b307e6f3e879045c6dc90d7dcfe9ad2b80e9e10"
+    },
+    {
+      "id": "plan-review.md/002/PR-064",
+      "finding": "PR-064",
+      "severity": "major",
+      "status": "open",
+      "disposition": "unverified",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Open security finding on #1461. Not fixed, and nobody has accepted the risk.",
+      "material": "yes",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "security": true
+    },
+    {
+      "id": "plan-review.md/002/PR-065",
+      "finding": "PR-065",
+      "severity": "major",
+      "status": "open",
+      "disposition": "accepted",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "No longer applies: no question about missing numbers. It comes back if the requirement does.",
+      "material": "no",
+      "material_of": "cb00197775528c999301d579beec381b01e65f4b"
+    },
+    {
+      "id": "plan-review.md/002/PR-066",
+      "finding": "PR-066",
+      "severity": "major",
+      "status": "open",
+      "disposition": "accepted",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "No longer applies: no scored case. It comes back if the requirement does.",
+      "material": "no",
+      "material_of": "10c12c3df75b30756926ec3b0f73f925db0999ee"
+    },
+    {
+      "id": "plan-review.md/002/PR-067",
+      "finding": "PR-067",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "Addressed at the planning stage. The behavior is not verified yet.",
+      "material": "yes",
+      "material_of": "196b0e0186cd5efb83100d8f8b96517d01ae6501"
+    },
+    {
+      "id": "plan-review.md/002/PR-068",
+      "finding": "PR-068",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "Addressed at the planning stage. The behavior is not verified yet.",
+      "material": "yes",
+      "material_of": "558eb133d0122a1c0603050d2b2f2747d86cbb29"
+    },
+    {
+      "id": "plan-review.md/002/PR-069",
+      "finding": "PR-069",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "3d10f4cfd3a6e44d1f8270477349a930432f8505"
+    },
+    {
+      "id": "plan-review.md/002/PR-070",
+      "finding": "PR-070",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "39767d7f2bfccea6ab1d26403c6b794d1cc43f5e"
+    },
+    {
+      "id": "plan-review.md/002/PR-071",
+      "finding": "PR-071",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "932763c8af68e322998578a77607cab05d3f06c9"
+    },
+    {
+      "id": "plan-review.md/002/PR-072",
+      "finding": "PR-072",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "22396664902863d72fb87dcd2581d15a27117a12"
+    },
+    {
+      "id": "plan-review.md/002/PR-073",
+      "finding": "PR-073",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "b2777a399133345ead01c06fba830b01a0fa747c"
+    },
+    {
+      "id": "plan-review.md/002/PR-074",
+      "finding": "PR-074",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "Addressed at the planning stage. The behavior is not verified yet.",
+      "material": "yes",
+      "material_of": "c14c9f53f56d899ec723cc3ec7b17dd0ca63dbbb"
+    },
+    {
+      "id": "plan-review.md/002/PR-075",
+      "finding": "PR-075",
+      "severity": "blocker",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "yes",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "bb7d42e798d0d17396ae8185349a8738327ee538"
+    },
+    {
+      "id": "plan-review.md/002/PR-076",
+      "finding": "PR-076",
+      "severity": "blocker",
+      "status": "open",
+      "disposition": "accepted",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "No longer applies: both questions were answered; session storage is on #1461. It comes back if the requirement does.",
+      "material": "yes",
+      "material_of": "92e6665822917772810992efe66670a0a07263c1"
+    },
+    {
+      "id": "plan-review.md/002/PR-077",
+      "finding": "PR-077",
+      "severity": "blocker",
+      "status": "open",
+      "disposition": "unverified",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Open security finding on #1461. Not fixed, and nobody has accepted the risk.",
+      "material": "yes",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "security": true
+    },
+    {
+      "id": "plan-review.md/002/PR-078",
+      "finding": "PR-078",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "Addressed at the planning stage. The behavior is not verified yet.",
+      "material": "yes",
+      "material_of": "0649cb3f162da4e71b11b7256c1bd93a6bf7d8ef"
+    },
+    {
+      "id": "plan-review.md/002/PR-079",
+      "finding": "PR-079",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "2faf15b9b17a9151a95dc7657396f96b11de5ed5"
+    },
+    {
+      "id": "plan-review.md/002/PR-080",
+      "finding": "PR-080",
+      "severity": "major",
+      "status": "open",
+      "disposition": "accepted",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "No longer applies: no GitHub export or cutoff. It comes back if the requirement does.",
+      "material": "no",
+      "material_of": "a33e4c02f8c6d2c58284f42450a8ab6d0411de81"
+    },
+    {
+      "id": "plan-review.md/002/PR-081",
+      "finding": "PR-081",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "Addressed at the planning stage. The behavior is not verified yet.",
+      "material": "yes",
+      "material_of": "ba8b6880a5fbb866b6bdd8f6d133cd5273197730"
+    },
+    {
+      "id": "plan-review.md/002/PR-082",
+      "finding": "PR-082",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "Addressed at the planning stage. The behavior is not verified yet.",
+      "material": "yes",
+      "material_of": "e63df028c98da8ff189489aba6535097f331a30d"
+    },
+    {
+      "id": "plan-review.md/002/PR-083",
+      "finding": "PR-083",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "Addressed at the planning stage. The behavior is not verified yet.",
+      "material": "yes",
+      "material_of": "a55e669531392b2e62f74f5a30a98fe18efdd5fd"
+    },
+    {
+      "id": "plan-review.md/002/PR-084",
+      "finding": "PR-084",
+      "severity": "major",
+      "status": "open",
+      "disposition": "accepted",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "No longer applies: no account leaves out a change. It comes back if the requirement does.",
+      "material": "no",
+      "material_of": "6e02ab63318d7f5911fbc26d4da32a8ad0fdb793"
+    },
+    {
+      "id": "plan-review.md/002/PR-085",
+      "finding": "PR-085",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "Addressed at the planning stage. The behavior is not verified yet.",
+      "material": "yes",
+      "material_of": "23ab5b394bb77cf4471bd5a9547b8e18b143557b"
+    },
+    {
+      "id": "plan-review.md/002/PR-086",
+      "finding": "PR-086",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "83b281a8d205560f341a5840c520c66e8a1180fe"
+    },
+    {
+      "id": "plan-review.md/002/PR-087",
+      "finding": "PR-087",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "accepted",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "No longer applies: the earlier build order is gone. It comes back if the requirement does.",
+      "material": "no",
+      "material_of": "c1b9278010d84f71d55ff7c2f0d1a58934a86343"
+    },
+    {
+      "id": "plan-review.md/002/PR-088",
+      "finding": "PR-088",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "45b3fb56734e50de1c0a000a3dddf0632e23b77a"
+    },
+    {
+      "id": "plan-review.md/002/PR-089",
+      "finding": "PR-089",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "unverified",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Open security finding on #1461. Not fixed, and nobody has accepted the risk.",
+      "material": "yes",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "security": true
+    },
+    {
+      "id": "plan-review.md/002/PR-090",
+      "finding": "PR-090",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "eec71df7a395bef9df7cab58151b53304430e1e6"
+    },
+    {
+      "id": "plan-review.md/002/PR-091",
+      "finding": "PR-091",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "unverified",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Open security finding on #1461. Not fixed, and nobody has accepted the risk.",
+      "material": "yes",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "security": true
+    },
+    {
+      "id": "plan-review.md/002/PR-092",
+      "finding": "PR-092",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "1f72026f004dffc94d8615aec699240652428027"
+    },
+    {
+      "id": "plan-review.md/002/PR-093",
+      "finding": "PR-093",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "6d540473e3355782afeb447c2c6c41f47ef7c7a3"
+    }
+  ]
+}

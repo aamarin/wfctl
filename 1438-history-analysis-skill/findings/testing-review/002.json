@@ -1,0 +1,604 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 2,
+  "recorded_at": "2026-12-29T20:53:08Z",
+  "reports": {
+    "testing-review.md": "ba05e97002b6039d52e2dfeaa217a8cb7c80300420988cc38b9c07d13403d0eb"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/002/TR-041",
+      "finding": "TR-041",
+      "severity": "blocker",
+      "status": "open",
+      "disposition": "unverified",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Open security finding on #1461. Not fixed, and nobody has accepted the risk.",
+      "material": "yes",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "security": true
+    },
+    {
+      "id": "testing-review.md/002/TR-042",
+      "finding": "TR-042",
+      "severity": "blocker",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "yes",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "c3da2e8a1e712b45337656ac741e2fde5f46ced1"
+    },
+    {
+      "id": "testing-review.md/002/TR-043",
+      "finding": "TR-043",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "79acc7ddefffc4d9fa0f0cfbc98f6360f105d6d6"
+    },
+    {
+      "id": "testing-review.md/002/TR-044",
+      "finding": "TR-044",
+      "severity": "major",
+      "status": "open",
+      "disposition": "accepted",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "No longer applies: no evidence format for a script to read. It comes back if the requirement does.",
+      "material": "no",
+      "material_of": "0a2165f527c74276032225ae3dcc2028917c7b57"
+    },
+    {
+      "id": "testing-review.md/002/TR-045",
+      "finding": "TR-045",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "7f907c3d41d0b00de0e445908d97c430b12c1bd1"
+    },
+    {
+      "id": "testing-review.md/002/TR-046",
+      "finding": "TR-046",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 0b163e1b3d570f1212d92a24dac74f4cab89b19a"
+      },
+      "summary": "Addressed at the planning stage. The behavior is not verified yet.",
+      "material": "yes",
+      "material_of": "b01b050f08103a614affa9e4bc41662842280a6b"
+    },
+    {
+      "id": "testing-review.md/002/TR-047",
+      "finding": "TR-047",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 0b163e1b3d570f1212d92a24dac74f4cab89b19a"
+      },
+      "summary": "Addressed at the planning stage. The behavior is not verified yet.",
+      "material": "yes",
+      "material_of": "1cde9ade85dbd7382d2d63716f2399c63aceebb3"
+    },
+    {
+      "id": "testing-review.md/002/TR-048",
+      "finding": "TR-048",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "d529ec06ed84966de3d78921eee631eb84783fa3"
+    },
+    {
+      "id": "testing-review.md/002/TR-049",
+      "finding": "TR-049",
+      "severity": "major",
+      "status": "open",
+      "disposition": "accepted",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "No longer applies: no date cutoff. It comes back if the requirement does.",
+      "material": "no",
+      "material_of": "eb585726b6a06e9268e58e8ec8b4296bab1a413c"
+    },
+    {
+      "id": "testing-review.md/002/TR-050",
+      "finding": "TR-050",
+      "severity": "major",
+      "status": "open",
+      "disposition": "unverified",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Open security finding on #1461. Not fixed, and nobody has accepted the risk.",
+      "material": "yes",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "security": true
+    },
+    {
+      "id": "testing-review.md/002/TR-051",
+      "finding": "TR-051",
+      "severity": "major",
+      "status": "open",
+      "disposition": "accepted",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "No longer applies: no question about missing numbers. It comes back if the requirement does.",
+      "material": "no",
+      "material_of": "83ef1f84383f2fe5e3b5a9ad38909d1eecce20e9"
+    },
+    {
+      "id": "testing-review.md/002/TR-052",
+      "finding": "TR-052",
+      "severity": "major",
+      "status": "open",
+      "disposition": "accepted",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23"
+      },
+      "summary": "No longer applies: no scored case. It comes back if the requirement does.",
+      "material": "no",
+      "material_of": "3695b3f2a59d61c6e7fa2698e216041824263c4f"
+    },
+    {
+      "id": "testing-review.md/002/TR-053",
+      "finding": "TR-053",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 0b163e1b3d570f1212d92a24dac74f4cab89b19a"
+      },
+      "summary": "Addressed at the planning stage. The behavior is not verified yet.",
+      "material": "yes",
+      "material_of": "39b7d71445dec9e233362e50ba8cecda5d6550bc"
+    },
+    {
+      "id": "testing-review.md/002/TR-054",
+      "finding": "TR-054",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 0b163e1b3d570f1212d92a24dac74f4cab89b19a"
+      },
+      "summary": "Addressed at the planning stage. The behavior is not verified yet.",
+      "material": "yes",
+      "material_of": "5ab28bd0a8744fca95ea02f1784c57cc18effa4a"
+    },
+    {
+      "id": "testing-review.md/002/TR-055",
+      "finding": "TR-055",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "aa2b8608add02a930837d31cdc910efa859c30f2"
+    },
+    {
+      "id": "testing-review.md/002/TR-056",
+      "finding": "TR-056",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "491f52b9559f1c951ac2a4ab617ca75328316d50"
+    },
+    {
+      "id": "testing-review.md/002/TR-057",
+      "finding": "TR-057",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "ac7fb5fd156a82de619f23a1370b07dcdc11db40"
+    },
+    {
+      "id": "testing-review.md/002/TR-058",
+      "finding": "TR-058",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "56a172e8209186e0f42578a0d10ffe9ac85e74a7"
+    },
+    {
+      "id": "testing-review.md/002/TR-059",
+      "finding": "TR-059",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1461"
+      },
+      "summary": "Deferred to #1461 by the maintainer on 2026-12-29. Not fixed.",
+      "material": "no",
+      "requirement": "The earlier design, deferred to #1461. No current criterion of #1438 needs it",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "material_of": "a4f4fffbf3840c0ceaa79cc73d7115af77a4a7bd"
+    },
+    {
+      "id": "testing-review.md/002/TR-060",
+      "finding": "TR-060",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 0b163e1b3d570f1212d92a24dac74f4cab89b19a"
+      },
+      "summary": "Addressed at the planning stage. The behavior is not verified yet.",
+      "material": "yes",
+      "material_of": "0a78d2a893d3bb84785a1ff0cc11243b5395967b"
+    },
+    {
+      "id": "testing-review.md/002/TR-001",
+      "finding": "TR-001",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-001"
+    },
+    {
+      "id": "testing-review.md/002/TR-002",
+      "finding": "TR-002",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-002"
+    },
+    {
+      "id": "testing-review.md/002/TR-003",
+      "finding": "TR-003",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-003"
+    },
+    {
+      "id": "testing-review.md/002/TR-004",
+      "finding": "TR-004",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-004"
+    },
+    {
+      "id": "testing-review.md/002/TR-005",
+      "finding": "TR-005",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-005"
+    },
+    {
+      "id": "testing-review.md/002/TR-006",
+      "finding": "TR-006",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-006"
+    },
+    {
+      "id": "testing-review.md/002/TR-007",
+      "finding": "TR-007",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-007"
+    },
+    {
+      "id": "testing-review.md/002/TR-008",
+      "finding": "TR-008",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-008"
+    },
+    {
+      "id": "testing-review.md/002/TR-009",
+      "finding": "TR-009",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-009"
+    },
+    {
+      "id": "testing-review.md/002/TR-010",
+      "finding": "TR-010",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-010"
+    },
+    {
+      "id": "testing-review.md/002/TR-011",
+      "finding": "TR-011",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-011"
+    },
+    {
+      "id": "testing-review.md/002/TR-012",
+      "finding": "TR-012",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-012"
+    },
+    {
+      "id": "testing-review.md/002/TR-013",
+      "finding": "TR-013",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-013"
+    },
+    {
+      "id": "testing-review.md/002/TR-014",
+      "finding": "TR-014",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-014"
+    },
+    {
+      "id": "testing-review.md/002/TR-015",
+      "finding": "TR-015",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-015"
+    },
+    {
+      "id": "testing-review.md/002/TR-016",
+      "finding": "TR-016",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-016"
+    },
+    {
+      "id": "testing-review.md/002/TR-017",
+      "finding": "TR-017",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-017"
+    },
+    {
+      "id": "testing-review.md/002/TR-018",
+      "finding": "TR-018",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-018"
+    },
+    {
+      "id": "testing-review.md/002/TR-019",
+      "finding": "TR-019",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-019"
+    },
+    {
+      "id": "testing-review.md/002/TR-020",
+      "finding": "TR-020",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-020"
+    },
+    {
+      "id": "testing-review.md/002/TR-021",
+      "finding": "TR-021",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-021"
+    },
+    {
+      "id": "testing-review.md/002/TR-022",
+      "finding": "TR-022",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-022"
+    },
+    {
+      "id": "testing-review.md/002/TR-023",
+      "finding": "TR-023",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-023"
+    },
+    {
+      "id": "testing-review.md/002/TR-024",
+      "finding": "TR-024",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-024"
+    },
+    {
+      "id": "testing-review.md/002/TR-025",
+      "finding": "TR-025",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-025"
+    },
+    {
+      "id": "testing-review.md/002/TR-026",
+      "finding": "TR-026",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-026"
+    },
+    {
+      "id": "testing-review.md/002/TR-027",
+      "finding": "TR-027",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-027"
+    },
+    {
+      "id": "testing-review.md/002/TR-028",
+      "finding": "TR-028",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-028"
+    },
+    {
+      "id": "testing-review.md/002/TR-029",
+      "finding": "TR-029",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-029"
+    },
+    {
+      "id": "testing-review.md/002/TR-030",
+      "finding": "TR-030",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-030"
+    },
+    {
+      "id": "testing-review.md/002/TR-031",
+      "finding": "TR-031",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-031"
+    },
+    {
+      "id": "testing-review.md/002/TR-032",
+      "finding": "TR-032",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-032"
+    },
+    {
+      "id": "testing-review.md/002/TR-033",
+      "finding": "TR-033",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-033"
+    },
+    {
+      "id": "testing-review.md/002/TR-034",
+      "finding": "TR-034",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-034"
+    },
+    {
+      "id": "testing-review.md/002/TR-035",
+      "finding": "TR-035",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-035"
+    },
+    {
+      "id": "testing-review.md/002/TR-036",
+      "finding": "TR-036",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-036"
+    },
+    {
+      "id": "testing-review.md/002/TR-037",
+      "finding": "TR-037",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-037"
+    },
+    {
+      "id": "testing-review.md/002/TR-038",
+      "finding": "TR-038",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-038"
+    },
+    {
+      "id": "testing-review.md/002/TR-039",
+      "finding": "TR-039",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-039"
+    },
+    {
+      "id": "testing-review.md/002/TR-040",
+      "finding": "TR-040",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-040"
+    }
+  ]
+}
