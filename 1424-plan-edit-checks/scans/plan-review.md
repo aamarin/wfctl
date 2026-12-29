@@ -104,3 +104,33 @@
 - **PR-033, MAJOR, open.** No case has a wrong round between two later reviews (TR-018). The evidence is in the report.
 - **PR-034, MINOR, open.** C10 is marked as failing first, but its one-command parts can already pass (TR-019). The evidence is in the report.
 - **PR-035, MINOR, open.** R11 doesn't say which decision counts when an agent saves one finding twice. The evidence is in the report.
+
+## Review 2026-12-29T06:59Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 77b5b595934ea012975393e5798420a427b669e5, spec.md 8a5255c7c2b17c6b3ed30d26439ddea54cdba684, .specify/memory/constitution.md absent, design.md 17e2aed4f209a0be8e9d2db0d9f10e95b4138707, docs/architecture/design/1424-one-list-of-plan-edits.md f0586216e104a26b62c131d02d4cc207fbf8f6c6, docs/architecture/design/1424-scenario-9-reads-saved-files.md 5ad09605fa9e53ef2931dc5c10918c8d9a4e10ac, docs/architecture/design/1245-checks-read-saved-attempts.md 2c08b65919ca56553c416b58ee8b14c859e1bdbb, research.md b46d675f67ba3715f5abadf7d6991c26f082ccf5, data-model.md 5c1715691a1df14d537852f41e6525e7fcdfef76, quickstart.md 0a96c32090f70b77d34bfef94c5cdb91d5408e60, test-plan.md (planned part) 11c0eeff47eab8148bf53fa9e3639d2a6f0b4f89, testing-review.md 24760be8346da365174d1decd0ea3ee3b495c6a4, agreed-scope.md 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b, judged-scope.md 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b, scope-changes.md 57163a5d99466157fe614ec934cef0d494d486a6, scans/clarify.md ebe10f1b819252b38b60b2b465d83e73ed3f3a7a, exceptions/design-method/boundary.md fce3e82e024dc89679a560c52bd1e6abdd6c92ba, exceptions/plan.plan-walkthrough.md 943265a08892936563b88a6a531f22195688bde6, /home/pfms/wfctl-specs/1245-live-scenarios/contracts/checks.md 2537d8c4cc5fa213a975419a04e79995291c7f40, plan-review.plan.md (base) 7275c3edfd315dfadd50ac48247b1d1cefe46e03
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 3 · MINOR 2 · Fixed since the earlier review: 1
+- Detail: /home/pfms/wfctl-specs/1424-plan-edit-checks/plan-review.md
+- Reason: correction
+- From fixes: 3
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Clear |
+| Architecture and boundaries | Clear |
+| Adversarial implementation and verification | Outstanding (PR-035) |
+| Testing adequacy | Outstanding (PR-033, PR-036, PR-037, PR-038) |
+| Security and reliability | Deferred (the checks only read saved files, and add no permission, secret, or write) |
+
+### Findings
+
+- **PR-033, MAJOR, open.** No case has a wrong round between two later reviews (TR-018). The maintainer deferred it to the second PR, after the rule is reassessed.
+- **PR-034, MINOR, fixed.** C10 now says which of its one-command parts already pass (TR-019).
+- **PR-035, MINOR, open.** R11 doesn't say which decision counts when an agent saves one finding twice. The maintainer deferred it with PR-033.
+- **PR-036, MAJOR, open.** C9 has no heading in a block of code under `### Delivery` (TR-020). The evidence is in the report.
+- **PR-037, MAJOR, open.** C3 has one background case for the three forms in R5 (TR-021). The evidence is in the report.
+- **PR-038, MINOR, open.** C6, C9, and C27 are marked as failing first, but some parts already pass (TR-022). The evidence is in the report.

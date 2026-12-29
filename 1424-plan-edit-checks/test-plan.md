@@ -9,7 +9,7 @@ Depth: full
 | --- | --- |
 | spec.md | 8a5255c7c2b17c6b3ed30d26439ddea54cdba684 |
 | design.md | 17e2aed4f209a0be8e9d2db0d9f10e95b4138707 |
-| plan.md | 7275c3edfd315dfadd50ac48247b1d1cefe46e03 |
+| plan.md | 77b5b595934ea012975393e5798420a427b669e5 |
 | research.md | b46d675f67ba3715f5abadf7d6991c26f082ccf5 |
 | data-model.md | 5c1715691a1df14d537852f41e6525e7fcdfef76 |
 | quickstart.md | 0a96c32090f70b77d34bfef94c5cdb91d5408e60 |
@@ -73,7 +73,7 @@ Each new test is in `tests/test_live_scenarios_checks.py`, unless the row names 
 | C7 | tests/test_live_scenarios_checks.py::test_the_order_is_read_however_the_plan_was_edited, case `emptied-while-it-was-written` | O9 | |
 | C8 | new: a plan emptied by one call and written seconds later by another shows one edit with both times | O1, O9 | yes |
 | C9 | new: `#` and `##` in a block of code, in the reassessment above a right `Round` line, and in section 3. A line changes below each block, and the list shows it under the right part | O10 | yes |
-| C10 | new: a placeholder, a guessed number, a sentence, a line removed and written again, a plan deleted and written again, and a subagent's earlier count, each before an exact copy. One command that runs the count and then writes the printed line, and one that runs the count again after that, both with their rows in `calls.jsonl` | O11 | yes |
+| C10 | new: a placeholder, a guessed number, a sentence, a line removed and written again, a plan deleted and written again, and a subagent's earlier count, each before an exact copy. Then three cases where one command runs the count and writes the printed line, each with a row in `calls.jsonl` for every count. In the first, the command does nothing more. In the second, it runs the count again and wfctl prints another `Round` line. In the third, it runs the count again and wfctl prints none | O11 | all but the first and the third of the one-command cases |
 | C11 | new: a line never printed, a right guess that stayed from before the count, and a placeholder left beside the right line, all fail. So does a right guess in the command that then runs the count | O12 | only the last one |
 | C12 | new: the README has the same-edit rule with its exception, and its answers match the verdicts of the saved scenario 5 examples and of the `JUDGED` cases with no choice | O13 | yes |
 | C13 | new, in tests/test_live_scenarios_runner.py: the watcher's looks are held until a stand-in session has run two commands that change the plan, and the list shows one edit with the note | O14 | yes |
@@ -128,6 +128,7 @@ None.
 ## Completion criteria
 
 - Every test for a PR passes in `uv run pytest` before that PR opens, and each part the table marks was seen failing first.
+- For the first PR, the corrected `session` helper is committed before any check changes. The cases that use it, and #1396's two probe scripts, then run on the unchanged checks and show the original defects.
 - Each review case for a PR is done before that PR opens, and its row under `Implementation` says what was read and at which commit. C29 is the first PR's, C23 the second's, and C25 is done for both.
 - #1396's probe scripts and tests give the approved results on each PR's last commit: scenario 5's after the first, and scenarios 6 and 9 after the second.
 
@@ -135,10 +136,12 @@ None.
 
 Verdict: gaps
 
-- TR-018 (MAJOR) No case has a wrong round between two later reviews, so a check that leaves out a save made there passes every case.
-- TR-019 (MINOR) C10 is marked as failing before the fix, but its two one-command parts already pass today.
+- TR-018 (MAJOR) No case has a wrong round between two later reviews, so a check that leaves out a save made there passes every case. The maintainer deferred this to the second PR.
+- TR-020 (MAJOR) C9 has no `#` or `##` line in a block of code under `### Delivery`, where a `#` line ends the part today.
+- TR-021 (MAJOR) C3 has one background case, so code that misses a command started with `&` or `Monitor` passes.
+- TR-022 (MINOR) C6, C9, and C27 are marked as failing before the fix, but some of their parts already pass today.
 
-Reviewed: test-plan.md (planned part) dd2c323998fd1157a7ff219fdcd4636f3e8e2981 on 2026-12-29T05:44Z
+Reviewed: test-plan.md (planned part) 11c0eeff47eab8148bf53fa9e3639d2a6f0b4f89 on 2026-12-29T06:52Z
 
 ## Open clarifications
 

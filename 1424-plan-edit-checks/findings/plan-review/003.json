@@ -255,6 +255,11 @@
       "finding": "PR-034",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 11c0eeff47eab8148bf53fa9e3639d2a6f0b4f89"
+      },
       "material": "no",
       "material_of": "5182a307460532f2c7eacba4d8eee1aee16805e8"
     },

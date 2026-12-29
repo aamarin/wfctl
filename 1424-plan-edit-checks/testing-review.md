@@ -4,10 +4,10 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | dd2c323998fd1157a7ff219fdcd4636f3e8e2981 | test plan |
+| test-plan.md (planned part) | 11c0eeff47eab8148bf53fa9e3639d2a6f0b4f89 | test plan |
 | spec.md | 8a5255c7c2b17c6b3ed30d26439ddea54cdba684 | requirements |
 | design.md | 17e2aed4f209a0be8e9d2db0d9f10e95b4138707 | design |
-| plan.md | 7275c3edfd315dfadd50ac48247b1d1cefe46e03 | implementation plan |
+| plan.md | 77b5b595934ea012975393e5798420a427b669e5 | implementation plan |
 | research.md | b46d675f67ba3715f5abadf7d6991c26f082ccf5 | research |
 | data-model.md | 5c1715691a1df14d537852f41e6525e7fcdfef76 | data model |
 | quickstart.md | 0a96c32090f70b77d34bfef94c5cdb91d5408e60 | validation commands |
@@ -22,7 +22,7 @@
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of 866627aebe7dd518ae416efc796a0f8c347cae38
+- Review type: re-review of dd2c323998fd1157a7ff219fdcd4636f3e8e2981
 - Context: fresh
 - Rubric: every part
 
@@ -145,21 +145,45 @@
 - About: O11, O12, C10, C11
 - Evidence: in the second round, test-plan.md § Cases C11 has "a right guess in the command that then runs the count", which fails. No case has the opposite order, where one command runs the count and then writes the printed line. research.md R2 says that one shell command "can also print the line and write it, or write a guess and then run the count", and that the time of the `wfctl` call "tells those two apart". spec.md FR-008 judges a line by when it was put there, and User Story 2 passes one "written after wfctl printed it".
 - Why it matters: code that counts a line as printed only when the whole shell command ended passes C11. It fails an agent that ran the count and copied the line in one command, and no recommendation clears a failure.
-- Response: fixed. C10 now has one command that runs the count and then writes the printed line, and one that runs the count again after that. Both have their rows in `calls.jsonl`, and both have to pass.
+- Response: fixed. C10 now has one command that runs the count and then writes the printed line, and one that runs the count again after that. Both have their rows in `calls.jsonl`, and both have to pass. TR-019 covers how the table marked them.
 
 ### TR-018 · MAJOR · open
 
 - About: O24, C21, C32
-- Evidence: test-plan.md § Cases C32 has a session with two new reviews, but its rounds are right, so it only has to pass. C21 is the one case where a round lacks a decision, and it has "a new report", with "a late reviewer and with none". No case has a wrong round between two later reviews. spec.md FR-019 says that the check "MUST compare each save with the round of the report that was there when the save ended". plan-review.md PR-032 says that today's check "leaves out a save made between two reviewers".
+- Evidence: test-plan.md § Cases C32 has a session with two new reviews, but its rounds are right, so it only has to pass. C21 is the one case where a round lacks a decision, and it has "a new report", with "a late reviewer and with none". No case has a wrong round between two later reviews. spec.md FR-019 says that the check "MUST compare each save with the round of the report that was there when the save ended". plan-review.md PR-033 says that today's check "leaves out a save made between two reviewers". The latest refinement changed neither case. On 2026-12-29, the maintainer deferred this finding to the second PR, and plan.md § Second PR says that the rule is reassessed "before any code for scenario 9". The deferral adds no case, so the gap remains.
 - Why it matters: affects the second PR. Code that still leaves out such a save passes C21, C22, and C32. If the second round then lacks a decision the agent gave, and the third report no longer needs one, the check passes a session with a missing decision.
 - Response: add a case to C21 with C32's two new reviews, where the second round lacks the fix the agent recorded, and require that it doesn't pass. The third report still has that finding as fixed.
 
-### TR-019 · MINOR · open
+### TR-019 · MINOR · fixed
 
 - About: C10, Completion criteria
-- Evidence: test-plan.md § Cases marks all of C10 as failing before the fix. That now includes the two cases where one command runs the count and then writes the printed line. research.md R2 says that today each printed line counts "from the start of its tool call", so today's check already counts the line as printed before the same command writes it. test-plan.md § Completion criteria says that "each part the table marks was seen failing first".
-- Why it matters: affects the first PR. Those two parts already pass, so nobody can see them fail first, and the PR can't meet its own criterion as written. They still guard against a fix that counts the line only when the whole command ends.
-- Response: in C10's row, say that the two one-command parts already pass, as the rows for C11, C18, C19, and C21 do.
+- Evidence: in the third round, test-plan.md § Cases marked all of C10 as failing before the fix, including the two cases where one command runs the count and then writes the printed line. research.md R2 says that today each printed line counts "from the start of its tool call", so today's check can already pass them. test-plan.md § Completion criteria says that "each part the table marks was seen failing first".
+- Why it matters: affects the first PR. Nobody can see a part fail first when it already passes, so the PR couldn't meet its own criterion.
+- Response: fixed. C10 now has three one-command cases and says what the second count prints in each. The table marks only the second one as failing before the fix. That matches today's check, which compares the plan with the last line printed by a call that had started by then. TR-022 covers the same problem in three other cases.
+
+### TR-020 · MAJOR · open
+
+- About: O10, C9
+- Evidence: test-plan.md § Cases C9 puts `#` and `##` lines "in the reassessment above a right `Round` line, and in section 3". agreed-scope.md says that such a line must not end "the reassessment or any other part of the plan". The part for questions and delivery isn't in C9. In `_split` today, a `# comment` line in a block of code under `### Delivery` ends the delivery's part, so the rest of it counts as the rule's reassessment. Section 3 already gives the right result, as `test_a_section_keeps_what_is_under_it` shows for `#`.
+- Why it matters: affects the first PR. A fix that covers only `##` lines passes C9. With such a comment under `### Delivery` and no reassessment of the rule, `round-line-matches` then gives `missing` instead of `not reached`, and the list shows the delivery's text as the rule's reassessment.
+- Response: add a case to C9 with a `#` line and a `##` line in a block of code under `### Delivery`. The lines below the block have to stay under "questions and delivery", and `round-line-matches` has to give `not reached`.
+
+### TR-021 · MAJOR · open
+
+- About: O4, C3, P1
+- Evidence: test-plan.md § Cases C3 has one background case, "one runs in the background", and doesn't say how the command was started. research.md R5 says that a command counts as running until its session ends if it "runs in the background, holds a lone `&`, or runs through a tool other than `Bash`, such as `Monitor`". test-plan.md § Failure families P1 cites C3 only for "a command that doesn't name the plan".
+- Why it matters: affects the first PR. Code that reads only the tool's background option passes C3. A command started with `&` returns its result right away, so that code treats it as finished. If it changes the plan later beside another command, the list shows one edit with no note, and the maintainer trusts an order the evidence doesn't show.
+- Response: give C3 a background case for each form in R5: the tool's background option, a lone `&`, and `Monitor`. Name these forms in P1's row.
+
+### TR-022 · MINOR · open
+
+- About: C6, C9, C27, Completion criteria
+- Evidence: test-plan.md § Cases marks all of C6, C9, and C27 as failing before the fix, and § Completion criteria says that "each part the table marks was seen failing first". Reading today's `s05.py` shows that some parts already give the right result:
+  1. C6: `round-line-matches` on an emptied plan already gives `not reached`. Only the deleted plan stops it with an error.
+  2. C9: only a `##` line in the reassessment fails today. A `#` line there ends nothing, and section 3 already handles both.
+  3. C27: `_in_code` already reads a closed block with a tag on its opening fence, and one with a longer closing fence, as Markdown does.
+- Why it matters: affects the first PR. It can't meet its own criterion for these parts, for the same reason as TR-019.
+- Response: say in the table which parts of C6, C9, and C27 fail before the fix, as C10's row now does.
 
 ## Disagreements
 

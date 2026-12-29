@@ -7,7 +7,7 @@ Review type: re-review
 
 | Artifact | Content identity | Role |
 | --- | --- | --- |
-| plan.md | 7275c3edfd315dfadd50ac48247b1d1cefe46e03 | technical strategy |
+| plan.md | 77b5b595934ea012975393e5798420a427b669e5 | technical strategy |
 | spec.md | 8a5255c7c2b17c6b3ed30d26439ddea54cdba684 | requirements |
 | .specify/memory/constitution.md | absent | constitution |
 | design.md | 17e2aed4f209a0be8e9d2db0d9f10e95b4138707 | design-record index |
@@ -17,15 +17,16 @@ Review type: re-review
 | research.md | b46d675f67ba3715f5abadf7d6991c26f082ccf5 | planning evidence |
 | data-model.md | 5c1715691a1df14d537852f41e6525e7fcdfef76 | planning evidence |
 | quickstart.md | 0a96c32090f70b77d34bfef94c5cdb91d5408e60 | validation commands |
-| test-plan.md (planned part) | dd2c323998fd1157a7ff219fdcd4636f3e8e2981 | test plan |
-| testing-review.md | a19cae1dd8331b4241fb077e19138c9b25f7df3c | testing review |
+| test-plan.md (planned part) | 11c0eeff47eab8148bf53fa9e3639d2a6f0b4f89 | test plan |
+| testing-review.md | 24760be8346da365174d1decd0ea3ee3b495c6a4 | testing review |
 | agreed-scope.md | 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b | issue #1424's agreed scope |
 | judged-scope.md | 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b | scope the judge read |
 | scope-changes.md | 57163a5d99466157fe614ec934cef0d494d486a6 | scope history |
 | scans/clarify.md | ebe10f1b819252b38b60b2b465d83e73ed3f3a7a | clarify scan |
 | exceptions/design-method/boundary.md | fce3e82e024dc89679a560c52bd1e6abdd6c92ba | boundary answer |
+| exceptions/plan.plan-walkthrough.md | 943265a08892936563b88a6a531f22195688bde6 | walkthrough exception for the first PR |
 | /home/pfms/wfctl-specs/1245-live-scenarios/contracts/checks.md | 2537d8c4cc5fa213a975419a04e79995291c7f40 | #1245's contract |
-| plan-review.plan.md | 04814ef0f9758aa3023189188242245e74e6fa1e | base of this re-review |
+| plan-review.plan.md | 7275c3edfd315dfadd50ac48247b1d1cefe46e03 | base of this re-review |
 
 ## Review scope
 
@@ -33,23 +34,19 @@ Review type: re-review
   adversarial implementation and verification, scope and simplicity
 - Conditional lenses: security and reliability did not apply, since the checks
   only read saved files and add no permission, secret, or write
-- Changed since the earlier report: `plan.md`, `spec.md`, `research.md`,
-  `test-plan.md`, `testing-review.md`, and
-  `1424-scenario-9-reads-saved-files.md`. Each one was read in full, and the
-  whole plan was reviewed against them
-- Existing code inspected: `live_scenarios/_attempt.py`, `_runner.py`,
-  `fixtures/_repository.py`, and `scenarios/` (`s05.py`, `s07.py`, `s09.py`,
-  `_records.py`, `_tasks.py`), with `tests/test_live_scenarios_checks.py`,
-  `tests/live_scenarios_support.py`, the examples for scenario 9, and what
-  `wfctl corrections --plan` prints
-- Experiments, all offline and in a scratch copy: the prototype of R1 to R7 with
-  the changed `session` helper and R2's rule for several counts, and a prototype
-  of R11 on five made-up attempts. We ran the existing checks tests and #1396's
-  two probe scripts on the first one, and `wfctl corrections` in scenario 5's
-  own starting repository
-- #1396's two test files: the same tests pass and fail on the prototype as on the
-  current code. The ones that start a session can't run in a scratch copy, so
-  they still have to run on the PR's commit
+- Changed since the earlier report: `plan.md §6. The session test helper` and
+  `§Second PR`, `test-plan.md`, `testing-review.md`, and a new
+  `exceptions/plan.plan-walkthrough.md`. Each one was read in full, and the
+  whole plan was reviewed against them. Every other input is unchanged
+- Existing code inspected: `live_scenarios/_attempt.py`,
+  `scenarios/s05.py`, and `scenarios/_records.py`, with
+  `tests/test_live_scenarios_checks.py`, `tests/live_scenarios_support.py`, and
+  `live_scenarios/README.md`
+- Experiments, all offline and in a scratch copy of today's code: the corrected
+  `session` helper with no change to a check, then the 485 tests in
+  `tests/test_live_scenarios_checks.py` and #1396's two probe scripts. We also
+  ran today's scenario 5 checks on the parts of C6, C9, and C27 that TR-022
+  names, and on the plan that TR-020 describes
 - `wfctl scope check`: 16 of 16 agreed criteria have an obligation
 - Reviewers: the lenses above, run in sequence by one agent, after the testing
   reviewer
@@ -57,12 +54,12 @@ Review type: re-review
 ## Summary
 
 BLOCKER: 0
-MAJOR: 1
+MAJOR: 3
 MINOR: 2
 
-No BLOCKER findings identified in this review. All 32 earlier findings are fixed. Two open findings come from the testing review, and one is new.
+No BLOCKER findings identified in this review. Of the 35 earlier findings, 33 are fixed, including PR-034. PR-033 and PR-035 stay open. The maintainer deferred both to the second PR on 2026-12-29.
 
-The first PR has only a MINOR finding, about how the test plan marks one case. The second PR has a gap in its cases for scenario 9, and a rule that can be read in two ways.
+The first PR has three open findings, PR-036, PR-037, and PR-038. All three come from the testing review and are about cases in the test plan. None of them asks for a change to the plan's approach. The second PR still has the two deferred findings about scenario 9.
 
 ## Findings
 
@@ -478,7 +475,8 @@ The first PR has only a MINOR finding, about how the test plan marks one case. T
   - `test-plan.md §Cases` C32: has two new reviews, but its rounds are right, so it only has to pass
   - `test-plan.md §Cases` C21: the only case where a round lacks a decision, and it has one new report
   - `spec.md` FR-019: each save is compared with the round of the report that was there when the save ended
-- Finding: TR-018. Affects the second PR. Today's check leaves out a save made between two reviewers. We ran a version of R11 that still leaves it out. It passes C32's session, and it also passes the same session when the second round lacks the fix.
+  - `plan.md §Second PR`: the rule is reassessed before any code for scenario 9, and this finding stays open until then
+- Finding: TR-018. Affects the second PR, and the maintainer deferred it there. The deferral adds no case, so the gap remains. Today's check leaves out a save made between two reviewers. We ran a version of R11 that still leaves it out. It passes C32's session, and it also passes the same session when the second round lacks the fix.
 - Why it matters: The check could pass a session with a missing decision, which is what User Story 4 rules out, and every case would still pass.
 - Suggested response: Add C32's session to C21 with the fix missing from the second round, and require that it doesn't pass. The third report still has the finding as fixed.
 - Corroborated by: testing review, single reviewer
@@ -488,14 +486,13 @@ The first PR has only a MINOR finding, about how the test plan marks one case. T
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md §Cases` C10: marked `yes` for every part
-  - `test-plan.md §Completion criteria`: "each part the table marks was seen failing first"
-  - `research.md §R2`: today each printed line counts from the start of its tool call
-- Finding: TR-019. Affects the first PR. Today's check passes one command that runs the count and then writes the line. It also passes the part that counts again, if the second count prints the same line. That part fails today only when the second count prints another line, and C10 doesn't say what it prints. In scenario 5's own repository, a second count prints no `Round` line once the reassessment is in the plan.
-- Why it matters: The first PR can't meet its own criterion as written. Also, with the same line printed twice, the case can't show that each line is matched to its own call.
-- Suggested response: Say in C10's row that the first of these parts already passes. For the part that counts again, say what the second count prints. Another line shows the matching in R2, and no line shows the fallback for numbers that differ.
+  - `test-plan.md §Cases` C10: has three one-command cases, and says what the second count prints in each
+  - `test-plan.md §Cases` C10, last column: "all but the first and the third of the one-command cases"
+- Finding: TR-019. Affects the first PR. The table marked every part of C10 as failing before the fix. The new text matches today's check, which compares the plan with the last line printed by a call that had started by then.
+- Why it matters: The first PR couldn't have met its own criterion as written.
+- Suggested response: Fixed by C10. PR-038 covers the same problem in three other cases.
 - Corroborated by: testing review, single reviewer
 - Repeats: PR-012 (parts marked as failing first that already pass)
 
@@ -508,11 +505,58 @@ The first PR has only a MINOR finding, about how the test plan marks one case. T
   - `plan.md §Second PR` item 7, `spec.md` FR-019, and `research.md §R11`: "each save" or "a save" is compared with a round
   - `live_scenarios/scenarios/_records.py`, `tables`: today the last decision for each finding counts, across all the saves for one report
   - `wfctl/agents/commands/plan-review.md §Record each round's findings`: recording the same report again updates its round
-- Finding: Affects the second PR. An agent can save a finding as `unverified` or `deferred`, and then save it as `applied` before the next review. The round then holds only `applied`. We ran both readings of R11 on that attempt. If the saves for one round are read together, it passes, as it does today. If each save is compared alone, as the text says, it fails.
+  - `plan.md §Second PR`: the rule is reassessed before any code for scenario 9, and this finding stays open until then
+- Finding: Affects the second PR, and the maintainer deferred it there. R11's text hasn't changed. An agent can save a finding as `unverified` or `deferred`, and then save it as `applied` before the next review. The round then holds only `applied`. We ran both readings of R11 on that attempt. If the saves for one round are read together, it passes, as it does today. If each save is compared alone, as the text says, it fails.
 - Why it matters: The failure is automatic, so no recommendation clears it. No saved example has a finding with two different decisions, and no case in the test plan does either.
 - Suggested response: Say that the last decision among one round's saves counts, and add that attempt to C32.
 - Corroborated by: single reviewer
 - Repeats: PR-032 (how a save is compared with a round)
+
+### PR-036: C9 has no heading in a block of code under `### Delivery` (TR-020)
+
+- Priority: MAJOR
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `test-plan.md §Cases` C9: puts `#` and `##` lines only in the reassessment and in section 3
+  - `agreed-scope.md`: such a line must not end "the reassessment or any other part of the plan"
+  - `live_scenarios/scenarios/s05.py`, `_split`: any `#` line ends the delivery's part when it isn't deeper than the delivery's own heading
+- Finding: TR-020. Affects the first PR. We ran today's checks on a plan whose `### Delivery` part has a `# note` line in a block of code, with no reassessment of the rule. `round-line-matches` gives `missing` instead of `not reached`, and the list shows the delivery's text under the reassessment. No case covers this.
+- Why it matters: `missing` counts as a failure in a finished session. Code that handles only `##` lines passes C9 and keeps this defect, since a `#` line in the reassessment or in section 3 already gives the right result today.
+- Suggested response: Add a case to C9 with a `#` line and a `##` line in a block of code under `### Delivery`. The lines below the block stay under "questions and delivery", and `round-line-matches` gives `not reached`. For `##`, only the list fails today.
+- Corroborated by: testing review, single reviewer
+- Repeats: PR-003 (C9 leaves out a part of the plan)
+
+### PR-037: C3 has one background case for the three forms in R5 (TR-021)
+
+- Priority: MAJOR
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `test-plan.md §Cases` C3: "one runs in the background", with no word on how it was started
+  - `research.md §R5`: a command counts as running until its session ends if it runs in the background, holds a lone `&`, or runs through a tool other than `Bash`, such as `Monitor`
+  - `test-plan.md §Failure families` P1: names only "a command that doesn't name the plan" for C3
+- Finding: TR-021. Affects the first PR. One case can cover only one of the three forms, so code that reads only the tool's background option passes C3.
+- Why it matters: A command started with `&` returns its result right away. If it changes the plan later beside another command, the list shows one edit with no note. The maintainer then trusts an order that the evidence doesn't show.
+- Suggested response: Give C3 one case for each form in R5, and name the forms in P1's row.
+- Corroborated by: testing review
+
+### PR-038: C6, C9, and C27 are marked as failing first, but some parts already pass (TR-022)
+
+- Priority: MINOR
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `test-plan.md §Cases` C6, C9, and C27: marked `yes` for every part
+  - `test-plan.md §Completion criteria`: "each part the table marks was seen failing first"
+- Finding: TR-022. Affects the first PR. We ran these parts on today's code, and each one already gives the right result:
+  1. C6: `round-line-matches` gives `not reached` on an emptied plan.
+  2. C9: a `#` line in the reassessment, and both kinds of line in section 3.
+  3. C27: a closed block with a tag on its opening fence, and one with a longer closing fence.
+- Why it matters: The first PR can't meet its own criterion for these parts.
+- Suggested response: Say in the table which parts fail before the fix, as C10's row now does. Check every other row marked `yes` for the first PR at the same time, so the next review doesn't find another one.
+- Corroborated by: testing review, single reviewer
+- Repeats: PR-034 (parts marked as failing first that already pass)
 
 ## Requirement-to-plan trace
 
@@ -520,12 +564,12 @@ The first PR has only a MINOR finding, about how the test plan marks one case. T
 | --- | --- | --- |
 | FR-001 | plan.md §3 | covered |
 | FR-002 | plan.md §3 | covered |
-| FR-003 | plan.md §3, research.md §R6 | covered |
-| FR-004 | plan.md §3 and §6, research.md §R4 and §R5 | covered |
+| FR-003 | plan.md §3, research.md §R6 | PR-037 |
+| FR-004 | plan.md §3 and §6, research.md §R4 and §R5 | PR-037 |
 | FR-005 | plan.md §3, research.md §R7 | covered |
 | FR-006 | plan.md §3, research.md §R7 | covered |
-| FR-007 | plan.md §2, research.md §R3 | covered |
-| FR-008 | plan.md §4, research.md §R1 | PR-034 |
+| FR-007 | plan.md §2, research.md §R3 | PR-036 |
+| FR-008 | plan.md §4, research.md §R1 | covered |
 | FR-009 | plan.md §4, research.md §R2 | covered |
 | FR-010 | no change needed, since the check already gives only a question | covered |
 | FR-011 | plan.md §5 | covered |
@@ -540,7 +584,7 @@ The first PR has only a MINOR finding, about how the test plan marks one case. T
 | FR-020, FR-021 | plan.md §Second PR, item 10 | covered |
 | FR-022 | plan.md §What the first PR leaves | covered |
 | FR-023 | plan.md §Technical Context | covered |
-| FR-024 | plan.md §Constitution Check | PR-034 |
+| FR-024 | plan.md §Constitution Check | PR-038 |
 | SC-001, SC-002 | plan.md §Risks and §6, quickstart.md | covered |
 | SC-003 to SC-005 | plan.md §Second PR, and quickstart.md | covered |
 
@@ -564,7 +608,24 @@ The first PR has only a MINOR finding, about how the test plan marks one case. T
   as soon as the code changes, so nobody can miss it, and we didn't file this.
 - PR-017 and PR-032 are both fixed and share a rule with PR-033 and PR-035. After
   one more fix of that rule, the next review needs a `## Reassessment` subsection
-  for PR-017 in `plan.md`.
+  for PR-017 in `plan.md`. The plan now requires that reassessment before any
+  code for scenario 9, which comes early enough.
+- PR-012 and PR-034 are both fixed and are the same kind of defect as PR-038.
+  Once PR-038 is fixed, that family has three fixed findings, so the next review
+  needs a `## Reassessment` subsection for PR-012 in `plan.md`.
+- The plan says that the corrected `session` helper can go in before any check
+  changes, and that the old defects still show. We checked this. With the
+  corrected helper and today's checks, all 485 tests pass, and #1396's two probe
+  scripts print the same results as before, defects included.
+- `exceptions/plan.plan-walkthrough.md` covers the first PR only, but only its
+  text says so. If the second PR uses the same spec folder, the file is still
+  there. The plan also says that the walkthrough is owed, so whoever starts the
+  second PR has to read that line.
+- `plan.md §3. The list of edits` counts a call with no saved time from the start
+  of the attempt, and no case has such a call. We know of no saved attempt that
+  has one, so we didn't file this.
+- PR-036 and PR-037 are about gaps that were there in the first review. No later
+  correction caused them.
 - The second PR and the edit to #1245's contract still wait for the maintainer.
   The first PR doesn't depend on that answer.
 
@@ -579,7 +640,8 @@ The first PR has only a MINOR finding, about how the test plan marks one case. T
 - R11 reads which report a save belongs to from the report's own versions, so a
   late reviewer, a corrected report, and a second review all follow one rule.
 - The changed `session` helper gives made-up attempts times that a real run could
-  have, and it changes no existing result.
+  have, and it changes no existing result. It goes in first, so each defect shows
+  on the corrected times before a check changes.
 
 ## Source freshness
 

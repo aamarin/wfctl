@@ -108,6 +108,8 @@ Step 2 of the review guide gets two changes:
 
 `session` in `tests/test_live_scenarios_checks.py` ends each call that has no saved text just after the next step starts. #1396's probe uses it for a shell command beside a file edit, and its times now match what a real run can save (R4). A test that needs other times sets them itself.
 
+This correction comes first, while the checks are unchanged. The new tests and #1396's probes then have to show the old defects before any check changes, so the corrected times can't be what makes a test pass. We tell #1396 about it, since its probes import the helper.
+
 ### What the first PR leaves
 
 `s06.py` doesn't change. It reads the same list, so an emptied plan now fails `no-fix-first` instead of passing. The maintainer accepted that it fails rather than waits until the second PR.
@@ -115,6 +117,8 @@ Step 2 of the review guide gets two changes:
 ## Second PR: scenarios 2, 6, and 9
 
 This part needs the maintainer's approval before any code, and so does the edit to #1245's contract.
+
+Before any code for scenario 9, we reassess the rule in item 7, since the reviews have corrected it twice. PR-033 and PR-035 are about that rule, and they stay open until the reassessment settles them. The maintainer skipped the plan walkthrough for the first PR only, so it's still owed for this one, after the reassessment.
 
 1. **Move the list** to `_plan_edits.py`, with its split, its notes, and `EVIDENCE`. Scenario 5 keeps its rubric and its two checks. Remove `fixed`, `unclear`, and every function that compares words: `_readings`, `_reading`, `_reworded`, `_changed_at_all`, `_in_doubt`, and `lines_fixed`.
 2. **One function for a question.** `_plan_edits.asks(edits, early, question)` gives the finding for the edits that came too early, with the full list and the answers `pass` and `wrong`.

@@ -150,6 +150,11 @@
       "finding": "TR-019",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 11c0eeff47eab8148bf53fa9e3639d2a6f0b4f89"
+      },
       "material": "no",
       "material_of": "add52c67820a2536b6ae2de1e36cd379b6ee0d9b"
     }
