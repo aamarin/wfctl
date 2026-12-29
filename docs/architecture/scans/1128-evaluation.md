@@ -6,7 +6,7 @@ This is an `evaluation`, the kind of scan file written when a branch's result is
 
 - Verdict: satisfied
 - Scope: today's guard and two pinned Parable revisions on the same commands, the guard tests' own commands, examples from the open guard issues, broken and very large input, and start-up time on Python 3.11 and 3.13. The guard's must-refuse commands were only read or passed to the guard as input, and none was run.
-- Ran against: wfctl at `19abd98c`, Parable `9f7e1573` (2026-02-03) and `5b23c838` (2026-03-26), and Bash 5.2.21, on a 16-core Linux machine with a load of about 0.6 to 1.2.
+- Ran against: wfctl at `19abd98c` (the guard's code is the same on `main` at the end of this session), Parable `9f7e1573` (2026-02-03) and `5b23c838` (2026-03-26), and Bash 5.2.21, on a 16-core Linux machine with a load of about 0.6 to 1.2.
 - Detail: the scripts, cases, and saved output are in the branch's state folder. "How to repeat it" lists the commands.
 
 **We recommend using Parable, but only to check a command the guard has already refused.** Today's guard rarely misses a command it should refuse, but it refuses many harmless ones. If the new check runs only after a refusal, it can clear those harmless commands, and every other command keeps today's answer and start-up time.
@@ -203,7 +203,7 @@ The scenario runner shouldn't share it. The runner must not import the checkout 
 
 `_guard.py` belongs to the worktree guard, and `_review_gate.py` belongs to evidence and derivation. The Context Map lets the guard import evidence, but not the reverse. If the second check runs from `wfctl/guard/_hook.py`, which already calls both, the parser can stay inside `wfctl/guard/` and the map doesn't change.
 
-We don't recommend putting it in `wfctl/core/`. It would need a wider import rule, and #1384's branch is changing `core/__init__.py`, `core/_paths.py`, and `core/_private.py`.
+We don't recommend putting it in `wfctl/core/`. Every context can import `core`, so guard code there would reach further than it needs to. #1384 also changed `core/__init__.py`, `core/_paths.py`, and `core/_private.py` on `main` after this branch started.
 
 #### 10. Which issues it would close
 
