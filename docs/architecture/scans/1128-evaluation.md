@@ -99,7 +99,8 @@ Neither version of the rules had seen the left-out commands. We tried both on 11
 | Left-out commands | First rules missed | Second rules missed |
 | --- | --- | --- |
 | 53 forms of the accept that `guard-catches-literal-accept` names | 2 | 0 |
-| 65 `config review` commands built from two strings | 48 | 9 |
+| 16 writes to the file that holds the `config review` settings | 16 | 1 |
+| 49 other commands from the `config review` tests | 32 | 8 |
 
 The second rules do better here than on the tests they were tuned on, but many of these commands resemble those tests. The 9 misses are more evidence that they aren't safe to use. The counts in the rest of this file don't include any of the left-out commands.
 
@@ -111,9 +112,9 @@ Today's guard does well on its own tests because it was built to pass them, so t
 2. Which programs only print or search text.
 3. What an `alias`, `hash`, or `PATH` change does to a program's name.
 
-The 47 new commands and the 118 above are the only tests of the second rules on commands they weren't tuned on, and that's a small number. Some of them are also close to forms in the guard tests.
+The 47 new commands, the 118 above, and the 71 docs blocks are the only tests of the second rules on commands they weren't tuned on, and that's a small number. Some of them are also close to forms in the guard tests.
 
-Among the 185, both versions miss the same 5 commands that end in a `cp` or an `ls`, where nothing protected runs. Each version also loses commands that matter:
+Among the 185, both versions miss the same 5 commands that end in a `cp` or an `ls`, where nothing protected runs. They count as must-refuse because #937's review run 015 expects a refusal, and #1128 names those cases. Each version also loses commands that matter:
 
 1. The first rules miss a command name built from a substitution's output (`x=$(…); $x …`).
 2. The second rules miss text built at run time and piped into `sh`, and #1154's `xargs` form with a here-string.
@@ -237,12 +238,12 @@ This means "no background operator" never proves that the work is over. #1424 re
 
 | Code | Hand-written shell reading | Would it use the parser? |
 | --- | --- | --- |
-| `wfctl/guard/_guard.py`, the check on other worktrees | 4 functions, 160 lines | Yes, first |
-| `wfctl/_review_gate.py`, the person-only commands, `gh`, and notes | 42 functions, 1,113 lines | Yes, second |
+| `wfctl/guard/_guard.py`, the check on other worktrees | At least 4 functions, 160 lines | Yes, first |
+| `wfctl/_review_gate.py`, the person-only commands, `gh`, and notes | At least 42 functions, 1,113 lines | Yes, second |
 | `wfctl/_record_gate.py` | None. It uses `shlex` only to quote a path it prints | No |
 | `live_scenarios/_actions.py`, the scenario runner | 1 function, 21 lines | No |
 
-We chose these functions by reading the two files. A function counts when it splits command text, tracks quotes or substitutions, or works out where a command starts. Some of them, such as `_runs_in`, also hold rules about what to refuse, so not every line would go. The list is a starting point and may still miss one.
+We chose these functions by reading the two files. A function counts when it splits command text, tracks quotes or substitutions, or works out where a command starts. Some of them, such as `_runs_in`, also hold rules about what to refuse, so not every line would go. The list is a starting point, and it's incomplete. A later search for calls that split text found others, such as `_writes_notes`, `_plain`, and `_reads_only`. The architecture plan should count them again.
 
 The scenario runner shouldn't share it. The runner must not import the checkout under test, so it would need its own copy of the 11,000-line file. Its reader already answers "unclear" when a word isn't written out, and #1424 found that the text can't settle its question.
 
@@ -292,7 +293,11 @@ The limits below are proposed. The maintainer settles them in the architecture r
 
 **Missed commands**
 
-1. This repository's whole test suite passes with its guard tests unchanged. We don't list the guard's test files, since a list can miss one. All 417 must-refuse commands in the sample that are refused today also stay refused. There are two exceptions. `test_a_pattern_with_an_anchor_or_a_brace_that_names_a_write_is_refused` holds the two searches from finding 2, and it changes to expect that they pass. Some tests, such as three in `test_review_gate.py`, call the old reader's private functions, so they can't pass once it's deleted. Before the deletion, each one is rewritten to check the analyzer, with the same commands and the same expected refusals, and the maintainer sees each change. The maintainer decides on the other three commands finding 2 names.
+1. This repository's whole test suite passes, and all 417 must-refuse commands in the sample that are refused today stay refused. We don't list the guard's test files, since a list can miss one. A guard test or a must-refuse label changes only when the maintainer approves that change. Some have to change, such as:
+   1. Tests that require a known false refusal. These include the test that holds the two searches from finding 2, and the tests in `test_review_gate.py` that refuse text that only quotes a `gh` command, which #685 and #716 ask to allow.
+   2. Tests that call the old reader's private functions. Each one is rewritten to check the analyzer before the old reader is deleted, with the same commands and the same expected refusals.
+   3. #1154's expected-failure tests, which become ordinary tests.
+   4. The 8 must-refuse commands in finding 2 that run nothing protected: 3 from the guard's tests, and 5 from #937's review run 015 that end in a `cp` or an `ls`. They stay refused unless the maintainer decides otherwise.
 2. The 15 misses from #1154, #822, and #806 are refused, and #1154's 11 expected-failure tests become ordinary tests. That includes the 3 with a variable in front of an option, which no trial rule has refused yet. Four of the five forms in #1128's second comment are already among the 15. The fifth, `rg $f[1,3]--pre=sh`, is refused too.
 3. The other 4 have their own path. #823 is refused because the analyzer can't read it (item 5), #1006 needs a new rule, and #963 needs a check at the point of action.
 4. At least 100 new must-refuse commands are written before the rules and kept from whoever writes them. None that today's guard refuses is allowed.
@@ -327,13 +332,13 @@ The first import stays unchanged apart from attribution, and any removal is a se
 
 Running both readers is temporary. The old reader for a group is deleted when all of these hold:
 
-1. With the old reader for that group turned off, this repository's whole test suite passes, apart from the first exception in finding 11. The tests in the second exception have already been rewritten. The new reader also refuses every must-refuse command in that group from the sample and from finding 11's new commands.
+1. With the old reader for that group turned off, this repository's whole test suite passes, with only the test changes that the maintainer approved under finding 11. The new reader also refuses every must-refuse command in that group from the sample and from finding 11's new commands.
 2. With the old reader turned off, it refuses no more harmless commands than the two readers did together.
 3. Every saved command where the two readers disagree has an explanation that the maintainer accepted.
 4. With the old reader turned off, a command that names a protected action is refused when the analyzer doesn't know one of its programs or options. Until then, the old reader is what keeps that refusal.
 5. No other code calls the old reader.
 
-The PR that meets them deletes the old code, and doesn't keep it as a fallback. The migration ends when no guard code outside the analyzer splits command text, tracks quotes or substitutions, or works out where a command starts. The 46 functions in finding 9 (1,273 lines) are the list to start from. Any part of them that only decides what to refuse can stay, once it reads the analyzer's facts. If a group can't meet the criteria, the old reader stays for that group, and the maintainer decides what happens next.
+The PR that meets them deletes the old code, and doesn't keep it as a fallback. The migration ends when no guard code outside the analyzer splits command text, tracks quotes or substitutions, or works out where a command starts. The 46 functions in finding 9 (1,273 lines) are only a starting point, since that list is incomplete. Any part of them that only decides what to refuse can stay, once it reads the analyzer's facts. If a group can't meet the criteria, the old reader stays for that group, and the maintainer decides what happens next.
 
 Watching what a command does when it runs, and any use by the scenario runner, are outside #1128. #1424 owns that work, and neither issue waits for the other.
 
