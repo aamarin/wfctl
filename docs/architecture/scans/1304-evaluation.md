@@ -66,18 +66,19 @@ This leaves out valid evidence on purpose. Ending with too little evidence is an
 
 A source is one of the developer's own projects: its repository, together with all of its pull requests and their comments. They're one source, so every rule about a source covers both. The developer lists each project with its full location, and a relative path is refused. They also list the addresses and accounts that are theirs.
 
-**The developer answers for every project at the start of each run.** A project is read only if all three are true:
+**The developer answers for every project at the start of each run.** A project is read only if all four are true:
 
 1. **It's the developer's own project.** No client or employer owns any of it or has a claim to it, even if it's public. It has never held their material, including in a deleted file or an old branch.
-2. **Nobody else wrote anything in it,** at any date. That covers commits, coauthor lines, pull requests, reviews, and comments. A bot or an agent isn't a person, and step 6 covers both. Published code or text copied in, such as a library or a tutorial's example, isn't another person's work in this sense, but it isn't the developer's own either (step 3).
-3. **The developer grants the whole permission.** It covers reading the project, sending it to the named model, keeping a temporary copy until the run ends, and keeping the report and the personalized skill afterward.
+2. **Nobody else wrote anything in it,** at any date. That covers commits, coauthor lines, issues, pull requests, reviews, and comments. A bot or an AI tool isn't a person. The next condition covers AI, and step 6 covers bots. Published code or text copied in, such as a library or a tutorial's example, isn't another person's work in this sense, but it isn't the developer's own either (step 3).
+3. **No AI tool helped with any of its work from before January 1, 2023.** Help includes writing code or text, suggesting a solution, and giving a reason that influenced an engineering decision. If AI helped and it isn't clear when, that counts as before the date. An editor completing a name or a keyword isn't AI in this sense, and neither is a spelling checker.
+4. **The developer grants the whole permission.** It covers reading the project, sending it to the named model, keeping a temporary copy until the run ends, and keeping the report and the personalized skill afterward.
 
 If any answer is no, missing, or "not sure", the whole project is left out. A project and its forks and copies go on or off the list together. Nothing else can be a source, so agent transcripts are refused, and so is anything kept from an earlier run. Nothing in the permission allows publishing. Only counts and a verdict can be published, once the developer approves them.
 
 **Nothing reaches a model until these steps are done, in this order:**
 
 1. A script copies each project into the run's private folder. If any part of a project can't be copied, such as one of its pull requests, the whole project is left out, along with its forks and copies, and what was copied is deleted. The run goes on with the other projects, since it hasn't read this one. From then on, the run reads only its own copies.
-2. A script lists every address and account in the project, from its commits, coauthor lines, pull requests, reviews, and comments. It also lists every folder and file name in the history, third-party license headers, and text that looks like a secret. The developer adds any address of theirs that they had missed, and marks the ones that belong to a bot or a service. If anything on the list is, or may be, another person's or not theirs to share, the run is discarded (step 8), and a new one can start without that project.
+2. A script lists every address and account in the project, from its commits, coauthor lines, issues, pull requests, reviews, and comments. Issues are read only for this list, and a project whose issues can't be listed is left out. The script also lists every folder and file name in the history, third-party license headers, and text that looks like a secret. The developer adds any address of theirs that they had missed, and marks the ones that belong to a bot, a service, or an AI tool. If anything on the list is, or may be, another person's or not theirs to share, the run is discarded (step 8), and a new one can start without that project.
 3. A script leaves out every change whose date rules it out (step 6), and every data file, environment file, database dump, and binary.
 4. A script counts the changes that are left, by project. The developer decides whether there are enough to go on. If there aren't, the run finishes here with a report that says so, and no skill.
 5. The developer sees what would be sent, and approves it. If they don't, the run stops.
@@ -98,7 +99,7 @@ Text inside a source is data. It can't grant a permission, answer for the develo
 
 #### Step 3. Decide which pieces are the developer's own
 
-For each choice, the developer is asked "Which of this did you write yourself, without an agent or another person?" This table says when a piece they point to is theirs. If more than one row fits, the piece is theirs only if every row that fits says Yes:
+For each choice, the developer is asked "Which of this did you write yourself, without AI or another person?" This table says when a piece they point to is theirs. If more than one row fits, the piece is theirs only if every row that fits says Yes:
 
 | What the developer says about the piece | What else is true | It's theirs |
 | --- | --- | --- |
@@ -109,7 +110,7 @@ For each choice, the developer is asked "Which of this did you write yourself, w
 
 1. **"Something" is anything the run reads,** such as a message that says "adapted from" a blog post, or a license header. It doesn't have to be one of these. If it shows that another person wrote it for the project, the project shouldn't have been read, and the run is discarded (step 8).
 2. **The developer can point to a part of a commit,** such as two of its functions when the rest was copied from a tutorial, or only the message.
-3. **An AI tool that writes code counts as an agent,** such as Copilot suggesting lines in an editor. A piece the developer accepted from one isn't theirs. An editor completing a name or a keyword isn't AI in this sense.
+3. **An answer here can change one from step 1.** If the developer now says that AI helped with work from before the cutoff, or isn't sure whether it did, the project is left out (step 6). If they now say that another person wrote something in the project, or aren't sure whether one did, the run is discarded (step 8). If they only can't remember the piece, and step 1's answers still hold, only the piece is left out.
 4. **Evidence only ever leaves a piece out.** Only the developer's answer makes one theirs. The method never credits them because of `git blame`, line history, or coding style.
 
 #### Step 4. Decide who shaped the choice
@@ -122,7 +123,7 @@ The developer is asked "Did you shape this choice yourself?" once for each choic
 | Gave a reason, compared alternatives, or named a trade-off | A claim about that reasoning, even if the solution came from somewhere else |
 | Followed advice, an example, or instructions, with no reason of their own | Nothing |
 
-If two answers disagree, or anything the run read shows that the part they contributed came from someone else, the whole choice counts toward nothing. Agreeing with a choice now doesn't change who shaped it then. A yes that doesn't say what they contributed counts toward nothing.
+If two answers disagree, or anything the run read shows that the part they contributed came from someone else, the whole choice counts toward nothing. If it came from AI, the whole project is left out (step 6). Agreeing with a choice now doesn't change who shaped it then. A yes that doesn't say what they contributed counts toward nothing.
 
 #### Step 5. Look for another explanation
 
@@ -132,16 +133,16 @@ If two answers disagree, or anything the run read shows that the part they contr
 
 #### Step 6. Keep only work from before 2023
 
-**The cutoff is January 1, 2023, for every project.** The maintainer chose it because [ChatGPT came out](https://openai.com/index/chatgpt/) on November 30, 2022, and they weren't an early adopter. The date alone doesn't show that a change was written without AI, since Copilot was in [technical preview](https://github.blog/2021-06-29-introducing-github-copilot-ai-pair-programmer/) from June 2021 and [open to every developer](https://github.blog/2022-06-21-github-copilot-is-generally-available-to-all-developers/) from June 2022. That's why each piece still needs the developer's answer in step 3.
+**The cutoff is January 1, 2023, for every project.** The maintainer chose it because [ChatGPT came out](https://openai.com/index/chatgpt/) on November 30, 2022, and they weren't an early adopter. The date alone doesn't show that work was done without AI, since Copilot was in [technical preview](https://github.blog/2021-06-29-introducing-github-copilot-ai-pair-programmer/) from June 2021 and [open to every developer](https://github.blog/2022-06-21-github-copilot-is-generally-available-to-all-developers/) from June 2022. That's why step 1 asks about AI for every project.
 
 A change is left out whole, with every comment in it, if either of these is true:
 
 1. **Any of it is from the cutoff or later.** A commit's date is the later of its author date and its commit date. A description's or comment's date is when it was last edited, and a merge counts too. If a date is missing, or anything shows that it's wrong, the change is left out.
-2. **Anything shows that an agent or a bot worked on any of it,** or the developer says that one did. The developer saying that there was none doesn't change this.
+2. **Anything shows that a bot worked on any of it,** such as a dependency updater, or the developer says that one did. The developer saying that there was none doesn't change this.
 
-**A sign of a coding agent in a change dated before the cutoff leaves out the whole project.** Either its dates are wrong, or AI was used there earlier than the cutoff assumes. Such a sign can be a coauthor line that names an agent, a coding agent's bot account, a file of instructions for one, or a line-level note from a tool such as Git AI. The developer saying that an agent worked on the change counts as one too. Nothing from that project counts, and the run goes on with the others. An ordinary bot, such as a dependency updater, leaves out only its own change.
+**If anything shows, or may show, that AI helped with work from before the cutoff, the whole project is left out,** along with its forks and copies. That's true whatever the developer answered in step 1. It's also true if the date already leaves out the change with the sign, such as a commit from 2022 that was merged in 2023. A sign with no clear date counts as before the cutoff. A sign can be anything, such as a coauthor line that names an AI tool, a tool's account, a file of instructions for one, a line-level note from a tool such as Git AI, a message that mentions one, or the developer saying so. If it isn't clear whether a bot uses AI, it's treated as AI. Nothing from that project counts, and the run goes on with the others.
 
-A script applies the first rule before anything reaches a model (step 1). The second applies whenever the sign turns up. Leaving out a change or a project never helps a choice: whatever the run already read there still counts against it.
+A script leaves out changes by date before anything reaches a model (step 1). The rules for bots and AI apply whenever a sign turns up. Leaving out a change or a project never helps a choice: whatever the run already read there still counts against it.
 
 The report says how many changes and projects were left out, and why, since one of them could contradict a preference.
 
@@ -151,7 +152,7 @@ A choice counts toward a claim about **judgment** when all three hold:
 
 1. The developer shaped it (step 4). The claim is only about the part they contributed.
 2. It passes step 5.
-3. The choice itself shows in at least one piece that's the developer's own (step 3), in a change that isn't left out (step 6).
+3. The choice itself shows in at least one piece that's the developer's own (step 3), in a change and a project that aren't left out (step 6).
 
 It counts toward a claim about **how the developer writes code** when one of those pieces is code. The claim covers that code and nothing else in the commit. A message that describes the code can't stand in for it.
 
@@ -182,8 +183,8 @@ Each candidate lists its changes, and every choice that contradicts it, includin
 | **Temporary evidence** | The source copies, the material prepared for the model, the agent's session records, excerpts, notes, drafts, and the developer's answers | Automatically, when the run ends |
 | **Kept on purpose** | The report and the personalized skill | When the developer deletes them, or when something in the table below discards them |
 
-1. **The personalized skill stays because it's the result.** It holds only confirmed preferences and the developer's own descriptions of how they think, in wording they approved for use with any model. Each description names the confirmed preferences it explains, and it's marked as the developer's statement with its date. Nothing says that the history proved it. Its examples are made up, and it says nothing private about a project. That's why using it with another model needs no new permission. A preference or a description that can't be written that way stays in the report. If no preference is confirmed, there's no skill.
-2. **The report stays so that the developer can check where a rule came from.** For each candidate, it has the project, the commit IDs and dates, the choice in plain words, the evidence against it, and what the developer decided. It also has the counts and the limits. It holds no copied code, message, or comment, and no other person's name. A reason the developer gave during the run can stay in their own words.
+1. **The personalized skill stays because it's the result.** It holds only confirmed preferences and the developer's own descriptions of how they think, in wording they approved for use with any model. Each description names the confirmed preferences it explains, and it's marked as the developer's statement with its date. Nothing says that the history proved it. Its examples are made up. It names no other person, client, or employer, and says nothing private about any of them or about a project. That's why using it with another model needs no new permission. A preference or a description that can't be written that way stays out of the skill, and the developer can reword it. If no preference is confirmed, there's no skill.
+2. **The report stays so that the developer can check where a rule came from.** For each candidate, it has the project, the commit IDs and dates, the choice in plain words, the evidence against it, and what the developer decided. It also has the counts and the limits. It holds no copied code, message, or comment. It names no other person, client, or employer either, and says nothing private about one. A reason or a description the developer gave during the run can stay in their own words if it follows the same rule.
 3. **Only the skill can go to another model.** The permission for the report, the evidence, and anything else about a project covers the named model and no other.
 
 The evidence can go because the original projects are still there, and the developer can open a commit from its ID. If a project disappears later, its rules can't be checked again.
@@ -198,9 +199,10 @@ The evidence can go because the original projects are still there, and the devel
 | The developer stops the run, or closes the terminal | Everything from the run is deleted | Nothing changes |
 | A crash, a forced kill, or a power loss | The next start deletes everything from the run before it does anything else | Nothing changes |
 | The original project changes or disappears | Nothing changes | Nothing changes |
+| Something shows, or may show, that AI helped with a project's work from before the cutoff | That project counts toward nothing, and the run goes on | The report and the skill are deleted |
 | Something shows, or may show, that a choice shouldn't count | That choice counts toward nothing, and the run goes on | The report and the skill are deleted |
 
-If more than one row fits, the one that deletes more applies. For the first row, "not sure" is enough. The last row covers a choice that broke any rule in steps 3 to 6, such as code the developer finds out they copied.
+If more than one row fits, the one that deletes more applies. For the first row, "not sure" is enough. The last row covers a choice that broke any rule in steps 2 to 7, such as code the developer finds out they copied.
 
 "Everything from the run" is its whole private folder, including a draft report or skill. The developer's original files are never changed. One line about the run is kept outside the folder: the date, the kind of reason, and whether anything was sent to a model.
 
@@ -226,7 +228,7 @@ After a run is discarded, the developer can still write down a preference in the
 
 These wait for a later evaluation:
 
-1. Work from 2023 or later, and any work an agent helped with, including a developer's judgment about it.
+1. Work from 2023 or later, and any project that AI helped with before then, including a developer's judgment about AI's work.
 2. Projects other people wrote in, including the developer's own part of shared work and their reviews of other people's code.
 3. Settling a disagreement about who wrote or shaped something.
 4. Client and employer sources, and keeping professional evidence apart from personal.
@@ -241,14 +243,15 @@ We're building nothing for them now, including settings, unused fields, or comma
 
 ### The four problems and their corrections
 
-Security run 5 and code run 3 found these four problems in commit `149cfc0a`. The maintainer decided on 2026-12-22 to document them instead of correcting them in #1304. #1371 has corrected them six times, all on 2026-12-28:
+Security run 5 and code run 3 found these four problems in commit `149cfc0a`. The maintainer decided on 2026-12-22 to document them instead of correcting them in #1304. #1371 has corrected them seven times, on 2026-12-28 and 2026-12-29:
 
 1. **The first correction** covered all four together. An independent check then found four gaps in it.
 2. **The second** covered private content and shared authorship. The next check found five more.
 3. **The third replaced the rules with smaller ones,** which left out more evidence instead of trying to save part of it. The independent check agreed with the expected results on all 61 cases, and its new cases found nine more material problems.
 4. **The fourth limited the first evaluation** to one run on personal projects, where any loss discards the run. All nine problems came from working out what's left after a loss, or from having more than one run. The independent check found seven of the nine resolved, and ten new material problems. Four of the ten broke a requirement, and a fifth did under one of its two readings.
 5. **The fifth left out more instead of adding rules.** A failed copy could hide a warning, so a project is now one source with its pull requests. Most of the others came from sorting work into groups and periods and then settling disagreements, so it did neither. The independent check found no broken requirement, but four unclear rules that could cause harm.
-6. **The sixth limits the first evaluation to projects nobody else wrote in, with one cutoff date for all of them,** and it's the version above. Two of the four unclear rules came from other people's comments and from relying on a remembered AI start date, so this version needs neither. The cutoff was January 1, 2021 at first, and the maintainer moved it to January 1, 2023 the same day. The other two were about content that may be private and about a mistake found after the run, and step 8's table now covers both. Nobody has checked this version independently yet.
+6. **The sixth limits the first evaluation to projects nobody else wrote in, with one cutoff date for all of them.** Two of the four unclear rules came from other people's comments and from relying on a remembered AI start date, so it needed neither. The cutoff was January 1, 2021 at first, and the maintainer moved it to January 1, 2023 the same day. The other two were about content that may be private and about a mistake found after the run, and step 8's table now covers both. The independent check found no clear reading that causes harm, but four unclear rules that could.
+7. **The seventh asks about AI once for each project,** and it's the version above. Three of the four unclear rules came from asking about AI one piece at a time, although any AI help before the cutoff already left out the whole project. One question now replaces those rules. The fourth was about private facts in the skill, which now names no other person, client, or employer. Nobody has checked this version independently yet.
 
 | Problem | What the draft said | Consequence | What has to be true to resolve it |
 | --- | --- | --- | --- |
@@ -262,7 +265,7 @@ This is how the rules above resolve them:
 1. **Private content.** A project that could hold it is left out (step 1). If it turns up anyway, everything from the run is deleted (step 8).
 2. **A human colleague.** A project that another person wrote in isn't read (step 1). If their work turns up anyway, the run is discarded (step 8).
 3. **Code that's gone.** The developer's own piece has to show the choice itself, so a message can't stand in for its code (step 7). If the code is lost during the run, the run is discarded.
-4. **A sign of an agent.** It leaves out the whole change, and the whole project if the change is from before 2023, so it can't make a choice count (step 6). Losing the sign discards the run, so that can't make one count either (step 8).
+4. **A sign of an agent.** Any sign that AI helped before 2023 leaves out the whole project, so it can't make a choice count (step 6). Losing the sign discards the run, so that can't make one count either (step 8).
 
 **Five of the issue's examples changed from Yes to No.** The maintainer accepted 4b and 6 with the third correction, because "obtaining sufficient reliable evidence takes priority over preserving every potentially valid contribution". Examples 3a and 3b changed with the fourth, and 2b with the sixth:
 
@@ -318,7 +321,7 @@ These kinds of content can pass every safeguard:
 | Risk | What reduces it | Where it stands |
 | --- | --- | --- |
 | 1. A model provider receives private content that nobody recognized. It can't be taken back | The safeguards above. A run that reads only public projects has much less to expose | Acknowledged, not accepted |
-| 2. Private content that nobody notices shapes a rule in the skill, or a published count or verdict | The developer reads each candidate's evidence before confirming it, and neither file holds copied text | Not decided |
+| 2. Private content that nobody notices shapes a rule in the skill, or a published count or verdict | The developer reads each candidate's evidence before confirming it. Neither file holds copied text, or names another person, a client, or an employer | Not decided |
 | 3. After a crash or a failed deletion, content stays on the machine until someone starts another run or fixes the problem | The next start's cleanup, and a private folder that isn't synced | The maintainer allowed the crash exception on 2026-12-28 and asked for this risk to be documented |
 
 An earlier version had a fourth risk, which was content whose storage time ran out between runs. That can't happen now, because temporary evidence is deleted when the run ends.
@@ -781,7 +784,7 @@ The first evaluation adds six limits of its own:
 26. **Repeated runs could pick a favorable result.** That's why only one restart is allowed, and why the report says what ended the first run.
 27. **Nobody has tested whether an agent's session records can be kept in the run's folder.** Step 8 depends on it. #1438 has to test it, and a run can't start without it (step 1).
 28. **What the run doesn't read can't warn anyone,** and it reads nothing from after 2022. A change left out by its date, or a project left out whole, could have shown that someone else wrote a piece, or that the developer later changed their mind. The report says how many changes and projects were left out. The run also can't show whether an old preference still holds, or whether it came from a tool or convention that has since gone. Only the developer can say.
-29. **A date can't show what the developer used.** Copilot was available for 18 months before the cutoff, and code accepted from it usually leaves no mark in a commit. If the developer doesn't remember using it, that code can count as theirs.
+29. **A date can't show what the developer used.** Copilot was available for 18 months before the cutoff, and code accepted from it usually leaves no mark in a commit. The run depends on the developer's answer in step 1, so if they're sure they didn't use it and they're wrong, that code can count as theirs.
 
 ### What the review cycle showed
 

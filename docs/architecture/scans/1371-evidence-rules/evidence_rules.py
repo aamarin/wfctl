@@ -6,7 +6,7 @@ combination of labels searched. It reads no repository or pull request, and impo
 nothing that could. The caller supplies each label, such as `disputed="yes"`.
 
 It covers the first evaluation only: projects where nobody but the developer wrote
-anything, up to the end of 2022, in one run. Any loss discards the whole run, and any
+anything and no AI helped, up to the end of 2022, in one run. Any loss discards the whole run, and any
 disagreement about who wrote something leaves it out, so nothing here works out what's
 left or who was right.
 
@@ -62,7 +62,7 @@ class Rules:
 
 
 DRAFT = Rules(*[False] * 12)
-CORRECTED = replace(Rules(*[True] * 12), ai_help_leaves_out_the_project=False)
+CORRECTED = Rules(*[True] * 12)
 
 
 class _Labels:
@@ -90,8 +90,8 @@ class Source(_Labels):
     developer doesn't own. `others` is `someone` if another person wrote anything in it,
     a comment included, or may have. `copied` is `incomplete` if any of it couldn't be
     copied, its pull requests included. `ai_help` is what the developer answered about work
-    from before the cutoff. Help is generating code, suggesting a solution, or giving a
-    reason that influenced a decision, and help with no clear date counts too. A fork or a
+    from before the cutoff. Help includes writing code or text, suggesting a solution, and
+    giving a reason that influenced a decision. Help with no clear date counts too. A fork or a
     copy gets the same answer."""
 
     ALLOWED = {
