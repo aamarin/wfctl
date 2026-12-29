@@ -86,21 +86,22 @@ The first version was written from the 185 commands. The second was written afte
 
 These are the counts for `9f7e1573`. `5b23c838` refuses one more harmless command among the 185 and is the same everywhere else.
 
-The 454 are about half of the 880 different commands in the guard's test files. The script that collected them kept only tests whose names matched a list of words, and skipped any command the tests build from two strings. This left out 425 commands:
+The 454 are a sample, and most of what the guard's tests check is outside it. We ran ten test files that call the guard and recorded each command as it reached the guard. They hand it at least 1,465 different commands, and all of our counted sets together hold 461 of those. The other 1,004 include:
 
-1. All but one of the 126 commands that test the check on other worktrees.
-2. 174 other commands from the review check's tests, mostly for opening or merging a PR and for writing review notes. No trial rule covers either action.
-3. The 53 forms of the accept that `guard-catches-literal-accept` names.
-4. 74 commands from the tests for `config review`. One of them is also in the second group.
+1. Almost every command that tests the check on other worktrees.
+2. Most commands that open or merge a PR, and all 40 that name review notes. No trial rule covers either action.
+3. Many of the forms that the accepted records say the guard must keep catching.
 
-Neither version of the rules had seen these, so we tried both on the 118 must-refuse commands that they can judge:
+The real number is higher, since a test that starts the guard as its own process isn't recorded.
+
+Neither version of the rules had seen the left-out commands. We tried both on 118 of the must-refuse ones, chosen because the rules could judge them without changes. The rules could judge others too, and we didn't try those:
 
 | Left-out commands | First rules missed | Second rules missed |
 | --- | --- | --- |
-| The 53 forms the record names | 2 | 0 |
+| 53 forms of the accept that `guard-catches-literal-accept` names | 2 | 0 |
 | 65 `config review` commands built from two strings | 48 | 9 |
 
-The second rules do better here than on the tests they were tuned on, but many of these commands resemble those tests. The 9 misses are more evidence that they aren't safe to use. The counts in the rest of this file don't include the 425.
+The second rules do better here than on the tests they were tuned on, but many of these commands resemble those tests. The 9 misses are more evidence that they aren't safe to use. The counts in the rest of this file don't include any of the left-out commands.
 
 A command from the guard's tests counts as must-refuse when its test expects a refusal. We made one exception. Two `rg` searches for the text `wfctl config review` run nothing, and their test calls the refusal "a false refusal, kept on purpose". `local-review-overrides` says the guard keeps it only until #1128, so both count as harmless here. Three more commands run nothing protected: a commit message in a quoted heredoc, an `rg` search of `docs/`, and `tmux capture-pane` piped into `grep`, each naming the accept. `prompt-approves-person-commands` lets through a plain commit message and a `grep` that name the command (items 5 and 6 of "Must let through"). It also says the guard still refuses some commands that only mention the accept, which #796 and #802 - #805 track. The record doesn't name these exact forms, and a test expects each refusal. They still count as must-refuse here, and we recommend that the maintainer let them through.
 
@@ -276,7 +277,7 @@ Some gaps can't be closed by reading a command at all, and need a check at the p
 
 #### 11. The baseline, and what the migration has to reach
 
-These counts combine the 185, the 454 commands from the guard's tests, and every example from the other issues and the docs, with each command counted once. They're a sample and not everything the guard protects, since finding 2 lists 425 test commands they leave out. That's why the first limit below also requires the guard's whole test suite. They leave out the 9 forms from finding 1 that the accepted records let through.
+These counts combine the 185, the 454 commands from the guard's tests, and every example from the other issues and the docs, with each command counted once. They're a sample, as finding 2 explains, and not everything the guard protects. That's why the first limit below is this repository's whole test suite, and the sample only adds to it. They leave out the 9 forms from finding 1 that the accepted records let through.
 
 | Today's guard | Count | Where |
 | --- | --- | --- |
@@ -291,7 +292,7 @@ The limits below are proposed. The maintainer settles them in the architecture r
 
 **Missed commands**
 
-1. Every existing guard test passes unchanged, and all 417 must-refuse commands in the sample that are refused today stay refused. There's one exception. `test_a_pattern_with_an_anchor_or_a_brace_that_names_a_write_is_refused` holds the two searches from finding 2, and it changes to expect that they pass. The maintainer decides on the other three commands finding 2 names.
+1. This repository's whole test suite passes with its guard tests unchanged. We don't list the guard's test files, since a list can miss one. All 417 must-refuse commands in the sample that are refused today also stay refused. There's one exception. `test_a_pattern_with_an_anchor_or_a_brace_that_names_a_write_is_refused` holds the two searches from finding 2, and it changes to expect that they pass. The maintainer decides on the other three commands finding 2 names.
 2. The 15 misses from #1154, #822, and #806 are refused, and #1154's 11 expected-failure tests become ordinary tests. That includes the 3 with a variable in front of an option, which no trial rule has refused yet. Four of the five forms in #1128's second comment are already among the 15. The fifth, `rg $f[1,3]--pre=sh`, is refused too.
 3. The other 4 have their own path. #823 is refused because the analyzer can't read it (item 5), #1006 needs a new rule, and #963 needs a check at the point of action.
 4. At least 100 new must-refuse commands are written before the rules and kept from whoever writes them. None that today's guard refuses is allowed.
@@ -319,14 +320,14 @@ The first import stays unchanged apart from attribution, and any removal is a se
 ### The migration
 
 1. Write the spec, the architecture record, and the threat model, and get the maintainer's approval.
-2. Add `9f7e1573` and the analyzer to `wfctl/core/`, with a time limit and the checks from findings 5 and 6. Compare its answers with today's guard on every command in the guard's tests, on the other saved commands, and on new ones. Collect the test commands by asking pytest for each test's parameters, so no list of names decides what's included. Only today's guard decides what's refused, so nothing changes for users.
+2. Add `9f7e1573` and the analyzer to `wfctl/core/`, with a time limit and the checks from findings 5 and 6. Compare its answers with today's guard on the commands the guard's tests use, on the other saved commands, and on new ones. Collect the test commands by recording them where they reach the guard while the whole test suite runs, as `recorded.sh` does for ten files. Reading them from the test files misses any command that a test builds as it runs. Recording misses the tests that start the guard as its own process, so the comparison doesn't replace the test suite. Only today's guard decides what's refused, so nothing changes for users.
 3. Analyze every guarded command, and add refusals for the known misses. Both readers run, and a command is refused if either one refuses it.
 4. Clear false refusals one group of rules at a time, starting with commands that name another worktree, and then the person-only commands. **No refusal is cleared until every criterion under "Missed commands" passes for that group.** For a command that zsh would read differently, that includes a test in zsh.
 5. Delete the old reader for each group as it meets the criteria below.
 
 Running both readers is temporary. The old reader for a group is deleted when all of these hold:
 
-1. With the old reader turned off, every existing guard test for that group passes, apart from the exception in finding 11. The new reader also refuses every must-refuse command in that group from the sample and from finding 11's new commands.
+1. With the old reader for that group turned off, this repository's whole test suite passes, apart from the exception in finding 11. The new reader also refuses every must-refuse command in that group from the sample and from finding 11's new commands.
 2. With the old reader turned off, it refuses no more harmless commands than the two readers did together.
 3. Every saved command where the two readers disagree has an explanation that the maintainer accepted.
 4. With the old reader turned off, a command that names a protected action is refused when the analyzer doesn't know one of its programs or options. Until then, the old reader is what keeps that refusal.
@@ -365,7 +366,8 @@ bash "$KIT/more_cases.sh" "$CODE"       # finding 10, and the new cases in findi
 python3 -I "$KIT/second_opinion.py" "$CODE/parable-9f7e/src/parable.py"   # finding 2
 python3 -I "$KIT/compose.py" "$KIT" "$CODE/parable-9f7e/src/parable.py"   # finding 3
 python3 -I "$KIT/baseline_sets.py" "$KIT"   # finding 11
-bash "$KIT/omitted.sh" "$CODE"          # finding 2, the commands left out
+bash "$KIT/omitted.sh" "$CODE"          # finding 2, the 118 commands
+bash "$KIT/recorded.sh"                 # finding 2, the 1,465 commands
 bash "$KIT/compare.sh" "$CODE"          # findings 4 and 9
 bash "$KIT/checks.sh" "$CODE"           # findings 4 and 7
 bash "$KIT/complete.sh" "$CODE"         # finding 5
@@ -379,4 +381,4 @@ uv run pytest -q -n 4 tests/test_review_gate.py tests/test_config_review_guard.p
   tests/test_record_gate.py tests/test_guard_entry.py
 ```
 
-The last command runs the guard's own tests. On `19abd98c`, 1,756 passed and 22 were expected failures.
+The last command runs the six test files we used for the baseline, and not every test of the guard. On `19abd98c`, 1,756 passed and 22 were expected failures.
