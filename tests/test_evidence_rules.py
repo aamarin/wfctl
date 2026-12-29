@@ -121,9 +121,9 @@ ADDED: dict[str, Example] = {
 
 
 def after(events: tuple = (), rules: Any = None, sources: tuple = SOURCES) -> Any:
-    state = er.start(sources, rules=rules or er.CORRECTED)
+    state = er.start(sources, earlier=None, rules=rules or er.CORRECTED)
     for reason, where in events:
-        state = er.discard(state, reason, where)
+        state = er.discard(state, reason, where, deleted=True)
     return state
 
 
@@ -228,7 +228,7 @@ def test_a_project_and_its_forks_are_left_out_together(labels: dict[str, str]) -
 def test_ai_help_found_after_the_run_ends_its_results() -> None:
     """Remembering it a week later can't leave the skill in use, even if the project it
     was in gave only one of the choices."""
-    found = er.discard(er.finish(after()), "ai_help_found", "project")
+    found = er.discard(er.finish(after(), deleted=True), "ai_help_found", "project", deleted=True)
     assert found.run == "discarded" and not found.kept
     assert not er.evaluate(found, IN_OTHER).judgment
 
@@ -236,12 +236,12 @@ def test_ai_help_found_after_the_run_ends_its_results() -> None:
 def test_work_found_not_to_count_after_the_run_ends_its_results() -> None:
     """The last check found that the same discovery removed a choice during the run and
     did nothing a week later, so wrong credit could stay in the skill."""
-    done = er.finish(after())
+    done = er.finish(after(), deleted=True)
     assert er.evaluate(done, choice(record())).judgment
-    learned_later = er.discard(done, "wrongly_counted", "project")
+    learned_later = er.discard(done, "wrongly_counted", "project", deleted=True)
     assert learned_later.run == "discarded" and not learned_later.kept
     assert not er.evaluate(learned_later, choice(record())).judgment
-    learned_first = er.discard(after(), "wrongly_counted", "project")
+    learned_first = er.discard(after(), "wrongly_counted", "project", deleted=True)
     assert learned_first == after()  # the run goes on, and only that choice stops counting
     assert not er.evaluate(learned_first, choice(record(disputed="yes"))).judgment
 
@@ -249,7 +249,7 @@ def test_work_found_not_to_count_after_the_run_ends_its_results() -> None:
 def test_finishing_leaves_only_the_report_and_the_skill() -> None:
     """The maintainer asked for temporary evidence to go when the run completes, so
     that nothing waits on the machine for a later command."""
-    done = er.finish(after())
+    done = er.finish(after(), deleted=True)
     assert done.kept and set(done.evidence) == {"deleted"}
     assert er.evaluate(done, choice(record())).judgment  # the results stand
     assert not after().kept
@@ -263,8 +263,8 @@ def test_a_failed_final_deletion_discards_the_run() -> None:
     assert stuck.run == "interrupted" and not stuck.kept and set(stuck.evidence) == {"left_behind"}
     assert not er.evaluate(stuck, choice(record())).judgment
     with pytest.raises(ValueError, match="no evidence can be read"):
-        er.start(SOURCES, stuck)
-    fixed = er.clean_up(stuck)
+        er.start(SOURCES, earlier=stuck)
+    fixed = er.clean_up(stuck, deleted=True)
     assert fixed.run == "discarded" and not fixed.kept and set(fixed.evidence) == {"deleted"}
     failed = er.discard(after(), "private_found", "project", deleted=False)
     assert failed.run == "interrupted" and failed.reasons == {"private_found"}
@@ -277,10 +277,10 @@ def test_after_a_crash_the_next_start_cleans_up_before_it_reads() -> None:
     assert set(left.evidence) == {"left_behind"} and not left.kept
     assert not er.evaluate(left, choice(record())).judgment
     with pytest.raises(ValueError, match="no evidence can be read"):
-        er.start(SOURCES, left)
-    clean = er.clean_up(left)
+        er.start(SOURCES, earlier=left)
+    clean = er.clean_up(left, deleted=True)
     assert set(clean.evidence) == {"deleted"} and not clean.kept
-    assert er.start(SOURCES, clean).run == "open"
+    assert er.start(SOURCES, earlier=clean).run == "open"
 
 
 def test_a_new_run_keeps_nothing_from_the_one_before() -> None:
@@ -288,7 +288,7 @@ def test_a_new_run_keeps_nothing_from_the_one_before() -> None:
     list, and no list of dropped choices is carried over. Only the developer's own
     answer keeps the commit from counting."""
     first = after(ENDED)
-    second = er.start((PROJECT,), first)
+    second = er.start((PROJECT,), earlier=first)
     assert second.reasons == frozenset()
     assert er.evaluate(second, choice(record())).coding
     assert not er.evaluate(second, choice(record(change=WITH_AGENT, answer="did_not"))).judgment
@@ -365,7 +365,7 @@ def test_another_explanation_stops_a_choice_from_counting(labels: dict[str, str]
 # The sweep, over every order of up to two events and every combination of a record's labels.
 Event = Callable[[Any], Any]
 EVENTS: dict[tuple[str, str], Event] = {
-    (reason, where): (lambda s, reason=reason, where=where: er.discard(s, reason, where))
+    (reason, where): (lambda s, reason=reason, where=where: er.discard(s, reason, where, deleted=True))
     for reason in er.REASONS if reason != "wrongly_counted" for where in ("project", "other")}
 EVENTS["crash", ""] = lambda s: er.crash(s)
 SEQUENCES: list[tuple] = [(), *((e,) for e in EVENTS), *itertools.permutations(EVENTS, 2)]
@@ -400,7 +400,7 @@ def broken_statements(rules: Any, every: int = 1) -> tuple[dict[int, int], set[b
     broken = dict.fromkeys(range(1, 8), 0)
 
     def run(seq: tuple) -> Any:
-        state = er.start(SOURCES, rules=rules)
+        state = er.start(SOURCES, earlier=None, rules=rules)
         for event in seq:
             state = EVENTS[event](state)
         return state
@@ -410,20 +410,20 @@ def broken_statements(rules: Any, every: int = 1) -> tuple[dict[int, int], set[b
         reasons = {reason for reason, _ in seq}
         broken[1] += bool(reasons & NEVER_PERMITTED) and set(state.evidence) != {"deleted"}
         if len(seq) == 2:
-            broken[5] += er.clean_up(state).evidence != er.clean_up(states[seq[::-1]]).evidence
+            broken[5] += er.clean_up(state, deleted=True).evidence != er.clean_up(states[seq[::-1]], deleted=True).evidence
         # Evidence is on the machine only in an open run, or after a crash until the next start.
         # Finding AI help takes out a project and doesn't end the run.
-        broken[6] += bool(reasons - {"ai_help_found"}) and set(er.clean_up(state).evidence) != {"deleted"}
+        broken[6] += bool(reasons - {"ai_help_found"}) and set(er.clean_up(state, deleted=True).evidence) != {"deleted"}
         broken[6] += "left_behind" in state.evidence and "crash" not in reasons
-    broken[6] += set(er.finish(states[()]).evidence) != {"deleted"}
+    broken[6] += set(er.finish(states[()], deleted=True).evidence) != {"deleted"}
 
     # A result depends only on the run and what's left, so each kind of state is evaluated once.
     kind = {seq: (s.run, s.evidence, tuple(one.ai_help for one in s.sources)) for seq, s in states.items()}
     kinds = {kind[seq]: s for seq, s in states.items()}
     # A copy that failed is a loss too, so the same choice is judged with part of its project missing.
-    incomplete = er.start((replace(PROJECT, copied="incomplete"), OTHER), rules=rules)
-    not_solo = er.start(WITH_COLLEAGUE, rules=rules)
-    ai_helped = er.start((source(ai_help="helped"), OTHER), rules=rules)
+    incomplete = er.start((replace(PROJECT, copied="incomplete"), OTHER), earlier=None, rules=rules)
+    not_solo = er.start(WITH_COLLEAGUE, earlier=None, rules=rules)
+    ai_helped = er.start((source(ai_help="helped"), OTHER), earlier=None, rules=rules)
     ai_found = {kind[seq] for seq in states if ("ai_help_found", "project") in seq}
     ended = {kind[seq] for seq in states if "permission_ended" in {reason for reason, _ in seq}}
     steps = {(kind[seq[:-1]], kind[seq]) for seq in states if seq}
@@ -474,15 +474,15 @@ def test_turning_off_any_one_rule_breaks_something(rule: str) -> None:
     read = {"out_of_scope_left_out": source(kind="transcript"), "incomplete_left_out": source(copied="incomplete"),
             "solo_projects_only": source(others="someone"), "ai_help_leaves_out_the_project": source(ai_help="not_sure")}
     if rule in read:
-        assert er.start((read[rule],), rules=broken).of("project") == "held"
-        assert er.start((read[rule],)).of("project") == "not_read"
+        assert er.start((read[rule],), earlier=None, rules=broken).of("project") == "held"
+        assert er.start((read[rule],), earlier=None).of("project") == "not_read"
     elif rule == "temporary_evidence_deleted_at_finish":
-        assert er.finish(er.start(SOURCES, rules=broken)).of("project") == "held"
+        assert er.finish(er.start(SOURCES, earlier=None, rules=broken), deleted=True).of("project") == "held"
     elif rule == "failed_deletion_discards_the_run":
-        assert er.finish(er.start(SOURCES, rules=broken), deleted=False).kept
-        assert not er.finish(er.start(SOURCES), deleted=False).kept
+        assert er.finish(er.start(SOURCES, earlier=None, rules=broken), deleted=False).kept
+        assert not er.finish(er.start(SOURCES, earlier=None), deleted=False).kept
     elif rule == "wrong_credit_ends_a_finished_run":
-        assert er.discard(er.finish(er.start(SOURCES, rules=broken)), "wrongly_counted", "project").kept
+        assert er.discard(er.finish(er.start(SOURCES, earlier=None, rules=broken), deleted=True), "wrongly_counted", "project", deleted=True).kept
     else:
         assert [n for n in {**EXAMPLES, **ADDED} if differences(n, broken) and not differences(n, er.CORRECTED)]
 
@@ -545,7 +545,7 @@ HAPPENS: dict[str, list[Event]] = {
     "Something shows, or may show, that AI helped with a project's work from before the cutoff":
         [EVENTS["ai_help_found", "project"]],
     "Something shows, or may show, that a choice shouldn't count":
-        [lambda s: er.discard(s, "wrongly_counted", "project")],
+        [lambda s: er.discard(s, "wrongly_counted", "project", deleted=True)],
     "The developer stops the run, or closes the terminal": [EVENTS["stopped", "project"]],
     "A crash, a forced kill, or a power loss": [EVENTS["crash", ""]],
     "The original project changes or disappears": [lambda s: s]}
@@ -553,7 +553,7 @@ OUTCOME: dict[str, Callable[[Any, Any], bool]] = {
     "Everything from the run is deleted": lambda s, was: s.run == "discarded" and set(s.evidence) == {"deleted"},
     "The report and the skill are deleted": lambda s, was: s.run == "discarded" and not s.kept,
     "The next start deletes everything from the run before it does anything else":
-        lambda s, was: set(s.evidence) == {"left_behind"} and set(er.clean_up(s).evidence) == {"deleted"},
+        lambda s, was: set(s.evidence) == {"left_behind"} and set(er.clean_up(s, deleted=True).evidence) == {"deleted"},
     "That choice counts toward nothing, and the run goes on":
         lambda s, was: s == was and not er.evaluate(s, choice(record(disputed="yes"))).judgment,
     "That project counts toward nothing, and the run goes on":
@@ -568,7 +568,7 @@ def test_the_table_of_what_ends_a_run_matches_the_script() -> None:
     rows = {what: (during, later) for what, during, later in table_rows(RUN_HEADER)}
     assert set(rows) == set(HAPPENS)
     for what, events in HAPPENS.items():
-        for happens, (was, outcome) in itertools.product(events, list(zip((after(), er.finish(after())), rows[what]))):
+        for happens, (was, outcome) in itertools.product(events, list(zip((after(), er.finish(after(), deleted=True)), rows[what]))):
             assert OUTCOME[outcome](happens(was), was), (what, outcome)
 
 
@@ -586,13 +586,13 @@ def test_a_label_the_procedure_doesnt_name_is_refused() -> None:
     with pytest.raises(ValueError, match="disagree about change"):
         choice(record(), record("words", change=WITH_AGENT))
     with pytest.raises(ValueError, match="reason"):
-        er.discard(after(), "expired", "project")
+        er.discard(after(), "expired", "project", deleted=True)
     with pytest.raises(ValueError, match="isn't in the source list"):
         er.evaluate(after(), choice(record(change=change(source="elsewhere"))))
     with pytest.raises(ValueError, match="share an ID"):
-        er.start((PROJECT, PROJECT))
+        er.start((PROJECT, PROJECT), earlier=None)
     with pytest.raises(ValueError, match="can't finish"):
-        er.finish(after(PRIVATE))
+        er.finish(after(PRIVATE), deleted=True)
 
 
 @pytest.mark.parametrize("cls", ["Source", "Change", "Record", "Choice"])
@@ -603,6 +603,19 @@ def test_a_label_left_out_is_refused(cls: str) -> None:
         labels = {f.name: getattr(whole, f.name) for f in fields(whole) if f is not left_out}
         with pytest.raises(TypeError, match=left_out.name):
             getattr(er, cls)(**labels)
+
+
+@pytest.mark.parametrize("name, call", [
+    ("earlier", lambda: er.start(SOURCES)),
+    ("deleted", lambda: er.discard(after(), "private_found", "project")),
+    ("deleted", lambda: er.clean_up(er.crash(after()))),
+    ("deleted", lambda: er.finish(after()))])
+def test_a_caller_cant_leave_out_how_a_deletion_went(name: str, call: Callable[[], Any]) -> None:
+    """The security review found that forgetting the earlier run started a new one while
+    its evidence was still on the machine, and that forgetting a failed deletion read as
+    a deletion that worked."""
+    with pytest.raises(TypeError, match=name):
+        call()
 
 
 SAFE_IMPORTS = {"__future__", "collections.abc", "dataclasses", "typing"}

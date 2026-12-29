@@ -14,8 +14,9 @@ Usage: build the `Source`s and one `Choice`, call `start`, apply what happens wi
 `discard`, `crash`, `clean_up`, and `finish`, and call `evaluate`.
 
 Every label is required. A label with a default would let a caller who forgot a
-permission have it read as granted. For the same reason, a value outside the
-listed ones raises `ValueError` instead of being read as the nearest one.
+permission have it read as granted. For the same reason, the caller always says
+whether there was an earlier run and whether a deletion worked, and a value outside
+the listed ones raises `ValueError` instead of being read as the nearest one.
 
 `DRAFT` holds the rules that #1304's draft at `149cfc0a` got wrong or didn't have, and
 `CORRECTED` holds the ones in force. They differ only in the fields of `Rules`, so a
@@ -216,8 +217,9 @@ def permitted(source: Source, rules: Rules = CORRECTED) -> bool:
     return not rules.out_of_scope_left_out or (source.owner == "developer" and source.kind == "project")
 
 
-def start(sources: Iterable[Source], earlier: State | None = None, rules: Rules = CORRECTED) -> State:
-    """Start a run from nothing. Step 8: an earlier run has to be over, with nothing left behind."""
+def start(sources: Iterable[Source], *, earlier: State | None, rules: Rules = CORRECTED) -> State:
+    """Start a run from nothing. Step 8: an earlier run has to be over, with nothing left
+    behind. `earlier=None` means that there wasn't one."""
     if earlier is not None and earlier.run in ("open", "interrupted"):
         raise ValueError(f"the earlier run is {earlier.run}, so no evidence can be read yet")
     listed = tuple(sources)
@@ -232,7 +234,7 @@ def _all(state: State, run: str, evidence: str) -> State:
     return replace(state, run=run, evidence=tuple(e if e == "not_read" else evidence for e in state.evidence))
 
 
-def discard(state: State, reason: str, source: str, *, deleted: bool = True) -> State:
+def discard(state: State, reason: str, source: str, *, deleted: bool) -> State:
     """Step 8: something ended the run, or its results. `source` is where it happened.
     `deleted=False` means that the deletion failed, so evidence is left behind."""
     if reason not in REASONS:
@@ -260,12 +262,12 @@ def crash(state: State) -> State:
     return _all(state, "interrupted", "left_behind") if state.run == "open" else state
 
 
-def clean_up(state: State, *, deleted: bool = True) -> State:
+def clean_up(state: State, *, deleted: bool) -> State:
     """Step 8: finish deleting an interrupted run. A failed deletion leaves the run where it was."""
     return _all(state, "discarded", "deleted") if state.run == "interrupted" and deleted else state
 
 
-def finish(state: State, *, deleted: bool = True) -> State:
+def finish(state: State, *, deleted: bool) -> State:
     """Step 8: the developer approved the report and the skill. Only those two stay. If
     the deletion fails, the run is discarded, and they go with the rest."""
     if state.run != "open":
