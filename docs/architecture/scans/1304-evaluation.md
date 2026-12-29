@@ -267,7 +267,7 @@ This is how the rules above resolve them:
 3. **Code that's gone.** The developer's own piece has to show the choice itself, so a message can't stand in for its code (step 7). If the code is lost during the run, the run is discarded.
 4. **A sign of an agent.** Any sign that AI helped before 2023 leaves out the whole project, so it can't make a choice count (step 6). Losing the sign discards the run, so that can't make one count either (step 8).
 
-**Five of the issue's examples changed from Yes to No.** The maintainer accepted 4b and 6 with the third correction, because "obtaining sufficient reliable evidence takes priority over preserving every potentially valid contribution". Examples 3a and 3b changed with the fourth, and 2b with the sixth:
+**Five of the issue's examples changed from Yes to No.** The maintainer accepted 4b and 6 with the third correction, because "obtaining sufficient reliable evidence takes priority over preserving every potentially valid contribution". Examples 3a and 3b changed with the fourth, and 2b with the sixth. Example 4a, which gave Yes only before the withdrawal, now gives No there too:
 
 | Example | What happens in it | Why it no longer counts |
 | --- | --- | --- |
@@ -282,7 +282,7 @@ In example 1b, the results stay No, but content whose permission was withdrawn i
 
 The confirmed preference in step 7 also changed. It used to need two confirmations, as #1305 described. #1305 dropped the second one on 2026-12-28, so one explicit, dated confirmation is enough.
 
-The rules in steps 1 and 3 to 8 also exist as a script, `1371-evidence-rules/evidence_rules.py`. It takes labels and reads nothing. If the text and the script disagree, the text applies, and the disagreement is a defect to report.
+The rules in steps 1 and 3 to 8 also exist as a script, `1371-evidence-rules/evidence_rules.py`, apart from the threshold of three, what the skill may contain, and the limit on runs. It takes labels and reads nothing. If the text and the script disagree, the text applies, and the disagreement is a defect to report.
 
 **#1305 must not access real historical evidence yet.** That includes listing commits, counting them, and reading transcripts. The maintainer approved the corrected procedure on 2026-12-29, and three things are still needed:
 
@@ -337,7 +337,7 @@ The security review of #1371 found the last two. An earlier version had one more
 
 ### Findings
 
-These record what #1304 tested. They cover sources and features that the first evaluation leaves out, such as transcripts, professional work, four separate permissions, and evidence stored between runs. They stay here as the starting point for a later evaluation, and they allow nothing that the steps above refuse.
+These record what #1304 tested. They cover sources and features that the first evaluation leaves out, such as transcripts, professional work, four separate permissions, and evidence stored between runs. They stay here as the starting point for a later evaluation, and they allow nothing that the steps above refuse. When a finding describes a rule from "#1304's step 1", or from another of its steps, it means the draft in `149cfc0a`, and not the steps above.
 
 #### 1. The source list needs full locations
 
@@ -347,13 +347,13 @@ With full locations, the script found the same 18 items from two working folders
 
 An earlier check found a second cause. Git reads author aliases from the `.mailmap` file in whichever branch is checked out, so one commit had different authors in two worktrees. The developer lists their own addresses instead, which we chose over reading `.mailmap`.
 
-An external repository needs no rules of its own. A public one is readable by anyone, but the method still reads it only when the developer lists it and grants access, and step 1 says when its owner has to answer too. Most of its commits belong to other people, and step 3 already sorts those.
+An external repository needs no rules of its own. A public one is readable by anyone, but the method still reads it only when the developer lists it and grants access, and #1304's step 1 said when its owner had to answer too. Most of its commits belong to other people, and #1304's step 3 sorted those.
 
 #### 2. The four permissions are independent if access includes a temporary copy
 
 We tried all 16 combinations on a local source and a remote one. Nothing was read without access, sent to a model without model analysis, kept without storage, or published without publication.
 
-The first version failed on the remote source. Reading a remote repository needs a local copy, so access did nothing unless storage was granted too. That's why access in step 1 includes a temporary copy. The alternative was to require storage for every remote source, which would push the developer to grant more than they meant to.
+The first version failed on the remote source. Reading a remote repository needs a local copy, so access did nothing unless storage was granted too. That's why access in #1304's step 1 included a temporary copy. The alternative was to require storage for every remote source, which would push the developer to grant more than they meant to.
 
 **An interrupted read can leave its temporary copy behind.** In the second script, the copy was deleted after a normal finish, Ctrl-C, and a termination signal. It stayed after a forced kill, and a crash or power loss would do the same. The method handles this in three steps:
 
@@ -365,7 +365,7 @@ The first version failed on the remote source. Reading a remote repository needs
 
 **Transcripts expose content in two ways:**
 
-1. **As a source**, a transcript can hold credentials, other people's words, and output from a different repository. A session in a personal project may contain an employer's code. That's why a transcript needs the permission of everything it contains (step 1).
+1. **As a source**, a transcript can hold credentials, other people's words, and output from a different repository. A session in a personal project may contain an employer's code. That's why a transcript needed the permission of everything it contains in #1304's step 1. The first evaluation refuses every transcript.
 2. **As a side effect**, an agent that reads a source writes that content into its own session transcript, which stays on disk. Direct reading by an agent therefore needs storage as well as access and model analysis, unless the session saves no transcript.
 
 #### 3. Writing the code and shaping the choice are separate questions
@@ -374,7 +374,7 @@ An agent's commit made through the developer's account, with no marker, was clas
 
 A developer can design a module and have an agent write it, so the procedure asks who wrote it (step 3) and who shaped it (step 4) separately. For example, an agent proposes writing to a temporary file first. The developer agrees because a failed write must leave the stored data unchanged, which nobody had said yet. That supports a claim that they care about preserving stored data. It doesn't show that they prefer temporary files. If they had only said yes, it would support nothing.
 
-These are the results for one choice with a genuine alternative and no constraint. It has one record of code unless the row says otherwise. The groups come from #1304's method. In the first evaluation, every marked row and every conflict gives No, and a project with a third party's commit isn't read:
+These are the results for one choice with a genuine alternative and no constraint. It has one record of code unless the row says otherwise. The groups come from #1304's method. In the first evaluation, every marked row and every conflict gives No, a project with a third party's commit isn't read, and an address counts as the developer's only once they've listed it:
 
 | Evidence and answers | Group | Counts for judgment | Counts for how they write code |
 | --- | --- | --- | --- |
@@ -399,7 +399,7 @@ These are the results for one choice with a genuine alternative and no constrain
 
 A choice counts only through a record someone can be named for. An earlier version let a choice count when nobody knew who wrote its only record. We changed that, since Unknown counts toward nothing. The cost is that some choices the developer did shape are left out.
 
-The third script checked grouped answers on a list of four decisions, each with a genuine alternative and no constraint. It recorded one answer for each decision, which stood for a yes or a no to both questions. It didn't record what the developer contributed, so these results assume that each line named the contribution (step 2) and that a yes confirmed it:
+The third script checked grouped answers on a list of four decisions, each with a genuine alternative and no constraint. It recorded one answer for each decision, which stood for a yes or a no to both questions. It didn't record what the developer contributed, so these results assume that each line named the contribution (#1304's step 2) and that a yes confirmed it:
 
 | Answers | Result for each decision | Counted toward the threshold |
 | --- | --- | ---: |
@@ -519,9 +519,9 @@ Each preference lists its evidence, and each piece of evidence names its source,
 
 **A source can hold the only evidence against a decision recorded somewhere else.** For example, a session transcript can be the only sign that an agent wrote a commit the developer says they wrote. The commit is in conflict and doesn't count. If the transcript goes and takes the sign with it, the commit starts counting with no new answer from the developer.
 
-An earlier version prevented this only when a permission was withdrawn. A transcript that expired on its own still raised the count, and that's the more common case. It also let a decision that contradicts a preference drop out with its source, which made the preference look stronger. The procedure then wrote each limit down when it was found, so nothing had to notice the moment a source disappeared. #1371 replaced that with a simpler rule, which drops the choice (step 8).
+An earlier version prevented this only when a permission was withdrawn. A transcript that expired on its own still raised the count, and that's the more common case. It also let a decision that contradicts a preference drop out with its source, which made the preference look stronger. The procedure then wrote each limit down when it was found, so nothing had to notice the moment a source disappeared. #1371 replaced that with a simpler rule, which discards the whole run (step 8).
 
-**The developer's own answers can describe a source.** An answer such as "I split the ledger by region because one region's outage blocked the others" tells a reader about a client's system. An earlier version deleted notes that paraphrase a source and kept answers that do. Step 1 now treats both as derived material.
+**The developer's own answers can describe a source.** An answer such as "I split the ledger by region because one region's outage blocked the others" tells a reader about a client's system. An earlier version deleted notes that paraphrase a source and kept answers that do. #1304's step 1 then treated both as derived material.
 
 The sixth script checked these rules:
 
@@ -574,7 +574,7 @@ The developer's permission never replaces the owner's. The owner is the employer
 4. Who owns a preference learned from the work, and can it be used elsewhere?
 5. What has to happen when the developer leaves or the owner withdraws permission, including to derived notes?
 
-Step 1 says what happens when an answer is missing.
+#1304's step 1 said what happens when an answer is missing.
 
 #### 8. Copies count once, and a reversal is new evidence
 
@@ -765,7 +765,7 @@ Limits 10 to 12 came from keeping facts between runs, which the first evaluation
 
 10. **Deleting an entry for a dropped choice loses its protection.** A later run could judge the same commits without the lost source. Limit 24 is what's left of this in the first evaluation.
 11. **A contrary choice is kept only once there's a preference for it to contradict.** If its source is lost before then, the later candidate doesn't list it.
-12. **An owner isn't told what's kept without storage.** The first evaluation keeps only the date and the kind of reason for a discarded run.
+12. **An owner isn't told what's kept without storage.** For a discarded run, the first evaluation keeps only the date, the kind of reason, and whether anything was sent to a model.
 
 The last two reviews also reported ten minor problems. None is still a limit in the first evaluation:
 
@@ -885,7 +885,7 @@ After the third security review, the maintainer approved replacing the scattered
 
 1. Missing or contradictory evidence stays unknown.
 2. The loss of contrary evidence never strengthens a conclusion (step 8).
-3. Withdrawing a permission covers derived material, including answers that paraphrase a source (step 1).
+3. Withdrawing a permission covers derived material, including answers that paraphrase a source (#1304's step 1).
 4. The approved distinctions between pre-AI and AI-assisted development stay as they are (step 6).
 
 After the last two reviews, the maintainer chose to stop the corrections, mark the procedure as a draft, and keep #1305 from real history until the four open problems are resolved and verified.

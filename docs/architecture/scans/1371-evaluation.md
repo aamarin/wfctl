@@ -6,7 +6,7 @@
 
 - Verdict: satisfied
 - Scope: steps 1 to 8 in `1304-evaluation.md`, the script and tests that repeat them on labels, and an independent check of the text, all at `ba5eee4a`.
-- Detail: the script is `1371-evidence-rules/evidence_rules.py`, and its tests are in `tests/test_evidence_rules.py`. Both changed after `ba5eee4a` to fix what the security review found (finding 5). Steps 1 to 8 didn't.
+- Detail: the script is `1371-evidence-rules/evidence_rules.py`, and its tests are in `tests/test_evidence_rules.py`. Both changed after `ba5eee4a` to fix what the two reviews found (finding 5). Steps 1 to 8 didn't.
 
 **The corrected procedure passed its independent check, and the maintainer approved it for #1305's first evaluation.** #1305 still must not read, list, or count any real history. That waits for the two open points in finding 4, and for the maintainer's approval of #1305's analysis.
 
@@ -22,8 +22,8 @@
 | 6 | Only work from before January 1, 2023 counts, and any AI help before then leaves out the project | Examples 4a to 4c, tests of help found before, during, and after a run, and the seven statements | Clear |
 | 7 | A choice found not to count after the run deletes the report and the skill | A test that learns the same thing before and after the run ends | Clear |
 | 8 | The skill holds only what the developer approved for any model, with no other person, client, or employer in it | The independent check. No test covers this wording | Clear |
-| 9 | A coding claim needs the code itself | Examples 3a and 3b | Clear |
-| 10 | Nothing counts after a permission is withdrawn | Examples 4a to 4c | Clear |
+| 9 | A coding claim needs the code itself, and losing the code discards the run | The test example where the message shows the choice and the code doesn't, and examples 3a and 3b for the loss | Clear |
+| 10 | Nothing counts after a permission is withdrawn | Example 1b, and the second of the seven statements over every order of events. Examples 4a to 4c agree, but already give No before the withdrawal | Clear |
 | 11 | The four rules give the listed results together | Examples 5 to 10, and the seven statements over every combination of the inputs | Clear |
 | 12 | The check can fail | The draft's rules give the four wrong results, and turning off any one rule fails a test | Clear |
 | 13 | Nothing that worked before broke, apart from what the maintainer gave up | #1304's results table and its six earlier problems, written again as tests | Clear |
@@ -61,6 +61,8 @@ The checker reported 13 unclear rules where every reading is safe, and four opti
 3. **A later message about earlier AI help.** A script leaves out changes from 2023 or later before a model reads them. If one of them says that Copilot wrote something in 2022, the run may miss it. If the developer also answered wrongly in step 1, that work could count as theirs. Known limits 28 and 29 each cover part of this.
 4. **A sentence the developer offers about an employer.** It stays out of the skill and the report, but the text doesn't say whether it also ends the run.
 
+The code review found one more after that. **A bundled library's license header** can be read as another person's content on step 1's list, which discards the run, or as published code that was copied in, which leaves out only that piece. Both readings are safe, but the first can cost a whole run. The maintainer hasn't seen this one, and the wording is unchanged.
+
 #### 4. Two points are still open
 
 The maintainer kept both as prerequisites for using real history:
@@ -68,14 +70,16 @@ The maintainer kept both as prerequisites for using real history:
 1. **Private content could reach a model before anyone recognizes it.** The maintainer acknowledged this risk on 2026-12-28 and hasn't accepted it for a real history. The security review added two related risks, which are risks 4 and 5 in `1304-evaluation.md`.
 2. **Nobody has tested whether an agent's session records can be kept in the run's folder** and deleted with it. #1438 has to test it, and a run can't start without it.
 
-#### 5. The security review changed the script and the list of risks
+#### 5. The two reviews changed the script and the list of risks
 
-Two reviewers read the change on 2026-12-29. The script had two gaps, and both are fixed:
+Two security reviewers read the change on 2026-12-29. The script had two gaps, and both are fixed:
 
 1. **A project's forks still counted after AI help was found in it.** Steps 1 and 6 leave them out together, so every source now has a label that links a project to its forks and copies.
 2. **A caller could forget an earlier run or a failed deletion.** The script then went on as if nothing was left on the machine. Both now have to be given.
 
 They also found four ways the tool built from these steps could expose something the steps don't prevent. `1304-evaluation.md` lists them as risks 4 and 5, and as known limits 30 and 31. The steps are unchanged, since the maintainer approved their wording.
+
+The code review then found four more places where the script had a fact and ignored it: an AI sign on one change, a choice reported as wrong during a run, a failed deletion reported as text, and contributions that contradict each other. Each one is fixed, with a test that failed first. The review also found rules that no test covered, and references to steps that had changed. In all of these, the approved text was right.
 
 Nothing calls the script yet. #1438 plans to use it, so its design has to say where the rules live once its tool ships.
 
