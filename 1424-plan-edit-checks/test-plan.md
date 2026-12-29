@@ -254,7 +254,7 @@ A test with no file named is in `tests/test_live_scenarios_checks.py`. C1 to C33
 
 The code review found the defects behind C38 to C40, so those cases came after the plan reviews too. The other cases with an `&` were removed with its rule.
 
-#1396's probe scripts and tests ran on copies of two commits. At fcc3277f, which holds only the corrected `session` helper, both scripts still show every original defect. At cacb5d35, they show scenario 5's defects fixed and scenarios 6 and 9 as they were, except that an emptied plan now fails `no-fix-first`, as `plan.md` says. #1396's test files give 75 passes and 2 failures. Those two also failed on `main` before this change, and both measure how long a run waits for a child process.
+#1396's probe scripts and tests ran on copies of two commits. At fcc3277f, which holds only the corrected `session` helper, both scripts still show every original defect. At cacb5d35, they show scenario 5's defects fixed and scenarios 6 and 9 as they were, except that an emptied plan now fails `no-fix-first`, as `plan.md` says. #1396's test files give 75 passes and 2 failures. Those two also failed on `main` before this change, and both measure how long a run waits for a child process. At 6ac047ce, the first PR's last commit, both the scripts and the test files give the same results.
 
 ### Breaking each rule once
 
