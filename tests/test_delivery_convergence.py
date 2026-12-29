@@ -860,15 +860,22 @@ def test_the_goal_comes_before_the_choice_to_continue(path: Path, heading: str, 
 @pytest.mark.parametrize(
     "part",
     [
-        "Before you change the deliverable, under a `### Delivery` heading",
-        "Once you change it, in the body of the commit that carries the reassessment out",
-        "If there's no `plan.md` and no commit to put it in yet, under `## In Flight` in the handoff",
+        "write it down once you've chosen, before you make the change",
+        "If the branch hasn't changed the deliverable yet and has a `plan.md`, under a `### Delivery` heading",
+        "Otherwise, under `## In Flight` in the handoff, with the open finding you were about to fix",
+        "Once you commit the change it chose, in the body of that commit too",
     ],
+    ids=["before the change", "work not started", "work started, nothing committed", "committed"],
 )
 def test_a_reassessment_of_any_deliverable_has_a_place_to_go(part: str) -> None:
     """The places were "before any code" and "once there's code". A branch that
     delivers a procedure has no code and may have no plan, so a restarted
-    session could miss the reassessment and write another one (#1346)."""
+    session could miss the reassessment and write another one (#1346).
+
+    The first rewording said "before you change the deliverable", which is true
+    before every correction. It sent an agent in code review back to `plan.md`,
+    and that made the plan review stale. The handoff covers the time between the
+    choice and its commit, and it carries an open finding past each restart."""
     recorded = _CONVERGENCE.read_text().split("### Record the reassessment")[1].split("\n## ")[0]
     assert part in " ".join(recorded.split())
 
