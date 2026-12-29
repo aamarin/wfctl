@@ -22,8 +22,9 @@ the listed ones raises `ValueError` instead of being read as the nearest one.
 `CORRECTED` holds the ones in force. They differ only in the fields of `Rules`, so a
 test can turn one rule off and see which example breaks.
 
-Not covered: the threshold of three, what the skill may contain, and the limit on
-how many runs reach a model.
+Not covered: the threshold of three, what the skill may contain, the limit on how many
+runs reach a model, and a crash while projects are being copied, which happens before
+there's a `State`. The next start still has to delete what that crash left.
 """
 from __future__ import annotations
 
@@ -89,7 +90,9 @@ class Source(_Labels):
     pull requests. `owner` is `client_or_employer` if the project ever held their
     material or they have a claim to it, and `someone_else` for any other project the
     developer doesn't own. `others` is `someone` if another person wrote anything in it,
-    a comment included, or may have. `copied` is `incomplete` if any of it couldn't be
+    a comment included, or may have. Both hold what the developer answered before anything
+    was copied. If the list of addresses and accounts shows another person later, report
+    `out_of_scope_found` instead, which ends the run. `copied` is `incomplete` if any of it couldn't be
     copied, its pull requests included. `ai_help` is what the developer answered about work
     from before the cutoff. Help includes writing code or text, suggesting a solution, and
     giving a reason that influenced a decision. Help with no clear date counts too. `family`
