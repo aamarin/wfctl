@@ -1609,8 +1609,9 @@ def test_only_a_confirmed_answer_from_git_reads_as_no_branch(tmp_path: Path) -> 
 
 
 @pytest.mark.real_removal_measure
+@pytest.mark.parametrize("named", [False, True], ids=["from-git", "WFCTL_BRANCH"])
 def test_a_worktree_inside_the_main_checkout_that_lost_its_git_file_is_kept(
-    tmp_path: Path, state_dir: Path, no_logs: None,
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None, named: bool,
 ) -> None:
     """Git looks in the folders above when a worktree has no `.git` file, so it
     answered for the main checkout. The hook measured `main`, said nothing of the
@@ -1623,6 +1624,8 @@ def test_a_worktree_inside_the_main_checkout_that_lost_its_git_file_is_kept(
     _git(repo.main, "worktree", "add", "-q", "-b", "77-nested", str(nested))
     (nested / "notes.md").write_text("notes\n")
     (nested / ".git").unlink()
+    if named:
+        monkeypatch.setenv("WFCTL_BRANCH", "77-nested")
 
     code, out = _remove(Repo(remote=repo.remote, main=repo.main, worktree=nested, branch="77-nested"))
 
