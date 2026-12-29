@@ -1,0 +1,79 @@
+"""When the status contract's sample repositories are built, and for whom.
+
+`conftest.py` built them as it was imported, so every pytest process started 801
+others before its first test, and only two test files used the result (#1410).
+
+Each test here watches a separate Python process. This one may have imported
+`conftest.py` or built the repositories already, and then there would be nothing
+left to see.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+
+# Every way Python can start a process, so a build that stopped using
+# `subprocess` would still be seen.
+_IMPORT_CONFTEST = """
+import json, sys
+started = []
+ways = {"subprocess.Popen", "os.posix_spawn", "os.fork", "os.forkpty", "os.system", "os.exec"}
+sys.addaudithook(lambda event, args: event in ways and started.append(f"{event} {args}"[:200]))
+import tests.conftest
+print(json.dumps(started))
+"""
+
+# Counts the builds that finish, since one contract test makes a build fail
+# partway on purpose. Loaded with `-p`, which comes before `conftest.py`.
+_COUNT_BUILDS = """
+import os, pathlib
+from wfctl import _contract
+
+build, finished = _contract.fixture_states, []
+
+def counted():
+    states = build()
+    finished.append(sorted(states))
+    return states
+
+_contract.fixture_states = counted
+
+def pytest_sessionfinish():
+    pathlib.Path(os.environ["BUILDS_FINISHED"]).write_text(str(len(finished)))
+"""
+
+
+def _run(args: list[str], **env: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, *args], cwd=REPO, env={**os.environ, **env}, capture_output=True, text=True,
+    )
+
+
+def test_importing_conftest_starts_no_process() -> None:
+    result = _run(["-c", _IMPORT_CONFTEST])
+
+    assert result.returncode == 0, result.stderr
+    started = json.loads(result.stdout)
+    assert not started, f"importing conftest started {len(started)} processes, first {started[0]}"
+
+
+def test_a_process_that_runs_every_contract_test_builds_the_repositories_once(tmp_path: Path) -> None:
+    """Runs both files in full, so a test that builds a set of its own counts too.
+    `test_status_payload_bytes.py` did, and used one of the seven."""
+    (tmp_path / "count_builds.py").write_text(_COUNT_BUILDS)
+    count = tmp_path / "count"
+
+    result = _run(
+        ["-m", "pytest", "-q", "-p", "count_builds", "-p", "no:cacheprovider",
+         "--basetemp", str(tmp_path / "inner"),
+         "tests/test_status_contract.py", "tests/test_status_payload_bytes.py"],
+        PYTHONPATH=str(tmp_path), BUILDS_FINISHED=str(count),
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert count.read_text() == "1"
