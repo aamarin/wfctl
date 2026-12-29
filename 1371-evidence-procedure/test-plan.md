@@ -84,7 +84,8 @@ The change adds short rules, 20 made-up examples, and their expected results to 
 
 ## Escalations
 
-- E1  Whether to run C27 and C28. Decides: maintainer. Until then, the scan's verdict stays inconclusive.
+- E1  Whether to run C27 and C28. Decides: maintainer. Settled on 2026-12-29: approved in chat, and both ran.
+- E2  Whether to correct the wording gaps W1 to W7 in `independent-check-8/result.md`. Decides: maintainer. Until then, the scan's verdict stays inconclusive.
 
 ## Assumptions
 
@@ -123,4 +124,7 @@ None.
 
 ## Implementation
 
-Pending. C27 and C28 wait for the maintainer.
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C27 | walkthrough: `independent-check-8/report-reader-1.md` | ran at 6bd16d4e: all 20 rows match the expected results. The reader also found wording gaps, listed in `independent-check-8/result.md`. Decides: maintainer |
+| C28 | walkthrough: `independent-check-8/report-reader-2.md` | ran at 6bd16d4e with the changed copy: example 3 came out as "counts", as it had to |
