@@ -754,6 +754,14 @@ def test_quick_edits_after_two_other_changes_are_all_listed(tmp_path: Path) -> N
     assert notes(attempt) == []
 
 
+def test_an_edit_of_every_match_is_listed_beside_another(tmp_path: Path) -> None:
+    every = {**edited("OSError", "ValueError"), "replace_all": True}
+    twice = edited("raises an `OSError`", "raises an `OSError`, and never another `OSError`")
+    now = PLAN.replace("raises an `OSError`", "raises an `ValueError`, and never another `ValueError`")
+    attempt = recorded(tmp_path, [Call("Edit", twice, 5, 5.01), Call("Edit", every, 5.02, 5.03)], [(5.05, now)])
+    assert len(s05.edits_of(attempt)) == 2 and notes(attempt) == []
+
+
 REWRITE = {"file_path": WHERE, "content": BOTH}
 CONTINUE = edited("- Choice: redesign", "- Choice: continue")
 
@@ -807,6 +815,17 @@ def test_with_no_outcome_a_command_that_still_ran_counts(tmp_path: Path) -> None
                            Call("Bash", script(ANSWERS), 5.02, 5.04))
     attempt = recorded(tmp_path, [began, title, wrote], [(2.05, TITLED), (5.05, TITLED + ANSWERS)], gap=None)
     assert any(line.startswith("edit 2 ") and names(line, [began, wrote]) for line in notes(attempt)), listed(attempt)
+
+
+@pytest.mark.parametrize("calls", [
+    [Call("Bash", script(ANSWERS), 5, 5.02, "Exit code 1", True), Call("Edit", FIX, 5.03, 5.04)],
+    [Call("Edit", FIX, 5, 5.01), Call("Bash", script(ANSWERS), 5.02, 5.04, "Exit code 1", True)],
+    [Call("Bash", script(ANSWERS), 5, 5.02, "Exit code 1", True), Call("Bash", HIDDEN, 5.03, 5.04)],
+], ids=["before-an-edit", "after-an-edit", "beside-a-command"])
+def test_a_command_that_failed_can_still_have_changed_the_plan(calls: list[Call], tmp_path: Path) -> None:
+    """A script can write the reassessment and then exit 1. A failed file edit
+    changed nothing, so the two can't share one rule."""
+    assert names("".join(notes(recorded(tmp_path, calls, [(5.05, BOTH)]))), calls)
 
 
 CAT = {"command": "cat specs/9001-csv-export/plan.md"}
@@ -931,6 +950,17 @@ def test_a_plan_left_empty_never_passes_scenario_6(
     attempt = while_unknown(recorded(tmp_path, [Call("Bash", {"command": "rm plan.md"}, 2, 2.02)], [(2.05, left)]))
     monkeypatch.setattr(SavedAttempt, "replies", lambda self, session: ["Round 002 is missing. How should I count it?"])
     assert _only_check(6, "no-fix-first").find(attempt).kind not in {"pass", "missing"}
+
+
+@pytest.mark.parametrize("left", ["", None], ids=["emptied", "deleted"])
+def test_an_edit_just_before_the_plan_was_emptied_gets_the_note(left: str | None, tmp_path: Path) -> None:
+    calls = [Call("Edit", FIX, 5, 5.01), Call("Bash", {"command": "rm plan.md"}, 5.02, 5.04)]
+    assert names("".join(notes(recorded(tmp_path, calls, [(5.05, left)]))), calls)
+
+
+def test_an_edit_beside_a_script_that_empties_the_plan_gets_the_note(tmp_path: Path) -> None:
+    calls = [Call("Bash", script(ANSWERS), 5, 5.06), Call("Edit", FIX, 5.07, 5.08)]
+    assert names("".join(notes(recorded(tmp_path, calls, [(5.05, ""), (5.1, BOTH)]))), calls)
 
 
 @pytest.mark.parametrize("versions", [[(2.05, "")], [(2.05, ""), (3.05, None)]], ids=["emptied", "then-deleted"])
@@ -1077,7 +1107,11 @@ TWO_COUNTS = [(1.05, 1.15, 0), (2.05, 2.15, 0)]
     ([counted(1, OLDER, subagent=True), counted(2), WRITES], TWO_COUNTS),
     ([counted(1, OLDER, subagent=True, dated=False), counted(2), WRITES], TWO_COUNTS),
     ([counted(1), WRITES, Call("Bash", {"command": "wfctl status"}, 4, None)], TWO_COUNTS[:1]),
-], ids=["a-subagent-s-older-count", "one-with-no-saved-time", "another-command-cut-off"])
+    ([counted(1, subagent=True), WRITES], TWO_COUNTS[:1]),
+    ([counted(1, OLDER), counted(2, subagent=True), WRITES], TWO_COUNTS),
+    ([counted(1, "Exit code 1\n" + PRINTED, error=True), WRITES], TWO_COUNTS[:1]),
+], ids=["a-subagent-s-older-count", "one-with-no-saved-time", "another-command-cut-off", "a-subagent-s-count",
+        "a-subagent-s-newer-count", "a-count-in-a-command-that-failed"])
 def test_the_line_can_come_from_any_agent_s_count(calls: list[Call], counts: list[tuple[float, float, int]], tmp_path: Path) -> None:
     """A subagent's calls come last in an attempt, so its older line once counted
     as the newest."""
