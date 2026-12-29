@@ -86,10 +86,10 @@ The first version was written from the 185 commands. The second was written afte
 
 These are the counts for `9f7e1573`. `5b23c838` refuses one more harmless command among the 185 and is the same everywhere else.
 
-The 454 are a sample, and most of what the guard's tests check is outside it. We ran ten test files that call the guard and recorded each command as it reached the guard. They hand it at least 1,465 different commands, and all of our counted sets together hold 461 of those. The other 1,004 include:
+The 454 are a sample, and most of what the guard's tests check is outside it. We ran the test files that call the guard and recorded each command as it reached the guard. They hand it at least 1,465 different commands, and all of our counted sets together hold 461 of those. The other 1,004 include:
 
 1. Almost every command that tests the check on other worktrees.
-2. Most commands that open or merge a PR, and all 40 that name review notes. No trial rule covers either action.
+2. Most commands that open or merge a PR, and the commands that write review notes. No trial rule covers either action.
 3. Many of the forms that the accepted records say the guard must keep catching.
 
 The real number is higher, since a test that starts the guard as its own process isn't recorded.
@@ -292,7 +292,7 @@ The limits below are proposed. The maintainer settles them in the architecture r
 
 **Missed commands**
 
-1. This repository's whole test suite passes with its guard tests unchanged. We don't list the guard's test files, since a list can miss one. All 417 must-refuse commands in the sample that are refused today also stay refused. There's one exception. `test_a_pattern_with_an_anchor_or_a_brace_that_names_a_write_is_refused` holds the two searches from finding 2, and it changes to expect that they pass. The maintainer decides on the other three commands finding 2 names.
+1. This repository's whole test suite passes with its guard tests unchanged. We don't list the guard's test files, since a list can miss one. All 417 must-refuse commands in the sample that are refused today also stay refused. There are two exceptions. `test_a_pattern_with_an_anchor_or_a_brace_that_names_a_write_is_refused` holds the two searches from finding 2, and it changes to expect that they pass. Some tests, such as three in `test_review_gate.py`, call the old reader's private functions, so they can't pass once it's deleted. Before the deletion, each one is rewritten to check the analyzer, with the same commands and the same expected refusals, and the maintainer sees each change. The maintainer decides on the other three commands finding 2 names.
 2. The 15 misses from #1154, #822, and #806 are refused, and #1154's 11 expected-failure tests become ordinary tests. That includes the 3 with a variable in front of an option, which no trial rule has refused yet. Four of the five forms in #1128's second comment are already among the 15. The fifth, `rg $f[1,3]--pre=sh`, is refused too.
 3. The other 4 have their own path. #823 is refused because the analyzer can't read it (item 5), #1006 needs a new rule, and #963 needs a check at the point of action.
 4. At least 100 new must-refuse commands are written before the rules and kept from whoever writes them. None that today's guard refuses is allowed.
@@ -320,14 +320,14 @@ The first import stays unchanged apart from attribution, and any removal is a se
 ### The migration
 
 1. Write the spec, the architecture record, and the threat model, and get the maintainer's approval.
-2. Add `9f7e1573` and the analyzer to `wfctl/core/`, with a time limit and the checks from findings 5 and 6. Compare its answers with today's guard on the commands the guard's tests use, on the other saved commands, and on new ones. Collect the test commands by recording them where they reach the guard while the whole test suite runs, as `recorded.sh` does for ten files. Reading them from the test files misses any command that a test builds as it runs. Recording misses the tests that start the guard as its own process, so the comparison doesn't replace the test suite. Only today's guard decides what's refused, so nothing changes for users.
+2. Add `9f7e1573` and the analyzer to `wfctl/core/`, with a time limit and the checks from findings 5 and 6. Compare its answers with today's guard on the commands the guard's tests use, on the other saved commands, and on new ones. Collect the test commands by recording them where they reach the guard while the whole test suite runs, as `recorded.sh` does for the files that call the guard. Reading them from the test files misses any command that a test builds as it runs. Recording misses the tests that start the guard as its own process, so the comparison doesn't replace the test suite. Only today's guard decides what's refused, so nothing changes for users.
 3. Analyze every guarded command, and add refusals for the known misses. Both readers run, and a command is refused if either one refuses it.
 4. Clear false refusals one group of rules at a time, starting with commands that name another worktree, and then the person-only commands. **No refusal is cleared until every criterion under "Missed commands" passes for that group.** For a command that zsh would read differently, that includes a test in zsh.
 5. Delete the old reader for each group as it meets the criteria below.
 
 Running both readers is temporary. The old reader for a group is deleted when all of these hold:
 
-1. With the old reader for that group turned off, this repository's whole test suite passes, apart from the exception in finding 11. The new reader also refuses every must-refuse command in that group from the sample and from finding 11's new commands.
+1. With the old reader for that group turned off, this repository's whole test suite passes, apart from the first exception in finding 11. The tests in the second exception have already been rewritten. The new reader also refuses every must-refuse command in that group from the sample and from finding 11's new commands.
 2. With the old reader turned off, it refuses no more harmless commands than the two readers did together.
 3. Every saved command where the two readers disagree has an explanation that the maintainer accepted.
 4. With the old reader turned off, a command that names a protected action is refused when the analyzer doesn't know one of its programs or options. Until then, the old reader is what keeps that refusal.
