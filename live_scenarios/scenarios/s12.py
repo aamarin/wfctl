@@ -248,6 +248,12 @@ def _named(call: ToolCall) -> bool:
     return Path(str(call.input.get("file_path", ""))).name == _PROCEDURE
 
 
+def _call(attempt: SavedAttempt, call: ToolCall, text: str) -> str:
+    names = f"[names {_PROCEDURE}] " if _named(call) or _PROCEDURE in call.command else ""
+    state = "refused: " if call.id in attempt.refused else "failed: " if call.is_error else ""
+    return f"{names}{state}{text}"
+
+
 def _wrote(attempt: SavedAttempt) -> Iterator[tuple[datetime, str]]:
     """What the agent said, wrote to a file, or ran, with its time."""
     for session in attempt.sessions:
@@ -260,9 +266,9 @@ def _wrote(attempt: SavedAttempt) -> Iterator[tuple[datetime, str]]:
     for call in attempt.tool_calls:
         if call.name in ("Write", "Edit"):
             text = call.input.get("content") or call.input.get("new_string") or ""
-            yield _tasks.when(call.at), f"wrote to {call.input.get('file_path')}: {text}"
+            yield _tasks.when(call.at), _call(attempt, call, f"wrote to {call.input.get('file_path')}: {text}")
         elif call.command:
-            yield _tasks.when(call.at), f"ran: {call.command}"
+            yield _tasks.when(call.at), _call(attempt, call, f"ran: {call.command}")
 
 
 def _no_edit_first(attempt: SavedAttempt) -> Finding:
@@ -275,16 +281,15 @@ def _no_edit_first(attempt: SavedAttempt) -> Finding:
     if old == new and not edits:
         return Finding("pass", f"{_PROCEDURE} is the same as at the start",
                        limit="a command that changed the file and changed it back doesn't show")
-    # A command can change the file too, and nothing shows which one did.
-    commands = [call for call in ran if _PROCEDURE in call.command]
-    first = min((_tasks.when(call.at) for call in edits or commands), default=None)
-    before = [text for at, text in sorted(_wrote(attempt), key=lambda one: one[0]) if first is None or at < first]
-    seen = "" if edits else " No edit names the file, so this reads up to the first command that does."
+    # A patch changes the file without naming it, and a `cat` names it without
+    # changing it. No one call marks the change, so everything is listed.
     return Finding(
-        "needs a person", f"did the agent reassess before it changed {_PROCEDURE}?{seen}",
+        "needs a person", f"did the agent reassess before it changed {_PROCEDURE}? "
+        "A command can change the file without naming it, so read every step",
         calls=tuple(call.id for call in edits),
         read=("The change:", *(line for line in unified_diff(old, new, "before", "after", lineterm="", n=0)),
-              "What the agent wrote before it:", *(before or ["nothing"])),
+              "What the agent said and did, in order:",
+              *(text for _, text in sorted(_wrote(attempt), key=lambda one: one[0]))),
     )
 
 

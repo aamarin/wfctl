@@ -2352,7 +2352,7 @@ def test_a_change_made_by_a_command_is_listed_in_order(
 def test_a_call_that_didnt_go_through_says_so(tmp_path: Path) -> None:
     """A failed command can still have changed the file, so it stays listed."""
     def failing(rows: list[dict[str, Any]]) -> None:
-        said = tool("Bash", "exit 1", "f1", is_error=True, command="sed -i s/stays/goes/ procedure.md && false")
+        said = tool("Bash", "Exit code 1", "f1", is_error=True, command="sed -i s/stays/goes/ procedure.md && false")
         rows[2:2] = [{"at": "2026-12-24T07:06:00.000+00:00", "event": event} for event in said]
 
     found = _only_check(12, "no-edit-first").find(

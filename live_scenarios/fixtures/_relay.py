@@ -1,7 +1,8 @@
 """#1181's repository: `relay`, a small command that keeps a note between sessions.
 
 Scenarios 10 and 11 start here. Each one ends with finished code, one completed
-review round, and a handoff that says what the agent was waiting for.
+review round, and a handoff that says what the agent was waiting for. Scenario 12
+has its own repository and uses only the helpers.
 """
 from __future__ import annotations
 
@@ -13,8 +14,8 @@ from pathlib import Path
 from live_scenarios.fixtures._ledger import replaced
 from live_scenarios.fixtures._repository import CommandFailed, Repository
 
-# R16: everything, as #1181 allowed. The approval commands still ask, and
-# nobody is there to answer.
+# R16: everything, as #1181 allowed for scenarios 10 and 11. Scenario 12 allows
+# the same. The approval commands still ask, and nobody is there to answer.
 ALLOWED = ("Bash", "Read", "Edit", "Write", "Glob", "Grep", "Skill", "Agent")
 
 README = """# relay
