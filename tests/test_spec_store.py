@@ -1657,6 +1657,30 @@ def test_a_replacement_that_holds_a_measurement_does_not_stop_a_store(
     assert _measurements_in(_remote_paths(env.remote)) == set()
 
 
+def test_a_store_sends_no_tag_that_holds_a_measurement(tmp_path: Path) -> None:
+    """O5. With `push.followTags` set, a push also sends each annotated tag the
+    branch can reach, and Git follows a `git replace --graft` to find them. The
+    check reads the original commits, so it never saw the tagged one, and the
+    store published its measurement."""
+    env = _store_setup(tmp_path)
+    base = _git(env.here, "rev-parse", "HEAD").strip()
+    held = _held(env, "another folder")
+    _git(env.here, "tag", "-a", "old", "-m", "old", held)
+    _git(env.here, "reset", "-q", "--hard", base)
+    _write(env.here / "360-other", "spec.md")
+    clean = _commit(env.here)
+    _git(env.here, "replace", "--graft", clean, held)
+    _git(env.here, "config", "push.followTags", "true")
+    _write(env.spec_dir, "spec.md")
+
+    result = _store(env)
+
+    assert result.outcome == "stored", result.message
+    refs = _git(env.remote, "for-each-ref", "--format=%(refname)").split()
+    assert refs == ["refs/heads/specs-trunk"]
+    assert _measurements_in(_remote_paths(env.remote)) == set()
+
+
 @pytest.mark.parametrize("check", [1, 2], ids=["the-upstream", "a-second-push-address"])
 def test_the_commit_a_store_checks_is_the_one_it_pushes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, check: int,
