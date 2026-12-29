@@ -297,10 +297,8 @@ def run_workmux_remove(repo_root: Path, handle: str, measured: str) -> RemoveRun
     terminal it aborts and still exits 0. The cleanup deletes the branch
     itself once the worktree is gone.
 
-    `measured` names the branch the cleanup has just measured and backed up.
-    The removal hook skips measuring it again, since a newer measurement whose
-    push failed wouldn't stop the removal
-    (`removal-hook-measures-branch.md`).
+    `measured` names the branch the cleanup has just measured and saved.
+    The removal hook then skips measuring it again.
 
     Its output goes to a file, not a pipe, and it runs in a session of its own.
     A removal still running at the time limit is left running, since the hook
@@ -384,11 +382,11 @@ class CleanupReport:
         return 1 if self.state is not None and not self.state.ok else 0
 
 
-def _in_tree(handle: str, branch: str) -> str:
+def _in_tree(handle: str) -> str:
     """Why a spec folder inside the worktree keeps it, and the way past that.
     Running the cleanup again would refuse again."""
-    return (f"spec folder is inside the worktree. To remove it by hand, run `wfctl measure"
-            f" {branch}` and `wfctl store specs --overwrite` in that worktree, then"
+    return (f"spec folder is inside the worktree. To remove it by hand, run"
+            f" `wfctl store specs --overwrite` in that worktree, then"
             f" `workmux remove -k {handle}` from the main checkout, which keeps the branch")
 
 
@@ -447,7 +445,6 @@ def remove(
     handles: Sequence[str],
     *,
     verdicts: Callable[[], Sequence[WorktreeVerdict]],
-    spec_home_of: Callable[[Path, str], Path],
     spec_dir_of: Callable[[Path, str], Path | None],
     measure: Callable[[Path, str], StepResult],
     store_specs: Callable[[Path, str, Path], StepResult],
@@ -463,10 +460,9 @@ def remove(
 
     1. Judge it again with `verdicts`, since the worktree's own agent can start
        work between the list and the removal (FR-015).
-    2. Keep it when its spec folder is inside it, since measuring there writes
-       a file the hook finds differing from the main checkout's copy.
-    3. Measure the branch, then store its spec folder. A failure keeps the
-       worktree and names the command (FR-006).
+    2. Keep it when its spec folder is inside it, since no remote holds that one.
+    3. Measure the branch, then store its spec folder if it has one. A failure
+       keeps the worktree and prints what to run (FR-006).
     4. Judge it once more, since saving takes long enough for work to start,
        and keep it when its branch, path, or commit is no longer the one saved.
     5. Run `workmux remove -k`, then check git no longer lists the worktree,
@@ -481,7 +477,7 @@ def remove(
     for handle in dict.fromkeys(handles):
         outcome = RemovalOutcome(handle)
         outcomes.append(outcome)
-        _remove_one(repo_root, outcome, verdicts, spec_home_of, spec_dir_of, measure,
+        _remove_one(repo_root, outcome, verdicts, spec_dir_of, measure,
                     store_specs, workmux_remove, state_command, say)
     report = CleanupReport(outcomes)
     used = [o.branch for o in outcomes if o.attempted and o.branch]
@@ -501,7 +497,6 @@ def _remove_one(
     repo_root: Path,
     outcome: RemovalOutcome,
     verdicts: Callable[[], Sequence[WorktreeVerdict]],
-    spec_home_of: Callable[[Path, str], Path],
     spec_dir_of: Callable[[Path, str], Path | None],
     measure: Callable[[Path, str], StepResult],
     store_specs: Callable[[Path, str, Path], StepResult],
@@ -522,42 +517,40 @@ def _remove_one(
     branch, path, tip = verdict.branch, verdict.path, verdict.tip
 
     try:
-        home = spec_home_of(path, branch)
+        spec_dir = spec_dir_of(path, branch)
     except (OSError, ValueError) as exc:
         _keep(outcome, f"couldn't find the spec folder ({exc})", say)
         return
-    if _inside(home, path):
-        _keep(outcome, _in_tree(handle, branch), say)
+    if spec_dir is not None and _inside(spec_dir, path):
+        _keep(outcome, _in_tree(handle), say)
         return
 
     measured = measure(path, branch)
     if not measured.ok:
         outcome.failed_command = "wfctl measure"
-        say(f"✗ {handle}: kept — `wfctl measure {branch}` failed"
-            + (f" ({measured.lines[0]})" if measured.lines else ""))
+        say(f"✗ {handle}: kept — {measured.lines[0]}")
+        for line in measured.lines[1:]:
+            say(line)
         return
-    say(f"✓ {handle}: measured with `wfctl measure {branch}`")
+    # The step's own line starts with its mark, and the handle goes after it.
+    mark, said = measured.lines[0].split(" ", 1)
+    say(f"{mark} {handle}: {said}")
+    for line in measured.lines[1:]:
+        say(line)
 
-    # The measurement was just written to a spec folder, so not finding one now
-    # is a failure and never "nothing to store".
-    try:
-        spec_dir = spec_dir_of(path, branch)
-        why = "none found after measuring"
-    except (OSError, ValueError) as exc:
-        spec_dir, why = None, str(exc)
     if spec_dir is None:
-        _keep(outcome, f"couldn't find the spec folder ({why})", say)
-        return
-    stored = store_specs(spec_dir, branch, path)
-    if not stored.ok:
-        outcome.failed_command = "wfctl store specs"
-        say(f"✗ {handle}: kept — `wfctl store specs` didn't store the spec folder")
+        say(f"ℹ {handle}: no spec folder to store")
+    else:
+        stored = store_specs(spec_dir, branch, path)
+        if not stored.ok:
+            outcome.failed_command = "wfctl store specs"
+            say(f"✗ {handle}: kept — `wfctl store specs` didn't store the spec folder")
+            for line in stored.lines:
+                say(f"    {line}")
+            return
+        say(f"✓ {handle}: stored the spec folder")
         for line in stored.lines:
             say(f"    {line}")
-        return
-    say(f"✓ {handle}: stored the spec folder")
-    for line in stored.lines:
-        say(f"    {line}")
 
     again = next((v for v in verdicts() if v.handle == handle), None)
     if again is None or again.action != "remove":
@@ -616,8 +609,8 @@ def _remove_one(
 def _hook_notices(output: Sequence[str]) -> list[str]:
     """The hook's `⚠`, `✗` and `ℹ` lines, each with the indented lines after it.
 
-    The hook lets a removal go ahead past a state push it couldn't make or a
-    measurement that failed, and it says so only in its own output. Its `✓`
+    The hook lets a removal go ahead past a state push it couldn't make, and it
+    says so only in its own output. Its `✓`
     lines repeat what the cleanup has already printed, so they're left out.
     """
     shown: list[str] = []

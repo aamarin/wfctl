@@ -1058,3 +1058,24 @@ def test_a_branch_merged_into_local_trunk_is_not_stopped_before_trunk_is_pushed(
     found = _archive.check(repo.worktree, None)
 
     assert found.unmerged == []
+
+
+def test_a_spec_folder_with_no_main_checkout_is_saved_with_the_rest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A stopped removal prints this command as the way to save the worktree's
+    files. With no main checkout, `store specs` has nowhere to copy the spec
+    folder, so leaving it out here lost it when the worktree went (#1384)."""
+    from tests.test_spec_copy import make_bare_worktree
+
+    monkeypatch.setenv("WFCTL_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.delenv("WFCTL_SPEC_DIR", raising=False)
+    worktree = make_bare_worktree(tmp_path)
+    spec = worktree / "specs" / "40-feature" / "spec.md"
+    spec.parent.mkdir(parents=True)
+    spec.write_text("s\n")
+
+    result = runner.invoke(app, ["archive", "unsaved", str(worktree)])
+
+    assert result.exit_code == 0, result.output
+    assert [p.read_text() for p in (tmp_path / "state").rglob("unsaved/specs/40-feature/spec.md")] == ["s\n"]

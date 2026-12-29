@@ -110,7 +110,21 @@ if TYPE_CHECKING:
         review_folders,
     )
     from ._rounds import REVIEWS, record_round, undecided_majors
-    from ._measure import UnknownFormat, collect, collect_if_enrolled, compact, measurement_folder
+    from wfctl._spec_store import is_measurement
+    from ._measure import (
+        NotSaved,
+        UnknownFormat,
+        collect,
+        collect_if_enrolled,
+        compact,
+        measured_folder,
+        measurement_repo,
+        save_measurement,
+        set_measurement_repo,
+        sync_measurements,
+        MeasurementRepoRefused,
+        SyncResult,
+    )
     from ._measure._render import render
     from ._corrections import RULE_NAME, BadJudgment, CountNotRun, History, branch_history, count_corrections
     from ._scope import (
@@ -222,7 +236,15 @@ _LAZY = {
     "undecided_majors": "._rounds",
     "collect": "._measure",
     "collect_if_enrolled": "._measure",
-    "measurement_folder": "._measure",
+    "measured_folder": "._measure",
+    "NotSaved": "._measure",
+    "save_measurement": "._measure",
+    "MeasurementRepoRefused": "._measure",
+    "SyncResult": "._measure",
+    "measurement_repo": "._measure",
+    "set_measurement_repo": "._measure",
+    "sync_measurements": "._measure",
+    "is_measurement": ".._spec_store",
     "compact": "._measure",
     "UnknownFormat": "._measure",
     "render": "._measure._render",
@@ -345,7 +367,15 @@ __all__ = [
     "undecided_majors",
     "collect",
     "collect_if_enrolled",
-    "measurement_folder",
+    "measured_folder",
+    "NotSaved",
+    "save_measurement",
+    "MeasurementRepoRefused",
+    "SyncResult",
+    "measurement_repo",
+    "set_measurement_repo",
+    "sync_measurements",
+    "is_measurement",
     "compact",
     "UnknownFormat",
     "render",

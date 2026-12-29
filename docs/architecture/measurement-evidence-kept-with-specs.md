@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded
 diagram: data-flow
 governs: evidence-and-derivation, consumer-repo, agent-host
 ---
@@ -81,3 +81,4 @@ One rule decides whether each decision, fix, and fix effort is the branch's, and
 - 2026-12-22  accepted    — confirmed with --yes at a terminal · drawing drawings/measurement-evidence-kept-with-specs-data-flow.svg sha256:c22a07b1a8e8
 - 2026-12-22  amended     — #1038: every fix and fix effort in a shared folder is unknown, since tracing a fix across rounds kept missing a round, and a branch on the same issue shares a folder only when it finds the same one
 - 2026-12-22  accepted    — approved at the permission prompt · drawing drawings/measurement-evidence-kept-with-specs-data-flow.svg sha256:c22a07b1a8e8
+- 2026-12-28  superseded  — by measurements-stay-private
