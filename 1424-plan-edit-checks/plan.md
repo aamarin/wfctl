@@ -88,7 +88,7 @@ changes/1424.none.md             # First PR
 
 1. It puts the file edits on `plan.md` in time order first, whichever agent made them.
 2. It holds an empty or missing version until text comes back, and remembers when it began. If text comes back, that's one edit. If none does, the empty plan is an edit too.
-3. For each saved change, it repeats the file edits made by then. If they give the saved text, each one is an edit. If they don't, the change is one edit. An edit that nothing used stays for the next change while it could still have been running (R6).
+3. For each saved change, it repeats the file edits made by then. If they give the saved text, each one is an edit. If they don't, the change is one edit. An edit that nothing used stays for the next change, which uses it only if it was still running in that change's own window (R6).
 4. It adds the note when R6 says so, and names each call that could have made the change (R4).
 
 A call with no saved time counts from the start of the attempt, so the list can still name it. `in_order` shows the note and the two times on lines of their own, before the edit's lines. `EVIDENCE` says that a line with no `+` or `-` is the runner's.
@@ -118,6 +118,8 @@ This correction comes first, while the checks are unchanged. The new tests and #
 
 This part needs the maintainer's approval before any code, and so does the edit to #1245's contract.
 
+Before any code, the second PR's cases get the check that the reassessment of PR-012 describes: each one runs on the unchanged code, and each rule is broken once to show that a case notices.
+
 Before any code for scenario 9, we reassess the rule in item 7, since the reviews have corrected it twice. PR-033 and PR-035 are about that rule, and they stay open until the reassessment settles them. The maintainer skipped the plan walkthrough for the first PR only, so it's still owed for this one, after the reassessment.
 
 1. **Move the list** to `_plan_edits.py`, with its split, its notes, and `EVIDENCE`. Scenario 5 keeps its rubric and its two checks. Remove `fixed`, `unclear`, and every function that compares words: `_readings`, `_reading`, `_reworded`, `_changed_at_all`, `_in_doubt`, and `lines_fixed`.
@@ -145,3 +147,32 @@ Before any code for scenario 9, we reassess the rule in item 7, since the review
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 | --- | --- | --- |
 | This repository has no constitution | The gates above come from `AGENTS.md` and the design records | A gate from another project would be false |
+
+## Reassessment
+
+### Delivery
+
+Earlier corrections caused three material defects: PR-032, PR-033, and PR-035. That's why this reassessment is due.
+
+1. **The design is still right.** None of the four reviews found a problem with showing one list of edits and letting the maintainer decide. No criterion is met yet, since no code exists. Each of the 16 agreed criteria has an obligation in `test-plan.md`.
+2. **The owner is still right.** The runner saves what happened, and the checks work out the list from it. No other component repeats those rules.
+3. **The evaluation is larger than the code, and we keep it.** Every case for the first PR comes from a rule in `research.md` or `plan.md`, and none covers a setup that no rule names.
+4. **The scope is right, and the split helps.** All three defects are in one rule, which says which report a save in scenario 9 belongs to (R11). Criterion 14 needs that rule, but only the second PR contains it.
+5. **No better owner was rejected** because another branch is changing it.
+
+**Choice: continue.** The first PR goes ahead without R11. The second PR reassesses R11 before any code for scenario 9.
+
+### PR-012
+
+- Round: 004
+
+1. **Outcome.** FR-024 requires an offline case that fails before its fix for each defect. The completion criteria require each part marked in the table to be seen failing first. A case that passes on wrong code, or a label nobody checked, meets neither.
+2. **Why the gaps keep turning up.** We wrote the cases and their labels by reading the rules and the code, and never ran them. Each rule covers several forms, and a case usually had one or two of them. Each review then read a few rows closely and found the next missing form. To test this, we wrote the first PR's cases in a scratch copy and ran them on today's code and on a prototype. We then broke the prototype in 64 ways, one for each clause or form of its rules. The existing tests and the cases as the reviewed plan described them missed 24 of the 64. PR-036 and PR-037 name three of those 24.
+3. **What the earlier corrections assumed.** PR-012 corrected the labels of C18, C19, and C21, and PR-034 corrected C10's. Both assumed that the rows in the finding were the only wrong ones, and that reading the code was enough to label them. The run shows otherwise: parts of C6, C9, and C27 already pass today. C10's corrected label was right.
+4. **Alternatives.**
+   1. Correct only what PR-036, PR-037, and PR-038 name. We didn't choose this because 21 of the 64 breakages would still go unnoticed, and a sixth review could find any of them.
+   2. Leave the missing forms for the code review. We didn't choose this because each failing test is committed before its code.
+   3. List every form of each rule, give each one a case, and label each part from a run. We chose this one.
+5. **Verification.** With the added cases, all 64 breakages are noticed, and the unbroken prototype passes every case. `test-plan.md` now lists each rule's forms with its cases. After the first PR's code is written, we break the finished code the same way. The run also showed that our wording for an edit that waits for the next change was unclear, since the prototype matched a `Write` to a change saved three seconds later. R6 and step 3 of "The list of edits" now say which window applies.
+
+**Choice: continue.** The approach is right, and the cases had gaps. This correction covers every clause of the first PR's rules, not only the reported rows. It has two limits. We chose the 64 breakages from the written rules, so a mistake in a rule itself wouldn't show. The second PR's cases haven't been run, so they get the same check before that PR's code.

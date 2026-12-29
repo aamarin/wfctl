@@ -40,7 +40,7 @@ No unknowns are left. Each decision below was checked against the code at 19abd9
   2. One of the repeated edits is a `Write`, and a shell command was running too. A `Write` replaces the whole file, so it hides what the command did.
   3. Two or more edits were repeated, and a subagent made one of them. Their start times don't show which one was written first.
 - **Rationale**: an `Edit` changes only its own text, so an exact match shows that nothing else changed the plan. One call alone gives the reader no order to doubt.
-- **A call that was still waiting to run**: a file edit stays for the next saved change if nothing used it and it could still have been running, by the window in R4. Claude Code can send the start of two edits before the first one runs. Dropping them at another call's change would show them later as one edit with no note.
+- **A call that was still waiting to run**: a file edit stays for the next saved change if nothing used it. The next change uses it only if it was still running in that change's own window (R4), so an edit that ended seconds earlier is never matched to a later change. Claude Code can send the start of two edits before the first one runs. Dropping them at another call's change would show them later as one edit with no note.
 
 ## R7. An emptied or deleted plan
 

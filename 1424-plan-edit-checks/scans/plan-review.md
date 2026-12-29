@@ -134,3 +134,37 @@
 - **PR-036, MAJOR, open.** C9 has no heading in a block of code under `### Delivery` (TR-020). The evidence is in the report.
 - **PR-037, MAJOR, open.** C3 has one background case for the three forms in R5 (TR-021). The evidence is in the report.
 - **PR-038, MINOR, open.** C6, C9, and C27 are marked as failing first, but some parts already pass (TR-022). The evidence is in the report.
+
+## Review 2026-12-29T08:12Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 3ab5360844d5ea3a873330fa988bf034f98d3d1c, spec.md 8a5255c7c2b17c6b3ed30d26439ddea54cdba684, .specify/memory/constitution.md absent, design.md 17e2aed4f209a0be8e9d2db0d9f10e95b4138707, docs/architecture/design/1424-one-list-of-plan-edits.md f0586216e104a26b62c131d02d4cc207fbf8f6c6, docs/architecture/design/1424-scenario-9-reads-saved-files.md 5ad09605fa9e53ef2931dc5c10918c8d9a4e10ac, docs/architecture/design/1245-checks-read-saved-attempts.md 2c08b65919ca56553c416b58ee8b14c859e1bdbb, research.md 70c4a9e3d3bc4e0d7011ab6625502635301278c7, data-model.md 5c1715691a1df14d537852f41e6525e7fcdfef76, quickstart.md 0a96c32090f70b77d34bfef94c5cdb91d5408e60, test-plan.md (planned part) 858cd53b6999b0072bd1b5c15d5ff3a7288e1ea1, testing-review.md 33d57aa84b1c0950d911087ae03a6d8499f1badf, agreed-scope.md 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b, judged-scope.md 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b, scope-changes.md 57163a5d99466157fe614ec934cef0d494d486a6, scans/clarify.md ebe10f1b819252b38b60b2b465d83e73ed3f3a7a, exceptions/design-method/boundary.md fce3e82e024dc89679a560c52bd1e6abdd6c92ba, exceptions/plan.plan-walkthrough.md 943265a08892936563b88a6a531f22195688bde6, /home/pfms/wfctl-specs/1245-live-scenarios/contracts/checks.md 2537d8c4cc5fa213a975419a04e79995291c7f40, plan-review.plan.md (base) 77b5b595934ea012975393e5798420a427b669e5
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 2 · MINOR 5 · Fixed since the earlier review: 3
+- Detail: /home/pfms/wfctl-specs/1424-plan-edit-checks/plan-review.md
+- Reason: correction
+- From fixes: 1
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Clear |
+| Architecture and boundaries | Clear |
+| Adversarial implementation and verification | Outstanding (PR-035, PR-043) |
+| Testing adequacy | Outstanding (PR-033, PR-039, PR-040, PR-041, PR-042) |
+| Security and reliability | Deferred (the checks only read saved files, and add no permission, secret, or write) |
+
+### Findings
+
+- **PR-033, MAJOR, open.** No case has a wrong round between two later reviews (TR-018). The maintainer deferred it to the second PR, after the rule is reassessed.
+- **PR-035, MINOR, open.** R11 doesn't say which decision counts when an agent saves one finding twice. The maintainer deferred it with PR-033.
+- **PR-036, MAJOR, fixed.** C9 now has `#` and `##` lines in a block of code under `### Delivery` (TR-020).
+- **PR-037, MAJOR, fixed.** C3 now has a case for each of the three background forms (TR-021).
+- **PR-038, MINOR, fixed.** The first PR's labels come from a run on today's code, and the reviewer's run agrees (TR-022).
+- **PR-039, MAJOR, open.** No case has a `### Delivery` heading in a block of code (TR-023). The evidence is in the report.
+- **PR-040, MINOR, open.** C12 doesn't name the nine `JUDGED` cases with no choice (TR-024). The evidence is in the report.
+- **PR-041, MINOR, open.** The draft of C3's case with no saved outcome runs another form (TR-025). The evidence is in the report.
+- **PR-042, MINOR, open.** The completion criteria leave out the check of the second PR's cases (TR-026). The evidence is in the report.
+- **PR-043, MINOR, open.** One of the 64 breakages isn't noticed, and five forms have no case. The evidence is in the report.

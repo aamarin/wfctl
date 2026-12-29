@@ -158,6 +158,11 @@
       "finding": "TR-020",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 858cd53b6999b0072bd1b5c15d5ff3a7288e1ea1"
+      },
       "material": "yes",
       "material_of": "fc0e9e26d8770d3ce288617396d68dd30e22812a"
     },
@@ -166,6 +171,11 @@
       "finding": "TR-021",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 858cd53b6999b0072bd1b5c15d5ff3a7288e1ea1"
+      },
       "material": "yes",
       "material_of": "47cc95eea05cf6bf610421c78b63ee6db5689565"
     },
@@ -174,6 +184,11 @@
       "finding": "TR-022",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 858cd53b6999b0072bd1b5c15d5ff3a7288e1ea1"
+      },
       "material": "no",
       "material_of": "a5fa28152a1eb658253354649caeccda436fb784"
     }
