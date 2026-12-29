@@ -4,7 +4,7 @@ You're here for one of three reasons:
 
 1. **The count for a rule reached two** (`SKILL.md` step 4), and it needs a
    third correction. Patching case by case isn't converging, so look at the
-   approach before you change the code again. Write the five answers, choose,
+   approach before the next correction. Write the five answers, choose,
    and record it, as the sections below say.
 2. **A fix covered the reported example, and another path still breaks the
    same promise.** If the count is below two, answer only "Which assumption
@@ -35,6 +35,9 @@ Two examples from wfctl's own work:
 
 ## Write these five
 
+First, answer the questions in "Start from the goal" in `delivery-convergence.md`,
+since item 4 asks you to choose.
+
 1. The intended outcome and the decisions that bind it: what the rule is for,
    and the records or requirements it has to satisfy.
 2. The failure mechanism, or what remains uncertain: why cases keep turning
@@ -57,9 +60,6 @@ Two questions help with items 3 and 4:
    covers setups no criterion names.
 
 ## Choose one
-
-Before you choose, answer the questions in "Start from the goal" in
-`delivery-convergence.md`.
 
 - **Continue.** The approach is right and the cases were gaps in it. Say why
   the next fix closes the class and not just the case.

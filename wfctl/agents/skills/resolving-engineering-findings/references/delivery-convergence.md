@@ -139,12 +139,13 @@ two, ask the maintainer instead of reassessing again. For any other deliverable,
 
 A restarted session has to find it, so write it in one of these places:
 
-1. Before any code, under a `### Delivery` heading in the `## Reassessment`
-   section of `plan.md`.
-2. Once there's code, in the body of the commit that carries it out, after a
-   `Delivery reassessment` line. Don't add a `Reassessed` trailer, since that
-   restarts the count for one rule.
-3. If nothing is committed, under `## In Flight` in the handoff.
+1. Before you change the deliverable, under a `### Delivery` heading in the
+   `## Reassessment` section of `plan.md`.
+2. Once you change it, in the body of the commit that carries the reassessment
+   out, after a `Delivery reassessment` line. Don't add a `Reassessed` trailer,
+   since that restarts the count for one rule.
+3. If there's no `plan.md` and no commit to put it in yet, under `## In Flight`
+   in the handoff.
 
 Leave an unfixed security case out of all three, as step 6 of `SKILL.md` says.
 

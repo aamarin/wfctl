@@ -226,13 +226,13 @@ needs, and say what showed it:
 
 1. **Separate fixes.** The findings share no cause. Fix each one on its own.
 2. **One rework.** The design is right, but the findings share a cause in the
-   code, such as a check that gets another patch for each new input. Rework that
-   code once, so it covers every case of the kind and not only the ones reported.
-   Code from before the branch counts too if an agreed criterion needs it changed.
-   If none does, track it as step 2 says.
+   deliverable, such as a check that gets another patch for each new input. Rework
+   that part once, so it covers every case of the kind and not only the ones
+   reported. Work from before the branch counts too if an agreed criterion needs it
+   changed. If none does, track it as step 2 says.
 3. **A redesign or a question.** Each fix reveals a new problem in a different
-   place, or the code can't see what the rule needs. Change the design, or ask the
-   maintainer.
+   place, or the part you're changing doesn't have what the rule needs. Change the
+   design, or ask the maintainer.
 
 One set can need more than one of these. Different rule names don't show that
 findings are separate. If you can't tell, say so, fix them one at a time, and
