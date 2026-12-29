@@ -396,10 +396,13 @@ class SavedAttempt:
             for row in self.events(session):
                 _add_calls(found, session, str(row.get("at", "")), row["event"],
                            in_subagent=bool(row["event"].get("parent_tool_use_id")))
-            for path in sorted(self.subagents(session).rglob("*.jsonl")):
-                for event in _lines(path, cut_off=True):
-                    _add_calls(found, session, str(event.get("timestamp", "")), event, in_subagent=True)
+            for event in self.subagent_events(session):
+                _add_calls(found, session, str(event.get("timestamp", "")), event, in_subagent=True)
         return list(found.values())
+
+    def subagent_events(self, session: int) -> list[dict[str, Any]]:
+        """What each subagent's own transcript holds, one after another."""
+        return [event for path in sorted(self.subagents(session).rglob("*.jsonl")) for event in _lines(path, cut_off=True)]
 
     def file_changes(self) -> list[dict[str, Any]]:
         """What the planning files said as each session started, and each time
