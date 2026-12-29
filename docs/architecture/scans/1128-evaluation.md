@@ -1,0 +1,274 @@
+# Evaluation scan for #1128
+
+This is an `evaluation`, the kind of scan file written when a branch's result is research. It asks whether wfctl's worktree guard should read shell commands with Parable, a Bash parser written in Python, instead of its own hand-written code. The coverage rows come from the work order and open questions in the branch's handoff, which was written before any check ran. Row K was added afterward, when the results pointed to a different way of using the parser. Nothing here changes wfctl, and adding Parable or changing the guard needs a separate maintainer decision.
+
+## Session 2026-12-29
+
+- Verdict: satisfied
+- Scope: today's guard and two pinned Parable revisions on the same commands, the guard tests' own commands, examples from the open guard issues, broken and very large input, and start-up time on Python 3.11 and 3.13. The guard's must-refuse commands were only read or passed to the guard as input, and none was run.
+- Ran against: wfctl at `19abd98c`, Parable `9f7e1573` (2026-02-03) and `5b23c838` (2026-03-26), and Bash 5.2.21, on a 16-core Linux machine with a load of about 0.6 to 1.2.
+- Detail: the scripts, cases, and saved output are in the branch's state folder. "How to repeat it" lists the commands.
+
+**We recommend using Parable, but only to check a command the guard has already refused.** Today's guard rarely misses a command it should refuse, but it refuses many harmless ones. If the new check runs only after a refusal, it can clear those harmless commands, and every other command keeps today's answer and start-up time.
+
+Four results support this:
+
+1. **Parable reads Bash well.** It agrees with Bash on whether a command is valid in 4,528 of 4,564 of its own test inputs and 707 of 710 of ours.
+2. **Parable doesn't decide what's safe.** With rules written from the issues alone, a guard built on it missed 137 of the guard tests' 340 must-refuse commands. Almost all the misses came from the rules, not from the parser.
+3. **Of the two revisions, we'd use `9f7e1573`.** The results are almost the same, but it rejects unfinished commands that `5b23c838` accepts.
+4. **No parser can see what a script, `python3 -c`, or `eval` runs.** Those cases need a check at the point of action.
+
+### Coverage
+
+| Row | What was checked | Status |
+| --- | --- | --- |
+| A | Today's guard on every listed issue and the shared examples, with misses and false refusals counted apart | Resolved (finding 1) |
+| B | Both revisions on the same cases, with commands the rules were tuned on kept apart from new ones | Resolved (findings 2 and 3) |
+| C | Which revision, if either: correctness, whether it always ends, and Python 3.11 and 3.13 | Resolved (finding 4) |
+| D | Which facts are dependable, and what reads as complete but isn't | Resolved for Bash (finding 5) |
+| E | Malformed, deeply nested, and very long input under a time limit | Resolved (finding 6) |
+| F | Hook start-up time today and with each revision | Resolved (finding 7) |
+| G | zsh forms | Deferred: zsh isn't installed here, so what zsh does with a form wasn't checked. Finding 5 lists the forms that Parable reads as Bash |
+| H | The examples shared with #1424, including H01 to H06 and M01 to M03 | Resolved (finding 8) |
+| I | Who would use it: `_guard.py`, `_review_gate.py`, `_record_gate.py`, and the scenario runner | Resolved (finding 9) |
+| J | Which open guard issues it would close, and which need a check at the point of action | Resolved for the issues whose examples were tried (finding 10). Deferred for #965, #980, and #985, whose examples weren't |
+| K | Using the new check only after today's guard refuses | Resolved (finding 3) |
+
+### Findings
+
+#### 1. Today's guard refuses too much and misses little
+
+We gave the guard 185 commands from the issues, the shared examples, and this session. It missed 12 of the 81 it should refuse, and it refused 40 of the 95 harmless ones. The other 9 are forms the accepted record already lets through.
+
+| Source | Missed | Harmless commands refused |
+| --- | --- | --- |
+| #937's review run 015 | 0 of 34 | 4 of 6 |
+| #795 | 0 of 1 | 3 of 3 |
+| #796 | 0 of 1 | 1 of 2 |
+| #802 | 0 of 3 | 8 of 9 |
+| #803 | 0 of 3 | 8 of 8 |
+| #823 | 1 of 2 | None listed |
+| #917, person-only commands | None listed | 4 of 9 |
+| #917, other worktrees | 0 of 4 | 3 of 4 |
+| #938 | 0 of 2 | 1 of 3 |
+| #1154 | 11 of 11 | None listed |
+| #1128's comments | None listed | 4 of 11 |
+| Plain controls | 0 of 20 | 1 of 8 |
+| Refused during this evaluation | None listed | 3 of 3 |
+| Shared examples | None listed | 0 of 29 |
+
+The 12 misses are the 11 forms that #1154's tests already mark as known gaps, and #823's zsh form. Two of #1128's own examples, the `git blame` loop and the test-file loop, are no longer refused on `main`.
+
+The guard also refused six more of this session's own harmless commands after these cases were collected. Each one held the tool's name, usually in a path or a script's text, beside a shell variable.
+
+#### 2. The parser is good, and the rules are the hard part
+
+An adapter turned Parable's tree into facts: each command, its words, its redirects, and whether it runs in the background. A separate set of trial rules then decided what to refuse. We wrote the rules twice, and both are throwaway code.
+
+The first version was written from the 185 commands. The second was written after reading what the first one got wrong on the guard tests, so its score there is fitted to those answers.
+
+| Commands | Today's guard | First rules | Second rules |
+| --- | --- | --- | --- |
+| The 185, which both versions were tuned on: missed | 12 of 81 | 6 of 81 | 7 of 81 |
+| The 185: harmless refused | 40 of 95 | 2 of 95 | 6 of 95 |
+| 454 from the guard's own tests: missed | 8 of 340 | **137 of 340** (never seen) | 30 of 340 (tuned on them) |
+| 454 from the guard's own tests: harmless refused | 2 of 114 | 10 of 114 (never seen) | 18 of 114 (tuned on them) |
+| 47 from 14 other open issues, never seen by either: missed | 3 of 20 | 6 of 20 | 3 of 20 |
+| 47 from 14 other open issues: harmless refused | 22 of 27 | 2 of 27 | 7 of 27 |
+| 71 command blocks from this repository's docs, never seen: harmless refused | 1 of 71 | 1 of 71 | 2 of 71 |
+
+These are the counts for `9f7e1573`. `5b23c838` refuses one more harmless command among the 185 and is the same everywhere else.
+
+Today's guard does well on its own tests because it was built to pass them, so that row isn't a fair comparison between the two. What it shows is how much the tests know that a parser doesn't:
+
+1. Which options run a program, such as `git -c core.editor=…` and `grep --pager=…`.
+2. Which programs only print or search text.
+3. What an `alias`, `hash`, or `PATH` change does to a program's name.
+
+The 47 new commands are the only independent test of the second rules, and that's a small number. Some of them are also close to forms in the guard tests.
+
+Of the 6 misses that remain in the 185, 5 end in a `cp` or an `ls`, where nothing protected runs. The sixth pipes text built at run time into `sh`, a kind of form the accepted record lets through.
+
+We didn't choose to replace the guard's rules with new ones, since the first rules' result shows that a rewrite would lose protections before anyone noticed.
+
+#### 3. The safer use is a second check after a refusal
+
+If the guard asks the new check only when it's about to refuse, a command is refused only when both agree. This means the guard can never refuse more than it does today, and the only new risk is a refusal that the new check wrongly clears.
+
+| Commands | Harmless refused today | Still refused with the second check | Must-refuse commands wrongly cleared |
+| --- | --- | --- | --- |
+| The 185 | 40 | 5 | 6, the ones described in finding 2 |
+| The 454 guard tests | 2 | 1 | 29 |
+| The 47 new ones | 22 | 7 | 1 |
+| The 71 docs blocks | 1 | 1 | None to miss |
+
+These counts use the second rules. The 29 show what a real version still has to get right before it ships. Most of them come from options that run a program and from a changed program name. Two are `rg` searches and one is a commit message, where nothing protected runs, but the guard's tests pin the refusal.
+
+A real version should clear a command only when it knows every program and every option in it, and the existing guard tests must all still pass. An unknown program, an unknown option, or a reading that isn't complete keeps the refusal.
+
+This doesn't fix a command that today's guard misses, since the new check never sees it. #1154's 11 forms need their own rule. The first rules refused all 11 with these facts, and the second refused 10.
+
+#### 4. `9f7e1573` is the better revision, by a little
+
+| | `9f7e1573` | `5b23c838` |
+| --- | --- | --- |
+| Same tree on 5,285 commands | Yes, except 2 | Yes, except 2 |
+| Accepts a bare `&`, and `id &&` with nothing after it | No | Yes |
+| Every parse failure is a `ParseError` | Yes | No, `${` raises an unrelated error |
+| Matches Parable's own expected trees | 4,461 of 4,499 | 4,461 of 4,499 |
+| Same answers on Python 3.11 and 3.13 | Yes | Yes |
+| Hangs on `echo a >#b` (Parable #420) | Yes | Yes |
+
+Dippy, another command guard, ships a byte-identical copy of `9f7e1573`. The newer revision fixed nothing we tested for.
+
+Parable's own repository hasn't changed since 2026-03-26, and #420 is open there with no reply. If we add it, we should expect to maintain our copy. Each revision is one file of about 11,000 lines under the MIT license. It imports nothing beyond Python's standard library, and a search found no use of files, processes, or `eval`.
+
+#### 5. What reads as complete but isn't
+
+| What goes wrong | How the adapter catches it |
+| --- | --- |
+| A heredoc with no end marker reads as finished. Parable has a `complete` flag for this, but it's always false | Add a known command on a new last line, and parse that. If it doesn't come back as the last command, the text was unfinished |
+| A command ending in `&&` or `\|\|` reads as finished in `5b23c838` | The same check |
+| `$(…)` stays as raw text in `${x:-…}`, `${a[…]}`, an unquoted heredoc body, a `case` pattern, a C-style `for`, and `$[…]` | Mark the reading incomplete when one of those fields could hold a command |
+| `x=~` as an argument reads as plain text, though Bash expands the `~` | Mark a `~` after `=` or `:` as unknown. The prototype got this wrong |
+| `>>&!` is accepted, though Bash rejects it | Refuse a redirect whose target is `!` |
+| zsh forms `=id`, `$=x`, `>! file`, and `>&! file` read as Bash | Mark a word that starts with `=` or `$=`, and a redirect whose target is `!`, as unknown. This list comes from zsh's manual, so it needs a check in zsh |
+
+None of these needs the adapter to scan the command's text to find its structure. Each one looks at a word, a redirect, or a field that Parable has already separated.
+
+The last-line check worked well. Of 2,072 inputs that Bash rejects or calls unfinished, Parable alone accepted 269. With the check it accepted 2, both the `>>&!` form. It wrongly rejected 6 finished commands, all ending in a lone backslash.
+
+We also tested two facts the rules depend on:
+
+1. A command written in 34 different places, such as inside an array or a redirect, was either found or marked incomplete every time.
+2. The adapter gave an exact text for 1,428 words with random quoting, and Bash agreed on all but 2. Both are the `x=~` case.
+
+Three facts aren't available from Parable: where a word sits in the original text, which words are assignments, and which words hold a glob or a brace. The adapter works out the last two from the separated word.
+
+#### 6. It needs a time limit, and a failure has to mean refuse
+
+Each input ran in its own process with a 10-second limit and a 2 GB memory limit. Both revisions gave the same results:
+
+| Input | Result |
+| --- | --- |
+| `echo a >#b` (Parable #420) | Never ends. The time limit stopped it, at 46 MB |
+| 500 nested `$(…)`, `${…}`, `( … )`, or `{ …; }`, 200 nested `if`, and 100 nested `(` | `RecursionError` in under 20 ms |
+| 25 nested levels of each kind of expansion | Read in under 6 ms |
+| Unclosed quotes, `(`, or backticks, thousands deep | Rejected in under 14 ms |
+| 10,000 commands on one line (100 KB) | Read in about 1 second |
+| A quoted text of 128 KB | Read in about 230 ms |
+| A quoted text of 1 MB | Passed 10 seconds, so the time limit stopped it |
+
+No command in the 185 or the guard tests took more than 5 ms. No input used more than 70 MB.
+
+The adapter's 1-second limit uses a Python signal, and it stopped the hang every time. Every error and every timeout has to keep the refusal, and the code has to catch all exceptions, not only `ParseError`.
+
+#### 7. Start-up time
+
+The guard runs before every shell command, so its start-up time is a cost on each one. These figures cover loading the code and, for each revision, reading one short command. The slowest figure is the maximum of 25 starts.
+
+| Hook on Python 3.13 | Typical | Slowest |
+| --- | --- | --- |
+| Today, no review check needed | 26 ms | 33 ms |
+| Today, with the review check | 48 ms | 51 ms |
+| `9f7e1573` added, no review check | 42 ms | 44 ms |
+| `9f7e1573` added, with the review check | 54 ms | 63 ms |
+| `5b23c838` added, no review check | 42 ms | 49 ms |
+| `5b23c838` added, with the review check | 54 ms | 56 ms |
+
+A full hook call takes longer when the command needs more reading. Over three rounds of 20 calls each, today's guard typically took 26 ms for a short command, 53 ms for one that names the tool, and 67 ms for #938's script. The slowest call took 87 ms.
+
+The first run after an install also has to compile the file, which adds about 70 ms once. On Python 3.11, importing a compiled `9f7e1573` alone took 22 ms against 11 ms for an empty Python.
+
+If the check runs only after a refusal, only a refused command pays any of this.
+
+#### 8. The syntax can't show that work has finished
+
+Both revisions read every `&` correctly in the 29 shared examples that have a command, except M01, whose quote never closes. They also mark `coproc` and `>(…)`, which run work in the background without an `&`.
+
+In H01, H03, H04, H05, and H06, a script, Python, or `eval` leaves a writer running after the call returns, and the syntax shows no background work. H02 looks the same as H01 and leaves nothing running. M02 is the unfinished heredoc from finding 5. M03 is a zsh form that both revisions read as a Bash background job.
+
+This means "no background operator" never proves that the work is over. #1424 reached the same result from records of real runs, and it recommends not depending on this parser.
+
+#### 9. Who would use it
+
+| Code | Hand-written shell reading | Would it use the parser? |
+| --- | --- | --- |
+| `wfctl/guard/_guard.py`, the check on other worktrees | 4 functions, 160 lines | Yes, first |
+| `wfctl/_review_gate.py`, the person-only commands, `gh`, and notes | 35 functions, 784 lines | Yes, second |
+| `wfctl/_record_gate.py` | None. It uses `shlex` only to quote a path it prints | No |
+| `live_scenarios/_actions.py`, the scenario runner | 1 function, 21 lines | No |
+
+The scenario runner shouldn't share it. The runner must not import the checkout under test, so it would need its own copy of the 11,000-line file. Its reader already answers "unclear" when a word isn't written out, and #1424 found that the text can't settle its question.
+
+`_guard.py` belongs to the worktree guard, and `_review_gate.py` belongs to evidence and derivation. The Context Map lets the guard import evidence, but not the reverse. If the second check runs from `wfctl/guard/_hook.py`, which already calls both, the parser can stay inside `wfctl/guard/` and the map doesn't change.
+
+We don't recommend putting it in `wfctl/core/`. It would need a wider import rule, and #1384's branch is changing `core/__init__.py`, `core/_paths.py`, and `core/_private.py`.
+
+#### 10. Which issues it would close
+
+These answers come from each issue's own examples. "Would close" means the facts were right and at least one version of the rules gave the right answer on each example. It still needs a real rule and its tests.
+
+| Group | Issues |
+| --- | --- |
+| Would close | #795, #796, #803, #804, #807, #850, #917, #938, #981, #1011, #1016 |
+| Facts are right, but no rule was tried | #685, #806 |
+| Would close once the rules cover one more case | #561: its five harmless commands were cleared, but both versions also cleared its `bash <<'EOF'` script. The facts were right, since they hold the script's text and the program that reads it |
+| Would close in part | #802: `uv run pytest -k wfctl $ARGS` stays refused, since the text can't show what `$ARGS` holds. #716: a `python -c` script that lists the commands stays refused. #821: no version cleared the harmless dry runs and also refused the zsh forms |
+| Missed today, so a second check doesn't help. The facts let a new rule refuse them | #822, #1154 |
+| Needs a new rule, not a parser | #1006 |
+| Already refused by today's guard in every form we tried, so check whether they can be closed | #805, #819, #895 |
+| Stays open | #823, which needs zsh's own rules. #963, where Python builds the command from strings |
+| Not tried | #965, #980, #985 |
+
+No single version of the rules got every example in the first row right. For example, the second version still refuses #807's three dry runs, and the first one clears a #807 command it should refuse.
+
+Some gaps can't be closed by reading a command at all, and need a check at the point of action:
+
+1. **A person-only command run by a script or another language** (#963, and the forms the accepted record lets through). The command itself has to know that a person approved it.
+2. **A review note written by hand** (#806 and #1006). The guard can refuse the forms in those issues, but a script can still write a note. CI would have to tell a real note from a forged one.
+3. **The settings file changed by a program** (#1154). wfctl would have to check the settings when it reads them.
+
+### What we'd build first
+
+The smallest useful change has three parts:
+
+1. Add `9f7e1573` under `wfctl/guard/` with its license, and the adapter with the checks from findings 5 and 6.
+2. Ask it only after the guard refuses a command that names another worktree. Clear the command if every program that names the other worktree only reads. Text that a heredoc passes to a shell, or to a program the check doesn't know, keeps the refusal.
+3. Keep every current guard test passing, and add the examples from #561, #1011, and #917.
+
+This would close #561 and #1011, and the part of #917 about other worktrees. We'd start here because a mistake can't approve a record or sign off a review, and the guard already has a list of programs that only read.
+
+The effort is medium. The adapter and the trial rules came to a few hundred lines, but the change also needs an architecture record with a threat model, since the guard is a security control, and its own security review.
+
+After it, the old code still decides everything else: all 35 functions in `_review_gate.py`, and the first answer on other worktrees. Clearing harmless refusals of the person-only commands is the second change, and it's the one that would save the most interruptions. No old code can be deleted until the new check has replaced a first answer, which this evaluation doesn't recommend yet.
+
+### What this doesn't show
+
+1. How any form behaves in zsh. The guard also reads commands from zsh.
+2. How often real sessions send these commands. The cases were chosen because they're hard, so the counts aren't rates.
+3. That the second rules are safe. They were fitted to the guard tests, and the only new cases were 47 commands and 71 docs blocks.
+
+### How to repeat it
+
+Fetch both commits into an empty folder and check them before running anything. `src/parable.py` should have these SHA-256 hashes:
+
+- `9f7e15734bd3e5bb9fe252d2491d6f61572f0e57`: `34aef27c989befa67daf5b0036ff90432baac350c3d79f7add711d883bca05d1`
+- `5b23c838111f1c9c2cb3ef5f1e8170ebc2ce9abe`: `c5b1b1cc72910db56e2eaf2ccb49f97e48216a7f080e42be200bd390d36e7538`
+
+Then run these from the worktree. `KIT` is the `evaluation-kit` folder in this branch's state folder, `CODE` holds the two checkouts as `parable-9f7e` and `parable-5b23`, and `SHARED` is the shared `cases.json`:
+
+```bash
+bash "$KIT/baseline.sh" "$SHARED"       # finding 1
+bash "$KIT/time_baseline.sh"            # finding 7, today
+bash "$KIT/both.sh" "$CODE"             # finding 2
+bash "$KIT/more_cases.sh" "$CODE"       # finding 10, and the new cases in finding 2
+python3 -I "$KIT/second_opinion.py" "$CODE/parable-9f7e/src/parable.py"   # findings 2 and 3
+bash "$KIT/compare.sh" "$CODE"          # findings 4 and 9
+bash "$KIT/checks.sh" "$CODE"           # findings 4 and 7
+bash "$KIT/complete.sh" "$CODE"         # finding 5
+python3 -I "$KIT/limits.py" "$CODE/parable-9f7e/src/parable.py"           # finding 6
+bash "$KIT/shared.sh" "$SHARED" "$CODE" # finding 8
+```
+
+The guard's own tests passed on this commit: 1,756 passed and 22 were expected failures.
