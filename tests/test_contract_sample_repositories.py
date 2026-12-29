@@ -15,6 +15,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 
 # More than `subprocess`, so a build that started git another way would still be
@@ -155,6 +157,21 @@ def test_a_replaced_step_table_reaches_no_later_test(tmp_path: Path) -> None:
         "-m", "pytest", "-q", "-p", "no:cacheprovider", "--basetemp", str(tmp_path / "inner"),
         "tests/test_evidence.py::test_infer_steps_hands_every_reader_the_approval_mode",
         "tests/test_step_none.py::test_context_applies_only_to_the_software_design_pass",
+    ])
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_settings_in_the_developers_shell_reach_no_inner_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """With `PYTEST_ADDOPTS="-n 2"` exported, the test that counts builds failed,
+    since the workers did the building. With `WFCTL_REPO_ROOT` exported,
+    `test_status_payload_bytes.py` asked wfctl about another repository."""
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-k no_test_has_this_name")
+    monkeypatch.setenv("WFCTL_REPO_ROOT", str(tmp_path))
+
+    result = _run([
+        "-m", "pytest", "-q", "-p", "no:cacheprovider", "--basetemp", str(tmp_path / "inner"),
+        "tests/test_status_payload_bytes.py::test_raw_stdout_keeps_non_ascii_bytes_as_utf8",
     ])
 
     assert result.returncode == 0, result.stdout + result.stderr
