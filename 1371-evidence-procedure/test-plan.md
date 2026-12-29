@@ -3,7 +3,7 @@
 Route: no-spec
 Depth: exemption claim
 
-The change adds short rules, 20 made-up examples, and their expected results to `docs/architecture/scans/1371-evaluation.md`. It removes the earlier script and its tests from the branch, and it points `1304-evaluation.md` at the new rules. The plan for the earlier scope is in this file's history on `specs-trunk`.
+The change adds short rules, 28 made-up examples, and their expected results to `docs/architecture/scans/1371-evaluation.md`. It removes the earlier script and its tests from the branch, and it points `1304-evaluation.md` at the new rules. The plan for the earlier scope is in this file's history on `specs-trunk`.
 
 ## Inputs
 
@@ -63,7 +63,7 @@ The change adds short rules, 20 made-up examples, and their expected results to 
 
 | ID | Test | Shows | Fails before |
 | --- | --- | --- | --- |
-| C27 | walkthrough: a fresh-context reader gets the rules and the first examples table, without the expected results, and works out all 20 rows | O34, O35, O36, O37, O38 | |
+| C27 | walkthrough: a fresh-context reader gets the rules and the first examples table, without the expected results, and works out every row, 28 since `a15516be` | O34, O35, O36, O37, O38 | |
 | C28 | walkthrough: a second reader gets the same material with rule 2 changed so that a Git identity proves who decided. Example 3 has to come out as "counts" | O38 | |
 
 ## Failure families
@@ -85,7 +85,7 @@ The change adds short rules, 20 made-up examples, and their expected results to 
 ## Escalations
 
 - E1  Whether to run C27 and C28. Decides: maintainer. Settled on 2026-12-29: approved in chat, and both ran.
-- E2  Whether to correct the wording gaps W1 to W7 in `independent-check-8/result.md`. Decides: maintainer. Until then, the scan's verdict stays inconclusive.
+- E2  Whether to correct the wording gaps W1 to W7 in `independent-check-8/result.md`. Decides: maintainer. Settled on 2026-12-29: approved in chat, with an eighth correction about saved guidance and one more check.
 
 ## Assumptions
 
@@ -128,3 +128,4 @@ None.
 | --- | --- | --- |
 | C27 | walkthrough: `independent-check-8/report-reader-1.md` | ran at 6bd16d4e: all 20 rows match the expected results. The reader also found wording gaps, listed in `independent-check-8/result.md`. Decides: maintainer |
 | C28 | walkthrough: `independent-check-8/report-reader-2.md` | ran at 6bd16d4e with the changed copy: example 3 came out as "counts", as it had to |
+| C27 | walkthrough: `independent-check-9/result.md` | ran again at a15516be: all 28 rows match the expected results, and no criterion is broken |
