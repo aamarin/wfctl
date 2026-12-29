@@ -9,7 +9,7 @@ This is an `evaluation`, the kind of scan file written when a branch's result is
 - Ran against: wfctl at `19abd98c` (the guard's code is the same on `main` at the end of this session), Parable `9f7e1573` (2026-02-03) and `5b23c838` (2026-03-26), and Bash 5.2.21, on a 16-core Linux machine with a load of about 0.6 to 1.2.
 - Detail: the scripts, cases, and saved output are in the branch's state folder. "How to repeat it" lists the commands.
 
-**We recommend keeping the direction chosen on 2026-12-12: wfctl's own command analyzer, built on Parable's source, reads every guarded command.** The maintainer confirmed this direction on 2026-12-29.
+**We recommend keeping the direction chosen on 2026-12-12: wfctl's own command analyzer, built on Parable's source, reads every guarded command.** The maintainer confirmed this direction on 2026-12-29. The goal is to reduce both false refusals and missed commands, and to stop maintaining hand-written shell parsing.
 
 An earlier version of this file recommended Parable only as a second check on commands the guard had already refused. That was wrong as an end state. It reduces false refusals but can't catch a command the guard misses, and #1128 asks for both. The migration below replaces it.
 
@@ -266,22 +266,22 @@ The limits below are proposed. The maintainer settles them in the architecture r
 
 **Start-up time:** a typical hook start takes at most 60 ms with the review check, against 48 ms today and 54 ms measured with `9f7e1573`.
 
-#### 12. What the architecture review has to settle about maintenance
+#### 12. What the architecture plan has to answer
 
-wfctl would own a file of about 11,000 lines from a project that has been quiet since March. The lists of programs and options that can run another command also need upkeep, and no parser removes that work.
+The maintainer asked for these five answers before approving an architecture. This evaluation gives a starting point for each one, and settles none of them.
 
-Source analysis on 2026-12-12 estimated that 858 lines of `5b23c838` (7.7%) could be removed safely, or 2,682 (24.2%) if formatting is separated from parsing first. Nobody has tested either figure, and this evaluation didn't try to remove anything. The architecture review should answer three questions:
+1. **How much of Parable we need, and can safely extract.** Source analysis on 2026-12-12 estimated that 858 lines of `5b23c838` (7.7%) could be removed safely, or 2,682 (24.2%) if formatting is separated from parsing first. Nobody has tested either figure, and this evaluation didn't try to remove anything. A trimmed copy has to give the same tree as the original on the 5,285 commands from finding 4, and still match 4,461 of Parable's 4,499 expected trees.
+2. **What owning the code costs over time.** wfctl would own a file of about 11,000 lines from a project that has been quiet since March, including the fix for #420. Each removal makes a later upstream fix harder to apply, so the plan should compare that with the start-up time and the review effort it saves. The lists of programs and options that can run another command also need upkeep, and no parser removes that work.
+3. **How we avoid maintaining two readers permanently.** The criteria for deleting the old readers are under "The migration". The plan should also name the groups of rules, their order, and the issue that tracks each deletion.
+4. **How we measure improvement.** Finding 11 has the baseline and the proposed limits. Every step reports both counts on the same commands, and on new commands that the rules' author hasn't seen.
+5. **What happens to a command that can't be settled by reading it.** A command that could run a protected action keeps its refusal when the reading is incomplete. The forms the accepted record already lets through need a decision on whether they stay. #963's scripts need a check at the point of action, tracked in a separate issue.
 
-1. **Whether removing code is worth it.** Each removal makes a later upstream fix harder to apply. Compare that with the start-up time and the review effort it saves.
-2. **How a removal is checked.** The trimmed copy has to give the same tree as the original on the 5,285 commands from finding 4, and still match 4,461 of Parable's 4,499 expected trees.
-3. **Who maintains the copy.** That includes the fix for #420, and when wfctl takes an upstream change.
-
-The first import stays unchanged apart from attribution, and any removal is a separate change.
+The first import stays unchanged apart from attribution, and any removal is a separate change. The analyzer reports only the facts the guard's rules use. It isn't a general-purpose shell parser, and we don't extend Parable's grammar for forms the guard doesn't need.
 
 ### The migration
 
 1. Write the spec, the architecture record, and the threat model, and get the maintainer's approval.
-2. Add `9f7e1573` and the analyzer to `wfctl/core/`, with a time limit and the checks from findings 5 and 6. Nothing the guard refuses changes yet.
+2. Add `9f7e1573` and the analyzer to `wfctl/core/`, with a time limit and the checks from findings 5 and 6. Compare its answers with today's guard on the saved commands and on new ones. Only today's guard decides what's refused, so nothing changes for users.
 3. Analyze every guarded command, and add refusals for the known misses. Both readers run, and a command is refused if either one refuses it.
 4. Clear false refusals one group of rules at a time, starting with commands that name another worktree, and then the person-only commands. **No refusal is cleared until every criterion under "Missed commands" passes for that group.** For a command that zsh would read differently, that includes a test in zsh.
 5. Delete the old reader for each group as it meets the criteria below.
@@ -295,7 +295,7 @@ Running both readers is temporary. The old reader for a group is deleted when al
 
 The PR that meets them deletes the old code, and doesn't keep it as a fallback. The migration ends when none of the 39 functions in finding 9 (944 lines) is left. If a group can't meet the criteria, the old reader stays for that group, and the maintainer decides what happens next.
 
-Watching what a command does when it runs, and any use by the scenario runner, are outside #1128. #1424 owns that work.
+Watching what a command does when it runs, and any use by the scenario runner, are outside #1128. #1424 owns that work, and neither issue waits for the other.
 
 ### What this doesn't show
 
