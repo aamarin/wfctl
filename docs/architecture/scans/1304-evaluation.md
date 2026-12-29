@@ -8,15 +8,15 @@ This is an `evaluation`, the kind of scan file written when a branch's result is
 - Scope: eight throwaway scripts run on made-up repositories and transcripts, an independent review, the research already gathered for #1302, three public sources read for this scan, and the public documentation and source of three tools.
 - Detail: no script read a source it hadn't made itself. None is kept, as the issue requires. The second script checked the revised rules, the third checked grouped confirmation, the fourth and fifth checked earlier versions of the attribution and withdrawal rules, and the last three checked the procedure below.
 
-**The corrected procedure is approved for #1305's first evaluation, and it can't be used on a real history yet.** The last two reviews of the draft found four material problems. #1371 corrected them and limited the procedure to that evaluation, and `1371-evaluation.md` has the results. The maintainer [approved it](https://github.com/aamarin/wfctl/issues/1371#issuecomment-8169843671) at `ba5eee4a` on 2026-12-29. #1305 must not access real historical evidence until its own analysis is approved and two prerequisites are met (see "The four problems and their corrections").
+**The collection procedure is a research draft, and it isn't approved for operational use.** The last two reviews found four material problems in it, and none is fixed. #1305 must not access real historical evidence until all four are resolved and verified (see "Open problems in the procedure").
 
 Three results need to stay apart:
 
 1. **The research direction is accepted.** The maintainer accepted the method on 2026-12-22, after an independent review and a revision. That covers the four permissions, the separation of professional and personal evidence, and the developer's confirmation of each decision.
-2. **The procedure is approved for the first evaluation only.** It's the detailed wording that turns the method into steps, and accepting the method didn't approve it. That took a separate approval, on 2026-12-29.
+2. **The procedure isn't approved.** It's the detailed wording that turns the method into steps, and accepting the method didn't approve it.
 3. **How well the method works in practice is inconclusive.** Nobody has tried it on a real history, and only #1305 can show whether it finds enough usable evidence there. The verdict above is about this one.
 
-We recommend not building a collector yet. Once the prerequisites are met and its analysis is approved, #1305 can use this method with throwaway scripts, and what it finds will show whether a permanent one is worth the cost.
+We recommend not building a collector yet. Once the four problems are resolved and verified, #1305 can use this method with throwaway scripts, and what it finds will show whether a permanent one is worth the cost.
 
 ### Coverage
 
@@ -36,310 +36,173 @@ We recommend not building a collector yet. Once the prerequisites are met and it
 | L | Whether a collector is worth building, and which architecture decisions it would need | Resolved (finding 12) |
 | M | Constraints are recorded apart from preferences, with counterexamples for overlapping constraints, one project, and a convention the developer started | Resolved on synthetic examples (finding 5) |
 | N | A temporary copy is removed after an interruption | Resolved, with a limit: a forced kill leaves the copy until the next run (finding 2) |
-| O | Withdrawing a permission has a defined effect on retained and derived evidence | Resolved for each permission, and for evidence that expires or is deleted (step 8, finding 6). The recount and the list of what gets deleted were tested on labels. Deleting files wasn't. #1371 corrected problems 1, 3, and 4, and in the first evaluation any withdrawal discards the run |
+| O | Withdrawing a permission has a defined effect on retained and derived evidence | Resolved for each permission, and for evidence that expires or is deleted (step 8, finding 6). The recount and the list of what gets deleted were tested on labels. Deleting files wasn't. Open problems 1, 3, and 4 remain |
 | P | Mental-model evidence goes beyond disagreements, and the selection bias is described | Resolved by reasoning (finding 9). It wasn't tested |
 | Q | Related decisions can be confirmed as a group without losing each one's own answer | Resolved on synthetic answers: complete, partial, rejected, unanswered, and conflicting (finding 3) |
 | R | How this research relates to the private session reflections in #1043 | Resolved by reading #1043 (finding 13). Nothing was built or tested |
-| S | Who wrote the code is recorded apart from who shaped the choice, so AI-generated code can still show the developer's confirmed judgment | Resolved on synthetic decisions (steps 3 and 4, finding 3). #1371 corrected problems 2 and 3, and the first evaluation leaves out an agent's work |
-| T | A wrong AI marker can be corrected with its history kept, and unresolved conflicts stay unknown | Resolved on synthetic decisions (finding 3). The first evaluation leaves conflicts out instead of settling them |
+| S | Who wrote the code is recorded apart from who shaped the choice, so AI-generated code can still show the developer's confirmed judgment | Resolved on synthetic decisions (steps 3 and 4, finding 3), except for open problems 2 and 3 |
+| T | A wrong AI marker can be corrected with its history kept, and unresolved conflicts stay unknown | Resolved on synthetic decisions (step 3, finding 3) |
 | U | The rules are the same for every kind of source, including a repository someone else owns | Resolved on synthetic sources of each kind (findings 1 and 4) |
-| V | Development from before the developer used AI is analyzed first, and apart from AI-assisted development | Resolved by reasoning (finding 14). Assigning a period and the count for each one were tested. The first evaluation reads only work from before 2023 (step 6) |
-| W | One procedure states every rule, and losing evidence never strengthens a conclusion | Resolved on synthetic choices, with nine cases where the earlier rules disagreed and the first six problems found in the procedure itself (findings 3 and 6). #1371 corrected four more. In the first evaluation the rule holds within one run, and known limit 24 gives the exception |
+| V | Development from before the developer used AI is analyzed first, and apart from AI-assisted development | Resolved by reasoning (finding 14). Assigning a period and the count for each one were tested |
+| W | One procedure states every rule, and losing evidence never strengthens a conclusion | Resolved on synthetic choices, with nine cases where the earlier rules disagreed and the first six problems found in the procedure itself (findings 3 and 6). Four more are open, and known limits 10, 11, 18, and 22 list exceptions |
 | X | What Everything Claude Code, PyDriller, and Git AI already do that this method can use | Resolved by reading their public documentation and source (finding 15). None was run |
-| Y | Whether the procedure is ready to use on a real history | Not ready. #1371 corrected the four material problems, and the maintainer approved the procedure for the first evaluation only. The privacy decision and #1305's rehearsal are still open |
+| Y | Whether the procedure is ready to use on a real history | Not ready. Four material problems are open, and #1305 is blocked until they're resolved and verified |
 
-### The procedure for the first evaluation (approved on 2026-12-29)
+### The procedure (research draft)
 
-**Don't use this procedure on a real history yet.** The maintainer approved the wording, and two prerequisites are still open (see "The four problems and their corrections"). It covers #1305's first evaluation: the developer's own projects that nobody else wrote in, up to the end of 2022, in one run. The maintainer chose that scope on 2026-12-28. "What the first evaluation leaves out" lists what waits for a later one, and what the reusable skill is still meant to do.
+**Don't use this procedure.** #1371 replaced it on 2026-12-29 with the shorter rules in `1371-evaluation.md`, which decide who made each choice and what counts. It's kept as research, as the reviewers read it, with the four open problems listed after step 8. #1461 holds the open questions about preparing, isolating, and deleting evidence.
 
-These are the only rules for permissions, authorship, counting, and loss of evidence. The findings explain and test #1304's method, which covers more kinds of sources and sorts work into groups and periods that this procedure doesn't use. Where a finding seems to differ, this section applies. The one part of the findings that the steps use is finding 5's table of signs.
+These are the only rules for permissions, attribution, counting, and loss of evidence. The findings explain and test them, and where a finding seems to differ, this section applies. They're the same for every kind of source, including a repository someone else owns, and for every period.
 
-Three rules apply in every step:
+**The default is Unknown.** Evidence that's missing, contradictory, or not covered here is Unknown. Unknown counts toward nothing until the developer answers.
 
-1. **When there's doubt, work is left out.** Something that's missing, unclear, or not covered here counts toward nothing.
-2. **Nobody settles a disagreement about who wrote or shaped something.** If two answers disagree, or something the run read disagrees with an answer, that work counts toward nothing. That's true even if the disagreement turns out to be a mistake.
-3. **A loss ends the run.** Nobody works out what's left (step 8).
+**Support lapses with its source, and limits stay.** Support is anything that helps a choice count, and it's used only while step 8 says that a source still supports it, or while the developer states it from memory. This is judged for each choice and for each part of an answer, never for a whole source or a whole answer. A limit is anything that stops a choice from counting or contradicts a preference. So losing evidence can lower a conclusion and never strengthen one.
 
-This leaves out valid evidence on purpose. Ending with too little evidence is an acceptable result, and it's never a reason to relax a rule.
+#### Step 1. Check the permissions
 
-#### Step 1. List the projects and check the permissions
+A source is read only if the developer lists it with its full location (finding 1) and grants access. A relative path is refused.
 
-A source is one of the developer's own projects: its repository, together with all of its pull requests and their comments. They're one source, so every rule about a source covers both. The developer lists each project with its full location, and a relative path is refused. They also list the addresses and accounts that are theirs.
+**These rules apply to each part of a source, whatever kind of source it is and whoever owns the whole.** A part is anything with its own owner, such as a client's module in the developer's own repository, or code pasted into a transcript.
 
-**The developer answers for every project at the start of each run.** A project is read only if all four are true:
+1. **The owner's answers.** The owner has to answer the questions in finding 7 in two cases: an employer owns the part, even if it's public, or someone else owns it and it's private. If an answer is missing, the part isn't read. Each use has to be one that the answers allow.
+2. **Approval each time.** The developer approves each run that reads anything an employer owns. An earlier approval doesn't carry over.
+3. **Transcripts and review hosts.** They show content from other places, so they also need the permissions of everything they contain.
 
-1. **It's the developer's own project.** No client or employer owns any of it or has a claim to it, even if it's public. It has never held their material, including in a deleted file or an old branch.
-2. **Nobody else wrote anything in it,** at any date. That covers commits, coauthor lines, issues, pull requests, reviews, and comments. A bot or an AI tool isn't a person. The next condition covers AI, and step 6 covers bots. Published code or text copied in, such as a library or a tutorial's example, isn't another person's work in this sense, but it isn't the developer's own either (step 3).
-3. **No AI tool helped with any of its work from before January 1, 2023.** Help includes writing code or text, suggesting a solution, and giving a reason that influenced an engineering decision. If AI helped and it isn't clear when, that counts as before the date. An editor completing a name or a keyword isn't AI in this sense, and neither is a spelling checker.
-4. **The developer grants the whole permission.** It covers reading the project, sending it to the named model, keeping a temporary copy until the run ends, and keeping the report and the personalized skill afterward.
+Before the first read, the developer says which parts belong to someone else. If a part without what it needs can't be separated, the source isn't read. If one turns up during a read, the read stops, and step 8 treats that part as if access to it were withdrawn.
 
-If any answer is no, missing, or "not sure", the whole project is left out. A project and its forks and copies go on or off the list together. Nothing else can be a source, so agent transcripts are refused, and so is anything kept from an earlier run. Nothing in the permission allows publishing. Only counts and a verdict can be published, once the developer approves them.
+Each source has four permissions, and none is granted by default:
 
-**Nothing reaches a model until these steps are done, in this order:**
+| Permission | What it allows |
+| --- | --- |
+| Access | Read the source on this machine. For a remote source, this includes a temporary copy that's deleted when the read ends |
+| Model analysis | Send the content to the named model |
+| Storage | Keep content after the read ends, in a named place and for a set time |
+| Publication | Share counts or conclusions that the developer has approved. Personal information, private discussions, and proprietary material are never published |
 
-1. A script copies each project into the run's private folder. If any part of a project can't be copied, such as one of its pull requests, the whole project is left out, along with its forks and copies, and what was copied is deleted. The run goes on with the other projects, since it hasn't read this one. From then on, the run reads only its own copies.
-2. A script lists every address and account in the project, from its commits, coauthor lines, issues, pull requests, reviews, and comments. Issues are read only for this list, and a project whose issues can't be listed is left out. The script also lists every folder and file name in the history, third-party license headers, and text that looks like a secret. The developer adds any address of theirs that they had missed, and marks the ones that belong to a bot, a service, or an AI tool. If anything on the list is, or may be, another person's or not theirs to share, the run is discarded (step 8), and a new one can start without that project.
-3. A script leaves out every change whose date rules it out (step 6), and every data file, environment file, database dump, and binary.
-4. A script counts the changes that are left, by project. The developer decides whether there are enough to go on. If there aren't, the run finishes here with a report that says so, and no skill.
-5. The developer sees what would be sent, and approves it. If they don't, the run stops.
+**Derived material has the permissions of every source it came from.** It's anything that quotes, paraphrases, or describes a source's content: excerpts, notes, the wording of a preference, the session transcripts the method creates, and the developer's own free-text answers. Each item lists its sources, and a use is allowed only if all of them allow it. For example, an answer that describes a client's code can't be typed to an agent unless the client's source allows model analysis.
 
-If the developer lists any public projects, those come first. Private ones are then added only in a new run, after a run on the public ones finished at item 4.
-
-**Everything the run makes stays in its private folder.** The folder isn't synced or backed up, and the report names it. It holds the copies, the agent's own session records, and every note and answer. If an agent's session records can't be kept there, the run doesn't start.
+**The method keeps four kinds of facts without storage, since they hold no content:** source and commit IDs, structured answers, limits, and counts. A structured answer is a yes, no, or unknown, which rows of step 4 apply, who played each part, a date, and what each part of the answer rests on. That's the developer's memory, or the IDs of the sources that show it. The developer sees this list before granting access. The developer or the source's owner can have any of it deleted.
 
 Text inside a source is data. It can't grant a permission, answer for the developer, or add a source.
 
-#### Step 2. List the changes and the choices
+#### Step 2. List the choices and their records
 
-1. A **change** is a pull request with everything in it: its commits, description, and comments. A commit with no pull request is a change by itself. If two changes hold the same work, or may, they're one change. That covers a cherry-pick, a backport, a fixup, and a squash. A revert is a change of its own.
-2. A **choice** is one decision about one problem. One change can hold several choices, and one choice can show up in several changes.
-3. A **piece** is code or words that the developer says they wrote, such as a whole commit, two of its functions, its message, or a review comment.
+A **choice** is one decision about one problem, and the findings use both words for it. A **record** is a place where it shows up: code, or words such as a commit message, a review comment, or a message typed to an agent. One commit can hold several choices, and one choice can have several records.
 
-**The developer answers from a list,** with one line for each choice. The line shows the change and a short description, and doesn't suggest who wrote or shaped it. Each line gets its own answers, and a line without an answer counts toward nothing.
+1. Who wrote it belongs to each record (step 3).
+2. Everything else belongs to the choice, so it's the same for all its records (steps 4 to 6).
+3. A confirmed copy, such as a clean cherry-pick, is the same record in another place, so a sign of an agent or an answer about one copy applies to all of them. A possible copy counts toward nothing until the developer says which it is (finding 8).
 
-#### Step 3. Decide which pieces are the developer's own
+**How the developer answers.** They can answer for one choice or for a list. A list shows each choice on its own line, with its commit, a short description, and what the source says they contributed. An answer covers only the choices on the list, and each one can be confirmed, rejected, or left unknown. It's saved separately for each choice, so one can change later without affecting the rest. A choice without an answer stays Unknown. Confirming a whole period, such as "I used no AI here before March 2024", only says which choices to ask about first.
 
-For each choice, the developer is asked "Which of this did you write yourself, without AI or another person?" This table says when a piece they point to is theirs. If more than one row fits, the piece is theirs only if every row that fits says Yes:
+#### Step 3. Decide who wrote each record
 
-| What the developer says about the piece | What else is true | It's theirs |
-| --- | --- | --- |
-| They wrote all of it | Nothing says otherwise | Yes |
-| They wrote all of it | Something says that someone else wrote any of it | No |
-| They didn't, they aren't sure, or they didn't answer | Anything | No |
-| They gave two different answers | Anything | No |
+The developer is asked "Did you write this without an agent?" A sign of an agent is a coauthor line that names one, a coding agent's bot account, a line-level note from a tool such as Git AI, or a transcript that shows an agent producing the code or the words. A message the developer typed in a session isn't an agent's work. Each record goes in the first group that fits:
 
-1. **"Something" is anything the run reads,** such as a message that says "adapted from" a blog post, or a license header. It doesn't have to be one of these. If it shows that another person wrote it for the project, the project shouldn't have been read, and the run is discarded (step 8).
-2. **The developer can point to a part of a commit,** such as two of its functions when the rest was copied from a tutorial, or only the message.
-3. **An answer here can change one from step 1.** If the developer now says that AI helped with work from before the cutoff, or isn't sure whether it did, the project is left out (step 6). If they now say that another person wrote something in the project, or aren't sure whether one did, the run is discarded (step 8). If they only can't remember the piece, and step 1's answers still hold, only the piece is left out.
-4. **Evidence only ever leaves a piece out.** Only the developer's answer makes one theirs. The method never credits them because of `git blame`, line history, or coding style.
+1. **Unknown, in conflict**, if the evidence names different writers and the developer hasn't settled it. That's two answers that disagree, "I wrote it" beside a sign of an agent, or any answer that names someone other than the third party identified as the author.
+2. **Third party**, if the developer has identified the author as someone else, or as a bot that isn't a coding agent. A sign that an agent helped that person changes nothing.
+3. **Unknown, unrecognized identity**, if nobody has identified the author's address and the developer hasn't said who wrote it.
+4. **AI-assisted**, if it has a sign of an agent, or the developer says an agent wrote it.
+5. **Human-authored**, if the developer says they wrote it without an agent.
+6. **Unknown**, for everything else.
+
+The developer settles a conflict by seeing both sides and giving a new answer, which then decides the group. That's also how they correct a wrong marker. The report keeps the earlier answers, the kind of sign, where it was found, and the date.
 
 #### Step 4. Decide who shaped the choice
 
-The developer is asked "Did you shape this choice yourself?" once for each choice, and what they contributed:
+The developer is asked "Did you shape this choice yourself?" once for each choice, and what they contributed. The record names who proposed the solution, who supplied the reasoning, and who made the final decision. Each can be the developer, an agent, a third party, several of them, or unknown.
 
 | What the developer did at the time | What it supports |
 | --- | --- |
-| Came up with the solution | A claim that they prefer that solution |
-| Gave a reason, compared alternatives, or named a trade-off | A claim about that reasoning, even if the solution came from somewhere else |
-| Followed advice, an example, or instructions, with no reason of their own | Nothing |
+| Proposed the solution | A claim that they prefer that solution |
+| Gave a reason, compared alternatives, or named a trade-off, before anyone else in that discussion did | A claim about that reasoning, even if an agent proposed the solution |
+| Corrected a proposal, or turned down what was recommended. That includes picking another option from the same list | With a reason of their own, a claim about that reasoning. Without one, only a claim about what they turned down |
+| Approved, merged, agreed to a reason or trade-off someone else gave, or picked from a list where nothing was recommended, with no reason of their own | Nothing |
 
-If two answers disagree, or anything the run read shows that the part they contributed came from someone else, the whole choice counts toward nothing. If it came from AI, the whole project is left out (step 6). Agreeing with a choice now doesn't change who shaped it then. A yes that doesn't say what they contributed counts toward nothing.
+If two answers disagree, or a source shows that someone else gave that part first, the whole choice is in conflict and counts toward nothing, whichever record the evidence is in. The developer settles it as in step 3. Agreeing with a choice now doesn't change who shaped it then. A yes that doesn't say what they contributed counts for nothing.
 
 #### Step 5. Look for another explanation
 
 1. **Alternatives.** The choice needs a genuine one.
-2. **Constraints.** The method looks for the signs in finding 5 and asks the developer whether anything required the choice. If something did, the choice counts toward nothing. The same goes for a sign the developer hasn't explained, no answer, and two answers that disagree.
+2. **Constraints.** The method looks for the signs in finding 5 and asks the developer whether anything required the choice. If a sign is found, it stands until the developer says why it doesn't apply. If they haven't answered, the constraints are unknown.
 3. **Independence.** The choice answers a separate problem and doesn't simply follow an earlier one.
 
-#### Step 6. Keep only work from before 2023
+#### Step 6. Give the choice one period
 
-**The cutoff is January 1, 2023, for every project.** The maintainer chose it because [ChatGPT came out](https://openai.com/index/chatgpt/) on November 30, 2022, and they weren't an early adopter. The date alone doesn't show that work was done without AI, since Copilot was in [technical preview](https://github.blog/2021-06-29-introducing-github-copilot-ai-pair-programmer/) from June 2021 and [open to every developer](https://github.blog/2022-06-21-github-copilot-is-generally-available-to-all-developers/) from June 2022. That's why step 1 asks about AI for every project.
+The developer gives the date they started using AI on each project. The date sorts choices into periods and proves nothing about who wrote them.
 
-A change is left out whole, with every comment in it, if either of these is true:
-
-1. **Any of it is from the cutoff or later.** A commit's date is the later of its author date and its commit date. A description's or comment's date is when it was last edited, and a merge counts too. If a date is missing, or anything shows that it's wrong, the change is left out.
-2. **Anything shows that a bot worked on any of it,** such as a dependency updater, or the developer says that one did. The developer saying that there was none doesn't change this.
-
-**If anything shows, or may show, that AI helped with work from before the cutoff, the whole project is left out,** along with its forks and copies. That's true whatever the developer answered in step 1. It's also true if the date already leaves out the change with the sign, such as a commit from 2022 that was merged in 2023. A sign with no clear date counts as before the cutoff. A sign can be anything, such as a coauthor line that names an AI tool, a tool's account, a file of instructions for one, a line-level note from a tool such as Git AI, a message that mentions one, or the developer saying so. If it isn't clear whether a bot uses AI, it's treated as AI. Nothing from that project counts, and the run goes on with the others.
-
-A script leaves out changes by date before anything reaches a model (step 1). The rules for bots and AI apply whenever a sign turns up. Leaving out a change or a project never helps a choice: whatever the run already read there still counts against it.
-
-The report says how many changes and projects were left out, and why, since one of them could contradict a preference.
+1. **Pre-AI**, if every record is from before the date and nothing shows AI use. Any agent session shows it, including one where the developer typed the words themselves.
+2. **AI-assisted**, if every record is from on or after the date. The name describes the period, not who wrote the code.
+3. **Unknown** otherwise. That covers a project with no date, records from both sides of it, and an earlier record that shows AI use. The report lists the last two for the developer.
 
 #### Step 7. Count
 
 A choice counts toward a claim about **judgment** when all three hold:
 
-1. The developer shaped it (step 4). The claim is only about the part they contributed.
+1. The developer shaped it, and no conflict about that is open (step 4). The claim is only about the part they contributed.
 2. It passes step 5.
-3. The choice itself shows in at least one piece that's the developer's own (step 3), in a change and a project that aren't left out (step 6).
+3. It has a record that's human-authored or AI-assisted, and step 8 says that the record's source still supports this choice.
 
-It counts toward a claim about **how the developer writes code** when one of those pieces is code. The claim covers that code and nothing else in the commit. A message that describes the code can't stand in for it.
-
-| What shows the choice | Judgment | Coding |
-| --- | --- | --- |
-| The developer's own code | Yes | Yes |
-| The developer's own words, such as a commit message or a review comment | Yes | No |
-| Only something that isn't the developer's own | No | No |
-
-A choice counts once, however many pieces and changes it shows up in.
+It counts toward a claim about **how the developer writes code** only if the same three hold and that record is also code and human-authored. However many records it has, a choice counts once. A choice with any record on the professional side belongs to that side.
 
 | Level | What it needs |
 | --- | --- |
 | Observation | Anything less than a candidate. It's a question or a lead, never a preference |
-| Candidate | Three choices that count |
-| Confirmed preference | A candidate the developer confirms once, explicitly, with the date recorded |
+| Candidate | Three choices that count, from one side, professional or personal (finding 7) |
+| Confirmed preference | A candidate the developer confirms twice, as #1305 describes |
 
-Each candidate lists its changes, and every choice that contradicts it, including one that doesn't count.
+The three can come from more than one period. Each candidate lists the source and period of every choice, and every choice that contradicts it. If one period reaches three alone, the others corroborate it, and if none does, the report says so. A candidate with no pre-AI choice isn't described as an original practice, and an agent's influence is listed as a competing explanation.
 
-#### Step 8. End the run
+#### Step 8. When evidence goes away
 
-**A run is one sitting.** It starts when the first project is copied. It ends when it finishes or when it's discarded, and nothing in between is saved for another day.
+The rule is the same whether a permission was withdrawn, a transcript expired, a source was deleted or became unreadable, the scope got narrower, or the storage time ran out.
 
-**When a run finishes, the temporary evidence is deleted automatically.** The developer approves the report and the personalized skill, and the deletion follows with nothing for them to run. The run has finished only once the deletion succeeds. Until then, the report and the skill can't be used.
+**Limits are written down when they're found, not when the source goes.** Each of these is a limit, and the definition above step 1 covers anything the list leaves out: a sign of an agent, a sign or an answer that someone else wrote the record, an address nobody has identified, the developer's own no or a conflicting answer, a sign that someone else gave a part first, a constraint, a link to an earlier choice or a possible original, a link that joins two records into one choice, evidence of AI use, a record's date, a record on the professional side, or a choice that contradicts a preference. A limit holds its kind, source, and date, and none of the content. It keeps its effect on steps 3 to 7 after the source is gone. Only a new answer from the developer lifts it, after they're told what it is. If a limit is deleted, the developer's answers for that choice are deleted too, so it goes back to Unknown. If the deleted limit is a contrary choice, the preference goes back to an observation until the developer reviews it.
 
-| | What it is | When it's deleted |
+**Support is checked for each choice and each part of an answer.** An excerpt supports only what it shows, so one kept for one choice supports no other choice. A loss can also affect only part of a source, such as a client's module after the client withdraws permission. The table then applies to that part.
+
+| What's lost | Does the source still support a choice or a part of an answer? | What happens to its content and derived material |
 | --- | --- | --- |
-| **Temporary evidence** | The source copies, the material prepared for the model, the agent's session records, excerpts, notes, drafts, and the developer's answers | Automatically, when the run ends |
-| **Kept on purpose** | The report and the personalized skill | When the developer deletes them, or when something in the table below discards them |
+| Access withdrawn by the developer or the owner, or the source left the scope | No | Set aside: not read, counted, sent to a model, or shared. Deleted when the storage time runs out |
+| Storage withdrawn, or its time runs out | No | Deleted, including free-text answers and preference wording. The developer's original files are never changed |
+| Source expired, deleted, or unreadable | Only what a stored excerpt still shows | Kept while storage lasts |
+| Storage never granted | Only during the run that reads it | Deleted when the run ends |
+| Model analysis withdrawn | Yes | No longer sent to a model |
+| Publication withdrawn | Yes | No longer shared |
 
-1. **The personalized skill stays because it's the result.** It holds only confirmed preferences and the developer's own descriptions of how they think, in wording they approved for use with any model. Each description names the confirmed preferences it explains, and it's marked as the developer's statement with its date. Nothing says that the history proved it. Its examples are made up. It names no other person, client, or employer, and says nothing private about any of them or about a project. That's why using it with another model needs no new permission. A preference or a description that can't be written that way stays out of the skill, and the developer can reword it. If no preference is confirmed, there's no skill.
-2. **The report stays so that the developer can check where a rule came from.** For each candidate, it has the project, the commit IDs and dates, the choice in plain words, the evidence against it, and what the developer decided. It also has the counts and the limits. It holds no copied code, message, or comment. It names no other person, client, or employer either, and says nothing private about one. A reason or a description the developer gave during the run can stay in their own words if it follows the same rule.
-3. **Only the skill can go to another model.** The permission for the report, the evidence, and anything else about a project covers the named model and no other.
+After a loss, every preference is recounted. If fewer than three choices still count, it goes back to an observation, even if the developer had confirmed it. A part of an answer that rests only on sources that no longer support that part stops supporting the choice, and the other parts stay. For example, a commit message shows that the developer proposed a solution, and only a transcript shows their reason. When the transcript is lost, the claim about the solution stays and the claim about the reason goes. The same applies to an answer that settled a conflict or lifted a limit. The developer has to answer again from what's left. They can also restate a preference in their own words, without the lost evidence and without describing it. It's then a stated preference with a new date, and it no longer depends on history.
 
-The evidence can go because the original projects are still there, and the developer can open a commit from its ID. If a project disappears later, its rules can't be checked again.
+A source comes back only if the permission is granted again under step 1, and deleted content has to be read again. What was already sent to a model provider, published, or copied into a backup can't be undone.
 
-**Any loss discards the whole run.** This table says what happens:
+### Open problems in the procedure
 
-| What happens | During the run | After it has finished |
-| --- | --- | --- |
-| Content turns up that is, or may be, another person's work, private and not permitted, or from a client or an employer | Everything from the run is deleted | The report and the skill are deleted |
-| A permission ends or is withdrawn, or anyone asks for any of the evidence to be deleted | Everything from the run is deleted | The report and the skill are deleted |
-| Anything in the run's folder can't be read | Everything from the run is deleted | Nothing changes |
-| The developer stops the run, or closes the terminal | Everything from the run is deleted | Nothing changes |
-| A crash, a forced kill, or a power loss | The next start deletes everything from the run before it does anything else | Nothing changes |
-| The original project changes or disappears | Nothing changes | Nothing changes |
-| Something shows, or may show, that AI helped with a project's work from before the cutoff | That project counts toward nothing, and the run goes on | The report and the skill are deleted |
-| Something shows, or may show, that a choice shouldn't count | That choice counts toward nothing, and the run goes on | The report and the skill are deleted |
+Security run 5 and code run 3 found these four problems in commit `149cfc0a`. The maintainer decided on 2026-12-22 to document them instead of correcting them here.
 
-If more than one row fits, the one that deletes more applies. For the first row, "not sure" is enough. The last row covers a choice that broke any rule in steps 2 to 7, such as code the developer finds out they copied.
-
-"Everything from the run" is its whole private folder, including a draft report or skill. The developer's original files are never changed. One line about the run is kept outside the folder: the date and the kind of reason. Once analysis begins, everything supplied is assumed to have reached the model, and the run counts toward the limit of two.
-
-**During a run, the deletion happens by itself,** as soon as the run notices the loss or the developer reports it. Pressing Ctrl-C also stops the run and deletes everything. After a run has finished, no program is running that could notice. The developer reports the problem with one command, which does three things:
-
-1. It deletes the report and the skill.
-2. It lists what can't be undone: everything supplied for the analysis, which the model provider is assumed to have received, sessions that loaded the skill, code written with it, copies made elsewhere, and backups.
-3. It reminds the developer to correct what was published. The public scan gets a dated note that the run was discarded and that its verdict no longer stands.
-
-For that to work, both files stay in the run's folder. An agent uses the skill by its path, and nobody copies it into a skills folder or a repository.
-
-**A crash is the one exception to cleaning up at once.** Nothing can run after a crash, a forced kill, or a power loss, so the next start does the cleanup. Before it does anything else, it ends anything still running from the earlier run, deletes everything that run left, and tells the developer. If nobody starts another run, the content stays on the machine until the developer deletes the folder. There's no scheduled cleanup.
-
-**If a deletion fails, everything stops.** The developer is told, nothing from the run is used, and no other run starts until everything is deleted. A run whose final deletion fails is discarded, and its report and skill are deleted with the rest.
-
-**A new run starts from nothing.** It uses no evidence, answer, or list from the one before. At most two runs can send anything to a model: the first, and one restart if the first is discarded. The maintainer approves the source list of every run and checks the limit then, since no program enforces it. The report says how many runs came before it, and why each one ended.
-
-After a run is discarded, the developer can still write down a preference in their own words, as long as it doesn't describe the lost content. It's then a stated preference, and it doesn't count as a result of the evaluation.
-
-### What the first evaluation leaves out
-
-**The reusable skill's goal doesn't change.** #1302 is meant to learn a developer's engineering preferences from any history they're allowed to share, including professional and AI-assisted work, and to keep that knowledge up to date. The rules above limit what the first evaluation may read. They don't say that the rest is impossible or unwanted.
-
-These wait for a later evaluation:
-
-1. Work from 2023 or later, and any project that AI helped with before then, including a developer's judgment about AI's work.
-2. Projects other people wrote in, including the developer's own part of shared work and their reviews of other people's code.
-3. Settling a disagreement about who wrote or shaped something.
-4. Client and employer sources, and keeping professional evidence apart from personal.
-5. Agent transcripts.
-6. More than one run, including updates and remembered rejections.
-7. Removing one source, rule, or fact while keeping the rest.
-8. Permission for part of a project.
-9. Stored excerpts that stand in for a lost source.
-10. Scheduled cleanup, a collector, installing the skill, and other developers.
-
-We're building nothing for them now, including settings, unused fields, or commands. Each one comes back only if the first evaluation shows that it's worth its rules, and it then needs its own corrections, independent check, and approval. Three earlier versions are a starting point. `c19e282a` has the broader rules, `b2cd1f10` has AI-assisted work and settling a disagreement, and `7caabfb0` has shared projects and a separate AI start date for each one. None is approved, since their checks found nine, ten, and four material problems.
-
-### The four problems and their corrections
-
-Security run 5 and code run 3 found these four problems in commit `149cfc0a`. The maintainer decided on 2026-12-22 to document them instead of correcting them in #1304. #1371 has corrected them seven times, on 2026-12-28 and 2026-12-29:
-
-1. **The first correction** covered all four together. An independent check then found four gaps in it.
-2. **The second** covered private content and shared authorship. The next check found five more.
-3. **The third replaced the rules with smaller ones,** which left out more evidence instead of trying to save part of it. The independent check agreed with the expected results on all 61 cases, and its new cases found nine more material problems.
-4. **The fourth limited the first evaluation** to one run on personal projects, where any loss discards the run. All nine problems came from working out what's left after a loss, or from having more than one run. The independent check found seven of the nine resolved, and ten new material problems. Four of the ten broke a requirement, and a fifth did under one of its two readings.
-5. **The fifth left out more instead of adding rules.** A failed copy could hide a warning, so a project is now one source with its pull requests. Most of the others came from sorting work into groups and periods and then settling disagreements, so it did neither. The independent check found no broken requirement, but four unclear rules that could cause harm.
-6. **The sixth limits the first evaluation to projects nobody else wrote in, with one cutoff date for all of them.** Two of the four unclear rules came from other people's comments and from relying on a remembered AI start date, so it needed neither. The cutoff was January 1, 2021 at first, and the maintainer moved it to January 1, 2023 the same day. The other two were about content that may be private and about a mistake found after the run, and step 8's table now covers both. The independent check found no clear reading that causes harm, but four unclear rules that could.
-7. **The seventh asks about AI once for each project,** and it's the version above. Three of the four unclear rules came from asking about AI one piece at a time, although any AI help before the cutoff already left out the whole project. One question now replaces those rules. The fourth was about private facts in the skill, which now names no other person, client, or employer. The independent check found no broken requirement and no unclear rule that could cause harm. `1371-evaluation.md` lists the smaller points it left.
-
-| Problem | What the draft said | Consequence | What has to be true to resolve it |
+| Open problem | What the draft says | Consequence | What has to be true to resolve it |
 | --- | --- | --- | --- |
-| 1. Private content found partway through a read is kept | Step 1 treats the content as if access were withdrawn, and step 8 then sets it aside until the storage time runs out | Someone else's private code stays on the developer's machine, though its owner never gave permission | Content that was never permitted is deleted as soon as it's found, along with everything made from it |
+| 1. Private content found partway through a read is kept | Step 1 treats the content as if access were withdrawn, and step 8 then sets it aside until the storage time runs out | Someone else's private code stays on the developer's machine, though its owner never gave permission | Content that was never permitted is deleted as soon as it's found, along with any temporary copy, excerpt, or note made from it |
 | 2. Code written with a human colleague counts as the developer's own | Only a coauthor line that names an agent is a sign in step 3. If the developer says no agent was used, the commit is human-authored | A colleague's habits can be reported as the developer's | A record with another human author counts only for the part the developer says they wrote. Without that answer, it's Unknown |
-| 3. A claim about how the developer writes code can count when only the commit message survives | Step 7 asks whether the record's source still supports the choice, and never whether the code itself does | A coding preference can rest on code that nobody can check anymore | Support is checked for each record, and a coding claim needs the code itself |
-| 4. A sign of an agent can be what makes a choice count | The sign moves a record from Unknown to AI-assisted, which step 7 accepts. Step 8 also keeps the sign as a limit after its source is withdrawn | A choice keeps counting because of evidence that the developer or an owner withdrew | After its source is withdrawn, a sign can't make a choice count, and it can't stop holding one back either |
+| 3. A claim about how the developer writes code can count when only the commit message survives | Step 7 asks whether the record's source still supports the choice, and never whether the code itself does | A coding preference can rest on code that nobody can check anymore | Support is checked for each record. A coding claim needs the code itself, either still readable with permission or in a stored excerpt |
+| 4. A sign of an agent can be what makes a choice count | The sign moves a record from Unknown to AI-assisted, which step 7 accepts. Step 8 also keeps the sign as a limit after its source is withdrawn | A choice keeps counting because of evidence that the developer or an owner withdrew | After its source is withdrawn, a sign can still stop a record from counting as human-authored, but it can't make a choice count |
 
-This is how the rules above resolve them:
-
-1. **Private content.** A project that could hold it is left out (step 1). If it turns up anyway, everything from the run is deleted (step 8).
-2. **A human colleague.** A project that another person wrote in isn't read (step 1). If their work turns up anyway, the run is discarded (step 8).
-3. **Code that's gone.** The developer's own piece has to show the choice itself, so a message can't stand in for its code (step 7). If the code is lost during the run, the run is discarded.
-4. **A sign of an agent.** Any sign that AI helped before 2023 leaves out the whole project, so it can't make a choice count (step 6). Losing the sign discards the run, so that can't make one count either (step 8).
-
-**Five of the issue's examples changed from Yes to No.** The maintainer accepted 4b and 6 with the third correction, because "obtaining sufficient reliable evidence takes priority over preserving every potentially valid contribution". Examples 3a and 3b changed with the fourth, and 2b with the sixth. Example 4a, which gave Yes only before the withdrawal, now gives No there too:
-
-| Example | What happens in it | Why it no longer counts |
-| --- | --- | --- |
-| 2b | The commit names a human coauthor, and the developer names the part they wrote | The project isn't read, because another person wrote in it. It loses both Yeses |
-| 3a and 3b | The developer wrote the code and a comment, and one of the two is lost | Any loss during a run discards the run. 3a loses its Yes for judgment, and 3b loses both |
-| 4a and 4b | A sign shows that an agent worked on the commit, and permission is then withdrawn | A withdrawal discards the run. With the fifth correction, they also give No for judgment before the withdrawal, because the first evaluation leaves out an agent's work |
-| 6 | The code sits beside private content that nobody allowed. The developer's own comment gives nothing away | Keeping the comment means judging, one item at a time, what describes private content, and the checks kept finding cases where that went wrong |
-
-In example 1b, the results stay No, but content whose permission was withdrawn is now deleted at once. It used to be set aside until its storage time ran out.
-
-**Three results in finding 3's table also change from Yes to No:** the two where an agent wrote the work and the developer shaped it, and the one where the developer corrected a wrong sign of an agent. A correction that gives no reason also supports nothing now. Every change leaves out more, and none credits the developer with more than before.
-
-The confirmed preference in step 7 also changed. It used to need two confirmations, as #1305 described. #1305 dropped the second one on 2026-12-28, so one explicit, dated confirmation is enough.
-
-The rules in steps 1 and 3 to 8 also exist as a script, `1371-evidence-rules/evidence_rules.py`, apart from the threshold of three, what the skill may contain, the limit on runs, and two problems with failed deletions that its notes describe. It takes labels and reads nothing. If the text and the script disagree, the text applies, and the disagreement is a defect to report.
-
-**#1305 must not access real historical evidence yet.** That includes listing commits, counting them, and reading transcripts. The maintainer approved the corrected procedure on 2026-12-29, and three things are still needed:
-
-1. The maintainer's decision on the privacy risks that are left (see "What protects private content before a model reads it").
-2. A rehearsal on made-up projects, which belongs to #1305. It has to show that likely secrets are removed, that the agent can open only the approved material and its own working files, and that its session records and every copy are deleted as step 8 says.
-3. The maintainer's approval of #1305's analysis.
-
-A problem is resolved and verified when all of these hold:
+**#1305 must not access real historical evidence until all four are resolved and verified.** That includes listing commits, counting them, and reading transcripts. An approval of #1305's analysis doesn't lift this by itself. A problem is resolved and verified when all of these hold:
 
 1. The corrected rule is written down, along with every step it applies to.
-2. A made-up case shows the problem in the draft, and the same case gives the right result after the correction.
-3. The cases that passed before still pass, including the ones for the other three problems. The exceptions are the cases the maintainer agreed to give up.
+2. A made-up case shows the problem in this draft, and the same case gives the right result after the correction.
+3. The cases that passed before still pass, including the ones for the other three problems.
 4. Someone who didn't write the correction has checked it against the full procedure.
-5. The maintainer has approved the corrected procedure for use. That approval covers the first evaluation only, so anything in "What the first evaluation leaves out" needs a new one.
+5. The maintainer has approved the corrected procedure for use.
 
-`1371-evaluation.md` shows where each of these stands.
+We recommend writing the rules as a small model with each case as a test, instead of correcting the prose again. Nobody has tried that here.
 
-### What protects private content before a model reads it
+**These problems need their own issue before #1304 closes.** #1305 has to read real history to finish, so a checklist inside it could be started out of order. We recommend these steps, in this order, and each needs the maintainer's approval:
 
-**The protection depends mostly on the developer knowing what's in each source.** A script can point at likely problems, but nothing in the procedure decides whether a text is private. The maintainer acknowledged the risk that leaves on 2026-12-28, and hasn't accepted it for a real history.
-
-| Safeguard | What it prevents | What it can't detect |
-| --- | --- | --- |
-| Only the developer's own projects are read, and they answer for each one at the start of the run | Reading a client's, an employer's, or a stranger's project | A wrong or forgotten answer, such as a client's module the developer forgot they pasted in |
-| Agent transcripts are refused | Reading the place where content from other projects is most likely to be | The same content in a commit or a review comment |
-| Only projects that nobody else wrote in are read, public or private | Using another person's work or words without their agreement | Someone the project doesn't name, such as a colleague who emailed a fix |
-| Public projects come first | Sending private content when public history is enough | Private content that someone published by mistake |
-| A script lists addresses, accounts, folders, file names, license headers, and likely secrets, and leaves out data files | Missing something marked, such as a client's name in a folder | Anything with no mark |
-| The developer approves what's sent | Sending something they would recognize | Anything they don't notice in a long list. It also doesn't stop an agent from opening the full copies, which are in the same folder |
-| The run stops and deletes everything when private content turns up, or may have | Keeping it, or using it again | Content nobody recognizes. It also acts after the read, so a model may already have received the content |
-
-**#1305 prepares the evidence, isolates the agent, and deletes the run. #1438's skill only analyzes the material it's given.** The maintainer decided this on 2026-12-29. #1305 uses existing tools and a short script for the fifth row, and nothing has been rehearsed yet. The skill can't confirm that any of this was done, so it relies on the developer's statement.
-
-**Once analysis begins, everything supplied is assumed to have reached the authorized model.** The developer states this before it begins, and supplies only material they accept that for. Nothing tracks, logs, reconstructs, or displays what was sent.
-
-These kinds of content can pass every safeguard:
-
-1. Private code pasted into the developer's own project with nothing marking it, including a whole file they forgot about.
-2. A description of someone else's private work in the developer's own words.
-3. Personal information in ordinary text.
-4. The developer's own password or key in source code. The script lists it, but no step leaves it out. #1305 has to remove every one its scanner flags, and a scanner can miss some.
-
-**Five risks are left, and each needs the maintainer's decision before real use:**
-
-| Risk | What reduces it | Where it stands |
-| --- | --- | --- |
-| 1. A model provider receives private content that nobody recognized. It can't be taken back | The safeguards above. A run that reads only public projects has much less to expose | Acknowledged, not accepted |
-| 2. Private content that nobody notices shapes a rule in the skill, or a published count or verdict | The developer reads each candidate's evidence before confirming it. Neither file holds copied text, or names another person, a client, or an employer | Not decided |
-| 3. After a crash or a failed deletion, content stays on the machine until someone starts another run or fixes the problem | The next start's cleanup, and a private folder that isn't synced | The maintainer allowed the crash exception on 2026-12-28 and asked for this risk to be documented |
-| 4. An agent opens something in the run's folder that the developer didn't approve, such as an environment file the script left out, and it goes to the model provider | The steps send only what the developer approved, but nothing enforces that yet. #1305 has to run the agent in an isolated environment that holds only the approved material, the skill, and the agent's own files | A requirement of #1305 since 2026-12-29. Accepting what's left isn't decided |
-| 5. A password or key of the developer's own goes to the model provider with the code around it | The developer can notice it on the script's list and in what they approve. #1305's preparation has to remove every likely secret its scanner flags, whoever owns it | A requirement of #1305 since 2026-12-29. Accepting the secrets it can't recognize isn't decided |
-
-The security review of #1371 found the last two. An earlier version had one more risk, which was content whose storage time ran out between runs. That can't happen now, because temporary evidence is deleted when the run ends.
+1. Open an issue to resolve and verify the four problems, with one acceptance criterion for each and the five conditions above. The issue also decides which of known limits 13 to 22 to correct at the same time.
+2. Mark #1305 as blocked by that issue on GitHub.
+3. Edit #1305 to name the new issue as a dependency, and to say that #1304 delivered an accepted method and a draft procedure.
+4. Close #1304 only once the first three are done.
 
 ### Findings
-
-These record what #1304 tested. They cover sources and features that the first evaluation leaves out, such as transcripts, professional work, four separate permissions, and evidence stored between runs. They stay here as the starting point for a later evaluation, and they allow nothing that the steps above refuse. When a finding describes a rule from "#1304's step 1", or from another of its steps, it means the draft in `149cfc0a`, and not the steps above.
 
 #### 1. The source list needs full locations
 
@@ -349,13 +212,13 @@ With full locations, the script found the same 18 items from two working folders
 
 An earlier check found a second cause. Git reads author aliases from the `.mailmap` file in whichever branch is checked out, so one commit had different authors in two worktrees. The developer lists their own addresses instead, which we chose over reading `.mailmap`.
 
-An external repository needs no rules of its own. A public one is readable by anyone, but the method still reads it only when the developer lists it and grants access, and #1304's step 1 said when its owner had to answer too. Most of its commits belong to other people, and #1304's step 3 sorted those.
+An external repository needs no rules of its own. A public one is readable by anyone, but the method still reads it only when the developer lists it and grants access, and step 1 says when its owner has to answer too. Most of its commits belong to other people, and step 3 already sorts those.
 
 #### 2. The four permissions are independent if access includes a temporary copy
 
 We tried all 16 combinations on a local source and a remote one. Nothing was read without access, sent to a model without model analysis, kept without storage, or published without publication.
 
-The first version failed on the remote source. Reading a remote repository needs a local copy, so access did nothing unless storage was granted too. That's why access in #1304's step 1 included a temporary copy. The alternative was to require storage for every remote source, which would push the developer to grant more than they meant to.
+The first version failed on the remote source. Reading a remote repository needs a local copy, so access did nothing unless storage was granted too. That's why access in step 1 includes a temporary copy. The alternative was to require storage for every remote source, which would push the developer to grant more than they meant to.
 
 **An interrupted read can leave its temporary copy behind.** In the second script, the copy was deleted after a normal finish, Ctrl-C, and a termination signal. It stayed after a forced kill, and a crash or power loss would do the same. The method handles this in three steps:
 
@@ -367,7 +230,7 @@ The first version failed on the remote source. Reading a remote repository needs
 
 **Transcripts expose content in two ways:**
 
-1. **As a source**, a transcript can hold credentials, other people's words, and output from a different repository. A session in a personal project may contain an employer's code. That's why a transcript needed the permission of everything it contains in #1304's step 1. The first evaluation refuses every transcript.
+1. **As a source**, a transcript can hold credentials, other people's words, and output from a different repository. A session in a personal project may contain an employer's code. That's why step 1 checks each part of a transcript.
 2. **As a side effect**, an agent that reads a source writes that content into its own session transcript, which stays on disk. Direct reading by an agent therefore needs storage as well as access and model analysis, unless the session saves no transcript.
 
 #### 3. Writing the code and shaping the choice are separate questions
@@ -376,9 +239,9 @@ An agent's commit made through the developer's account, with no marker, was clas
 
 A developer can design a module and have an agent write it, so the procedure asks who wrote it (step 3) and who shaped it (step 4) separately. For example, an agent proposes writing to a temporary file first. The developer agrees because a failed write must leave the stored data unchanged, which nobody had said yet. That supports a claim that they care about preserving stored data. It doesn't show that they prefer temporary files. If they had only said yes, it would support nothing.
 
-These are the results for one choice with a genuine alternative and no constraint. It has one record of code unless the row says otherwise. The groups come from #1304's method. In the first evaluation, every marked row and every conflict gives No, a project with a third party's commit isn't read, and an address counts as the developer's only once they've listed it:
+These are the results for one choice with a genuine alternative and no constraint. It has one record of code unless the row says otherwise:
 
-| Evidence and answers | Group | Counts for judgment | Counts for how they write code |
+| Evidence and answers | Group (step 3) | Counts for judgment | Counts for how they write code |
 | --- | --- | --- | --- |
 | No sign of an agent. They wrote it, and proposed the solution | Human-authored | Yes | Yes |
 | No sign of an agent. They wrote it, and weren't asked whether they shaped it | Human-authored | No | No |
@@ -397,11 +260,11 @@ These are the results for one choice with a genuine alternative and no constrain
 | Marked, from an address nobody has identified. They gave no answer | Unknown, unrecognized identity | No | No |
 | From their old address, which isn't listed. They wrote it, and proposed the solution | Human-authored | Yes | Yes |
 | A third party's commit. They say they shaped the choice | Third party | No | No |
-| A third party's commit, which they say their own agent wrote | Unknown, in conflict | No | No |
+| A third party's commit, which they say their own agent wrote | Unknown, in conflict | No, until they settle it | No |
 
 A choice counts only through a record someone can be named for. An earlier version let a choice count when nobody knew who wrote its only record. We changed that, since Unknown counts toward nothing. The cost is that some choices the developer did shape are left out.
 
-The third script checked grouped answers on a list of four decisions, each with a genuine alternative and no constraint. It recorded one answer for each decision, which stood for a yes or a no to both questions. It didn't record what the developer contributed, so these results assume that each line named the contribution (#1304's step 2) and that a yes confirmed it:
+The third script checked grouped answers on a list of four decisions, each with a genuine alternative and no constraint. It recorded one answer for each decision, which stood for a yes or a no to both questions. It didn't record what the developer contributed, so these results assume that each line named the contribution (step 2) and that a yes confirmed it:
 
 | Answers | Result for each decision | Counted toward the threshold |
 | --- | --- | ---: |
@@ -425,15 +288,15 @@ The order matters too. Showing the developer a commit reveals the evidence, and 
 3. Ask the developer to choose between the alternatives, before they see the evidence.
 4. Show them the decisions, and ask the questions in steps 3 to 5.
 5. Count (step 7). The pattern becomes a candidate only if three decisions count.
-6. Ask the developer to confirm, narrow, reject, or defer each candidate, and record the date. #1305 dropped its plan for a second question later on 2026-12-28.
+6. Ask the second question later with a different example, as #1305 already plans.
 
 Markers are often absent in practice. In [one adoption study](https://arxiv.org/pdf/2601.18345), more than 40% of projects with signs of coding agents had none on their commits. Some agents let the developer turn the marker off.
 
 #### 4. An unrecognized identity isn't a third party
 
-The issue has three classes: human-authored, AI-assisted, and unknown. Commits by a colleague, or by a bot that isn't a coding agent, such as a dependency updater, fit none of them, so the first version added a fourth group for everyone whose address wasn't on the developer's list. That was too broad, since an unlisted address can be the developer's own. #1304's method separates the two. In the first evaluation, an address the developer hasn't listed is someone else's. The private report lists each unrecognized address for the developer, and an answer about one record doesn't identify the address for the others.
+The issue has three classes: human-authored, AI-assisted, and unknown. Commits by a colleague, or by a bot that isn't a coding agent, such as a dependency updater, fit none of them, so the first version added a fourth group for everyone whose address wasn't on the developer's list. That was too broad, since an unlisted address can be the developer's own. Step 3 now separates the two. The private report lists each unrecognized address for the developer, and an answer about one record doesn't identify the address for the others.
 
-The three unknown groups in #1304's method are all the issue's unknown class. They're listed apart because the developer can settle a conflict or identify an address.
+The three unknown groups in step 3 are all the issue's unknown class. They're listed apart because the developer can settle a conflict or identify an address.
 
 A third party's commit supports no claim about the developer, even if the developer gave them the design. What the developer wrote about it, such as the design or a review comment, is its own record. A third party's commits can still show that a practice was shared.
 
@@ -521,9 +384,9 @@ Each preference lists its evidence, and each piece of evidence names its source,
 
 **A source can hold the only evidence against a decision recorded somewhere else.** For example, a session transcript can be the only sign that an agent wrote a commit the developer says they wrote. The commit is in conflict and doesn't count. If the transcript goes and takes the sign with it, the commit starts counting with no new answer from the developer.
 
-An earlier version prevented this only when a permission was withdrawn. A transcript that expired on its own still raised the count, and that's the more common case. It also let a decision that contradicts a preference drop out with its source, which made the preference look stronger. The procedure then wrote each limit down when it was found, so nothing had to notice the moment a source disappeared. #1371 replaced that with a simpler rule, which discards the whole run (step 8).
+An earlier version prevented this only when a permission was withdrawn. A transcript that expired on its own still raised the count, and that's the more common case. It also let a decision that contradicts a preference drop out with its source, which made the preference look stronger. That's why step 8 writes each limit down when it's found, so nothing has to notice the moment a source disappears.
 
-**The developer's own answers can describe a source.** An answer such as "I split the ledger by region because one region's outage blocked the others" tells a reader about a client's system. An earlier version deleted notes that paraphrase a source and kept answers that do. #1304's step 1 then treated both as derived material.
+**The developer's own answers can describe a source.** An answer such as "I split the ledger by region because one region's outage blocked the others" tells a reader about a client's system. An earlier version deleted notes that paraphrase a source and kept answers that do. Step 1 now treats both as derived material.
 
 The sixth script checked these rules:
 
@@ -540,7 +403,7 @@ The sixth script checked these rules:
 2. Nothing recorded what a structured answer rested on, so it could outlive its only source.
 3. The list of limits in step 8 left out evidence that someone else wrote the record, and the developer's own no.
 
-The sixth script's model already had the second and third rules, so it passed. The seventh script looks for each rule in the wording of steps 1 and 8, and then applies only the rules it finds to 41 cases. The wording before the fixes failed 15 of them, and the wording after them passed all 41. It can tell that a rule is missing, but not that a reader would understand it.
+The sixth script's model already had the second and third rules, so it passed. The seventh script looks for each rule in the wording of steps 1 and 8, and then applies only the rules it finds to 41 cases. The wording before the fixes failed 15 of them, and the current wording passes all 41. It can tell that a rule is missing, but not that a reader would understand it.
 
 **The fixes for those three left three more, which the second code review found:**
 
@@ -548,9 +411,9 @@ The sixth script's model already had the second and third rules, so it passed. T
 2. Step 8 judged a whole source and a whole answer. An excerpt kept for one choice also kept the source's support for another. If an answer had two parts and lost the only source for one of them, both parts stayed.
 3. Step 1 left out a rule the maintainer had already set, which is that an employer's repository needs approval each time.
 
-The first two have the same cause. The rules were written for whole sources and whole answers, while ownership and evidence belong to their parts. Steps 1 and 8 were changed to apply to each part. #1371 later went the other way. Permission now applies to the whole source, and any loss discards the run, because the rules for each part kept failing its independent checks. The eighth script applies each rule only as far as its sentence reaches, so a rule limited to two kinds of source is tested on all five. The wording before these fixes failed 12 of its 25 cases, and the wording after them passed all 25. It also passed 720 combinations of source, owner, and approval, and 12,600 combinations of answers, losses, and excerpts.
+The first two have the same cause. The rules were written for whole sources and whole answers, while ownership and evidence belong to their parts. That's why steps 1 and 8 now apply to each part. The eighth script applies each rule only as far as its sentence reaches, so a rule limited to two kinds of source is tested on all five. The wording before these fixes failed 12 of its 25 cases, and the current wording passes all 25. It also passes 720 combinations of source, owner, and approval, and 12,600 combinations of answers, losses, and excerpts.
 
-**The last two reviews then found four more**, which #1371 corrected. The eighth script passed the wording that has them, because it tests only the cases its author thought of.
+**The last two reviews then found four more**, which are still open. The eighth script passed the wording that has them, because it tests only the cases its author thought of.
 
 In the second script, four decisions dropped to three and the candidate stayed. When they dropped to two, it went back to an observation.
 
@@ -576,7 +439,7 @@ The developer's permission never replaces the owner's. The owner is the employer
 4. Who owns a preference learned from the work, and can it be used elsewhere?
 5. What has to happen when the developer leaves or the owner withdraws permission, including to derived notes?
 
-#1304's step 1 said what happens when an answer is missing.
+Step 1 says what happens when an answer is missing.
 
 #### 8. Copies count once, and a reversal is new evidence
 
@@ -655,7 +518,7 @@ Every source the first two scripts read was inside their temporary folders. The 
 
 #### 12. The collector waits for #1305
 
-The method is small enough to run with throwaway scripts once #1305 may read real history (see "The four problems and their corrections"), and three questions that decide a collector's value are still open: how much history stays unknown, whether constraints can be found reliably, and whether #1305 finds anything new. We recommend deciding after #1305 reports. Building one now would fix a design before we know what it has to collect.
+The method is small enough to run with throwaway scripts once its open problems are resolved, and three questions that decide a collector's value are still open: how much history stays unknown, whether constraints can be found reliably, and whether #1305 finds anything new. We recommend deciding after #1305 reports. Building one now would fix a design before we know what it has to collect.
 
 A collector would need these decisions, which are listed here and not designed:
 
@@ -668,7 +531,7 @@ A collector would need these decisions, which are listed here and not designed:
 7. How a preference keeps its link to evidence that can disappear.
 8. Whether any of this belongs in wfctl or in a separate tool.
 
-The maintainer's approval of the procedure isn't enough to start collecting. Once the two prerequisites are met and #1305's analysis is approved, #1305 collects its evidence with throwaway scripts that follow this method. If it finds the method useful, a collector gets its own issue, its own design, and its own approval.
+Once the open problems are resolved and verified, #1305 collects its evidence with throwaway scripts that follow this method. If it finds the method useful, a collector gets its own issue, its own design, and its own approval.
 
 An earlier version of #1304 did design a collector. That design was removed from this branch, because the issue no longer asks for one and most of it no longer fits. Commit `aececb90` is the last one that holds it: the `private-history-selection` record, four design records, and the domain page changes. It's there to read if a later issue finds it useful. It isn't an accepted design, even though the record's status line there says `accepted`, since the maintainer never accepted its amendment.
 
@@ -687,7 +550,7 @@ They would have four limits:
 
 #### 14. History from before AI is analyzed first, and on its own
 
-A developer's history can cover two periods. In the first, they worked without AI. In the second, an agent may have proposed the design, written the code, or both. The maintainer asked on 2026-12-22 for the two to be analyzed separately, starting with the first. The first evaluation reads only work from before 2023 (step 6). The rest of this finding is about the method, and a later evaluation can use it.
+A developer's history can cover two periods. In the first, they worked without AI. In the second, an agent may have proposed the design, written the code, or both. The maintainer asked on 2026-12-22 for the two to be analyzed separately, starting with the first. Step 6 gives each choice its period, and step 7 says how periods support each other.
 
 **The pre-AI period is the main source for the developer's original coding practices and mental models, so it comes first.** We look there for engineering decisions, recurring practices, approaches to solving problems, and the reasoning behind them. No agent influenced those choices, so there's one less explanation to rule out. A team rule, a framework, or a colleague can still explain them. A commit from that period can also be a colleague's work, copied code, or a bot's change, and Git lets anyone set a commit's date. There are no agent transcripts to read, so the reasoning has to come from commit messages, pull requests, reviews, and design records. When none of them gives a reason, it stays unknown unless the developer remembers it.
 
@@ -724,7 +587,7 @@ Using an idea carries no license duty. Copying code or text later would mean kee
 **What we don't adopt:**
 
 1. **Repetition as confidence.** ECC scores a pattern by how often it's seen, such as 0.85 after 11 observations. It also raises the score when the user doesn't correct a suggestion, which counts acceptance as preference. Its background step writes a pattern with no confirmation from the user.
-2. **Confidence that fades with time.** ECC lowers a score each week a pattern isn't seen, and deletes archived observations after 30 days while the learned pattern stays. In #1304's step 8, a preference can't outlive its evidence without saying so.
+2. **Confidence that fades with time.** ECC lowers a score each week a pattern isn't seen, and deletes archived observations after 30 days while the learned pattern stays. Here, a preference can't outlive its evidence without saying so (step 8).
 3. **History with no author filter.** `skill-create` reads the last 200 commits by anyone, so its patterns describe the project and not one developer.
 4. **A saved file as proof of a human author.** Git AI records lines as a known human's when an editor extension sees the file saved. Its standard also says that AI lines a person edits, and conflicts a person resolves, should be credited to the person. Either can credit an agent's idea to the developer, so here a known-human note only suggests what to ask about first.
 
@@ -746,8 +609,8 @@ None of the three asks the developer who shaped a choice, and that question is w
 | Four permissions, each granted or refused alone | Met | Finding 2: all 16 combinations, including access without model analysis |
 | An agent's commit in a confirmed period stays unknown until that decision is confirmed | Met | Finding 3: the second and third scripts |
 | Every item lands in one class, and gaps are reported | Met | Finding 4: the 15 records from five sources and the 11 commits each reconcile, and the first script reported three kinds of gap |
-| A rule or an honest "unknown" for each origin, with an example someone else reviewed | Met, with a limit | Finding 5: the independent reviewer read the first examples, and the maintainer accepted the revised ones. That revision dropped the signs and the historical example by mistake. The signs are restored from #1304, and the example from the version the reviewer read. #1371 corrected problem 2, which affected code written with a colleague |
-| A preference traces to its evidence and back, with a rule for withdrawal | Met, with a limit | Finding 6. Problems 1, 3, and 4 showed where the rule gave the wrong result, and #1371 corrected them |
+| A rule or an honest "unknown" for each origin, with an example someone else reviewed | Met, with a limit | Finding 5: the independent reviewer read the first examples, and the maintainer accepted the revised ones. That revision dropped the signs and the historical example by mistake. The signs are restored from #1304, and the example from the version the reviewer read. Open problem 2 affects code written with a colleague |
+| A preference traces to its evidence and back, with a rule for withdrawal | Met, with a limit | Finding 6. The rule exists, and open problems 1, 3, and 4 show where it gives the wrong result |
 | Professional and personal evidence stay apart, and the employer's questions are named | Met | Finding 7, accepted by the maintainer |
 | No real history was read | Met | Finding 11 |
 
@@ -755,49 +618,29 @@ None of the three asks the developer who shaped a choice, and that question is w
 
 1. **The unknown share isn't estimated.** It needs a real history, so the maintainer moved the estimate from #1304's scope to #1305, which already has a criterion for it (finding 10).
 2. **Nobody knows whether the constraint signs can be found in real projects.** The scripts were given the constraints (finding 5).
-3. **The procedure leaves out some valid evidence.** Unknown counts toward nothing, so a choice whose author nobody remembers is left out. The first evaluation also leaves out professional work, transcripts, AI-assisted work, disagreements about who wrote something, projects other people wrote in, and every project that mixes in someone else's private content, and any loss discards the run. The maintainer accepted losing this evidence on 2026-12-28, and accepted that there may be too little left. #1305 should report how much was left out and why, and how many runs were discarded.
+3. **The procedure leaves out some valid evidence.** Unknown counts toward nothing, so a choice whose author nobody remembers is left out, and so is one whose only answer rested on a lost source. #1305 should report how many choices each rule left out.
 4. **Evidence that was gone before anyone read it can't block anything.** The report lists it as a gap, and only the developer's memory protects against it (finding 6).
-5. **Someone has to recognize what came from where.** The developer or a script has to notice that a project holds someone else's private code, or that two commits are copies of each other. We tested only labels that were already right.
+5. **Someone has to recognize what came from where.** The developer or a script has to notice that a free-text answer describes a source, or that a repository holds someone else's private code. We tested only labels that were already right.
 6. **The four parts a developer can play were told apart on simple examples.** A real discussion can mix them, and who gave a reason first may be unclear. The answer is then Unknown.
-7. **The procedure replaced the rules that reviewers had read before.** Three security reviews and the first code review read earlier versions, and the third security review found nine places where the rules disagreed. The sixth script checks all nine. The fourth security review read the procedure and found the three problems in finding 6. The second code review read those fixes and found three more. The fifth security review and the third code review read the fixes for these, and found the four problems #1371 corrected. The earlier results of the independent review below apply to the method, not to the wording of this procedure.
-8. **#1304's scripts can't be run again.** That issue asks for them to be thrown away, so its results rest on this report. #1371's script is kept beside it.
-9. **The employer's questions have no answers.** Each employer has to give its own. The first evaluation reads no professional source, so nothing waits on them now.
+7. **The procedure replaced the rules that reviewers had read before.** Three security reviews and the first code review read earlier versions, and the third security review found nine places where the rules disagreed. The sixth script checks all nine. The fourth security review read the procedure and found the three problems in finding 6. The second code review read those fixes and found three more. The fifth security review and the third code review read the fixes for these, and found the four open problems. The earlier results of the independent review below apply to the method, not to the wording of this procedure.
+8. **The scripts can't be run again.** #1304 asks for them to be thrown away, so the results rest on this report.
+9. **The employer's questions have no answers.** Each employer has to give its own, so no professional source can be read yet.
+10. **Deleting a limit loses what it recorded.** The choice goes back to Unknown until the developer answers again, but nothing tells them that a limit was deleted. If they repeat an answer that a sign of an agent used to contradict, the choice counts. Steps 3 to 5 also don't ask whether it was professional work, whether an agent was used early, or whether two records belong to one choice, so one choice can become two. #1305 should ask all of these again after a deletion, and tell the developer that something was deleted.
+11. **A contrary choice is kept only once there's a preference for it to contradict.** If its source is lost before then, the later candidate doesn't list it. #1305 should report which lost sources were never compared with a candidate.
+12. **An owner isn't told what's kept without storage.** The questions in finding 7 cover excerpts and transcripts, not the four kinds of facts in step 1. #1305 should show the owner that list before it reads a source.
 
-Limits 10 to 12 came from keeping facts between runs, which the first evaluation doesn't do. They come back with a later evaluation that does:
+The last two reviews also reported these ten minor problems. None is corrected:
 
-10. **Deleting an entry for a dropped choice loses its protection.** A later run could judge the same commits without the lost source. Limit 24 is what's left of this in the first evaluation.
-11. **A contrary choice is kept only once there's a preference for it to contradict.** If its source is lost before then, the later candidate doesn't list it.
-12. **An owner isn't told what's kept without storage.** For a discarded run, the first evaluation keeps only the date and the kind of reason.
-
-The last two reviews also reported ten minor problems. None is still a limit in the first evaluation:
-
-| Limit | What it was | Why it no longer applies |
-| --- | --- | --- |
-| 13 | A derived item lists whole sources, not the part it came from | A withdrawal deletes everything from the run |
-| 14 | A client's module inside a personal repository is professional work, but a repository has one side | A project that ever held client material is left out |
-| 15 | "Run" isn't defined | Step 8 defines it |
-| 16 | A later run may reuse an employer's excerpt | Employer sources are refused, and nothing is reused between runs |
-| 17 | Nothing says whether an answer rests on memory or on the source that prompted it | No answer outlives its source, since any loss discards the run |
-| 18 | The rule about losing evidence is stated without its exceptions | The rule now covers one run, and limit 24 states the exception |
-| 19 | A personal report could reveal professional work | No professional source is read |
-| 20 | One pre-AI choice removes a caution about an agent's influence | Work an agent helped with is left out |
-| 21 | An agent reading a source directly needs storage permission too | One permission covers all of it, and the agent's session records are deleted with the rest |
-| 22 | The cleanup of temporary copies is left out | Step 8 includes it |
-
-Several of them come back if a later evaluation adds the sources or features they're about. #1371 found one more while correcting the rules, and it no longer applies either:
-
-23. **A storage time can run out while nothing is running.** Temporary evidence is now deleted when the run ends, so none is left to expire.
-
-The first evaluation adds eight limits of its own:
-
-24. **A new run can miss a warning that an earlier one saw.** Suppose the only sign of an agent was in a project that's then taken off the list. A copy of the same commit in another project could count in the next run, if the developer says they wrote it. Taking a project's forks and copies off the list with it makes this less likely. The rest depends on the developer's answer.
-25. **Reporting private content costs the whole run,** so the developer has a reason not to report it. A small run makes that cost lower, and the developer should know the rule before they start.
-26. **Repeated runs could pick a favorable result.** That's why only one restart is allowed, and why the report says what ended the first run.
-27. **Nobody has tested whether an agent's session records can be kept in the run's folder.** Step 8 depends on it. #1305's rehearsal has to test it, and a run can't start without it (step 1). Nobody has shown either that existing tools can delete a run automatically, and that stays required.
-28. **What the run doesn't read can't warn anyone,** and it reads nothing from after 2022. A change left out by its date, or a project left out whole, could have shown that someone else wrote a piece, or that the developer later changed their mind. The report says how many changes and projects were left out. The run also can't show whether an old preference still holds, or whether it came from a tool or convention that has since gone. Only the developer can say.
-29. **A date can't show what the developer used.** Copilot was available for 18 months before the cutoff, and code accepted from it usually leaves no mark in a commit. The run depends on the developer's answer in step 1, so if they're sure they didn't use it and they're wrong, that code can count as theirs.
-30. **Nobody can tell which part of the supplied material a model received.** Everything supplied is assumed to have reached it once analysis begins, so this can overstate what was exposed. If a run is discarded because it held someone else's content, the developer may need to tell them. No list is kept, so the developer has to remember what they supplied. The maintainer chose this on 2026-12-29 instead of tracking what was sent.
-31. **The report is in the same folder as the skill.** Only the skill can go to another model, but an agent that opens the skill by its path can also open the report beside it. #1438's skill has to keep them in separate folders inside the run's folder, and its instructions have to give an agent only the skill's path. An agent that searches the disk could still find the report.
+13. **A derived item lists whole sources, not the part it came from.** When permission for one part is withdrawn, step 1 doesn't say which excerpts, notes, and answers came from that part.
+14. **A side belongs to a whole source.** A client's module inside a personal repository is professional work, but the source list gives the repository one side.
+15. **"Run" isn't defined.** Content without storage is kept until the run ends, and an employer's approval covers one run, so both could last longer than one read.
+16. **A later run may reuse an employer's excerpt.** Nothing says whether a run without approval can count an excerpt stored during an approved one.
+17. **An answer can be prompted by a source.** Nothing says whether it rests on the developer's memory or on the source that reminded them.
+18. **The rule that losing evidence never strengthens a conclusion is stated without its exceptions.** Limits 10 and 11 are two of them.
+19. **A personal report could reveal professional work.** Step 7 lists every choice that contradicts a candidate, including professional ones.
+20. **One pre-AI choice removes a caution.** Step 7 names an agent's influence as a competing explanation only when a candidate has no pre-AI choice, even if the other two choices are AI-assisted.
+21. **The procedure leaves out a storage rule.** Finding 2 says that an agent reading a source directly needs storage permission too, and the steps don't.
+22. **The procedure leaves out the cleanup of temporary copies.** Finding 2 gives the steps for a copy left by a crash, and step 1 doesn't include them. The reviewer called this a blocker. We judged it minor, since finding 2 has the steps and row N states the limit.
 
 ### What the review cycle showed
 
@@ -887,7 +730,7 @@ After the third security review, the maintainer approved replacing the scattered
 
 1. Missing or contradictory evidence stays unknown.
 2. The loss of contrary evidence never strengthens a conclusion (step 8).
-3. Withdrawing a permission covers derived material, including answers that paraphrase a source (#1304's step 1).
+3. Withdrawing a permission covers derived material, including answers that paraphrase a source (step 1).
 4. The approved distinctions between pre-AI and AI-assisted development stay as they are (step 6).
 
 After the last two reviews, the maintainer chose to stop the corrections, mark the procedure as a draft, and keep #1305 from real history until the four open problems are resolved and verified.
