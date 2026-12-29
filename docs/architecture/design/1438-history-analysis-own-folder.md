@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: approved
 governs: design-method, agent-host
 ---
 
@@ -56,3 +56,4 @@ The decision is built for changes to the instructions and the rules. In the base
 
 - 2026-12-28  proposed  — the analysis skill needs a home that isn't installed for everyone (#1438)
 - 2026-12-29  proposed  — shortened to the folder decision, since the skill no longer ships commands (#1438)
+- 2026-12-29  approved  — Andre, in the #1438 session

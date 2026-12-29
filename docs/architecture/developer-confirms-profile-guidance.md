@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: design-method, agent-host
 supersedes: developer-approves-saved-guidance
@@ -67,3 +67,4 @@ The developer decides whether a pattern is a preference they want followed, whet
 ## Log
 
 - 2026-12-29  proposed    — #1438: the skill now reads Git directly with instructions only, so the earlier record's commands and deletion no longer apply
+- 2026-12-29  accepted    — approved at the permission prompt · drawing drawings/developer-confirms-profile-guidance-data-flow.svg sha256:ba2c2ff45175

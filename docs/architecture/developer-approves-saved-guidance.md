@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded
 diagram: data-flow
 governs: design-method, agent-host
 ---
@@ -161,3 +161,4 @@ The script decides whether the evidence is real and allowed to count. The agent 
 - 2026-12-29  proposed    — #1438: the current criteria let approved descriptions into the guidance, ask whether an old preference still holds, and end a finished SKILL.md when a counted choice is disproved
 - 2026-12-29  accepted    — approved at the permission prompt · drawing drawings/developer-approves-saved-guidance-data-flow.svg sha256:10f336f0dda5
 - 2026-12-29  amended     — #1438: dropped the `supersedes` link to `developer-confirms-run-preferences`, which was removed from this branch. The text is unchanged
+- 2026-12-29  superseded  — by developer-confirms-profile-guidance
