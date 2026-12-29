@@ -1,7 +1,7 @@
 """When the status contract's sample repositories are built, and for whom.
 
 `conftest.py` built them as it was imported, so every pytest process started 801
-others before its first test, and only two test files used the result (#1410).
+others before its first test, and only one test file used the result (#1410).
 
 Each test here watches a separate Python process. This one may have imported
 `conftest.py` or built the repositories already, and then there would be nothing
@@ -17,8 +17,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 
-# Every way Python can start a process, so a build that stopped using
-# `subprocess` would still be seen.
+# More than `subprocess`, so a build that started git another way would still be
+# seen. `multiprocessing` can start a process that Python doesn't report here.
 _IMPORT_CONFTEST = """
 import json, sys
 started = []
@@ -143,3 +143,18 @@ def test_a_test_changes_neither_the_build_nor_the_next_tests_payloads(tmp_path: 
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "3 passed" in result.stdout
+
+
+def test_a_replaced_step_table_reaches_no_later_test(tmp_path: Path) -> None:
+    """`_declared` copies the step table as it's imported. The build used to
+    import it before any test ran. Without that, a test that replaces the table
+    can be the first to import it, and every later test in the process reads the
+    replacement. The full suite can't show this, since another test file imports
+    `_declared` before the first test runs."""
+    result = _run([
+        "-m", "pytest", "-q", "-p", "no:cacheprovider", "--basetemp", str(tmp_path / "inner"),
+        "tests/test_evidence.py::test_infer_steps_hands_every_reader_the_approval_mode",
+        "tests/test_step_none.py::test_context_applies_only_to_the_software_design_pass",
+    ])
+
+    assert result.returncode == 0, result.stdout + result.stderr
