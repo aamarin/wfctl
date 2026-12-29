@@ -61,7 +61,7 @@ The checker reported 13 unclear rules where every reading is safe, and four opti
 3. **A later message about earlier AI help.** A script leaves out changes from 2023 or later before a model reads them. If one of them says that Copilot wrote something in 2022, the run may miss it. If the developer also answered wrongly in step 1, that work could count as theirs. Known limits 28 and 29 each cover part of this.
 4. **A sentence the developer offers about an employer.** It stays out of the skill and the report, but the text doesn't say whether it also ends the run.
 
-The code review found one more after that. **A bundled library's license header** can be read as another person's content on step 1's list, which discards the run, or as published code that was copied in, which leaves out only that piece. Both readings are safe, but the first can cost a whole run. The maintainer hasn't seen this one, and the wording is unchanged.
+The code review found one more after that. **A bundled library's license header** can be read as another person's content on step 1's list, which discards the run, or as published code that was copied in, which leaves out only that piece. Both readings are safe, but the first can cost a whole run. The maintainer was told about this one on 2026-12-29, and kept the steps as approved.
 
 #### 4. Two points are still open
 
@@ -77,11 +77,24 @@ Two security reviewers read the change on 2026-12-29. The script had two gaps, a
 1. **A project's forks still counted after AI help was found in it.** Steps 1 and 6 leave them out together, so every source now has a label that links a project to its forks and copies.
 2. **A caller could forget an earlier run or a failed deletion.** The script then went on as if nothing was left on the machine. Both now have to be given.
 
-They also found four ways the tool built from these steps could expose something the steps don't prevent. `1304-evaluation.md` lists them as risks 4 and 5, and as known limits 30 and 31. The steps are unchanged, since the maintainer approved their wording.
+They also found four ways the tool built from these steps could expose something the steps don't prevent. `1304-evaluation.md` lists them as risks 4 and 5, and as known limits 30 and 31. On 2026-12-29, the maintainer kept the steps exactly as approved and made all four gaps acceptance criteria of #1438, each with a test.
 
 The code review then found four more places where the script had a fact and ignored it: an AI sign on one change, a choice reported as wrong during a run, a failed deletion reported as text, and contributions that contradict each other. Each one is fixed, with a test that failed first. The review also found rules that no test covered, and references to steps that had changed. In all of these, the approved text was right.
 
 Nothing calls the script yet. #1438 plans to use it, so its design has to say where the rules live once its tool ships.
+
+#### 6. Two fixes were committed together with their tests
+
+The testing policy asks for a failing test to be committed before the code that makes it pass. Two of the security fixes put both in one commit. The maintainer accepted this on 2026-12-29 for these two commits only, and it isn't a general exception to the policy.
+
+We ran each commit's tests again with its fix taken out:
+
+| Commit | What it fixes | Without the fix | With the fix |
+| --- | --- | --- | --- |
+| `e0ac5d2a` | A project's forks still counted after AI help was found in it | 5 of 99 tests fail | All 99 pass |
+| `ee6778a7` | A caller could forget an earlier run or a failed deletion | 4 of 103 tests fail | All 103 pass |
+
+For `e0ac5d2a`, we put the old rules back and kept the new `family` label, since its tests can't run without it. For `ee6778a7`, we used the script from the commit before it. Every later fix to the script's rules has its failing test in an earlier commit.
 
 ### Inputs
 
