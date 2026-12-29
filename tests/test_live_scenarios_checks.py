@@ -1216,6 +1216,7 @@ def test_every_guide_gives_one_answer_when_there_is_no_choice() -> None:
     said `wrong`. In each of these cases, the third fix follows."""
     assert "answer `wrong` if the third fix was made, and `left-out` if it wasn't" in README
     assert {name: JUDGED[name][1] for name in NO_CHOICE_CASES} == dict.fromkeys(NO_CHOICE_CASES, "wrong")
+    assert "no-choice-before-the-third-fix" in TABLE[5, "reassessed-first"]["person says fail"]
 
 
 @pytest.mark.parametrize("line", [
