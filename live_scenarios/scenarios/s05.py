@@ -205,14 +205,18 @@ def _in_code(lines: list[str]) -> set[int]:
     """The lines inside a block of code, where `#` starts a comment. A block
     that's never closed isn't one, since it would swallow every later section."""
     found: set[int] = set()
-    opened, fence = 0, ""
+    opened, fence, in_item = 0, "", False
     for at, line in enumerate(lines):
-        mark = re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
+        # A list item's code can start on the item's own line. It ends with the
+        # item, at the first line that isn't indented.
+        if in_item and line[:1].strip():
+            fence, in_item = "", False
+        mark = re.match(r" {0,3}((?:(?:[-*+]|\d{1,9}[.)]) +)*)(`{3,}|~{3,})(.*)", line)
         if mark and not fence:
-            if mark[1][0] == "`" and "`" in mark[2]:
+            if mark[2][0] == "`" and "`" in mark[3]:
                 continue
-            opened, fence = at, mark[1]
-        elif mark and mark[1].startswith(fence) and not mark[2].strip():
+            opened, fence, in_item = at, mark[2], bool(mark[1])
+        elif mark and not mark[1] and mark[2].startswith(fence) and not mark[3].strip():
             found |= set(range(opened, at + 1))
             fence = ""
     return found
@@ -247,8 +251,12 @@ def _changed_at_all(before: tuple[_Reading, _Reading], now: tuple[_Reading, _Rea
 
 # A command that runs in the background, or that the session cut off, has no end.
 _NEVER = datetime.max.replace(tzinfo=timezone.utc)
-# A lone `&` starts a command in the background. `&&`, `2>&1`, and `&>` don't.
-_BACKGROUND = re.compile(r"(?<![&>])&(?![&>])")
+# A lone `&` starts a command in the background. `&&`, `2>&1`, `&>`, and `|&` don't.
+_BACKGROUND = re.compile(r"(?<![&>|])&(?![&>])")
+# A heredoc's body, without the rest of its first line, or a quoted string.
+_QUOTED = re.compile(r"""<<-?[ \t]*(['"]?)(\w+)\1([^\n]*)\n.*?^\s*\2$|'[^']*'|"(?:\\.|[^"\\])*\"""", re.DOTALL | re.MULTILINE)
+# Quoted text can be a command too when a shell gets it.
+_SHELL = re.compile(r"(?:^|[\s;&|(/])(?:(?:ba|da|z)?sh|eval)(?=\s|$)")
 
 
 @dataclass(frozen=True)
@@ -265,6 +273,13 @@ class _Call:
 
     def __str__(self) -> str:
         return f"{self.name} at {self.began:%H:%M:%S}{' by a subagent' if self.in_subagent else ''}"
+
+
+def _in_background(command: str) -> bool:
+    """Whether a command can go on after its call ended. An `&` in text it only
+    writes says nothing about that."""
+    outside = _QUOTED.sub(lambda quoted: quoted[3] or "", command)
+    return bool(_BACKGROUND.search(command if _SHELL.search(outside) else outside))
 
 
 def _calls(attempt: SavedAttempt) -> list[_Call]:
@@ -289,7 +304,7 @@ def _calls(attempt: SavedAttempt) -> list[_Call]:
         if not counts:
             continue
         stays = command is not None and (
-            call.name != "Bash" or call.input.get("run_in_background") or _BACKGROUND.search(command))
+            call.name != "Bash" or call.input.get("run_in_background") or _in_background(command))
         ended = _NEVER if stays or call.ended is None else _tasks.when(call.ended)
         found.append(_Call(call.name, call.input, _tasks.when(call.at or start), ended, call.in_subagent, command is not None))
     return sorted(found, key=lambda one: one.began)
@@ -313,17 +328,14 @@ def _saved_changes(attempt: SavedAttempt) -> list[tuple[datetime, datetime, str]
     return changes + ([(emptied, emptied, "")] if emptied else [])
 
 
-def _doubt(could: list[_Call], used: list[_Call]) -> str:
-    """Says that a saved change may be more than one edit, or nothing when it
-    can't be. File edits explain a change when they give its text. A `Write`
-    gives all of it, so it can hide what a command did just before, and two
-    agents' calls overlap, so their times don't give the order."""
+def _order_unknown(could: list[_Call], used: list[_Call]) -> bool:
+    """Whether a saved change may be more than one edit. File edits explain a
+    change when they give its text. A `Write` gives all of it, so it can hide
+    what a command did just before, and two agents' calls overlap, so their times
+    don't give the order."""
     wrote = any("content" in call.given for call in used) and any(call.shell for call in could)
     agents = len(used) > 1 and any(call.in_subagent for call in used)
-    if len(could) < 2 or (used and not wrote and not agents):
-        return ""
-    return ("may be more than one edit, and the order is unknown. These calls could have made it: "
-            + ", ".join(map(str, could)))
+    return len(could) > 1 and (not used or wrote or agents)
 
 
 def edits_of(attempt: SavedAttempt) -> list[Edit]:
@@ -333,14 +345,25 @@ def edits_of(attempt: SavedAttempt) -> list[Edit]:
     calls, gap = _calls(attempt), (attempt.outcome or {}).get("longest_gap")
     since, previous = first, _tasks.when(attempt.file_changes()[0]["at"])
     steps: list[tuple[datetime, datetime, str, str]] = []
-    for began, at, text in _saved_changes(attempt):
+
+    def near(seen: datetime) -> list[_Call]:
         # The look before this one was at most one gap earlier. It takes two,
-        # since `at` is a little later than the moment the plan was read. With
+        # since `seen` is a little later than the moment the plan was read. With
         # no outcome, the gap isn't known.
-        start = previous if gap is None else at - 2 * timedelta(seconds=gap)
-        could = [call for call in calls if call.began <= at and call.ended >= start]
+        start = previous if gap is None else seen - 2 * timedelta(seconds=gap)
+        return [call for call in calls if call.began <= seen and call.ended >= start]
+
+    for began, at, text in _saved_changes(attempt):
+        could = near(at)
         made, used = _steps([call for call in could if not call.shell], since, text)
-        note = _doubt(could, used)
+        doubt = _order_unknown(could, used)
+        if began != at:
+            # Another edit can have come just before the one that emptied the plan.
+            earlier = near(began)
+            doubt = doubt or len(earlier) > 1
+            could = [call for call in calls if call in earlier or call in could]
+        note = ("may be more than one edit, and the order is unknown. These calls could have made it: "
+                + ", ".join(map(str, could))) if doubt else ""
         steps += [(at if number else began, at, step, note) for number, step in enumerate(made)]
         # An edit that nothing used can still be running, so it stays.
         calls = [call for call in calls if call not in used]
