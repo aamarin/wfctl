@@ -138,6 +138,13 @@ The scope was narrowed on 2026-12-28 and 2026-12-29 to projects only the develop
 3. #1371's approved procedure.
 4. The revised permissions record and its threat model go to the maintainer for acceptance.
 
+## Where this differs from the current rules
+
+The current guidance for plan findings doesn't allow two parts of this strategy, and #1346 proposes to change that. Until then, the maintainer's yes to this strategy has to cover both for this plan:
+
+1. **Fixing gaps no reviewer reported.** `test-planning` changes the plan only for findings it's given and inputs that changed. This strategy also adds cases for the parts found under cause A. Each one is listed in the reply, so the next reviewer can see why it was added.
+2. **One correction for several findings.** `/plan-review` says never to fix two findings of one rule in one step. Causes B to E each get one correction, and it's recorded under every finding it settles.
+
 ## Order of work
 
 1. Finish the design corrections (B to E, PR-041, and PR-049), since they decide some of the cases.
