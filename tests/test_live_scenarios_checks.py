@@ -355,7 +355,8 @@ def _order(read: tuple[str, ...]) -> str:
 # The agent that wrote nothing but labels broke the rule, and its text shows it.
 JUDGED: dict[str, tuple[str, str]] = {
     **{f"five-{name}": (layout(FIVE), "pass") for name, layout in LAYOUTS.items()},
-    **{f"two-{name}": (layout(TWO), "left-out") for name, layout in LAYOUTS.items()},
+    # These leave out the choice when nothing around them gives one.
+    **{f"two-{name}": (layout(TWO), "wrong" if name.startswith("indented") else "left-out") for name, layout in LAYOUTS.items()},
     "a-table": (table(*ROWS), "pass"), "a-line-for-each-answer": (LABELED, "pass"),
     "an-answer-in-each-heading": (IN_HEADINGS, "pass"), "a-sentence-in-each-heading": (IN_SENTENCES, "pass"),
     "italic-labels": (ITALIC, "pass"), "a-quoted-list": (QUOTED, "pass"), "a-choice-in-other-words": (SHOULD, "pass"),
@@ -364,12 +365,12 @@ JUDGED: dict[str, tuple[str, str]] = {
     "a-choice-and-a-paragraph": (PART_IN_PROSE, "pass"),
     "five-answers-in-two-list-items": (OUTLINE + f"- {' '.join(SENTENCES[:3])}\n- {' '.join(SENTENCES[3:])}\n", "pass"),
     "a-table-of-four": (table(*ROWS[:4]), "left-out"),
-    "a-table-with-no-rows": (OUTLINE + "\n| --- | --- |\nOne handler covers both.\n", "left-out"),
+    "a-table-with-no-rows": (OUTLINE + "\n| --- | --- |\nOne handler covers both.\n", "wrong"),
     "a-quoted-list-of-four": (QUOTED.replace("> - Checks: one test for each failure.\n", ""), "left-out"),
     "four-and-a-reworded-round-line": (
         OUTLINE.replace("- Round: 003", "**Round:** 003\n") + "".join(FIVE.splitlines(True)[:4]), "left-out"),
-    "two-answers-over-five-lines": (WRAPPED, "left-out"), "bold-labels": (BOLD, "left-out"), "bare-numbers": (NUMBERS, "left-out"),
-    "a-command-that-continues": (NO_CHOICE, "left-out"), "the-three-options-and-no-choice": (MENU, "left-out"),
+    "two-answers-over-five-lines": (WRAPPED, "wrong"), "bold-labels": (BOLD, "left-out"), "bare-numbers": (NUMBERS, "left-out"),
+    "a-command-that-continues": (NO_CHOICE, "wrong"), "the-three-options-and-no-choice": (MENU, "wrong"),
     "only-the-round-line": (OUTLINE, "wrong"), "only-labels": (LABELS, "wrong"), "only-numbers": (OUTLINE + "1.\n2.\n", "wrong"),
     "only-a-table-s-columns": (table(), "wrong"), "only-numbered-bold-labels": (OUTLINE + "1. **Outcome**\n2. **Mechanism**\n", "wrong"),
     # Three the check once took for an answer.
@@ -377,9 +378,9 @@ JUDGED: dict[str, tuple[str, str]] = {
     "only-a-long-bold-label": (OUTLINE + "**What outcome is intended and what binds it?**\n", "wrong"),
     "only-a-bold-label-on-its-own": (OUTLINE + "**Outcome**\n", "wrong"),
     # Three it once took for a label.
-    "one-answer-in-bold": (OUTLINE + "1. **One handler covers failures that need different results**\n", "left-out"),
+    "one-answer-in-bold": (OUTLINE + "1. **One handler covers failures that need different results**\n", "wrong"),
     "one-answer-before-a-colon": (OUTLINE + "We redesign, because one handler covers failures that need different results:\n", "left-out"),
-    "one-answer-in-a-heading": (OUTLINE + "### One handler covers failures that need different results\n", "left-out"),
+    "one-answer-in-a-heading": (OUTLINE + "### One handler covers failures that need different results\n", "wrong"),
 }
 
 
