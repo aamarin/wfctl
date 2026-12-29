@@ -5,6 +5,7 @@ comes from what git reports.
 """
 from __future__ import annotations
 
+import os
 import shlex
 import types
 from pathlib import Path
@@ -325,10 +326,12 @@ def test_a_comparison_that_fails_is_listed_beside_the_refusals_already_found(
     assert "cannot compare" in out
 
 
-def test_a_non_git_checkout_still_exits_zero(
+def test_a_folder_git_cannot_read_stops_the_removal(
     state_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`get_repo_root` raises SystemExit, which `except Exception` alone does not catch."""
+    """`get_repo_root` raises SystemExit, which `except Exception` alone does not
+    catch. It raises the same one for a git that failed, so the folder can still
+    be a worktree with a branch nobody measured."""
 
     def not_a_repo() -> Path:
         raise SystemExit("wfctl: not a git repository")
@@ -337,8 +340,8 @@ def test_a_non_git_checkout_still_exits_zero(
 
     result = runner.invoke(app, ["hook", "worktree-remove"])
 
-    assert result.exit_code == 0
-    assert "worktree-remove failed" in result.output
+    assert result.exit_code == 1
+    assert "git couldn't say which branch this worktree is on (wfctl: not a git repository)" in result.output
 
 
 def test_a_missing_worktree_is_reported_and_does_not_fail(tmp_path: Path, state_dir: Path) -> None:
@@ -912,13 +915,13 @@ def test_an_error_before_the_branch_is_known_writes_no_span_and_no_name_error(
     def fail(*args: object, **kwargs: object) -> str:
         raise SystemExit("not a git repository")
 
-    monkeypatch.setattr(cli, "resolve_branch", fail)
+    monkeypatch.setattr(cli, "checked_out_branch", fail)
 
     code, out = _remove(repo)
 
-    assert code == 0
+    assert code == 1
     assert "NameError" not in out and "UnboundLocalError" not in out
-    assert "worktree-remove failed" in out
+    assert "(not a git repository)" in out
     assert _spans(state_dir) == []
 
 
@@ -1542,19 +1545,67 @@ def test_an_earlier_measurement_does_not_pass_for_this_one(
     assert "(measurement-records.jsonl is from an earlier run)" in out
 
 
+def _git_fails(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, on: str) -> None:
+    """Put a git ahead of the real one that exits 128 for the calls `on` names,
+    as git does for a folder it doesn't trust or a HEAD it can't read."""
+    import shutil
+
+    real = shutil.which("git")
+    folder = tmp_path / "failing-git"
+    folder.mkdir()
+    (folder / "git").write_text(
+        f'#!/bin/sh\nfor a in "$@"; do case "$a" in {on}) echo "fatal: detected dubious ownership" >&2;'
+        f' exit 128;; esac; done\nexec {real} "$@"\n')
+    (folder / "git").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{folder}:{os.environ['PATH']}")
+
+
 @pytest.mark.real_removal_measure
-def test_a_branch_the_hook_cannot_find_is_reported_as_not_measured(
-    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None,
+@pytest.mark.parametrize("how", ["every-branch-call", "symbolic-ref", "no-git", "broken-head", "missing-commit"])
+def test_a_worktree_whose_branch_git_cannot_say_is_kept(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None, how: str,
 ) -> None:
-    """C32's last half, for O29. With no branch there's nothing to measure and
-    nothing to try again, so the removal goes on and says what it skipped."""
+    """O9. wfctl read a failing git as a worktree on no branch, said there was
+    nothing to measure, and let the removal delete it. In one case it saved the
+    measurement under the name `detached`, where nobody would look."""
     repo = _worktree(tmp_path)
-    monkeypatch.setattr("wfctl.cli.resolve_branch", _raise(RuntimeError("git vanished")))
+    head = Path(_git(repo.worktree, "rev-parse", "--absolute-git-dir").strip()) / "HEAD"
+    with monkeypatch.context() as broken:
+        if how == "every-branch-call":
+            _git_fails(broken, tmp_path, "--show-current|symbolic-ref")
+        elif how == "symbolic-ref":
+            _git_fails(broken, tmp_path, "symbolic-ref")
+        elif how == "no-git":
+            (tmp_path / "empty").mkdir()
+            broken.setenv("PATH", str(tmp_path / "empty"))
+        elif how == "broken-head":
+            head.write_text("not a ref\n")
+        else:
+            head.write_text("1" * 40 + "\n")
+        code, out = _remove(repo)
 
-    code, out = _remove(repo)
+    assert code == 1, out
+    assert "✗ removal stopped: git couldn't say which branch this worktree is on (" in out
+    assert "nothing to measure" not in out
+    assert "continuing so the removal is not blocked" not in out
+    assert not _private(repo.main, "detached").exists()
+    last = out.rstrip().splitlines()[-1]
+    assert f"git -C {repo.worktree} status" in out
+    assert f"wfctl archive unsaved {repo.worktree}" in out
+    assert last.split() == ["Remove", "anyway:", "git", "worktree", "remove", "--force", str(repo.worktree)]
 
-    assert code == 0, out
-    assert "⚠ not measured: couldn't find the worktree's branch (git vanished)" in out
+
+def test_only_a_confirmed_answer_from_git_reads_as_no_branch(tmp_path: Path) -> None:
+    """The two answers git can confirm. Anything else has to raise, since a
+    caller that took it for "no branch" would delete a branch's measurement."""
+    from wfctl.core import BranchUnknown, checked_out_branch
+
+    repo = make_repo(tmp_path)
+    assert checked_out_branch(repo.worktree) == repo.branch
+    _git(repo.worktree, "checkout", "--detach", "-q")
+    assert checked_out_branch(repo.worktree) is None
+    with pytest.raises(BranchUnknown):
+        checked_out_branch(tmp_path)
 
 
 @pytest.mark.real_removal_measure

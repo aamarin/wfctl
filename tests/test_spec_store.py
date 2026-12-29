@@ -2084,6 +2084,181 @@ def test_a_push_address_that_cannot_be_read_gets_nothing(
     assert f"{BRANCH}/spec.md" not in _remote_files(env.remote)
 
 
+def test_a_rewritten_push_address_is_checked_where_git_sends_to(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O5. Git applies its `insteadOf` rules once to a push address. wfctl asked
+    for the rewritten address and gave it back to Git, which rewrote it again.
+    So with two rules in a row, wfctl checked one repository and the push went to
+    another, along with an old measurement that one didn't have."""
+    env = _store_setup(tmp_path)
+    target = _second_push_address(env, tmp_path, current=True)
+    before = _git(target, "rev-parse", "specs-trunk")
+    _held(env, "another folder")
+    _git(env.here, "push", str(env.remote), "HEAD:refs/heads/specs-trunk")
+    _git(env.here, "fetch")
+    checked = tmp_path / "checked.git"
+    subprocess.run(["git", "clone", "-q", "--bare", str(env.remote), str(checked)], check=True)
+    _git(env.here, "config", "--replace-all", "remote.origin.pushurl", str(env.remote))
+    _git(env.here, "remote", "set-url", "--add", "--push", "origin", "alias:specs")
+    _git(env.here, "config", f"url.{target}.insteadOf", "alias:specs")
+    _git(env.here, "config", f"url.{checked}.insteadOf", str(target))
+    _write(env.spec_dir, "spec.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 1, out
+    assert "holds a measurement, and a push address of origin doesn't have it" in out.splitlines()[0]
+    assert _git(target, "rev-parse", "specs-trunk") == before
+    assert f"{BRANCH}/spec.md" not in _remote_files(env.remote)
+
+
+def test_a_measurement_deleted_since_is_not_sent_to_another_push_address(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O5. The latest files hold no measurement, but a push sends every commit
+    the address lacks, and the one that added it is still in the history."""
+    env = _store_setup(tmp_path)
+    second = _second_push_address(env, tmp_path, current=True)
+    before = _git(second, "rev-parse", "specs-trunk")
+    held = _held(env, "added and then deleted")
+    _git(env.here, "push", str(env.remote), "HEAD:refs/heads/specs-trunk")
+    _git(env.here, "fetch")
+    _write(env.spec_dir, "spec.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 1, out
+    assert out.splitlines()[0].startswith(f"✗ not pushed: commit {held} holds a measurement, and a push address")
+    assert _git(second, "rev-parse", "specs-trunk") == before
+
+
+def _pre_push_hook(env: types.SimpleNamespace, tmp_path: Path) -> Path:
+    """A `pre-push` hook that commits a measurement in the store, as a hook that
+    generates files could, and writes a line to the log this returns."""
+    log = tmp_path / "hook.log"
+    hook = env.here / ".git" / "hooks" / "pre-push"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text(
+        f"#!/bin/sh\necho ran >> '{log}'\nmkdir -p 360-other\necho '{{}}' > 360-other/{_DATA}\n"
+        f"git add -f 360-other/{_DATA}\ngit commit -q -m hook 2>/dev/null\nexit 0\n")
+    hook.chmod(0o755)
+    return log
+
+
+@pytest.mark.parametrize("held", [False, True], ids=["clean", "holds-a-measurement"])
+def test_a_pre_push_hook_runs_only_for_the_push_and_changes_nothing_in_it(
+    tmp_path: Path, held: bool,
+) -> None:
+    """O5. Git runs `pre-push` for a dry run too. A hook can upload files or
+    commit, so it must not run before the check has passed. What it commits
+    during the push wasn't checked, so that can't go out with it."""
+    env = _store_setup(tmp_path)
+    second = _second_push_address(env, tmp_path, current=not held)
+    if held:
+        _held(env, "another folder")
+        _git(env.here, "push", "--no-verify", str(env.remote), "HEAD:refs/heads/specs-trunk")
+        _git(env.here, "fetch")
+    log = _pre_push_hook(env, tmp_path)
+    _write(env.spec_dir, "spec.md")
+
+    result = _store(env)
+
+    if held:
+        assert result.outcome == "holds_measurement"
+        assert not log.exists()
+        return
+    assert result.outcome == "stored", result.message
+    assert log.read_text().split() == ["ran", "ran"]  # once for each address
+    for remote in (env.remote, second):
+        assert f"{BRANCH}/spec.md" in _remote_files(remote)
+        assert _measurements_in(_remote_paths(remote)) == set()
+
+
+@pytest.mark.parametrize("reported", [
+    "", "one address missing", "another commit", "a flag wfctl doesn't know", "no range",
+])
+def test_nothing_is_pushed_when_git_does_not_say_what_would_go_where(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reported: str,
+) -> None:
+    """O5. The check is only as good as the report it reads. One that leaves out
+    an address, or that wfctl can't read, says nothing about what would be sent."""
+    env = _store_setup(tmp_path)
+    second = _second_push_address(env, tmp_path, current=True)
+    before = [_git(remote, "rev-parse", "specs-trunk") for remote in (env.remote, second)]
+    _write(env.spec_dir, "spec.md")
+    real = subprocess.run
+
+    def run(argv: list[str], **kwargs: object) -> object:
+        done = real(argv, **kwargs)  # type: ignore[call-overload]
+        if "--dry-run" not in argv:
+            return done
+        first, _, rest = done.stdout.partition("Done\n")
+        done.stdout = {
+            "": "",
+            "one address missing": first + "Done\n",
+            "another commit": re.sub(r"\.\.[0-9a-f]+", ".." + "0" * 40, done.stdout),
+            "a flag wfctl doesn't know": first + "Done\n" + rest.replace("\n \t", "\n?\t"),
+            "no range": re.sub(r"[0-9a-f]+\.\.[0-9a-f]+", "[updated]", done.stdout),
+        }[reported]
+        return done
+
+    monkeypatch.setattr(_spec_store.subprocess, "run", run)
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    monkeypatch.undo()
+    assert code == 1, out
+    assert "git didn't say what this push would send to each address of origin" in out
+    assert [_git(remote, "rev-parse", "specs-trunk") for remote in (env.remote, second)] == before
+
+
+def test_a_grafts_file_does_not_hide_a_measurement(tmp_path: Path) -> None:
+    """O5. A grafts file changes a commit's parents for `git log`, so one can
+    leave the commit that added a measurement out of the history wfctl reads."""
+    env = _store_setup(tmp_path)
+    base = _git(env.here, "rev-parse", "HEAD").strip()
+    held = _held(env, "added and then deleted")
+    _write(env.here / "360-other", "spec.md")
+    top = _commit(env.here)
+    (env.here / ".git" / "info").mkdir(exist_ok=True)
+    (env.here / ".git" / "info" / "grafts").write_text(f"{top} {base}\n")
+    _write(env.spec_dir, "spec.md")
+
+    result = _store(env)
+
+    assert result.outcome == "holds_measurement", result.message
+    assert result.commits == (held,)
+
+
+def test_a_store_pushes_no_submodule(tmp_path: Path) -> None:
+    """O5. With `push.recurseSubmodules` set, a push also sends a submodule's
+    commits to the submodule's own remote, and wfctl never reads those."""
+    env = _store_setup(tmp_path)
+    inner_remote = tmp_path / "inner.git"
+    subprocess.run(["git", "clone", "-q", "--bare", str(env.remote), str(inner_remote)], check=True)
+    _git(env.here, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(inner_remote), "inner")
+    inner = env.here / "inner"
+    for key, value in (("user.email", "t@example.com"), ("user.name", "T")):
+        _git(inner, "config", key, value)
+    _write(inner, _DATA)
+    _commit(inner)
+    _commit(env.here)
+    _git(env.here, "config", "push.recurseSubmodules", "on-demand")
+    before = _git(inner_remote, "for-each-ref")
+    _write(env.spec_dir, "spec.md")
+
+    result = _store(env)
+
+    assert result.outcome == "stored", result.message
+    assert _git(inner_remote, "for-each-ref") == before
+
+
+def test_the_command_that_lists_addresses_quotes_the_remotes_name() -> None:
+    """Git allows `;` in a remote's name, and the user pastes this command."""
+    assert _spec_store._list_addresses("/a b", "x;y") == "git -C '/a b' remote get-url --push --all 'x;y'"
+
+
 def test_a_staged_measurement_does_not_block_another_branchs_store(tmp_path: Path) -> None:
     """O4. Git refuses a merge while anything is staged, and the message sends
     the user to the branch that owns the folder. Its store found nothing to
