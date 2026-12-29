@@ -650,7 +650,7 @@ Every source the first two scripts read was inside their temporary folders. The 
 
 #### 12. The collector waits for #1305
 
-The method is small enough to run with throwaway scripts once the maintainer approves the procedure, and three questions that decide a collector's value are still open: how much history stays unknown, whether constraints can be found reliably, and whether #1305 finds anything new. We recommend deciding after #1305 reports. Building one now would fix a design before we know what it has to collect.
+The method is small enough to run with throwaway scripts once #1305 may read real history (see "The four problems and their corrections"), and three questions that decide a collector's value are still open: how much history stays unknown, whether constraints can be found reliably, and whether #1305 finds anything new. We recommend deciding after #1305 reports. Building one now would fix a design before we know what it has to collect.
 
 A collector would need these decisions, which are listed here and not designed:
 
@@ -663,7 +663,7 @@ A collector would need these decisions, which are listed here and not designed:
 7. How a preference keeps its link to evidence that can disappear.
 8. Whether any of this belongs in wfctl or in a separate tool.
 
-Once the maintainer approves the corrected procedure, #1305 collects its evidence with throwaway scripts that follow this method. If it finds the method useful, a collector gets its own issue, its own design, and its own approval.
+The maintainer's approval of the procedure isn't enough to start collecting. Once the two prerequisites are met and #1305's analysis is approved, #1305 collects its evidence with throwaway scripts that follow this method. If it finds the method useful, a collector gets its own issue, its own design, and its own approval.
 
 An earlier version of #1304 did design a collector. That design was removed from this branch, because the issue no longer asks for one and most of it no longer fits. Commit `aececb90` is the last one that holds it: the `private-history-selection` record, four design records, and the domain page changes. It's there to read if a later issue finds it useful. It isn't an accepted design, even though the record's status line there says `accepted`, since the maintainer never accepted its amendment.
 
