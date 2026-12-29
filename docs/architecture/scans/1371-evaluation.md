@@ -4,33 +4,29 @@ These rules decide which choices in a repository's history are the developer's o
 
 ## Session 2026-12-29
 
-- Verdict: inconclusive
+- Verdict: satisfied
 - Scope: the rules and the made-up examples below, read against #1371's five acceptance criteria as revised on 2026-12-29.
-- Detail: an independent reader got all 20 expected results from the rules alone. The verdict stays inconclusive because the check also found wording that could give the developer wrong credit (finding 4), and the maintainer hasn't decided on it.
+- Detail: an independent reader got all 28 expected results from the rules at `a15516be` and found no broken criterion. The rules haven't changed since. Nobody has tried them on a real history, which is #1305's work.
 
 ### Coverage
 
 | Row | What was checked | Evidence | Status |
 | --- | --- | --- | --- |
 | 1 | Attribution applies to each decision, and no collaborator or date leaves out a project | Rules 1 and 2, examples 1 to 4 and 18 | Clear |
-| 2 | Original decisions, reasoning about a suggestion, and work by others or agents stay apart, and so do the periods before and after AI | Rules 2 and 3, examples 5 to 8, 18, and 19 | Clear |
+| 2 | Original decisions, reasoning about a suggestion, and work by others or agents stay apart, and so do the periods before and after AI | Rules 2, 3, and 6, examples 5 to 8, 18, 19, 21, 22, 26, and 27 | Clear |
 | 3 | A coding claim cites its change, one commit can hold several decisions, and copies, required conventions, and changes with no alternative don't count | Rules 1, 4, and 5, examples 10 to 14 | Clear |
-| 4 | Disputed, unsupported, and contradictory evidence is Unknown, and exceptions and changed preferences affect a candidate | Rules 2, 5, and 6, examples 3, 8, 9, 14 to 17, and 20 | Clear |
-| 5 | An independent reader gets the expected results, and a wrong attribution rule fails the check | Reader 1 matched all 20 examples. Reader 2, given a wrong rule, got example 3 wrong | Outstanding: finding 4 waits for the maintainer |
+| 4 | Disputed, unsupported, and contradictory evidence is Unknown, and exceptions and changed preferences affect a candidate | Rules 2, 5, and 6, examples 3, 8, 9, 14 to 17, 20, 23 to 25, and 28 | Clear |
+| 5 | An independent reader gets the expected results, and a wrong attribution rule fails the check | A reader matched all 28 examples. In the check before the corrections, another reader was given a wrong rule and got example 3 wrong | Clear |
 
 ### Findings
 
 1. **The earlier rules left out most of the history the skill needs.** They kept only solo projects from before 2023. We didn't loosen them one condition at a time, since each depended on discarding a whole run. The rules below judge each decision instead.
 2. **A script isn't needed to check the rules.** We considered cutting the earlier script down. An agent applies these rules by reading them, so a script would test a second copy and not the text.
 3. **The developer still has to answer for each decision.** Letting a Git identity stand in for the answer would save them time, but it would credit them with a colleague's or an agent's idea.
-4. **The wording still leaves seven points open.** Each could credit the developer with something that isn't theirs, in a case the examples don't cover. No rule has changed since the check:
-   1. Whether decisions that count only for their reasoning can add up to a preference for someone else's solution.
-   2. Whether a reason has to be from the time of the decision.
-   3. What settles a conflict, since repeating the same answer seems to be enough.
-   4. Whether a decision that goes against a candidate has to be the developer's own.
-   5. What a yes does when there are too few decisions for a candidate.
-   6. Whether one pre-AI decision is enough to drop the note about an agent's influence.
-   7. Whether an agent's idea from an earlier project counts as the developer's when they use it again.
+4. **Eight cases could still give the developer wrong credit, and the rules now settle each one.** The first independent check and an audit of the earlier findings showed them, and the maintainer approved the corrections. Examples 21 to 28 cover them, in the same order as the list in `a15516be`.
+5. **Two sentences can be read loosely, and we left them as they are.** The stricter sentence beside each one gives the right result, so no criterion is broken. #1438 has to follow the strict reading:
+   1. Rule 2, item 5 names only an agent's idea. A colleague's idea that the developer reuses isn't theirs either, because rule 2's table asks who came up with it.
+   2. A reason counts only if it's the developer's own. If an agent may have written the PR text under the developer's account, the skill has to ask.
 
 ## The rules
 
