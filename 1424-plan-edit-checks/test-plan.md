@@ -203,6 +203,12 @@ The exception covers only these edits, which no plan reviewer or testing reviewe
 
 As a result, work that a command leaves running with `&`, `coproc`, or a script gets no note, so the list can show two changes as one edit. `live_scenarios/README.md` tells the maintainer not to rely on the order when an earlier command could have left something running. PR-037 and PR-043, which asked for the cases with `&`, no longer apply to the first PR.
 
+### Exception: the rule for two agents' edits was corrected after the last plan review
+
+R6 in `research.md` counted only the edits that were repeated to get the saved text. If a subagent wrote over an edit, the list gave no warning. Codex found this on PR #1468, after the plan reviews. On 2026-12-29, the maintainer approved the fix and its one-sentence change to R6. Their words: "I authorize a narrowly scoped exception to another plan review for the proposed one-sentence correction." (conversation with the implementing agent, 2026-12-29)
+
+No plan reviewer has read that sentence or C41, which tests it.
+
 ### Case evidence
 
 Coverage: branch, `pytest --cov=live_scenarios --cov-branch` on the three test files the change touches, read against the changed lines
@@ -251,6 +257,7 @@ A test with no file named is in `tests/test_live_scenarios_checks.py`. C1 to C33
 | C38 | test_an_edit_just_before_a_plan_was_emptied_and_written_again_gets_the_note, for O3 | failed at 70221bb5: `assert False` where `names('', [...])`; passes at 1b369f3f |
 | C39 | test_code_on_a_list_item_s_line_hides_no_heading, test_code_a_list_item_never_closes_hides_no_heading, and the list cases of test_a_closed_block_of_code_is_where_markdown_says, for O10 | failed at 70221bb5: `assert 'not reached' == 'pass'` and `assert {4} == {7}`. The list item that's never closed, and the one inside a block, can't fail before; passes at 1b369f3f |
 | C40 | test_one_call_that_could_have_made_the_change_gets_no_note, case ampersand-in-quotes, for O5 | failed at 70221bb5, where it was called `quoted`: `assert (1 == 1 and ['edit 1 ...'] == [])`; passes at 1b369f3f |
+| C41 | test_an_edit_that_a_subagent_wrote_over_leaves_the_order_unknown, for O6 | failed at 6734ccbf: `assert False` where `names('', [...])`, in all three cases; passes at d5866634 |
 
 The code review found the defects behind C38 to C40, so those cases came after the plan reviews too. The other cases with an `&` were removed with its rule.
 
