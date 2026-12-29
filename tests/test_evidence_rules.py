@@ -203,17 +203,20 @@ def test_ai_help_found_during_the_run_leaves_out_the_whole_project(marked: Any) 
     assert er.evaluate(state, IN_OTHER).coding
 
 
+@pytest.mark.parametrize("clean", ["project", "fork"])
 @pytest.mark.parametrize("where", ["project", "fork"])
 @pytest.mark.parametrize("dated, agent, counts", [
     ("before", "ai", False), ("unknown", "ai", False), ("on_or_after", "ai", True),
     ("before", "bot", True), ("unknown", "bot", True)])
-def test_an_ai_sign_on_one_change_leaves_out_its_project(dated: str, agent: str, counts: bool, where: str) -> None:
+def test_an_ai_sign_on_one_change_leaves_out_its_project(dated: str, agent: str, counts: bool, where: str, clean: str) -> None:
     """The code review found that one label covered AI and other bots. A choice still
     counted through a clean change when another one, from before the cutoff, was AI's.
-    A bot leaves out only its own change, and so does a date after the cutoff."""
+    A bot leaves out only its own change, and so does a date after the cutoff. The clean
+    change is tried in the fork too. A project's ID is also its family's name here, so a
+    script that confused the two passed while the clean change was always in the project."""
     marked = record(change=change(dated, agent, id="marked", source=where))
     state = after(sources=(PROJECT, FORK, OTHER))
-    assert er.evaluate(state, choice(record(), marked)).coding is counts
+    assert er.evaluate(state, choice(record(change=change(source=clean)), marked)).coding is counts
     assert er.evaluate(state, choice(record(change=change(source="other", id="clean")), marked)).coding
 
 
@@ -291,6 +294,65 @@ def test_a_failed_final_deletion_discards_the_run() -> None:
     failed = er.discard(after(), "private_found", "project", deleted=False)
     assert failed.run == "interrupted" and failed.reasons == {"private_found"}
     assert er.clean_up(failed, deleted=False) == failed
+
+
+DELETIONS: dict[str, Callable[[Any, bool], Any]] = {
+    "clean_up": lambda s, worked: er.clean_up(s, deleted=worked), "finish": lambda s, worked: er.finish(s, deleted=worked),
+    **{reason: (lambda s, worked, reason=reason: er.discard(s, reason, "project", deleted=worked)) for reason in er.REASONS}}
+"""Every call that reports how a deletion went."""
+
+
+def orders_that_ignore_a_failure(rules: Any) -> tuple[list[tuple], int]:
+    """Every order of up to three events that goes on after a deletion failed, and how
+    many orders had one."""
+    ignored, tried = [], 0
+    for seq in itertools.chain.from_iterable(
+            itertools.product([("crash", None), *itertools.product(DELETIONS, (True, False))], repeat=n) for n in (1, 2, 3)):
+        state, failed, stuck = er.start(SOURCES, earlier=None, rules=rules), False, False
+        try:
+            for name, worked in seq:
+                state = er.crash(state) if name == "crash" else DELETIONS[name](state, worked)
+                failed, stuck = failed or worked is False, worked is False or (stuck and worked is None)
+        except ValueError:
+            if worked:  # such as finishing twice. A failed deletion is never refused.
+                continue
+            stuck = failed = True
+        if not failed:
+            continue
+        tried += 1
+        # A later deletion that worked may end the run, and nothing brings its results back.
+        over = {"interrupted"} if stuck else {"interrupted", "discarded"}
+        left = {"left_behind"} if state.run == "interrupted" else {"deleted"}
+        fixed = er.clean_up(state, deleted=True)
+        if state.run not in over or set(state.evidence) != left or (fixed.run, set(fixed.evidence)) != ("discarded", {"deleted"}):
+            ignored.append(seq)
+    return ignored, tried
+
+
+def test_a_failed_deletion_stops_everything_in_every_order() -> None:
+    """Two security reviewers reported a failed deletion after a run was discarded, and
+    the script still said that everything was deleted and let a new run start. Two earlier
+    fixes had made the caller say how a deletion went, and no test tried one that failed
+    in every state."""
+    ignored, tried = orders_that_ignore_a_failure(er.CORRECTED)
+    assert tried > 5000
+    assert ignored == []
+    off, _ = orders_that_ignore_a_failure(replace(er.CORRECTED, failed_deletion_discards_the_run=False))
+    assert off  # the sweep can fail
+
+
+@pytest.mark.parametrize("name", DELETIONS)
+@pytest.mark.parametrize("was", ["open", "finished", "interrupted", "discarded"])
+def test_a_failed_deletion_blocks_a_new_run_until_one_works(was: str, name: str) -> None:
+    """Step 8: nothing from the run is used, and no other run starts until everything is
+    deleted. That holds whichever call reports the failure, and whatever the run was."""
+    before = {"open": after(), "finished": er.finish(after(), deleted=True), "interrupted": er.crash(after()),
+              "discarded": after(PRIVATE)}[was]
+    stuck = DELETIONS[name](before, False)
+    assert not stuck.kept and not er.evaluate(stuck, choice(record())).judgment
+    with pytest.raises(ValueError, match="no evidence can be read"):
+        er.start(SOURCES, earlier=stuck)
+    assert er.start(SOURCES, earlier=er.clean_up(stuck, deleted=True)).run == "open"
 
 
 def test_after_a_crash_the_next_start_cleans_up_before_it_reads() -> None:
