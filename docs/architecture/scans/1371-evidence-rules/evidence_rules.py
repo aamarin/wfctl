@@ -29,8 +29,11 @@ runs reach a model, and two problems that a `State` can't show:
    that can't be deleted. The copying happens before there's a `State`. Don't call
    `start` until everything that was left is deleted.
 2. A failed deletion from an earlier run that's found after a new run has started. The
-   earlier run's `State` stops, but the new one doesn't know. Stop the new run too, with
-   `discard` and the reason `stopped`.
+   earlier run's `State` stops, but the new one doesn't know. No run can start until the
+   earlier evidence is gone, and `start` checks only the one run it's given. If the new
+   run is still open, call `discard` with the reason `stopped` and `deleted=False`, and
+   `clean_up` with `deleted=True` only once the evidence of both runs is gone. If it has
+   already finished, don't call `start` until the earlier evidence is gone.
 """
 from __future__ import annotations
 

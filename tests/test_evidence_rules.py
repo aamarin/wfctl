@@ -607,7 +607,7 @@ SHOWS = {"The developer's own code": [record()],
 
 
 def test_the_procedures_counting_table_matches_the_script() -> None:
-    """Two copies of a rule drift. The table is what a person follows, and the script is what #1438 plans to call."""
+    """Two copies of a rule drift. The table is what a person follows, and the script is what a tool can check itself against."""
     rows = {shows: (YES[judgment], YES[coding]) for shows, judgment, coding in table_rows(COUNT_HEADER)}
     assert set(rows) == set(SHOWS)
     for shows, records in SHOWS.items():
