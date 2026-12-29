@@ -210,7 +210,50 @@ Depth: full
 
 ## Assessment
 
-Pending: plan review hasn't assessed this plan yet.
+Verdict: gaps
+
+- TR-001 (BLOCKER) No case changes a rule between the display and `save`, so threat T5 goes unshown.
+- TR-002 (BLOCKER) No case gives another answer at the `send` prompt, or checks that nothing is prepared before it.
+- TR-003 (BLOCKER) Scoring is tested only for questions, not for correct candidates, wrong interpretations, or misses.
+- TR-004 (BLOCKER) The change edits `wfctl.json`, and the plan leaves out the policy's `wfctl check config` run.
+- TR-005 (BLOCKER) No source says which time zone decides the cutoff, and C15 uses only UTC. Decides: maintainer.
+- TR-006 (MAJOR) No case covers a missing or unsure answer about where a rule came from.
+- TR-007 (MAJOR) No case checks that the report shows contrary changes.
+- TR-008 (MAJOR) No case checks the three labels in the report.
+- TR-009 (MAJOR) No case covers the limit of ten questions.
+- TR-010 (MAJOR) No case checks that a finished report lists denied projects and the changes left out.
+- TR-011 (MAJOR) C3 would refuse a project with no publication permission, and nothing shows that the scripts publish nothing.
+- TR-012 (MAJOR) No case names an ended permission or a deletion request during a run.
+- TR-013 (MAJOR) AC2's missing code has no obligation, and nothing shows it's listed as a gap.
+- TR-014 (MAJOR) Nothing tests that only the developer can read the private folder.
+- TR-015 (MAJOR) C6 leaves out the size, license headers, and counts, and nothing keeps issue text out.
+- TR-016 (MAJOR) No case compares what's prepared with the list the developer approved.
+- TR-017 (MAJOR) Forks and copies are tested only for AI help, not for the other reasons a project is refused.
+- TR-018 (MAJOR) No case answers "not sure" when asked whose an account is.
+- TR-019 (MAJOR) C68 has no undated AI sign, and no sign from after the cutoff that keeps the project.
+- TR-020 (MAJOR) No case covers a developer who claims only part of a commit.
+- TR-021 (MAJOR) The record's swap test, which shows that no other module applies the rules, isn't in the plan.
+- TR-022 (MAJOR) C71 covers one of the three limits O63 names.
+- TR-023 (MAJOR) The explanations AC4 asks for come from the agent, and only a unit test covers them.
+- TR-024 (MAJOR) C52 doesn't check the project's checks or shared files, and nothing tests the line that puts project rules first.
+- TR-025 (MAJOR) The ten runs in E1 leave out C51's run, and two of them have no case.
+- TR-026 (MAJOR) Threat L1, a private solo project that must be let through, has no obligation of its own.
+- TR-027 (MAJOR) Threat S2, a commit message that claims a confirmed preference, has no case.
+- TR-028 (MAJOR) C69 doesn't cover a description that names both a saved and a rejected rule.
+- TR-029 (MAJOR) No case shows the earlier rejection when a rule comes back from other choices.
+- TR-030 (MAJOR) No case has a finished `SKILL.md` without its report.
+- TR-031 (MAJOR) C55 treats an empty folder as the sign of a missing session, so other files would hide one.
+- TR-032 (MAJOR) The quote check reads files the agent can edit, and no case covers that.
+- TR-033 (MAJOR) C30 has no alternate forms or near miss, although P1 rests on it.
+- TR-034 (MAJOR) No case covers a saved process ID that now belongs to another program.
+- TR-035 (MAJOR) No case covers a damaged `state.json` after a crash, or malformed decisions and exports.
+- TR-036 (MAJOR) P8's reason ignores macOS, which the plan targets and nobody has tried.
+- TR-037 (MAJOR) No case checks that the report says when the layout check didn't run.
+- TR-038 (MAJOR) No case refuses a Gerrit export outside the example.
+- TR-039 (MINOR) SC-008 and SC-009 aren't cited by the obligations that show them.
+- TR-040 (MINOR) The wheel half of C47 can't fail before the code, but it's marked `yes`.
+
+Reviewed: test-plan.md (planned part) 4e5e7fdae4368622e5372747caa0eab089f39177 on 2026-12-29T01:44Z
 
 ## Open clarifications
 

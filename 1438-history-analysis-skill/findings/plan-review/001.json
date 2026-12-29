@@ -1,0 +1,431 @@
+{
+  "format": "findings 1",
+  "group": "plan-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-29T01:52:04Z",
+  "reports": {
+    "plan-review.md": "f49059438e2eca0d46024907508f47ba788924ee0299b1bc42a93bd89d7fe571"
+  },
+  "entries": [
+    {
+      "id": "plan-review.md/001/PR-001",
+      "finding": "PR-001",
+      "severity": "blocker",
+      "status": "open"
+    },
+    {
+      "id": "plan-review.md/001/PR-002",
+      "finding": "PR-002",
+      "severity": "blocker",
+      "status": "open"
+    },
+    {
+      "id": "plan-review.md/001/PR-003",
+      "finding": "PR-003",
+      "severity": "blocker",
+      "status": "open"
+    },
+    {
+      "id": "plan-review.md/001/PR-004",
+      "finding": "PR-004",
+      "severity": "blocker",
+      "status": "open"
+    },
+    {
+      "id": "plan-review.md/001/PR-005",
+      "finding": "PR-005",
+      "severity": "blocker",
+      "status": "open"
+    },
+    {
+      "id": "plan-review.md/001/PR-006",
+      "finding": "PR-006",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "073e18f5db5c40aa1b0bae1d27ef78456b635a4d"
+    },
+    {
+      "id": "plan-review.md/001/PR-007",
+      "finding": "PR-007",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "59d1b2a3f534b6f42c4371aea5fce8c84fea3049"
+    },
+    {
+      "id": "plan-review.md/001/PR-008",
+      "finding": "PR-008",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "dd41b93409c1f30ba2f61cfefb908e97e725dca3"
+    },
+    {
+      "id": "plan-review.md/001/PR-009",
+      "finding": "PR-009",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "a11bf26730d03673521994f9cbc991169bba0cf5"
+    },
+    {
+      "id": "plan-review.md/001/PR-010",
+      "finding": "PR-010",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "edfdc43afdd41579e1d81fa46793201ad6e1053d"
+    },
+    {
+      "id": "plan-review.md/001/PR-011",
+      "finding": "PR-011",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "5959421172e41ce4c294690d1ce97de8ace8a1be"
+    },
+    {
+      "id": "plan-review.md/001/PR-012",
+      "finding": "PR-012",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "3db19d1c87cf2a9ec92e76773012d326626abf9f"
+    },
+    {
+      "id": "plan-review.md/001/PR-013",
+      "finding": "PR-013",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "d81d5785a9343c36f1f797ec8b50b6ff8c31b15e"
+    },
+    {
+      "id": "plan-review.md/001/PR-014",
+      "finding": "PR-014",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "a11095cc595b2f620d164293411ef46995461f46"
+    },
+    {
+      "id": "plan-review.md/001/PR-015",
+      "finding": "PR-015",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "63fad8db38da4f390eee43a2b8a545857bfc287e"
+    },
+    {
+      "id": "plan-review.md/001/PR-016",
+      "finding": "PR-016",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "a11155ce9da8e2b244ce2a823c82825cd5e86efd"
+    },
+    {
+      "id": "plan-review.md/001/PR-017",
+      "finding": "PR-017",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "8938dc6ffe5eba87df322ac5bee46b116c6eaefc"
+    },
+    {
+      "id": "plan-review.md/001/PR-018",
+      "finding": "PR-018",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "c5c6acf074422d8692fd8e5edb089e40ca9cd574"
+    },
+    {
+      "id": "plan-review.md/001/PR-019",
+      "finding": "PR-019",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "6cb5892e84f811e814eec64de71ba920789250c6"
+    },
+    {
+      "id": "plan-review.md/001/PR-020",
+      "finding": "PR-020",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "1d43353d4e76e6f0710fb67c238ecc85545814c5"
+    },
+    {
+      "id": "plan-review.md/001/PR-021",
+      "finding": "PR-021",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "5cca46e674501ca00fd663e9f8cc2b3c7e25217e"
+    },
+    {
+      "id": "plan-review.md/001/PR-022",
+      "finding": "PR-022",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "30c8f83656c8b0e8d1e14ea48b420f98e41ece9c"
+    },
+    {
+      "id": "plan-review.md/001/PR-023",
+      "finding": "PR-023",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "5546f83c060a7496e8daec3f9bb8c8f5c5510576"
+    },
+    {
+      "id": "plan-review.md/001/PR-024",
+      "finding": "PR-024",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "085edde1135b7e77ca94dd19329841e57d618f51"
+    },
+    {
+      "id": "plan-review.md/001/PR-025",
+      "finding": "PR-025",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "8578390eb881f0f5fe6cda25a6833450935e16df"
+    },
+    {
+      "id": "plan-review.md/001/PR-026",
+      "finding": "PR-026",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "0770bca6bf853d77567ae7524b26e5ab6e5beb7e"
+    },
+    {
+      "id": "plan-review.md/001/PR-027",
+      "finding": "PR-027",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "992a0ddd466573be87affedf22be3e2aac996021"
+    },
+    {
+      "id": "plan-review.md/001/PR-028",
+      "finding": "PR-028",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "5028a015584c305b9cbf691fc151282347d680c3"
+    },
+    {
+      "id": "plan-review.md/001/PR-029",
+      "finding": "PR-029",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "9703e5269ccb22b3a67f30dc223b2da398159578"
+    },
+    {
+      "id": "plan-review.md/001/PR-030",
+      "finding": "PR-030",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "62032e661ce2eeccd7c3437555d27a75d83c35f7"
+    },
+    {
+      "id": "plan-review.md/001/PR-031",
+      "finding": "PR-031",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "cb5ec5f28a2eea744beba30842faf0ebe9070074"
+    },
+    {
+      "id": "plan-review.md/001/PR-032",
+      "finding": "PR-032",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "d3b81be8fd5dedfe4589d768db2b5b2b3edd4da8"
+    },
+    {
+      "id": "plan-review.md/001/PR-033",
+      "finding": "PR-033",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "538372537bd8251840f3faaf3ba221f671baca91"
+    },
+    {
+      "id": "plan-review.md/001/PR-034",
+      "finding": "PR-034",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "0b5649b7f8f633776e63805b42b5b11c493ef85d"
+    },
+    {
+      "id": "plan-review.md/001/PR-035",
+      "finding": "PR-035",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "f2ce22fb0488e0fefc0cbdc0cdd50cdb62c9451c"
+    },
+    {
+      "id": "plan-review.md/001/PR-036",
+      "finding": "PR-036",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "8fe36dec9d47614a4ab054b8716d36b89e5161d2"
+    },
+    {
+      "id": "plan-review.md/001/PR-037",
+      "finding": "PR-037",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "db72329ab600f259931bd1ee56f269833d90c1b8"
+    },
+    {
+      "id": "plan-review.md/001/PR-038",
+      "finding": "PR-038",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "b1e699e5435dc41b465bb70f89b20352d1411aed"
+    },
+    {
+      "id": "plan-review.md/001/PR-039",
+      "finding": "PR-039",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "265fbe567022870ad8cc94b5e8d141465a037068"
+    },
+    {
+      "id": "plan-review.md/001/PR-040",
+      "finding": "PR-040",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "756aa2cca056bfba1536b42e59e0d7588bc16d19"
+    },
+    {
+      "id": "plan-review.md/001/PR-041",
+      "finding": "PR-041",
+      "severity": "blocker",
+      "status": "open"
+    },
+    {
+      "id": "plan-review.md/001/PR-042",
+      "finding": "PR-042",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "05551c0bad86d22faafe0b36634f2987fb59142e"
+    },
+    {
+      "id": "plan-review.md/001/PR-043",
+      "finding": "PR-043",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "c455f856f1b324e52da719a45711202280fad4f9"
+    },
+    {
+      "id": "plan-review.md/001/PR-044",
+      "finding": "PR-044",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "29358434e8c7113bce1f36f515d44127c61ec3de"
+    },
+    {
+      "id": "plan-review.md/001/PR-045",
+      "finding": "PR-045",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "213a62d54729aacbda307303728b018bcb4895fe"
+    },
+    {
+      "id": "plan-review.md/001/PR-046",
+      "finding": "PR-046",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "569ce59c27695789f83fd84dc20718950456cb42"
+    },
+    {
+      "id": "plan-review.md/001/PR-047",
+      "finding": "PR-047",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "a451bcd0a861fa83becd2b8b36bc410d336ea204"
+    },
+    {
+      "id": "plan-review.md/001/PR-048",
+      "finding": "PR-048",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "d79c5d4611a5fe24a546352ed97bc0f47a80e0c9"
+    },
+    {
+      "id": "plan-review.md/001/PR-049",
+      "finding": "PR-049",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "74a12adb08c57b101d1eda9be5069e36e15a87be"
+    },
+    {
+      "id": "plan-review.md/001/PR-050",
+      "finding": "PR-050",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "4706c60d5181a5e3edf507409f27d87cd60e74b5"
+    },
+    {
+      "id": "plan-review.md/001/PR-051",
+      "finding": "PR-051",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "0f2db49e3c90557a02d6f92cdd7004103a4d23f7"
+    },
+    {
+      "id": "plan-review.md/001/PR-052",
+      "finding": "PR-052",
+      "severity": "minor",
+      "status": "open",
+      "material": "yes",
+      "material_of": "09c73aa3ae721825d1acb749573dd3e0d995800d"
+    },
+    {
+      "id": "plan-review.md/001/PR-053",
+      "finding": "PR-053",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "5d0753fd472b7953ca28de2358df301e40f03fc6"
+    },
+    {
+      "id": "plan-review.md/001/PR-054",
+      "finding": "PR-054",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "947368ee5571cb14e0150e220dff9865cbd3f4a0"
+    }
+  ]
+}
