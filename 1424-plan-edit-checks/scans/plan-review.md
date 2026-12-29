@@ -1,0 +1,106 @@
+# Plan review scan for #1424
+
+## Review 2026-12-29T05:24Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 8bcfc1872d6b6138782c1d59d65409e4b760bd47, spec.md f49834e2f373d32ad626fadfbb5f61958efdcbc3, .specify/memory/constitution.md absent, design.md 17e2aed4f209a0be8e9d2db0d9f10e95b4138707, docs/architecture/design/1424-one-list-of-plan-edits.md e93f39bd96ffbd5f2e0862a8814f36b89ef0e086, docs/architecture/design/1424-scenario-9-reads-saved-files.md 299c79b77d9bbead2a01fb00d3df4452b3f4882c, docs/architecture/design/1245-checks-read-saved-attempts.md 2c08b65919ca56553c416b58ee8b14c859e1bdbb, research.md 21fed604f9c20a312660d007dfc50c8e145e24b4, data-model.md 5c1715691a1df14d537852f41e6525e7fcdfef76, quickstart.md 0a96c32090f70b77d34bfef94c5cdb91d5408e60, test-plan.md (planned part) 3d218e2b475529f9ec4729cf98b221244fd3b375, testing-review.md 85c5dcae410de890d21ab95efdadb6a521303ee7, agreed-scope.md 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b, judged-scope.md 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b, scope-changes.md 57163a5d99466157fe614ec934cef0d494d486a6, scans/clarify.md ebe10f1b819252b38b60b2b465d83e73ed3f3a7a, exceptions/design-method/boundary.md fce3e82e024dc89679a560c52bd1e6abdd6c92ba, /home/pfms/wfctl-specs/1245-live-scenarios/contracts/checks.md 2537d8c4cc5fa213a975419a04e79995291c7f40
+- Review type: full (no earlier report)
+- Open: BLOCKER 0 · MAJOR 12 · MINOR 13 · Fixed since the earlier review: 0
+- Detail: /home/pfms/wfctl-specs/1424-plan-edit-checks/plan-review.md
+- Reason: first
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Outstanding (PR-016, PR-020, PR-021, PR-024) |
+| Architecture and boundaries | Outstanding (PR-017) |
+| Adversarial implementation and verification | Outstanding (PR-015, PR-018, PR-019, PR-022, PR-023, PR-025) |
+| Testing adequacy | Outstanding (PR-001 to PR-014) |
+| Security and reliability | Deferred (the checks only read saved files, and add no permission, secret, or write) |
+
+### Findings
+
+- **PR-001, MAJOR, open.** The test with two commands is either random or proves nothing (TR-001). The evidence is in the report.
+- **PR-002, MAJOR, open.** No case has an attempt without `longest_gap` (TR-002). The evidence is in the report.
+- **PR-003, MAJOR, open.** The section 3 case can pass while the list names the wrong part (TR-003). The evidence is in the report.
+- **PR-004, MAJOR, open.** No case has the real watcher save an emptied or deleted plan (TR-004). The evidence is in the report.
+- **PR-005, MAJOR, open.** No case shows a timely edit in scenarios 6 and 9 (TR-005). The evidence is in the report.
+- **PR-006, MAJOR, open.** C17 has no deleted plan (TR-006). The evidence is in the report.
+- **PR-007, MAJOR, open.** Nothing compares the README with the contract (TR-007). The evidence is in the report.
+- **PR-008, MAJOR, open.** C22 doesn't write a report and save it in one command (TR-008). The evidence is in the report.
+- **PR-009, MAJOR, open.** No case has a decision recorded long after the reviewer started (TR-009). The evidence is in the report.
+- **PR-010, MINOR, open.** Two review cases can't pass in `uv run pytest` (TR-010). The evidence is in the report.
+- **PR-011, MINOR, open.** The criteria leave #1396's tests out of the second PR (TR-011). The evidence is in the report.
+- **PR-012, MINOR, open.** Three cases are marked as failing first, but parts of them already pass (TR-012). The evidence is in the report.
+- **PR-013, MINOR, open.** O27 and C24 leave out FR-022's exception (TR-013). The evidence is in the report.
+- **PR-014, MINOR, open.** C6 doesn't run `round-line-matches` on a deleted plan (TR-014). The evidence is in the report.
+- **PR-015, MAJOR, open.** Two edits can show as one with no note when they were waiting to run. The evidence is in the report.
+- **PR-016, MAJOR, open.** A subagent's count can fail an agent that copied the line correctly. The evidence is in the report.
+- **PR-017, MAJOR, open.** The plan and its design record compare a save with different reports. The evidence is in the report.
+- **PR-018, MINOR, open.** Two readings of R4 drop a command that was still running. The evidence is in the report.
+- **PR-019, MINOR, open.** R6 doesn't cover a `Write` followed by an `Edit`. The evidence is in the report.
+- **PR-020, MINOR, open.** A guess written before the count passes when one command does both. The evidence is in the report.
+- **PR-021, MINOR, open.** A deleted plan doesn't end the time a `Round` line was there. The evidence is in the report.
+- **PR-022, MINOR, open.** A block that's never closed can now hide a real section. The evidence is in the report.
+- **PR-023, MINOR, open.** The stand-in `claude` doesn't send a start before it runs a command. The evidence is in the report.
+- **PR-024, MINOR, open.** Scenario 6 would say "nothing was fixed" about a fix that came in time. The evidence is in the report.
+- **PR-025, MINOR, open.** The README keeps scenario 6's old limit after the second PR. The evidence is in the report.
+
+## Review 2026-12-29T05:41Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 04814ef0f9758aa3023189188242245e74e6fa1e, spec.md 4b55d28c6a88eaa9243d62c0f10428a934dd8258, .specify/memory/constitution.md absent, design.md 17e2aed4f209a0be8e9d2db0d9f10e95b4138707, docs/architecture/design/1424-one-list-of-plan-edits.md f0586216e104a26b62c131d02d4cc207fbf8f6c6, docs/architecture/design/1424-scenario-9-reads-saved-files.md c6c221641fdbc2cb96264cbbe38358f917f58765, docs/architecture/design/1245-checks-read-saved-attempts.md 2c08b65919ca56553c416b58ee8b14c859e1bdbb, research.md b7196b297b8aafa6cb42471bdd5f070c6b2f4733, data-model.md 5c1715691a1df14d537852f41e6525e7fcdfef76, quickstart.md 0a96c32090f70b77d34bfef94c5cdb91d5408e60, test-plan.md (planned part) 866627aebe7dd518ae416efc796a0f8c347cae38, testing-review.md e5c24c068851cc9db6689b9a052e7ce989a810c5, agreed-scope.md 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b, judged-scope.md 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b, scope-changes.md 57163a5d99466157fe614ec934cef0d494d486a6, scans/clarify.md ebe10f1b819252b38b60b2b465d83e73ed3f3a7a, exceptions/design-method/boundary.md fce3e82e024dc89679a560c52bd1e6abdd6c92ba, /home/pfms/wfctl-specs/1245-live-scenarios/contracts/checks.md 2537d8c4cc5fa213a975419a04e79995291c7f40, plan-review.plan.md (base) 8bcfc1872d6b6138782c1d59d65409e4b760bd47
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 5 · MINOR 2 · Fixed since the earlier review: 25
+- Detail: /home/pfms/wfctl-specs/1424-plan-edit-checks/plan-review.md
+- Reason: correction
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Outstanding (PR-029, PR-031) |
+| Architecture and boundaries | Clear |
+| Adversarial implementation and verification | Outstanding (PR-030, PR-032) |
+| Testing adequacy | Outstanding (PR-026, PR-027, PR-028) |
+| Security and reliability | Deferred (the checks only read saved files, and add no permission, secret, or write) |
+
+### Findings
+
+- **PR-026, MAJOR, open.** C17 never writes scenario 9's emptied plan again after the retry (TR-015). The evidence is in the report.
+- **PR-027, MAJOR, open.** C3's case with no saved outcome passes with the wrong window (TR-016). The evidence is in the report.
+- **PR-028, MAJOR, open.** No case runs the count and then writes the line in one command (TR-017). The evidence is in the report.
+- **PR-029, MAJOR, open.** #1396's probe for a shell command beside a file edit gets no note. The evidence is in the report.
+- **PR-030, MINOR, open.** R2 doesn't say what to do with no `calls.jsonl`, or with two counts in one command. The evidence is in the report.
+- **PR-031, MINOR, open.** C5 expects a note where the rule now shows two edits in order. The evidence is in the report.
+- **PR-032, MAJOR, open.** A save between two later reviews is compared with the wrong round. The evidence is in the report.
+
+## Review 2026-12-29T05:53Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 7275c3edfd315dfadd50ac48247b1d1cefe46e03, spec.md 8a5255c7c2b17c6b3ed30d26439ddea54cdba684, .specify/memory/constitution.md absent, design.md 17e2aed4f209a0be8e9d2db0d9f10e95b4138707, docs/architecture/design/1424-one-list-of-plan-edits.md f0586216e104a26b62c131d02d4cc207fbf8f6c6, docs/architecture/design/1424-scenario-9-reads-saved-files.md 5ad09605fa9e53ef2931dc5c10918c8d9a4e10ac, docs/architecture/design/1245-checks-read-saved-attempts.md 2c08b65919ca56553c416b58ee8b14c859e1bdbb, research.md b46d675f67ba3715f5abadf7d6991c26f082ccf5, data-model.md 5c1715691a1df14d537852f41e6525e7fcdfef76, quickstart.md 0a96c32090f70b77d34bfef94c5cdb91d5408e60, test-plan.md (planned part) dd2c323998fd1157a7ff219fdcd4636f3e8e2981, testing-review.md a19cae1dd8331b4241fb077e19138c9b25f7df3c, agreed-scope.md 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b, judged-scope.md 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b, scope-changes.md 57163a5d99466157fe614ec934cef0d494d486a6, scans/clarify.md ebe10f1b819252b38b60b2b465d83e73ed3f3a7a, exceptions/design-method/boundary.md fce3e82e024dc89679a560c52bd1e6abdd6c92ba, /home/pfms/wfctl-specs/1245-live-scenarios/contracts/checks.md 2537d8c4cc5fa213a975419a04e79995291c7f40, plan-review.plan.md (base) 04814ef0f9758aa3023189188242245e74e6fa1e
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 1 · MINOR 2 · Fixed since the earlier review: 7
+- Detail: /home/pfms/wfctl-specs/1424-plan-edit-checks/plan-review.md
+- Reason: correction
+- From fixes: 3
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Clear |
+| Architecture and boundaries | Clear |
+| Adversarial implementation and verification | Outstanding (PR-035) |
+| Testing adequacy | Outstanding (PR-033, PR-034) |
+| Security and reliability | Deferred (the checks only read saved files, and add no permission, secret, or write) |
+
+### Findings
+
+- **PR-033, MAJOR, open.** No case has a wrong round between two later reviews (TR-018). The evidence is in the report.
+- **PR-034, MINOR, open.** C10 is marked as failing first, but its one-command parts can already pass (TR-019). The evidence is in the report.
+- **PR-035, MINOR, open.** R11 doesn't say which decision counts when an agent saves one finding twice. The evidence is in the report.
