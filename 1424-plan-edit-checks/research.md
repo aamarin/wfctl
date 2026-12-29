@@ -30,7 +30,7 @@ No unknowns are left. Each decision below was checked against the code at 19abd9
 
 ## R5. When a command ends
 
-- **Decision**: `ToolCall` gets `ended`, the time its result came back. A command counts as running until its session ends if it has no result, runs in the background, holds a lone `&`, or runs through a tool other than `Bash`, such as `Monitor`.
+- **Decision**: `ToolCall` gets `ended`, the time its result came back. A command counts as running until its session ends if it has no result, uses the tool's background option, or runs through a tool other than `Bash`, such as `Monitor`. A command's text isn't read for a lone `&`. The maintainer took that rule out on 2026-12-29, since recording which command started each program is planned as separate work and would replace it.
 - **Rationale**: the stream and the transcripts already have a time for each result, and `_add_calls` already receives it.
 
 ## R6. When the list adds the note

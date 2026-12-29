@@ -85,7 +85,7 @@ An agent starts a reviewer without recording a decision for every open finding. 
 
 - The plan is empty for a while and is then written again by another call. The list shows one edit with both times, and scenarios 6 and 9 use the time it was emptied to decide whether the edit came too early.
 - The plan is deleted. `round-line-matches` reads it as a plan with no reassessment, and doesn't break.
-- A command runs in the background. It counts as running until the session ends.
+- A command uses the tool's background option. It counts as running until the session ends. Work that a command leaves running another way, such as with `&` or from a script, gets no note in the first PR, and the README says so.
 - An attempt's outcome was never saved, so it has no longest time between two looks. Every command since the last saved change that isn't known to leave files alone then counts.
 - An agent removes a `Round` line, or the whole plan, and writes the line again later. The later time counts.
 - One command writes a guessed `Round` line and then runs the count. The check fails it, even if the guess is right.
