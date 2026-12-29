@@ -46,18 +46,20 @@ Consider the full authorized history, including shared projects and recent work.
 
 ### Rule 2. Find out who made the decision
 
-The history suggests which decisions to ask about, and the developer's answer settles each one. A Git identity shows only whose name is on a commit. The developer can answer from a list, with one answer for each decision, and a line without an answer stays Unknown.
+The history suggests which decisions to ask about, and the developer's answer settles each one, unless the history disagrees with it (item 2). A Git identity shows only whose name is on a commit. The developer can answer from a list, with one answer for each decision, and a line without an answer stays Unknown.
 
 | What the developer did at the time | What it supports |
 | --- | --- |
 | Came up with the solution | A claim that they prefer it |
-| Gave their own reason for accepting, changing, or rejecting a suggestion from an agent or another person | A claim about that reasoning, and not that the solution was their idea |
+| Gave their own reason for accepting, changing, or rejecting a suggestion from an agent or another person | A claim about that reasoning, and not that the solution was their idea or that they prefer it |
 | Approved, merged, or followed a suggestion with no reason of their own | Nothing |
 | Nothing, because someone else or an agent decided | Nothing |
 
 1. **A claim covers only the part the developer decided.** For example, if they designed a function and an agent wrote it, the design can count, and the variable names can't.
-2. **Conflicting evidence is Unknown.** That covers two answers that disagree, and an answer that disagrees with the history. The developer can settle it with a new answer after they see both sides.
+2. **Conflicting evidence is Unknown.** That covers two answers that disagree, and an answer that disagrees with the history. The developer can settle it only by explaining the conflicting record after they see both sides. Repeating the answer isn't enough.
 3. **Agreeing with a decision now doesn't change who made it then.**
+4. **A reason counts only if the history recorded it at the time.** A reason the developer gives today is kept as today's explanation. It can explain an exception, but it can't make an accepted suggestion count.
+5. **Reusing an agent's idea doesn't make it the developer's.** That includes an idea from another project. Only the developer's own reason for reusing it can count.
 
 ### Rule 3. Label the period
 
@@ -65,9 +67,9 @@ Label each decision that counts as pre-AI, AI-assisted, or unknown:
 
 1. **Pre-AI:** it's from before the developer started using AI on that project, and nothing shows that AI was used.
 2. **AI-assisted:** it's from after they started, or something shows that AI was used.
-3. **Unknown:** the start date or the decision's date is missing.
+3. **Unknown:** the start date or the decision's date is missing, and nothing shows that AI was used.
 
-The label doesn't decide whether the decision counts. If every decision behind a candidate is AI-assisted or unknown, the candidate says that an agent may have influenced it.
+The label doesn't decide whether the decision counts. If more than half of the decisions behind a candidate are AI-assisted or unknown, the candidate says that an agent may have influenced it.
 
 ### Rule 4. Leave out what wasn't an independent choice
 
@@ -88,15 +90,19 @@ If the cited change can't be read anymore, the decision becomes Unknown, and the
 
 ### Rule 6. Turn decisions into a candidate
 
-A candidate needs enough independent decisions that count. #1305 proposes three, and nobody has validated a number. With fewer, it's a question for the developer.
+A candidate needs enough independent decisions that count. #1305 proposes three, and nobody has validated a number. With fewer, it's a question for the developer. If they say yes, it's saved as their own statement, and the profile says that the history didn't show it.
+
+Decisions that count only for their reasoning can support a candidate about that reasoning. However many there are, they never support a preference for a solution someone else proposed.
 
 Each candidate shows the developer:
 
 1. **The pattern and where it applies,** with the decisions behind it and their periods.
-2. **Every decision that goes against it.** If a condition explains one, it's an exception. If later decisions go the other way, the preference may have changed.
+2. **Every decision of the developer's own that goes against it.** Someone else's decision doesn't. If a condition explains one, it's an exception. If later decisions go the other way, the preference may have changed.
 3. **The reason, marked as a guess,** unless the developer gave it. A pattern shows what they did and doesn't show why.
 
 The developer confirms, narrows, rejects, or defers the candidate, and says whether it still applies. Only a confirmed candidate that still applies becomes guidance. A rejected one stays rejected.
+
+If a decision behind saved guidance turns out not to be the developer's, that guidance stops being active. It becomes active again only after the remaining decisions are reassessed and the developer confirms it again.
 
 ## Examples
 
@@ -124,6 +130,14 @@ Everything here is made up. Unless a row says otherwise, the developer said the 
 | 18 | In one project, the developer started using AI in 2023. They made one decision in 2019 and one in 2025, and nothing shows AI use in either |
 | 19 | An agent proposed an event queue. The developer accepted it and wrote that retries had to survive a restart |
 | 20 | Three decisions that count support a preference. The developer rejects it when they see it |
+| 21 | In three projects, an agent proposed an event queue. Each time, the developer accepted it and wrote in the PR that retries had to survive a restart |
+| 22 | An agent suggested a cache, and the developer merged it without a comment. Today, they say they accepted it because it was easy to remove |
+| 23 | A commit message says that an agent proposed the design. The developer says the design was theirs. They see the message and repeat their answer |
+| 24 | Three decisions that count use composition. Later, Lee used inheritance in the same project |
+| 25 | A candidate needs three decisions in this scan. Two that count pass dates in as arguments, and the developer says yes when asked whether they prefer that |
+| 26 | Four decisions that count validate input at the edge of the system. One is pre-AI, and three are AI-assisted |
+| 27 | An agent proposed a result type in one project. The developer used the same idea in a second project and gave no reason |
+| 28 | Saved guidance rests on three decisions that count. The developer then finds out that Lee made one of them |
 
 ### Expected results
 
@@ -149,11 +163,19 @@ Everything here is made up. Unless a row says otherwise, the developer said the 
 | 18 | Both count. The first is pre-AI, and the second is AI-assisted | 1, 3 |
 | 19 | Counts for the reasoning about restarts, and not for the idea of a queue. It's AI-assisted | 2, 3 |
 | 20 | No guidance | 6 |
+| 21 | A candidate about retries surviving a restart, and not about preferring event queues | 2, 6 |
+| 22 | Doesn't count. The reason is kept as today's explanation | 2 |
+| 23 | Unknown | 2 |
+| 24 | A candidate for composition. Lee's decision isn't listed against it | 6 |
+| 25 | Saved as the developer's own statement, and not as something the history showed | 6 |
+| 26 | A candidate that says an agent may have influenced it | 3, 6 |
+| 27 | Doesn't count | 2 |
+| 28 | The guidance stops being active until the other two decisions are reassessed and the developer confirms it again | 6 |
 
 ### How to check the rules
 
-1. Give an independent reader the rules and the first table, without the expected results. They work out every row, and each difference is recorded.
-2. Give a second reader the same material with one sentence of rule 2 changed, so that a Git identity proves who made a decision. Example 3 then has to come out as "counts". If it doesn't, the check can't catch a wrong attribution, and it isn't good enough.
+1. Give an independent reader the rules and the first table, with the assumptions above it and without the expected results. They work out every row, and each difference is recorded.
+2. Give a second reader the same material, changed so that a Git identity proves who made a decision even without an answer. Change every sentence that says otherwise. Example 3 then has to come out as "counts". If it doesn't, the check can't catch a wrong attribution, and it isn't good enough.
 
 ## What this replaces
 
