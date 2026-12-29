@@ -2574,13 +2574,28 @@ def hide_proc(patch: Any = setattr) -> None:
     patch(Path, "read_text", read_text)
 
 
+def write_program(tmp: Path, monkeypatch: pytest.MonkeyPatch, name: str, script: str) -> None:
+    """Put a `name` that runs `script` first on `PATH`."""
+    program = tmp / "bin" / name
+    program.parent.mkdir()
+    program.write_text(f"#!/bin/sh\n{script}\n")
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{program.parent}{os.pathsep}{os.environ['PATH']}")
+
+
 def write_ps(tmp: Path, monkeypatch: pytest.MonkeyPatch, script: str) -> None:
-    """Put a `ps` that runs `script` first on `PATH`."""
-    ps = tmp / "bin" / "ps"
-    ps.parent.mkdir()
-    ps.write_text(f"#!/bin/sh\n{script}\n")
-    ps.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{ps.parent}{os.pathsep}{os.environ['PATH']}")
+    write_program(tmp, monkeypatch, "ps", script)
+
+
+def then_ctrl_c(real: Callable[..., None], sent: Path) -> Callable[..., None]:
+    """`real`, followed by a Ctrl-C and the file `sent`."""
+
+    def run(*args: Any, **kwargs: Any) -> None:
+        real(*args, **kwargs)
+        sent.touch()
+        signal.raise_signal(signal.SIGINT)
+
+    return run
 
 
 def stall_ps(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -3197,6 +3212,64 @@ main()
         assert result.exit_code == 130, result.output
         assert env.record("F1")["reason"] == "wfctl was stopped by SIGINT before this fault ran"
 
+    def test_ctrl_c_during_the_lock_wait_isnt_held_up_by_a_stuck_git(
+        self, env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """wfctl notes a signal while it waits for another run, and then went on
+        to ask git for the commit. A git that never answered held up the stop,
+        with no time limit."""
+        from wfctl.evidence import _fault_copy
+
+        stuck = tmp_path / "stuck"
+        real_git = shutil.which("git")
+        monkeypatch.setattr(_fault_copy.RunLock, "acquire", then_ctrl_c(_fault_copy.RunLock.acquire, stuck))
+        write_program(
+            tmp_path, monkeypatch, "git",
+            f'[ -e "{stuck}" ] && [ "$1" = rev-parse ] && exec sleep 60\nexec "{real_git}" "$@"',
+        )
+        result = runner.invoke(app, ["fault", "run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3"))])
+        assert stuck.exists()
+        assert not isinstance(result.exception, AssertionError), result.exception
+        assert result.exit_code == 130, result.output
+        assert not list(env.faults.glob("F*"))
+
+    def test_ctrl_c_during_the_lock_wait_isnt_held_up_by_a_stalled_ps(
+        self, env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The cleanup after a killed run starts right after the lock wait, and
+        it runs `ps`. The killed run's command is left for the next run."""
+        from wfctl.evidence import _fault_copy
+
+        live = subprocess.Popen(["sleep", "60"], start_new_session=True)
+        try:
+            lock = env.faults / "run.lock"
+            lock.parent.mkdir(parents=True, exist_ok=True)
+            lock.write_text(json.dumps(leftover(
+                env, child_pgid=live.pid, child_started=_fault_copy.leader_started(live.pid),
+            )))
+            before = lock.read_text()
+            patch = str(env.patch("a", "src/mod.py", "x * 2", "x * 3"))
+            with monkeypatch.context() as stalled:
+                stalled.setattr(_fault_copy, "_PS_SECONDS", 60)
+                hide_proc(stalled.setattr)
+                stall_ps(tmp_path, stalled)
+                sent = tmp_path / "sent"
+                stalled.setattr(_fault_copy.RunLock, "acquire", then_ctrl_c(_fault_copy.RunLock.acquire, sent))
+                result = runner.invoke(app, ["fault", "run", patch])
+            assert sent.exists()
+            assert not isinstance(result.exception, AssertionError), result.exception
+            assert result.exit_code == 130, result.output
+            assert lock.read_text() == before
+            assert live.poll() is None
+            assert not (env.faults / "orphans.json").exists()
+            code, out = fault_cmd("run", patch)
+            assert code == 0, out
+            assert out[0].startswith("✓ F1 killed")
+            assert live.wait(5) == -signal.SIGKILL
+        finally:
+            live.kill()
+            live.wait()
+
     def test_a_run_killed_while_ps_is_stalled_leaves_its_command_to_the_next_run(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
@@ -3211,6 +3284,8 @@ main()
         patch = env.patch("a", "src/mod.py", "x * 2", "x * 3")
         signal.alarm(40)
         with monkeypatch.context() as stalled:
+            # No later run deletes the killed run's temp folder, so it goes here.
+            stalled.setenv("TMPDIR", str(tmp_path))
             ps = stall_ps(tmp_path, stalled)
             proc = start_run_without_proc(patch)
         leader = ps_pid = 0
