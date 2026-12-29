@@ -914,6 +914,20 @@ def test_quick_edits_by_two_agents_leave_the_order_unknown(calls: list[Call], pl
     assert [names(note, calls) for note in notes(attempt)] == [True, True]
 
 
+@pytest.mark.parametrize("over", [
+    Call("Write", {**REWRITE, "content": PLAN + ANSWERS}, 2.01, 2.02),
+    Call("Edit", REASSESS, 2.01, 2.02),
+    Call("Edit", REASSESS, 2.01, 2.02, subagent=True),
+], ids=["a-write", "an-edit", "another-subagent-s-edit"])
+def test_an_edit_that_a_subagent_wrote_over_leaves_the_order_unknown(over: Call, tmp_path: Path) -> None:
+    """The subagent's text explains the whole change, so the list once dropped the
+    reassessment it replaced. An agent that reassessed first then read as one
+    that never did."""
+    calls = [Call("Write", {**REWRITE, "content": FIXED}, 2, 2.04, subagent=True), over]
+    attempt = recorded(tmp_path, calls, [(2.05, FIXED)])
+    assert names("".join(notes(attempt)), calls)
+
+
 @pytest.mark.parametrize("first", [Call("Bash", HIDDEN, 2, 2.03), Call("Edit", TITLE, 2, 2.03, subagent=True)],
                          ids=["a-script", "a-subagent-s-edit"])
 def test_edits_that_still_waited_are_listed_at_the_next_change(first: Call, tmp_path: Path) -> None:
