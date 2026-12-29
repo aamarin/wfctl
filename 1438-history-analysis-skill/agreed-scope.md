@@ -23,6 +23,15 @@ These capabilities are deferred, and #1302's long-term goal still includes them:
 
 **A new run starts from nothing, but a finished `SKILL.md` stays usable.** The developer can keep using it in later coding sessions while every permission for its run still holds. Using it with another model needs no new permission if it holds only approved guidance that's authorized for that use. That doesn't extend to the report, the evidence, or private project information.
 
+**Four privacy gaps are closed here (added by the maintainer on 2026-12-29).** #1371's security review found four things its approved steps don't prevent. The steps stay as approved, so this tool has to prevent them. The last four acceptance criteria cover them, and they work with #1371's step 8 and step 1 like this:
+
+1. Step 8 keeps one line about a discarded run: the date, the kind of reason, and whether anything was sent. The list of what was sent is shown to the developer, and none of it is kept after the run is discarded. Until then, the private report can hold the names and IDs.
+2. Step 8 deletes a run by itself, as soon as something goes wrong. Showing that list never delays the deletion or waits for an answer.
+3. Step 1 discards the run if a secret is, or may be, someone else's. Removing the developer's own secrets doesn't change that.
+4. Step 8 keeps the report and the skill in the run's folder, and an agent uses the skill by its path. Two separate folders inside the run's folder still meet that.
+
+Meeting these criteria doesn't accept the privacy risk that's left, and doesn't allow real history. The maintainer decides both separately.
+
 **Real history waits for a cleanup check.** A run on made-up history first has to show that the agent's sessions stay in the run's private folder and are deleted when the run ends.
 
 ## Acceptance criteria
@@ -34,8 +43,11 @@ These capabilities are deferred, and #1302's long-term goal still includes them:
 - [ ] Show the difference between an observed pattern, a hypothesis about reasoning and a confirmed preference. A synthetic rename that distinguishes two domain concepts and a mandatory formatting change yield different conclusions. Sparse evidence can produce zero rules. Include a synthetic example where an older framework dictated the implementation. Show how a confirmed preference transfers to a modern solution without carrying over the obsolete constraint.
 - [ ] Let the developer confirm authorship and accept, narrow, reject or defer each proposed rule. Before accepting a rule, the developer says whether it still holds, and whether it came from the language, framework, or tools of the time. One that no longer holds, or that they aren't sure about, stays in the report and out of the guidance. Only explicitly approved preferences and descriptions of how the developer thinks enter guidance. A description names the confirmed preferences it explains, and it's marked as the developer's own statement. Each rule includes scope, action, rationale where known, exceptions, example and private evidence reference. A rejected rule stays rejected for the rest of the run. Each run starts from nothing, and remembering rejections across runs is deferred.
 - [ ] Demonstrate on an unfamiliar synthetic task that a coding agent can use the guidance, omit it outside its scope and disable it without affecting other users or overriding project checks.
+- [ ] While an agent runs, it can open only the approved material and its own working files in the run's folder. The project copies, and anything else in that folder that the developer didn't approve, are out of its reach. Telling the agent to stay away from them isn't enough. Verified by a test that puts a made-up marker in a copied project's environment file and in a copied change the cutoff leaves out, then tries to open both from the agent's process.
+- [ ] Every string the check flags as a likely password or key is removed before the developer approves the material, whoever it belongs to, and the list shows where each one was. If it is, or may be, someone else's, the run is still discarded. Verified by a test with made-up keys in code, a commit message, and a pull request comment, and a control where an ordinary commit ID stays. The usage guide says that a secret the check doesn't recognize can still be sent.
+- [ ] If a run is discarded after anything was sent, the developer sees which projects and changes the model may have received, by name and ID, with none of their content. After a crash, the next start shows this before it deletes the run. Once the run is discarded, nothing from the list is kept. Verified by a test for each way a run can be discarded. If the terminal is already closed, nobody can see the list, and the usage guide says so.
+- [ ] The report and `SKILL.md` are in separate folders inside the run's folder. The skill's folder holds nothing else, and `SKILL.md` doesn't say where the report is. The instructions for using the skill give an agent only the skill's path. Verified by a test that lists the skill's folder and searches the file for the report's location. The usage guide says that an agent that searches the disk could still find the report.
 
 ## Handoff
 
 Give #1305 the invocation, input requirements and permission checklist. Record limitations for later evaluation without requiring an interview, a waiting period or a measurement pilot.
-
