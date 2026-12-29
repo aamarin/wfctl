@@ -183,6 +183,22 @@ Every test is in `tests/test_evidence_rules.py`. The rules were narrowed four ti
 | C25 | test_another_explanation_stops_a_choice_from_counting | can't fail before: shows behavior the change keeps; passes at ba5eee4a |
 | C26 | walkthrough: https://github.com/aamarin/wfctl/issues/1371#issuecomment-8169843671 | ran at d28c5482: the comment is dated 2026-12-29, names `ba5eee4a`, and quotes the maintainer's approval from the working session. Steps 1 to 8 are the same as in that commit |
 
+### Tests added after the reviews
+
+The security and code reviews on 2026-12-29 changed the script after ba5eee4a. These tests have no planned case. Coverage at 19e98817 is 197 statements and 66 branches, all covered.
+
+| Test | Evidence |
+| --- | --- |
+| test_ai_help_found_during_the_run_leaves_out_every_fork and test_a_project_and_its_forks_are_left_out_together | 5 failed with the new label and the old rules, in the working tree before e0ac5d2a; passes at 19e98817 |
+| test_a_caller_cant_leave_out_how_a_deletion_went | 4 failed on the script from before ee6778a7; passes at 19e98817 |
+| test_an_ai_sign_on_one_change_leaves_out_its_project | 4 failed at 5ad61ee5; passes at 19e98817 |
+| test_a_choice_found_wrong_during_the_run_has_to_be_relabelled | failed at 5ad61ee5; passes at 19e98817 |
+| test_contributions_that_disagree_are_refused | 2 failed at 5ad61ee5; passes at 19e98817 |
+| test_only_true_or_false_says_how_a_deletion_went | 4 failed at 5ad61ee5; passes at 19e98817 |
+| test_a_yes_that_doesnt_say_what_they_contributed_counts_for_nothing, test_a_run_that_is_still_open_blocks_a_new_one, and test_stopping_an_interrupted_run_leaves_its_cleanup_to_the_next_start | can't fail before: they check rules that already worked. Each one fails in a copy with its rule removed; passes at 19e98817 |
+
+e0ac5d2a and ee6778a7 each commit their tests and code together, although the testing policy asks for the failing test first. The later fixes follow the policy. The maintainer decides whether to accept those two.
+
 ### Gaps
 
 The analysis ran and found no uncovered decision in the changed lines.
