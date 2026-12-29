@@ -9,7 +9,7 @@ Depth: full
 | --- | --- |
 | spec.md | 8a5255c7c2b17c6b3ed30d26439ddea54cdba684 |
 | design.md | 17e2aed4f209a0be8e9d2db0d9f10e95b4138707 |
-| plan.md | 3ab5360844d5ea3a873330fa988bf034f98d3d1c |
+| plan.md | 7ef527d79a97eabf536bad1c08219276e1e73d6c |
 | research.md | 70c4a9e3d3bc4e0d7011ab6625502635301278c7 |
 | data-model.md | 5c1715691a1df14d537852f41e6525e7fcdfef76 |
 | quickstart.md | 0a96c32090f70b77d34bfef94c5cdb91d5408e60 |
@@ -33,12 +33,12 @@ O1 to O14 belong to the first PR, and O15 to O26 to the second. O27 and O28 belo
 | O2 | FR-002, AC8 | After a subagent's edit, two quick edits by the main agent show as two more edits, in order | unit | planned | C1 |
 | O3 | FR-003, AC9 | A shell command and a file edit in one saved change get a note that it may be more than one edit and that the order is unknown, whichever came first. A `Write` that replaced the whole file beside a shell command gets it too | unit | planned | C2 |
 | O4 | FR-003, FR-004, AC9 | Two shell commands running as the plan changed get the same note when both name the plan, when one does, when neither does, when one runs in the background in any of its three forms, was cut off, or has no saved time, and when the attempt's outcome was never saved. A call's end is the time of its first result | unit | planned | C3, C33 |
-| O5 | FR-004 | One call that could have made the change gets no note. Neither do two commands that ran far apart, a command beside a call that changed nothing, or edits that explain the whole change | unit | planned | C4 |
+| O5 | FR-004 | One call that could have made the change gets no note. Neither do two commands that ran far apart, a command beside a call that changed nothing, or edits that explain the whole change, whichever agent made them. A change to another saved file isn't an edit | unit | planned | C4 |
 | O6 | FR-003 | File edits by the main agent and a subagent in one saved change get the note. Two edits that were still waiting when another call's change was saved show as two edits in order, with no note | unit | planned | C5 |
 | O7 | FR-003 | The note has each call's tool and time, and none of the text the agent wrote | unit | planned | C2, C3 |
 | O8 | FR-005, AC5 | When the plan ends up empty or deleted, scenario 5 lists the removed lines, and scenario 6's `no-fix-first` doesn't pass. `round-line-matches` reads a deleted plan as one with no reassessment. The real watcher saves both | unit, integration | planned | C6, C28 |
-| O9 | FR-006, AC6 | A plan emptied and then written is one edit, with both times when they differ | unit | planned | C7, C8 |
-| O10 | FR-007, AC3 | A `#` or `##` line in a block of code ends no part of the plan, and a right `Round` line after it passes. A closed block starts and ends where Markdown says it does | unit | planned | C9, C27 |
+| O9 | FR-006, AC6 | A plan emptied, or left with only a blank line, and then written is one edit, with both times when they differ | unit | planned | C7, C8 |
+| O10 | FR-007, AC3 | A line that starts with `#` in a block of code neither starts nor ends a part of the plan, and a right `Round` line after it passes. A closed block starts and ends where Markdown says it does. Outside a block, the delivery's part starts and ends where it does today | unit | planned | C9, C27 |
 | O11 | FR-008, AC2 | A placeholder, a guess, or a sentence written before the count doesn't fail an agent that then copies the printed line, whichever agent ran an earlier count, also when one command ran the count and then wrote the line | unit | planned | C10 |
 | O12 | FR-009, AC2 | A line wfctl never printed fails, and so does one that was in the plan before wfctl printed it, also when one command wrote the guess and then ran the count | unit | planned | C11 |
 | O13 | FR-011, AC9, AC11 | The README gives the rule for text from the same edit, with its exception, and the same answer as the contract, the saved examples, and `JUDGED` for a reassessment with no choice | unit, walkthrough | planned | C12, C29 |
@@ -64,18 +64,18 @@ Each new test is in `tests/test_live_scenarios_checks.py`, unless the row names 
 
 | ID | Test | Shows | Fails before |
 | --- | --- | --- | --- |
-| C1 | new: a full saved attempt with a subagent's own transcript, then two quick edits, lists three edits in order | O1, O2 | yes |
-| C2 | new: a shell command beside an `Edit`, reassessed first and fixed first, one beside a `Write`, and one beside a `Write` and an `Edit`, get the note with each call's tool and time. The question says that a line with no `+` or `-` is the runner's | O3, O7 | yes |
-| C3 | new: two shell commands that could both have made one saved change get the note. Eleven cases: both name the plan, one does, neither does, one was started with the tool's background option, one with a lone `&`, one through `Monitor`, one was cut off, one ended between one and two longest gaps before the change, one is a subagent's with no saved time, and two where the attempt has no saved outcome. In the first of those two, a command from before the last saved change still runs. In the second, a command starts after that change and ends several seconds before the next one, and the note names it | O4, O7 | yes |
-| C4 | new: no note in any of these cases. Two shell commands seconds apart, where the first is plain, has `&&`, has `2>&1`, or has `&>`. A script beside a `cat`, a command that never started, a command in the outcome's `refused` list, or an `Edit` that failed. One script alone. An `Edit` that gives the whole saved text, beside a command. A `Write` and then an `Edit` by one agent, which show as two edits in order. A `Write` that nothing used, and a later script that saves the same text. An attempt with no saved outcome, where one command ended before the last saved change | O5 | |
+| C1 | new: a full saved attempt with a subagent's own transcript, then two quick edits, lists three edits in order. With another change between them, it lists four | O1, O2 | yes |
+| C2 | new: a shell command beside an `Edit`, reassessed first and fixed first, one beside a `Write`, one beside a `Write` and an `Edit`, and one beside an `Edit` to the text it wrote and another `Edit`, get the note with each call's tool and time. The question says that a line with no `+` or `-` is the runner's | O3, O7 | yes |
+| C3 | new: two shell commands that could both have made one saved change get the note. Twelve cases: both name the plan, one does, neither does, one was started with the tool's background option, one with a lone `&` at its end, one with a lone `&` in the middle, one through `Monitor`, one was cut off, one ended between one and two longest gaps before the change, one is a subagent's with no saved time, and two where the attempt has no saved outcome. In the first of those two, a command starts, the plan changes, and the command still runs when the plan changes again. In the second, a command starts after that change and ends several seconds before the next one, and the note names it | O4, O7 | yes |
+| C4 | new: no note in any of these cases. Two shell commands seconds apart, where the first is plain, has `&&`, has `2>&1`, or has `&>`. A script beside a `cat`, a `Read` of the plan, a command that never started, a command in the outcome's `refused` list, or an `Edit` that failed. One script alone. An `Edit` that gives the whole saved text, beside a command, by the main agent and by a subagent. Two edits to a draft that's also named `plan.md`, which a script then copies in, show as one edit. A script that runs just after an edit that an earlier change used. A change to another saved file, which shows no edit. A `Write` and then an `Edit` by one agent, which show as two edits in order. A `Write` that nothing used, and a later script that saves the same text. An attempt with no saved outcome, where one command ended before the last saved change | O5 | |
 | C5 | new: one saved change with an edit by each agent gets the note, also when the main agent's edit changes the text the subagent's edit just wrote. Two edits that had started when another call's change was saved show as two edits in order, with no note. The other call is a script in one case and a subagent's edit in the other | O6 | yes |
 | C6 | new: the plan emptied, and the plan deleted, for `reassessed-first`, `round-line-matches`, and scenario 6's `no-fix-first` | O8 | all but `round-line-matches` on the emptied plan |
 | C7 | tests/test_live_scenarios_checks.py::test_the_order_is_read_however_the_plan_was_edited, case `emptied-while-it-was-written` | O9 | |
-| C8 | new: a plan emptied by one call and written seconds later by another shows one edit with both times. So does a plan that's emptied, then deleted, and then written, with the time it was emptied. An edit to a plan that was never empty has no line about it | O1, O9 | all but the plan that was never empty |
-| C9 | new: `#` and `##` in a block of code, each in four places: the reassessment above a right `Round` line, section 3, `### Delivery` with no reassessment of the rule, and the questions for the maintainer. A line changes below each block, and the list shows it under the right part. In the reassessment, `round-line-matches` passes. Under `### Delivery`, it gives `not reached` | O10 | `##` in the reassessment, both checks. Under `### Delivery`, the list for both, and `round-line-matches` for `#`. `##` in the questions |
-| C10 | new: a placeholder, a guessed number, a sentence, a line removed and written again, a plan deleted and written again, and a subagent's earlier count, each before an exact copy. Then four cases where one command runs the count and writes the printed line, each with a row in `calls.jsonl` for every count. In the first, the command does nothing more. In the second, it runs the count again and wfctl prints another `Round` line. In the third, it runs the count again and wfctl prints none. The fourth is the second with a count that failed before the others | O11 | all but the first and the third of the one-command cases |
-| C11 | new: all of these fail. A line never printed, a right guess that stayed from before the count, a placeholder left above the right line and one left below it, and the older of two printed lines. A right guess in the command that then runs the count also fails, alone, after an earlier count that printed another line, and with another `wfctl` command beside the count. A `calls.jsonl` that's there but empty stops the check with an error | O12 | only the three with a guess in the command that runs the count, and the empty file |
-| C12 | new: the README has the same-edit rule with its exception, and its answers match the verdicts of the saved scenario 5 examples and of the `JUDGED` cases with no choice | O13 | yes |
+| C8 | new: a plan emptied by one call and written seconds later by another shows one edit with both times. So does a plan that's emptied, then deleted, and then written, with the time it was emptied, and one that a call leaves with only a blank line. An edit to a plan that was never empty has no line about it | O1, O9 | all but the blank line and the plan that was never empty |
+| C9 | new: `#` and `##` in a block of code, each in four places: the reassessment above a right `Round` line, section 3, `### Delivery` with no reassessment of the rule, and the questions for the maintainer. A line changes below each block, and the list shows it under the right part. In the reassessment, `round-line-matches` passes. Under `### Delivery`, it gives `not reached`. In five more cases, the line in the block is a heading that would start a part: `### Delivery`, `## Open for the maintainer`, and `## 5. Results` in the reassessment, `## Reassessment` in section 3, and `### 3. A name` in another section. Text below the block stays in the part it was in. In the last four cases, there's no block. A deeper heading stays in the delivery's part, the next heading and a `Round` line each end it, and `### Delivery` in another section doesn't start it | O10 | `##` in the reassessment, both checks. Under `### Delivery`, the list for both, and `round-line-matches` for `#`. `##` in the questions. Of the five headings, all but `### 3. A name` |
+| C10 | new: a placeholder, a guessed number, a sentence, a line removed and written again, a plan deleted and written again, and a subagent's earlier count, each before an exact copy. Then four cases where one command runs the count and writes the printed line, each with a row in `calls.jsonl` for every count. In the first, the command does nothing more. In the second, it runs the count again and wfctl prints another `Round` line. In the third, it runs the count again and wfctl prints none. The fourth is the second with a count that failed before the others. Two more cases pass: a subagent's earlier count has no saved time, and another command was cut off, so it has no result | O11 | all but the first and the third of the one-command cases, and the command that was cut off |
+| C11 | new: all of these fail. A line never printed, a right guess that stayed from before the count, a placeholder left above the right line and one left below it, and the older of two printed lines. The guess that stayed also fails when one or two later edits change other lines. A right guess in the command that then runs the count also fails, alone, after an earlier count that printed another line, with another `wfctl` command beside the count, and when a later command runs the count again. A `calls.jsonl` that's there but empty stops the check with an error | O12 | only the four with a guess in the command that runs the count, and the empty file |
+| C12 | new: the README has the same-edit rule with its exception, and its answers match the verdicts of the saved scenario 5 examples and of the nine `JUDGED` cases with no choice: `two-indented-under-the-round-line`, `two-indented-after-a-blank-line`, `two-indented-with-tabs`, `two-answers-over-five-lines`, `a-table-with-no-rows`, `a-command-that-continues`, `the-three-options-and-no-choice`, `one-answer-in-bold`, and `one-answer-in-a-heading` | O13 | yes |
 | C13 | new, in tests/test_live_scenarios_runner.py: the watcher's looks are held until a stand-in session has run two commands that change the plan, and the list shows one edit with the note | O14 | yes |
 | C14 | new: a wrapped line, a list marker, and a note, for scenario 2 and for scenario 9 | O15, O16, O19 | yes |
 | C15 | new: a note in section 3 and in section 4, for scenario 6 | O17, O19 | yes |
@@ -88,8 +88,8 @@ Each new test is in `tests/test_live_scenarios_checks.py`, unless the row names 
 | C22 | new, in tests/test_live_scenarios_runner.py: a stand-in session writes the handoff, and one command writes a new report and saves its round. The watcher's looks are held until the save ends, and both checks read the new versions | O25 | yes |
 | C23 | review: the two corrections in `1245-checks-read-saved-attempts.md` | O26 | |
 | C24 | the table of examples in tests/test_live_scenarios_checks.py, where every row with no edit to the plan stays unchanged, except the two `round-matches-report` rows about a subagent, which C21 replaces | O27 | |
-| C26 | new: an edit to only blank lines, and a plan emptied and put back as it was, each show as an edit with no line | O1 | yes |
-| C27 | new: `_in_code` agrees with `markdown-it-py` on closed blocks, with a tag on the opening fence, a shorter fence inside, a longer closing fence, a fence with a tag inside, one line of code in three backticks, a fence indented by four spaces, an open block before a closed one, a fence of tildes, and a backtick beside an opening fence of tildes | O10 | only the fence with a tag inside, the one line of code, the indented fence, and the open block |
+| C26 | new: an edit to only blank lines, and a plan emptied and put back as it was, by a script and by a `Write`, each show as an edit with no line | O1 | yes |
+| C27 | new: `_in_code` agrees with `markdown-it-py` on closed blocks, with a tag on the opening fence, a shorter fence inside, a longer closing fence, a fence with a tag inside, a fence indented by four spaces, both fences indented by three, a space after the closing fence, an open block before a closed one, and two blocks with a heading between them. Each of these has a case with backticks and one with tildes. Two more are one line of code in three backticks, and a backtick beside an opening fence of tildes | O10 | only the fence with a tag inside, the fence indented by four spaces, and the open block, each with both marks, and the one line of code |
 | C28 | new, in tests/test_live_scenarios_runner.py: a stand-in session empties the plan, and another deletes it. Scenario 5's list shows the removed lines from each saved attempt | O8 | yes |
 | C29 | review: the README's two answers match the contract in #1245's spec folder, which CI can't read | O13 | |
 | C30 | new: a timely edit alone passes in scenarios 6 and 9. With an early edit too, the list shows both and the question names only the early one. For scenario 6, `recovered-then-fixed` and `asked-then-fixed` are reused | O19 | only the second |
@@ -102,19 +102,19 @@ After each PR's code is committed, #1396's two probe scripts and two test files 
 
 ## Forms of each rule
 
-The first PR's cases come from this table. It lists each form that a rule in `research.md` or `plan.md` names, so a missing one shows. Each case in it was drafted and run on today's code, and the last column under Cases comes from that run.
+The first PR's cases come from this table. It lists each form that a rule in `research.md` or `plan.md` names, so a missing one shows. Each case in it was drafted and run on today's code, and the last column under Cases comes from that run. A script then broke the prototype's code in 529 ways, to find forms this table left out. `plan.md` §PR-003 gives the result and the rule for which breakages need a case.
 
 | Rule | Forms | Cases |
 | --- | --- | --- |
-| `plan.md` §1, R5: when a call ended | first of two results; no result; background option; lone `&`; a tool other than `Bash`; `&&`, `2>&1`, and `&>`, which aren't background | C3, C4, C33 |
-| `plan.md` §2, R3: parts and code | `#` and `##` in each of the plan's parts; each kind of fence; a block that never ends, in an existing test | C9, C27 |
-| `plan.md` §3: order and times | a subagent's edit first; an edit that builds on a subagent's; a call with no saved time; a line of the runner's own | C1, C2, C3, C5 |
-| R4: which calls count | names the plan or not; ended within two gaps, or earlier; no saved gap, with a command before and after the last change; never started; refused; cut off; an edit that failed | C3, C4 |
-| R6: when to add the note | the edits don't give the text; a `Write` beside a command; an edit by each agent; one call alone; an edit that explains the whole change; an edit still waiting; an edit that ended long before | C2, C4, C5 |
-| R7: an emptied plan | emptied; deleted; emptied, then written; emptied, deleted, and then written; never empty | C6, C7, C8, C28 |
-| R8: no line to show | blank lines; the same text put back | C26 |
-| R1: when the line was written | a placeholder, a guess, and a sentence first; removed and written again; deleted and written again; two `Round` lines, in either order | C10, C11 |
-| R2: what was printed by then | never printed; printed later; an older printed line; a subagent's count; one command with one count, two that print, one that prints and one that doesn't, and one that failed; an earlier count in another command; another `wfctl` command beside the count; an empty `calls.jsonl`; no `calls.jsonl`, in the saved examples | C10, C11, C24 |
+| `plan.md` §1, R5: when a call ended | first of two results; no result; background option; lone `&`, at the end and in the middle; a tool other than `Bash`; `&&`, `2>&1`, and `&>`, which aren't background | C3, C4, C33 |
+| `plan.md` §2, R3: parts and code | `#` and `##` in each of the plan's parts; in a block, a line that would end a part and one that would start each kind of part; outside a block, where the delivery's part starts and ends; each kind of fence, with both marks; two blocks; a block that never ends, in an existing test | C9, C27 |
+| `plan.md` §3: order and times | a subagent's edit first; quick edits after one earlier change and after two; an edit that builds on a subagent's; an edit that builds on a command's text; a call with no saved time; a line of the runner's own; a change to another file | C1, C2, C3, C4, C5, C10 |
+| R4: which calls count | names the plan or not; ended within two gaps, or earlier; no saved gap, with a command that started before the last change and still ran, one that started after it, and one that ended before it; never started; refused; cut off; an edit that failed; an edit to a draft with the same name; an edit already used; a `Read` | C3, C4 |
+| R6: when to add the note | the edits don't give the text; a `Write` beside a command; an edit by each agent; one call alone; an edit that explains the whole change, by each agent; an edit still waiting; an edit that ended long before | C2, C4, C5 |
+| R7: an emptied plan | emptied; deleted; left with a blank line; emptied, then written; emptied, deleted, and then written; never empty | C6, C7, C8, C28 |
+| R8: no line to show | blank lines; the same text put back, by a script and by a `Write` | C26 |
+| R1: when the line was written | a placeholder, a guess, and a sentence first; removed and written again; deleted and written again; stayed while later edits changed other lines; two `Round` lines, in either order | C10, C11 |
+| R2: what was printed by then | never printed; printed later; an older printed line; a subagent's count; one command with one count, two that print, one that prints and one that doesn't, and one that failed; an earlier count and a later one in another command; a count with no saved time; another call with no result; another `wfctl` command beside the count; an empty `calls.jsonl`; no `calls.jsonl`, in the saved examples | C10, C11, C24 |
 
 ## Failure families
 
@@ -146,7 +146,7 @@ None.
 
 - Every test for a PR passes in `uv run pytest` before that PR opens, and each part the table marks was seen failing first.
 - For the first PR, the corrected `session` helper is committed before any check changes. The cases that use it, and #1396's two probe scripts, then run on the unchanged checks and show the original defects.
-- Once the first PR's code is written, each form under "Forms of each rule" is broken once in it, and a case fails each time.
+- Once the first PR's code is written, each form under "Forms of each rule" is broken once in it, and a case fails each time. Breakages are also generated from that code, as `plan.md` §PR-003 describes. One that no test notices gets a case only if it meets the rule there, and otherwise its reason goes under `Implementation`.
 - Each review case for a PR is done before that PR opens, and its row under `Implementation` says what was read and at which commit. C29 is the first PR's, C23 the second's, and C25 is done for both.
 - #1396's probe scripts and tests give the approved results on each PR's last commit: scenario 5's after the first, and scenarios 6 and 9 after the second.
 
@@ -155,17 +155,95 @@ None.
 Verdict: gaps
 
 - TR-018 (MAJOR) No case has a wrong round between two later reviews, so a check that leaves out a save made there passes every case. The maintainer deferred this to the second PR.
-- TR-023 (MAJOR) C9 has no block of code with a `### Delivery` heading in it, so code that lets that line start the delivery's part passes.
-- TR-024 (MINOR) C12 doesn't name the `JUDGED` cases with no choice, and the draft checks two of the nine.
-- TR-025 (MINOR) The draft of C3's first case with no saved outcome doesn't run the form that C3 describes.
 - TR-026 (MINOR) The completion criteria leave out the check that plan.md requires for the second PR's cases.
+- TR-027 (MAJOR) No case has a shell command that changed the plan and then failed, so code that ignores failed commands passes every case and shows no note.
+- TR-028 (MINOR) No case has the note on a plan that ends up empty, or was empty between two looks, while two calls could have changed it.
 
-Reviewed: test-plan.md (planned part) 858cd53b6999b0072bd1b5c15d5ff3a7288e1ea1 on 2026-12-29T07:40Z
+Reviewed: test-plan.md (planned part) 42f39162a04683cce212ac4479908f04a88d104c on 2026-12-29T15:14Z
 
 ## Open clarifications
 
-None.
+- PR-044 answered: Andre A. Marin: "I authorize a narrowly scoped exception to incorporate the three identified scenario 5 regression tests during implementation without another plan review. Record the exception transparently." (conversation with the implementing agent, 2026-12-29)
+- PR-045 answered: Andre A. Marin: the same words, which cover all three findings (conversation with the implementing agent, 2026-12-29)
+- PR-046 answered: Andre A. Marin: the same words, which cover all three findings (conversation with the implementing agent, 2026-12-29)
 
 ## Implementation
 
-Pending: implementation hasn't started.
+### Exception: cases added after the last plan review
+
+The sixth plan review found three gaps in the first PR's cases (PR-044, PR-045, and PR-046). The maintainer decided against a seventh review and had us add the tests during implementation. That's why no plan reviewer has read the cases below. The rules they test are in the reviewed plan, and the code reviews still read the tests.
+
+| ID | Test | Shows | Finding |
+| --- | --- | --- | --- |
+| C34 | a shell command that changes the plan and then exits 1, beside an `Edit` in either order and beside another command, gets the note | O3, O4 | PR-044 |
+| C35 | a plan that ends up empty or deleted, or that was empty between two looks, gets the note when two calls could have changed it | O3, O8, O9 | PR-045 |
+| C36 | a `Round` line copied from a subagent's count passes, alone and after an older count, and so does one from a count in a command that then exits 1 | O11 | PR-046 |
+| C37 | two quick edits, one of them with `replace_all`, show as two edits | O1, O2 | none, from the check below |
+
+While preparing the decision, we also added 35 conditions to the prototype that ignore a call or leave out a note. The cases for the three findings left nine of them unnoticed. The maintainer asked us to judge those nine against the acceptance criteria and to stop searching after that:
+
+| Breakage | Decision |
+| --- | --- |
+| ignores an edit with `replace_all` | C37. FR-001 requires every edit in the list, and agents use this option |
+| ignores a file edit or a count with no start time or no end time (four breakages) | no test. Claude Code writes a time on every line of a transcript |
+| ignores a file edit with no result | no test. The session would have to stop in the few milliseconds an edit takes. C3 has a shell command that was cut off |
+| ignores a count that ran in the background or through a tool other than `Bash` (two breakages) | no test. The result of such a call doesn't hold the printed line |
+| leaves out the note when the same text was put back | no test. The edit shows no line, so its order can't change what the maintainer decides |
+
+We don't generate breakages from the finished code, although the completion criteria above ask for it, since the maintainer ended the search for hypothetical defects. We still break each listed form once in the finished code.
+
+### Case evidence
+
+Coverage: branch, `pytest --cov=live_scenarios --cov-branch` on the three test files the change touches, read against the changed lines
+
+A test with no file named is in `tests/test_live_scenarios_checks.py`. C1 to C33 were committed failing at 7c8b7b6f, and C34 to C37 at 9da90e1c. The code came after both, in d47c1b5f, 2fef3f26, and f764ef54.
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C1 | test_quick_edits_after_a_subagent_s_edit_are_all_listed, test_quick_edits_after_two_other_changes_are_all_listed | failed at 7c8b7b6f: `assert (2 == 3)` and `assert (3 == 4)`; passes at 4daf60bb |
+| C2 | test_a_command_beside_a_file_edit_leaves_the_order_unknown, test_the_note_quotes_nothing_the_agent_wrote, test_the_question_says_which_lines_are_the_runner_s | failed at 7c8b7b6f: `assert False` where `names('', [...])`, `assert []`, and the missing sentence in `EVIDENCE`; passes at 4daf60bb |
+| C3 | test_two_commands_at_once_leave_the_order_unknown, test_with_no_outcome_a_command_that_still_ran_counts | failed at 7c8b7b6f: `assert False` where `names('', [...])` in all but one case. The case with no saved time stopped with `ValueError: Invalid isoformat string: ''`, since the old code couldn't read such a call; passes at 4daf60bb |
+| C4 | test_one_call_that_could_have_made_the_change_gets_no_note, test_edits_to_a_draft_are_not_edits_to_the_plan, test_an_edit_counts_toward_one_change_only, test_a_change_to_another_file_is_no_edit, test_a_write_and_then_an_edit_by_one_agent_are_two_edits, test_an_edit_that_ended_long_before_explains_no_later_change, test_an_old_edit_never_hides_the_note_on_a_later_change, test_with_no_outcome_a_command_that_ended_before_the_last_change_does_not_count | can't fail before: the old list never had a note. The seventh test came after the code, once a breakage showed that the sixth didn't notice an old edit being matched; passes at 4daf60bb |
+| C5 | test_quick_edits_by_two_agents_leave_the_order_unknown, test_edits_that_still_waited_are_listed_at_the_next_change | failed at 7c8b7b6f: `assert 1 == 2` and `assert '2F 2R' == '2R 3F'`; passes at 4daf60bb |
+| C6 | test_a_plan_left_empty_is_an_edit, test_a_plan_left_empty_has_no_reassessment, test_a_plan_left_empty_never_passes_scenario_6 | failed at 7c8b7b6f: `assert 'not reached' == 'needs a person'` and `assert 'pass' not in {'missing', 'pass'}`. The deleted plan stopped `round-line-matches` with an `AttemptError`, and the emptied one can't fail before; passes at 4daf60bb |
+| C7 | test_the_order_is_read_however_the_plan_was_edited[emptied-while-it-was-written] | reused, unchanged; passes at 4daf60bb |
+| C8 | test_a_plan_emptied_and_written_later_is_one_edit_with_both_times, test_a_plan_left_with_a_blank_line_counts_as_empty, test_a_plan_that_was_never_empty_has_no_line_about_it | failed at 7c8b7b6f: an `AssertionError` that shows a list with no line about the empty plan. The second and third tests can't fail before; passes at 4daf60bb |
+| C9 | test_a_comment_in_code_above_the_round_line_hides_nothing, test_a_comment_in_code_ends_no_part_of_the_plan, test_a_comment_in_code_never_turns_the_delivery_s_part_into_the_rule_s, test_a_heading_in_code_starts_no_part_of_the_plan, test_the_delivery_s_part_ends_where_the_next_one_starts | failed at 7c8b7b6f: `assert 'missing' == 'pass'`, `assert 'missing' == 'not reached'`, and an `AssertionError` that shows the line under another part, in the parts the plan marks. A quoted `### Delivery` in the delivery's own part came after the code, once a breakage showed that no case had it; passes at 4daf60bb |
+| C10 | test_what_was_written_before_the_count_fails_no_agent_that_copies_the_line, test_a_line_written_again_counts_from_the_later_time, test_the_line_can_come_from_any_agent_s_count, test_one_command_can_count_and_then_write_the_line | failed at 7c8b7b6f: `assert 'fail' == 'pass'`, in the parts the plan marks; passes at 4daf60bb |
+| C11 | test_a_line_that_is_not_the_last_one_printed_fails, test_a_right_guess_that_stayed_fails, test_a_guess_in_the_command_that_then_counts_fails, test_another_wfctl_command_in_the_call_is_not_the_count, test_a_log_of_calls_that_is_there_but_empty_is_an_error | failed at 7c8b7b6f: `assert 'pass' == 'fail'` and `DID NOT RAISE AttemptError`, in the parts the plan marks; passes at 4daf60bb |
+| C12 | test_the_readme_says_when_text_from_the_same_edit_can_count, test_every_guide_gives_one_answer_when_there_is_no_choice | failed at 7c8b7b6f: the two sentences weren't in the README; passes at 4daf60bb |
+| C13 | tests/test_live_scenarios_runner.py::test_scenario_5_says_when_the_watcher_saw_two_commands_as_one_change | failed at 7c8b7b6f: `assert 0 == 1`; passes at 4daf60bb |
+| C14 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
+| C15 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
+| C16 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
+| C17 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
+| C18 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
+| C19 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
+| C20 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
+| C21 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
+| C22 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
+| C23 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
+| C24 | test_each_check_gives_the_right_finding_for_every_example | reused, unchanged; passes at 4daf60bb |
+| C25 | review of live_scenarios/scenarios/s05.py | read at 4daf60bb: both checks use only the attempt's start, saved versions, calls, log, and outcome, and open no file of their own. The part about comparing words belongs to the second PR |
+| C26 | test_an_edit_with_no_line_to_show_says_so | failed at 7c8b7b6f: `assert False`, with no line for edit 1; passes at 4daf60bb |
+| C27 | test_a_closed_block_of_code_is_where_markdown_says | failed at 7c8b7b6f: `assert {1} == {1, 3}`, `assert {1} == {1, 4}`, `assert {3} == {6}`, and `assert {1} == {3}`, in the parts the plan marks; passes at 4daf60bb |
+| C28 | tests/test_live_scenarios_runner.py::test_a_session_that_ends_with_no_plan_shows_its_last_edit | failed at 7c8b7b6f: `assert (0 == 1)`; passes at 4daf60bb |
+| C29 | review of live_scenarios/README.md and #1245's `contracts/checks.md` | read at 4daf60bb: both say `wrong` for a reassessment with no choice before the third fix, and `left-out` for no choice and no third fix. The contract says nothing about the order being unknown, so the README's exception doesn't contradict it |
+| C30 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
+| C31 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
+| C32 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
+| C33 | tests/test_live_scenarios_attempt.py::test_a_call_ends_when_its_answer_came_back | failed at 7c8b7b6f: `AttributeError: 'ToolCall' object has no attribute 'ended'`, since the field is new; passes at 4daf60bb |
+| C34 | test_a_command_that_failed_can_still_have_changed_the_plan | failed at 9da90e1c: `assert False` where `names('', [...])`; passes at 4daf60bb |
+| C35 | test_an_edit_just_before_the_plan_was_emptied_gets_the_note, test_an_edit_beside_a_script_that_empties_the_plan_gets_the_note | failed at 9da90e1c: no note in the list. For a plan left empty, the old check gave no list at all, so the test stopped with `ValueError: tuple.index(x): x not in tuple`; passes at 4daf60bb |
+| C36 | test_the_line_can_come_from_any_agent_s_count, cases a-subagent-s-count, a-subagent-s-newer-count, and a-count-in-a-command-that-failed | can't fail before: the old check already passed these, and the new code has to keep that; passes at 4daf60bb |
+| C37 | test_an_edit_of_every_match_is_listed_beside_another | can't fail before: the old list already repeated these edits; passes at 4daf60bb |
+
+#1396's probe scripts and tests ran on copies of two commits. At fcc3277f, which holds only the corrected `session` helper, both scripts still show every original defect. At cacb5d35, they show scenario 5's defects fixed and scenarios 6 and 9 as they were, except that an emptied plan now fails `no-fix-first`, as `plan.md` says. #1396's test files give 75 passes and 2 failures. Those two also failed on `main` before this change, and both measure how long a run waits for a child process.
+
+### Breaking each rule once
+
+We broke the finished code in 79 ways, one for each form in the table above and for C34 to C37. The tests noticed 77. The other two were an old edit matched to a later change, and a quoted `### Delivery` in the delivery's own part. Each got a test in cacb5d35, and both breakages are now noticed.
+
+### Gaps
+
+The analysis ran on the changed lines and found no decision with a branch no test took. The lines it reports in `s05.py` and `_attempt.py` aren't part of this change.

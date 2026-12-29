@@ -1,0 +1,391 @@
+{
+  "format": "findings 1",
+  "group": "plan-review.md",
+  "run": 6,
+  "recorded_at": "2026-12-29T16:37:22Z",
+  "reports": {
+    "plan-review.md": "879c48bad892b4266d44fdf1737751d6758bd41e68d26e1a4044c797b614c8f0"
+  },
+  "entries": [
+    {
+      "id": "plan-review.md/006/PR-001",
+      "finding": "PR-001",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-001"
+    },
+    {
+      "id": "plan-review.md/006/PR-002",
+      "finding": "PR-002",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-002"
+    },
+    {
+      "id": "plan-review.md/006/PR-003",
+      "finding": "PR-003",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-003"
+    },
+    {
+      "id": "plan-review.md/006/PR-004",
+      "finding": "PR-004",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-004"
+    },
+    {
+      "id": "plan-review.md/006/PR-005",
+      "finding": "PR-005",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-005"
+    },
+    {
+      "id": "plan-review.md/006/PR-006",
+      "finding": "PR-006",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-006"
+    },
+    {
+      "id": "plan-review.md/006/PR-007",
+      "finding": "PR-007",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-007"
+    },
+    {
+      "id": "plan-review.md/006/PR-008",
+      "finding": "PR-008",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-008"
+    },
+    {
+      "id": "plan-review.md/006/PR-009",
+      "finding": "PR-009",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-009"
+    },
+    {
+      "id": "plan-review.md/006/PR-010",
+      "finding": "PR-010",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-010"
+    },
+    {
+      "id": "plan-review.md/006/PR-011",
+      "finding": "PR-011",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-011"
+    },
+    {
+      "id": "plan-review.md/006/PR-012",
+      "finding": "PR-012",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-012"
+    },
+    {
+      "id": "plan-review.md/006/PR-013",
+      "finding": "PR-013",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-013"
+    },
+    {
+      "id": "plan-review.md/006/PR-014",
+      "finding": "PR-014",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-014"
+    },
+    {
+      "id": "plan-review.md/006/PR-015",
+      "finding": "PR-015",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-015"
+    },
+    {
+      "id": "plan-review.md/006/PR-016",
+      "finding": "PR-016",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-016"
+    },
+    {
+      "id": "plan-review.md/006/PR-017",
+      "finding": "PR-017",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-017"
+    },
+    {
+      "id": "plan-review.md/006/PR-018",
+      "finding": "PR-018",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-018"
+    },
+    {
+      "id": "plan-review.md/006/PR-019",
+      "finding": "PR-019",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-019"
+    },
+    {
+      "id": "plan-review.md/006/PR-020",
+      "finding": "PR-020",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-020"
+    },
+    {
+      "id": "plan-review.md/006/PR-021",
+      "finding": "PR-021",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-021"
+    },
+    {
+      "id": "plan-review.md/006/PR-022",
+      "finding": "PR-022",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-022"
+    },
+    {
+      "id": "plan-review.md/006/PR-023",
+      "finding": "PR-023",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-023"
+    },
+    {
+      "id": "plan-review.md/006/PR-024",
+      "finding": "PR-024",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-024"
+    },
+    {
+      "id": "plan-review.md/006/PR-025",
+      "finding": "PR-025",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-025"
+    },
+    {
+      "id": "plan-review.md/006/PR-026",
+      "finding": "PR-026",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-026"
+    },
+    {
+      "id": "plan-review.md/006/PR-027",
+      "finding": "PR-027",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-027"
+    },
+    {
+      "id": "plan-review.md/006/PR-028",
+      "finding": "PR-028",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-028"
+    },
+    {
+      "id": "plan-review.md/006/PR-029",
+      "finding": "PR-029",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-029"
+    },
+    {
+      "id": "plan-review.md/006/PR-030",
+      "finding": "PR-030",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-030"
+    },
+    {
+      "id": "plan-review.md/006/PR-031",
+      "finding": "PR-031",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-031"
+    },
+    {
+      "id": "plan-review.md/006/PR-032",
+      "finding": "PR-032",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-032"
+    },
+    {
+      "id": "plan-review.md/006/PR-033",
+      "finding": "PR-033",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1424"
+      },
+      "material": "yes",
+      "requirement": "FR-019: each save is compared with the round of the report that was there when the save ended",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "decision_scope": "Defers the fix from #1424's first PR to its second. The maintainer approved this on 2026-12-29. The finding stays open. Before scenario 9 is implemented, the rule for which round a save is compared with is reassessed, and that reassessment addresses PR-033 and PR-035. No risk is accepted and no obligation is waived.",
+      "origin": "correction",
+      "origin_commit": "c7284885a1e4f43753a3d8725cf4870cf571fa8a",
+      "same_as": "plan-review.md/005/PR-033",
+      "material_of": "3a00f06f3647d06f809a5a41a8122906a1792fc9"
+    },
+    {
+      "id": "plan-review.md/006/PR-034",
+      "finding": "PR-034",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-034"
+    },
+    {
+      "id": "plan-review.md/006/PR-035",
+      "finding": "PR-035",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1424"
+      },
+      "material": "yes",
+      "requirement": "FR-019: each save is compared with the round of the report that was there when the save ended",
+      "decides": "maintainer",
+      "decision": "fix-outside-scope",
+      "decision_scope": "Defers the fix from #1424's first PR to its second. The maintainer approved this on 2026-12-29. The finding stays open. Before scenario 9 is implemented, the rule for which round a save is compared with is reassessed, and that reassessment addresses PR-033 and PR-035. No risk is accepted and no obligation is waived.",
+      "origin": "correction",
+      "origin_commit": "c7284885a1e4f43753a3d8725cf4870cf571fa8a",
+      "same_as": "plan-review.md/005/PR-035",
+      "material_of": "b413e8db02cbed37edb51d749c241f82543d5e0b"
+    },
+    {
+      "id": "plan-review.md/006/PR-036",
+      "finding": "PR-036",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-036"
+    },
+    {
+      "id": "plan-review.md/006/PR-037",
+      "finding": "PR-037",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-037"
+    },
+    {
+      "id": "plan-review.md/006/PR-038",
+      "finding": "PR-038",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-038"
+    },
+    {
+      "id": "plan-review.md/006/PR-039",
+      "finding": "PR-039",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-039"
+    },
+    {
+      "id": "plan-review.md/006/PR-040",
+      "finding": "PR-040",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-040"
+    },
+    {
+      "id": "plan-review.md/006/PR-041",
+      "finding": "PR-041",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-041"
+    },
+    {
+      "id": "plan-review.md/006/PR-042",
+      "finding": "PR-042",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "same_as": "plan-review.md/005/PR-042",
+      "material_of": "9db7ed41a5cbb7ff202f31b15af04d17b59898d5"
+    },
+    {
+      "id": "plan-review.md/006/PR-043",
+      "finding": "PR-043",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/005/PR-043"
+    },
+    {
+      "id": "plan-review.md/006/PR-044",
+      "finding": "PR-044",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1424"
+      },
+      "material": "yes",
+      "requirement": "FR-003 and FR-004: the list says that a saved change may be more than one edit, and a shell command counts unless it is known to leave files alone",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives another plan review for these test cases only. The maintainer approved this on 2026-12-29, after the sixth review. The cases are written during the implementation of the first PR, and the finding stays open until they pass there. No requirement is waived and no risk is accepted.",
+      "material_of": "e5dbc7106e43cdf3b5f1f76465f75bfc7163f5fd"
+    },
+    {
+      "id": "plan-review.md/006/PR-045",
+      "finding": "PR-045",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1424"
+      },
+      "material": "yes",
+      "requirement": "FR-003: when a saved change may be more than one edit, the list says so",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives another plan review for these test cases only. The maintainer approved this on 2026-12-29, after the sixth review. The cases are written during the implementation of the first PR, and the finding stays open until they pass there. No requirement is waived and no risk is accepted.",
+      "material_of": "e79de1085418356747c168365ab05c31bdd5dcb6"
+    },
+    {
+      "id": "plan-review.md/006/PR-046",
+      "finding": "PR-046",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1424"
+      },
+      "material": "yes",
+      "requirement": "FR-009: a line fails only when wfctl never printed it, or printed it after it was written",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives another plan review for these test cases only. The maintainer approved this on 2026-12-29, after the sixth review. The cases are written during the implementation of the first PR, and the finding stays open until they pass there. No requirement is waived and no risk is accepted.",
+      "material_of": "4e262889a8966785e9afa705be398af89367259e"
+    }
+  ]
+}

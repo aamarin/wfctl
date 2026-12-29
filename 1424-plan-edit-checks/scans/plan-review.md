@@ -168,3 +168,37 @@
 - **PR-041, MINOR, open.** The draft of C3's case with no saved outcome runs another form (TR-025). The evidence is in the report.
 - **PR-042, MINOR, open.** The completion criteria leave out the check of the second PR's cases (TR-026). The evidence is in the report.
 - **PR-043, MINOR, open.** One of the 64 breakages isn't noticed, and five forms have no case. The evidence is in the report.
+
+## Review 2026-12-29T16:37Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 7ef527d79a97eabf536bad1c08219276e1e73d6c, spec.md 8a5255c7c2b17c6b3ed30d26439ddea54cdba684, .specify/memory/constitution.md absent, design.md 17e2aed4f209a0be8e9d2db0d9f10e95b4138707, docs/architecture/design/1424-one-list-of-plan-edits.md f0586216e104a26b62c131d02d4cc207fbf8f6c6, docs/architecture/design/1424-scenario-9-reads-saved-files.md 5ad09605fa9e53ef2931dc5c10918c8d9a4e10ac, docs/architecture/design/1245-checks-read-saved-attempts.md 2c08b65919ca56553c416b58ee8b14c859e1bdbb, research.md 70c4a9e3d3bc4e0d7011ab6625502635301278c7, data-model.md 5c1715691a1df14d537852f41e6525e7fcdfef76, quickstart.md 0a96c32090f70b77d34bfef94c5cdb91d5408e60, test-plan.md (planned part) 42f39162a04683cce212ac4479908f04a88d104c, testing-review.md f59deec8c03c4e7201ba33ed11f1318f735df536, agreed-scope.md 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b, judged-scope.md 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b, scope-changes.md 57163a5d99466157fe614ec934cef0d494d486a6, scans/clarify.md ebe10f1b819252b38b60b2b465d83e73ed3f3a7a, exceptions/design-method/boundary.md fce3e82e024dc89679a560c52bd1e6abdd6c92ba, exceptions/plan.plan-walkthrough.md 943265a08892936563b88a6a531f22195688bde6, /home/pfms/wfctl-specs/1245-live-scenarios/contracts/checks.md 2537d8c4cc5fa213a975419a04e79995291c7f40, plan-review.plan.md (base) 3ab5360844d5ea3a873330fa988bf034f98d3d1c
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 2 · MINOR 4 · Fixed since the earlier review: 4
+- Detail: /home/pfms/wfctl-specs/1424-plan-edit-checks/plan-review.md
+- Reason: correction
+- From fixes: 0
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Clear |
+| Architecture and boundaries | Clear |
+| Adversarial implementation and verification | Outstanding (PR-035, PR-046) |
+| Testing adequacy | Outstanding (PR-033, PR-042, PR-044, PR-045) |
+| Security and reliability | Deferred (the checks only read saved files, and add no permission, secret, or write) |
+
+### Findings
+
+- **PR-033, MAJOR, open.** No case has a wrong round between two later reviews (TR-018). The maintainer deferred it to the second PR, after the rule is reassessed.
+- **PR-035, MINOR, open.** R11 doesn't say which decision counts when an agent saves one finding twice. The maintainer deferred it with PR-033.
+- **PR-039, MAJOR, fixed.** C9 now has headings in a block of code that would start each kind of part (TR-023).
+- **PR-040, MINOR, fixed.** C12 now names the nine `JUDGED` cases with no choice (TR-024).
+- **PR-041, MINOR, fixed.** The draft of C3's case with no saved outcome now starts its command before the last saved change (TR-025).
+- **PR-042, MINOR, open.** The completion criteria leave out the check of the second PR's cases (TR-026). The evidence is in the report.
+- **PR-043, MINOR, fixed.** The five forms have cases, and `plan.md` now says 63.
+- **PR-044, MAJOR, open.** No case has a shell command that changed the plan and then failed (TR-027). The evidence is in the report.
+- **PR-045, MINOR, open.** No case has the note on a plan that was emptied (TR-028). The evidence is in the report.
+- **PR-046, MINOR, open.** No case has the agent copy the line from a subagent's count, or from a count in a command that then failed. The evidence is in the report.

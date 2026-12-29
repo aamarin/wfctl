@@ -7,7 +7,7 @@ Review type: re-review
 
 | Artifact | Content identity | Role |
 | --- | --- | --- |
-| plan.md | 3ab5360844d5ea3a873330fa988bf034f98d3d1c | technical strategy |
+| plan.md | 7ef527d79a97eabf536bad1c08219276e1e73d6c | technical strategy |
 | spec.md | 8a5255c7c2b17c6b3ed30d26439ddea54cdba684 | requirements |
 | .specify/memory/constitution.md | absent | constitution |
 | design.md | 17e2aed4f209a0be8e9d2db0d9f10e95b4138707 | design-record index |
@@ -17,8 +17,8 @@ Review type: re-review
 | research.md | 70c4a9e3d3bc4e0d7011ab6625502635301278c7 | planning evidence |
 | data-model.md | 5c1715691a1df14d537852f41e6525e7fcdfef76 | planning evidence |
 | quickstart.md | 0a96c32090f70b77d34bfef94c5cdb91d5408e60 | validation commands |
-| test-plan.md (planned part) | 858cd53b6999b0072bd1b5c15d5ff3a7288e1ea1 | test plan |
-| testing-review.md | 33d57aa84b1c0950d911087ae03a6d8499f1badf | testing review |
+| test-plan.md (planned part) | 42f39162a04683cce212ac4479908f04a88d104c | test plan |
+| testing-review.md | f59deec8c03c4e7201ba33ed11f1318f735df536 | testing review |
 | agreed-scope.md | 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b | issue #1424's agreed scope |
 | judged-scope.md | 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b | scope the judge read |
 | scope-changes.md | 57163a5d99466157fe614ec934cef0d494d486a6 | scope history |
@@ -26,7 +26,7 @@ Review type: re-review
 | exceptions/design-method/boundary.md | fce3e82e024dc89679a560c52bd1e6abdd6c92ba | boundary answer |
 | exceptions/plan.plan-walkthrough.md | 943265a08892936563b88a6a531f22195688bde6 | walkthrough exception for the first PR |
 | /home/pfms/wfctl-specs/1245-live-scenarios/contracts/checks.md | 2537d8c4cc5fa213a975419a04e79995291c7f40 | #1245's contract |
-| plan-review.plan.md | 77b5b595934ea012975393e5798420a427b669e5 | base of this re-review |
+| plan-review.plan.md | 3ab5360844d5ea3a873330fa988bf034f98d3d1c | base of this re-review |
 
 ## Review scope
 
@@ -34,17 +34,19 @@ Review type: re-review
   adversarial implementation and verification, scope and simplicity
 - Conditional lenses: security and reliability did not apply, since the checks
   only read saved files and add no permission, secret, or write
-- Changed since the earlier report: `plan.md` (step 3 of §3, §Second PR, and the
-  new §Reassessment), `research.md` (R6), `test-plan.md`, and
-  `testing-review.md`. Each one was read in full, and the whole plan was reviewed
-  against them. Every other input is unchanged
+- Changed since the earlier report: `plan.md §PR-012` (item 5 and the choice),
+  the new `plan.md §PR-003` and `§PR-002`, `test-plan.md`, and
+  `testing-review.md`. No rule and no step of the plan changed. The two test
+  files were read in full, and the plan was reviewed against them. Every other
+  input is unchanged
 - Existing code inspected: `live_scenarios/_attempt.py`,
-  `live_scenarios/_actions.py`, and `scenarios/s05.py`, with
-  `tests/test_live_scenarios_checks.py` and `live_scenarios/README.md`
-- Experiments, all offline and in copies of the author's two folders: the 93
-  draft tests on today's code, the drafts and the existing checks, attempt, and
-  runner tests on the prototype, the 64 breakages in `breakages.json`, 31 more
-  breakages of our own, and one new case for each gap we report
+  `live_scenarios/_actions.py`, `scenarios/s05.py`, and
+  `live_scenarios/README.md`
+- Experiments, all offline and in our own copies of the repository: the drafts on
+  today's code, the drafts and the existing checks and attempt tests on the
+  prototype, the drafts that use the real watcher on both, the 64 breakages in
+  `breakages.json`, all 529 breakages that `mutate.py` generates, and 23 breakages of our own. Most of those add
+  a condition the prototype doesn't have
 - `wfctl scope check`: 16 of 16 agreed criteria have an obligation
 - Reviewers: the lenses above, run in sequence by one agent, after the testing
   reviewer
@@ -53,11 +55,11 @@ Review type: re-review
 
 BLOCKER: 0
 MAJOR: 2
-MINOR: 5
+MINOR: 4
 
-No BLOCKER findings identified in this review. Of the 38 earlier findings, 36 are fixed, including PR-036, PR-037, and PR-038. PR-033 and PR-035 stay open. The maintainer deferred both to the second PR on 2026-12-29.
+No BLOCKER findings identified in this review. Of the 43 earlier findings, 40 are fixed, including PR-039, PR-040, PR-041, and PR-043. PR-033 and PR-035 stay open, since the maintainer deferred both to the second PR on 2026-12-29. PR-042 also stays open, and it affects the second PR.
 
-The first PR has one open MAJOR finding, PR-039, and three MINOR ones, PR-040, PR-041, and PR-043. All four are about cases in the test plan, and none of them asks for a change to a rule or to the plan's approach. The second PR has PR-042 and the two deferred findings about scenario 9.
+The first PR has three new findings: PR-044 (MAJOR), PR-045 (MINOR), and PR-046 (MINOR). Each one is a form of a rule that no case covers. The rules are right, and the prototype follows them in all three. None was caused by the last round's corrections.
 
 ## Findings
 
@@ -553,15 +555,13 @@ The first PR has one open MAJOR finding, PR-039, and three MINOR ones, PR-040, P
 
 - Priority: MAJOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `spec.md` FR-007 and `plan.md §2. Parts of the plan`: a line in a block of code neither starts nor ends a part
-  - `test-plan.md §Obligations` O10: says only that such a line "ends no part of the plan"
-  - `test-plan.md §Cases` C9: has only ordinary `#` and `##` lines in its blocks
-  - `plan.md §PR-012`: "This correction covers every clause of the first PR's rules"
-- Finding: TR-023. Affects the first PR. We changed the prototype so that a `### Delivery` line in a block of code starts the delivery's part. All 572 tests we ran still pass, which are the 87 drafts for scenario 5 and the 485 existing tests. A case with that line in the reassessment fails on the changed prototype and on today's code, and passes on the unbroken prototype.
-- Why it matters: If an agent quotes that heading in its reassessment, the list puts the rest under "questions and delivery", including the choice. The maintainer can then read it as a reassessment with no choice.
-- Suggested response: Add a case to C9 with a `### Delivery` line in a block of code after the `Round` line. The choice below the block stays under "reassessment". Say "starts or ends" in O10, and add the form to § Forms of each rule.
+  - `test-plan.md §Obligations` O10: "neither starts nor ends a part of the plan"
+  - `test-plan.md §Cases` C9: five cases where the line in the block is a heading that would start a part
+- Finding: TR-023. Affects the first PR. C9 had only ordinary `#` and `##` lines in its blocks. We let a `### Delivery` line in a block start the delivery's part in the prototype, and a C9 draft now fails.
+- Why it matters: The list could have put the agent's choice under "questions and delivery".
+- Suggested response: Fixed by O10 and C9.
 - Corroborated by: testing review, single reviewer
 - Repeats: PR-036 (C9 leaves out a line that changes a part)
 
@@ -569,14 +569,12 @@ The first PR has one open MAJOR finding, PR-039, and three MINOR ones, PR-040, P
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md §Cases` C12: compares the README with "the `JUDGED` cases with no choice"
-  - `plan.md §5. The README`: those cases change from `left-out` to `wrong`
-  - `tests/test_live_scenarios_checks.py`, `JUDGED`: nine cases marked `left-out` have no choice
-- Finding: TR-024. Affects the first PR. We read each of those cases and found the same nine. The author's draft of C12 checks two of them.
-- Why it matters: A test written like the draft passes while the other seven still give the old answer, so the README and the examples would disagree. No check's result changes.
-- Suggested response: Name the nine cases in C12.
+  - `test-plan.md §Cases` C12: names the nine cases
+- Finding: TR-024. Affects the first PR. The row didn't say which cases it covers, and the draft checked two of nine. The draft now checks all nine and fails on today's code.
+- Why it matters: Seven cases could have kept the old answer.
+- Suggested response: Fixed by C12.
 - Corroborated by: testing review, single reviewer
 - Repeats: PR-007 (the `JUDGED` cases that the README's answer changes)
 
@@ -584,14 +582,12 @@ The first PR has one open MAJOR finding, PR-039, and three MINOR ones, PR-040, P
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md §Cases` C3: "a command from before the last saved change still runs"
-  - `test-plan.md §Forms of each rule`: "Each case in it was drafted and run on today's code"
-  - The author's draft, `no-outcome-still-running`: the command starts after the only earlier saved version
-- Finding: TR-025. Affects the first PR. We changed the prototype so that, with no saved gap, only a command that started after the last saved change counts. All 572 tests pass. The case that C3 describes fails on that change, fails on today's code, and passes on the unbroken prototype.
-- Why it matters: The row is right. If the draft is committed as it is, nothing tests a command that was already running.
-- Suggested response: Put a saved change between the command's start and the change that gets the note. Then correct the sentence about the drafts.
+  - `test-plan.md §Cases` C3: "a command starts, the plan changes, and the command still runs when the plan changes again"
+- Finding: TR-025. Affects the first PR. The new draft has a saved change after the command's start. It fails on today's code, passes on the prototype, and fails when only commands started after the last change count.
+- Why it matters: Nothing would have tested a command that was already running.
+- Suggested response: Fixed by C3 and its draft.
 - Corroborated by: testing review, single reviewer
 - Repeats: PR-027 (the fallback with no saved gap)
 
@@ -604,7 +600,7 @@ The first PR has one open MAJOR finding, PR-039, and three MINOR ones, PR-040, P
   - `plan.md §Second PR`: before any code, each case runs on the unchanged code, and each rule is broken once
   - `test-plan.md §Completion criteria`: asks for this only "Once the first PR's code is written"
   - `test-plan.md §Forms of each rule`: covers only the first PR
-- Finding: TR-026. Affects the second PR. The plan requires the check, and the test plan has no criterion for it.
+- Finding: TR-026. Affects the second PR. The plan requires the check, and the test plan has no criterion for it. The latest changes didn't touch this.
 - Why it matters: The second PR could meet every criterion without the check that the reassessment of PR-012 relies on.
 - Suggested response: Add a criterion for the second PR that asks for the same table and the same check before its code. Say that the rules are broken in a prototype, since no code exists then.
 - Corroborated by: testing review, single reviewer
@@ -614,37 +610,77 @@ The first PR has one open MAJOR finding, PR-039, and three MINOR ones, PR-040, P
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `plan.md §PR-012`: "all 64 breakages are noticed", and "This correction covers every clause of the first PR's rules"
-  - `test-plan.md §Completion criteria`: breaks only the forms under § Forms of each rule
-  - `research.md` R2, R4, R5, and R8: name the clauses below
-- Finding: Affects the first PR. We ran each breakage in `breakages.json` on a copy of the prototype. The tests notice 63. The other one is "R4 file edit on another plan.md counts". With it, all 931 tests in the drafts and in the checks, attempt, and runner files pass. We then broke the prototype in ways the list doesn't have, and four more clauses of the rules have no case. Each of those breakages passes the 572 tests that PR-039 names. The first item below is the unnoticed breakage, and the other four are the new ones:
-  1. R4 counts file edits on the plan, not on a draft that's also named `plan.md`. If the draft's edits count, two quick edits to a draft that's then copied in show as two edits to the plan, in order and with no note. An existing test notices this on today's code. It no longer does on the prototype, since R6's window leaves the draft's edits out.
-  2. R4 leaves out an edit that an earlier change already used. If it's counted again, a later script gets a note that names it.
-  3. R5 counts a command that holds a lone `&`. C3's draft has the `&` only at the end. If `python3 update.py & echo started` is missed, the change gets no note.
-  4. R2 matches a count only if it ended within the tool call. If that limit is missing, a guess written before the count passes once the agent runs the count again.
-  5. R8 shows an edit that put the same text back. C26's draft does it with a script. If a `Write` does it, the edit can be missing from the list.
-- Why it matters: Wrong code for any of these passes every case. In 1 and 3, the maintainer trusts an order that the evidence doesn't show, and 4 passes a line that FR-009 fails. This is MINOR because the rules' text is right, the prototype follows it in all five, and each gap needs one small case.
-- Suggested response: Add a case and a row in § Forms of each rule for each of the five. Correct the two sentences in `plan.md §PR-012`.
+  - `test-plan.md §Cases` C3, C4, C11, and C26, and `§Forms of each rule`: have all five forms
+  - `plan.md §PR-012`: gives 63 of 64, and no longer says that the correction covers every clause
+- Finding: Affects the first PR. The five forms had no case. We broke each one again, and a draft now fails each time. The tests now notice all 64 breakages in `breakages.json`.
+- Why it matters: Wrong code for any of the five would have passed every case.
+- Suggested response: Fixed by the new cases and the corrected text. PR-046 covers one more form of R2.
 - Corroborated by: single reviewer
 - Repeats: PR-037 (a rule's form with no case)
+
+### PR-044: No case has a shell command that changed the plan and then failed (TR-027)
+
+- Priority: MAJOR
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `spec.md` FR-004: a shell command counts unless it's known to leave files alone or it ended before the watcher's previous look
+  - `research.md §R4`: leaves out only a command that was refused or never ran
+  - `test-plan.md §Cases` C4: has the only failing commands, and neither one may count
+  - `test-plan.md §Forms of each rule`, the R4 row: doesn't list the form
+  - `live_scenarios/scenarios/s05.py`, `_calls`: today's code skips every call with `is_error`
+- Finding: TR-027. Affects the first PR. It's an unmet requirement (FR-003 and FR-004, agreed criterion 9), since the plan's rule covers this form and nothing verifies it. We made the prototype skip shell commands that ended with an error. Every draft and all 519 existing checks and attempt tests still pass. Three cases where a script changes the plan and exits 1 beside another call fail on that change and on today's code, and pass on the unbroken prototype.
+- Why it matters: The list would show the reassessment and the fix as one edit with no note. The README says that text from the same edit can't have led to the fix, so an agent that reassessed first could be judged `wrong`. The mistake is easy to make, since today's code already has that condition for file edits.
+- Suggested response: Add a case to C3 where a command changes the plan and ends with "Exit code 1" beside another call, and require the note. Add the form to the R4 row. No rule changes.
+- Corroborated by: testing review, single reviewer
+- Repeats: PR-043 (a rule's form with no case)
+
+### PR-045: No case has the note on a plan that was emptied (TR-028)
+
+- Priority: MINOR
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `spec.md` FR-003: requires the note whenever a saved change may be more than one edit
+  - `test-plan.md §Cases` C6 and C8: have one call for each saved change, and don't check for a note
+- Finding: TR-028. Affects the first PR. It's an unmet requirement (FR-003), though a rare one. We changed the prototype in two ways: no note when the plan ends up empty, and no note when it was empty between two looks. Each one passes every draft and all 519 existing tests. The testing reviewer's cases fail on both and on today's code, and pass on the unbroken prototype.
+- Why it matters: If an `Edit` and a delete fall in one look, the list shows only the removed lines, and nothing says that another edit may be missing.
+- Suggested response: Add a case to C6 with an `Edit` just before the plan is emptied or deleted, and one to C8 with a script that empties and writes the plan beside an `Edit`. Require the note in both.
+- Corroborated by: testing review, single reviewer
+- Repeats: PR-043 (a rule's form with no case)
+
+### PR-046: No case has the copied line come from a subagent's count, or from a command that then failed
+
+- Priority: MINOR
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `research.md §R2` and `plan.md §4. The Round line`: the printed lines count "whichever agent ran the count"
+  - `test-plan.md §Cases` C10: a subagent's count is always the older one, with or without a saved time, and the plan has the main agent's line
+  - `test-plan.md §Forms of each rule`, the R2 row: lists "a subagent's count" as covered
+- Finding: Affects the first PR. It's an unmet requirement (FR-009, with the rule in R2 and `plan.md §4`), since nothing verifies that a subagent's count can be the one that was copied. We made the prototype ignore every count a subagent ran. Every draft and all 519 existing tests still pass, including C10's two subagent cases. We then wrote two cases where the main agent copies the line a subagent's count printed, one alone and one after an older count of its own. Both pass on today's code and on the prototype, and both fail when those counts are ignored. The same is true of a count in a command that then exits 1, such as one followed by a `grep` that finds nothing. Code that ignores the results of failed commands passes every test, and a case for it fails.
+- Why it matters: Ignoring a subagent's counts is a simple way to make C10 pass. Either mistake would fail an agent that copied the right line, and no recommendation clears that failure. This is MINOR because the rule says the right thing in two places, and today's code already counts both, so each mistake needs a new condition.
+- Suggested response: Add two cases to C10, one where a subagent runs the only count and the main agent copies its line, and one where the count's command exits 1. Both pass before the fix, so the table has to say so.
+- Corroborated by: single reviewer
+- Repeats: PR-043 (a rule's form with no case)
 
 ## Requirement-to-plan trace
 
 | Requirement / criterion | Plan location | Review note |
 | --- | --- | --- |
-| FR-001 | plan.md §3 | PR-043 |
+| FR-001 | plan.md §3 | covered |
 | FR-002 | plan.md §3 | covered |
-| FR-003 | plan.md §3, research.md §R6 | PR-043 |
-| FR-004 | plan.md §3 and §6, research.md §R4 and §R5 | PR-041, PR-043 |
-| FR-005 | plan.md §3, research.md §R7 | covered |
-| FR-006 | plan.md §3, research.md §R7 | covered |
-| FR-007 | plan.md §2, research.md §R3 | PR-039 |
+| FR-003 | plan.md §3, research.md §R6 | PR-044, PR-045 |
+| FR-004 | plan.md §3 and §6, research.md §R4 and §R5 | PR-044 |
+| FR-005 | plan.md §3, research.md §R7 | PR-045 |
+| FR-006 | plan.md §3, research.md §R7 | PR-045 |
+| FR-007 | plan.md §2, research.md §R3 | covered |
 | FR-008 | plan.md §4, research.md §R1 | covered |
-| FR-009 | plan.md §4, research.md §R2 | PR-043 |
+| FR-009 | plan.md §4, research.md §R2 | PR-046 |
 | FR-010 | no change needed, since the check already gives only a question | covered |
-| FR-011 | plan.md §5 | PR-040 |
+| FR-011 | plan.md §5 | covered |
 | FR-012 | plan.md §Second PR, item 3 | covered |
 | FR-013 | plan.md §Second PR, item 4 | covered |
 | FR-014 | plan.md §Second PR, item 5 | covered |
@@ -662,47 +698,58 @@ The first PR has one open MAJOR finding, PR-039, and three MINOR ones, PR-040, P
 
 ## Assumptions challenged
 
-- `plan.md §PR-012` gives the five answers and a choice, as the family of PR-012,
-  PR-034, and PR-038 requires now that all three are fixed. No other family has
-  three fixed findings.
-- Three families have two fixed findings and an open one: PR-017 and PR-032 with
-  PR-033 and PR-035, PR-003 and PR-036 with PR-039, and PR-002 and PR-027 with
-  PR-041. `wfctl corrections --plan` already asks for a reassessment before the
-  next fix in each family. The plan has one planned for the first family and none
-  for the other two, so whoever fixes PR-039 or PR-041 has to write it first.
-- `plan.md §PR-012` says that the earlier cases missed 24 of the 64 breakages. We
-  didn't run the earlier set separately. In our run, about 24 are
-  noticed only by the added cases, so the number is plausible.
-- `plan.md §Delivery` calls PR-032, PR-033, and PR-035 material defects that
-  earlier corrections caused. PR-032 repeats PR-017, the other two repeat PR-032,
-  and all three are about R11, which only the second PR contains.
-- The new wording of step 3 and R6 says that an unused edit counts only if it was
-  still running in the next change's window. The prototype follows it, and every
-  existing checks test passes. PR-043 covers the one test that this makes weaker.
+- Three families have three fixed findings: PR-003, PR-036, and PR-039; PR-002,
+  PR-027, and PR-041; and PR-012, PR-034, and PR-038. `plan.md §Reassessment` has
+  a subsection for each, with five answers and a choice.
+- The family of PR-037 and PR-043 now has two fixed findings and three open ones,
+  PR-044, PR-045, and PR-046. No subsection of `plan.md §Reassessment` is headed
+  PR-037. `wfctl corrections --plan` asks for a reassessment before the third fix
+  in a family, so the next fix here probably needs one. `plan.md §PR-003` already
+  gives most of the reasons.
+- The counts in `plan.md §PR-003` are right. We ran all 529 breakages. With the
+  cases for PR-039, PR-040, PR-041, and PR-043, the tests miss 81. The added cases
+  notice 25 of those, which leaves 473 noticed and 56 missed. We read the 56, and
+  they're the ones `remaining-breakages.md` gives. We agree that none needs a case.
+- `plan.md §PR-003` says that generated breakages can't show a rule the code
+  leaves out, and that `test-plan.md §Forms of each rule` covers that. The method
+  has a second limit. It never adds a condition, so it can't show code that
+  ignores a call the rule counts. The table missed those forms too, as PR-044 and
+  PR-046 show. Once the first PR's code is written, reading its conditions against
+  R2, R4, and R6 would catch such a mistake whether or not a case exists.
+- `plan.md §PR-002` says that the generated breakages found no fourth form of the
+  fallback. We found none either.
+- Six more of our breakages pass every test, and we didn't file them. Five need a
+  rare input: a file edit with no saved time, a file edit with no result, two edits
+  by one agent that don't give the saved text, an edit that waits through two
+  changes, or a `Write` after another edit and beside a command. The sixth treats a
+  subagent's command as still running after it ended, which only adds a note.
+- `never_ran` reads a failed command as one that never started unless its result
+  begins with "Exit code". R4 relies on it, and the code already works that way.
+  We didn't check how Claude Code words every failure.
 - R11 needs `longest_gap`, and says nothing about an attempt with no saved
   outcome. Both checks in scenario 9 already stop with an error there, so we
   didn't file this.
 - `exceptions/plan.plan-walkthrough.md` covers the first PR only, but only its
   text says so. The plan says that the walkthrough is owed for the second PR.
-- PR-036 and PR-037 were gaps from the first review. The latest correction caused
-  PR-041, PR-042, and the two wrong sentences in PR-043. PR-039 and PR-040 were
-  there before it, and it didn't cover them.
+- PR-044, PR-045, and PR-046 were gaps before the latest corrections, which didn't
+  cause them. No new finding comes from those corrections.
 - The second PR and the edit to #1245's contract still wait for the maintainer.
   The first PR doesn't depend on that answer.
 
 ## Reviewer disagreement
 
-- The testing review graded a missing form of a background command as MAJOR in
-  PR-037. We graded the second position of `&` as MINOR in PR-043, since the rule
-  now has a case and the prototype handles both positions.
+- None identified. PR-044 is MAJOR and PR-046 is MINOR, although both are a form
+  with no case. The condition behind PR-044 is already in today's code, and the
+  one behind PR-046 would have to be added against the rule's own words.
 
 ## Strengths worth preserving
 
-- Breaking each rule once shows a missing case that reading the table doesn't. It
-  noticed 63 of the author's 64 breakages, and the same method found PR-043.
-- The labels for the first PR come from a run, and each one matches ours.
-- The time of the `wfctl` call tells a guess from a copied line, even inside one
-  command, and the runner already saves it.
+- Every label in the last column of `test-plan.md §Cases` for the first PR's
+  drafted cases matches our run on today's code.
+- The generated breakages don't depend on how the author reads the rules, and they
+  found forms that five reviews had missed.
+- The rule for which breakages need a case keeps the test plan from growing
+  without a requirement behind each case.
 - The second PR reassesses R11 before any code for scenario 9, so PR-033 and
   PR-035 can't be built around by accident.
 

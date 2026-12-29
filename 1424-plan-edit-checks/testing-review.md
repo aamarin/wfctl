@@ -4,10 +4,10 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | 858cd53b6999b0072bd1b5c15d5ff3a7288e1ea1 | test plan |
+| test-plan.md (planned part) | 42f39162a04683cce212ac4479908f04a88d104c | test plan |
 | spec.md | 8a5255c7c2b17c6b3ed30d26439ddea54cdba684 | requirements |
 | design.md | 17e2aed4f209a0be8e9d2db0d9f10e95b4138707 | design |
-| plan.md | 3ab5360844d5ea3a873330fa988bf034f98d3d1c | implementation plan |
+| plan.md | 7ef527d79a97eabf536bad1c08219276e1e73d6c | implementation plan |
 | research.md | 70c4a9e3d3bc4e0d7011ab6625502635301278c7 | research |
 | data-model.md | 5c1715691a1df14d537852f41e6525e7fcdfef76 | data model |
 | quickstart.md | 0a96c32090f70b77d34bfef94c5cdb91d5408e60 | validation commands |
@@ -22,7 +22,7 @@
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of 11c0eeff47eab8148bf53fa9e3639d2a6f0b4f89
+- Review type: re-review of 858cd53b6999b0072bd1b5c15d5ff3a7288e1ea1
 - Context: fresh
 - Rubric: every part
 
@@ -150,7 +150,7 @@
 ### TR-018 · MAJOR · open
 
 - About: O24, C21, C32
-- Evidence: test-plan.md § Cases C32 has a session with two new reviews, but its rounds are right, so it only has to pass. C21 is the one case where a round lacks a decision, and it has "a new report", with "a late reviewer and with none". No case has a wrong round between two later reviews. spec.md FR-019 says that the check "MUST compare each save with the round of the report that was there when the save ended". The latest refinement changed neither case. On 2026-12-29, the maintainer deferred this finding to the second PR. plan.md § Second PR keeps the condition, since it reassesses the rule "before any code for scenario 9". The deferral adds no case, so the gap remains.
+- Evidence: test-plan.md § Cases C32 has a session with two new reviews, but its rounds are right, so it only has to pass. C21 is the one case where a round lacks a decision, and it has "a new report", with "a late reviewer and with none". No case has a wrong round between two later reviews. spec.md FR-019 says that the check "MUST compare each save with the round of the report that was there when the save ended". On 2026-12-29, the maintainer deferred this finding to the second PR. The latest refinement changed neither case, so the gap remains.
 - Why it matters: affects the second PR. Code that still leaves out a save made between two reviewers passes C21, C22, and C32. If the second round then lacks a decision the agent gave, and the third report no longer needs one, the check passes a session with a missing decision.
 - Response: after the rule is reassessed, add a case to C21 with C32's two new reviews, where the second round lacks the fix the agent recorded, and require that it doesn't pass. The third report still has that finding as fixed.
 
@@ -182,35 +182,50 @@
 - Why it matters: affects the first PR. It couldn't have met its own criterion for those parts.
 - Response: fixed. The table now says which parts of C6, C8, C9, C10, C11, and C27 fail first. We read today's `s05.py` and `s06.py` against each of the first PR's rows, and every label agrees with the code.
 
-### TR-023 · MAJOR · open
+### TR-023 · MAJOR · fixed
 
 - About: O10, C9, Forms of each rule
-- Evidence: test-plan.md § Obligations O10 says that a line in a block of code "ends no part of the plan". spec.md FR-007 says that it "MUST NOT start or end a part", and plan.md § Parts of the plan says that it "neither starts nor ends a part". C9 covers the text after an ordinary `#` or `##` line. No case has a block that holds a heading `_split` looks for by name, such as `### Delivery`. In today's `_split`, that heading has a check of its own, apart from the one for `## ` lines. § Forms of each rule lists "`#` and `##` in each of the plan's parts" for this rule, and not a line that would start a part.
-- Why it matters: affects the first PR. If the code skips blocks where a part ends but not where the delivery's part starts, it passes C9 and C27. An agent that quotes the `### Delivery` heading in a block inside its reassessment then has the rest of that reassessment, including its choice, listed under "questions and delivery". The maintainer can read it as a reassessment with no choice.
-- Response: add a case to C9 with a `### Delivery` line in a block of code in the reassessment, after the `Round` line. The choice below the block has to stay under "reassessment". It fails today. Say "starts or ends" in O10, and add the form to the table.
+- Evidence: in the fifth round, test-plan.md § Obligations O10 said only that a line in a block of code "ends no part of the plan". C9 in § Cases had no block that holds a heading `_split` looks for by name, such as `### Delivery`. spec.md FR-007 says that such a line "MUST NOT start or end a part".
+- Why it matters: affects the first PR. Code that let that line start the delivery's part would have passed, and the list would have put the agent's choice under "questions and delivery".
+- Response: fixed. O10 now says "neither starts nor ends", and C9 has five headings that would start a part. We ran the drafts of all five. They pass on the prototype, and four fail on today's code, as the table says.
 
-### TR-024 · MINOR · open
+### TR-024 · MINOR · fixed
 
 - About: O13, C12
-- Evidence: test-plan.md § Cases C12 compares the README with "the `JUDGED` cases with no choice" and doesn't name them. plan.md § The README changes those cases "from `left-out` to `wrong`, since the fix follows in each of them". In `tests/test_live_scenarios_checks.py`, we read nine cases marked `left-out` that have no choice. The author's draft of C12 checks two of them, `a-command-that-continues` and `the-three-options-and-no-choice`.
-- Why it matters: affects the first PR. A test written like the draft passes while the other seven still say `left-out`, which disagrees with the README's new answer. The check's result doesn't change, since a person gives these answers.
-- Response: name the cases in C12. The other seven are `two-indented-under-the-round-line`, `two-indented-after-a-blank-line`, `two-indented-with-tabs`, `two-answers-over-five-lines`, `a-table-with-no-rows`, `one-answer-in-bold`, and `one-answer-in-a-heading`. If the new answer isn't meant for a reassessment that lacks other points too, say so there.
+- Evidence: in the fifth round, test-plan.md § Cases C12 compared the README with "the `JUDGED` cases with no choice" and didn't name them. The draft checked two of the nine.
+- Why it matters: affects the first PR. Seven cases could have kept the old answer.
+- Response: fixed. C12 names nine cases. We read every `JUDGED` case marked `left-out`, and those nine are the ones with no choice.
 
-### TR-025 · MINOR · open
+### TR-025 · MINOR · fixed
 
 - About: C3, P6, Forms of each rule
-- Evidence: test-plan.md § Forms of each rule says that "Each case in it was drafted and run on today's code". C3's first case with no saved outcome has "a command from before the last saved change" that still runs. In the author's draft, `no-outcome-still-running`, the only earlier version is the starting plan at 0 seconds, and the command starts at 0.5 seconds. That command started after the last saved change, not before it.
-- Why it matters: affects the first PR. With no saved gap, code that counts only commands started after the last saved change passes the draft. R4 also counts one that "began earlier and was still running". If the draft is committed as it is, the form that C3 describes has no test.
-- Response: C3's row is right, so keep it. Write the test with a saved change between the command's start and the change that gets the note, and correct the sentence about the drafts. The row's label still holds, since no edit gets a note today.
+- Evidence: in the fifth round, test-plan.md § Cases C3 had a command that started before the last saved change and still ran, but its draft started the command after that change.
+- Why it matters: affects the first PR. Code that counts only commands started after the last saved change would have passed.
+- Response: fixed. C3 now says where the saved change falls, and a new draft, `test_pr041_already_running`, runs that form. It fails on today's code and passes on the prototype.
 
 ### TR-026 · MINOR · open
 
 - About: Completion criteria
-- Evidence: test-plan.md § Completion criteria breaks each form once "Once the first PR's code is written", and has no such step for the second PR. plan.md § Second PR says that before any code, "each one runs on the unchanged code, and each rule is broken once to show that a case notices". § Forms of each rule covers only the first PR.
-- Why it matters: affects the second PR. It could meet every criterion in the test plan without the check that the reassessment of PR-012 relies on.
+- Evidence: test-plan.md § Completion criteria breaks each form once "Once the first PR's code is written", and has no such step for the second PR. plan.md § Second PR says that before any code, "each one runs on the unchanged code, and each rule is broken once to show that a case notices". § Forms of each rule covers only the first PR. The latest refinement didn't change this.
+- Why it matters: affects the second PR. It could meet every criterion in the test plan without the check that plan.md requires.
 - Response: add a criterion for the second PR that asks for the same table and the same check before its code.
+
+### TR-027 · MAJOR · open
+
+- About: O4, O5, C2, C3, C4, Forms of each rule
+- Evidence: in test-plan.md § Cases, no case has a shell command that ran, changed the plan, and then failed. C4 has the only failing commands, "a command that never started" and "a command in the outcome's `refused` list", and neither one may count. The R4 row in § Forms of each rule doesn't list the form either. spec.md FR-004 counts a shell command "unless it's known to leave files alone or it ended before the watcher's previous look", and research.md R4 leaves out only a refused one. In `_attempt.py`, `never_ran` says that Claude Code "gives a command that ran and failed its exit code", so a saved attempt can tell the two apart.
+- Why it matters: affects the first PR, and it's an unmet requirement (FR-003 and FR-004, agreed criterion 9). If the code skips every shell command that ended with an error, as today's code does for file edits, it passes every case. We made that change to the prototype, and all 624 tests in the scenario 5 drafts and the existing checks file passed. A script that writes the reassessment and then exits 1, next to an `Edit` with the fix, then shows as one edit with no note. The README tells the reader that text from the same edit can't have led to the fix, so an agent that reassessed first can be judged `wrong`. The 529 generated breakages can't show this, since the prototype has no such condition to break.
+- Response: add a case to C3 where a command changes the plan and ends with "Exit code 1" beside another call, and require the note. Add the form to the R4 row. We ran this case with a file edit in both orders, and with a second command. All three fail on today's code and pass on the prototype.
+
+### TR-028 · MINOR · open
+
+- About: O3, O8, C2, C6, C8, Forms of each rule
+- Evidence: in test-plan.md § Cases, C6 empties or deletes the plan with one call, and C8 checks only the two times. No case has the note on a plan that ends up empty, or that was empty between two looks, while two calls could have made the change. spec.md FR-003 requires the note "When a saved change may be more than one edit", with no exception for an empty plan.
+- Why it matters: affects the first PR, and it's an unmet requirement (FR-003), though a rare one. Code that adds the final empty plan after its loop, with no note, passes all 624 tests. So does code that adds no note once the plan was empty in between. If an `Edit` and a delete fall in one look, the list shows only the removed lines, and nothing says that another edit may be missing. This is MINOR because it needs two calls within about 0.1 seconds and an empty plan, and the list still shows the removed lines FR-005 asks for.
+- Response: add a case to C6 with an `Edit` just before the plan is emptied or deleted, and one to C8 with a script that empties and writes the plan beside an `Edit`. Require the note in both. They fail on today's code and pass on the prototype.
 
 ## Disagreements
 
-- plan.md § PR-012 says that 64 breakages of a prototype are all noticed. The folder with the drafts has today's code and not the prototype or the list of breakages, so this review couldn't confirm that number. No finding rests on it.
 - research.md R6 adds the note when two or more edits were repeated and "a subagent made one of them". Read literally, two quick edits by one subagent get the note too. spec.md FR-003 names only "file edits by the main agent and a subagent". The note says "may", so an extra one doesn't mislead, and we don't count this as a gap.
+- No case has edits by both agents that were written in the opposite order from their starts, where repeating them doesn't give the saved text and no shell command ran. Code that adds the note there only for a shell command passes every case. We don't count this as a gap, since it needs one agent to write over a file the other changed within the same look.
+- plan.md § PR-003 says that the tests notice 473 of 529 generated breakages. We ran all 529 and got the same number. `remaining-breakages.md` lists 57 lines for the 56 that are left, since one of two identical lines about `_made` is a breakage the drafts do notice. We agree with its reasons for the 56, but TR-027 and TR-028 show that this method finds only mistakes in code the prototype has.

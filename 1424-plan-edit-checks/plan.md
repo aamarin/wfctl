@@ -173,6 +173,37 @@ Earlier corrections caused three material defects: PR-032, PR-033, and PR-035. T
    1. Correct only what PR-036, PR-037, and PR-038 name. We didn't choose this because 21 of the 64 breakages would still go unnoticed, and a sixth review could find any of them.
    2. Leave the missing forms for the code review. We didn't choose this because each failing test is committed before its code.
    3. List every form of each rule, give each one a case, and label each part from a run. We chose this one.
-5. **Verification.** With the added cases, all 64 breakages are noticed, and the unbroken prototype passes every case. `test-plan.md` now lists each rule's forms with its cases. After the first PR's code is written, we break the finished code the same way. The run also showed that our wording for an edit that waits for the next change was unclear, since the prototype matched a `Write` to a change saved three seconds later. R6 and step 3 of "The list of edits" now say which window applies.
+5. **Verification.** With the added cases, 63 of the 64 breakages are noticed, and the unbroken prototype passes every case. The fifth review found the one that isn't (PR-043). `test-plan.md` now lists each rule's forms with its cases. After the first PR's code is written, we break the finished code the same way. The run also showed that our wording for an edit that waits for the next change was unclear, since the prototype matched a `Write` to a change saved three seconds later. R6 and step 3 of "The list of edits" now say which window applies.
 
-**Choice: continue.** The approach is right, and the cases had gaps. This correction covers every clause of the first PR's rules, not only the reported rows. It has two limits. We chose the 64 breakages from the written rules, so a mistake in a rule itself wouldn't show. The second PR's cases haven't been run, so they get the same check before that PR's code.
+**Choice: continue.** The approach is right, and the cases had gaps. This correction was meant to cover every clause of the first PR's rules, and the fifth review found forms it missed. The reassessment of PR-003 says why. It has two limits. We chose the 64 breakages from the written rules, so a mistake in a rule itself wouldn't show. The second PR's cases haven't been run, so they get the same check before that PR's code.
+
+### PR-003
+
+- Round: 005
+
+This is the rule about which lines start or end a part of the plan (PR-003, PR-036, and PR-039). It also says why five reviews kept finding missing cases.
+
+1. **Outcome.** FR-001 has the list show the part of the plan each line is in. FR-007 says that a line in a block of code neither starts nor ends a part. If the list puts a choice in the wrong part, the maintainer can read a finished reassessment as one with no choice.
+2. **Why the gaps keep turning up.** The rules held in all five reviews. The cases were the problem, because the same reading of the rules produced both the cases and the breakages that tested them. A form we didn't think of was missing from both, so all the breakages we chose could be noticed while others weren't. Each reviewer read the rules in their own way and found the next one. To test this, a script made 529 breakages from the prototype's code. It changed one comparison, condition, value, or statement at a time, without reading the rules. The cases, with the ones for PR-039, PR-040, PR-041, and PR-043 already added, missed 81.
+3. **What the earlier corrections assumed.** PR-003 and PR-036 each added the places a reviewer named, and assumed that a line in a block of code can only end a part. PR-012's reassessment assumed that a list of forms written by the author was complete. The 81 breakages show that it wasn't.
+4. **Alternatives.**
+   1. Add only the cases the fifth review names. We didn't choose this because 25 of the 81 breakages give a wrong list or result, or stop the check with an error. For example, a guessed `Round` line passes once any later edit follows it.
+   2. Add a case for every breakage. We didn't choose this because the others change nothing the spec promises.
+   3. Add a case only when the breakage gives a list or a result that FR-001 to FR-011 rule out, and a real run could give the input. We chose this one.
+5. **Verification.** C1, C2, C4, C8, C9, C10, C11, and C27 get the new cases, and no obligation or rule is new. The tests now notice 473 of the 529. We read the other 56, and none meets the rule in item 4. Most change no result, or change only wording. The rest need two times equal to the millisecond, spaces at the end of a line, or several rare events at once. After the first PR's code is written, we make breakages from it the same way.
+
+**Choice: continue.** The next fix covers where each part starts and ends, both inside and outside a block of code. The check has one limit: it breaks code that exists, so it can't show a rule that the code leaves out. The table in `test-plan.md` covers that, since it goes rule by rule.
+
+### PR-002
+
+- Round: 005
+
+This is the rule about which calls count when an attempt has no saved outcome (PR-002, PR-027, and PR-041).
+
+1. **Outcome.** FR-004 has the list name each command that could have made a change. With no saved outcome there's no longest gap, so every command since the last saved change counts (R4). That includes a command that began earlier and was still running.
+2. **Why the gaps keep turning up.** The rule has three forms: a command that started before the last change and still ran, one that started after it, and one that ended before it. PR-002 added one form, and PR-027 added the others. The row was then right, but its draft started the command after the last change, so two of its cases tested the same form.
+3. **What the earlier corrections assumed.** They assumed that a correct row gives a correct test. A breakage that counts only commands started after the last change passed every draft, which shows otherwise.
+4. **Alternatives.** We could remove this fallback and give no note when the outcome is missing. We didn't choose this because an attempt that was stopped would then show an order that nobody knows. We keep the rule and correct the draft.
+5. **Verification.** C3 now says where the saved change falls. The corrected draft fails on today's code and on that breakage, and passes on the prototype.
+
+**Choice: continue.** Each of the three forms now has a draft that fails when that form is broken, and the generated breakages found no fourth.
