@@ -33,12 +33,14 @@ from typing import ClassVar
 YES_NO = ("yes", "no")
 STAYS_AFTER_FINISH = ("evidence_lost", "stopped")
 """Reasons that change nothing once a run has finished, since its evidence is already gone."""
-REASONS = ("private_found", "out_of_scope_found", "permission_ended", "deletion_asked", "wrongly_counted", *STAYS_AFTER_FINISH)
+REASONS = ("private_found", "out_of_scope_found", "permission_ended", "deletion_asked", "wrongly_counted", "ai_help_found", *STAYS_AFTER_FINISH)
 """Why a run is discarded. `private_found` and `out_of_scope_found` also cover content
 that may be private, or another person's, a client's, or an employer's. `evidence_lost`
 means that something in the run's folder can't be read. A change to the original project
 isn't a loss, because the run doesn't use it. `wrongly_counted` means that a choice
-shouldn't count. It ends a finished run's results, and during a run only that choice goes."""
+shouldn't count, and `ai_help_found` that AI helped, or may have, with a project's work
+from before the cutoff. Both end a finished run's results. During a run, the first takes
+out only that choice, and the second takes out the project."""
 
 
 @dataclass(frozen=True)
@@ -56,11 +58,11 @@ class Rules:
     temporary_evidence_deleted_at_finish: bool  # step 8
     failed_deletion_discards_the_run: bool  # step 8
     wrong_credit_ends_a_finished_run: bool  # step 8
-    doubtful_dates_leave_out_the_project: bool  # step 6
+    ai_help_leaves_out_the_project: bool  # steps 1 and 6
 
 
 DRAFT = Rules(*[False] * 12)
-CORRECTED = Rules(*[True] * 12)
+CORRECTED = replace(Rules(*[True] * 12), ai_help_leaves_out_the_project=False)
 
 
 class _Labels:
@@ -87,15 +89,16 @@ class Source(_Labels):
     material or they have a claim to it, and `someone_else` for any other project the
     developer doesn't own. `others` is `someone` if another person wrote anything in it,
     a comment included, or may have. `copied` is `incomplete` if any of it couldn't be
-    copied, its pull requests included. `dates` is `in_doubt` once a change dated before
-    the cutoff shows a sign of a coding agent, since either the date is wrong or AI was
-    used there earlier than the cutoff assumes."""
+    copied, its pull requests included. `ai_help` is what the developer answered about work
+    from before the cutoff. Help is generating code, suggesting a solution, or giving a
+    reason that influenced a decision, and help with no clear date counts too. A fork or a
+    copy gets the same answer."""
 
     ALLOWED = {
         "kind": ("project", "transcript", "earlier_run"),
         "owner": ("developer", "client_or_employer", "someone_else"),
         "others": ("none", "someone"), "permission": ("granted", "never_granted"), "copied": ("complete", "incomplete"),
-        "dates": ("sound", "in_doubt"),
+        "ai_help": ("none", "helped", "not_sure"),
     }
     id: str
     kind: str
@@ -103,7 +106,7 @@ class Source(_Labels):
     others: str
     permission: str
     copied: str
-    dates: str
+    ai_help: str
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -112,7 +115,8 @@ class Change(_Labels):
     copies. `dated` compares the latest date on any of it with the cutoff, the start of
     2023, and is `unknown` if a date is missing or anything shows it's wrong. `agent` is
     `yes` if anything shows that an agent or a bot worked on any of it, or the developer
-    says so."""
+    says so. If it's AI and any of the work is from before the cutoff, or has no clear date,
+    report `ai_help_found` too, whatever `dated` says."""
 
     ALLOWED = {"dated": ("before", "on_or_after", "unknown"), "agent": YES_NO}
     id: str
@@ -206,6 +210,8 @@ def permitted(source: Source, rules: Rules = CORRECTED) -> bool:
         return False
     if rules.solo_projects_only and source.others != "none":
         return False
+    if rules.ai_help_leaves_out_the_project and source.ai_help != "none":
+        return False
     return not rules.out_of_scope_left_out or (source.owner == "developer" and source.kind == "project")
 
 
@@ -230,7 +236,11 @@ def discard(state: State, reason: str, source: str, *, deleted: bool = True) -> 
     if reason not in REASONS:
         raise ValueError(f"reason: {reason!r} isn't one of {', '.join(REASONS)}")
     i = state.index(source)
-    if reason == "wrongly_counted" and not (state.run == "finished" and state.rules.wrong_credit_ends_a_finished_run):
+    if reason == "ai_help_found" and state.run == "open":
+        found = replace(state.sources[i], ai_help="helped")
+        return replace(state, sources=state.sources[:i] + (found,) + state.sources[i + 1:])
+    if reason in ("wrongly_counted", "ai_help_found") and not (
+            state.run == "finished" and state.rules.wrong_credit_ends_a_finished_run):
         return state
     if not state.rules.any_loss_discards_the_run:
         left = {"evidence_lost": "unreadable", "stopped": state.evidence[i]}.get(reason, "set_aside")
@@ -297,10 +307,10 @@ def record_supported(state: State, choice: Choice, record: Record) -> bool:
     return any(_shows_choice(state, r) for r in choice.records)
 
 
-def dates_hold(state: State, record: Record) -> bool:
-    """Step 6: a sign of a coding agent before the cutoff leaves out everything from its project."""
+def made_without_ai(state: State, record: Record) -> bool:
+    """Step 6: AI help before the cutoff leaves out everything from its project, whenever it turns up."""
     source = state.sources[state.index(record.change.source)]
-    return not state.rules.doubtful_dates_leave_out_the_project or source.dates == "sound"
+    return not state.rules.ai_help_leaves_out_the_project or source.ai_help == "none"
 
 
 def evaluate(state: State, choice: Choice) -> Result:
@@ -315,7 +325,7 @@ def evaluate(state: State, choice: Choice) -> Result:
     free = choice.alternative == "yes" and choice.constraint == "none" and choice.independent == "yes"
     if not (shaped and free):
         return nothing
-    supported = [r for r in choice.records if record_supported(state, choice, r) and dates_hold(state, r)]
+    supported = [r for r in choice.records if record_supported(state, choice, r) and made_without_ai(state, r)]
     own = [r for r in supported if developers_own(r, state.rules)]
     if not own and not any(_drafts_agent_work(r, state.rules) for r in supported):
         return nothing

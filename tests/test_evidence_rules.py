@@ -5,7 +5,7 @@
 where the rules tried to save evidence: after a loss, when the evidence disagreed
 about who wrote it, or in projects other people wrote in. In the first evaluation, a
 loss discards the run, a disagreement leaves the work out, and a project counts only if
-nobody else wrote in it. These tests run every rule together, and run the
+nobody else wrote in it and no AI helped with it before the cutoff. These tests run every rule together, and run the
 draft beside them so that a check that can't fail shows up. No test reads a real history.
 """
 from __future__ import annotations
@@ -44,7 +44,7 @@ er = _load()
 
 def source(id: str = "project", **labels: str) -> Any:
     base = dict(kind="project", owner="developer", others="none", permission="granted", copied="complete",
-                dates="sound")
+                ai_help="none")
     return er.Source(id=id, **{**base, **labels})
 
 
@@ -174,15 +174,39 @@ def test_only_a_complete_permitted_solo_project_is_read() -> None:
             read.add(labels)
         else:
             assert not er.evaluate(state, choice(record())).judgment
-    assert read == {("project", "developer", "none", "granted", "complete", dates) for dates in ("sound", "in_doubt")}
+    assert read == {("project", "developer", "none", "granted", "complete", "none")}
 
 
-def test_a_sign_of_a_coding_agent_puts_the_whole_projects_dates_in_doubt() -> None:
-    """The last check found that proof of a wrong date took out one change, while later
-    work from the same project still counted. No other project is affected."""
-    state = after(sources=(source(dates="in_doubt"), OTHER))
+IN_OTHER = choice(record(change=change(source="other")))
+
+
+@pytest.mark.parametrize("answer", ["helped", "not_sure"])
+def test_a_project_that_ai_may_have_helped_with_isnt_read(answer: str) -> None:
+    """The sixth check found that the rules asked about AI one piece at a time, so help
+    nobody was asked about could stay hidden. No other project is affected."""
+    state = after(sources=(source(ai_help=answer), OTHER))
+    assert state.of("project") == "not_read"
     assert not er.evaluate(state, choice(record())).judgment
-    assert er.evaluate(state, choice(record(change=change(source="other")))).coding
+    assert er.evaluate(state, IN_OTHER).coding
+
+
+@pytest.mark.parametrize("marked", [change(dated, "yes", id="marked") for dated in er.Change.ALLOWED["dated"]])
+def test_ai_help_found_during_the_run_leaves_out_the_whole_project(marked: Any) -> None:
+    """The sixth check's case was an agent's commit from 2022, merged in 2023. The date
+    left out that change, and the project's other work still counted."""
+    state = after((("ai_help_found", "project"),))
+    assert state.run == "open"
+    assert not er.evaluate(state, choice(record(), record(change=marked))).judgment
+    assert not er.evaluate(state, choice(record())).judgment
+    assert er.evaluate(state, IN_OTHER).coding
+
+
+def test_ai_help_found_after_the_run_ends_its_results() -> None:
+    """Remembering it a week later can't leave the skill in use, even if the project it
+    was in gave only one of the choices."""
+    found = er.discard(er.finish(after()), "ai_help_found", "project")
+    assert found.run == "discarded" and not found.kept
+    assert not er.evaluate(found, IN_OTHER).judgment
 
 
 def test_work_found_not_to_count_after_the_run_ends_its_results() -> None:
@@ -364,16 +388,19 @@ def broken_statements(rules: Any, every: int = 1) -> tuple[dict[int, int], set[b
         if len(seq) == 2:
             broken[5] += er.clean_up(state).evidence != er.clean_up(states[seq[::-1]]).evidence
         # Evidence is on the machine only in an open run, or after a crash until the next start.
-        broken[6] += bool(seq) and set(er.clean_up(state).evidence) != {"deleted"}
+        # Finding AI help takes out a project and doesn't end the run.
+        broken[6] += bool(reasons - {"ai_help_found"}) and set(er.clean_up(state).evidence) != {"deleted"}
         broken[6] += "left_behind" in state.evidence and "crash" not in reasons
     broken[6] += set(er.finish(states[()]).evidence) != {"deleted"}
 
     # A result depends only on the run and what's left, so each kind of state is evaluated once.
-    kind = {seq: (s.run, s.evidence) for seq, s in states.items()}
+    kind = {seq: (s.run, s.evidence, tuple(one.ai_help for one in s.sources)) for seq, s in states.items()}
     kinds = {kind[seq]: s for seq, s in states.items()}
     # A copy that failed is a loss too, so the same choice is judged with part of its project missing.
     incomplete = er.start((replace(PROJECT, copied="incomplete"), OTHER), rules=rules)
     not_solo = er.start(WITH_COLLEAGUE, rules=rules)
+    ai_helped = er.start((source(ai_help="helped"), OTHER), rules=rules)
+    ai_found = {kind[seq] for seq in states if ("ai_help_found", "project") in seq}
     ended = {kind[seq] for seq in states if "permission_ended" in {reason for reason, _ in seq}}
     steps = {(kind[seq[:-1]], kind[seq]) for seq in states if seq}
     swapped = {(kind[seq], kind[seq[::-1]]) for seq in states if len(seq) == 2}
@@ -388,7 +415,8 @@ def broken_statements(rules: Any, every: int = 1) -> tuple[dict[int, int], set[b
         broken[4] += any(c for _, c in counts.values()) and not any(surely_theirs(r) for r in chosen.records if r.kind == "code")
         broken[5] += any(counts[one] != counts[other] for one, other in swapped)
         broken[7] += any(j for j, _ in counts.values()) and not any(map(surely_theirs, chosen.records))
-        broken[7] += er.evaluate(not_solo, chosen).judgment
+        broken[7] += er.evaluate(not_solo, chosen).judgment or er.evaluate(ai_helped, chosen).judgment
+        broken[7] += any(any(counts[key]) for key in ai_found)
     return broken, seen
 
 
@@ -420,7 +448,7 @@ def test_turning_off_any_one_rule_breaks_something(rule: str) -> None:
     """A rule nothing depends on could be lost without a test failing."""
     broken = replace(er.CORRECTED, **{rule: False})
     read = {"out_of_scope_left_out": source(kind="transcript"), "incomplete_left_out": source(copied="incomplete"),
-            "solo_projects_only": source(others="someone")}
+            "solo_projects_only": source(others="someone"), "ai_help_leaves_out_the_project": source(ai_help="not_sure")}
     if rule in read:
         assert er.start((read[rule],), rules=broken).of("project") == "held"
         assert er.start((read[rule],)).of("project") == "not_read"
@@ -429,10 +457,6 @@ def test_turning_off_any_one_rule_breaks_something(rule: str) -> None:
     elif rule == "failed_deletion_discards_the_run":
         assert er.finish(er.start(SOURCES, rules=broken), deleted=False).kept
         assert not er.finish(er.start(SOURCES), deleted=False).kept
-    elif rule == "doubtful_dates_leave_out_the_project":
-        doubtful = (source(dates="in_doubt"),)
-        assert er.evaluate(er.start(doubtful, rules=broken), choice(record())).judgment
-        assert not er.evaluate(er.start(doubtful), choice(record())).judgment
     elif rule == "wrong_credit_ends_a_finished_run":
         assert er.discard(er.finish(er.start(SOURCES, rules=broken)), "wrongly_counted", "project").kept
     else:
@@ -494,6 +518,8 @@ HAPPENS: dict[str, list[Event]] = {
     "A permission ends or is withdrawn, or anyone asks for any of the evidence to be deleted":
         [EVENTS["permission_ended", "other"], EVENTS["deletion_asked", "project"]],
     "Anything in the run's folder can't be read": [EVENTS["evidence_lost", "project"]],
+    "Something shows, or may show, that AI helped with a project's work from before the cutoff":
+        [EVENTS["ai_help_found", "project"]],
     "Something shows, or may show, that a choice shouldn't count":
         [lambda s: er.discard(s, "wrongly_counted", "project")],
     "The developer stops the run, or closes the terminal": [EVENTS["stopped", "project"]],
@@ -506,6 +532,9 @@ OUTCOME: dict[str, Callable[[Any, Any], bool]] = {
         lambda s, was: set(s.evidence) == {"left_behind"} and set(er.clean_up(s).evidence) == {"deleted"},
     "That choice counts toward nothing, and the run goes on":
         lambda s, was: s == was and not er.evaluate(s, choice(record(disputed="yes"))).judgment,
+    "That project counts toward nothing, and the run goes on":
+        lambda s, was: (s.run, s.evidence) == (was.run, was.evidence) and er.evaluate(s, IN_OTHER).coding
+        and not er.evaluate(s, choice(record())).judgment,
     "Nothing changes": lambda s, was: s == was}
 
 
