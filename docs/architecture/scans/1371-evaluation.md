@@ -1,0 +1,78 @@
+# Evaluation scan for #1371
+
+#1304's procedure for collecting evidence of how a developer makes decisions had four problems that could keep private content or credit someone else's work to the developer. This issue corrected the procedure for #1305's first evaluation, using made-up examples only. The rows below are the issue's acceptance criteria, in order. They were agreed before the last correction and its check.
+
+## Session 2026-12-29
+
+- Verdict: inconclusive
+- Scope: steps 1 to 8 in `1304-evaluation.md`, the script and tests that repeat them on labels, and an independent check of the text, all at `ba5eee4a`.
+- Detail: the script is `1371-evidence-rules/evidence_rules.py`, and its tests are in `tests/test_evidence_rules.py`.
+
+**The corrected procedure passed its independent check, and it isn't approved for use yet.** The verdict is inconclusive only because the last criterion belongs to the maintainer. #1305 must not read, list, or count any real history until they approve the procedure in a dated comment on #1371 that names the commit.
+
+### Coverage
+
+| Row | What was checked | Evidence | Status |
+| --- | --- | --- | --- |
+| 1 | Only the developer's own complete projects are read, with no other person's writing and no AI help before 2023 | A test of every combination of a source's labels, and the independent check | Clear |
+| 2 | Private content that nobody permitted is deleted when it's found, with everything else from the run | Examples 1a and 1b, and a test of the table in step 8 | Clear |
+| 3 | Temporary evidence is deleted when a run finishes, and the next start does it after a crash | Tests on labels. #1438 tests it on files | Clear |
+| 4 | A project that another person wrote in isn't read | Examples 2a and 2b | Clear |
+| 5 | Work counts only if nothing says that someone else wrote it | A test of the table in step 3, and the independent check | Clear |
+| 6 | Only work from before January 1, 2023 counts, and any AI help before then leaves out the project | Examples 4a to 4c, tests of help found before, during, and after a run, and the seven statements | Clear |
+| 7 | A choice found not to count after the run deletes the report and the skill | A test that learns the same thing before and after the run ends | Clear |
+| 8 | The skill holds only what the developer approved for any model, with no other person, client, or employer in it | The independent check. No test covers this wording | Clear |
+| 9 | A coding claim needs the code itself | Examples 3a and 3b | Clear |
+| 10 | Nothing counts after a permission is withdrawn | Examples 4a to 4c | Clear |
+| 11 | The four rules give the listed results together | Examples 5 to 10, and the seven statements over every combination of the inputs | Clear |
+| 12 | The check can fail | The draft's rules give the four wrong results, and turning off any one rule fails a test | Clear |
+| 13 | Nothing that worked before broke, apart from what the maintainer gave up | #1304's results table and its six earlier problems, written again as tests | Clear |
+| 14 | The text gives these results, not only the script | The independent check (finding 1) | Clear |
+| 15 | The first evaluation's rules stay apart from the skill's long-term goal | "What the first evaluation leaves out" in `1304-evaluation.md` | Clear |
+| 16 | The safeguards, what they can't detect, and the risks left are listed | "What protects private content before a model reads it" in `1304-evaluation.md` | Clear |
+| 17 | Known limits 13 to 22 each have a decision and a reason | The table in "Known limits for #1305 to evaluate". None of the ten applies to the first evaluation | Clear |
+| 18 | No real history was listed, counted, or read | The inputs below | Clear |
+| 19 | The maintainer approved the procedure for the first evaluation | Waiting for the maintainer's comment on #1371 | Outstanding |
+
+### Findings
+
+#### 1. The seventh independent check passed
+
+An agent that didn't write the rules worked out 56 cases from the text alone. Its main result matched the expected one in 55 of them. In the other case, a client's name found in the skill after the run, it gave two safe readings, and the expected result is one of them (finding 3). It then wrote 15 cases of its own. It found no broken requirement and no unclear rule that could cause harm, and it judged the seven problems from the check before it resolved. The six earlier checks each found problems that blocked the issue.
+
+The check has three limits:
+
+1. It wasn't fully blind. The agent could see recent commit subjects and the maintainer's decisions about AI and names, although it reports working from the text.
+2. It covered the changed rules, how they work with the rest, and earlier cases. It didn't review the whole text again.
+3. The checker is an AI, and one agent wrote the rules, the cases, and the expected results.
+
+Another check would need the maintainer's approval.
+
+#### 2. Asking about AI once replaced several rules
+
+The check before this one found four unclear rules. Three came from asking about AI one piece of work at a time, although any AI help before the cutoff already left out the whole project. The developer now answers once for each project, and "not sure" leaves it out. We didn't add a rule for each case instead, because earlier corrections of that kind kept introducing new problems.
+
+#### 3. Some limits remain, and none blocks
+
+The checker reported 13 unclear rules where every reading is safe, and four optional or intended points. We left the wording alone, so the checked rules are the ones the maintainer is asked to approve. These four matter most to #1305 and #1438:
+
+1. **A name found in the skill after the run.** Step 8 says that the skill names no other person, client, or employer, but its table doesn't say whether finding one deletes both files. Deleting both is the safer choice.
+2. **A commit the developer wrote only part of.** Nobody asks who wrote the rest, so the run depends on the developer's answers in step 1.
+3. **A later message about earlier AI help.** A script leaves out changes from 2023 or later before a model reads them. If one of them says that Copilot wrote something in 2022, the run may miss it. If the developer also answered wrongly in step 1, that work could count as theirs. Known limits 28 and 29 each cover part of this.
+4. **A sentence the developer offers about an employer.** It stays out of the skill and the report, but the text doesn't say whether it also ends the run.
+
+#### 4. Two points are still open
+
+1. **Private content could reach a model before anyone recognizes it.** The maintainer acknowledged this risk on 2026-12-28 and hasn't accepted it for a real history.
+2. **Nobody has tested whether an agent's session records can be kept in the run's folder** and deleted with it. #1438 has to test it, and a run can't start without it.
+
+### Inputs
+
+No real history was listed, counted, or read as evidence, in any repository. The work used:
+
+1. #1304's report, and issues #1302, #1304, #1305, #1371, and #1438.
+2. The maintainer's decisions in the working sessions of 2026-12-28 and 2026-12-29.
+3. Made-up labels in the script and its tests, and made-up cases in the independent checks.
+4. The public pages about ChatGPT and Copilot that step 6 links to.
+
+Git and GitHub were used on this repository only to do and publish this work.
