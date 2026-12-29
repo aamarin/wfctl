@@ -1213,9 +1213,11 @@ _CODE_ROUTES = {
     "commands/pre-open.md",
     "skills/design-passes/SKILL.md",
 }
-# These two reach the method and fix no code finding.
+# These reach the method and fix no code finding.
 _OTHER_ROUTES = {
     "commands/plan-review.md": "fixes a plan, which the new text doesn't cover",
+    "commands/testing-review.md": "reviews a test plan before code, and only the "
+    "skill's review-panel section points to the method",
     "commands/end-session.md": "carries open findings to the next session",
 }
 

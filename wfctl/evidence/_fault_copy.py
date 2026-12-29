@@ -9,6 +9,7 @@ outcome a run gets, and which record it writes, is `_faults`'s business.
 from __future__ import annotations
 
 import contextlib
+import errno
 import fcntl
 import json
 import math
@@ -21,7 +22,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import BinaryIO, NamedTuple, TypeGuard
 
@@ -42,10 +43,61 @@ def is_run_id(name: str) -> bool:
 # The copy ---------------------------------------------------------------
 
 
-def _git(
+def run_git(
     cwd: Path, *args: str, env: dict[str, str] | None = None, stdin: bytes | None = None,
+    noted: Sequence[int] = (),
 ) -> subprocess.CompletedProcess[bytes]:
-    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, env=env, input=stdin)
+    """Run `git` with stop signals held, as `run_command` runs the tests."""
+    return _run_held(["git", *args], cwd=cwd, env=env, stdin=stdin, noted=noted)
+
+
+def _run_held(
+    argv: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
+    stdin: bytes | None = None, timeout: int | None = None, noted: Sequence[int] = (),
+) -> subprocess.CompletedProcess[bytes]:
+    """Run one of wfctl's own programs with stop signals held, for up to
+    `timeout` seconds, or without a limit when it is None. One that passes its
+    limit is killed, so its exit code isn't 0.
+
+    `noted` is the list of signals a caller has noted and not acted on yet. If
+    it has any, the program never starts, and this raises InterruptedError.
+
+    A signal kills the program, and the caller's handler gets it only once the
+    program is gone. `subprocess.run` can't promise that: it has no process to
+    kill while git is starting, so git would go on writing a copy wfctl is
+    deleting.
+
+    The program reads and writes files here rather than pipes, so wfctl can wait
+    for it without feeding it. Python 3.11 and 3.12 can't resume sending input
+    to a pipe after a wait with a limit.
+    """
+    with (
+        tempfile.TemporaryFile() as given,
+        tempfile.TemporaryFile() as out,
+        tempfile.TemporaryFile() as err,
+        _signals_held() as held,
+    ):
+        # Checked only here, since every later signal goes to `held`. A check
+        # before this point would miss one that arrives in between.
+        if noted:
+            raise InterruptedError(errno.EINTR, f"stopped by {signal.Signals(noted[0]).name}")
+        if stdin is not None:
+            given.write(stdin)
+            given.flush()
+            # The program reads from the descriptor's own position, which
+            # `seek` on the buffered file can leave alone.
+            os.lseek(given.fileno(), 0, os.SEEK_SET)
+        proc = subprocess.Popen(
+            argv, cwd=cwd, env=env, stdin=None if stdin is None else given, stdout=out, stderr=err,
+        )
+        try:
+            _wait(proc, timeout, held)
+        finally:
+            proc.kill()
+            proc.wait()
+        out.seek(0)
+        err.seek(0)
+        return subprocess.CompletedProcess(argv, proc.returncode, out.read(), err.read())
 
 
 class Copy:
@@ -72,10 +124,10 @@ class Copy:
     @classmethod
     def make(cls, repo_root: Path, path: Path, sha: str) -> Copy:
         path.parent.mkdir(parents=True, exist_ok=True)
-        cloned = _git(repo_root, "clone", "-q", "--shared", "--no-checkout", str(repo_root), str(path))
+        cloned = run_git(repo_root, "clone", "-q", "--shared", "--no-checkout", str(repo_root), str(path))
         if cloned.returncode != 0:
             raise OSError(f"git clone failed: {cloned.stderr.decode(errors='replace').strip()}")
-        checked = _git(path, "checkout", "-q", "--detach", sha)
+        checked = run_git(path, "checkout", "-q", "--detach", sha)
         if checked.returncode != 0:
             raise OSError(f"git checkout failed: {checked.stderr.decode(errors='replace').strip()}")
         return cls(path, sha)
@@ -91,11 +143,11 @@ class Copy:
         index = self.path.parent / f"{self.path.name}.index"
         env = {**os.environ, "GIT_INDEX_FILE": str(index)}
         try:
-            if _git(self.path, "read-tree", self.sha, env=env).returncode != 0:
+            if run_git(self.path, "read-tree", self.sha, env=env).returncode != 0:
                 return None
-            if _git(self.path, "apply", "--cached", "-", env=env, stdin=patch).returncode != 0:
+            if run_git(self.path, "apply", "--cached", "-", env=env, stdin=patch).returncode != 0:
                 return None
-            diff = _git(self.path, "diff", "--cached", "--name-status", "-z", "--no-renames", self.sha, env=env)
+            diff = run_git(self.path, "diff", "--cached", "--name-status", "-z", "--no-renames", self.sha, env=env)
             if diff.returncode != 0:
                 return None
             return parse_name_status(diff.stdout)
@@ -105,7 +157,7 @@ class Copy:
     def apply(self, patch: bytes, paths: Iterable[str]) -> bool:
         """Apply the patch's bytes on stdin. The caller checked those bytes,
         and the file they came from stays writable by the test command."""
-        if _git(self.path, *self._pin(), "apply", "-", stdin=patch).returncode != 0:
+        if run_git(self.path, *self._pin(), "apply", "-", stdin=patch).returncode != 0:
             return False
         self.stamp(paths)
         return True
@@ -130,6 +182,8 @@ class Copy:
         try:
             self.restore()
             self._git_or_raise("clean", "-q", "-fd")
+        except InterruptedError:
+            raise
         except OSError:
             # A test can leave a folder read-only, and git can't write in it
             # or delete it. Opening every such folder costs a walk of the
@@ -145,7 +199,7 @@ class Copy:
         self.ignored = self._ignored_now()
 
     def _ignored_now(self) -> dict[str, tuple[int, int]]:
-        done = _git(self.path, *self._pin(), "ls-files", "-z", "--others", "--ignored", "--exclude-standard")
+        done = run_git(self.path, *self._pin(), "ls-files", "-z", "--others", "--ignored", "--exclude-standard")
         if done.returncode != 0:
             raise OSError(f"git ls-files failed: {done.stderr.decode(errors='replace').strip()}")
         out = {}
@@ -204,7 +258,7 @@ class Copy:
         return ("--git-dir", str(git_dir), "--work-tree", str(self.path))
 
     def _git_or_raise(self, *args: str) -> None:
-        done = _git(self.path, *self._pin(), *args)
+        done = run_git(self.path, *self._pin(), *args)
         if done.returncode != 0:
             raise OSError(f"git {args[0]} failed: {done.stderr.decode(errors='replace').strip()}")
 
@@ -237,9 +291,15 @@ class Ran(NamedTuple):
     seconds: float
 
 
-def leader_started(pid: int) -> str | None:
+# How long `ps` gets to answer. It normally takes milliseconds.
+_PS_SECONDS = 5
+
+
+def leader_started(pid: int, noted: Sequence[int] = ()) -> str | None:
     """When `pid` started, as text another run can compare, or None when
-    there's no such process or no way to tell.
+    there's no such process or no way to tell. A `ps` that a signal cut short
+    raises InterruptedError instead, since that says nothing about the process.
+    So does one that never ran because of a signal in `noted`.
 
     Linux's `/proc` comes first, since a slim container often has no `ps`.
     Its start time counts clock ticks since boot, so the boot ID goes with
@@ -258,12 +318,12 @@ def leader_started(pid: int) -> str | None:
             return f"{boot} {fields[19]}"
     env = {**os.environ, "LC_ALL": "C", "TZ": "UTC"}
     try:
-        done = subprocess.run(
-            ["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, env=env,
-        )
+        done = _run_held(["ps", "-o", "lstart=", "-p", str(pid)], env=env, timeout=_PS_SECONDS, noted=noted)
+    except InterruptedError:
+        raise
     except OSError:
         return None
-    text = done.stdout.strip()
+    text = done.stdout.decode(errors="replace").strip()
     return text if done.returncode == 0 and text else None
 
 
@@ -277,6 +337,16 @@ def usable_pgid(pgid: object) -> TypeGuard[int]:
     started. `killpg` reads 0 as wfctl's own group and rejects -1, and the
     agent can write the file, so the number is checked before any signal."""
     return isinstance(pgid, int) and 1 < pgid < _PID_LIMIT and pgid != os.getpgrp()
+
+
+def process_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
 def group_alive(pgid: int) -> bool:
@@ -296,6 +366,85 @@ def kill_group(pgid: int) -> None:
         pass
 
 
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+# The longest wait between two checks for a noted signal. `Popen.wait` sleeps
+# as long at most when it has a limit.
+_WAIT_SECONDS = 0.05
+
+
+@contextlib.contextmanager
+def _signals_held() -> Iterator[list[int]]:
+    """Note each stop signal instead of handling it, and hand them to the
+    caller's handler at the end, in order, until it raises. Yields the list
+    they're noted in. A signal the caller ignores stays ignored.
+
+    If that handler returns instead of raising, this raises InterruptedError.
+    The step inside was cut short, and its result would read as a failure of
+    git or of the tests.
+
+    A handler that raises can interrupt Python between any two steps. One that
+    raises inside `Popen.wait` or `Popen.poll` can leave the lock they share
+    taken, and the next wait then never ends (#1440).
+    """
+    # Only the main thread can set handlers, and it's the only one they run in.
+    if threading.current_thread() is not threading.main_thread():
+        yield []
+        return
+    held: list[int] = []
+    with signals_blocked():
+        previous = {
+            sig: signal.signal(sig, lambda signum, _frame: held.append(signum))
+            for sig in STOP_SIGNALS if signal.getsignal(sig) is not signal.SIG_IGN
+        }
+    try:
+        yield held
+    finally:
+        with signals_blocked():
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
+        for signum in held:
+            signal.raise_signal(signum)
+        if held:
+            raise InterruptedError(errno.EINTR, f"stopped by {signal.Signals(held[0]).name}")
+
+
+@contextlib.contextmanager
+def signals_blocked() -> Iterator[None]:
+    """Have the system keep the stop signals until the block ends, so one can't
+    raise while only some of the handlers are swapped. A process started here
+    would inherit the block, so nothing else belongs inside."""
+    # Read before the block goes in. A signal from just before it can still
+    # raise out of the second call, and the block has to come off then too.
+    before = signal.pthread_sigmask(signal.SIG_BLOCK, ())
+    try:
+        signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, before)
+
+
+def _wait(proc: subprocess.Popen[bytes], timeout: int | None, held: list[int]) -> int | None:
+    """The command's exit code, or None once `timeout` seconds pass or a
+    signal is noted in `held`.
+
+    `Popen.wait` can't be used here, since it goes back to waiting after a
+    handler that only notes the signal."""
+    deadline = None if timeout is None else time.monotonic() + timeout
+    delay = 0.0005
+    while not held:
+        code = proc.poll()
+        if code is not None:
+            return code
+        if deadline is not None:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return None
+            delay = min(delay, left)
+        time.sleep(delay)
+        delay = min(delay * 2, _WAIT_SECONDS)
+    return None
+
+
 def run_command(
     argv: list[str],
     cwd: Path,
@@ -310,61 +459,35 @@ def run_command(
 
     A new session puts the command and its children in one process group,
     which is the only portable way to stop all of them. `on_start` gets the
-    group's ID and its leader's start time, for the lock. The group is killed
-    however the wait ends, including an exception a signal handler raises, so
-    a leftover child never outlives the run.
+    group's ID and its leader's start time, for the lock. It's called first with
+    None for the time, and again once wfctl has read it. The group is killed
+    however the wait ends, so a leftover child never outlives the run.
+
+    A stop signal ends the wait. The caller's handler gets it only after the
+    group is gone and `on_end` has run.
     """
     start = time.monotonic()
-    # Opened before the handlers below go in, so a log that can't be opened
-    # leaves the caller's handlers as they were.
-    out = open_fresh(log)
-    # A signal that raised between the fork and the `try` below would leave
-    # the command running with nothing holding its group, so it is held until
-    # then. Only the main thread can set handlers.
-    held: list[int] = []
-    previous = {
-        sig: signal.signal(sig, lambda signum, _frame: held.append(signum))
-        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
-    } if threading.current_thread() is threading.main_thread() else {}
-
-    def deliver() -> None:
-        while previous:
-            signal.signal(*previous.popitem())
-        while held:
-            signal.raise_signal(held.pop(0))
-
-    with out:
+    with open_fresh(log) as out, _signals_held() as held:
         try:
             proc = subprocess.Popen(
                 argv, cwd=cwd, stdout=out, stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL, start_new_session=True, env=env,
             )
         except OSError as exc:
-            try:
-                out.write(f"wfctl couldn't start the command: {exc}\n".encode())
-            finally:
-                deliver()
+            out.write(f"wfctl couldn't start the command: {exc}\n".encode())
             return Ran(127, False, time.monotonic() - start)
-        except BaseException:
-            deliver()
-            raise
         pgid = proc.pid
         try:
-            deliver()
-            on_start(pgid, leader_started(pgid))
-            try:
-                code: int | None = proc.wait(timeout=timeout)
-                timed_out = False
-            except subprocess.TimeoutExpired:
-                kill_group(pgid)
-                proc.wait()
-                code, timed_out = None, True
+            # The lock names the group before `ps` can stall, so a run that's
+            # killed meanwhile still leaves it for the next one to find.
+            on_start(pgid, None)
+            on_start(pgid, leader_started(pgid, held))
+            code = _wait(proc, timeout, held)
         finally:
             kill_group(pgid)
-            if proc.poll() is None:
-                proc.wait()
+            proc.wait()
             on_end()
-    return Ran(code, timed_out, time.monotonic() - start)
+    return Ran(code, code is None, time.monotonic() - start)
 
 
 # The lock ---------------------------------------------------------------

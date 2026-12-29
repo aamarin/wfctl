@@ -1,0 +1,1 @@
+Close the store's SQLite connection after each read

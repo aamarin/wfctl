@@ -1,0 +1,1 @@
+{"finished":true,"stopped":null,"ended":[1],"invalid":null,"model":"claude-sonnet-5-6","costs":[1.5],"refused":[{"session":1,"call":"toolu_2","tool":"Skill","text":"Skill(plan-review)","by":"prompt","reason":"Permission to use Skill has been denied.","later_success":false}],"locked_out":[1],"changed_installed":[],"warnings":[]}

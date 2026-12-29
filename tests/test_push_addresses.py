@@ -81,7 +81,7 @@ def test_an_old_report_doesnt_reach_an_address_that_lacks_it(either: Env, both: 
 
     assert_nothing_sent(
         env, env.remote, new, names=OLD,
-        says="because unpushed commits hold review reports that "
+        says="because unpushed commits hold review reports or measurements that "
              + ("push address 2 of 2 for origin" if both else "origin's push address")
              + " doesn't have",
     )
@@ -136,7 +136,7 @@ def test_an_address_wfctl_cant_judge_stops_the_push(env: Env, why: str) -> None:
 
     assert_nothing_sent(
         env, *remotes,
-        says="because the history holds review reports and wfctl couldn't tell what "
+        says="because the history holds review reports or measurements and wfctl couldn't tell what "
              "push address 2 of 2 for origin already has: ",
     )
 
@@ -218,7 +218,7 @@ def test_a_report_the_user_removed_from_the_remote_isnt_sent_again(either: Env, 
     env.recreate_remote() if how == "recreated" else without_the_report(env)
 
     assert_nothing_sent(
-        env, env.remote, says="because unpushed commits hold review reports", names=OLD,
+        env, env.remote, says="because unpushed commits hold review reports or measurements", names=OLD,
     )
 
 
@@ -267,7 +267,7 @@ def test_a_report_removed_from_the_remote_during_the_store_isnt_sent_again(
     else:
         # The line says to run it again, which then finds the report.
         assert_nothing_sent(
-            env, env.remote, says="because unpushed commits hold review reports", names=OLD,
+            env, env.remote, says="because unpushed commits hold review reports or measurements", names=OLD,
         )
 
 

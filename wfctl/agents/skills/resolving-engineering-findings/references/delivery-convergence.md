@@ -4,6 +4,11 @@ Read this page in the situations step 1 of `SKILL.md` lists. It helps you
 recommend the smallest step that settles what's still open, and it adds no
 review, gate, or stage.
 
+Before you recommend or ask for anything on this page, read
+`.agents/skills/start-session/references/asking-the-user.md` (or
+`../../start-session/references/asking-the-user.md` relative to this file, if
+`.agents/skills` isn't present) and follow it.
+
 Nothing here removes or delays a required review, verification, security fix,
 freshness check, or maintainer approval. Run those when they're due, even while
 a recommendation waits for an answer.
@@ -127,6 +132,14 @@ section covers later corrections to that rule. After a reassessment of the
 delivery, it covers every later correction to code on the branch. The choice the
 reassessment made doesn't matter.
 
+First, identify whether the limitation is in the implementation, the design, or
+the available evidence. If the evidence can't establish the conclusion the code
+has to reach, changing how the code interprets it doesn't help. Recommend getting
+evidence that can, narrowing the claim, leaving the judgment to someone who can
+make it, or removing the decision the evidence doesn't support. If the evidence
+is sufficient, a different algorithm can solve the problem with the same
+evidence.
+
 Tell the maintainer before you make another correction. Say what failed, what it
 means in practice, the cause or that it's unknown, and what you'll do next. Stop
 and ask if any of these is true:
@@ -139,11 +152,11 @@ and ask if any of these is true:
 5. Continuing requires a consequential trade-off that belongs to the maintainer.
 
 If none is true, go on only when the next correction is localized and a focused
-check can show whether it worked. Say why the approach still fits, which check
-you'll run, and that no decision is needed. Otherwise, ask. This section adds no
-extra attempt. The counts for one rule and for the delivery still decide when
-you reassess and when you ask, and required reviews, security checks, and
-approvals still apply.
+check can show whether it worked. Say why the approach still fits, why the change
+addresses the demonstrated cause, which check you'll run, and that no decision is
+needed. Otherwise, ask. This section adds no extra attempt. The counts for one
+rule and for the delivery still decide when you reassess and when you ask, and
+required reviews, security checks, and approvals still apply.
 
 This section handles each failure once. Once the maintainer has answered, follow
 their answer, and don't ask again about the same failure. If you didn't have to
@@ -166,8 +179,8 @@ rest goes in your message. These are facts to cover, not headings to print:
    Give the number of corrections in a row, across every rule, that caused a
    material defect, or say it's unknown.
 2. Whether the failure is an implementation mistake, a wrong assumption, a limit
-   of the approach, or a broader design problem. Say what showed it, or that you
-   don't know.
+   of the approach, evidence that can't establish the conclusion, or a broader
+   design problem. Say what showed it, or that you don't know.
 3. What harm the open defects could do, and what already prevents it.
 4. What each realistic alternative gains, costs, and leaves at risk, including
    stopping and continuing as we are.

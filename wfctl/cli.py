@@ -29,6 +29,7 @@ from wfctl.core import (
     SAVED_WORK_DIR,
     SAVED_WORK_STAGING_DIR,
     arch_root,
+    checked_out_branch,
     claim_conflicts,
     is_in_tree,
     extract_issue_key,
@@ -1535,6 +1536,7 @@ def next_cmd() -> None:
         outstanding=outstanding, auto_approve=granted,
         block_action=block.action if block is not None else None,
         verify_command=verify_command_for(ev),
+        hold=next((s.hold for s in steps if s.name == step_name), None),
     )
 
     # Shared with `build_report`, which applies it to the same step's `reason`
@@ -1864,11 +1866,14 @@ def measure_cmd(
         help="Measure a range nobody enrolled, as two ISO 8601 times in UTC."),
 ) -> None:
     """Measure what a branch's delivery cost and how each review ran."""
-    from wfctl import evidence
+    from wfctl import core, evidence
 
     _, repo_root, current, _ = _resolve_context()
     try:
         collected = evidence.collect(repo_root, branch or current, recover=recover)
+    except core.PrivateFolderRefused as e:
+        console.print(f"✗ nothing written: {e}\n    {e.hint}", markup=False, highlight=False, soft_wrap=True)
+        raise typer.Exit(1)
     except (evidence.UnknownFormat, OSError, ValueError) as e:
         console.print(f"✗ nothing written: {e}", markup=False, highlight=False)
         raise typer.Exit(1)
@@ -2111,9 +2116,24 @@ def _print_removal_stop(
 
 
 def _print_manual_route(
-    worktree: Path, branch: str, keep_route: str | None = None, note: bool = True
+    worktree: Path, branch: str, keep_route: str | None = None, note: bool = True,
+    *, measured: bool | None = None,
 ) -> None:
-    """Print the way through a stopped removal: the commands a person runs by hand.
+    """Print the way through a stopped removal: the commands a person runs by hand."""
+    _print_plain(_manual_route(worktree, branch, keep_route, note, measured=measured))
+
+
+def _manual_route(
+    worktree: Path, branch: str | None, keep_route: str | None = None, note: bool = True,
+    *, measured: bool | None = None, save_first: Sequence[str] = (),
+) -> list[str]:
+    """The commands a person runs by hand, with the one that deletes the
+    worktree after every command that keeps something in it.
+
+    `measured` is false when the branch's measurement isn't saved, which adds
+    the command to try it again. `save_first` holds the commands that save the
+    worktree's other files, for a stop that came before anything did. With no
+    `branch`, git couldn't name it, so the first command shows what's wrong.
 
     `git worktree remove` refuses on untracked files without `--force`, so the
     route carries it. It doesn't close the tmux window workmux would have, and
@@ -2121,20 +2141,48 @@ def _print_manual_route(
     """
     import shlex
 
-    keep_label = "Keep the worktree's spec files:"
-    label_width = len(keep_label)
-    if keep_route:
-        console.print(f"  {keep_label} {keep_route}", markup=False, soft_wrap=True)
-    route = (
-        f"git worktree remove --force {shlex.quote(str(worktree))}"
-        f" && git branch -D {shlex.quote(branch)}"
-    )
-    console.print(f"  {'Remove anyway:':<{label_width}} {route}", markup=False, soft_wrap=True)
+    remove = f"git worktree remove --force {shlex.quote(str(worktree))}"
+    rows = [("Keep the worktree's spec files:", keep_route)] if keep_route else []
+    if branch is None:
+        rows.append(("See what's wrong:", f"git -C {shlex.quote(str(worktree))} status"))
+    else:
+        remove += f" && git branch -D {shlex.quote(branch)}"
+    if branch is not None and measured is False:
+        rows.append(("Try again:", f"wfctl measure {shlex.quote(branch)}"))
+    rows += [("Save the other files first:" if i == 0 else "", command)
+             for i, command in enumerate(save_first)]
+    rows.append(("Remove anyway:", remove))
     if note:
-        console.print(
-            f"  {'':<{label_width}} (leaves the tmux window workmux would have closed)",
-            markup=False, soft_wrap=True,
-        )
+        rows.append(("", "(leaves the tmux window workmux would have closed)"))
+    width = len("Keep the worktree's spec files:")
+    return [f"  {label:<{width}} {command}" for label, command in rows]
+
+
+def _save_first_commands(worktree: Path, branch: str | None) -> list[str]:
+    """The commands that save what removing `worktree` would delete, for a
+    removal that stopped before it saved anything.
+
+    `archive unsaved` leaves out a spec folder that `store specs` copies to the
+    main checkout, so that one needs a command of its own. One that can't be
+    looked up gets the command too, since leaving it out could cost the only
+    copy.
+    """
+    import shlex
+
+    from wfctl import session as _session
+
+    path = shlex.quote(str(worktree))
+    commands = [f"wfctl archive unsaved {path}"]
+    try:
+        if branch is None:
+            raise LookupError("no branch to look one up for")
+        planned = _session.copy_out(resolve_spec_dir(branch, worktree), branch, worktree, dry_run=True)
+        copied_out = planned.outcome not in ("no_spec_dir", "not_applicable", "to_unsaved")
+    except Exception:  # noqa: BLE001 — this runs while another error is being reported
+        copied_out = True
+    if copied_out:
+        commands.append(f"cd {path} && wfctl store specs --overwrite")
+    return commands
 
 
 @archive_app.command("unsaved")
@@ -2166,7 +2214,8 @@ def archive_unsaved_cmd(
         return
 
     branch = resolve_branch(repo_root)
-    found = _session.check_unsaved(repo_root, resolve_spec_dir(branch, repo_root))
+    spec_dir = resolve_spec_dir(branch, repo_root)
+    found = _session.check_unsaved(repo_root, spec_dir)
     for warning in found.warnings:
         console.print(f"[yellow]⚠[/yellow] {escape(warning)}", soft_wrap=True)
     if found.refuses:
@@ -2182,16 +2231,21 @@ def archive_unsaved_cmd(
         _print_removal_stop(repo_root, branch, groups)
         raise typer.Exit(1)
 
-    _save_unsaved(repo_root, branch, found, [])
+    # With no main checkout to copy the spec dir to, this copy is the only one.
+    planned = _session.copy_out(spec_dir, branch, repo_root, dry_run=True)
+    extra = [spec_dir] if spec_dir and planned.outcome == "to_unsaved" else []
+    _save_unsaved(repo_root, branch, found, extra)
 
 
 def _save_unsaved(
-    repo_root: Path, branch: str, found: "_session.UnsavedCheck", extra: list[Path]
+    repo_root: Path, branch: str, found: "_session.UnsavedCheck", extra: list[Path],
+    *, measured: bool | None = None,
 ) -> None:
     """Copy what `found` lists into `unsaved/` and report it, or stop the removal.
 
     Shared by `archive unsaved` and the removal hook so the two print the same
-    lines and stop the same way.
+    lines and stop the same way. `measured` is false when the hook couldn't save
+    the measurement either, so the commands printed cover both.
     """
     from rich.markup import escape
 
@@ -2208,7 +2262,7 @@ def _save_unsaved(
             "removal stopped, nothing lost",
             soft_wrap=True,
         )
-        _print_manual_route(repo_root, branch, note=False)
+        _print_manual_route(repo_root, branch, note=False, measured=measured)
         raise typer.Exit(1) from exc
     if saved is None:
         console.print("ℹ no unsaved files to keep")
@@ -2321,29 +2375,67 @@ def _plain_spec_dir_backup(
     )
 
 
-def _measure_at_removal(repo_root: Path, branch: str) -> None:
-    """Measure the branch so the spec push that follows carries the final
-    measurement, and never change what the hook does
-    (`removal-hook-measures-branch.md`).
+def _measure_at_removal(repo_root: Path, branch: str) -> bool | None:
+    """Measure the branch and say whether the measurement is saved on this
+    machine, or None when there's nothing to measure
+    (`removal-preserves-measurement`).
 
-    Every branch is measured, as `wfctl measure` does, with or without the
-    `measure` label. A failure warns and the removal goes ahead, since the
-    measurement can be repeated from the main checkout afterward.
+    Every branch is measured, with or without the `measure` label, except one
+    `wfctl cleanup` has just measured. Only an answer from git counts as no
+    branch, so a git that fails here reads as not saved. A failure prints its
+    reason right away, since a later step can stop the hook first. It never
+    raises, because the hook's catch-all calls it too.
     """
-    from rich.markup import escape
-
     try:
         from wfctl import evidence
+        from wfctl import session as _session
 
-        evidence.collect(repo_root, branch)
-    except Exception as exc:  # noqa: BLE001 — a failed measurement never stops a removal
-        console.print(
-            f"[yellow]⚠[/yellow] couldn't measure {escape(branch)} ({escape(str(exc))}) — "
-            "the stored measurement is from before this removal",
-            soft_wrap=True,
-        )
-        return
-    _print_plain([f"✓ measured {branch}"])
+        if os.environ.get(_session.MEASURED_ENV) == branch:
+            return None
+        if checked_out_branch(repo_root) is None:
+            _print_plain(["ℹ no branch checked out, so there's nothing to measure"])
+            return None
+        evidence.save_measurement(repo_root, branch)
+    except Exception as exc:  # noqa: BLE001 — whatever failed, nothing was saved
+        _print_plain([f"✗ {_not_saved(branch, exc)}"])
+        return False
+    return True
+
+
+def _not_saved(branch: str, reason: Exception) -> str:
+    return f"couldn't save the measurement for {branch} ({reason})"
+
+
+def _send_measurement(repo_root: Path, branch: str) -> list[str]:
+    """Send the branch's saved measurement to the private repository, if one is
+    set, and return the lines that say where it is now. No failure here raises,
+    since the measurement is already safe on this machine."""
+    from wfctl import evidence
+
+    try:
+        result = evidence.sync_measurements(repo_root, _state_repos(repo_root, branch))
+        folder = evidence.measured_folder(repo_root, branch)
+        reason = result.unsent(folder)
+        if folder in result.skipped:
+            return [f"⚠ measured {branch}, saved on this machine but not sent ({reason})",
+                    f"    it stays in {folder}, since wfctl can't tell whose it is"]
+        unset = result.state == "unset"
+    except Exception as exc:  # noqa: BLE001 — see the docstring
+        reason, unset = str(exc), False
+    if reason:
+        return [f"⚠ measured {branch}, saved on this machine but not sent ({reason})",
+                "    run `wfctl store measurements` to send it"]
+    if unset:
+        return [f"✓ measured {branch}, saved on this machine"]
+    return [f"✓ measured {branch}, saved and sent to the private repository"]
+
+
+def _state_repos(repo_root: Path, branch: str) -> list[str]:
+    """The state repository a store for `branch` uses, and the one every branch
+    shares. Session continuity decides both, and evidence can't import it."""
+    from wfctl import session as _session
+
+    return [_session.state_repo(repo_root, branch), _session.state_repo(repo_root, "")]
 
 
 def _record_span(repo_root: Path | None, branch: str | None) -> None:
@@ -2479,7 +2571,7 @@ def _cleanup_remove(repo_root: Path, trunk: str, handles: list[str]) -> int:
     """
     import shlex
 
-    from wfctl import _spec_store, core, evidence
+    from wfctl import _spec_store, evidence
     from wfctl import session as _session
 
     first = _cleanup_verdicts(repo_root, trunk)
@@ -2501,10 +2593,12 @@ def _cleanup_remove(repo_root: Path, trunk: str, handles: list[str]) -> int:
 
     def measure(path: Path, branch: str) -> "_session.StepResult":
         try:
-            evidence.collect(path, branch)
-        except Exception as exc:  # noqa: BLE001 — any failure keeps the worktree
-            return _session.StepResult(False, (str(exc),))
-        return _session.StepResult(True)
+            evidence.save_measurement(path, branch)
+        except evidence.NotSaved as exc:
+            route = _manual_route(path, branch, measured=False,
+                                  save_first=_save_first_commands(path, branch))
+            return _session.StepResult(False, (_not_saved(branch, exc), *route))
+        return _session.StepResult(True, tuple(_send_measurement(path, branch)))
 
     def store_specs(spec_dir: Path, branch: str, path: Path) -> "_session.StepResult":
         try:
@@ -2515,11 +2609,8 @@ def _cleanup_remove(repo_root: Path, trunk: str, handles: list[str]) -> int:
         # Only these two outcomes mean a remote holds the folder. A plain
         # folder, one inside the main checkout, and a store with no upstream all
         # exit 0, and each fix that excluded one such outcome by name missed the
-        # next. An ignored measurement is left out of a push that succeeds.
+        # next.
         lines = list(_spec_store.report_lines(stored))
-        missing = _spec_store.left_out(stored, "measurement")
-        if missing:
-            lines.append(f"⚠ not in the spec store: {', '.join(missing)}")
         backed_up = stored.outcome in ("stored", "already_stored")
         # Only these two have no remote to push to. The others failed a push,
         # and their own lines say how to run it again.
@@ -2527,7 +2618,7 @@ def _cleanup_remove(repo_root: Path, trunk: str, handles: list[str]) -> int:
             lines.append("⚠ no remote holds it — put the spec folder in a spec store"
                          " with an upstream, or remove the worktree yourself with"
                          " `workmux remove`")
-        ok = backed_up and not stored.stops_removal and not missing
+        ok = backed_up and not stored.stops_removal
         return _session.StepResult(ok, tuple(lines))
 
     def store_state(branches: Sequence[str]) -> "_session.StepResult":
@@ -2558,8 +2649,6 @@ def _cleanup_remove(repo_root: Path, trunk: str, handles: list[str]) -> int:
     report = _session.remove_worktrees(
         repo_root, handles,
         verdicts=verdicts,
-        spec_home_of=lambda path, branch: (
-            resolve_spec_dir(branch, path) or core.feature_dir(branch, path)),
         spec_dir_of=lambda path, branch: resolve_spec_dir(branch, path),
         measure=measure,
         store_specs=store_specs,
@@ -2583,9 +2672,10 @@ def cleanup_cmd(
     `origin` with nothing committed after the merge, and workmux reports no
     uncommitted changes and no agent working in it.
 
-    With --remove, each HANDLE is judged again, measured, and its spec folder
-    pushed to the spec store's remote, then judged once more. Only then is it removed with `workmux
-    remove -k`, and its branch deleted at the commit the check passed. Each
+    With --remove, each HANDLE is judged again and measured, with the
+    measurement saved on this machine. Its spec folder is pushed to the spec
+    store's remote, and it's judged once more. Only then is it removed with
+    `workmux remove -k`, and its branch deleted at the commit the check passed. Each
     state repository a removal used is pushed once at the end. A failure before
     the removal keeps that worktree and says why, and the exit is 1 unless
     every HANDLE and its branch were removed and the state push worked.
@@ -2648,10 +2738,20 @@ def worktree_remove_cmd(
     that git does not track has no store to commit in, so it is copied into
     `unsaved/` with the untracked files, and a failed copy stops the removal.
 
+    Once no check refuses, it measures the branch and saves the measurement on
+    this machine. If that fails, it still saves everything else, then stops the
+    removal and prints the commands to try again or to remove the worktree anyway
+    (`removal-preserves-measurement`). Once it's saved, the hook sends it to the
+    private repository if one is set, and a failed send is only a warning.
+
+    If git can't say which branch the worktree is on, the removal stops, since
+    that branch's measurement would go with it. A worktree git confirms is on no
+    branch has none, and its removal goes ahead.
+
     Exits 1 only to stop the removal, since a failing `pre_remove` hook is what
-    aborts it. Any other failure warns and exits 0, so a bug here can't strand a
-    worktree. The `except` catches SystemExit as well, because `get_repo_root`
-    raises that rather than an Exception.
+    aborts it. Any failure other than those above warns and exits 0, so a bug
+    here can't strand a worktree. The `except` catches SystemExit as well,
+    because `get_repo_root` raises that rather than an Exception.
 
     Once the removal is allowed, it also writes one `worktree-span` event with the
     worktree's creation time from git and the removal time, for `wfctl timings`.
@@ -2663,6 +2763,10 @@ def worktree_remove_cmd(
     """
     repo_root: Path | None = None
     branch: str | None = None
+    # Whether the measurement is saved, or None when there's none to save.
+    # `asked` tells the catch-all whether the hook got as far as finding out.
+    measured: bool | None = None
+    asked = False
     try:
         # Inside the `try` on purpose: an import that raises here would exit
         # non-zero and strand the worktree.
@@ -2702,7 +2806,8 @@ def worktree_remove_cmd(
             for name in os.environ.keys() - without_git_location(os.environ).keys():
                 del os.environ[name]
 
-        branch = resolve_branch(repo_root)
+        # On no branch, its other files are saved under the commit's short hash.
+        branch = checked_out_branch(repo_root) or resolve_branch(repo_root)
         story = handle or os.environ.get("WM_HANDLE") or branch
         # An explicit handle wins, because the caller knows which worktree is being
         # removed better than HEAD does.
@@ -2750,6 +2855,11 @@ def worktree_remove_cmd(
             _print_manual_route(repo_root, branch, keep)
             raise typer.Exit(1)
 
+        # Before the copy and the pushes below, so an error in one of them can't
+        # skip it.
+        asked = True
+        measured = _measure_at_removal(repo_root, branch)
+
         copied = _session.copy_out(spec_dir, branch, repo_root)
         stops = copied.stops_removal
         extra = [spec_dir] if copied.outcome == "to_unsaved" and spec_dir else []
@@ -2767,11 +2877,6 @@ def worktree_remove_cmd(
             # save, and workmux would then delete the untracked files. The spec
             # dir survives the removal either way, so a store that raises warns
             # and the save still runs.
-            # `wfctl cleanup` measures and backs up the branch before it
-            # removes it. Measuring again here would leave a newer measurement
-            # that a failed push below wouldn't stop the removal for.
-            if os.environ.get(_session.MEASURED_ENV) != branch:
-                _measure_at_removal(repo_root, branch)
             try:
                 stored = _spec_store.store(spec_dir, branch, repo_root)
             except Exception as exc:  # noqa: BLE001
@@ -2792,34 +2897,49 @@ def worktree_remove_cmd(
                 _print_plain(lines)
         else:
             _print_plain(copied.lines)
-            if spec_dir is not None and copied.outcome != "not_applicable":
-                # A measurement written here would differ from the main
-                # checkout's copy, which stops the removal, so this layout is
-                # left unmeasured and the line says how to keep one.
-                _print_plain([
-                    f"ℹ not measured: {spec_dir} is inside the worktree — run"
-                    f" `wfctl measure {branch}` and `wfctl store specs --overwrite` first"
-                    " to keep a final measurement"
-                ])
         if stops:
             console.print()
-            _print_manual_route(repo_root, branch)
+            _print_manual_route(repo_root, branch, measured=measured)
             raise typer.Exit(1)
 
-        _save_unsaved(repo_root, branch, found, extra)
+        _save_unsaved(repo_root, branch, found, extra, measured=measured)
+        if measured is False:
+            console.print()
+            _print_manual_route(repo_root, branch, measured=False)
+            raise typer.Exit(1)
+        if measured:
+            _print_plain(_send_measurement(repo_root, branch))
         _record_span(repo_root, branch)
         _keep_review_heads(repo_root, branch)
         _store_state_at_removal(repo_root, branch)
     except typer.Exit:
         raise
     except (Exception, SystemExit) as e:  # noqa: BLE001 — see the docstring
-        from rich.markup import escape
-
-        console.print(
-            f"[yellow]⚠[/yellow] worktree-remove failed ({escape(str(e))}) — "
-            "continuing so the removal is not blocked",
-            soft_wrap=True,
-        )
+        # Without the branch, wfctl can't tell whether there was anything to
+        # measure. Nothing has been checked or saved yet either.
+        if repo_root is None or branch is None:
+            where = repo_root or Path.cwd()
+            _print_plain([
+                f"✗ removal stopped: wfctl couldn't tell which branch this worktree is on ({e})",
+                "    its measurement isn't saved, so the worktree stays",
+                *_manual_route(where, None, save_first=_save_first_commands(where, None)),
+            ])
+            raise typer.Exit(1) from e
+        # Any other failure lets the removal go ahead, so the branch is measured
+        # here when the hook hadn't got to it.
+        if not asked:
+            measured = _measure_at_removal(repo_root, branch)
+        if measured is False:
+            _print_plain([f"⚠ worktree-remove failed ({e})"])
+            console.print()
+            _print_plain(_manual_route(
+                repo_root, branch, measured=False,
+                save_first=_save_first_commands(repo_root, branch)))
+            raise typer.Exit(1) from e
+        _print_plain([
+            f"⚠ worktree-remove failed ({e}) — continuing so the removal is not blocked"])
+        if measured:
+            _print_plain(_send_measurement(repo_root, branch))
         _record_span(repo_root, branch)
         _keep_review_heads(repo_root, branch)
         _store_state_at_removal(repo_root, branch)
@@ -5119,6 +5239,51 @@ def spec_root_cmd(
         console.print(f"[green]✓[/green] gitignored it in {target / '.gitignore'}", soft_wrap=True)
 
 
+@app.command("measurement-repo")
+def measurement_repo_cmd(
+    path: str | None = typer.Argument(
+        None, help="A local checkout of your private repository. Omit to show the one that's set."
+    ),
+    unset: bool = typer.Option(False, "--unset", help="Keep measurements on this machine only."),
+) -> None:
+    """Show, set, or clear the private repository your measurements are sent to.
+
+    Measurements stay on this machine until you set one. The path has to be the
+    top of a checkout whose branch has an upstream, and it can't be the code,
+    the spec store, or the state repository, or share a remote or a commit with
+    one of them.
+
+    Saved as `measurement_repo` in the main checkout's
+    `.wf-skills-manifest.json`, which Git ignores, so the path is never
+    published with the project.
+    """
+    from wfctl import evidence
+
+    if path is not None and unset:
+        _print_plain(["✗ give a path or --unset, not both"])
+        raise typer.Exit(2)
+    repo_root = _get_repo_root_or_exit()
+    try:
+        if path is None and not unset:
+            found = evidence.measurement_repo(repo_root)
+            _print_plain([str(found) if found else _NO_MEASUREMENT_REPO])
+            return
+        manifest = evidence.set_measurement_repo(
+            repo_root, path, _state_repos(repo_root, resolve_branch(repo_root)))
+    except evidence.MeasurementRepoRefused as exc:
+        _print_plain([f"✗ {exc}"])
+        raise typer.Exit(1)
+    if path is None:
+        _print_plain(["✓ measurements stay on this machine"])
+        return
+    _print_plain([f"✓ wrote {manifest}", "    run `wfctl store measurements` to send what's already here"])
+    if _ensure_gitignored(manifest.parent, _MANIFEST_PATH):
+        _print_plain([f"✓ gitignored it in {manifest.parent / '.gitignore'}"])
+
+
+_NO_MEASUREMENT_REPO = "ℹ no private repository set, so measurements stay on this machine"
+
+
 # The verbs that default their id to the branch's issue. Deliberately not every
 # verb taking `{id}`: `view` and `close` are typed by a person who means a
 # specific issue, and silently substituting the branch's would close the wrong
@@ -6171,7 +6336,7 @@ _BASE_LAYER = "base"
 # `_NON_LAYER_KEYS` names the known scalars. A manifest written by another
 # version can carry one it doesn't list, so `_layer_keys` also skips any
 # non-dict value: a layer entry is always a dict.
-_NON_LAYER_KEYS = frozenset({"tracker", "spec_root", "spec_root_asked"})
+_NON_LAYER_KEYS = frozenset({"tracker", "spec_root", "spec_root_asked", "measurement_repo"})
 
 
 def _layer_keys(manifest: dict) -> list[str]:
@@ -11506,6 +11671,52 @@ def store_state_cmd() -> None:
     repo_root, branch = _checkout()
     result = _session.store_state(repo_root, branch)
     _print_plain(_session.report_line(result))
+    raise typer.Exit(result.exit_code)
+
+
+@store_app.command("measurements")
+def store_measurements_cmd() -> None:
+    """Send this project's measurements to the private repository you set with
+    `wfctl measurement-repo`.
+
+    A worktree removal sends them too, so this is for one that couldn't. It
+    sends every measurement the repository doesn't have yet, and nothing when it
+    has them all. With no repository set, measurements stay on this machine.
+
+    Exits 1 when the repository can't be used, the send fails, or any
+    measurement is left unsent because its files don't match, it's still being
+    written, or the repository has a copy it can't replace. The rest are still
+    sent. A measurement that another checkout of the project also wrote to is
+    never sent, and naming it doesn't change the exit code.
+    """
+    from wfctl import evidence
+
+    repo_root = _get_repo_root_or_exit()
+    result = evidence.sync_measurements(repo_root, _state_repos(repo_root, resolve_branch(repo_root)))
+    if result.state == "unset":
+        _print_plain([_NO_MEASUREMENT_REPO,
+                      "    run `wfctl measurement-repo <path>` to set one"])
+    elif result.reason:
+        _print_plain([f"✗ measurements not sent ({result.reason})"])
+    elif result.state == "sent":
+        noun = "measurement" if result.sent == 1 else "measurements"
+        _print_plain([f"✓ sent {result.sent} {noun} to the private repository"])
+    else:
+        which = "every other" if result.skipped or result.unready else "every"
+        _print_plain([f"✓ {which} measurement is already in the private repository"])
+    if result.skipped:
+        one = len(result.skipped) == 1
+        _print_plain([
+            f"ℹ {len(result.skipped)} {'measurement' if one else 'measurements'} not sent, since another"
+            f" checkout of this project wrote to {'it' if one else 'them'}:"
+            f" {', '.join(map(str, result.skipped))}"])
+    if result.unready:
+        noun = "measurement" if len(result.unready) == 1 else "measurements"
+        _print_plain([
+            f"✗ {len(result.unready)} {noun} not sent, and still saved on this machine:",
+            *(f"    {folder} ({why})" for folder, why in result.unready),
+            "    if files are missing or don't match, measure the branch again (`wfctl measure <branch>`)",
+            "    then run this again"])
     raise typer.Exit(result.exit_code)
 
 

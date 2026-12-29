@@ -1,0 +1,2 @@
+{"program": "wfctl", "args": ["status"], "inputs": [], "began": "2026-12-24T07:00:00.000+00:00", "ended": "2026-12-24T07:00:00.000+00:00", "exit": 0, "refused": false}
+{"program": "wfctl", "args": ["review", "findings", "--report", "plan-review", "--file", "table.json"], "inputs": [], "began": "2026-12-24T07:06:02.000+00:00", "ended": "2026-12-24T07:06:03.000+00:00", "exit": 0, "refused": false}

@@ -1,0 +1,1 @@
+transactions() leaves its connection open. Found as PR-002 in the plan review of #9001.

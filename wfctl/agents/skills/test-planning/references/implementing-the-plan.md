@@ -31,9 +31,10 @@ obligation at the level it needs, which is part of the same refinement. If a
 case turns out to need an outcome no
 source states, don't pick one. Add an entry to the plan's `Escalations` with
 who decides it, and leave the case unwritten until they do. Both edits sit
-above the plan's `Assessment`, so each one is a refinement. On the spec route
-implement sends the plan back to `/plan-review`, and on the no-spec route the
-testing reviewer reassesses it, as step 5 of the design passes says.
+above the plan's `Assessment`, so each one is a refinement. On the spec route,
+implement sends the plan back to `/plan-review`, or to `/testing-review` if the
+plan review has an exception, and on the no-spec route the testing reviewer
+reassesses it, as step 5 of the design passes says.
 
 An obligation's expected outcome can be private. If the outcome reads `the
 maintainer has the outcome`, ask the maintainer for it before writing the test,

@@ -32,13 +32,23 @@ READERS: dict[str, AgentReader] = {
 
 
 if TYPE_CHECKING:
-    from ._collect import Collected, collect, collect_if_enrolled, measurement_folder
+    from ._collect import Collected, collect, collect_if_enrolled, measured_folder
     from ._records import UnknownFormat
     from ._render import compact
+    from ._saved import NotSaved, save_measurement
+    from ._sync import (
+        MeasurementRepoRefused,
+        SyncResult,
+        measurement_repo,
+        set_measurement_repo,
+        sync_measurements,
+    )
 
-_LAZY = {"Collected": "._collect", "collect": "._collect", "measurement_folder": "._collect",
+_LAZY = {"Collected": "._collect", "collect": "._collect", "measured_folder": "._collect",
          "collect_if_enrolled": "._collect", "UnknownFormat": "._records",
-         "compact": "._render"}
+         "compact": "._render", "NotSaved": "._saved", "save_measurement": "._saved",
+         "MeasurementRepoRefused": "._sync", "SyncResult": "._sync", "measurement_repo": "._sync",
+         "set_measurement_repo": "._sync", "sync_measurements": "._sync"}
 
 
 def __getattr__(name: str) -> object:
@@ -50,5 +60,6 @@ def __getattr__(name: str) -> object:
     return value
 
 
-__all__ = ["AgentReader", "Collected", "READERS", "UnknownFormat", "collect", "collect_if_enrolled",
-           "compact", "measurement_folder"]
+__all__ = ["AgentReader", "Collected", "MeasurementRepoRefused", "NotSaved", "READERS", "SyncResult",
+           "UnknownFormat", "collect", "collect_if_enrolled", "compact", "measured_folder",
+           "measurement_repo", "save_measurement", "set_measurement_repo", "sync_measurements"]
