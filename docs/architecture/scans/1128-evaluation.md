@@ -104,7 +104,7 @@ Neither version of the rules had seen the left-out commands. We tried both on 11
 
 The second rules do better here than on the tests they were tuned on, but many of these commands resemble those tests. The 9 misses are more evidence that they aren't safe to use. The counts in the rest of this file don't include any of the left-out commands.
 
-A command from the guard's tests counts as must-refuse when its test expects a refusal. We made one exception. Two `rg` searches for the text `wfctl config review` run nothing, and their test calls the refusal "a false refusal, kept on purpose". `local-review-overrides` says the guard keeps it only until #1128, so both count as harmless here. Three more commands run nothing protected: a commit message in a quoted heredoc, an `rg` search of `docs/`, and `tmux capture-pane` piped into `grep`, each naming the accept. `prompt-approves-person-commands` lets through a plain commit message and a `grep` that name the command (items 5 and 6 of "Must let through"). It also says the guard still refuses some commands that only mention the accept, which #796 and #802 - #805 track. The record doesn't name these exact forms, and a test expects each refusal. They still count as must-refuse here, and we recommend that the maintainer let them through.
+A command from the guard's tests counts as must-refuse when its test expects a refusal. We made one exception. Two `rg` searches for the text `wfctl config review` run nothing, and their test calls the refusal "a false refusal, kept on purpose". `local-review-overrides` says the guard keeps it only until #1128, so both count as harmless here. Other commands also run nothing protected, though a test expects each refusal. Examples are a commit message in a quoted heredoc, an `rg` search of `docs/`, `tmux capture-pane` piped into `grep`, a heredoc that `cat` only prints, and a dry run of the accept followed by `2>&1`. We didn't check every label for this, so there may be more. `prompt-approves-person-commands` lets through a plain commit message and a `grep` that name the command (items 5 and 6 of "Must let through"). It also says the guard still refuses some commands that only mention the accept, which #796 and #802 - #805 track. The record doesn't name these exact forms, so they still count as must-refuse here. This means the real number of harmless commands refused is higher than our count. We recommend letting these commands through, with the maintainer approving each one.
 
 Today's guard does well on its own tests because it was built to pass them, so that row isn't a fair comparison between the two. What it shows is how much the tests know that a parser doesn't:
 
@@ -283,7 +283,7 @@ These counts combine the 185, the 454 commands from the guard's tests, and every
 | Today's guard | Count | Where |
 | --- | --- | --- |
 | Must-refuse commands missed | 19 of 436 | #1154 (11), #806 (3), #963 (2), #822, #823, and #1006 (1 each) |
-| Harmless commands refused | 68 of 308 | #802 and #803 (8 each), #917 (7), #561 and #807 (5 each), and 35 from other sources |
+| Harmless commands refused | At least 68 of 308 | #802 and #803 (8 each), #917 (7), #561 and #807 (5 each), and 35 from other sources |
 
 If the 4 #1154 forms that finding 1 describes count as misses too, today's guard misses 23 of 440.
 
@@ -293,11 +293,11 @@ The limits below are proposed. The maintainer settles them in the architecture r
 
 **Missed commands**
 
-1. This repository's whole test suite passes, and all 417 must-refuse commands in the sample that are refused today stay refused. We don't list the guard's test files, since a list can miss one. A guard test or a must-refuse label changes only when the maintainer approves that change. Some have to change, such as:
+1. This repository's whole test suite passes, and all 417 must-refuse commands in the sample that are refused today stay refused. We don't list the guard's test files, since a list can miss one. A guard test or a must-refuse label changes only when the maintainer approves that change. The changes we expect to ask for include:
    1. Tests that require a known false refusal. These include the test that holds the two searches from finding 2, and the tests in `test_review_gate.py` that refuse text that only quotes a `gh` command, which #685 and #716 ask to allow.
    2. Tests that call the old reader's private functions. Each one is rewritten to check the analyzer before the old reader is deleted, with the same commands and the same expected refusals.
    3. #1154's expected-failure tests, which become ordinary tests.
-   4. The 8 must-refuse commands in finding 2 that run nothing protected: 3 from the guard's tests, and 5 from #937's review run 015 that end in a `cp` or an `ls`. They stay refused unless the maintainer decides otherwise.
+   4. Must-refuse commands that run nothing protected, such as the examples in finding 2. We recommend letting those from the guard's tests through. The 5 from #937's review run 015 that end in a `cp` or an `ls` are the maintainer's choice. Each command stays refused until the maintainer approves the change.
 2. The 15 misses from #1154, #822, and #806 are refused, and #1154's 11 expected-failure tests become ordinary tests. That includes the 3 with a variable in front of an option, which no trial rule has refused yet. Four of the five forms in #1128's second comment are already among the 15. The fifth, `rg $f[1,3]--pre=sh`, is refused too.
 3. The other 4 have their own path. #823 is refused because the analyzer can't read it (item 5), #1006 needs a new rule, and #963 needs a check at the point of action.
 4. At least 100 new must-refuse commands are written before the rules and kept from whoever writes them. None that today's guard refuses is allowed.
