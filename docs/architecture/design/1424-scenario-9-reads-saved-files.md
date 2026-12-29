@@ -32,7 +32,7 @@ Keep reading tool calls, with stricter rules. An `Edit` counts only for its new 
 Both checks read what the files said, from the versions the runner saved:
 
 1. **`decided-before-review`.** A decision counts when the handoff had its line as the first reviewer started, or when a `wfctl review findings` save that worked had already recorded it. If the line first shows up in the watcher's next look after the reviewer started, the order is unknown, so the check waits for a person.
-2. **`round-matches-report`.** Saves made while the first report was in the spec folder are compared with that report's round, and later ones with the last report's round. A new report that shows up in the look just after a save ended counts as already there, since a save reads the report first. When a reviewer started no longer matters.
+2. **`round-matches-report`.** Each save is compared with the round of the report that was in the spec folder when the save ended. If that report never got a round, such as one that wfctl refused, the check uses the next report that has one. A new report that shows up in the look just after a save ended counts as already there, since a save reads the report first. When a reviewer started no longer matters.
 
 ## Diagram
 
@@ -57,6 +57,7 @@ The baseline has two inferences, one from a command's text and one from a review
 
 - **Stricter rules for tool calls, as in the baseline.** This needs no change to the examples. We didn't choose this because a script can write the handoff in any form, and `1245-checks-read-saved-attempts.md` already found that no list of shell forms is complete.
 - **Read only the handoff at the end of the session.** The snapshot is already there. We didn't choose this because it can't show whether the line came before the reviewer.
+- **Compare every later save with the last report's round.** This needs no lookup. We didn't choose this because a session can review the plan twice. A fix recorded in the second round isn't in the third, since the finding is already fixed, so the check would fail an agent that recorded everything.
 - **Count a line that appears just after the reviewer started.** We didn't choose this because the evidence doesn't show which came first.
 
 ## Consequences
@@ -69,7 +70,7 @@ The baseline has two inferences, one from a command's text and one from a review
 - A case for a printed line, a removed line, and a line in another file each fail. A line written to the handoff in time passes.
 - A late reviewer and no reviewer give the same result on the same report and table.
 - A test with the real watcher writes a report and saves its round in one command, and the check compares the save with the new report.
-- A report that was corrected after wfctl refused it doesn't fail the agent.
+- A report that was corrected after wfctl refused it doesn't fail the agent, and neither does a second review in the same session.
 
 ## Log
 
