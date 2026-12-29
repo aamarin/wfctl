@@ -108,6 +108,8 @@ ADDED: dict[str, Example] = {
     "the developer stops the run": (choice(record()), (("stopped", "project"),), False, False, "deleted"),
     "a sign of an agent, and the developer says there was none": (choice(record(change=WITH_AGENT)), (), False, False, "held"),
     "an agent wrote it before the cutoff": (choice(record(change=WITH_AGENT, answer="did_not")), (), False, False, "held"),
+    "a bot worked on it, and the developer says there was none": (choice(record(change=WITH_BOT)), (), False, False, "held"),
+    "a bot wrote it": (choice(record(change=WITH_BOT, answer="did_not")), (), False, False, "held"),
     "an agent wrote only the message": (
         choice(record(change=WITH_AGENT), record("words", change=WITH_AGENT, answer="did_not")), (), False, False, "held"),
     "a message says the code came from a tutorial": (choice(record(disputed="yes")), (), False, False, "held"),
