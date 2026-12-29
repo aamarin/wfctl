@@ -124,8 +124,9 @@ None.
 
 ## Implementation
 
+### Case evidence
+
 | Case | Test | Evidence |
 | --- | --- | --- |
-| C27 | walkthrough: `independent-check-8/report-reader-1.md` | ran at 6bd16d4e: all 20 rows match the expected results. The reader also found wording gaps, listed in `independent-check-8/result.md`. Decides: maintainer |
-| C28 | walkthrough: `independent-check-8/report-reader-2.md` | ran at 6bd16d4e with the changed copy: example 3 came out as "counts", as it had to |
-| C27 | walkthrough: `independent-check-9/result.md` | ran again at a15516be: all 28 rows match the expected results, and no criterion is broken |
+| C27 | walkthrough: `independent-check-9/report-reader.md` | ran at a15516be: all 28 rows match the expected results, and no criterion is broken. An earlier run at 6bd16d4e matched the 20 rows it had, and its wording gaps are the ones E2 settled |
+| C28 | walkthrough: `independent-check-8/report-reader-2.md` | ran at 6bd16d4e with the changed copy: example 3 came out as "counts", as it had to. It wasn't repeated, since the sentence it changed is the same at a15516be |
