@@ -91,8 +91,8 @@ class Source(_Labels):
     a comment included, or may have. `copied` is `incomplete` if any of it couldn't be
     copied, its pull requests included. `ai_help` is what the developer answered about work
     from before the cutoff. Help includes writing code or text, suggesting a solution, and
-    giving a reason that influenced a decision. Help with no clear date counts too. A fork or a
-    copy gets the same answer."""
+    giving a reason that influenced a decision. Help with no clear date counts too. `family`
+    is the same for a project and all of its forks and copies, which are left out together."""
 
     ALLOWED = {
         "kind": ("project", "transcript", "earlier_run"),
@@ -107,6 +107,7 @@ class Source(_Labels):
     permission: str
     copied: str
     ai_help: str
+    family: str
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -222,7 +223,8 @@ def start(sources: Iterable[Source], earlier: State | None = None, rules: Rules 
     listed = tuple(sources)
     if len({s.id for s in listed}) != len(listed):
         raise ValueError("two sources share an ID")
-    return State(listed, tuple("held" if permitted(s, rules) else "not_read" for s in listed), "open", frozenset(), rules)
+    left_out = {s.family for s in listed if not permitted(s, rules)}
+    return State(listed, tuple("not_read" if s.family in left_out else "held" for s in listed), "open", frozenset(), rules)
 
 
 def _all(state: State, run: str, evidence: str) -> State:
@@ -237,8 +239,8 @@ def discard(state: State, reason: str, source: str, *, deleted: bool = True) -> 
         raise ValueError(f"reason: {reason!r} isn't one of {', '.join(REASONS)}")
     i = state.index(source)
     if reason == "ai_help_found" and state.run == "open":
-        found = replace(state.sources[i], ai_help="helped")
-        return replace(state, sources=state.sources[:i] + (found,) + state.sources[i + 1:])
+        family = state.sources[i].family
+        return replace(state, sources=tuple(replace(s, ai_help="helped") if s.family == family else s for s in state.sources))
     if reason in ("wrongly_counted", "ai_help_found") and not (
             state.run == "finished" and state.rules.wrong_credit_ends_a_finished_run):
         return state

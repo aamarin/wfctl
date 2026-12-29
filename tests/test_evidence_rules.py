@@ -44,7 +44,7 @@ er = _load()
 
 def source(id: str = "project", **labels: str) -> Any:
     base = dict(kind="project", owner="developer", others="none", permission="granted", copied="complete",
-                ai_help="none")
+                ai_help="none", family=id)
     return er.Source(id=id, **{**base, **labels})
 
 
@@ -199,6 +199,30 @@ def test_ai_help_found_during_the_run_leaves_out_the_whole_project(marked: Any) 
     assert not er.evaluate(state, choice(record(), record(change=marked))).judgment
     assert not er.evaluate(state, choice(record())).judgment
     assert er.evaluate(state, IN_OTHER).coding
+
+
+FORK = source("fork", family="project")
+IN_FORK = choice(record(change=change(source="fork")))
+
+
+@pytest.mark.parametrize("where", ["project", "fork"])
+def test_ai_help_found_during_the_run_leaves_out_every_fork(where: str) -> None:
+    """The security review found AI help in a project, and the same work still counted
+    through its fork. Step 6 leaves out both, whichever one the sign is in."""
+    state = after((("ai_help_found", where),), sources=(PROJECT, FORK, OTHER))
+    assert not er.evaluate(state, choice(record())).judgment
+    assert not er.evaluate(state, IN_FORK).judgment
+    assert er.evaluate(state, IN_OTHER).coding
+
+
+@pytest.mark.parametrize("labels", [dict(ai_help="not_sure"), dict(copied="incomplete"), dict(others="someone")])
+def test_a_project_and_its_forks_are_left_out_together(labels: dict[str, str]) -> None:
+    """Step 1 takes them on or off the list together, so a fork can't bring back a
+    project that was left out."""
+    for listed in ((source(**labels), FORK), (PROJECT, replace(FORK, **labels))):
+        state = after(sources=(*listed, OTHER))
+        assert (state.of("project"), state.of("fork"), state.of("other")) == ("not_read", "not_read", "held")
+    assert set(after(sources=(PROJECT, FORK)).evidence) == {"held"}
 
 
 def test_ai_help_found_after_the_run_ends_its_results() -> None:
