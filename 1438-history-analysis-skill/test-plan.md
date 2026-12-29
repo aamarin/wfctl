@@ -190,28 +190,28 @@ C116, C118, and C119 are agent runs that cost money. C117 needs none.
 
 Verdict: gaps
 
-- TR-041 (BLOCKER) C3 never answers `yes` to client material, or names another owner, so a client's project could be sent.
-- TR-042 (BLOCKER) C110 says what happens to a damaged `discarded.json`, and no source does. Decides: maintainer.
-- TR-043 (MAJOR) C96 and C27 leave out ways a run can be deleted after `send`, such as changed material and failed protection.
-- TR-044 (MAJOR) C102 says a choice with any missing field never counts, and data-model.md says otherwise for four fields.
-- TR-045 (MAJOR) Only C91 to C93 are marked as needing bubblewrap, but every case that runs `analyze` past its first check does.
-- TR-046 (MAJOR) No case checks that the instructions tell the agent to write a stop note, record AI help, or ask FR-070's two questions.
-- TR-047 (MAJOR) C45 has no real quote that's cited to the wrong change, which is threat T2.
-- TR-048 (MAJOR) O22 and C26 leave out whether anything was sent, which FR-018 keeps.
-- TR-049 (MAJOR) C15 has no commit with an author date in 2022 and a commit date in 2023.
-- TR-050 (MAJOR) C95 plants only keys, with no password and no other forms, and no document lists the patterns.
-- TR-051 (MAJOR) C100 leaves out the answer `no` about a missing number.
-- TR-052 (MAJOR) C74 doesn't test the three planted choices FR-046 needs, or two of FR-047's wrong interpretations.
-- TR-053 (MAJOR) No case checks that the report gives a reason's commit ID and question, or names the framework that required a choice.
-- TR-054 (MAJOR) C78 counts the changes that weren't read without saying which, and nothing says how "original or lasting" is recognized.
-- TR-055 (MAJOR) The changes to `changed_tests.py` and to CI's rule on skipped tests have no obligation.
-- TR-056 (MAJOR) No case checks that the list shows the extra files the agent can read.
-- TR-057 (MAJOR) No case runs `discard` on a report the developer edited.
-- TR-058 (MAJOR) C20 expects Ctrl-C to delete the run for an agent that handles the key itself, and the spec says the run stays open.
-- TR-059 (MINOR) Five threats are shown by cases but not cited.
-- TR-060 (MINOR) O81 leaves out pull requests that were never exported and the newest missing items.
+- TR-061 (MAJOR) Nothing checks which files the agent opened, so a run could read a repository nobody named, or the expected results.
+- TR-062 (MAJOR) O83 is checked only after run 1, so a fetch in the shallow clone during run 2 goes unnoticed.
+- TR-063 (MAJOR) Nothing shows that a scan runs none of a repository's code, such as a configured diff program.
+- TR-064 (MAJOR) No decision sits only on another branch or tag, so a scan of main alone passes.
+- TR-065 (MAJOR) Nobody compares the coverage report with the full log, so silently skipped commits pass.
+- TR-066 (MAJOR) No case has a developer's answer that conflicts with the history, or a reason given only today.
+- TR-067 (MAJOR) The planned history has no commit with mixed ownership and no choice a reviewer required.
+- TR-068 (MAJOR) O89 counts five candidates while the plan plants more, and the preference that changed over time has no expected result.
+- TR-069 (MAJOR) Nothing judges a candidate nobody planted, so a run full of trivial ones passes.
+- TR-070 (MAJOR) No case checks that SKILL.md has the parts FR-016 requires, such as putting security and project rules first.
+- TR-071 (MAJOR) The search of SKILL.md leaves out copied commit messages and private facts.
+- TR-072 (MAJOR) Nothing compares the text the developer approved with the saved SKILL.md, and P5's "no" relies on them matching.
+- TR-073 (MAJOR) The plan names folders by date, so a second scan on the same day can overwrite a profile, and C117 doesn't try it.
+- TR-074 (MAJOR) C116 corrects a saved rule only in the session that wrote it, and O102 leaves out the developer's approval.
+- TR-075 (MAJOR) C119 doesn't name the rule or the tasks, so it can pass on code an agent would write without the profile.
+- TR-076 (MAJOR) The developer confirms nothing in run 2, so no decision there has a period for O105 to check.
+- TR-077 (MAJOR) C115 looks only for copied headings, so a copy of the rules' text passes.
+- TR-078 (MINOR) O94 leaves out wfctl's own folders, and nothing says what "private" means for the profile's folder.
+- TR-079 (MINOR) The Inputs table leaves out #1371's rules, so a change to them wouldn't mark the plan as out of date.
+- TR-080 (MINOR) C114 and C115 would first fail on a missing file, which the plan contract doesn't accept as evidence.
 
-Reviewed: test-plan.md (planned part) 7b45b6d99dd1aa95c7184440aaaac7f828310e05 on 2026-12-29T07:32Z
+Reviewed: test-plan.md (planned part) 0b163e1b3d570f1212d92a24dac74f4cab89b19a on 2026-12-29T20:58Z
 
 ## Open clarifications
 

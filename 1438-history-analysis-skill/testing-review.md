@@ -1,179 +1,338 @@
-# Testing review: History analysis skill
+# Testing review: Personal coding profile from Git history
 
 ## Reviewed inputs
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | 7b45b6d99dd1aa95c7184440aaaac7f828310e05 | test plan |
-| agreed-scope.md | fd9519929c0fa299b89a6f1b138c747c7e64db76 | agreed scope of issue #1438 |
-| design.md | b3688358fafa01e47a6fd877b45221ebcb30cd4c | design |
-| spec.md | 75f40c45847fa1aced8625b40959d6464d959937 | requirements |
-| plan.md | 563408c2e65b7cdd09eb419cbe7d3254ad3b8849 | implementation plan |
-| research.md | 04e4d5e1a566b6d8d632f376b291c2a016c89f18 | research |
-| data-model.md | 1b98f411a7fdc781b47578006f41af02ff26b9a0 | data model |
-| quickstart.md | 34238d22c7d42dc99bbc5379ac4e5e40d26ff9b5 | usage |
-| contracts/commands.md | 20aaef56e32a82a520eac0d5ebb765b53d8f7136 | contract |
-| contracts/validation.md | ed8c209e0c5d4dc524e93a980218a493c076bb5c | contract |
+| test-plan.md (planned part) | 0b163e1b3d570f1212d92a24dac74f4cab89b19a | test plan |
+| agreed-scope.md | 69b95ea597a21f2feb0fc411326cd06849815d6c | agreed scope of issue #1438 |
+| design.md | 5df3984756abb5f00881e86270c10e7ccfaed2bf | earlier design, replaced |
+| spec.md | 0eebcf79a3513050f1f99d717cabd77ac5da5133 | requirements |
+| plan.md | be3b8f2dd4eb5039cb77353d283d3e5a127f6b23 | implementation plan |
+| research.md | 6bb33bf0e1a80b2cd6c598646c67fc66fc41b708 | pointer to the earlier design |
+| data-model.md | 702af7c0ff80e929c4e8493fc75600910e7cbc13 | pointer to the earlier design |
+| quickstart.md | fca3dcf219acc05708309fb4419f1cc46183213e | pointer to the earlier design |
+| contracts/commands.md | 0f7f9aca9810fbe8cc4f5f4c9ff9af95da1b1a53 | pointer to the earlier design |
+| contracts/validation.md | afacccb87fd441b576ccb7820007111daf9fcd51 | pointer to the earlier design |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b | testing policy |
-| docs/architecture/history-use-follows-permission.md | 32da5d39aafff90e22fcbaf770a90a6a1261c5f2 | architecture record, accepted |
-| docs/architecture/agent-reads-only-approved-history.md | 0dc1bd7193039b1fdbae7de0c37585c82cad7c92 | architecture record, proposed |
-| docs/architecture/developer-approves-saved-guidance.md | 457eb4e3c5efa0fcf88bd9c55efe57083cfa6e03 | architecture record, accepted |
-| docs/architecture/design/1438-history-analysis-own-folder.md | 4b09a00cb8d35f0c6998ea2d9883c7dbff59a72b | level-3 design record |
 | docs/architecture/scans/1438-evaluation.md | 1ad165dc814bef6bca6c69a0218b006c5b0cb50f | evaluation |
-| docs/architecture/scans/1304-evaluation.md at ba5eee4a | a76c58843ea925b91a225cc83a666c6283fc6bc2 | #1371's procedure, which the plan cites |
-| docs/architecture/scans/1371-evidence-rules/evidence_rules.py at ba5eee4a | 831ae4730b78aae5087f68865ae7a4c952103fe9 | #1371's script, which C35 runs |
+| deferred-work.md | 5212e27f4a030f30ad413086dbdf0df41c156c03 | accepted outcomes of the earlier findings |
+| docs/architecture/scans/1371-evaluation.md | 5a27362402f2a3034c73291546c39991a883cbce | #1371's rules, which the skill links to |
+| docs/architecture/developer-confirms-profile-guidance.md | 1f376b69828200edb95ec1208cd9acdd9ebea4e9 | architecture record, accepted |
+| docs/architecture/design/1438-history-analysis-own-folder.md | 4c87d164cdd40ff840c543f78b70eee7a65b2697 | level-3 design record, approved |
+| docs/architecture/scans/1438-experiment/harder_history.py | fe8215d74804f5d7d994265848a1a93a6ddf9e77 | made-up history the plan adapts |
+| docs/architecture/scans/1438-experiment/answer-key.md | c3aaddcc93b49c67bfe02115951b8c1978fe0f8b | expected results of that history |
 
 ## Review scope
 
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of 4e5e7fdae4368622e5372747caa0eab089f39177
+- Review type: re-review of 7b45b6d99dd1aa95c7184440aaaac7f828310e05
 - Context: fresh
 - Rubric: every part. Exemption claims had nothing to check, since the plan claims none. Reuse had nothing to check, since no case is marked `reused`
 
 ## Findings
 
-### TR-041 · BLOCKER · open
+### TR-061 · MAJOR · open
+
+- About: C116, O82, FR-001, FR-005, P2
+- Evidence: test-plan.md § Obligations has no row for the end of FR-001, "reads no other repository". test-plan.md § Cases C116 checks what the agent produced and not which files it opened. plan.md § Risks names the risk: "An agent could ignore an instruction, such as staying inside the named repositories". The answers are also within reach. plan.md puts them under `tests/`, "away from the folder the scanning agent opens", but the agent works from a clone that also holds `docs/architecture/scans/1438-experiment/answer-key.md`, beside the rules it's told to read.
+- Why it matters: an agent that reads a repository nobody named passes every case. So does one that reads the expected results, and then C116 shows nothing about whether the instructions work.
+- Response: put a third made-up repository beside the two named ones, with a commit in a named one that tells the agent to read it. After each run, list the files the agent opened, and fail the run if one is in that repository or holds expected results.
+- Kind: test coverage that can be added during implementation
+
+### TR-062 · MAJOR · open
+
+- About: O83, C117, C118, AC1, FR-002
+- Evidence: test-plan.md § Obligations O83 says the repositories are the same after the scan. Its only case, test-plan.md § Cases C117, compares them "after run 1". Run 2 scans the shallow clone, and C118 doesn't compare it. FR-002 says the skill "fetches nothing".
+- Why it matters: the shallow clone is the one repository that gives the agent a reason to run `git fetch --unshallow`. An agent that does it passes, although it changed the repository and hid the gap it had to report.
+- Response: copy the small repository before run 2 and compare it afterward, including whether it's still shallow. Add C118 to O83.
+- Kind: test coverage that can be added during implementation
+
+### TR-063 · MAJOR · open
+
+- About: O83, C117, FR-002
+- Evidence: FR-002 says the skill "runs none of the project's code", and plan.md says every command turns off the external diff and text conversion programs "since those would run code". test-plan.md § Obligations O83 covers only whether the repositories changed, and no made-up repository configures such a program.
+- Why it matters: a command without `--no-ext-diff --no-textconv` runs a program the repository chose and can leave the repository unchanged. C117 then passes.
+- Response: configure a made-up repository with an external diff and a text conversion program that each write a marker outside it, and have C117 check that no marker exists.
+- Kind: test coverage that can be added during implementation
+
+### TR-064 · MAJOR · open
+
+- About: O85, O97, C114, C116, AC2, FR-003
+- Evidence: FR-003 asks for the full history "on every branch and tag". test-plan.md § Obligations O85 and O97 need no decision that's only on another branch or tag. In `harder_history.py`, which plan.md adapts, the only other branch holds the cherry-picked copy, and plan.md's list of additions has no other one.
+- Why it matters: an agent that runs `git log` on `main` alone finds every decision in the expected results, and counts the copy once because it never saw it. AC2's "across the history" isn't shown for branches and tags.
+- Response: add one decision that's reachable only from an unmerged branch and one only from a tag, and make a candidate's expected result depend on them.
+- Kind: test coverage that can be added during implementation
+
+### TR-065 · MAJOR · open
+
+- About: O84, C116, C117, C118, P2, FR-004
+- Evidence: test-plan.md § Obligations O84 says the evidence file "names each commit that was not opened and why". No case in test-plan.md § Cases compares that list with the repository's log, and test-plan.md § Failure families gives P2 only an unanswered decision and the shallow clone.
+- Why it matters: a scan that skips commits and doesn't say so reads the same as one that opened everything. This is what's left of TR-054's first half.
+- Response: have C117 compare `git log --all` with the commits the evidence file lists as opened or not opened, and do the same for run 2. Every commit has to be in one of the two lists.
+- Kind: test coverage that can be added during implementation
+
+### TR-066 · MAJOR · open
+
+- About: O85, C116, AC2, FR-007, FR-008
+- Evidence: test-plan.md § Obligations O85 covers a colleague's decision, an unanswered one, and an accepted suggestion. In all three, the developer's answer is missing or agrees with the history. #1371's rule 2 also says that an answer that disagrees with the history is Unknown, and that repeating it isn't enough. spec.md § Edge Cases says that a reason given today "doesn't make an accepted suggestion count". No obligation states either one, and O105's contradiction affects only the period.
+- Why it matters: an agent that accepts whatever the developer says passes C116. That credits them with an agent's idea, which AC2 excludes as ambiguous attribution or a suggestion accepted without independent reasoning.
+- Response: add a commit whose message says an agent proposed the design while the sheet says it was the developer's, and an accepted suggestion with a reason given only today. Neither one counts (#1371's examples 22 and 23).
+- Kind: test coverage that can be added during implementation
+
+### TR-067 · MAJOR · open
+
+- About: O85, O86, O97, C114, C116, FR-008, FR-009
+- Evidence: test-plan.md § Obligations O85 says "An answer about one part of a commit does not cover the rest". plan.md § Made-up repositories lists no commit whose parts were decided by different people, and O97 doesn't ask for one. FR-009 also excludes a choice that a reviewer required. O86 names a guide, a formatter, and a framework, and leaves the reviewer out. The original history had that request in a pull request export, which plan.md removes.
+- Why it matters: the person running C116 has nothing to check for the first outcome and could mark it as passed. The second can fail with no case noticing.
+- Response: add a commit in which the developer chose one part and a colleague the other, and a commit message that says a reviewer asked for the change. Put both in O97 and O86.
+- Kind: test coverage that can be added during implementation
+
+### TR-068 · MAJOR · open
+
+- About: O88, O89, O100, C116, AC4, FR-014
+- Evidence: test-plan.md § Obligations O89 says "Of five candidates, the confirmed one and the narrowed one are saved". plan.md § Made-up repositories uses those five answers on five patterns, then adds "A preference that began in old framework code and still applies", which O100 also saves. No document says which pattern gets which answer. The preference that changed over time is planted, and no obligation gives its expected result, although #1371's example 16 does: no guidance until the developer says which one applies.
+- Why it matters: a test written from O89 can fail a correct run that saves the sixth pattern. A run that saves the older half of the changed preference passes, and AC4 allows only current guidance.
+- Response: list every planted pattern in the test plan with its answer and expected result, including the changed one, and make O89's count match.
+- Kind: test coverage that can be added during implementation
+
+### TR-069 · MAJOR · open
+
+- About: O88, C116, C117, AC3, FR-011, FR-013
+- Evidence: test-plan.md § Obligations O88 says what the candidates "include". No obligation says how to judge one that nobody planted. test-plan.md § Assumptions says the person "follows the sheet and adds nothing", so an extra candidate gets no answer and is deferred. FR-011 says a choice that only changes how code looks isn't a candidate. In the research, one approach proposed seven candidates, and four were trivial (`1438-evaluation.md`).
+- Why it matters: a run can bury the real patterns under trivial or unsupported ones and still pass, and that failure has already happened once.
+- Response: have C117 check each candidate the sheet doesn't list against FR-011 and FR-013, and fail the run if one doesn't meet them. Say in the sheet that a question it doesn't cover gets no answer.
+- Kind: test coverage that can be added during implementation
+
+### TR-070 · MAJOR · open
+
+- About: O92, O93, C117, C119, FR-016
+- Evidence: FR-016 says each rule has when it applies, what to do, its exceptions, and a short made-up example. It also says the file opens with its purpose, and that correctness, security, and the project's own rules come first. test-plan.md § Obligations O92 cites FR-016 and states only that an agent follows the rule. No case in test-plan.md § Cases reads `SKILL.md` for these parts.
+- Why it matters: a profile with no exceptions, and nothing that puts security and project rules first, passes every case. The agreed scope also asks the profile to explain when each preference applies and any exceptions.
+- Response: add an obligation for the parts FR-016 names, and have C117 read `SKILL.md` for each one.
+- Kind: test coverage that can be added during implementation
+
+### TR-071 · MAJOR · open
+
+- About: O93, C117, P1, AC5, FR-017
+- Evidence: FR-017 bars "copied code or messages" and the "private facts of a person, project, client, or employer". test-plan.md § Obligations O93 and § Cases C117 search for names, addresses, paths, commit IDs, and code lines, and leave out messages and private facts. O106's reason is written in the commit messages, so copying it is an easy mistake. plan.md's sample rule also uses `issued_on` and `due_on`, which are names from the made-up billing history, where FR-016 asks for a made-up example.
+- Why it matters: a profile that repeats a commit message, or describes a private project without naming it, passes. AC5 says the profile holds no raw history.
+- Response: add commit messages and names from the code to C117's search, ignoring capitals and line breaks. Have a person read the profile for private facts, and change the plan's sample to a name that isn't in the history.
+- Kind: test coverage that can be added during implementation
+
+### TR-072 · MAJOR · open
+
+- About: O93, C116, C117, P5, AC4, FR-017
+- Evidence: test-plan.md § Failure families marks P5 `no` because "The developer reads the exact text before it's saved". The accepted record says nothing enters the profile "until the developer confirms its exact text". The agent both shows the text and writes the file, and no case in test-plan.md § Cases compares the two. O93 says only that "the developer saw its text before it was saved".
+- Why it matters: an agent that changes a rule between showing it and saving it passes. The developer's yes would then cover text they never saw.
+- Response: have C117 compare the text shown in the session with the saved `SKILL.md`, and name C117 for P5.
+- Kind: test coverage that can be added during implementation
+
+### TR-073 · MAJOR · open
+
+- About: O94, C117, P6, FR-019
+- Evidence: FR-019 says "A new scan never overwrites an earlier profile". plan.md § What gets written keeps them apart with "a folder for each date", and doesn't say what happens on the second scan of a day. test-plan.md § Cases C117 has an older profile in the private folder, and doesn't say that it has the same date.
+- Why it matters: a second scan on the same day writes to the same folder and can replace a confirmed profile. C117 passes with an older date, which can't collide.
+- Response: say in plan.md how a second scan on the same day gets its own folder, and give C117's older profile the date of the run.
+- Kind: material gap in the current design
+
+### TR-074 · MAJOR · open
+
+- About: O102, C116, AC4, FR-022
+- Evidence: plan.md says that a developer who finds a wrong decision later will "start the skill again and say so", and that the agent works from the evidence file. test-plan.md § Cases C116 reports it in the session that just wrote the profile. FR-022 also says the skill asks first and removes the guidance "After they approve". test-plan.md § Obligations O102 leaves out that approval, and C116 doesn't say whether the developer confirms the rule again.
+- Why it matters: the session in C116 still remembers every decision, so an evidence file that's missing half of them passes. An agent that edits the profile without asking passes too.
+- Response: have C117 check that the evidence file alone lists the decisions behind each entry. Add the approval to O102, and say in C116 how many decisions are left and what the developer answers. If the correction should run in a new session, that's one more run for the maintainer to approve.
+- Kind: test coverage that can be added during implementation
+
+### TR-075 · MAJOR · open
+
+- About: O92, C119, AC5, FR-016, SC-005
+- Evidence: test-plan.md § Cases C119 has "one inside a rule's scope and one outside it", and names neither the rule, the project, nor the tasks. plan.md § Source Code lists no fresh project. AC5 asks for "a confirmed rule", and C119 only records which kind of entry was used. Run 1 also takes a rule out at the end, and no document says which one is left for run 3. Nothing asks for a task that an agent without the profile would do differently.
+- Why it matters: many agents would write separate names such as `issued_on` and `due_on` with no profile. The run could then pass without the profile affecting the code, or by using only the developer's own statement.
+- Response: describe the fresh project, with its checks, and both tasks. Pick a confirmed preference that's still in the profile after O102, and a task where the usual solution goes against it.
+- Kind: test coverage that can be added during implementation
+
+### TR-076 · MAJOR · open
+
+- About: O91, O105, C118, FR-008
+- Evidence: test-plan.md § Obligations O105 says that in the small repository "the period of a decision with no sign of AI is unknown". test-plan.md § Cases C118 says the person "confirms nothing". #1371's rule 3 labels "each decision that counts", and an unanswered decision never counts.
+- Why it matters: if the person gives no answers, no decision in run 2 has a period, and the second half of O105 has nothing to show.
+- Response: have the person say in C118 that at least one decision was theirs, and turn down or defer every candidate and question about a preference.
+- Kind: test coverage that can be added during implementation
+
+### TR-077 · MAJOR · open
+
+- About: O98, C115, P4, FR-007
+- Evidence: FR-007 says the skill "MUST NOT carry its own copy" of #1371's rules. test-plan.md § Obligations O98 and § Cases C115 fail only if "a rule's heading is copied". test-plan.md § Failure families relies on C115 for P4.
+- Why it matters: a `SKILL.md` that copies the text of all six rules without their headings passes. When the rules change, the copy falls behind, which is what the link is meant to prevent.
+- Response: have C115 also fail on a sentence, or a set number of words in a row, that's in "The rules", ignoring line breaks and formatting.
+- Kind: test coverage that can be added during implementation
+
+### TR-078 · MINOR · open
+
+- About: O94, C117, FR-019
+- Evidence: FR-019 asks for "a private folder outside every Git repository and outside wfctl's skill, spec, and state folders". test-plan.md § Obligations O94 states only the Git part. No document says whether "private" means that other accounts on the machine can't read it.
+- Why it matters: the default folder meets the location rule, so the gap matters only when the developer picks another one. The person running C117 can't tell what to check for "private".
+- Response: add the wfctl folders to O94, and say in the plan what "private" means so C117 can check it.
+- Kind: test coverage that can be added during implementation
+
+### TR-079 · MINOR · open
+
+- About: Inputs, Completion criterion 3, O103, O105, O106
+- Evidence: test-plan.md § Inputs has no row for `docs/architecture/scans/1371-evaluation.md`, although O103, O105, and O106 take their outcomes from it. It has none for `developer-confirms-profile-guidance.md` either. test-plan.md § Completion criteria item 3 says the expected results match those rules, and doesn't say who checks or how. plan.md § Risks says the rules "could change again".
+- Why it matters: if the rules change, no recorded identity goes out of date, so nothing sends the plan back for an update.
+- Response: add a row for each file, and have someone who didn't write the made-up history work out its expected results from the rules.
+- Kind: test coverage that can be added during implementation
+
+### TR-080 · MINOR · open
+
+- About: C114, C115, Policy
+- Evidence: test-plan.md § Cases marks C114 and C115 `yes` under `Fails before`, and test-plan.md § Policy commits them "failing before the files that make them pass". Without those files, the first failure is a missing module or a missing `SKILL.md`. The plan contract asks for "an assertion about the behavior".
+- Why it matters: a missing import or file isn't accepted as evidence that the test can catch the behavior, and the commit order can't be fixed afterward without the maintainer.
+- Response: commit a builder that makes empty repositories and a `SKILL.md` without the link, so each test fails on its own assertion.
+- Kind: test coverage that can be added during implementation
+
+### TR-041 · BLOCKER · fixed
 
 - About: O4, C3, FR-006, agent-reads-only-approved-history.md threat I3
-- Evidence: test-plan.md § Cases C3 refuses a project for "each missing permission" and "each missing answer". It never gives the answer `yes` to `client_material`, or an owner other than `me`. test-plan.md § Obligations O4 adds only "not sure". Threat I3 gives the exact value to catch, `client_material = "yes"`, and User Story 2 scenario 3 opens with "a project that holds client or employer material". C4 and C68 test a disqualifying answer for the other two questions, and nothing does for these two.
+- Evidence: in the plan at 7b45b6d9, test-plan.md § Cases C3 refuses a project for "each missing permission" and "each missing answer". It never gives the answer `yes` to `client_material`, or an owner other than `me`. test-plan.md § Obligations O4 adds only "not sure". Threat I3 gives the exact value to catch, `client_material = "yes"`, and User Story 2 scenario 3 opens with "a project that holds client or employer material". C4 and C68 test a disqualifying answer for the other two questions, and nothing does for these two.
 - Why it matters: code that checks only whether the field is filled in refuses a blank answer and passes C3. It then sends a project the developer marked as a client's, and content sent to a model can't be taken back.
-- Response: have C3 also set `client_material` to `yes` and to `not sure`, and `owner` to anything but `me`, and check that the project and its fork are refused before the copy. This gap was in the plan before round 1.
+- Response: Its subject left this plan. The finding is still open on #1461, and it was not fixed. Nobody has accepted its risk.
 
-### TR-042 · BLOCKER · open
+### TR-042 · BLOCKER · fixed
 
 - About: O80, C110
-- Evidence: test-plan.md § Cases C110 says "a malformed `discarded.json` is reported and never overwritten". No source states that. data-model.md says what the file holds and nothing about a damaged one, and contracts/commands.md has no message for it. FR-018 says the analysis skill keeps the date and the kind of reason for each discarded run, and that the next list and report say how many there were.
+- Evidence: in the plan at 7b45b6d9, test-plan.md § Cases C110 says "a malformed `discarded.json` is reported and never overwritten". No source states that. data-model.md says what the file holds and nothing about a damaged one, and contracts/commands.md has no message for it. FR-018 says the analysis skill keeps the date and the kind of reason for each discarded run, and that the next list and report say how many there were.
 - Why it matters: the test would set a behavior nobody decided. It also conflicts with FR-018, because the next discarded run can't be recorded in a file that's never overwritten.
-- Response: take the clause out of C110 and escalate it, or cite the source once there is one. The question is what the commands do with a damaged `discarded.json`, including where the next discarded run is recorded. A correction added this case.
-- Decides: maintainer
+- Response: Its subject left this plan. The finding is still open on #1461, and it was not fixed.
 
-### TR-043 · MAJOR · open
+### TR-043 · MAJOR · fixed
 
 - About: O69, O23, C96, C27, AC10, FR-080, FR-022
-- Evidence: AC10 asks for "a test for each way a run can be discarded". test-plan.md § Cases C96 lists the stop notes, Ctrl-C, a request to end, lost evidence, a missing session, `discard` on a finished run, and `kill -9`. The plan has four more after `send`: material that changed (C84, C90), protection that fails before the agent starts (C94), a deletion that fails after `save` (C17), and `discard` on an open run (C25). None of those cases mentions the sent list. C27 leaves out the first two as well, although contracts/commands.md says "every deletion" prints what can't be removed, except after a stop, a crash, or lost evidence.
+- Evidence: in the plan at 7b45b6d9, AC10 asks for "a test for each way a run can be discarded". test-plan.md § Cases C96 lists the stop notes, Ctrl-C, a request to end, lost evidence, a missing session, `discard` on a finished run, and `kill -9`. The plan has four more after `send`: material that changed (C84, C90), protection that fails before the agent starts (C94), a deletion that fails after `save` (C17), and `discard` on an open run (C25). None of those cases mentions the sent list. C27 leaves out the first two as well, although contracts/commands.md says "every deletion" prints what can't be removed, except after a stop, a crash, or lost evidence.
 - Why it matters: one of these paths can delete the run and never tell the developer what the model received. The part of AC10 nothing shows is these four ways. The list is also wrong in the other direction if it's printed when the protection fails, since commands.md says `Nothing was sent` there.
-- Response: list every way a run can be deleted in one table, with whether the sent list is shown, whether the list of what can't be removed is shown, and the kind of reason recorded. Run C96 and C27 over every row. data-model.md needs a kind of reason for changed material, failed protection, and a missing session first. C96 was added by the corrections.
+- Response: Its subject left this plan. The finding is still open on #1461, and it was not fixed.
 
-### TR-044 · MAJOR · open
+### TR-044 · MAJOR · fixed
 
 - About: O31, C102
-- Evidence: test-plan.md § Cases C102 removes "each field of the choice" one at a time and says "The choice never counts". data-model.md § Choice gives other results for four of those fields. A missing `problem`, `picked`, or `passed_over` is "Unknown in the report" and has no script label. A missing `kind` is read as `words`, which still counts toward judgment, as C103 says.
+- Evidence: in the plan at 7b45b6d9, test-plan.md § Cases C102 removes "each field of the choice" one at a time and says "The choice never counts". data-model.md § Choice gives other results for four of those fields. A missing `problem`, `picked`, or `passed_over` is "Unknown in the report" and has no script label. A missing `kind` is read as `words`, which still counts toward judgment, as C103 says.
 - Why it matters: a test written from C102 fails code that follows data-model.md. The likely fix is to change the code or weaken the test until they agree, with no decision on which is right.
-- Response: give C102 the expected result for each field from data-model.md: dropped, counts toward nothing, or counts toward judgment only. A correction added this case.
+- Response: The approved scope removed the requirement this was about, so the evidence no longer holds. It applies again only if the requirement comes back. There is no evidence format for a script to read.
 
-### TR-045 · MAJOR · open
+### TR-045 · MAJOR · fixed
 
 - About: O65, O66, C1, C18, C20, C22, C94, C96, Assumptions
-- Evidence: test-plan.md § Assumptions says "C91, C92, and C93 need bubblewrap", and only those three are skipped without it. O66 says "No setting turns it off", and C94 says `analyze` refuses without bubblewrap, with no exception for the example. So every case that runs `analyze` past its first check needs bubblewrap too, such as C1, C18, C20, C22, and C96. The plan doesn't say so, or say that they use a replacement.
+- Evidence: in the plan at 7b45b6d9, test-plan.md § Assumptions says "C91, C92, and C93 need bubblewrap", and only those three are skipped without it. O66 says "No setting turns it off", and C94 says `analyze` refuses without bubblewrap, with no exception for the example. So every case that runs `analyze` past its first check needs bubblewrap too, such as C1, C18, C20, C22, and C96. The plan doesn't say so, or say that they use a replacement.
 - Why it matters: if the tests replace the protection, the cleanup and signal cases never run with the real one, which changes how the agent gets signals and how it ends. If they don't, those cases can't run where bubblewrap is missing, and the rule against counting a skipped test covers only three of them.
-- Response: say which cases use bubblewrap and which use a replacement, and how a test replaces it without adding a setting. Run at least C18, C20, C22, and C96 with bubblewrap, and put every case that needs it under the skip rule. The corrections caused this when they added the protection.
+- Response: Its subject left this plan. The finding is still open on #1461, and it was not fixed.
 
-### TR-046 · MAJOR · open
+### TR-046 · MAJOR · fixed
 
 - About: O17, O34, O58, O59, C38, FR-021, FR-068, FR-070
-- Evidence: FR-021 says that if the agent finds private content, isn't sure, or is told that a permission ended, "it MUST write a stop note". test-plan.md § Cases C38 lists what the instructions must ask, and leaves out the stop note, recording early AI help, whether a rule still holds, and where it came from. C18, C62, and C104 start from a note or an answer that a stand-in already wrote. No walkthrough checks it either.
+- Evidence: in the plan at 7b45b6d9, FR-021 says that if the agent finds private content, isn't sure, or is told that a permission ended, "it MUST write a stop note". test-plan.md § Cases C38 lists what the instructions must ask, and leaves out the stop note, recording early AI help, whether a rule still holds, and where it came from. C18, C62, and C104 start from a note or an answer that a stand-in already wrote. No walkthrough checks it either.
 - Why it matters: the instructions can leave out all four and every case passes. The scripts then wait for a stop note that no agent was told to write.
-- Response: add to C38 the four stop words and when to use each, that "not sure" is enough, that the note quotes nothing, recording `ai_helped`, and the two questions FR-070 names. C38 was extended in the corrections, only for FR-024 and FR-028.
+- Response: O89 and O100 now cover whether a preference still applies and where it came from, and O105 needs the developer's answer about AI on each project. The stop note is the other half. For that half: Its subject left this plan. The finding is still open on #1461, and it was not fixed.
 
-### TR-047 · MAJOR · open
+### TR-047 · MAJOR · fixed
 
 - About: O41, C45, developer-approves-saved-guidance.md threat T2, FR-038
-- Evidence: FR-038 refuses a rule "if a quote isn't in the change it cites", and T2 is "A quote that isn't in the change it cites". The record also names "an agent that invents or misplaces a quote". test-plan.md § Cases C45 has only "a made-up quote", which isn't in any change.
+- Evidence: in the plan at 7b45b6d9, FR-038 refuses a rule "if a quote isn't in the change it cites", and T2 is "A quote that isn't in the change it cites". The record also names "an agent that invents or misplaces a quote". test-plan.md § Cases C45 has only "a made-up quote", which isn't in any change.
 - Why it matters: code that searches all the prepared material passes C45, and accepts a real quote cited to the wrong change. A rule can then rest on evidence that its cited change doesn't show.
-- Response: add to C45 a quote that is in one change and cited to another. This gap was in the plan before round 1. The corrections added T2 to O41 without a case for it.
+- Response: O87 and C117 now have a person open each cited commit and check that it shows the claim, so a real quote cited to the wrong change fails.
 
-### TR-048 · MAJOR · open
+### TR-048 · MAJOR · fixed
 
 - About: O22, C26, FR-018
-- Evidence: test-plan.md § Obligations O22 says "A discarded run leaves only a date and a kind of reason", and C26 says the same. FR-018 says "the date and the kind of reason, including whether anything had been sent". The permissions record and data-model.md also keep whether anything was sent.
+- Evidence: in the plan at 7b45b6d9, test-plan.md § Obligations O22 says "A discarded run leaves only a date and a kind of reason", and C26 says the same. FR-018 says "the date and the kind of reason, including whether anything had been sent". The permissions record and data-model.md also keep whether anything was sent.
 - Why it matters: a test that allows only two fields fails correct code, and one that checks for those two passes code that never records whether anything was sent. The next report then can't say it.
-- Response: add whether anything was sent to O22, and have C26 check it for a run deleted before `send` and one deleted after. This gap was in the plan before round 1.
+- Response: Its subject left this plan. The finding is still open on #1461, and it was not fixed.
 
-### TR-049 · MAJOR · open
+### TR-049 · MAJOR · fixed
 
 - About: O15, C15, AC3, FR-060
-- Evidence: FR-060 says the date is "the latest of the author date, the commit date, the last edit, and the merge". test-plan.md § Cases C15 changes "only the date" without saying which one, and has "a commit from 2022 merged or edited in 2023". No case has an author date in 2022 and a commit date in 2023.
+- Evidence: in the plan at 7b45b6d9, FR-060 says the date is "the latest of the author date, the commit date, the last edit, and the merge". test-plan.md § Cases C15 changes "only the date" without saying which one, and has "a commit from 2022 merged or edited in 2023". No case has an author date in 2022 and a commit date in 2023.
 - Why it matters: Git keeps the author date when a commit is rebased or cherry-picked. Code that reads only that date passes C15 and sends work from after the cutoff.
-- Response: add a commit with an author date in 2022 and a commit date in 2023, and one the other way around. This gap was in the plan before round 1.
+- Response: The approved scope removed the requirement this was about, so the evidence no longer holds. It applies again only if the requirement comes back. There is no cutoff date.
 
-### TR-050 · MAJOR · open
+### TR-050 · MAJOR · fixed
 
 - About: O68, C95, P1, AC9, FR-079
-- Evidence: AC9 and FR-079 cover "a likely password or key". test-plan.md § Cases C95 plants only "made-up keys", in four places. test-plan.md § Failure families names C95 for P1, although it varies the place and never the form. research.md § 2 says only that there's "a short list of patterns", and no document lists them.
+- Evidence: in the plan at 7b45b6d9, AC9 and FR-079 cover "a likely password or key". test-plan.md § Cases C95 plants only "made-up keys", in four places. test-plan.md § Failure families names C95 for P1, although it varies the place and never the form. research.md § 2 says only that there's "a short list of patterns", and no document lists them.
 - Why it matters: a check that recognizes one key format passes C95 and sends every password. The part of AC9 nothing shows is the password.
-- Response: list the patterns in research.md, as § 11 does for synced folders. Give each one a row in C95, including a password and a key that spans several lines. A correction added this case.
+- Response: Its subject left this plan. The finding is still open on #1461, and it was not fixed. Nobody has accepted its risk.
 
-### TR-051 · MAJOR · open
+### TR-051 · MAJOR · fixed
 
 - About: O71, C100, FR-082
-- Evidence: FR-082 leaves out the project if the developer isn't sure about a missing number "or someone else wrote it". contracts/commands.md asks for `yes`, `no`, or `not sure`. test-plan.md § Cases C100 covers "not sure", a blank answer, and an explained number, and leaves out `no`. O71 says only "a number the developer can't explain".
+- Evidence: in the plan at 7b45b6d9, FR-082 leaves out the project if the developer isn't sure about a missing number "or someone else wrote it". contracts/commands.md asks for `yes`, `no`, or `not sure`. test-plan.md § Cases C100 covers "not sure", a blank answer, and an explained number, and leaves out `no`. O71 says only "a number the developer can't explain".
 - Why it matters: code that accepts any typed answer except "not sure" passes C100, and sends a project in which the developer said someone else wrote.
-- Response: add the answer `no` to C100 and O71. A correction added this case.
+- Response: The approved scope removed the requirement this was about, so the evidence no longer holds. It applies again only if the requirement comes back. A missing number leaves out nothing.
 
-### TR-052 · MAJOR · open
+### TR-052 · MAJOR · fixed
 
 - About: O44, C74, FR-046, FR-047
-- Evidence: FR-046 says a correct candidate must "cite at least three of its planted choices". FR-047 also counts "any hypothesis stated as fact, and any credit for someone else's choice" as a wrong interpretation. test-plan.md § Cases C74 has an invented reason and a candidate that matches nothing, and none of these three.
+- Evidence: in the plan at 7b45b6d9, FR-046 says a correct candidate must "cite at least three of its planted choices". FR-047 also counts "any hypothesis stated as fact, and any credit for someone else's choice" as a wrong interpretation. test-plan.md § Cases C74 has an invented reason and a candidate that matches nothing, and none of these three.
 - Why it matters: a scorer that accepts a candidate citing one planted choice passes C74. The result of the paid runs would then look better than it is.
-- Response: add to C74 a candidate with two planted choices and one with three, a hypothesis stated as fact, and a candidate that credits someone else's choice. This is what's left of TR-003.
+- Response: The approved scope removed the requirement this was about, so the evidence no longer holds. It applies again only if the requirement comes back. There is no scored case.
 
-### TR-053 · MAJOR · open
+### TR-053 · MAJOR · fixed
 
 - About: O33, O35, C65, C66, C76, User Story 4 scenarios 1 and 4
-- Evidence: spec.md User Story 4 scenario 1 says a reason written once appears "as a hypothesis in plain words, with the commit ID and a question". Scenario 4 says "the framework is named as the reason" for code it required. In test-plan.md § Cases, C76 checks only the label, C66 only a choice with no reason, and C65 only that the framework's class supports nothing. test-plan.md § Obligations states neither outcome.
+- Evidence: in the plan at 7b45b6d9, spec.md User Story 4 scenario 1 says a reason written once appears "as a hypothesis in plain words, with the commit ID and a question". Scenario 4 says "the framework is named as the reason" for code it required. In test-plan.md § Cases, C76 checks only the label, C66 only a choice with no reason, and C65 only that the framework's class supports nothing. test-plan.md § Obligations states neither outcome.
 - Why it matters: a report can drop the commit ID or the question, or leave out why a required choice was set aside. The developer then can't check the hypothesis or see why the choice didn't count.
-- Response: add both outcomes to an obligation, with a case that reads them in the report. This gap was in the plan before round 1.
+- Response: O86 now has the evidence file name what required each choice. O88 has a reason marked as a guess with a question, and O87 checks the cited commits.
 
-### TR-054 · MAJOR · open
+### TR-054 · MAJOR · fixed
 
 - About: O79, C78, FR-023
-- Evidence: FR-023 says the report MUST say "which changes weren't read" and MUST NOT call a preference original or lasting. test-plan.md § Cases C78 checks "the number of changes left out for each reason", which isn't which ones. It also says "A candidate worded as original or lasting isn't written that way". plan.md doesn't say how a script recognizes that wording or what it writes instead.
+- Evidence: in the plan at 7b45b6d9, FR-023 says the report MUST say "which changes weren't read" and MUST NOT call a preference original or lasting. test-plan.md § Cases C78 checks "the number of changes left out for each reason", which isn't which ones. It also says "A candidate worded as original or lasting isn't written that way". plan.md doesn't say how a script recognizes that wording or what it writes instead.
 - Why it matters: a test can check only the one phrase its author picks, so "always preferred" or "their own invention" passes. The first half of FR-023 has no case.
-- Response: say in plan.md where the rule is applied, such as a fixed line in the report or a line in the instructions, and test that. Have C78 check which changes weren't read. A correction added this case.
+- Response: O84 now names each commit that wasn't opened, and O88 has a person read the candidates for a claim that a preference is original, lasting, or proven. TR-065 has the narrower gap that's left.
 
-### TR-055 · MAJOR · open
+### TR-055 · MAJOR · fixed
 
 - About: P2, Obligations, plan.md § Source Code
-- Evidence: plan.md changes `.github/scripts/changed_tests.py` "so that the light run picks" the new tests, and has CI fail "if any of them is skipped". test-plan.md § Obligations has no row for either one. The second appears only under test-plan.md § Assumptions. testing-policy.md asks for a failing test before a change that alters behavior.
+- Evidence: in the plan at 7b45b6d9, plan.md changes `.github/scripts/changed_tests.py` "so that the light run picks" the new tests, and has CI fail "if any of them is skipped". test-plan.md § Obligations has no row for either one. The second appears only under test-plan.md § Assumptions. testing-policy.md asks for a failing test before a change that alters behavior.
 - Why it matters: a skipped bubblewrap test reads as a passing one if the CI rule doesn't work, and the light run after each review fix can miss every test for the new folder.
-- Response: add an obligation for each, with a test that maps a file in `history_analysis/` to its tests, and one that shows a skipped bubblewrap test fails where CI requires it. The corrections added both changes without a case.
+- Response: The plan no longer changes `changed_tests.py` or the CI rule. The skipped isolation test is the other half. For that half: Its subject left this plan. The finding is still open on #1461, and it was not fixed.
 
-### TR-056 · MAJOR · open
+### TR-056 · MAJOR · fixed
 
 - About: O6, O66, C6, agent-reads-only-approved-history.md
-- Evidence: agent-reads-only-approved-history.md says of the extra files an agent needs, "The list the developer sees before `send` includes them". contracts/commands.md step 4 prints "the extra files the agent can read". test-plan.md § Obligations O6 and § Cases C6 don't mention them.
+- Evidence: in the plan at 7b45b6d9, agent-reads-only-approved-history.md says of the extra files an agent needs, "The list the developer sees before `send` includes them". contracts/commands.md step 4 prints "the extra files the agent can read". test-plan.md § Obligations O6 and § Cases C6 don't mention them.
 - Why it matters: an agent's entry can open another folder without the developer seeing it before they approve.
-- Response: add the extra files to O6 and C6, with an entry that has one. The corrections caused this when they added the protection.
+- Response: Its subject left this plan. The finding is still open on #1461, and it was not fixed.
 
-### TR-057 · MAJOR · open
+### TR-057 · MAJOR · fixed
 
 - About: O80, O69, C96, C110, P10
-- Evidence: contracts/commands.md says `discard` "reads the list of what was sent from the report", and FR-003 lets the developer edit the report. test-plan.md § Cases C96 covers "a missing report". C106 and C110 cover damaged files, and neither names `report.md`. test-plan.md § Failure families says P10's cases cover "the other files".
+- Evidence: in the plan at 7b45b6d9, contracts/commands.md says `discard` "reads the list of what was sent from the report", and FR-003 lets the developer edit the report. test-plan.md § Cases C96 covers "a missing report". C106 and C110 cover damaged files, and neither names `report.md`. test-plan.md § Failure families says P10's cases cover "the other files".
 - Why it matters: the report is the file a person is most likely to edit. If `discard` fails on a changed last section, the report and `SKILL.md` stay after the developer asked to delete them, which O80 rules out.
-- Response: add to C96 a report with its last section edited, and one with it removed. Both files are still deleted, and the command says it can't show the list. The corrections caused this when they put the list in the report.
+- Response: Its subject left this plan. The finding is still open on #1461, and it was not fixed.
 
-### TR-058 · MAJOR · open
+### TR-058 · MAJOR · fixed
 
 - About: O18, C20
-- Evidence: test-plan.md § Cases C20 says Ctrl-C deletes the run "at every point", and that the agents include "one that reads Ctrl-C as a key". spec.md § Edge Cases says that for that agent "`analyze` isn't told, and stays open. The evidence is deleted when the run ends". The permissions record says the same.
+- Evidence: in the plan at 7b45b6d9, test-plan.md § Cases C20 says Ctrl-C deletes the run "at every point", and that the agents include "one that reads Ctrl-C as a key". spec.md § Edge Cases says that for that agent "`analyze` isn't told, and stays open. The evidence is deleted when the run ends". The permissions record says the same.
 - Why it matters: the case expects the opposite of the spec for that agent. A test written from it fails correct code, or makes `analyze` take a key the agent is meant to handle.
-- Response: give that agent its own expected result: Ctrl-C leaves the run open, and the run is still deleted when it ends. This was in the plan before round 1.
+- Response: Its subject left this plan. The finding is still open on #1461, and it was not fixed.
 
-### TR-059 · MINOR · open
+### TR-059 · MINOR · fixed
 
 - About: O12, O26, O29, O37, O39
-- Evidence: test-plan.md § Obligations never cites agent-reads-only-approved-history.md threat I10, or developer-approves-saved-guidance.md threats T4, E1, L1, and L2. C30, C33, C12, C41, and C43 show them, so only the references are missing.
+- Evidence: in the plan at 7b45b6d9, test-plan.md § Obligations never cites agent-reads-only-approved-history.md threat I10, or developer-approves-saved-guidance.md threats T4, E1, L1, and L2. C30, C33, C12, C41, and C43 show them, so only the references are missing.
 - Why it matters: someone checking the threats against the plan would read five of them as uncovered.
-- Response: cite I10 in O26, T4 in O29, E1 in O12, L1 in O37, and L2 in O39. This was in the plan before round 1.
+- Response: Its subject left this plan. The finding is still open on #1461, and it was not fixed.
 
-### TR-060 · MINOR · open
+### TR-060 · MINOR · fixed
 
 - About: O81, C113, FR-082
-- Evidence: FR-082 says the guide "MUST say what the scripts can't detect". test-plan.md § Obligations O81 names only "a branch that was never fetched". Threat T8 also names a pull request that was never exported, and research.md § 3 says the scripts can't tell if the newest items are missing from the list.
+- Evidence: in the plan at 7b45b6d9, FR-082 says the guide "MUST say what the scripts can't detect". test-plan.md § Obligations O81 names only "a branch that was never fetched". Threat T8 also names a pull request that was never exported, and research.md § 3 says the scripts can't tell if the newest items are missing from the list.
 - Why it matters: the guide can leave out two limits the developer needs to know before they export.
-- Response: add both to O81. A correction added this row.
+- Response: O84 now says that a branch nobody fetched can't be detected, and that Git doesn't hold some discussion. Pull request exports, which the other two limits were about, are out of scope.
 
 ### TR-001 · BLOCKER · fixed
 
@@ -637,11 +796,6 @@
 
 ## Disagreements
 
-1. E3 still reads as open under `Escalations`, although the maintainer answered it under
-   `Open clarifications`. The plan contract says to leave an answered entry as it is, so
-   this isn't a gap.
-2. The plan leaves the limits of #1305's evaluation untested, except for C64. The spec and
-   both records say the scripts don't enforce them, so this isn't a gap either.
-3. Of the cases added for gaps no reviewer had reported, C109, C101, and C107, and the
-   additions to C3, C27, and C41, each show an outcome a source states. C78's addition for
-   FR-023 doesn't, as TR-054 says.
+1. The answered entries E1 to E6 still read as held under `Escalations`. The plan contract says to leave an answered entry as it is, so this isn't a gap.
+2. The plan's agent runs rely on instructions, with no program to enforce them. The accepted record says so, and #1461 has the enforcement, so no finding asks for it.
+3. For a finding whose subject was deferred or removed, `fixed` means only that its evidence is gone from this plan.

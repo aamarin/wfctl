@@ -146,3 +146,60 @@ Each one stands because nothing has been changed since the review. PR-005 waits 
 - **PR-001 to PR-054, fixed.** Fixed by the round 1 corrections. The report says what fixed each one.
 
 Each open one stands because nothing has been changed since the review. The evidence for each is in the report.
+
+## Review 2026-12-29T21:06Z
+
+- Verdict: satisfied
+- Reviewed: plan.md be3b8f2dd4eb5039cb77353d283d3e5a127f6b23, spec.md 0eebcf79a3513050f1f99d717cabd77ac5da5133, design.md 5df3984756abb5f00881e86270c10e7ccfaed2bf, research.md 6bb33bf0e1a80b2cd6c598646c67fc66fc41b708, data-model.md 702af7c0ff80e929c4e8493fc75600910e7cbc13, quickstart.md fca3dcf219acc05708309fb4419f1cc46183213e, contracts/commands.md 0f7f9aca9810fbe8cc4f5f4c9ff9af95da1b1a53, contracts/validation.md afacccb87fd441b576ccb7820007111daf9fcd51, agreed-scope.md 69b95ea597a21f2feb0fc411326cd06849815d6c, test-plan.md (planned part) 0b163e1b3d570f1212d92a24dac74f4cab89b19a, testing-review.md 21f19c550ba98a715acb521e8e0925ed24a2644d, deferred-work.md 5212e27f4a030f30ad413086dbdf0df41c156c03, docs/architecture/scans/1371-evaluation.md 5a27362402f2a3034c73291546c39991a883cbce, docs/architecture/developer-confirms-profile-guidance.md 1f376b69828200edb95ec1208cd9acdd9ebea4e9, docs/architecture/design/1438-history-analysis-own-folder.md 4c87d164cdd40ff840c543f78b70eee7a65b2697, docs/architecture/scans/1438-evaluation.md 1ad165dc814bef6bca6c69a0218b006c5b0cb50f, docs/architecture/scans/1438-experiment/harder_history.py fe8215d74804f5d7d994265848a1a93a6ddf9e77, docs/architecture/testing-policy.md bca40e56c003a79802cd74d70cfe1add7656ed4b, plan-review.plan.md (base) 563408c2e65b7cdd09eb419cbe7d3254ad3b8849, .specify/memory/constitution.md absent
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 21 · MINOR 6 · Fixed since the earlier review: 39
+- Detail: /home/pfms/wfctl-specs/1438-history-analysis-skill/plan-review.md
+- Reason: changed-input
+- From fixes: 23
+
+`Fixed since the earlier review` follows the report's two statuses. Of the 39, 10 are addressed in the plan, 8 no longer apply, and 21 are still open on #1461 and weren't fixed. PR-055, PR-064, PR-077, PR-089, and PR-091 are security findings, and nobody has accepted their risk.
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Outstanding (PR-097) |
+| Requirements and traceability | Outstanding (PR-096, PR-098, PR-099) |
+| Architecture and boundaries | Clear |
+| Adversarial implementation and verification | Outstanding (PR-094, PR-095, PR-100) |
+| Testing adequacy | Outstanding (PR-101 to PR-120, carried from TR-061 to TR-080) |
+| Security and reliability | Outstanding (PR-094, PR-095) |
+
+### Findings
+
+- **PR-094, MAJOR, open.** `git show --remerge-diff` runs a merge program the repository configures, which the plan says can't happen.
+- **PR-095, MAJOR, open.** Reading a partial clone fetches from its remote, and the coverage report doesn't name one.
+- **PR-096, MAJOR, open.** Three spec requirements restate #1371's rules without their conditions, and give a different result.
+- **PR-097, MAJOR, open.** The family of findings that starts at PR-041 has three fixes and no reassessment in the plan.
+- **PR-098, MINOR, open.** FR-015 can be read as writing no evidence file when nothing is confirmed.
+- **PR-099, MINOR, open.** The usage guide leaves out what the developer does with the finished files.
+- **PR-100, MINOR, open.** The research the plan cites used scripts that the plan leaves out.
+- **PR-101, MAJOR, open.** TR-061, Nothing checks which files the agent opened, so a run could read a repository nobody named, or the expected results.
+- **PR-102, MAJOR, open.** TR-062, O83 is checked only after run 1, so a fetch in the shallow clone during run 2 goes unnoticed.
+- **PR-103, MAJOR, open.** TR-063, Nothing shows that a scan runs none of a repository's code, such as a configured diff program.
+- **PR-104, MAJOR, open.** TR-064, No decision sits only on another branch or tag, so a scan of main alone passes.
+- **PR-105, MAJOR, open.** TR-065, Nobody compares the coverage report with the full log, so silently skipped commits pass.
+- **PR-106, MAJOR, open.** TR-066, No case has a developer's answer that conflicts with the history, or a reason given only today.
+- **PR-107, MAJOR, open.** TR-067, The planned history has no commit with mixed ownership and no choice a reviewer required.
+- **PR-108, MAJOR, open.** TR-068, O89 counts five candidates while the plan plants more, and the preference that changed over time has no expected result.
+- **PR-109, MAJOR, open.** TR-069, Nothing judges a candidate nobody planted, so a run full of trivial ones passes.
+- **PR-110, MAJOR, open.** TR-070, No case checks that SKILL.md has the parts FR-016 requires, such as putting security and project rules first.
+- **PR-111, MAJOR, open.** TR-071, The search of SKILL.md leaves out copied commit messages and private facts.
+- **PR-112, MAJOR, open.** TR-072, Nothing compares the text the developer agreed to with the saved SKILL.md, and P5's "no" relies on them matching.
+- **PR-113, MAJOR, open.** TR-073, The plan names folders by date, so a second scan on the same day can overwrite a profile, and C117 doesn't try it.
+- **PR-114, MAJOR, open.** TR-074, C116 corrects a saved rule only in the session that wrote it, and O102 leaves out the developer's approval.
+- **PR-115, MAJOR, open.** TR-075, C119 doesn't name the rule or the tasks, so it can pass on code an agent would write without the profile.
+- **PR-116, MAJOR, open.** TR-076, The developer confirms nothing in run 2, so no decision there has a period for O105 to check.
+- **PR-117, MAJOR, open.** TR-077, C115 looks only for copied headings, so a copy of the rules' text passes.
+- **PR-118, MINOR, open.** TR-078, O94 leaves out wfctl's own folders, and nothing says what "private" means for the profile's folder.
+- **PR-119, MINOR, open.** TR-079, The Inputs table leaves out #1371's rules, so a change to them wouldn't mark the plan as out of date.
+- **PR-120, MINOR, open.** TR-080, C114 and C115 would first fail on a missing file, which the plan contract doesn't accept as evidence.
+- **PR-001 to PR-054, fixed.** Fixed in the earlier plan.
+- **PR-055 to PR-093, fixed in this plan only.** The paragraph under `From fixes` says what that means for each group, and `deferred-work.md` lists each one.
+
+Each open one stands because nothing has been changed since the review. The evidence for each is in the report.
