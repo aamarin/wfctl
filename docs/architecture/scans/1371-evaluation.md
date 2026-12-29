@@ -6,7 +6,7 @@
 
 - Verdict: satisfied
 - Scope: steps 1 to 8 in `1304-evaluation.md`, the script and tests that repeat them on labels, and an independent check of the text, all at `ba5eee4a`.
-- Detail: the script is `1371-evidence-rules/evidence_rules.py`, and its tests are in `tests/test_evidence_rules.py`.
+- Detail: the script is `1371-evidence-rules/evidence_rules.py`, and its tests are in `tests/test_evidence_rules.py`. Both changed after `ba5eee4a` to fix what the security review found (finding 5). Steps 1 to 8 didn't.
 
 **The corrected procedure passed its independent check, and the maintainer approved it for #1305's first evaluation.** #1305 still must not read, list, or count any real history. That waits for the two open points in finding 4, and for the maintainer's approval of #1305's analysis.
 
@@ -65,8 +65,19 @@ The checker reported 13 unclear rules where every reading is safe, and four opti
 
 The maintainer kept both as prerequisites for using real history:
 
-1. **Private content could reach a model before anyone recognizes it.** The maintainer acknowledged this risk on 2026-12-28 and hasn't accepted it for a real history.
+1. **Private content could reach a model before anyone recognizes it.** The maintainer acknowledged this risk on 2026-12-28 and hasn't accepted it for a real history. The security review added two related risks, which are risks 4 and 5 in `1304-evaluation.md`.
 2. **Nobody has tested whether an agent's session records can be kept in the run's folder** and deleted with it. #1438 has to test it, and a run can't start without it.
+
+#### 5. The security review changed the script and the list of risks
+
+Two reviewers read the change on 2026-12-29. The script had two gaps, and both are fixed:
+
+1. **A project's forks still counted after AI help was found in it.** Steps 1 and 6 leave them out together, so every source now has a label that links a project to its forks and copies.
+2. **A caller could forget an earlier run or a failed deletion.** The script then went on as if nothing was left on the machine. Both now have to be given.
+
+They also found four ways the tool built from these steps could expose something the steps don't prevent. `1304-evaluation.md` lists them as risks 4 and 5, and as known limits 30 and 31. The steps are unchanged, since the maintainer approved their wording.
+
+Nothing calls the script yet. #1438 plans to use it, so its design has to say where the rules live once its tool ships.
 
 ### Inputs
 

@@ -286,7 +286,7 @@ The rules in steps 1 and 3 to 8 also exist as a script, `1371-evidence-rules/evi
 
 **#1305 must not access real historical evidence yet.** That includes listing commits, counting them, and reading transcripts. The maintainer approved the corrected procedure on 2026-12-29, and three things are still needed:
 
-1. The maintainer's decision on the privacy risk that's left (see "What protects private content before a model reads it").
+1. The maintainer's decision on the privacy risks that are left (see "What protects private content before a model reads it").
 2. A test showing that an agent's session records stay in the run's folder and are deleted with it, which belongs to #1438.
 3. The maintainer's approval of #1305's analysis.
 
@@ -311,7 +311,7 @@ A problem is resolved and verified when all of these hold:
 | Only projects that nobody else wrote in are read, public or private | Using another person's work or words without their agreement | Someone the project doesn't name, such as a colleague who emailed a fix |
 | Public projects come first | Sending private content when public history is enough | Private content that someone published by mistake |
 | A script lists addresses, accounts, folders, file names, license headers, and likely secrets, and leaves out data files | Missing something marked, such as a client's name in a folder | Anything with no mark |
-| The developer approves what's sent | Sending something they would recognize | Anything they don't notice in a long list |
+| The developer approves what's sent | Sending something they would recognize | Anything they don't notice in a long list. It also doesn't stop an agent from opening the full copies, which are in the same folder |
 | The run stops and deletes everything when private content turns up, or may have | Keeping it, or using it again | Content nobody recognizes. It also acts after the read, so a model may already have received the content |
 
 The script in the fifth row hasn't been built. #1438 is designing it, and #1305 can't start without it.
@@ -321,16 +321,19 @@ These kinds of content can pass every safeguard:
 1. Private code pasted into the developer's own project with nothing marking it, including a whole file they forgot about.
 2. A description of someone else's private work in the developer's own words.
 3. Personal information in ordinary text.
+4. The developer's own password or key in source code. The script lists it, but no step leaves it out.
 
-**Three risks are left, and each needs the maintainer's decision before real use:**
+**Five risks are left, and each needs the maintainer's decision before real use:**
 
 | Risk | What reduces it | Where it stands |
 | --- | --- | --- |
 | 1. A model provider receives private content that nobody recognized. It can't be taken back | The safeguards above. A run that reads only public projects has much less to expose | Acknowledged, not accepted |
 | 2. Private content that nobody notices shapes a rule in the skill, or a published count or verdict | The developer reads each candidate's evidence before confirming it. Neither file holds copied text, or names another person, a client, or an employer | Not decided |
 | 3. After a crash or a failed deletion, content stays on the machine until someone starts another run or fixes the problem | The next start's cleanup, and a private folder that isn't synced | The maintainer allowed the crash exception on 2026-12-28 and asked for this risk to be documented |
+| 4. An agent opens something in the run's folder that the developer didn't approve, such as an environment file the script left out, and it goes to the model provider | The steps send only what the developer approved, but nothing enforces that yet. #1438's tool could give the agent only the approved material | Not decided |
+| 5. A password or key of the developer's own goes to the model provider with the code around it | The developer can notice it on the script's list and in what they approve. #1438's tool could remove every likely secret, whoever owns it | Not decided |
 
-An earlier version had a fourth risk, which was content whose storage time ran out between runs. That can't happen now, because temporary evidence is deleted when the run ends.
+The security review of #1371 found the last two. An earlier version had one more risk, which was content whose storage time ran out between runs. That can't happen now, because temporary evidence is deleted when the run ends.
 
 ### Findings
 
@@ -783,7 +786,7 @@ Several of them come back if a later evaluation adds the sources or features the
 
 23. **A storage time can run out while nothing is running.** Temporary evidence is now deleted when the run ends, so none is left to expire.
 
-The first evaluation adds six limits of its own:
+The first evaluation adds eight limits of its own:
 
 24. **A new run can miss a warning that an earlier one saw.** Suppose the only sign of an agent was in a project that's then taken off the list. A copy of the same commit in another project could count in the next run, if the developer says they wrote it. Taking a project's forks and copies off the list with it makes this less likely. The rest depends on the developer's answer.
 25. **Reporting private content costs the whole run,** so the developer has a reason not to report it. A small run makes that cost lower, and the developer should know the rule before they start.
@@ -791,6 +794,8 @@ The first evaluation adds six limits of its own:
 27. **Nobody has tested whether an agent's session records can be kept in the run's folder.** Step 8 depends on it. #1438 has to test it, and a run can't start without it (step 1).
 28. **What the run doesn't read can't warn anyone,** and it reads nothing from after 2022. A change left out by its date, or a project left out whole, could have shown that someone else wrote a piece, or that the developer later changed their mind. The report says how many changes and projects were left out. The run also can't show whether an old preference still holds, or whether it came from a tool or convention that has since gone. Only the developer can say.
 29. **A date can't show what the developer used.** Copilot was available for 18 months before the cutoff, and code accepted from it usually leaves no mark in a commit. The run depends on the developer's answer in step 1, so if they're sure they didn't use it and they're wrong, that code can count as theirs.
+30. **A run discarded partway doesn't say what a model already received.** After a finished run, the developer gets a list of what can't be undone. During a run, everything is deleted at once, and the line that's kept says only whether anything was sent. If the lost content was someone else's, the developer may need to tell them. #1438's tool could name what was sent before it deletes anything.
+31. **The report is in the same folder as the skill.** Only the skill can go to another model, but an agent that opens the skill by its path can also open the report beside it. #1438's tool could keep them in separate folders inside the run's folder, and give an agent only the skill's.
 
 ### What the review cycle showed
 
