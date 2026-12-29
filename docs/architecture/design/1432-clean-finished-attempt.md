@@ -7,7 +7,7 @@ governs: design-method, session-continuity
 
 ## Context
 
-The live scenario runner has to remove secrets from everything an attempt saves (`scenario-results-stay-local.md`). An attempt has about a dozen kinds of files, and the runner writes only some of them. `strace` writes the program record, Claude Code writes the subagent transcripts, and a wrapper program writes the call log. The same secret also looks different in each one, such as escaped inside JSON or split across two lines of the program record.
+The live scenario runner has to remove secrets from everything an attempt saves (`scenario-secrets-removed-first.md`). An attempt has about a dozen kinds of files, and the runner writes only some of them. `strace` writes the program record, Claude Code writes the subagent transcripts, and a wrapper program writes the call log. The same secret also looks different in each one, such as escaped inside JSON or split across two lines of the program record.
 
 If a new kind of file is added later, a cleaner that has to be called for each one can be forgotten. That would save a secret with no error.
 
@@ -31,9 +31,9 @@ Call a `clean` function in each method that writes, such as `add_event`, `save_s
 
 ## Decision
 
-Every writer keeps writing plain files, but in a raw folder. After the last session, one pass in `_saving.py` walks every file in that folder, whatever its name. It opens each file by type, removes what `_secrets.py` finds, and writes the clean copy. It then opens the clean copy from the start and searches it again. A file it can't open fails the scan, so a new kind of file can stop a save but can't slip through one.
+Every writer keeps writing plain files, but in a raw folder. After the last session, one pass in `_cleaning.py` walks every file in that folder, whatever its name. It opens each file by type, removes what `_secrets.py` finds, and writes the clean copy. It then opens the clean copy from the start and searches it again. If it can't open a file, the attempt isn't stored, so a new kind of file can stop a save but can't slip through one.
 
-Later additions, such as a recheck or a recommendation, go through the same pass on their own.
+A recommendation is the only new text added after an attempt is stored, so the runner searches it on its own and refuses one that holds a secret. A recheck reads only clean files, so what it adds needs no search.
 
 ## Diagram
 
@@ -49,15 +49,15 @@ The change this absorbs is a new kind of file. In the baseline, that takes one m
 
 ## Consequences
 
-1. Raw files with secrets are on the disk while a session runs. They're in a folder only the maintainer's account can read, and a helper process deletes them if the runner dies.
+1. Raw files with secrets are on the disk while a session runs. They're in a folder only the maintainer's account can read, and a one-line cleanup command deletes them if the runner dies.
 2. A runner that dies before the pass loses the attempt's evidence, even if every session finished.
-3. A file type the pass can't open fails the scan. The tests need one example of each type an attempt saves.
+3. A file type the pass can't open loses the attempt. The tests need one example of each type an attempt saves.
 
 ## Verification
 
 1. A test puts a made-up secret in every kind of file and finds none in the results.
-2. A test adds a file of an unknown type and expects "scan failed".
-3. A test fails if any module other than `_saving.py` writes to a results folder.
+2. A test adds a file of an unknown type and expects that nothing is stored.
+3. A test syncs the state folder while a stand-in session runs and finds nothing from the attempt in it.
 4. A test puts `gitleaks:allow` and a `.gitleaks.toml` in an attempt and still finds the secret.
 
 ## Log
