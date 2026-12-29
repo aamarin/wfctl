@@ -80,14 +80,23 @@ The five risks in "What protects private content before a model reads it" are on
 | S13, O2. Counting and restarting runs | #1461 |
 | O3. No preference can be written down | #1438, which has to say when evidence is insufficient |
 
-The first six checks' blocking problems were settled in the old text by the seventh check. They matter again only if that text is reused, and #1461 links every check.
+The first six checks' blocking problems were settled in the old text by the seventh check, and #1461 links every check. Most matter again only if that text is reused. Two were settled by limits that the new scope removed, so they're open again:
+
+| Point | Class |
+| --- | --- |
+| Check 4, P1-M5, and check 5, H3. In a private shared project, other people's code and comments can reach a model, and what they said can stay in the report, without anyone asking them. The old rules left out every project someone else took part in | #1461 |
+| Check 5, H4. Work that counted turns out to be someone else's after the profile is saved. The old rules discarded the whole result. The new ones make the decision Unknown, and don't say what happens to a saved rule that rested on it | Waiting |
 
 ## Testing review and other questions
 
 - TR-001 to TR-015 were all applied to the old test plan. None is open.
 - Which clock decides the cutoff (PR-005): superseded, since there's no cutoff.
 - What a rehearsal shows when a deletion fails, how discarded runs are counted, and who owns the command for a late problem: #1461.
-- Agent transcripts as a source, several runs, and removing one source: #1461.
+- Agent transcripts as a source, several runs, and removing one source: #1461. The last two were added there in the audit below.
+
+## Audit of this file, 2026-12-29
+
+The maintainer asked for a check that nothing was lost. All 53 recorded review entries were compared with this file. 31 were fixed when they were reported, and the other 22 are all listed above. Every file link on #1461 opens. The audit found four points missing from the tracking records: the two reopened points above, someone else's private code that nobody recognizes (limit 5), and several runs with the removal of one source. #1461 now lists all of them except the second reopened point, which waits here for the maintainer.
 
 ## New points from the eighth check
 
