@@ -871,7 +871,9 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
 
     check_remote(_remote_url(git, found.remote, "--push"))
     try:
-        pushed = git("push", found.remote, f"{commit}:{merge_ref}", timeout=NETWORK_TIMEOUT)
+        # With `push.followTags` set, git would also send tags on commits the
+        # check didn't read.
+        pushed = git("push", "--no-follow-tags", found.remote, f"{commit}:{merge_ref}", timeout=NETWORK_TIMEOUT)
     except subprocess.TimeoutExpired:
         return result("not_pushed", files)
     if pushed.returncode:
