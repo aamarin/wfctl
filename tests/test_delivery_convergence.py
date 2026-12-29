@@ -278,12 +278,34 @@ def test_the_delivery_count_in_step_four_restarts_after_a_reassessment() -> None
         "`wfctl corrections` with no rule shows which rules were reassessed, and at which commit",
         '"Record the reassessment" in `references/delivery-convergence.md` says where to look for '
         "one of the delivery",
+        "A rule's reassessment that isn't committed yet is under `## In Flight` in the handoff",
     ],
 )
 def test_step_four_says_how_to_find_an_earlier_reassessment(source: str) -> None:
     """The first item can't apply for an agent that doesn't know a reassessment
     happened, which is what the replay of #1304 showed."""
     assert source in _step(4)
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "once you've chosen, before you make the change",
+        "Until the fix is committed, under `## In Flight` in the handoff, with the open finding you were about to fix",
+        "This note doesn't restart the count",
+        "After a restart, carry out the choice it records instead of reassessing again, unless something it relied on has changed",
+        "In the body of the commit that carries it out, with `Reassessed: <rule>` and `Corrects: <rule>` trailers. "
+        "Only the `Reassessed` trailer restarts the count",
+        "A reassessment of a plan goes where `/plan-review` says",
+        "leave an unfixed security case out of both",
+    ],
+    ids=["before the change", "before the commit", "no reset", "after a restart", "the commit", "plans", "security"],
+)
+def test_a_rules_reassessment_survives_until_its_commit(part: str) -> None:
+    """The page named only the commit. A restart before it lost the five answers,
+    and the count still said to write them (#1346)."""
+    recorded = _REASSESSMENT.read_text().split("\n## Record it\n")[1]
+    assert part in " ".join(recorded.split())
 
 
 def test_the_convergence_page_says_where_the_finding_records_are() -> None:
