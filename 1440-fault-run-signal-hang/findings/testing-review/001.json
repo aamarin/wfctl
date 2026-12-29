@@ -1,0 +1,102 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-28T16:42:03Z",
+  "reports": {
+    "testing-review.md": "575edcb4694cada921ac2fa2e719392c01255027c799701c5391fe6038786f12"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/001/TR-001",
+      "finding": "TR-001",
+      "severity": "blocker",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e4d25bc52e690233497ac546a4ee3864f4086a15"
+      },
+      "material": "yes",
+      "material_of": "fe6463d9fe50aa5c8433a2ec0532b1b68ac105c0"
+    },
+    {
+      "id": "testing-review.md/001/TR-002",
+      "finding": "TR-002",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e4d25bc52e690233497ac546a4ee3864f4086a15"
+      },
+      "material": "yes",
+      "material_of": "c60f768195c4e3697f177e0f7e2b2505f8d65515"
+    },
+    {
+      "id": "testing-review.md/001/TR-003",
+      "finding": "TR-003",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e4d25bc52e690233497ac546a4ee3864f4086a15"
+      },
+      "material": "yes",
+      "material_of": "3f8901267e166c2dbb7e973841ccc39df06eee8a"
+    },
+    {
+      "id": "testing-review.md/001/TR-004",
+      "finding": "TR-004",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e4d25bc52e690233497ac546a4ee3864f4086a15"
+      },
+      "material": "no",
+      "material_of": "23130947f88efae8b662871adbd5d8523f435ed3"
+    },
+    {
+      "id": "testing-review.md/001/TR-005",
+      "finding": "TR-005",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e4d25bc52e690233497ac546a4ee3864f4086a15"
+      },
+      "material": "no",
+      "material_of": "22337ebfcb096c66475b61c000db73671cf4ce9b"
+    },
+    {
+      "id": "testing-review.md/001/TR-006",
+      "finding": "TR-006",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e4d25bc52e690233497ac546a4ee3864f4086a15"
+      },
+      "material": "no",
+      "material_of": "b5c8fe560f8ef93ca780d3502cea928fc08ac5ba"
+    },
+    {
+      "id": "testing-review.md/001/TR-007",
+      "finding": "TR-007",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e4d25bc52e690233497ac546a4ee3864f4086a15"
+      },
+      "material": "no",
+      "material_of": "40ddd289aee064b4b258195e9a5ba651b5a931d0"
+    }
+  ]
+}
