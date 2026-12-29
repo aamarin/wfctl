@@ -1,5 +1,7 @@
 # History analysis skill
 
+> **Replaced on 2026-12-29.** The maintainer changed #1438's scope after approving this design. The current design is in `spec.md` and `plan.md`. The text below is unchanged and kept for #1461.
+
 Contexts: design-method, agent-host
 
 ## Problem Statement

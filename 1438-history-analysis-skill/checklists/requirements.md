@@ -1,7 +1,7 @@
-# Specification Quality Checklist: History analysis skill
+# Specification Quality Checklist: Personal coding profile from Git history
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-12-28
+**Created**: 2026-12-28, checked again 2026-12-29 after the rewrite
 **Feature**: spec.md
 
 ## Content Quality
@@ -31,5 +31,5 @@
 
 ## Notes
 
-- The spec names `analyze`, `discard`, and `SKILL.md`, because the developer types or reads them. The issue names `SKILL.md` too.
+- The spec names Git and `SKILL.md`, because the issue does.
 - The validation commands name this repository's own tools, as the template asks.
