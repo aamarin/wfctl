@@ -1609,6 +1609,47 @@ def test_only_a_confirmed_answer_from_git_reads_as_no_branch(tmp_path: Path) -> 
 
 
 @pytest.mark.real_removal_measure
+def test_a_worktree_inside_the_main_checkout_that_lost_its_git_file_is_kept(
+    tmp_path: Path, state_dir: Path, no_logs: None,
+) -> None:
+    """Git looks in the folders above when a worktree has no `.git` file, so it
+    answered for the main checkout. The hook measured `main`, said nothing of the
+    worktree's own files, and let the removal go on (security review s1 and s2
+    on #1384)."""
+    repo = _worktree(tmp_path)
+    nested = repo.main / "wt" / "77-nested"
+    with (repo.main / ".git" / "info" / "exclude").open("a") as exclude:
+        exclude.write("wt/\n")
+    _git(repo.main, "worktree", "add", "-q", "-b", "77-nested", str(nested))
+    (nested / "notes.md").write_text("notes\n")
+    (nested / ".git").unlink()
+
+    code, out = _remove(Repo(remote=repo.remote, main=repo.main, worktree=nested, branch="77-nested"))
+
+    assert code == 1, out
+    assert "✗ removal stopped: wfctl couldn't tell which branch this worktree is on (" in out
+    assert f"Git answers for {repo.main}" in out
+    assert "measured main" not in out
+    assert (nested / "notes.md").read_text() == "notes\n"
+
+
+def test_a_worktree_inside_the_main_checkout_is_read_as_its_own(tmp_path: Path) -> None:
+    """The check for a lost `.git` file compares folders, so it must not refuse an
+    intact worktree in the same place, or one reached through a link."""
+    from wfctl.core import checked_out_branch
+
+    repo = make_repo(tmp_path)
+    nested = repo.main / "wt" / "77-nested"
+    _git(repo.main, "worktree", "add", "-q", "-b", "77-nested", str(nested))
+    (tmp_path / "link").symlink_to(nested)
+
+    assert checked_out_branch(nested) == "77-nested"
+    assert checked_out_branch(tmp_path / "link") == "77-nested"
+    _git(nested, "checkout", "--detach", "-q")
+    assert checked_out_branch(nested) is None
+
+
+@pytest.mark.real_removal_measure
 @pytest.mark.parametrize("layout", ["plain-folder", "no-main-checkout", "save-on-remove"])
 def test_an_older_measurement_copied_to_unsaved_stays_on_this_machine(
     tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, no_logs: None, layout: str,
