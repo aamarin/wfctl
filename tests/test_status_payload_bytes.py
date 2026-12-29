@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import ContractState
-from wfctl._contract import wfctl_binary
+from wfctl._contract import isolated_subprocess_env, wfctl_binary
 
 
 @pytest.fixture
@@ -98,7 +98,7 @@ def test_raw_stdout_keeps_non_ascii_bytes_as_utf8(
 
     result = subprocess.run(
         [wfctl_binary(), "status", "--json"], cwd=repo.repo_root,
-        env={**os.environ, "WFCTL_STATE_DIR": str(state_folder)},
+        env=isolated_subprocess_env(WFCTL_STATE_DIR=str(state_folder)),
         capture_output=True, check=True,
     )
 

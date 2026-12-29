@@ -97,8 +97,11 @@ def test_the_build_ran_once_and_saw_neither_change():
 
 
 def _run(args: list[str], **env: str) -> subprocess.CompletedProcess[str]:
+    # Options a developer exports for their own runs, such as `-n 2`, would change
+    # what an inner pytest runs and where.
+    kept = {name: value for name, value in os.environ.items() if name != "PYTEST_ADDOPTS"}
     return subprocess.run(
-        [sys.executable, *args], cwd=REPO, env={**os.environ, **env}, capture_output=True, text=True,
+        [sys.executable, *args], cwd=REPO, env={**kept, **env}, capture_output=True, text=True,
     )
 
 
