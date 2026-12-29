@@ -6,3 +6,4 @@ issue 1346 authorization 3 by a person: delivery 1, 2 more rounds
 issue 1346 authorization 4 by a person: delivery 1, 1 more rounds
 issue 1346 authorization 5 by a person: delivery 1, 2 more rounds
 signed off by a person
+issue 1346 sign-off follows authorization 5
