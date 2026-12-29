@@ -36,10 +36,10 @@ The list moves to its own module, `live_scenarios/scenarios/_plan_edits.py`. It 
 The note appears when at least two calls could have made a saved change, and the evidence doesn't show how each one changed the plan. That happens in three cases:
 
 1. Repeating the file edits doesn't give the saved text, so something else changed the plan too.
-2. A `Write` gives the saved text and a shell command was running too. A `Write` replaces the whole file, so it hides what the command did.
+2. One of the file edits is a `Write`, and a shell command was running too. A `Write` replaces the whole file, so it hides what the command did.
 3. A subagent made one of several file edits. The time a call started doesn't show when it wrote the file.
 
-A shell command counts if it was running between the watcher's last two looks and isn't one that's known to leave files alone, whether or not its text names `plan.md`. One that runs in the background counts until the session ends.
+A shell command counts if it was running between the watcher's last two looks and isn't one that's known to leave files alone, whether or not its text names `plan.md`. One that runs in the background counts until the session ends. A file edit that no saved change used stays for the next change while it could still have been running.
 
 The note names each call's tool and time, and says that the order is unknown.
 
@@ -81,7 +81,7 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 - **Count only commands whose text names `plan.md`.** This needs no times. We didn't choose this because a command can change the plan through a wildcard or a script, and the list would then show two edits as one with no note.
 - **Count every command since the last saved change.** This also needs no times. We didn't choose this because most edits would carry the note, and a reader would learn to ignore it.
 - **Record each write with `strace`.** It would give the exact order. We didn't choose this because it changes what the runner saves and makes each record larger, and the saved times already show when the order is unknown.
-- **Find headings with `markdown-it-py`.** It follows the Markdown standard, and the project already installs it. We didn't choose this because a block of code that's never closed would hide every later section, and `_in_code` already handles that case.
+- **Find headings with `markdown-it-py`.** It follows the Markdown standard, and the project already installs it. We didn't choose this because a block of code that's still open at the end would hide every later section, and `_in_code` reads that one as text. When another block follows the open one, both read the lines in between as code.
 
 ## Consequences
 

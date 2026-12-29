@@ -21,7 +21,7 @@ Scenario 9 checks that the agent decided every open finding before a reviewer st
 
 ## Assumed
 
-- When a report and its save are in one command, the watcher logs the report before the save ends. The watcher looks every 0.05 seconds, and we expect `wfctl` to take longer than that to start. A test with the real watcher shows whether it holds.
+- An agent doesn't replace the report within a tenth of a second after a save ends. A new review takes minutes.
 
 ## Direct baseline
 
@@ -32,7 +32,7 @@ Keep reading tool calls, with stricter rules. An `Edit` counts only for its new 
 Both checks read what the files said, from the versions the runner saved:
 
 1. **`decided-before-review`.** A decision counts when the handoff had its line as the first reviewer started, or when a `wfctl review findings` save that worked had already recorded it. If the line first shows up in the watcher's next look after the reviewer started, the order is unknown, so the check waits for a person.
-2. **`round-matches-report`.** Each save belongs to the report that was in the spec folder when the save ended. Saves made while the first report was there are compared with that report's round, and later ones with the last report's round. When a reviewer started no longer matters.
+2. **`round-matches-report`.** Saves made while the first report was in the spec folder are compared with that report's round, and later ones with the last report's round. A new report that shows up in the look just after a save ended counts as already there, since a save reads the report first. When a reviewer started no longer matters.
 
 ## Diagram
 
@@ -68,7 +68,8 @@ The baseline has two inferences, one from a command's text and one from a review
 
 - A case for a printed line, a removed line, and a line in another file each fail. A line written to the handoff in time passes.
 - A late reviewer and no reviewer give the same result on the same report and table.
-- A test with the real watcher writes the handoff and the report, and checks that both checks can read the versions.
+- A test with the real watcher writes a report and saves its round in one command, and the check compares the save with the new report.
+- A report that was corrected after wfctl refused it doesn't fail the agent.
 
 ## Log
 
