@@ -235,12 +235,19 @@ def _all(state: State, run: str, evidence: str) -> State:
     return replace(state, run=run, evidence=tuple(e if e == "not_read" else evidence for e in state.evidence))
 
 
+def _worked(deleted: bool) -> bool:
+    """Whether a deletion worked. Text such as "no" counts as true in Python, so only a bool will do."""
+    if not isinstance(deleted, bool):
+        raise ValueError(f"deleted: {deleted!r} isn't True or False")
+    return deleted
+
+
 def discard(state: State, reason: str, source: str, *, deleted: bool) -> State:
     """Step 8: something ended the run, or its results. `source` is where it happened.
     `deleted=False` means that the deletion failed, so evidence is left behind."""
     if reason not in REASONS:
         raise ValueError(f"reason: {reason!r} isn't one of {', '.join(REASONS)}")
-    i = state.index(source)
+    i, worked = state.index(source), _worked(deleted)
     if reason == "wrongly_counted" and state.run == "open":
         raise ValueError("during a run, correct the choice's labels instead, and the run goes on")
     if reason == "ai_help_found" and state.run == "open":
@@ -257,7 +264,7 @@ def discard(state: State, reason: str, source: str, *, deleted: bool) -> State:
     state = replace(state, reasons=state.reasons | {reason})
     if state.run == "discarded":
         return state
-    return _all(state, "discarded", "deleted") if deleted else _all(state, "interrupted", "left_behind")
+    return _all(state, "discarded", "deleted") if worked else _all(state, "interrupted", "left_behind")
 
 
 def crash(state: State) -> State:
@@ -267,17 +274,18 @@ def crash(state: State) -> State:
 
 def clean_up(state: State, *, deleted: bool) -> State:
     """Step 8: finish deleting an interrupted run. A failed deletion leaves the run where it was."""
-    return _all(state, "discarded", "deleted") if state.run == "interrupted" and deleted else state
+    return _all(state, "discarded", "deleted") if _worked(deleted) and state.run == "interrupted" else state
 
 
 def finish(state: State, *, deleted: bool) -> State:
     """Step 8: the developer approved the report and the skill. Only those two stay. If
     the deletion fails, the run is discarded, and they go with the rest."""
+    worked = _worked(deleted)
     if state.run != "open":
         raise ValueError(f"a run that's {state.run} can't finish")
     if not state.rules.temporary_evidence_deleted_at_finish:
         return replace(state, run="finished")
-    if deleted:
+    if worked:
         return _all(state, "finished", "deleted")
     return _all(state, "interrupted" if state.rules.failed_deletion_discards_the_run else "finished", "left_behind")
 
