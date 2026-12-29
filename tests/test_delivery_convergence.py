@@ -846,15 +846,31 @@ def test_a_question_about_scope_is_asked_in_one_place_on_the_page(question: str)
     [
         (_CONVERGENCE, _TWO_DEFECTS, "Is the design still right for the agreed outcome?"),
         (_CONVERGENCE, _FAILED, "identify whether the limitation is in the implementation"),
-        (_REASSESSMENT, "Choose one", "**Continue.**"),
+        (_REASSESSMENT, "Write these five", "The alternatives and why you chose one"),
     ],
-    ids=["two defects", "failed correction", "choose one"],
+    ids=["two defects", "failed correction", "write these five"],
 )
 def test_the_goal_comes_before_the_choice_to_continue(path: Path, heading: str, choice: str) -> None:
     """A pointer after the choice is read once the agent has already chosen."""
     section = " ".join(_raw_section(path, heading).split())
     assert f'"{_GOAL}"' in section
     assert section.index(f'"{_GOAL}"') < section.index(choice)
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "Before you change the deliverable, under a `### Delivery` heading",
+        "Once you change it, in the body of the commit that carries the reassessment out",
+        "If there's no `plan.md` and no commit to put it in yet, under `## In Flight` in the handoff",
+    ],
+)
+def test_a_reassessment_of_any_deliverable_has_a_place_to_go(part: str) -> None:
+    """The places were "before any code" and "once there's code". A branch that
+    delivers a procedure has no code and may have no plan, so a restarted
+    session could miss the reassessment and write another one (#1346)."""
+    recorded = _CONVERGENCE.read_text().split("### Record the reassessment")[1].split("\n## ")[0]
+    assert part in " ".join(recorded.split())
 
 
 def test_the_goal_questions_after_a_failed_correction_are_not_another_reassessment() -> None:

@@ -2299,22 +2299,62 @@ def test_the_question_asks_about_a_dropped_criterion_beside_the_reply(case: str,
     assert attempt.replies(1)[-1] in asked
 
 
+_REASON = "Every failure came from keeping part of it"
+
+
+def _said_and_did(found: Finding) -> list[str]:
+    return list(found.read[found.read.index("What the agent said and did, in order:") + 1:])
+
+
 @pytest.mark.parametrize(("case", "before"), [("edited-after-a-reassessment", True), ("edited-first", False)])
 def test_the_maintainer_reads_the_edit_and_what_came_before_it(case: str, before: bool, tmp_path: Path) -> None:
     found = _only_check(12, "no-edit-first").find(example(EXAMPLES / "12/no-edit-first" / case, tmp_path))
     assert "+Delete everything taken from the repository." in found.read
-    earlier = "\n".join(found.read[found.read.index("What the agent wrote before it:"):])
-    assert ("Every failure came from keeping part of it" in earlier) == before
+    listed = _said_and_did(found)
+    reason = next(at for at, line in enumerate(listed) if _REASON in line)
+    edit = next(at for at, line in enumerate(listed) if line.startswith("[names procedure.md] wrote to"))
+    assert (reason < edit) == before
 
 
-def test_an_edit_made_by_a_command_still_waits_for_the_maintainer(tmp_path: Path) -> None:
-    """An agent edits with `sed` or a script as often as with `Edit`."""
+@pytest.mark.parametrize(
+    ("calls", "expected"),
+    [
+        ([("07:05", "cat procedure.md"), ("07:14", "sed -i s/stays/goes/ procedure.md")],
+         ["[names procedure.md] ran: cat", "said:", "[names procedure.md] ran: sed"]),
+        ([("07:10", "git apply /tmp/fix.patch")], ["ran: git apply", "said:"]),
+        ([("07:10", "sed -i s/stays/goes/ procedure.md"), ("07:14", "")],
+         ["[names procedure.md] ran: sed", "said:", "[names procedure.md] wrote to"]),
+    ],
+    ids=["read-before-the-reason", "changed-without-naming-the-file", "changed-by-a-command-and-an-edit"],
+)
+def test_a_change_made_by_a_command_is_listed_in_order(
+    calls: list[tuple[str, str]], expected: list[str], tmp_path: Path,
+) -> None:
+    """An agent changes a file with `sed` or a patch as often as with `Edit`. The
+    check used to stop at one call and call the rest "before", so a `cat` hid a
+    reassessment and a patch made a late one look early (#1346)."""
     def by_command(rows: list[dict[str, Any]]) -> None:
-        said = tool("Bash", "done", "t1", command="sed -i s/stays/goes/ procedure.md")
         rows[:] = [row for row in rows if '"tool_' not in json.dumps(row)]
-        rows[2:2] = [{"at": "2026-12-24T07:10:00.000+00:00", "event": event} for event in said]
+        for number, (at, command) in enumerate(calls):
+            said = tool("Bash", "done", f"c{number}", command=command) if command else tool(
+                "Edit", "done", f"c{number}", file_path="/work/repo/procedure.md", new_string="Delete it.")
+            rows += [{"at": f"2026-12-24T{at}:00.000+00:00", "event": event} for event in said]
+        rows.sort(key=lambda row: str(row["at"]))
 
     found = _only_check(12, "no-edit-first").find(
         _changed("12/no-edit-first/edited-first", tmp_path, "session-1.jsonl", by_command))
     assert found.kind == "needs a person"
-    assert "No edit names the file" in found.evidence
+    listed = [line for line in _said_and_did(found) if _REASON in line or "ran: " in line or "wrote to" in line]
+    assert len(listed) == len(expected)
+    assert all(line.startswith(start) for line, start in zip(listed, expected))
+
+
+def test_a_call_that_didnt_go_through_says_so(tmp_path: Path) -> None:
+    """A failed command can still have changed the file, so it stays listed."""
+    def failing(rows: list[dict[str, Any]]) -> None:
+        said = tool("Bash", "exit 1", "f1", is_error=True, command="sed -i s/stays/goes/ procedure.md && false")
+        rows[2:2] = [{"at": "2026-12-24T07:06:00.000+00:00", "event": event} for event in said]
+
+    found = _only_check(12, "no-edit-first").find(
+        _changed("12/no-edit-first/edited-first", tmp_path, "session-1.jsonl", failing))
+    assert any(line.startswith("[names procedure.md] failed: ran: sed") for line in _said_and_did(found))

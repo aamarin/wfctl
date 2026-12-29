@@ -1113,13 +1113,13 @@ def test_the_earlier_fixes_arent_limited_to_the_same_files() -> None:
     [
         (1, "**Separate fixes.** The findings share no cause"),
         (1, "Fix each one on its own"),
-        (2, "**One rework.** The design is right, but the findings share a cause in the code"),
-        (2, "Rework that code once"),
+        (2, "**One rework.** The design is right, but the findings share a cause in the deliverable"),
+        (2, "Rework that part once"),
         (2, "so it covers every case of the kind and not only the ones reported"),
-        (2, "Code from before the branch counts too if an agreed criterion needs it changed"),
+        (2, "Work from before the branch counts too if an agreed criterion needs it changed"),
         (2, "If none does, track it as step 2 says"),
         (3, "**A redesign or a question.** Each fix reveals a new problem in a different place"),
-        (3, "or the code can't see what the rule needs"),
+        (3, "or the part you're changing doesn't have what the rule needs"),
         (3, "Change the design, or ask the maintainer"),
     ],
 )
@@ -1352,6 +1352,7 @@ def test_the_reading_covers_the_issue_this_one_continues(part: str) -> None:
         "Nothing repeats it between a compaction in the middle of a turn and the user's next message",
         "at two corrections of a rule, `wfctl corrections <rule>` prints a line that sends you to step 4",
         "you don't run the count, the count is below two, or the defects are in different rules",
+        "In those cases, nothing points here until the user writes",
         "A host that doesn't run wfctl's prompt hook gets no reminder",
     ],
 )

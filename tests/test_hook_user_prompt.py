@@ -445,3 +445,11 @@ def test_the_findings_skill_repeats_when_to_reassess_with_each_message(repo: Pat
     line = next((ln for ln in result.output.splitlines() if ln.startswith(f"- {_FINDINGS.name}: ")), "")
     assert instruction in line
     assert not line.endswith("…")
+
+
+def test_the_findings_reminder_puts_the_failed_correction_first() -> None:
+    """Both conditions often hold at once, since the commit that reassessed
+    counts as a correction. In the other order, the reminder asks for another
+    reassessment first, which is what kept #1304 going (#1346)."""
+    digest = " ".join((_FINDINGS / "digest.md").read_text().split())
+    assert digest.index("A correction failed after a reassessment") < digest.index("Two material defects")
