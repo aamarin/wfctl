@@ -6,7 +6,7 @@
 
 - Verdict: satisfied
 - Scope: steps 1 to 8 in `1304-evaluation.md`, the script and tests that repeat them on labels, and an independent check of the text, all at `ba5eee4a`.
-- Detail: the script is `1371-evidence-rules/evidence_rules.py`, and its tests are in `tests/test_evidence_rules.py`. Both changed after `ba5eee4a` to fix what the two reviews found (finding 5). Steps 1 to 8 didn't.
+- Detail: the script is `1371-evidence-rules/evidence_rules.py`, and its tests are in `tests/test_evidence_rules.py`. Both changed after `ba5eee4a` to fix what the reviews found (finding 5). Steps 1 to 8 didn't.
 
 **The corrected procedure passed its independent check, and the maintainer approved it for #1305's first evaluation.** #1305 still must not read, list, or count any real history. That waits for the two open points in finding 4, and for the maintainer's approval of #1305's analysis.
 
@@ -70,7 +70,7 @@ The maintainer kept both as prerequisites for using real history:
 1. **Private content could reach a model before anyone recognizes it.** The maintainer acknowledged this risk on 2026-12-28 and hasn't accepted it for a real history. The security review added two related risks, which are risks 4 and 5 in `1304-evaluation.md`.
 2. **Nobody has tested whether an agent's session records can be kept in the run's folder** and deleted with it. #1438 has to test it, and a run can't start without it.
 
-#### 5. The two reviews changed the script and the list of risks
+#### 5. The reviews changed the script and the list of risks
 
 Two security reviewers read the change on 2026-12-29. The script had two gaps, and both are fixed:
 
@@ -80,6 +80,10 @@ Two security reviewers read the change on 2026-12-29. The script had two gaps, a
 They also found four ways the tool built from these steps could expose something the steps don't prevent. `1304-evaluation.md` lists them as risks 4 and 5, and as known limits 30 and 31. On 2026-12-29, the maintainer kept the steps exactly as approved and made all four gaps acceptance criteria of #1438, each with a test.
 
 The code review then found four more places where the script had a fact and ignored it: an AI sign on one change, a choice reported as wrong during a run, a failed deletion reported as text, and contributions that contradict each other. Each one is fixed, with a test that failed first. The review also found rules that no test covered, and references to steps that had changed. In all of these, the approved text was right.
+
+A second security review found that the script still ignored a failed deletion in some cases. For example, if a run was already discarded and a later deletion failed, the script said that everything was deleted and let a new run start. Two earlier fixes had made the caller say how a deletion went, but neither checked what the script did with the answer. The maintainer approved one rework on 2026-12-29. A single function now holds the rule, and every call that reports a deletion asks it first. New tests report a failure in every state of a run and in every order of up to three events. The approved text was right here too.
+
+The script can't see two related problems, so its notes tell the caller what to do. One is a failed deletion while projects are being copied. The other is a failed deletion from an earlier run that's found after a new one has started.
 
 Nothing calls the script yet. #1438 plans to use it, so its design has to say where the rules live once its tool ships.
 

@@ -23,8 +23,14 @@ the listed ones raises `ValueError` instead of being read as the nearest one.
 test can turn one rule off and see which example breaks.
 
 Not covered: the threshold of three, what the skill may contain, the limit on how many
-runs reach a model, and a crash while projects are being copied, which happens before
-there's a `State`. The next start still has to delete what that crash left.
+runs reach a model, and two problems that a `State` can't show:
+
+1. A crash or a failed deletion while projects are being copied, such as a partial copy
+   that can't be deleted. The copying happens before there's a `State`. Don't call
+   `start` until everything that was left is deleted.
+2. A failed deletion from an earlier run that's found after a new run has started. The
+   earlier run's `State` stops, but the new one doesn't know. Stop the new run too, with
+   `discard` and the reason `stopped`.
 """
 from __future__ import annotations
 
