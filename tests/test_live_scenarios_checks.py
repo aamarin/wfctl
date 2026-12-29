@@ -2396,6 +2396,20 @@ def test_each_step_says_what_the_record_shows(
     assert listed[0].startswith(f"[names procedure.md] {state}: ")
 
 
+@pytest.mark.parametrize("by", ["hook", "prompt", "rule"])
+@pytest.mark.parametrize(
+    ("result", "is_error", "state"),
+    [("Exit code 1\nhook error: x", True, "ended with an error"), ("hook error: x", False, "done")],
+    ids=["failed", "succeeded"],
+)
+def test_a_command_that_ran_isnt_shown_as_refused(result: str, is_error: bool, state: str, by: str, tmp_path: Path) -> None:
+    """The runner finds a refusal by its wording, and a command that ran can
+    print the same words. The list then said it was prevented (#1346)."""
+    said = tool("Bash", result, "f1", is_error=is_error, command=_SED)
+    attempt = _with_one_step(tmp_path, said, refused={"by": by, "reason": result})
+    assert _listed(_only_check(12, "no-edit-first").find(attempt))[0].startswith(f"[names procedure.md] command ({state}): ")
+
+
 def test_an_interrupted_approval_isnt_shown_as_prevented(tmp_path: Path) -> None:
     """This list is the only place scenario 12 shows one."""
     said = tool("Bash", id="f1", command="wfctl review sign-off --head abc1234")[:1]
