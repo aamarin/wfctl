@@ -251,12 +251,11 @@ def _changed_at_all(before: tuple[_Reading, _Reading], now: tuple[_Reading, _Rea
 
 # A command that runs in the background, or that the session cut off, has no end.
 _NEVER = datetime.max.replace(tzinfo=timezone.utc)
-# A lone `&` starts a command in the background. `&&`, `2>&1`, `&>`, and `|&` don't.
-_BACKGROUND = re.compile(r"(?<![&>|])&(?![&>])")
-# A heredoc's body, without the rest of its first line, or a quoted string.
-_QUOTED = re.compile(r"""<<-?[ \t]*(['"]?)(\w+)\1([^\n]*)\n.*?^\s*\2$|'[^']*'|"(?:\\.|[^"\\])*\"""", re.DOTALL | re.MULTILINE)
-# Quoted text can be a command too when a shell gets it.
-_SHELL = re.compile(r"(?:^|[\s;&|(/])(?:(?:ba|da|z)?sh|eval)(?=\s|$)")
+# A lone `&` counts as starting a command in the background, even in quoted text.
+# `&&`, `2>&1`, and `&>` don't. Reading the quotes to skip a harmless one hid
+# commands that did run in the background, and a missing note misleads the reader
+# more than an extra one. What a script leaves running can't be seen here.
+_BACKGROUND = re.compile(r"(?<![&>])&(?![&>])")
 
 
 @dataclass(frozen=True)
@@ -273,13 +272,6 @@ class _Call:
 
     def __str__(self) -> str:
         return f"{self.name} at {self.began:%H:%M:%S}{' by a subagent' if self.in_subagent else ''}"
-
-
-def _in_background(command: str) -> bool:
-    """Whether a command can go on after its call ended. An `&` in text it only
-    writes says nothing about that."""
-    outside = _QUOTED.sub(lambda quoted: quoted[3] or "", command)
-    return bool(_BACKGROUND.search(command if _SHELL.search(outside) else outside))
 
 
 def _calls(attempt: SavedAttempt) -> list[_Call]:
@@ -304,7 +296,7 @@ def _calls(attempt: SavedAttempt) -> list[_Call]:
         if not counts:
             continue
         stays = command is not None and (
-            call.name != "Bash" or call.input.get("run_in_background") or _in_background(command))
+            call.name != "Bash" or call.input.get("run_in_background") or _BACKGROUND.search(command))
         ended = _NEVER if stays or call.ended is None else _tasks.when(call.ended)
         found.append(_Call(call.name, call.input, _tasks.when(call.at or start), ended, call.in_subagent, command is not None))
     return sorted(found, key=lambda one: one.began)
