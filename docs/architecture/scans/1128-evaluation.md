@@ -1,6 +1,6 @@
 # Evaluation scan for #1128
 
-This is an `evaluation`, the kind of scan file written when a branch's result is research. It asks whether wfctl's worktree guard should read shell commands with Parable, a Bash parser written in Python, instead of its own hand-written code. The coverage rows come from the work order and open questions in the branch's handoff, which was written before any check ran. Row K was added afterward, when the results pointed to a different way of using the parser. Nothing here changes wfctl, and adding Parable or changing the guard needs a separate maintainer decision.
+This is an `evaluation`, the kind of scan file written when a branch's result is research. It asks whether wfctl's worktree guard should read shell commands with Parable, a Bash parser written in Python, instead of its own hand-written code. The coverage rows come from the work order and open questions in the branch's handoff, which was written before any check ran. Rows K and L were added afterward, for the ways of combining the two readers and for the acceptance criteria. Nothing here changes wfctl. The architecture, the threat model, and the implementation each need the maintainer's approval.
 
 ## Session 2026-12-29
 
@@ -9,12 +9,14 @@ This is an `evaluation`, the kind of scan file written when a branch's result is
 - Ran against: wfctl at `19abd98c` (the guard's code is the same on `main` at the end of this session), Parable `9f7e1573` (2026-02-03) and `5b23c838` (2026-03-26), and Bash 5.2.21, on a 16-core Linux machine with a load of about 0.6 to 1.2.
 - Detail: the scripts, cases, and saved output are in the branch's state folder. "How to repeat it" lists the commands.
 
-**We recommend using Parable, but only to check a command the guard has already refused.** Today's guard rarely misses a command it should refuse, but it refuses many harmless ones. If the new check runs only after a refusal, it can clear those harmless commands, and every other command keeps today's answer and start-up time.
+**We recommend keeping the direction chosen on 2026-12-12: wfctl's own command analyzer, built on Parable's source, reads every guarded command.** The maintainer confirmed this direction on 2026-12-29.
+
+An earlier version of this file recommended Parable only as a second check on commands the guard had already refused. That was wrong as an end state. It reduces false refusals but can't catch a command the guard misses, and #1128 asks for both. The migration below replaces it.
 
 Four results support this:
 
 1. **Parable reads Bash well.** It agrees with Bash on whether a command is valid in 4,528 of 4,564 of its own test inputs and 707 of 710 of ours.
-2. **Parable doesn't decide what's safe.** With rules written from the issues alone, a guard built on it missed 137 of the guard tests' 340 must-refuse commands. Almost all the misses came from the rules, not from the parser.
+2. **Parable doesn't decide what's safe.** With rules written from the issues alone, a guard built on it missed 137 of the guard tests' 340 must-refuse commands. Almost all the misses came from the rules, not from the parser. That's why the migration is gradual.
 3. **Of the two revisions, we'd use `9f7e1573`.** The results are almost the same, but it rejects unfinished commands that `5b23c838` accepts.
 4. **No parser can see what a script, `python3 -c`, or `eval` runs.** Those cases need a check at the point of action.
 
@@ -32,7 +34,8 @@ Four results support this:
 | H | The examples shared with #1424, including H01 to H06 and M01 to M03 | Resolved (finding 8) |
 | I | Who would use it: `_guard.py`, `_review_gate.py`, `_record_gate.py`, and the scenario runner | Resolved (finding 9) |
 | J | Which open guard issues it would close, and which need a check at the point of action | Resolved for the issues whose examples were tried (finding 10). Deferred for #965, #980, and #985, whose examples weren't |
-| K | Using the new check only after today's guard refuses | Resolved (finding 3) |
+| K | Ways of combining today's guard with the new reader | Resolved (finding 3) |
+| L | The baseline, and measurable criteria for missed commands and false refusals | Resolved (finding 11). The limits are proposed, and the maintainer settles them in the architecture review |
 
 ### Findings
 
@@ -89,24 +92,30 @@ The 47 new commands are the only independent test of the second rules, and that'
 
 Of the 6 misses that remain in the 185, 5 end in a `cp` or an `ls`, where nothing protected runs. The sixth pipes text built at run time into `sh`, a kind of form the accepted record lets through.
 
-We didn't choose to replace the guard's rules with new ones, since the first rules' result shows that a rewrite would lose protections before anyone noticed.
+We didn't choose to switch to new rules in one step, since the first rules' result shows that a switch would lose protections before anyone noticed.
 
-#### 3. The safer use is a second check after a refusal
+#### 3. The migration needs both readers, and one combination isn't enough
 
-If the guard asks the new check only when it's about to refuse, a command is refused only when both agree. This means the guard can never refuse more than it does today, and the only new risk is a refusal that the new check wrongly clears.
+There are two ways to combine today's guard with the new reader. Each cell gives the first rules, then the second rules.
 
-| Commands | Harmless refused today | Still refused with the second check | Must-refuse commands wrongly cleared |
-| --- | --- | --- | --- |
-| The 185 | 40 | 5 | 6, the ones described in finding 2 |
-| The 454 guard tests | 2 | 1 | 29 |
-| The 47 new ones | 22 | 7 | 1 |
-| The 71 docs blocks | 1 | 1 | None to miss |
+| Commands | | Today | Refuse only if both refuse | Refuse if either refuses |
+| --- | --- | --- | --- | --- |
+| The 185 | Missed, of 81 | 12 | 18 / 18 | 0 / 1 |
+| | Harmless refused, of 95 | 40 | 1 / 5 | 41 / 41 |
+| The 454 guard tests | Missed, of 340 | 8 | 145 / 37 | 0 / 1 |
+| | Harmless refused, of 114 | 2 | 1 / 1 | 11 / 19 |
+| The 47 new ones | Missed, of 20 | 3 | 7 / 4 | 2 / 2 |
+| | Harmless refused, of 27 | 22 | 1 / 7 | 23 / 22 |
+| The 71 docs blocks | Harmless refused, of 71 | 1 | 0 / 1 | 2 / 2 |
 
-These counts use the second rules. The 29 show what a real version still has to get right before it ships. Most of them come from options that run a program and from a changed program name. Two are `rg` searches and one is a commit message, where nothing protected runs, but the guard's tests pin the refusal.
+1. **Refusing only if both refuse** clears most false refusals. However, it never catches a command that today's guard misses, and it clears some that should stay refused.
+2. **Refusing if either refuses** can't lose a protection, since every refusal today stays. It catches almost every known miss, but no false refusal goes away, and it adds some.
 
-A real version should clear a command only when it knows every program and every option in it, and the existing guard tests must all still pass. An unknown program, an unknown option, or a reading that isn't complete keeps the refusal.
+This means the order matters. The migration adds refusals first, which closes the known gaps without risking a protection. It clears refusals later, and only after the regression tests in finding 11 pass.
 
-This doesn't fix a command that today's guard misses, since the new check never sees it. #1154's 11 forms need their own rule. The first rules refused all 11 with these facts, and the second refused 10.
+The two halves can't share one rule. If one rule both adds and clears refusals, the new reader decides alone, and the first rules missed 137 of 340 commands that way. A refusal should be cleared only when the analyzer knows every program and every option in the command. An unknown program, an unknown option, or an incomplete reading keeps the refusal.
+
+The two commands that both versions still miss are #963's, where Python builds the command at run time.
 
 #### 4. `9f7e1573` is the better revision, by a little
 
@@ -121,7 +130,7 @@ This doesn't fix a command that today's guard misses, since the new check never 
 
 Dippy, another command guard, ships a byte-identical copy of `9f7e1573`. The newer revision fixed nothing we tested for.
 
-Parable's own repository hasn't changed since 2026-03-26, and #420 is open there with no reply. If we add it, we should expect to maintain our copy. Each revision is one file of about 11,000 lines under the MIT license. It imports nothing beyond Python's standard library, and a search found no use of files, processes, or `eval`.
+Parable's own repository hasn't changed since 2026-03-26, and #420 is open there with no reply. If we add it, we should expect to maintain our copy, including a fix for that hang. Finding 12 covers that cost. Each revision is one file of about 11,000 lines under the MIT license. It imports nothing beyond Python's standard library, and a search found no use of files, processes, or `eval`.
 
 #### 5. What reads as complete but isn't
 
@@ -180,7 +189,7 @@ A full hook call takes longer when the command needs more reading. Over three ro
 
 The first run after an install also has to compile the file, which adds about 70 ms once. On Python 3.11, importing a compiled `9f7e1573` alone took 22 ms against 11 ms for an empty Python.
 
-If the check runs only after a refusal, only a refused command pays any of this.
+Since the analyzer reads every guarded command, every shell command pays this. The typical cost is about 6 ms with the review check and 16 ms without it.
 
 #### 8. The syntax can't show that work has finished
 
@@ -201,9 +210,9 @@ This means "no background operator" never proves that the work is over. #1424 re
 
 The scenario runner shouldn't share it. The runner must not import the checkout under test, so it would need its own copy of the 11,000-line file. Its reader already answers "unclear" when a word isn't written out, and #1424 found that the text can't settle its question.
 
-`_guard.py` belongs to the worktree guard, and `_review_gate.py` belongs to evidence and derivation. The Context Map lets the guard import evidence, but not the reverse. If the second check runs from `wfctl/guard/_hook.py`, which already calls both, the parser can stay inside `wfctl/guard/` and the map doesn't change.
+The analyzer belongs in `wfctl/core/`, as the 2026-12-12 plan proposes. `_guard.py` belongs to the worktree guard, and `_review_gate.py` belongs to evidence and derivation. Both need the same facts, and every context can import `core`. The analyzer reports only what a command contains. Each context keeps its own rules about what to refuse, so no guard policy moves into `core`.
 
-We don't recommend putting it in `wfctl/core/`. Every context can import `core`, so guard code there would reach further than it needs to. #1384 also changed `core/__init__.py`, `core/_paths.py`, and `core/_private.py` on `main` after this branch started.
+An earlier version of this file proposed `wfctl/guard/`, which worked only for a check that ran after a refusal. #1384 also changed `core/__init__.py`, `core/_paths.py`, and `core/_private.py` on `main` after this branch started, so the implementation should start from the current `main`.
 
 #### 10. Which issues it would close
 
@@ -215,7 +224,7 @@ These answers come from each issue's own examples. "Would close" means the facts
 | Facts are right, but no rule was tried | #685, #806 |
 | Would close once the rules cover one more case | #561: its five harmless commands were cleared, but both versions also cleared its `bash <<'EOF'` script. The facts were right, since they hold the script's text and the program that reads it |
 | Would close in part | #802: `uv run pytest -k wfctl $ARGS` stays refused, since the text can't show what `$ARGS` holds. #716: a `python -c` script that lists the commands stays refused. #821: no version cleared the harmless dry runs and also refused the zsh forms |
-| Missed today, so a second check doesn't help. The facts let a new rule refuse them | #822, #1154 |
+| Missed today. The facts let a new rule refuse them, and this comes first in the migration | #822, #1154 |
 | Needs a new rule, not a parser | #1006 |
 | Already refused by today's guard in every form we tried, so check whether they can be closed | #805, #819, #895 |
 | Stays open | #823, which needs zsh's own rules. #963, where Python builds the command from strings |
@@ -229,25 +238,72 @@ Some gaps can't be closed by reading a command at all, and need a check at the p
 2. **A review note written by hand** (#806 and #1006). The guard can refuse the forms in those issues, but a script can still write a note. CI would have to tell a real note from a forged one.
 3. **The settings file changed by a program** (#1154). wfctl would have to check the settings when it reads them.
 
-### What we'd build first
+#### 11. The baseline, and what the migration has to reach
 
-The smallest useful change has three parts:
+These counts combine the 185, the guard tests' commands, and every example from the other issues and the docs, with each command counted once. They leave out the forms the accepted record lets through.
 
-1. Add `9f7e1573` under `wfctl/guard/` with its license, and the adapter with the checks from findings 5 and 6.
-2. Ask it only after the guard refuses a command that names another worktree. Clear the command if every program that names the other worktree only reads. Text that a heredoc passes to a shell, or to a program the check doesn't know, keeps the refusal.
-3. Keep every current guard test passing, and add the examples from #561, #1011, and #917.
+| Today's guard | Count | Where |
+| --- | --- | --- |
+| Must-refuse commands missed | 19 of 438 | #1154 (11), #806 (3), #963 (2), #822, #823, and #1006 (1 each) |
+| Harmless commands refused | 66 of 306 | #802 and #803 (8 each), #917 (7), #561 and #807 (5 each), and 33 from other sources |
 
-This would close #561 and #1011, and the part of #917 about other worktrees. We'd start here because a mistake can't approve a record or sign off a review, and the guard already has a list of programs that only read.
+The cases were chosen because they're hard, so these counts aren't rates for real sessions.
 
-The effort is medium. The adapter and the trial rules came to a few hundred lines, but the change also needs an architecture record with a threat model, since the guard is a security control, and its own security review.
+The limits below are proposed. The maintainer settles them in the architecture review.
 
-After it, the old code still decides everything else: all 35 functions in `_review_gate.py`, and the first answer on other worktrees. Clearing harmless refusals of the person-only commands is the second change, and it's the one that would save the most interruptions. No old code can be deleted until the new check has replaced a first answer, which this evaluation doesn't recommend yet.
+**Missed commands**
+
+1. All 419 must-refuse commands refused today stay refused, and every existing guard test passes unchanged.
+2. The 15 misses from #1154, #822, and #806 are refused, and #1154's expected-failure tests become ordinary tests. The five forms in #1128's second comment are refused too.
+3. The other 4 have their own path. #823 needs zsh's rules, #1006 needs a new rule, and #963 needs a check at the point of action.
+4. At least 100 new must-refuse commands are written before the rules and kept from whoever writes them. None that today's guard refuses is allowed.
+5. A failed reading, an incomplete reading, or a timeout never allows a protected command. A test covers each one, including the input that hangs Parable.
+
+**False refusals**
+
+1. While the migration only adds refusals, none of the 240 harmless commands allowed today becomes refused, unless the analyzer can't read it. Each exception is listed with its reason. The trial rules don't meet this yet, as finding 3 shows.
+2. When the migration is complete, at most 20 of the 306 are refused, and each one has a reason. Across the four sets, the second rules left 14 refused, not counting #685's 2, which had no rule to try. They also cleared commands that should stay refused, so the limit leaves room for stricter rules.
+
+**Start-up time:** a typical hook start takes at most 60 ms with the review check, against 48 ms today and 54 ms measured with `9f7e1573`.
+
+#### 12. What the architecture review has to settle about maintenance
+
+wfctl would own a file of about 11,000 lines from a project that has been quiet since March. The lists of programs and options that can run another command also need upkeep, and no parser removes that work.
+
+Source analysis on 2026-12-12 estimated that 858 lines of `5b23c838` (7.7%) could be removed safely, or 2,682 (24.2%) if formatting is separated from parsing first. Nobody has tested either figure, and this evaluation didn't try to remove anything. The architecture review should answer three questions:
+
+1. **Whether removing code is worth it.** Each removal makes a later upstream fix harder to apply. Compare that with the start-up time and the review effort it saves.
+2. **How a removal is checked.** The trimmed copy has to give the same tree as the original on the 5,285 commands from finding 4, and still match 4,461 of Parable's 4,499 expected trees.
+3. **Who maintains the copy.** That includes the fix for #420, and when wfctl takes an upstream change.
+
+The first import stays unchanged apart from attribution, and any removal is a separate change.
+
+### The migration
+
+1. Write the spec, the architecture record, and the threat model, and get the maintainer's approval.
+2. Add `9f7e1573` and the analyzer to `wfctl/core/`, with a time limit and the checks from findings 5 and 6. Nothing the guard refuses changes yet.
+3. Analyze every guarded command, and add refusals for the known misses. Both readers run, and a command is refused if either one refuses it.
+4. Clear false refusals one group of rules at a time, starting with commands that name another worktree, and then the person-only commands. **No refusal is cleared until every criterion under "Missed commands" passes for that group.** For a command that zsh would read differently, that includes a test in zsh.
+5. Delete the old reader for each group as it meets the criteria below.
+
+Running both readers is temporary. The old reader for a group is deleted when all of these hold:
+
+1. With the old reader turned off, the new one refuses every must-refuse command in that group, including the new commands from finding 11.
+2. With the old reader turned off, it refuses no more harmless commands than the two readers did together.
+3. Every saved command where the two readers disagree has an explanation that the maintainer accepted.
+4. No other code calls the old reader.
+
+The PR that meets them deletes the old code, and doesn't keep it as a fallback. The migration ends when none of the 39 functions in finding 9 (944 lines) is left. If a group can't meet the criteria, the old reader stays for that group, and the maintainer decides what happens next.
+
+Watching what a command does when it runs, and any use by the scenario runner, are outside #1128. #1424 owns that work.
 
 ### What this doesn't show
 
 1. How any form behaves in zsh. The guard also reads commands from zsh.
 2. How often real sessions send these commands. The cases were chosen because they're hard, so the counts aren't rates.
-3. That the second rules are safe. They were fitted to the guard tests, and the only new cases were 47 commands and 71 docs blocks.
+3. That either set of trial rules is safe. The second was fitted to the guard tests, and the only new cases were 47 commands and 71 docs blocks.
+4. That the limits in finding 11 can be reached. No version of the rules has met all of them.
+5. Whether a rule can refuse #806's forms. The facts were right, but no rule for review notes was tried.
 
 ### How to repeat it
 
@@ -263,7 +319,9 @@ bash "$KIT/baseline.sh" "$SHARED"       # finding 1
 bash "$KIT/time_baseline.sh"            # finding 7, today
 bash "$KIT/both.sh" "$CODE"             # finding 2
 bash "$KIT/more_cases.sh" "$CODE"       # finding 10, and the new cases in finding 2
-python3 -I "$KIT/second_opinion.py" "$CODE/parable-9f7e/src/parable.py"   # findings 2 and 3
+python3 -I "$KIT/second_opinion.py" "$CODE/parable-9f7e/src/parable.py"   # finding 2
+python3 -I "$KIT/compose.py" "$KIT" "$CODE/parable-9f7e/src/parable.py"   # finding 3
+python3 -I "$KIT/baseline_sets.py" "$KIT"   # finding 11
 bash "$KIT/compare.sh" "$CODE"          # findings 4 and 9
 bash "$KIT/checks.sh" "$CODE"           # findings 4 and 7
 bash "$KIT/complete.sh" "$CODE"         # finding 5
