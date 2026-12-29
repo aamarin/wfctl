@@ -314,8 +314,9 @@ one that applies:
 4. **Otherwise, fix it**, or do the one rework "Before the first fix" describes.
    A rework doesn't skip items 1 - 3.
 
-To find an earlier reassessment, look in two places. `wfctl corrections` with no
-rule shows which rules were reassessed, and at which commit. "Record the
+To find an earlier reassessment, look in these places. `wfctl corrections` with no
+rule shows which rules were reassessed, and at which commit. A rule's reassessment
+that isn't committed yet is under `## In Flight` in the handoff. "Record the
 reassessment" in `references/delivery-convergence.md` says where to look for one
 of the delivery.
 

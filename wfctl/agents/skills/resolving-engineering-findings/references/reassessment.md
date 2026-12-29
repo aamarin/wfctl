@@ -78,7 +78,16 @@ another one.
 
 ## Record it
 
-Put the five answers and the choice in the body of the commit that carries it
-out, with `Reassessed: <rule>` and `Corrects: <rule>` trailers. A commit is
-public, so leave an unfixed security case out of that body (`SKILL.md` step
-6). If you escalate and commit nothing, report it as `SKILL.md` step 8 says.
+Write down the rule, the five answers, and the choice once you've chosen, before
+you make the change, so a restarted session finds them:
+
+1. Until the fix is committed, under `## In Flight` in the handoff, with the open
+   finding you were about to fix. This note doesn't restart the count, so `wfctl
+   corrections` still prints the old one. After a restart, carry out the choice it
+   records instead of reassessing again, unless something it relied on has changed.
+2. In the body of the commit that carries it out, with `Reassessed: <rule>` and
+   `Corrects: <rule>` trailers. Only the `Reassessed` trailer restarts the count.
+
+The handoff and the commit can both be pushed, so leave an unfixed security case
+out of both (`SKILL.md` step 6). If you escalate and commit nothing, report it as
+`SKILL.md` step 8 says. A reassessment of a plan goes where `/plan-review` says.
