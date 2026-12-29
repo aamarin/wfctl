@@ -164,6 +164,8 @@ class Choice(_Labels):
 
     def __post_init__(self) -> None:
         super().__post_init__()
+        if "accepted_only" in self.contributions and {"proposed", "reasoned"} & set(self.contributions) and self.shaping_conflict == "no":
+            raise ValueError("Choice.contributions: `accepted_only` disagrees with the others, so shaping_conflict can't be `no`")
         for record in self.records:
             if any(r.change.id == record.change.id and r.change != record.change for r in self.records):
                 raise ValueError(f"Choice.records: two records disagree about change {record.change.id!r}")
