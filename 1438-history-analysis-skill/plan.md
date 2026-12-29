@@ -187,8 +187,8 @@ Four records are gone from the branch, because they described the earlier design
 ## Order of work
 
 1. The maintainer accepts the two records.
-2. The last plan review runs, once the maintainer approves it.
-3. PR #1459 merges, since the skill links to its text.
+2. PR #1459 merges, since the skill links to its text.
+3. The last plan review runs, once the maintainer approves it. It waits for the merge because a later change to the rules could make it stale, and only one review is left.
 4. The two automated tests go in, failing. The made-up repositories, `SKILL.md`, and `README.md` follow.
 5. The maintainer approves the three runs, and the results go in `test-plan.md`.
 
