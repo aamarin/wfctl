@@ -126,10 +126,13 @@ Coverage: none: the change edits only files under `tests/` and `changes/`, so no
 | C9 | the full suite, through `wfctl verify` | ran at ee15a228: 16497 passed, 1 skipped, 22 xfailed, and all five commands passed |
 | C10 | walkthrough: whether #1411 has merged | ran at ee15a228 on 2026-12-29: #1411 is open and has no PR, so its PR runs the light-run cutoff check |
 | C11 | tests/test_contract_sample_repositories.py::test_a_replaced_step_table_reaches_no_later_test | supplemental, shows O8: failed at 3b581602: `1 failed, 2 passed` with `test_context_applies_only_to_the_software_design_pass` failing; passes at ee15a228 |
+| C12 | tests/test_contract_sample_repositories.py::test_settings_in_the_developers_shell_reach_no_inner_run | supplemental, shows O3 and O5: failed at 8507f55a: `assert 5 == 0`, `1 deselected`. It also failed with only one of the two settings fixed; passes at d7c752c4 |
 
 ### Gaps
 
-The analysis ran again after the last fix, over the lines it changed.
+The analysis ran again after the last fix, over the lines it changed. Three
+other tests in `tests/test_status_payload_bytes.py` still get an exported
+`WFCTL_REPO_ROOT`, as they did before this change (#1472).
 
 | Decision | Choice |
 | --- | --- |
