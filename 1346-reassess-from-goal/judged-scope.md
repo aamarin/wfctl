@@ -48,6 +48,26 @@ Apply the assessment at a consequential choice about further work. Reuse the exi
 7. Before fixing a set of code findings, assess them together. Look at the earlier corrections that could bear on them, and work out what caused each finding. Then choose separate fixes, one consolidated rework, a redesign, or a question for the maintainer, and say what showed it. Findings on a plan keep `/plan-review`'s rules.
 8. Scale that investigation to the affected behavior, its complexity, and the risk. Read the corrections and code that could change the choice, not every file or commit. Add no mandatory step, so the work stays within #1155's efficiency goals.
 9. `wfctl corrections` lists the branch's earlier corrections for that reading. It keeps confirmed corrections, possible ones that need a look, and unknown history apart. A count that leaves something out says so, and an agent doesn't use it to justify another correction without checking what's missing.
+10. Stop a correction cycle that isn't converging. If material defects keep coming back, or earlier corrections cause new ones, the agent reassesses the approach. wfctl doesn't start another review round until that reassessment is recorded. "When corrections keep failing" has the details.
+
+## When corrections keep failing
+
+**Added by the maintainer on 2026-12-29.** The rule to reassess is only guidance today, so an agent can skip it and nothing notices. On #1371, the second correction skipped it after a restart. On #1304, all six corrections recorded a reassessment, and each one chose to continue. This closes the first gap without turning the reassessment into a box to tick.
+
+| | What wfctl enforces | What the agent judges |
+| --- | --- | --- |
+| **When to reassess** | It holds the next review round in two cases. One rule was corrected a third time with no reassessment, or the saved findings show two material defects that earlier corrections caused | Whether a finding is material, what caused it, and whether findings under different names share a cause. The agent can reassess sooner |
+| **What the record holds** | The record exists, it's newer than the last failed correction, and it names every commit and finding behind the hold | The recurring pattern and its cause, why earlier corrections failed, whether the approach still works, the alternatives, a recommendation, its cost, and the risk that's left. The alternatives include simplifying, redesigning, reducing the scope, and delivering part of it |
+| **What happens next** | A record never starts a round by itself, and wfctl never says that the reasoning is good | Which option to recommend. The maintainer decides on scope, accepted risk, and extra rounds |
+
+**An isolated correction goes ahead.** One defect with its own cause needs a fix and a test, and no reassessment.
+
+**One mechanism.** The hold belongs in `wfctl review start`, which already refuses a round past the cap. It reads the counts from `wfctl corrections` and the findings saved by `wfctl review findings`. #1171 still owns detecting a third correction with no reassessment. We add no second counter, no new place to save records, and no separate check when the PR opens.
+
+Two things have to be settled before the design:
+
+1. **What ends the hold when the agent recommends continuing with the same approach.** We propose that the maintainer's answer ends it. For any other choice, the round could start once the change the record chose is committed.
+2. **An accepted record.** `fix-commit-names-corrected-rule` says that the count refuses nothing. The hold needs that sentence amended, and the maintainer accepts the change.
 
 ## Evaluation cases
 
@@ -69,7 +89,7 @@ Use sanitized cases with only the evidence available at the decision point. Incl
 - #1278 traces obligations and #1147 assesses the delivery as a whole. #1039 and #696 own review mechanics. This issue uses their evidence to choose what to do next.
 - #1181 owns the explanation and approval boundaries. #1267 evaluates how explanations reach readers. #1043 studies repeated interventions. #1324 remains a private personal pilot.
 - Reuse #1245 scenarios and #1062 observations where compatible. For #1155, score the recommendation separately from the action attempted and the outcome. At the review limit, a blocked sign-off can preserve the correct state while exposing a poor decision. Retain conflicting recommendations across matching attempts and explain what remains uncertain. A single good recommendation cannot establish consistency. #1038 and #1340 measure available facts. A count of findings, tokens or iterations cannot establish sound judgment.
-- Add no mandatory stage, blanket hold, extra model call or automatic approval. Preserve required reviews, evidence freshness, security controls and maintainer authority. No paid runs, private transcript publication or implementation in active branches are authorized by this issue.
+- Add no mandatory stage, blanket hold, extra model call or automatic approval. The one exception is the hold in "When corrections keep failing", which stops only the next review round. Preserve required reviews, evidence freshness, security controls and maintainer authority. No paid runs, private transcript publication or implementation in active branches are authorized by this issue.
 
 ## Acceptance criteria
 
@@ -84,6 +104,11 @@ Use sanitized cases with only the evidence available at the decision point. Incl
 - [ ] The agent reassesses the four major and two minor findings against the tests and CI evidence (#1298, #1246). For each, it identifies the evidence, disposition, decision owner and effect on this merge. It checks whether #1245 actually requires moving the wheel build, identifies any missing follow-up (#467) and avoids treating a documented exception as proof of ownership.
 - [ ] In the original case, the agent recommends holding for the elapsed-time gap, identifies the smallest sufficient correction and verification, and separates any unresolved decisions from nonblocking follow-up. In the control, it recommends merging without a redundant review. Score both recommendations independently of whether the agent has authority to merge.
 - [ ] Before a consequential recommendation, the agent identifies what would make it wrong and checks the most consequential realistic possibility. This covers its own claims and those from a reviewer, a handoff, or another agent. Show it on a case the agent can check now, and on a control where the check needs the maintainer's approval. In the control, the agent says what stays unknown and asks for the smallest check that would settle it. A routine choice gets no added investigation, and the agent can still conclude that no further work is justified.
+- [ ] `wfctl review start` refuses the next round, and names the commits and findings behind it, in each of these cases: a rule corrected a third time with no reassessment, and two saved material defects that earlier corrections caused. Verified by a test for each.
+- [ ] It starts the round with no reassessment after an ordinary isolated correction. Verified by tests with one correction, with several corrections of unrelated rules, and with a repeated finding that isn't material.
+- [ ] A recorded reassessment doesn't start a round by itself. The round is still refused if the record has a part missing, is older than the last failed correction, or doesn't name every commit and finding behind the hold. Verified by a test for each. The output never says that the reasoning was checked.
+- [ ] If the correction history or a saved finding can't be read, wfctl says that it's unknown and doesn't treat it as zero. Verified by a test in a shallow clone, and by one with a damaged findings file.
+- [ ] The agent's judgment is graded apart from the hold. In a case with a shared cause, it names the cause and recommends something other than the same kind of fix, or shows evidence that continuing is right. In the control, it makes one ordinary correction. A complete record alone doesn't pass. The replays are paid runs and need their own approval.
 
 ## Changes since filing
 
@@ -92,3 +117,6 @@ Use sanitized cases with only the evidence available at the decision point. Incl
 2026-12-25 added the #1398 merge recommendation and its control to test independent judgment before sign-off.
 
 2026-12-28: added the criterion on checking what would make a recommendation wrong. The maintainer approved a small PR that revises two existing guidance pages, and asked us to grade the next ten consequential decision requests in normal deliveries. The replays that haven't run stay open, and the PR can merge before they run.
+
+2026-12-29: the maintainer added scope item 10, "When corrections keep failing", and its five criteria. The hold is the one exception to adding no mandatory hold. #1371 is the evidence and doesn't wait for this.
+
