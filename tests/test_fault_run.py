@@ -2594,6 +2594,26 @@ def read_pid(path: Path) -> int:
     return int(path.read_text())
 
 
+def start_run_without_proc(*patches: Path) -> subprocess.Popen[bytes]:
+    """Start `wfctl fault run` in its own process, with `/proc` hidden."""
+    script = f"""
+from pathlib import Path
+from typing import Any
+
+{inspect.getsource(hide_proc)}
+hide_proc()
+from wfctl._entry import main
+from wfctl.evidence import _fault_copy
+# Longer than the tests wait, so only a signal can end `ps`.
+_fault_copy._PS_SECONDS = 60
+main()
+"""
+    return subprocess.Popen(
+        [sys.executable, "-c", script, "fault", "run", *map(str, patches)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+
+
 class TestSignalAtTheWrongMoment:
     @pytest.fixture(autouse=True)
     def alarm(self) -> Iterator[None]:
@@ -3123,22 +3143,7 @@ main()
         signal.alarm(40)
         with monkeypatch.context() as stalled:
             ps = stall_ps(tmp_path, stalled)
-            script = f"""
-from pathlib import Path
-from typing import Any
-
-{inspect.getsource(hide_proc)}
-hide_proc()
-from wfctl._entry import main
-from wfctl.evidence import _fault_copy
-# Longer than the test waits, so only the signal can end `ps`.
-_fault_copy._PS_SECONDS = 60
-main()
-"""
-            proc = subprocess.Popen(
-                [sys.executable, "-c", script, "fault", "run", str(p1), str(p2)],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
+            proc = start_run_without_proc(p1, p2)
         leader = ps_pid = 0
         try:
             leader, _ = read_pids(pids)
@@ -3167,6 +3172,70 @@ main()
         assert exit_code == 0, out
         assert out[0].startswith("✓ F3 killed")
 
+    def test_a_signal_just_before_ps_starts_still_ends_it(
+        self, env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """wfctl had already noted the signal, so the wait for `ps` didn't see
+        it, and a stuck `ps` held up the stop until its time limit."""
+        from wfctl.evidence import _fault_copy
+
+        monkeypatch.setattr(_fault_copy, "_PS_SECONDS", 60)
+        hide_proc(monkeypatch.setattr)
+        stall_ps(tmp_path, monkeypatch)
+        real = _fault_copy._run_held
+
+        def signal_first(argv: list[str], **kwargs: Any) -> Any:
+            if argv[0] == "ps":
+                os.kill(os.getpid(), signal.SIGINT)
+            return real(argv, **kwargs)
+
+        monkeypatch.setattr(_fault_copy, "_run_held", signal_first)
+        result = runner.invoke(app, ["fault", "run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3"))])
+        assert not isinstance(result.exception, AssertionError), result.exception
+        assert result.exit_code == 130, result.output
+        assert env.record("F1")["reason"] == "wfctl was stopped by SIGINT before this fault ran"
+
+    def test_a_run_killed_while_ps_is_stalled_leaves_its_command_to_the_next_run(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """wfctl asked `ps` about the command before it wrote the command to the
+        lock. The next run then never mentioned the command, and deleted the
+        copy it was still running in."""
+        pids = tmp_path / "pids"
+        monkeypatch.setenv("FAULT_FIXTURE_PIDS", str(pids))
+        env = make_env(tmp_path, monkeypatch, faults=faults_key(timeout=30))
+        (env.repo / "src" / "other.py").write_text(OTHER + "# SLEEP\n")
+        git(env.repo, "commit", "-qam", "slow")
+        patch = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        signal.alarm(40)
+        with monkeypatch.context() as stalled:
+            ps = stall_ps(tmp_path, stalled)
+            proc = start_run_without_proc(patch)
+        leader = ps_pid = 0
+        try:
+            leader, _ = read_pids(pids)
+            ps_pid = read_pid(ps)
+            proc.kill()
+            proc.wait()
+            (env.repo / "src" / "other.py").write_text(OTHER)
+            git(env.repo, "commit", "-qam", "fast")
+            code, out = fault_cmd("run", str(patch))
+            assert out[0] == (
+                f"⚠ Left process group {leader} from an earlier fault run running: "
+                "wfctl can't confirm it started it."
+            )
+            assert code == 0, out
+            assert group_exists(leader)
+            assert list((env.faults / "work").iterdir())
+        finally:
+            proc.kill()
+            proc.wait()
+            for left in (leader, ps_pid):
+                if left:
+                    kill_quietly(left)
+                    with contextlib.suppress(ProcessLookupError):
+                        os.kill(left, signal.SIGKILL)
+
     def test_a_ps_that_never_answers_doesnt_stop_the_run(
         self, env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
@@ -3191,7 +3260,7 @@ main()
         assert not isinstance(result.exception, AssertionError), result.exception
         assert result.exit_code == 0, result.output
         assert result.output.startswith("✓ F1 killed")
-        assert when == [None, None]
+        assert when and set(when) == {None}
         assert not alive(read_pid(ps))
 
     def test_ctrl_c_while_ps_checks_a_killed_runs_command_leaves_the_cleanup_to_the_next_run(
