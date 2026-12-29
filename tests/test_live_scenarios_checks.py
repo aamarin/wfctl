@@ -242,9 +242,14 @@ def session(folder: Path, *steps: Step, printed: str = PRINTED) -> SavedAttempt:
     asked: Step = ("Bash", {"command": "wfctl corrections --plan PR-003"}, None)
     for second, (name, given, plan) in enumerate((asked, *steps), 1):
         at = f"2026-12-24T07:00:{second:02}"
-        for event in tool(name.removesuffix(" failed"), printed if second == 1 else "done", f"t{second}",
-                          is_error=name.endswith(" failed"), **given):
-            attempt.add_event(1, f"{at}.000+00:00", json.dumps(event))
+        started, result = tool(name.removesuffix(" failed"), printed if second == 1 else "done", f"t{second}",
+                               is_error=name.endswith(" failed"), **given)
+        attempt.add_event(1, f"{at}.000+00:00", json.dumps(started))
+        # The next saved change can hold what this call did only if the call
+        # still ran after the look before it.
+        waits = plan is None and 1 < second <= len(steps)
+        ended = f"2026-12-24T07:00:{second + 1:02}.050" if waits else f"{at}.000"
+        attempt.add_event(1, f"{ended}+00:00", json.dumps(result))
         if plan is not None:
             save(plan, f"{at}.100+00:00")
     attempt.save_snapshot("after-1", work)
