@@ -2,7 +2,7 @@
 
 The 54 findings come from 6 shared causes and 14 separate defects. We recommend one correction for each shared cause, and an ordinary fix for each separate defect. No acceptance criterion or privacy safeguard is dropped.
 
-This file changes nothing in the plan. It was written on 2026-12-29 against `plan.md` 5b1feec2 and `test-plan.md` 4e5e7fda (planned part), the versions round 1 reviewed.
+It was written on 2026-12-29, before any correction, against `plan.md` 5b1feec2 and `test-plan.md` 4e5e7fda (planned part), the versions round 1 reviewed.
 
 ## How the causes were checked
 
@@ -153,4 +153,24 @@ The current guidance for plan findings doesn't allow two parts of this strategy,
 4. Fix the rest of the separate defects.
 5. Before the next review, check that every row above is done, and follow each design correction from its first step to its result.
 
-Work on the plan starts once the maintainer agrees to this strategy.
+The maintainer agreed to this strategy on 2026-12-29, with both exceptions, for this plan only.
+
+## What was done
+
+All 54 findings are corrected, and the round records name the file that settles each one. The second plan review hasn't checked them yet.
+
+These changes settle something no reviewer reported:
+
+| Change | Why it was added |
+| --- | --- |
+| C78, O79 | FR-023: the report never calls a preference original or lasting on old work alone |
+| C109, O39 | FR-035: each rule is shown beside the developer's recorded words |
+| C3 | FR-006: model analysis granted for another model is a missing permission |
+| C27 | FR-022: a stop, a crash, and lost evidence don't print the list of what can't be removed |
+| C38 | FR-024 and FR-028: the agent's instructions ask each question those requirements name |
+| C41 | FR-071: a run where every rule is rejected leaves no `SKILL.md` |
+| C101, O77, threat E3 | An agent that shares the terminal could type `save` for the developer. Found while correcting cause B |
+| C107, O20 | An agent started by hand could recreate `run/`, and the next start must not delete finished files because of it. Found while correcting cause E |
+| O64 to O70 and O81, with C91 to C98 and C113 | The four new criteria and the separate isolation decision |
+
+Two parts still depend on something nobody has tried, since bubblewrap isn't installed here: that it works around an actual agent, and that the agent ends when `analyze` does. The second one has a fallback, which finds the process that holds `run/agent.lock` open. No process ID is saved either way.

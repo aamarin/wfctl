@@ -1,5 +1,24 @@
 # Contract: the validation case and its scoring
 
+## The nine runs, in order
+
+The maintainer approved this list as a plan on 2026-12-29. Starting any of them needs their separate approval.
+
+| Run | What it does | What it shows | Cases |
+| ---: | --- | --- | --- |
+| 1 | A second developer runs the made-up example, following only the usage guide | The guide is enough. The protection holds for the actual agent, its session stays in `run/agent/`, and it's gone afterward | C51, C54, C98 |
+| 2 | A separate agent writes the independent case and its key | The case is independent. The key's fingerprint is committed next | C53 |
+| 3, 4 | Two analysis runs on the first developer | Correct candidates, questions, misses, and wrong interpretations, twice | C53 |
+| 5 | One analysis run on the second developer | Little history gives no candidates | C53 |
+| 6 | An agent grades the results | Whether each statement means the same as the key's | C53 |
+| 7 | A coding task inside a rule's scope | The agent follows the rule, and brings back nothing the old framework required | C52 |
+| 8 | A coding task outside every rule's scope | The agent applies none of the rules | C52 |
+| 9 | The first task, with the personalized skill off | Nothing from it appears | C52 |
+
+After run 1, stop. If it passed, record the evidence in the agent's entry in `_agents.py` through a reviewed commit. Until then, `analyze` refuses that agent on anything but the made-up example, so runs 3 to 5 can't start. If it failed, nothing else runs, and the result goes to the maintainer.
+
+There are no runs on the two histories from the research. The first version refuses most of their projects, since other people wrote in them, and what's left has too few choices for any pattern. As a result, we can't say whether the new questions about reasoning find fewer patterns than the research did.
+
 ## The answer key
 
 The case writer produces two made-up developers. The key lists every planted item:
