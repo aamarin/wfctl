@@ -312,10 +312,16 @@ def record_supported(state: State, choice: Choice, record: Record) -> bool:
     return any(_shows_choice(state, r) for r in choice.records)
 
 
-def made_without_ai(state: State, record: Record) -> bool:
-    """Step 6: AI help before the cutoff leaves out everything from its project, whenever it turns up."""
+def made_without_ai(state: State, choice: Choice, record: Record) -> bool:
+    """Step 6: AI help before the cutoff leaves out everything from its project and its
+    forks, whenever it turns up. A sign on one of this choice's own changes is enough. The
+    caller still reports it with `ai_help_found`, since other choices don't hold that change."""
+    def family(one: Record) -> str:
+        return state.sources[state.index(one.change.source)].family
+
     source = state.sources[state.index(record.change.source)]
-    return not state.rules.ai_help_leaves_out_the_project or source.ai_help == "none"
+    signs = {family(r) for r in choice.records if r.change.agent == "ai" and r.change.dated != "on_or_after"}
+    return not state.rules.ai_help_leaves_out_the_project or (source.ai_help == "none" and source.family not in signs)
 
 
 def evaluate(state: State, choice: Choice) -> Result:
@@ -330,7 +336,7 @@ def evaluate(state: State, choice: Choice) -> Result:
     free = choice.alternative == "yes" and choice.constraint == "none" and choice.independent == "yes"
     if not (shaped and free):
         return nothing
-    supported = [r for r in choice.records if record_supported(state, choice, r) and made_without_ai(state, r)]
+    supported = [r for r in choice.records if record_supported(state, choice, r) and made_without_ai(state, choice, r)]
     own = [r for r in supported if developers_own(r, state.rules)]
     if not own and not any(_drafts_agent_work(r, state.rules) for r in supported):
         return nothing
