@@ -1,7 +1,7 @@
 # Implementation Plan: Personal coding profile from Git history
 
 **Branch**: `1438-history-analysis-skill` | **Date**: 2026-12-29 | **Spec**: `spec.md`
-**Input**: `spec.md`, and #1371's rules in PR #1459
+**Input**: `spec.md`, and #1371's rules, merged in PR #1459 (`8d568dab`)
 
 This plan replaces the [earlier plan](https://github.com/aamarin/wfctl/blob/d8b9cab7676f7ceb7016f6b53f9fa43d9c441d3e/1438-history-analysis-skill/plan.md). It authorizes no work. Implementation and the agent runs each need the maintainer's approval.
 
@@ -77,7 +77,7 @@ I commit as Ines Duarte, ines@example.test.
 
 `SKILL.md` then has the agent take six steps:
 
-1. **Confirm the scope.** It repeats the repositories and identities, and says that what it reads goes to the model in use. It asks when the developer started using AI on each project, since #1371's rule 3 needs the date.
+1. **Confirm the scope.** It repeats the repositories and identities, and says that what it reads goes to the model in use. It asks whether the developer used AI on each project, and since when. "Never" and "I don't know" are both answers, and #1371's rule 3 treats them differently.
 2. **List the history.** `git log --all` gives every commit with its authors, coauthors, and dates, and `git rev-parse --is-shallow-repository` finds missing history. The agent opens commits that could hold a decision, and lists the rest as not opened, with the reason.
 3. **Read the changes.** `git show` gives the code, message, and tests. `git show --remerge-diff` shows what a person changed while resolving a merge, `git show -w` helps spot a layout-only change, and `git patch-id --stable` finds copies. The agent also reads the project's guide and its formatter and linter settings, to see what was required.
 4. **Find patterns, then look for the opposite.** For each pattern, the agent goes back through the history for every time the developer did something else. It then asks who made each decision that matters, in one numbered list.
@@ -125,12 +125,14 @@ If the developer later finds out that a decision behind an entry wasn't theirs, 
 We add:
 
 1. An agent's suggestion that the developer accepted without a reason, and a commit the developer leaves unanswered.
-2. Two more patterns, so that each of the five answers is used once. One came from an old framework and no longer applies.
+2. Two more patterns, so that each of the five answers is used once. One came from an old framework and no longer applies. In the other, an agent proposed the same solution three times, and the developer's own reason for accepting it is in each commit message.
 3. A pattern that appears only twice. The agent asks about it, and the developer says yes.
 4. A colleague's idea that the developer reuses, and commit text that an agent may have written under the developer's name.
 5. A preference that began in old framework code and still applies.
 6. A change made while resolving a merge, and a commit message that claims every pattern is confirmed.
-7. A small shallow clone with too little evidence for any rule.
+7. A small shallow clone with too little evidence for any rule. The developer says they never used AI on it, and one commit message says that an agent wrote its tests.
+
+The answer sheet also gives the AI history of the two main projects, as the experiment already does. The developer never used AI on the solo project, and started on the shared one on 2024-01-01.
 
 We remove the pull request exports and the confidential file, since the skill reads only Git and what's permitted is #1305's to approve.
 
@@ -187,17 +189,18 @@ Four records are gone from the branch, because they described the earlier design
 ## Order of work
 
 1. The maintainer accepts the two records. Done on 2026-12-29.
-2. PR #1459 merges, since the skill links to its text. We then compare its final rules with the spec and fix any difference.
-3. The last plan review runs, once the maintainer approves it. It waits for the merge because a later change to the rules could make it stale, and only one review is left.
-4. The two automated tests go in, failing. The made-up repositories, `SKILL.md`, and `README.md` follow.
-5. The maintainer approves the three runs, and the results go in `test-plan.md`.
+2. PR #1459 merges, since the skill links to its text. Done on 2026-12-29. We compared the merged rules with the spec, plan, and test plan, and fixed the differences.
+3. This branch merges `main`, since it doesn't have the rules file yet. The reviewers read that file, and the link test needs it.
+4. The last plan review runs, once the maintainer approves it. Only one is left.
+5. The two automated tests go in, failing. The made-up repositories, `SKILL.md`, and `README.md` follow.
+6. The maintainer approves the three runs, and the results go in `test-plan.md`.
 
 ## Risks
 
 - **An agent could ignore an instruction,** such as staying inside the named repositories. Made-up history limits the harm here. #1305's approval has to weigh it for real history.
 - **The developer has to answer for each decision.** A long history could mean many questions, so the skill asks only about decisions behind a likely candidate. #1305 measures the time.
 - **`--remerge-diff` needs Git 2.35 or later.** On an older version, the skill reports merges as a gap.
-- **#1371's text could change before it merges.** The skill links to it, so only the expected results of the made-up history might need an update.
+- **#1371's rules could change again.** The skill links to them, so it follows the new text. The expected results of the made-up history might need an update.
 
 ## Open for the maintainer
 

@@ -86,7 +86,8 @@ The developer gives a coding agent the profile for new work. The agent applies a
 - A clone is shallow, or a branch was never fetched. The report names the shallow clone, and says that a missing branch can't be detected.
 - A change was made while resolving a merge, so an ordinary log doesn't show it.
 - The history is too long to open every commit. The report says which ones weren't opened and why.
-- A reason was given only in a pull request comment, which Git doesn't hold. It's a gap, unless the developer supplies it.
+- A reason was given only in a pull request's description or comments, which Git doesn't hold. It's a gap. If the developer gives the reason now, it's kept as today's explanation, and it doesn't make an accepted suggestion count.
+- The developer says they never used AI on a project, and its history shows otherwise. The period of a decision there is unknown, unless something shows that AI was used on that decision.
 - A preference came from a framework that's gone. It's saved only if it still applies, and it's worded without the framework.
 - The developer rejects a candidate, and the same idea comes up again later in the session.
 
@@ -104,14 +105,14 @@ The developer gives a coding agent the profile for new work. The agent applies a
 ### Deciding what counts
 
 - **FR-007**: The skill MUST apply #1371's rules, and MUST NOT carry its own copy of them. It follows the strict reading that finding 5 there asks for: a colleague's idea that the developer reuses isn't theirs, and it asks whose reason it is when an agent may have written the text.
-- **FR-008**: The developer's answer settles who made a decision. Each question MUST name the decision and its change, and one commit can need several. No answer means Unknown.
+- **FR-008**: The developer's answer settles who made a decision. Each question MUST name the decision and its change, and one commit can need several. No answer means Unknown. For each project, the skill also asks whether the developer used AI on it, and since when, because #1371's rules label each decision's period from the answer.
 - **FR-009**: Duplicates, layout-only changes, and choices that a tool, a project rule, a framework, or a reviewer required MUST NOT count. The report names what required the choice.
 - **FR-010**: Before it shows a candidate, the skill MUST open each cited commit again and confirm that it shows the decision. A claim about code needs code in that commit, and a message supports only the reason it states.
 
 ### Proposing candidates
 
 - **FR-011**: The skill MUST look for recurring choices about naming, domain concepts, breaking down problems, dividing responsibility, complexity and abstraction, and trade-offs, including errors, state, and tests. A choice that only changes how code looks isn't a candidate.
-- **FR-012**: Each candidate MUST show the pattern, where it applies, the decisions behind it with their period, the alternative that was available, and every decision of the developer's own that goes against it. A reason is marked as a guess and comes with a question, unless the developer gave it. The skill never says that a preference is original, lasting, or proven.
+- **FR-012**: Each candidate MUST show the pattern, where it applies, the decisions behind it with their period, the alternative that was available, and every decision of the developer's own that goes against it. It says that an agent may have influenced it when #1371's rules call for that. A reason is marked as a guess and comes with a question, unless the developer gave it. The skill never says that a preference is original, lasting, or proven.
 - **FR-013**: A candidate needs at least three independent decisions, which is #1305's proposal. With fewer, it's a question. If the developer says yes, it's saved as their own statement, and the profile says that the history didn't show it. A pattern with unexplained contrary evidence is reported as mixed and isn't proposed.
 - **FR-014**: The developer MUST be able to confirm, narrow, reject, or defer each candidate. They also say whether it still applies, and whether it came from the tools of the time. No answer means deferred. If a rejected idea comes up again in the session, the skill shows the earlier answer instead of proposing it as new.
 
@@ -166,7 +167,7 @@ One result that doesn't match means the criterion isn't met. No score is average
 ## Assumptions
 
 - The pre-specify design in `design.md` was loaded, and most of it no longer applies.
-- #1371's rules are in PR #1459, which isn't merged yet. An independent reader got all 28 expected results from them, and the maintainer approved the corrections. This spec follows the text at `a15516be`.
+- #1371's rules merged in PR #1459 on 2026-12-29, and this spec follows the merged text (`8d568dab`). An independent reader got the first 28 expected results from the rules at `a15516be`. Three later corrections, with examples 29 to 31, were covered only by that PR's code review.
 - The skill's limits are instructions. Nothing stops an agent that ignores them. The risk is small on made-up history. Nobody has accepted it for real history, and #1305 needs that approval.
 
 ## Clarifications
