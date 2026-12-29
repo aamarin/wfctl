@@ -320,9 +320,11 @@ def _order_unknown(could: list[_Call], used: list[_Call]) -> bool:
     """Whether a saved change may be more than one edit. File edits explain a
     change when they give its text. A `Write` gives all of it, so it can hide
     what a command did just before, and two agents' calls overlap, so their times
-    don't give the order."""
+    don't give the order. One of those can write over the other, so an edit that
+    the text doesn't show counts too."""
     wrote = any("content" in call.given for call in used) and any(call.shell for call in could)
-    agents = len(used) > 1 and any(call.in_subagent for call in used)
+    files = [call for call in could if not call.shell]
+    agents = len(files) > 1 and any(call.in_subagent for call in files)
     return len(could) > 1 and (not used or wrote or agents)
 
 
