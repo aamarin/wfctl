@@ -2520,9 +2520,11 @@ class Command:
     ) -> Any:
         from wfctl.evidence import _fault_copy
 
-        def started(pgid: int, _when: str | None) -> None:
+        def started(pgid: int, when: str | None) -> None:
             self.pgid = pgid
-            on_start()
+            # The first call comes before wfctl has read the start time.
+            if when is not None:
+                on_start()
 
         def ended() -> None:
             on_end()

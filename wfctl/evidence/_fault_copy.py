@@ -455,7 +455,8 @@ def run_command(
 
     A new session puts the command and its children in one process group,
     which is the only portable way to stop all of them. `on_start` gets the
-    group's ID and its leader's start time, for the lock. The group is killed
+    group's ID and its leader's start time, for the lock. It's called first with
+    None for the time, and again once wfctl has read it. The group is killed
     however the wait ends, so a leftover child never outlives the run.
 
     A stop signal ends the wait. The caller's handler gets it only after the
@@ -473,6 +474,9 @@ def run_command(
             return Ran(127, False, time.monotonic() - start)
         pgid = proc.pid
         try:
+            # The lock names the group before `ps` can stall, so a run that's
+            # killed meanwhile still leaves it for the next one to find.
+            on_start(pgid, None)
             on_start(pgid, leader_started(pgid, held))
             code = _wait(proc, timeout, held)
         finally:
