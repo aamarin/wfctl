@@ -17,6 +17,7 @@ an import here of `typer`, `rich` or `wfctl.cli` would put back the 47 ms that
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import subprocess
 import time
@@ -839,7 +840,11 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     commit = _read(found.root, "rev-parse", "--verify", "HEAD^{commit}")
     if not commit:
         return result("git_failed", files, message="git could not name the commit to push")
-    held = _holding_measurements(git, f"@{{u}}..{commit}")
+    # A `git replace` or a grafts file changes the history git shows, and a push
+    # sends the original one. So the check and the push both read the original.
+    original = Git(found.root)
+    original.env |= {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": os.devnull}
+    held = _holding_measurements(original, f"@{{u}}..{commit}")
     if isinstance(held, subprocess.CompletedProcess):
         return result("git_failed", files, message=_said(held))
     if held:
@@ -847,33 +852,51 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
         return result("holds_measurement", files, folders=unpushed, commits=held)
 
     # A remote can push to more than one address, and one that's behind the
-    # upstream would receive every measurement the upstream already had.
-    for address in _other_push_addresses(git, found.remote):
+    # upstream would receive every measurement the upstream already had. Git
+    # applies the user's rewrite rules to an address each time it's given one,
+    # so asking about an address wfctl looked up can reach another repository.
+    # A dry run of the push resolves each address the way the push does.
+    #
+    # Git runs `pre-push` for a dry run too, and the hook can upload files or
+    # push on its own, so it's left out until the check has passed.
+    addresses = _push_addresses(git, found.remote)
+    for address in addresses:
         check_remote(address)
-        try:
-            listed = git("ls-remote", address, merge_ref, timeout=NETWORK_TIMEOUT)
-        except subprocess.TimeoutExpired:
-            return result("not_pushed", files)
-        if listed.returncode:
-            return _network_failure(result, files, listed)
-        tip = listed.stdout.split()[:1]
-        known = tip and not git("cat-file", "-e", f"{tip[0]}^{{commit}}").returncode
-        held = _holding_measurements(git, f"{tip[0]}..{commit}" if known else commit)
+    # `--no-follow-tags` and `--no-recurse-submodules` because the user's
+    # settings can make a push send tags and submodules the check doesn't read.
+    push = ("--no-follow-tags", "--no-recurse-submodules", found.remote, f"{commit}:{merge_ref}")
+    list_them = f"to see the addresses, run `{_list_addresses(found.root, found.remote)}`"
+    try:
+        tried = original("-c", "core.abbrev=40", "push", "--dry-run", "--no-verify", "--porcelain", *push,
+                         timeout=NETWORK_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return result("not_pushed", files)
+    updates = _reported_updates(tried.stdout)
+    if any(update.flag == "!" for update in updates):
+        if addresses == (_remote_url(git, found.remote),):
+            return result("push_refused", files)
+        return result("git_failed", files, message=(
+            f"a push address of {found.remote} has commits this machine doesn't, so wfctl can't tell"
+            f" whether it would receive an old measurement\n{list_them}"))
+    if tried.returncode:
+        return _network_failure(result, files, tried)
+    ranges = [update.commits_sent(commit) for update in updates]
+    if len(ranges) != len(addresses) or None in ranges:
+        return result("git_failed", files, message=(
+            f"git didn't say what this push would send to each address of {found.remote}, so wfctl can't"
+            f" tell whether one would receive a measurement\n{list_them}"))
+    for commits in dict.fromkeys(ranges):
+        held = _holding_measurements(original, commits) if commits else ()
         if isinstance(held, subprocess.CompletedProcess):
             return result("git_failed", files, message=_said(held))
-        if held and tip and not known:
-            return result("git_failed", files, message=(
-                f"a push address of {found.remote} has commits this machine doesn't, so wfctl can't tell"
-                " whether it would receive an old measurement\n"
-                f"to see the addresses, run `{_list_addresses(found.root, found.remote)}`"))
         if held:
             return result("holds_measurement", files, commits=held, message=found.remote)
 
-    check_remote(_remote_url(git, found.remote, "--push"))
+    # The `pre-push` hook runs now. Git has already read the addresses, and the
+    # commit is named by its id, so nothing the hook changes joins this push. A
+    # push the hook makes itself is the user's own.
     try:
-        # With `push.followTags` set, git would also send tags on commits the
-        # check didn't read.
-        pushed = git("push", "--no-follow-tags", found.remote, f"{commit}:{merge_ref}", timeout=NETWORK_TIMEOUT)
+        pushed = original("push", *push, timeout=NETWORK_TIMEOUT)
     except subprocess.TimeoutExpired:
         return result("not_pushed", files)
     if pushed.returncode:
@@ -889,14 +912,44 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
 
 
 def _list_addresses(root: str, remote: str) -> str:
-    return f"git -C {shlex.quote(root)} remote get-url --push --all {remote}"
+    return f"git -C {shlex.quote(root)} remote get-url --push --all {shlex.quote(remote)}"
 
 
-def _other_push_addresses(git: Git, remote: str) -> tuple[str, ...]:
-    """The addresses `remote` pushes to that it doesn't fetch from."""
+def _push_addresses(git: Git, remote: str) -> tuple[str, ...]:
     listed = git("remote", "get-url", "--push", "--all", remote)
     listed.check_returncode()
-    return tuple(url for url in listed.stdout.splitlines() if url != _remote_url(git, remote))
+    return tuple(listed.stdout.splitlines())
+
+
+class _Update(NamedTuple):
+    """One address's line in `git push --porcelain`: git's flag for the outcome,
+    and its summary, such as `<old>..<new>`."""
+
+    flag: str
+    summary: str
+
+    def commits_sent(self, commit: str) -> str | None:
+        """The commits this update sends, as a range for `git log`, "" when the
+        address has them all, or None when the line doesn't say."""
+        if self.flag == "=":
+            return ""
+        if self.flag == "*":
+            # The address has no such branch. It can still have some of these
+            # commits on another one, but the line doesn't say which.
+            return commit
+        ends = re.fullmatch(r"([0-9a-f]{40,})\.\.([0-9a-f]{40,})", self.summary)
+        if self.flag != " " or not ends or not commit.startswith(ends[2]):
+            return None
+        return f"{ends[1]}..{commit}"
+
+
+def _reported_updates(porcelain: str) -> list[_Update]:
+    """The update git reported for each address, in the order it pushes to them.
+
+    An address git said nothing about has no update here, so the caller has to
+    compare the count with the addresses it expects."""
+    return [_Update(line[0], line.split("\t")[2]) for line in porcelain.splitlines()
+            if re.match(r"[^\t]\t[^\t]*\t", line)]
 
 
 def _holding_measurements(

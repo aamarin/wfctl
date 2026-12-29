@@ -1250,7 +1250,9 @@ are. If the spec store has a commit you haven't pushed that holds a measurement,
 `wfctl store specs` pushes nothing, names the commit, and prints the commands
 that undo it and keep every file. It also pushes nothing if its remote has a
 second push address that lacks a commit holding a measurement, since that push
-would send the old measurements there.
+would send the old measurements there. To find out, it asks Git for a dry run of
+the push, which sends nothing. If Git doesn't say what each address would
+receive, nothing is pushed.
 
 You can run it on any branch, and it reads the agent's logs from
 `~/.claude/projects`, or from `projects` under `CLAUDE_CONFIG_DIR` when that is
@@ -1269,7 +1271,10 @@ Removing a worktree measures its branch first, with or without the label, since
 part of what a measurement reads goes with the worktree. If the measurement
 can't be saved, the worktree stays. The output gives the reason, then the
 command to try again and the one that removes the worktree anyway. `wfctl
-cleanup` does the same for each worktree it removes.
+cleanup` does the same for each worktree it removes. If Git can't say which
+branch the worktree is on, the worktree also stays, and the output gives the
+command that shows what's wrong. A worktree on no branch, such as one partway
+through a rebase, has nothing to measure, so its removal goes ahead.
 
 Each branch has its own event log and review runs, and all of them count. If
 you set `WFCTL_STATE_DIR` with an older wfctl, every branch wrote to one log at
