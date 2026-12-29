@@ -40,8 +40,8 @@ that may be private, or another person's, a client's, or an employer's. `evidenc
 means that something in the run's folder can't be read. A change to the original project
 isn't a loss, because the run doesn't use it. `wrongly_counted` means that a choice
 shouldn't count, and `ai_help_found` that AI helped, or may have, with a project's work
-from before the cutoff. Both end a finished run's results. During a run, the first takes
-out only that choice, and the second takes out the project."""
+from before the cutoff. Both end a finished run's results. During a run, the second takes
+out the project. The first is refused, because only the choice's own labels can take it out."""
 
 
 @dataclass(frozen=True)
@@ -241,6 +241,8 @@ def discard(state: State, reason: str, source: str, *, deleted: bool) -> State:
     if reason not in REASONS:
         raise ValueError(f"reason: {reason!r} isn't one of {', '.join(REASONS)}")
     i = state.index(source)
+    if reason == "wrongly_counted" and state.run == "open":
+        raise ValueError("during a run, correct the choice's labels instead, and the run goes on")
     if reason == "ai_help_found" and state.run == "open":
         family = state.sources[i].family
         return replace(state, sources=tuple(replace(s, ai_help="helped") if s.family == family else s for s in state.sources))
