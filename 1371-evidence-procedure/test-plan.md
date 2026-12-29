@@ -35,7 +35,7 @@ The change rewrites the procedure in `docs/architecture/scans/1304-evaluation.md
 | O11 | AC14 | Someone who didn't write the corrections works out every result from the text before seeing the expected ones, records each difference, and adds at least three examples that combine two or more rules. Each finding that would block has the five points the maintainer asked for, and the others are listed apart | walkthrough | planned | C10 |
 | O12 | AC17 | The report lists each of known limits 13 to 22 as corrected, kept, or no longer applying, with a reason | walkthrough | planned | C11 |
 | O13 | AC18 | The script reads no file, process, or network | unit | planned | C8 |
-| O14 | AC19 | The maintainer approves the procedure for the first evaluation in a dated comment that names the commit | walkthrough | escalated | — |
+| O14 | AC19 | The maintainer approves the procedure for the first evaluation in a dated comment that names the commit | walkthrough | planned | C26 |
 | O15 | issue #1371, "make the table part of the procedure", and AC5 | The procedure's tables and the script give the same answers: whose work a piece is, what counts, and what ends a run. Anything that says someone else wrote a piece leaves it out | unit | planned | C9, C17 |
 | O16 | Procedure, step 7 | Words the developer wrote count for judgment and never for coding | unit | planned | C12 |
 | O17 | Procedure, step 1's facts kept without storage | A source without storage stops supporting a choice when the run ends | unit | withdrawn (one permission now covers storage, and a source without it isn't read, which O21 covers) | — |
@@ -84,6 +84,7 @@ The change rewrites the procedure in `docs/architecture/scans/1304-evaluation.md
 | C23 | new: work found not to count after the run deletes its results | O31 | yes |
 | C24 | new: a coding claim covers only the developer's piece, and a judgment claim only what they contributed | O33 | |
 | C25 | new: a constraint, no alternative, or a choice that isn't independent stops it from counting | O33 | |
+| C26 | walkthrough: read the approval on #1371 against the criterion | O14 | |
 
 ## Failure families
 
@@ -103,7 +104,7 @@ The change rewrites the procedure in `docs/architecture/scans/1304-evaluation.md
 
 ## Escalations
 
-- E1  Whether the corrected procedure is approved for the first evaluation. Decides: maintainer. Held: the scan and the PR say it isn't approved, and the PR uses no closing keyword.
+- E1  Whether the corrected procedure is approved for the first evaluation. Decides: maintainer. Settled on 2026-12-29: approved at `ba5eee4a`, in https://github.com/aamarin/wfctl/issues/1371#issuecomment-8169843671. The privacy decision and the test of an agent's session records stay prerequisites for real history.
 
 ## Assumptions
 
@@ -166,7 +167,7 @@ Every test is in `tests/test_evidence_rules.py`. The rules were narrowed four ti
 | C8 | test_the_script_reads_nothing | can't fail before: the script never read anything; passes at ba5eee4a |
 | C9 | test_the_table_of_whose_work_it_is_matches_the_script and test_the_procedures_counting_table_matches_the_script | failed at 46e67bd2 and 53a7e69f: the procedure's table and the script gave different rows; passes at ba5eee4a |
 | C10 | walkthrough: `independent-check-7/`, with the results in `result.md`. The six earlier checks found blocking problems and are in the folders beside it | ran at ba5eee4a: 56 cases and 15 new ones, no broken requirement, and no unclear rule that could cause harm. In H8, the checker gave two safe readings, and one is the expected result |
-| C11 | walkthrough: the report and `docs/architecture/scans/1371-evaluation.md`, read against the issue's criteria | ran at a1106c15: every criterion has a row, limits 13 to 22 each have a reason, and the inputs hold no real history. The agent that wrote the scan did this reading |
+| C11 | walkthrough: the report and `docs/architecture/scans/1371-evaluation.md`, read against the issue's criteria | ran at d28c5482: every criterion has a row, limits 13 to 22 each have a reason, and the inputs hold no real history. The agent that wrote the scan did this reading |
 | C12 | test_each_example_gives_its_listed_result, for "the message shows it, and the code doesn't" | failed at 08b68c78: it gave coding a Yes; passes at ba5eee4a |
 | C13 | test_a_label_the_procedure_doesnt_name_is_refused and test_a_label_left_out_is_refused | failed at 08b68c78: a discarded run could still finish. The refused labels themselves can't fail before; passes at ba5eee4a |
 | C14 | test_only_a_complete_permitted_solo_project_is_read | failed at 8ed67747: projects with `helped` and `not_sure` were read; passes at ba5eee4a |
@@ -180,6 +181,7 @@ Every test is in `tests/test_evidence_rules.py`. The rules were narrowed four ti
 | C23 | test_work_found_not_to_count_after_the_run_ends_its_results | failed at 46e67bd2: the run was still `finished` instead of `discarded`; passes at ba5eee4a |
 | C24 | test_a_coding_claim_covers_only_the_developers_piece and test_a_judgment_claim_covers_only_what_the_developer_did | can't fail before: shows behavior the change keeps; passes at ba5eee4a |
 | C25 | test_another_explanation_stops_a_choice_from_counting | can't fail before: shows behavior the change keeps; passes at ba5eee4a |
+| C26 | walkthrough: https://github.com/aamarin/wfctl/issues/1371#issuecomment-8169843671 | ran at d28c5482: the comment is dated 2026-12-29, names `ba5eee4a`, and quotes the maintainer's approval from the working session. Steps 1 to 8 are the same as in that commit |
 
 ### Gaps
 

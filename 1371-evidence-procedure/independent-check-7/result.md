@@ -1,6 +1,6 @@
 # Result of the targeted check of `ba5eee4a`, 2026-12-29
 
-The check passed. It found no broken requirement and no unclear rule that could cause harm, which are the only two kinds of finding that block #1371. The maintainer still has to approve the procedure, and #1305 stays blocked until then. No rule changed after the check.
+The check passed. It found no broken requirement and no unclear rule that could cause harm, which are the only two kinds of finding that block #1371. The maintainer approved the procedure at that commit on 2026-12-29 (https://github.com/aamarin/wfctl/issues/1371#issuecomment-8169843671) and accepted the limitations below. No rule changed after the check.
 
 One agent did the check in two parts. In the first, it worked out the 56 cases in `cases.md` without the expected results and wrote 15 more. In the second, it got the seven earlier problems, the 14 requirements, and the maintainer's five-point test. Its reports are `report-1.md` and `report-2.md`.
 
