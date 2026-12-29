@@ -6,7 +6,19 @@ On 2026-12-29, the maintainer narrowed #1438 to a skill that analyzes prepared m
 
 Five of the open findings are about security: PR-055, PR-064, PR-077, PR-089, and PR-091. The maintainer deferred the design that PR-077, PR-089, and PR-091 describe. Nobody has accepted their risk.
 
-Two guarantees didn't change: a run is deleted automatically, and what was sent is shown automatically, also after a crash. Whether existing tools can meet them is one open decision for the maintainer, under #1305.
+| Result | Findings |
+| --- | --- |
+| Resolved | 54, PR-001 to PR-054 |
+| Open in #1438 | 11 |
+| Open in #1305 | 8 |
+| Open, deferred | 19 |
+| Open, no longer applies | 1 |
+
+**Automatic deletion didn't change.** #1305 has to meet it, and nobody has shown yet that existing tools can.
+
+**Reporting what was sent is deferred.** On 2026-12-29, the maintainer replaced it with an assumption: everything supplied to the agent may have reached the authorized model. PR-057, PR-062, PR-071, and PR-079 are about that design. They stay open and deferred.
+
+The design existed because content sent to a model can't be taken back, and its owner may need to be told what was exposed. When one developer owns and approves everything supplied, the supplied material already answers that. It wouldn't if permissions differed between sources.
 
 ## Where the existing work is
 
@@ -25,7 +37,7 @@ Two guarantees didn't change: a run is deleted automatically, and what was sent 
 | Collecting and screening history | [Research](https://github.com/aamarin/wfctl/blob/d8b9cab7676f7ceb7016f6b53f9fa43d9c441d3e/1438-history-analysis-skill/research.md) 1 to 3 and 11, and the [plan](https://github.com/aamarin/wfctl/blob/d8b9cab7676f7ceb7016f6b53f9fa43d9c441d3e/1438-history-analysis-skill/plan.md) | Preparation doesn't fit #1305's effort limit, the rehearsal misses a contributor, a date, or a secret, or more developers or projects need it |
 | Isolating the agent | [Proposed record and threat model](https://github.com/aamarin/wfctl/blob/f841f48bcb7d00cc30c325a02d7aab145a89d8cf/docs/architecture/agent-reads-only-approved-history.md), and [research](https://github.com/aamarin/wfctl/blob/d8b9cab7676f7ceb7016f6b53f9fa43d9c441d3e/1438-history-analysis-skill/research.md) 10, with the Landlock result | An existing container can't pass #1305's rehearsal, the agent opens something it shouldn't, or developers without a container need the skill |
 | Cleanup after a stop or a crash | [Research](https://github.com/aamarin/wfctl/blob/d8b9cab7676f7ceb7016f6b53f9fa43d9c441d3e/1438-history-analysis-skill/research.md) 4 and 5, with the 110 cleanup trials | Existing tools can't meet #1371's step 8 and the maintainer keeps it as it is, evidence is left behind, or runs become routine |
-| Commands that show what was sent and discard a finished run | [Commands](https://github.com/aamarin/wfctl/blob/d8b9cab7676f7ceb7016f6b53f9fa43d9c441d3e/1438-history-analysis-skill/contracts/commands.md) and [data model](https://github.com/aamarin/wfctl/blob/d8b9cab7676f7ceb7016f6b53f9fa43d9c441d3e/1438-history-analysis-skill/data-model.md) | Existing tools can't show it automatically after a crash, a developer can't tell what a discarded run sent, or runs become routine |
+| Tracking and reporting what was sent, and a command that discards a finished run | [Commands](https://github.com/aamarin/wfctl/blob/d8b9cab7676f7ceb7016f6b53f9fa43d9c441d3e/1438-history-analysis-skill/contracts/commands.md) and [data model](https://github.com/aamarin/wfctl/blob/d8b9cab7676f7ceb7016f6b53f9fa43d9c441d3e/1438-history-analysis-skill/data-model.md) | Permissions get more complex, so assuming everything was sent is no longer enough. Examples are several owners, permission for part of a project, or more than one model. For discarding, runs become routine |
 | Scripts that control saving and check the final text | [Accepted record](https://github.com/aamarin/wfctl/blob/f841f48bcb7d00cc30c325a02d7aab145a89d8cf/docs/architecture/developer-approves-saved-guidance.md) and the [plan](https://github.com/aamarin/wfctl/blob/d8b9cab7676f7ceb7016f6b53f9fa43d9c441d3e/1438-history-analysis-skill/plan.md) | A run on made-up history puts an unconfirmed rule, copied text, or a private name in `SKILL.md` |
 
 **Meeting a condition starts a decision, not the work.** The maintainer decides then, with what happened as the evidence.
@@ -86,9 +98,9 @@ Settle each one before the matching work resumes.
 | Finding | Status | Priority | What it says | What has to be settled first |
 | --- | --- | --- | --- | --- |
 | PR-056 (TR-042) | Open, deferred | BLOCKER | C110 tests a rule for a damaged `discarded.json` that nobody decided | Decide what a damaged log of discarded runs does |
-| PR-057 (TR-043) | Open, deferred | MAJOR | C96 and C27 miss four ways a run can be deleted after `send` | List every way a run can end after sending. #1305's rehearsal needs this list too, since the guarantee still applies |
+| PR-057 (TR-043) | Open, deferred | MAJOR | C96 and C27 miss four ways a run can be deleted after `send` | List every way a run can end after sending, and what each one reports. #1305's rehearsal covers only the deletion |
 | PR-059 (TR-045) | Open, deferred | MAJOR | The test plan doesn't say which cases need bubblewrap | Say which tests need the real isolation |
-| PR-062 (TR-048) | Open, deferred | MAJOR | C26 leaves out whether anything was sent | Record whether anything was sent. #1371's step 8 requires this of #1305 too |
+| PR-062 (TR-048) | Open, deferred | MAJOR | C26 leaves out whether anything was sent | Record whether anything was sent. Until then, everything supplied is assumed sent |
 | PR-069 (TR-055) | Open, deferred | MAJOR | Two changes to this repository's checks have no obligation | A skipped isolation test must fail in CI. Its other half, which tests the light run picks, applies now to any code the skill ships |
 | PR-070 (TR-056) | Open, deferred | MAJOR | No case shows the extra files in the list | Show the developer the extra files an agent can open |
 | PR-071 (TR-057) | Open, deferred | MAJOR | No case has an edited report when `discard` reads the sent list | Read the sent list from an edited report |
@@ -96,7 +108,7 @@ Settle each one before the matching work resumes.
 | PR-073 (TR-059) | Open, deferred | MINOR | Five threats aren't cited by the obligations that show them | Add the missing threat references |
 | PR-075 | Open, deferred | BLOCKER | E5, the new permissions record is still proposed | Accept or reject the record. It stays proposed, and PR-077 comes first |
 | PR-077 | Open, deferred | BLOCKER | The agent can still reach the developer's desktop through abstract sockets | Block desktop programs reached through abstract sockets, and correct the claim in the record. #1305's environment must not share the machine's network for the same reason |
-| PR-079 | Open, deferred | MAJOR | A crash after `save` loses the list of what was sent | Keep the sent list through a crash after saving. #1305's rehearsal tests a crash too |
+| PR-079 | Open, deferred | MAJOR | A crash after `save` loses the list of what was sent | Keep the sent list through a crash after saving. #1305's rehearsal still tests deletion after a crash |
 | PR-086 | Open, deferred | MINOR | Nothing says how a command finds the open run, or the agent that's still running | Say how to find an open run or its agent |
 | PR-088 | Open, deferred | MINOR | Installing bubblewrap may not be enough in CI, and one check can pass for the wrong reason | Set up isolation in CI, and make its test show both sides |
 | PR-089 | Open, deferred | MINOR | The terminal refusal has no message, and a Linux console has a second way to type | Explain the terminal refusal, and cover text consoles |
