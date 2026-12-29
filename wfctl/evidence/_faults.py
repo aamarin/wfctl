@@ -421,9 +421,9 @@ class _Batch:
         self.repo_root = repo_root
         self.emit = emit
         self.current: str | None = None
-        # The first stop signal, kept because the handler doesn't always raise
-        # and the exception it raises can be lost. `stop_if_signalled` reads it.
-        self.signum: int | None = None
+        # Every stop signal, kept because the handler doesn't always raise and
+        # the exception it raises can be lost. `stop_if_signalled` reads it.
+        self.noted: list[int] = []
         # Absolute, since the command runs in the copy.
         self.faults = state.resolve() / "faults"
         self.work = self.faults / "work"
@@ -442,6 +442,11 @@ class _Batch:
         # and a signal can't stop that.
         self.platform = platform.platform()
 
+    @property
+    def signum(self) -> int | None:
+        """The first stop signal, which the exit code and the records name."""
+        return self.noted[0] if self.noted else None
+
     def start(self, kind: str, prefix: str, patches: list[Path], data: list[bytes], tests: list[str]) -> list[_Pending]:
         # Every write and delete below runs under `faults/`, so a link there
         # would send them to another folder.
@@ -458,7 +463,7 @@ class _Batch:
             )
         self.lock.acquire()
         self._clean_leftover()
-        head = run_git(self.repo_root, "rev-parse", "HEAD")
+        head = run_git(self.repo_root, "rev-parse", "HEAD", noted=self.noted)
         if head.returncode != 0:
             raise OSError(f"git rev-parse failed: {head.stderr.decode(errors='replace').strip()}")
         sha = head.stdout.decode().strip()
@@ -525,7 +530,7 @@ class _Batch:
         orphaned = False
         pgid = content.get("child_pgid")
         if usable_pgid(pgid):
-            now = leader_started(pgid)
+            now = leader_started(pgid, self.noted)
             recorded = content.get("child_started")
             if now is not None and recorded is not None:
                 # A leader with another start time is a process wfctl didn't
@@ -832,8 +837,7 @@ def _guarded(
 
     def stop(signum: int, _frame: object) -> None:
         nonlocal running
-        if batch.signum is None:
-            batch.signum = signum
+        batch.noted.append(signum)
         if running:
             running = False
             raise _Stopped

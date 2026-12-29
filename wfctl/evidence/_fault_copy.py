@@ -45,9 +45,10 @@ def is_run_id(name: str) -> bool:
 
 def run_git(
     cwd: Path, *args: str, env: dict[str, str] | None = None, stdin: bytes | None = None,
+    noted: Sequence[int] = (),
 ) -> subprocess.CompletedProcess[bytes]:
     """Run `git` with stop signals held, as `run_command` runs the tests."""
-    return _run_held(["git", *args], cwd=cwd, env=env, stdin=stdin)
+    return _run_held(["git", *args], cwd=cwd, env=env, stdin=stdin, noted=noted)
 
 
 def _run_held(
@@ -58,8 +59,8 @@ def _run_held(
     `timeout` seconds, or without a limit when it is None. One that passes its
     limit is killed, so its exit code isn't 0.
 
-    `noted` holds the signals a caller that already holds them has noted. Any
-    signal in it ends the program at once, since `held` gets only later ones.
+    `noted` is the list of signals a caller has noted and not acted on yet. If
+    it has any, the program never starts, and this raises InterruptedError.
 
     A signal kills the program, and the caller's handler gets it only once the
     program is gone. `subprocess.run` can't promise that: it has no process to
@@ -76,6 +77,10 @@ def _run_held(
         tempfile.TemporaryFile() as err,
         _signals_held() as held,
     ):
+        # Checked only here, since every later signal goes to `held`. A check
+        # before this point would miss one that arrives in between.
+        if noted:
+            raise InterruptedError(errno.EINTR, f"stopped by {signal.Signals(noted[0]).name}")
         if stdin is not None:
             given.write(stdin)
             given.flush()
@@ -86,7 +91,7 @@ def _run_held(
             argv, cwd=cwd, env=env, stdin=None if stdin is None else given, stdout=out, stderr=err,
         )
         try:
-            _wait(proc, 0 if noted else timeout, held)
+            _wait(proc, timeout, held)
         finally:
             proc.kill()
             proc.wait()
@@ -294,8 +299,7 @@ def leader_started(pid: int, noted: Sequence[int] = ()) -> str | None:
     """When `pid` started, as text another run can compare, or None when
     there's no such process or no way to tell. A `ps` that a signal cut short
     raises InterruptedError instead, since that says nothing about the process.
-    One cut short by a signal in `noted` returns None, since the caller that
-    noted it already stops for it.
+    So does one that never ran because of a signal in `noted`.
 
     Linux's `/proc` comes first, since a slim container often has no `ps`.
     Its start time counts clock ticks since boot, so the boot ID goes with
