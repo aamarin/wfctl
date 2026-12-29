@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 import wfctl
-from tests.conftest import CONTRACT_FIXTURE_PAYLOADS, CONTRACT_FIXTURES, git_repo
+from tests.conftest import git_repo
 from wfctl import _contract
 from wfctl._contract import (
     bump,
@@ -128,9 +128,9 @@ def test_fixture_states_cleans_up_already_built_repos_on_failure(
         assert not root.exists(), f"leaked: {root}"
 
 
-def _observed_paths() -> dict[str, str]:
+def _observed_paths(payloads: dict[str, dict]) -> dict[str, str]:
     """FR-013a/FR-013b's union: every fixture's payload, plus one live run."""
-    maps = [type_paths(p) for p in CONTRACT_FIXTURE_PAYLOADS.values()]
+    maps = [type_paths(p) for p in payloads.values()]
     maps.append(type_paths(_live_payload()))
     return merge_type_paths(*maps)
 
@@ -142,12 +142,14 @@ def _recorded_paths() -> dict[str, str]:
 
 # --- T004: the five fixtures cover what a clean tree never emits ------------
 
-def test_the_five_fixtures_build_and_cover_the_hidden_paths() -> None:
-    assert set(CONTRACT_FIXTURES) == {
+def test_the_five_fixtures_build_and_cover_the_hidden_paths(
+    contract_payloads: dict[str, dict],
+) -> None:
+    assert set(contract_payloads) == {
         "quiet", "blocked", "manual", "stalled", "nested", "no_spec", "uncounted",
     }
 
-    merged = merge_type_paths(*(type_paths(p) for p in CONTRACT_FIXTURE_PAYLOADS.values()))
+    merged = merge_type_paths(*(type_paths(p) for p in contract_payloads.values()))
     for path in (
         "no_spec", "no_spec.reason", "no_spec.path",
         "uncounted_approvals[].approval", "uncounted_approvals[].reason",
@@ -178,11 +180,13 @@ def test_a_nullable_path_renders_as_a_union_with_null_last() -> None:
 
 # --- T021: the comparison itself --------------------------------------------
 
-def test_the_shipped_file_matches_the_union_in_both_directions() -> None:
+def test_the_shipped_file_matches_the_union_in_both_directions(
+    contract_payloads: dict[str, dict],
+) -> None:
     """FR-013, FR-013a, FR-013b. Not run in front of anyone — this test *is*
     the check FR-015 says must never run in front of `wfctl status`."""
     recorded = _recorded_paths()
-    observed = _observed_paths()
+    observed = _observed_paths(contract_payloads)
     message = diff_message(recorded, observed)
     assert message is None, message
 

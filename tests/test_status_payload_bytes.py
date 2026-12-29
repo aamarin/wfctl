@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import ContractState
 from wfctl._contract import wfctl_binary
 
 
@@ -84,22 +85,22 @@ def test_raw_stdout_parses_under_a_pty(repo: Path, tmp_path: Path) -> None:
     json.loads(raw)
 
 
-def test_raw_stdout_keeps_non_ascii_bytes_as_utf8() -> None:
+def test_raw_stdout_keeps_non_ascii_bytes_as_utf8(
+    contract_states: dict[str, ContractState], tmp_path: Path,
+) -> None:
     """A blocked step's remedy carries a real em dash (`_block_remedy`) —
     `json.dumps`' default `ensure_ascii=True` would escape it to `\\u2014`
     instead of writing raw UTF-8, a byte-level regression `console.print_json`
     never had until the swap to a bare `sys.stdout.write` (FR-001)."""
-    from wfctl._contract import fixture_states
+    repo = contract_states["blocked"].repo
+    # `status` writes to the state folder, and other tests share this one.
+    state_folder = shutil.copytree(repo.state_folder, tmp_path / "state")
 
-    env = fixture_states()["blocked"]
-    try:
-        result = subprocess.run(
-            [wfctl_binary(), "status", "--json"], cwd=env.repo_root,
-            env={**os.environ, "WFCTL_STATE_DIR": str(env.state_folder)},
-            capture_output=True, check=True,
-        )
-    finally:
-        shutil.rmtree(env.repo_root, ignore_errors=True)
+    result = subprocess.run(
+        [wfctl_binary(), "status", "--json"], cwd=repo.repo_root,
+        env={**os.environ, "WFCTL_STATE_DIR": str(state_folder)},
+        capture_output=True, check=True,
+    )
 
     assert "—".encode() in result.stdout, result.stdout
     assert b"\\u2014" not in result.stdout

@@ -47,6 +47,52 @@ def pytest_sessionfinish():
     pathlib.Path(os.environ["BUILDS_FINISHED"]).write_text(str(len(finished)))
 """
 
+# Two tests that change the variable, the folder, and the payloads they get, and
+# a third that reads what the build saw. The stand-ins cover each step that reads
+# the environment: building the repositories, and computing the payloads.
+_TESTS_THAT_CHANGE_THINGS = """
+import os
+from types import SimpleNamespace
+
+import pytest
+
+from tests import conftest
+from wfctl import _contract, _pipeline
+
+saw = []
+
+def where():
+    return os.environ.get("WFCTL_BRANCH"), os.getcwd()
+
+before = where()
+
+def stand_in(step, result):
+    def call(*args):
+        saw.append((step, *where()))
+        return result
+    return call
+
+gone = os.path.join(os.path.dirname(__file__), "no-such-repository")
+sample = SimpleNamespace(repo_root=gone, spec_dir=gone, agent_dir=gone, branch="sample")
+_contract.fixture_states = stand_in("build", {"sample": sample})
+_pipeline.build_report = stand_in("report", None)
+conftest.payload_of = stand_in("payload", {"steps": []})
+
+@pytest.fixture(autouse=True)
+def changed(monkeypatch, tmp_path):
+    monkeypatch.setenv("WFCTL_BRANCH", "changed-by-a-test")
+    monkeypatch.chdir(tmp_path)
+
+@pytest.mark.parametrize("turn", [1, 2])
+def test_each_turn_starts_from_the_built_payloads(contract_payloads, turn):
+    assert where() != before
+    assert contract_payloads == {"sample": {"steps": []}}
+    contract_payloads["sample"]["steps"].append("changed")
+
+def test_the_build_ran_once_and_saw_neither_change():
+    assert saw == [(step, *before) for step in ("build", "report", "payload")]
+"""
+
 
 def _run(args: list[str], **env: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
@@ -77,3 +123,23 @@ def test_a_process_that_runs_every_contract_test_builds_the_repositories_once(tm
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert count.read_text() == "1"
+
+
+def test_a_test_changes_neither_the_build_nor_the_next_tests_payloads(tmp_path: Path) -> None:
+    """The build used to run before any test could change anything. Now it runs
+    when the first test asks for it, and that test's own fixtures may have
+    changed the environment or the folder, which `build_report` and `payload_of`
+    both read."""
+    inner = tmp_path / "test_changes.py"
+    inner.write_text(_TESTS_THAT_CHANGE_THINGS)
+
+    # Without the two folder options, pytest lists every folder above the file,
+    # which took minutes with thousands of others in the temp folder.
+    result = _run([
+        "-m", "pytest", "-q", "-c", str(REPO / "pyproject.toml"), "-p", "tests.conftest",
+        "--rootdir", str(tmp_path), "--confcutdir", str(tmp_path),
+        "-p", "no:cacheprovider", "--basetemp", str(tmp_path / "inner"), str(inner),
+    ])
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "3 passed" in result.stdout
