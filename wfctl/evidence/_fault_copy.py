@@ -22,7 +22,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import BinaryIO, NamedTuple, TypeGuard
 
@@ -52,11 +52,14 @@ def run_git(
 
 def _run_held(
     argv: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
-    stdin: bytes | None = None, timeout: int | None = None,
+    stdin: bytes | None = None, timeout: int | None = None, noted: Sequence[int] = (),
 ) -> subprocess.CompletedProcess[bytes]:
     """Run one of wfctl's own programs with stop signals held, for up to
     `timeout` seconds, or without a limit when it is None. One that passes its
     limit is killed, so its exit code isn't 0.
+
+    `noted` holds the signals a caller that already holds them has noted. Any
+    signal in it ends the program at once, since `held` gets only later ones.
 
     A signal kills the program, and the caller's handler gets it only once the
     program is gone. `subprocess.run` can't promise that: it has no process to
@@ -83,7 +86,7 @@ def _run_held(
             argv, cwd=cwd, env=env, stdin=None if stdin is None else given, stdout=out, stderr=err,
         )
         try:
-            _wait(proc, timeout, held)
+            _wait(proc, 0 if noted else timeout, held)
         finally:
             proc.kill()
             proc.wait()
@@ -287,10 +290,12 @@ class Ran(NamedTuple):
 _PS_SECONDS = 5
 
 
-def leader_started(pid: int) -> str | None:
+def leader_started(pid: int, noted: Sequence[int] = ()) -> str | None:
     """When `pid` started, as text another run can compare, or None when
     there's no such process or no way to tell. A `ps` that a signal cut short
     raises InterruptedError instead, since that says nothing about the process.
+    One cut short by a signal in `noted` returns None, since the caller that
+    noted it already stops for it.
 
     Linux's `/proc` comes first, since a slim container often has no `ps`.
     Its start time counts clock ticks since boot, so the boot ID goes with
@@ -309,7 +314,7 @@ def leader_started(pid: int) -> str | None:
             return f"{boot} {fields[19]}"
     env = {**os.environ, "LC_ALL": "C", "TZ": "UTC"}
     try:
-        done = _run_held(["ps", "-o", "lstart=", "-p", str(pid)], env=env, timeout=_PS_SECONDS)
+        done = _run_held(["ps", "-o", "lstart=", "-p", str(pid)], env=env, timeout=_PS_SECONDS, noted=noted)
     except InterruptedError:
         raise
     except OSError:
@@ -468,7 +473,7 @@ def run_command(
             return Ran(127, False, time.monotonic() - start)
         pgid = proc.pid
         try:
-            on_start(pgid, leader_started(pgid))
+            on_start(pgid, leader_started(pgid, held))
             code = _wait(proc, timeout, held)
         finally:
             kill_group(pgid)

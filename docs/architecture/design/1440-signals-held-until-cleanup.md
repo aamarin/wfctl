@@ -184,9 +184,6 @@ Before the batch reserves its faults, wfctl only notes a signal. A Ctrl-C while 
 waits up to 2 seconds for another run's lock, or cleans up after an earlier run,
 takes effect once that step ends.
 
-If a signal arrives just before a stalled `ps` starts, `ps` runs until its limit, so
-the stop takes up to 5 seconds.
-
 The maintainer accepted two limits on the exit code. Neither one loses a result:
 
 1. If a signal arrives during the final cleanup, the run still exits 0. Every
@@ -229,4 +226,4 @@ finishes its current `git` steps first and never starts another test command.
 - 2026-12-28  proposed  — #1440, how `run_command` waits without a signal raising inside `subprocess`
 - 2026-12-28  amended  — #1440, `ps` runs like `git` and has a limit, and wfctl reads the platform before it holds signals, after the PR's review found that a stalled `ps` could hold up a stop
 - 2026-12-28  accepted  — the maintainer approved it in the #1440 session, subject to the `ps` correction above, and accepted the two limits on the exit code
-- 2026-12-28  amended  — #1440, only the wording: which ignored signals stay ignored, and how long a stalled `ps` can delay a stop. The decision is unchanged
+- 2026-12-28  amended  — #1440, only the wording: which ignored signals stay ignored. The decision is unchanged
