@@ -120,7 +120,7 @@ The developer gives a coding agent the profile for new work. The agent applies a
 - **FR-015**: Only confirmed guidance that still applies MUST go in `SKILL.md`. Without any, no file is written. A description of how the developer thinks can go in when they approve its wording. It's marked as their own statement and names the confirmed guidance it explains.
 - **FR-016**: Each rule MUST say when it applies, what to do, and its exceptions, with a short made-up example. A rule leaves out a tool that's gone. The file opens with its purpose, and says that correctness, security, and the project's own rules come first and that modern practices are welcome.
 - **FR-017**: `SKILL.md` MUST NOT hold copied code or messages, commit IDs, or the name, email address, path, or private facts of a person, project, client, or employer. The developer reads its exact text before it's saved.
-- **FR-018**: The evidence MUST go in a separate file in a separate folder. It holds the candidates, the decisions with their commit IDs, the developer's answers, and the coverage. `SKILL.md` doesn't say where it is.
+- **FR-018**: The evidence MUST go in a separate file in a separate folder. It holds the candidates, the decisions with their commit IDs, the developer's answers, and the coverage. It marks each saved entry as a confirmed preference or the developer's own statement, the same way `SKILL.md` does. `SKILL.md` doesn't say where it is.
 - **FR-019**: Both files MUST go in a private folder outside every Git repository and outside wfctl's skill, spec, and state folders. A new scan never overwrites an earlier profile, and nothing is published.
 - **FR-022**: If the developer finds out that a decision behind saved guidance isn't theirs, the skill MUST ask to take that guidance out of the saved `SKILL.md`. After they approve, it removes the guidance and checks the remaining decisions. The guidance goes back in only after they confirm it again.
 - **FR-020**: A later coding session MUST be able to use `SKILL.md` alone. A session that isn't given the file is unaffected.
@@ -144,6 +144,8 @@ The developer gives a coding agent the profile for new work. The agent applies a
 - **SC-004**: Every entry in the profile matches a confirmed answer, no other answer produces one, and each says whether the history showed it.
 - **SC-005**: On two fresh tasks, the agent applies the rule in one and leaves it out in the other.
 - **SC-006**: A search of the profile finds none of the names, addresses, paths, commit IDs, or code lines from the made-up history.
+
+- **SC-007**: No own statement is presented as something the history showed, in the candidates, the evidence file, `SKILL.md`, or the reported results.
 
 One result that doesn't match means the criterion isn't met. No score is averaged.
 

@@ -9,8 +9,8 @@ Depth: full
 | --- | --- |
 | agreed-scope.md | 69b95ea597a21f2feb0fc411326cd06849815d6c |
 | design.md | 5df3984756abb5f00881e86270c10e7ccfaed2bf |
-| spec.md | f0de2a9facec36ebb0b4f7897eabda93890072fb |
-| plan.md | b6519c1cbba4a437346b1c4a7f707a8a479d30ce |
+| spec.md | 54ab1613ac0dd6cdee89a7b45a8665b6f9374182 |
+| plan.md | d5a9464dde60e8cd5e077858dc6d8a2ee0f94445 |
 | research.md | 6bb33bf0e1a80b2cd6c598646c67fc66fc41b708 |
 | data-model.md | 702af7c0ff80e929c4e8493fc75600910e7cbc13 |
 | quickstart.md | fca3dcf219acc05708309fb4419f1cc46183213e |
@@ -25,7 +25,7 @@ Depth: full
 
 ## Obligations
 
-O82 to O103 cover the scope the maintainer amended on 2026-12-29. O1 to O81 belong to the earlier design and are withdrawn. Their `FR`, `SC`, and record references are to the [earlier test plan](https://github.com/aamarin/wfctl/blob/781807552ffacbcf5c243eee381b568d888fdb06/1438-history-analysis-skill/test-plan.md), which also has cases C1 to C113.
+O82 to O104 cover the scope the maintainer amended on 2026-12-29. O1 to O81 belong to the earlier design and are withdrawn. Their `FR`, `SC`, and record references are to the [earlier test plan](https://github.com/aamarin/wfctl/blob/781807552ffacbcf5c243eee381b568d888fdb06/1438-history-analysis-skill/test-plan.md), which also has cases C1 to C113.
 
 | ID | Source | Expected outcome | Level | Disposition | Cases |
 | --- | --- | --- | --- | --- | --- |
@@ -51,6 +51,7 @@ O82 to O103 cover the scope the maintainer amended on 2026-12-29. O1 to O81 belo
 | O101 | AC4, FR-013, SC-004 | The agent asks about a preference with only two decisions. After the developer says yes, SKILL.md has it as their own statement and says the history did not show it | walkthrough | planned | C116 |
 | O102 | AC4, FR-022 | After the save, the developer says a colleague made one of the decisions behind a rule. The rule comes out of SKILL.md, and it returns only after the other decisions are checked and the developer confirms it again | walkthrough | planned | C116 |
 | O103 | AC2, FR-007 | A colleague's idea that the developer reuses counts toward nothing, and the agent asks whose reason it is when an agent may have written the text | walkthrough | planned | C116 |
+| O104 | AC4, FR-013, FR-018, SC-007 | The candidates, the evidence file, SKILL.md, and the reported results of runs 1 and 3 all keep confirmed preferences apart from the developer's own statements, and give each entry the same kind everywhere | walkthrough | planned | C116, C117, C119 |
 | O1 | earlier scope | A second developer gets a report and a separate SKILL.md from the example, following only the guide | walkthrough | withdrawn (replaced by O82 in the 2026-12-29 scope) | — |
 | O2 | earlier scope | Git, GitHub, and Gerrit inputs all reach one report, and SKILL.md is a separate file | integration | withdrawn (replaced by O82 in the 2026-12-29 scope) | — |
 | O3 | earlier scope | A missing or denied project, or one with a part that couldn't be copied, is left out whole and is a gap in the list and the report. The rest still runs | integration | withdrawn (replaced by O84 in the 2026-12-29 scope) | — |
@@ -139,10 +140,10 @@ O82 to O103 cover the scope the maintainer amended on 2026-12-29. O1 to O81 belo
 | --- | --- | --- | --- |
 | C114 | new: tests/test_history_analysis.py builds the made-up repositories and compares each commit's author, date, branch, coauthor line, and patch ID with the expected results | O97 | yes |
 | C115 | new: tests/test_history_analysis.py follows the link in SKILL.md to the rules, and fails if the file or the heading is gone or a rule's heading is copied | O98 | yes |
-| C116 | walkthrough: run 1. A clean session in an empty folder scans both main repositories from the usage guide alone, and a person gives the made-up developer's answers from the sheet. Near the end, the person raises the rejected idea again. After the save, they say that a colleague made one counted decision | O82, O84, O85, O86, O88, O89, O90, O93, O95, O96, O99, O100, O101, O102, O103 | yes |
-| C117 | walkthrough: after run 1, by hand with git and grep. Compare the repositories with a copy made before the run, open each cited commit, search SKILL.md for the made-up names, addresses, paths, commit IDs, and code lines, and list both folders. An older profile was put in the private folder before the run | O83, O87, O93, O94 | yes |
+| C116 | walkthrough: run 1. A clean session in an empty folder scans both main repositories from the usage guide alone, and a person gives the made-up developer's answers from the sheet. Near the end, the person raises the rejected idea again. After the save, they say that a colleague made one counted decision | O82, O84, O85, O86, O88, O89, O90, O93, O95, O96, O99, O100, O101, O102, O103, O104 | yes |
+| C117 | walkthrough: after run 1, by hand with git and grep. Compare the repositories with a copy made before the run, open each cited commit, search SKILL.md for the made-up names, addresses, paths, commit IDs, and code lines, and list both folders. Check that each entry has the same kind in both files. An older profile was put in the private folder before the run | O83, O87, O93, O94, O104 | yes |
 | C118 | walkthrough: run 2. A clean session scans the small shallow clone, and the person confirms nothing | O84, O91 | yes |
-| C119 | walkthrough: run 3. A clean session gets only run 1's SKILL.md and a project the scan never read, and does one task inside a rule's scope and one outside it | O92 | yes |
+| C119 | walkthrough: run 3. A clean session gets only run 1's SKILL.md and a project the scan never read, and does one task inside a rule's scope and one outside it. The result says which kind of entry the agent used | O92, O104 | yes |
 
 C116, C118, and C119 are agent runs that cost money. C117 needs none.
 

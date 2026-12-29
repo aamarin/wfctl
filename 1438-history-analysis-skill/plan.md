@@ -31,7 +31,7 @@ This repository has no constitution, so the gates come from `AGENTS.md` and the 
 - [x] Complexity is justified: the skill ships no code. "When code is justified" says what would change that.
 - [x] Ownership is stated in the table below.
 - [x] The two automated tests are committed failing before the files that make them pass (`testing-policy.md`).
-- [ ] The architecture records match this plan. The two that apply are rewritten and wait for the maintainer (see "Architecture records").
+- [x] The architecture records match this plan, and the maintainer accepted both on 2026-12-29 (see "Architecture records").
 
 ### Who decides what
 
@@ -142,7 +142,7 @@ We remove the pull request exports and the confidential file, since the skill re
 | 2 | A clean session scans the small repository. The developer confirms nothing, and no profile is written | AC4 |
 | 3 | A clean session gets run 1's profile and two tasks in a project the scan never read | AC5 |
 
-After run 1, we check by hand, with `git` and `grep`, that the repositories didn't change, that each cited commit shows its claim, and that the profile holds nothing from the history. If a run fails, we fix the instructions and run only that one again, with approval.
+After run 1, we check by hand, with `git` and `grep`, that the repositories didn't change, that each cited commit shows its claim, and that the profile holds nothing from the history. The results of runs 1 and 3 list confirmed preferences and the developer's own statements separately. A followed statement shows that an agent can use it, and says nothing about whether the scan found a real preference. If a run fails, we fix the instructions and run only that one again, with approval.
 
 The same people write the history and the skill, so this shows that the workflow works and not how well it does on real code. #1305 answers that.
 
@@ -173,21 +173,21 @@ These ten come from the second review of the earlier plan. The next review decid
 
 ## Architecture records
 
-The maintainer approved these changes on 2026-12-29. Two records wait for their acceptance:
+The maintainer approved these changes and accepted both records on 2026-12-29:
 
 | Record | What it decides | Status |
 | --- | --- | --- |
-| `developer-confirms-profile-guidance` | The developer confirms everything in the profile, #1371's rules decide what counts, and the skill relies on instructions | Proposed. It replaces `developer-approves-saved-guidance`, which stays accepted until then |
-| `design/1438-history-analysis-own-folder` | The skill lives in its own folder, outside the installed package | Proposed, shortened |
+| `developer-confirms-profile-guidance` | The developer confirms everything in the profile, #1371's rules decide what counts, and the skill relies on instructions | Accepted. It supersedes `developer-approves-saved-guidance` |
+| `design/1438-history-analysis-own-folder` | The skill lives in its own folder, outside the installed package | Approved |
 
-Four records are gone from the branch, because they described the earlier design and none had reached `main`: `history-use-follows-permission`, `agent-reads-only-approved-history`, `developer-confirms-run-preferences`, and `developer-confirms-history-preferences`. `deferred-work.md` and #1461 link each one at `f841f48b`.
+Four records are gone from the branch, because they described the earlier design and none had reached `main`: `history-use-follows-permission`, `agent-reads-only-approved-history`, `developer-confirms-run-preferences`, and `developer-confirms-history-preferences`. `deferred-work.md` and #1461 link each one at `f841f48b`. The `archive/1438-history-analysis-design` tag keeps that commit after this branch is deleted.
 
-**Removing a record accepts none of its risks.** The deferred capabilities and the open security findings stay on #1461.
+**Removing the old records, or accepting the new ones, accepts none of the deferred security risks.** The deferred capabilities and the open security findings stay on #1461.
 
 ## Order of work
 
-1. The maintainer accepts the two records.
-2. PR #1459 merges, since the skill links to its text.
+1. The maintainer accepts the two records. Done on 2026-12-29.
+2. PR #1459 merges, since the skill links to its text. We then compare its final rules with the spec and fix any difference.
 3. The last plan review runs, once the maintainer approves it. It waits for the merge because a later change to the rules could make it stale, and only one review is left.
 4. The two automated tests go in, failing. The made-up repositories, `SKILL.md`, and `README.md` follow.
 5. The maintainer approves the three runs, and the results go in `test-plan.md`.
@@ -201,7 +201,7 @@ Four records are gone from the branch, because they described the earlier design
 
 ## Open for the maintainer
 
-1. Whether to accept the two records above.
+Nothing is open.
 
 ## Complexity Tracking
 
