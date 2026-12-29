@@ -8,15 +8,15 @@ This is an `evaluation`, the kind of scan file written when a branch's result is
 - Scope: eight throwaway scripts run on made-up repositories and transcripts, an independent review, the research already gathered for #1302, three public sources read for this scan, and the public documentation and source of three tools.
 - Detail: no script read a source it hadn't made itself. None is kept, as the issue requires. The second script checked the revised rules, the third checked grouped confirmation, the fourth and fifth checked earlier versions of the attribution and withdrawal rules, and the last three checked the procedure below.
 
-**The collection procedure isn't approved for operational use.** The last two reviews found four material problems in it. #1371 corrected them on 2026-12-28 and limited the procedure to #1305's first evaluation, and `1371-evaluation.md` has the results. #1305 must not access real historical evidence until the maintainer approves the corrected procedure (see "The four problems and their corrections").
+**The corrected procedure is approved for #1305's first evaluation, and it can't be used on a real history yet.** The last two reviews of the draft found four material problems. #1371 corrected them and limited the procedure to that evaluation, and `1371-evaluation.md` has the results. The maintainer [approved it](https://github.com/aamarin/wfctl/issues/1371#issuecomment-8169843671) at `ba5eee4a` on 2026-12-29. #1305 must not access real historical evidence until its own analysis is approved and two prerequisites are met (see "The four problems and their corrections").
 
 Three results need to stay apart:
 
 1. **The research direction is accepted.** The maintainer accepted the method on 2026-12-22, after an independent review and a revision. That covers the four permissions, the separation of professional and personal evidence, and the developer's confirmation of each decision.
-2. **The procedure isn't approved.** It's the detailed wording that turns the method into steps, and accepting the method didn't approve it.
+2. **The procedure is approved for the first evaluation only.** It's the detailed wording that turns the method into steps, and accepting the method didn't approve it. That took a separate approval, on 2026-12-29.
 3. **How well the method works in practice is inconclusive.** Nobody has tried it on a real history, and only #1305 can show whether it finds enough usable evidence there. The verdict above is about this one.
 
-We recommend not building a collector yet. Once the maintainer approves the corrected procedure, #1305 can use this method with throwaway scripts, and what it finds will show whether a permanent one is worth the cost.
+We recommend not building a collector yet. Once the prerequisites are met and its analysis is approved, #1305 can use this method with throwaway scripts, and what it finds will show whether a permanent one is worth the cost.
 
 ### Coverage
 
@@ -46,11 +46,11 @@ We recommend not building a collector yet. Once the maintainer approves the corr
 | V | Development from before the developer used AI is analyzed first, and apart from AI-assisted development | Resolved by reasoning (finding 14). Assigning a period and the count for each one were tested. The first evaluation reads only work from before 2023 (step 6) |
 | W | One procedure states every rule, and losing evidence never strengthens a conclusion | Resolved on synthetic choices, with nine cases where the earlier rules disagreed and the first six problems found in the procedure itself (findings 3 and 6). #1371 corrected four more. In the first evaluation the rule holds within one run, and known limit 24 gives the exception |
 | X | What Everything Claude Code, PyDriller, and Git AI already do that this method can use | Resolved by reading their public documentation and source (finding 15). None was run |
-| Y | Whether the procedure is ready to use on a real history | Not ready. #1371 corrected the four material problems for the first evaluation only, and #1305 stays blocked until the maintainer approves the corrected procedure |
+| Y | Whether the procedure is ready to use on a real history | Not ready. #1371 corrected the four material problems, and the maintainer approved the procedure for the first evaluation only. The privacy decision and the test of an agent's session records are still open |
 
-### The procedure for the first evaluation (corrected, not yet approved)
+### The procedure for the first evaluation (approved on 2026-12-29)
 
-**Don't use this procedure on a real history until the maintainer approves it.** It covers #1305's first evaluation: the developer's own projects that nobody else wrote in, up to the end of 2022, in one run. The maintainer chose that scope on 2026-12-28. "What the first evaluation leaves out" lists what waits for a later one, and what the reusable skill is still meant to do.
+**Don't use this procedure on a real history yet.** The maintainer approved the wording, and two prerequisites are still open (see "The four problems and their corrections"). It covers #1305's first evaluation: the developer's own projects that nobody else wrote in, up to the end of 2022, in one run. The maintainer chose that scope on 2026-12-28. "What the first evaluation leaves out" lists what waits for a later one, and what the reusable skill is still meant to do.
 
 These are the only rules for permissions, authorship, counting, and loss of evidence. The findings explain and test #1304's method, which covers more kinds of sources and sorts work into groups and periods that this procedure doesn't use. Where a finding seems to differ, this section applies. The one part of the findings that the steps use is finding 5's table of signs.
 
@@ -284,7 +284,13 @@ The confirmed preference in step 7 also changed. It used to need two confirmatio
 
 The rules in steps 1 and 3 to 8 also exist as a script, `1371-evidence-rules/evidence_rules.py`. It takes labels and reads nothing. If the text and the script disagree, the text applies, and the disagreement is a defect to report.
 
-**#1305 must not access real historical evidence until the maintainer approves the corrected procedure.** That includes listing commits, counting them, and reading transcripts. An approval of #1305's analysis doesn't lift this by itself. A problem is resolved and verified when all of these hold:
+**#1305 must not access real historical evidence yet.** That includes listing commits, counting them, and reading transcripts. The maintainer approved the corrected procedure on 2026-12-29, and three things are still needed:
+
+1. The maintainer's decision on the privacy risk that's left (see "What protects private content before a model reads it").
+2. A test showing that an agent's session records stay in the run's folder and are deleted with it, which belongs to #1438.
+3. The maintainer's approval of #1305's analysis.
+
+A problem is resolved and verified when all of these hold:
 
 1. The corrected rule is written down, along with every step it applies to.
 2. A made-up case shows the problem in the draft, and the same case gives the right result after the correction.

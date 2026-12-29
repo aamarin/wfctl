@@ -4,11 +4,11 @@
 
 ## Session 2026-12-29
 
-- Verdict: inconclusive
+- Verdict: satisfied
 - Scope: steps 1 to 8 in `1304-evaluation.md`, the script and tests that repeat them on labels, and an independent check of the text, all at `ba5eee4a`.
 - Detail: the script is `1371-evidence-rules/evidence_rules.py`, and its tests are in `tests/test_evidence_rules.py`.
 
-**The corrected procedure passed its independent check, and it isn't approved for use yet.** The verdict is inconclusive only because the last criterion belongs to the maintainer. #1305 must not read, list, or count any real history until they approve the procedure in a dated comment on #1371 that names the commit.
+**The corrected procedure passed its independent check, and the maintainer approved it for #1305's first evaluation.** #1305 still must not read, list, or count any real history. That waits for the two open points in finding 4, and for the maintainer's approval of #1305's analysis.
 
 ### Coverage
 
@@ -32,7 +32,7 @@
 | 16 | The safeguards, what they can't detect, and the risks left are listed | "What protects private content before a model reads it" in `1304-evaluation.md` | Clear |
 | 17 | Known limits 13 to 22 each have a decision and a reason | The table in "Known limits for #1305 to evaluate". None of the ten applies to the first evaluation | Clear |
 | 18 | No real history was listed, counted, or read | The inputs below | Clear |
-| 19 | The maintainer approved the procedure for the first evaluation | Waiting for the maintainer's comment on #1371 | Outstanding |
+| 19 | The maintainer approved the procedure for the first evaluation | [The approval of `ba5eee4a`](https://github.com/aamarin/wfctl/issues/1371#issuecomment-8169843671) on 2026-12-29, recorded on #1371 in the maintainer's words | Clear |
 
 ### Findings
 
@@ -46,7 +46,7 @@ The check has three limits:
 2. It covered the changed rules, how they work with the rest, and earlier cases. It didn't review the whole text again.
 3. The checker is an AI, and one agent wrote the rules, the cases, and the expected results.
 
-Another check would need the maintainer's approval.
+The maintainer read the result and decided that this version needs no further check.
 
 #### 2. Asking about AI once replaced several rules
 
@@ -54,7 +54,7 @@ The check before this one found four unclear rules. Three came from asking about
 
 #### 3. Some limits remain, and none blocks
 
-The checker reported 13 unclear rules where every reading is safe, and four optional or intended points. We left the wording alone, so the checked rules are the ones the maintainer is asked to approve. These four matter most to #1305 and #1438:
+The checker reported 13 unclear rules where every reading is safe, and four optional or intended points. The maintainer accepted them on 2026-12-29, and the wording stays as it was checked. These four matter most to #1305 and #1438:
 
 1. **A name found in the skill after the run.** Step 8 says that the skill names no other person, client, or employer, but its table doesn't say whether finding one deletes both files. Deleting both is the safer choice.
 2. **A commit the developer wrote only part of.** Nobody asks who wrote the rest, so the run depends on the developer's answers in step 1.
@@ -62,6 +62,8 @@ The checker reported 13 unclear rules where every reading is safe, and four opti
 4. **A sentence the developer offers about an employer.** It stays out of the skill and the report, but the text doesn't say whether it also ends the run.
 
 #### 4. Two points are still open
+
+The maintainer kept both as prerequisites for using real history:
 
 1. **Private content could reach a model before anyone recognizes it.** The maintainer acknowledged this risk on 2026-12-28 and hasn't accepted it for a real history.
 2. **Nobody has tested whether an agent's session records can be kept in the run's folder** and deleted with it. #1438 has to test it, and a run can't start without it.
