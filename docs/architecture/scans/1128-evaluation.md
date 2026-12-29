@@ -41,7 +41,7 @@ Four results support this:
 
 #### 1. Today's guard refuses too much and misses little
 
-We gave the guard 185 commands from the issues, the shared examples, and this session. It missed 12 of the 81 it should refuse, and it refused 40 of the 95 harmless ones. The other 9 are forms the accepted record already lets through.
+We gave the guard 185 commands from the issues, the shared examples, and this session. It missed 12 of the 81 it should refuse, and it refused 40 of the 95 harmless ones. The other 9 are forms that two accepted records already let through: 6 in `prompt-approves-person-commands` and 3 under E8 in `local-review-overrides`.
 
 | Source | Missed | Harmless commands refused |
 | --- | --- | --- |
@@ -60,7 +60,11 @@ We gave the guard 185 commands from the issues, the shared examples, and this se
 | Refused during this evaluation | None listed | 3 of 3 |
 | Shared examples | None listed | 0 of 29 |
 
-The 12 misses are the 11 forms that #1154's tests already mark as known gaps, and #823's zsh form. Two of #1128's own examples, the `git blame` loop and the test-file loop, are no longer refused on `main`.
+The 12 misses are 11 forms of #1154's command and #823's zsh form. #1154's tests mark 11 forms as known gaps, but only 8 of ours are among them. We wrote the other 3 ourselves.
+
+The 3 known gaps we left out put a variable (`$_x`, `$1`, or `$_`) where `rg` reads an option. The script that collected the test commands skipped them because the tests build them from two strings. Two of them, and a similar form with `$f[1,3]`, are the 3 forms under E8 above. The `$1` form isn't in our cases. Today's guard misses all 4, and neither version of the trial rules refused the 3 we tried. E8 also covers forms we counted as misses, such as `sudo` inside a substitution, so finding 11 gives the count both ways.
+
+Two of #1128's own examples, the `git blame` loop and the test-file loop, are no longer refused on `main`.
 
 The guard also refused six more of this session's own harmless commands after these cases were collected. Each one held the tool's name, usually in a path or a script's text, beside a shell variable.
 
@@ -90,7 +94,7 @@ Today's guard does well on its own tests because it was built to pass them, so t
 
 The 47 new commands are the only independent test of the second rules, and that's a small number. Some of them are also close to forms in the guard tests.
 
-Of the 6 misses that remain in the 185, 5 end in a `cp` or an `ls`, where nothing protected runs. The sixth pipes text built at run time into `sh`, a kind of form the accepted record lets through.
+Of the 6 misses that remain in the 185, 5 end in a `cp` or an `ls`, where nothing protected runs. The sixth pipes text built at run time into `sh`. Today's guard refuses it, and both versions of the trial rules let it through. No accepted record lists this form as allowed, so it stays a must-refuse command.
 
 We didn't choose to switch to new rules in one step, since the first rules' result shows that a switch would lose protections before anyone noticed.
 
@@ -141,7 +145,11 @@ Parable's own repository hasn't changed since 2026-03-26, and #420 is open there
 | `$(…)` stays as raw text in `${x:-…}`, `${a[…]}`, an unquoted heredoc body, a `case` pattern, a C-style `for`, and `$[…]` | Mark the reading incomplete when one of those fields could hold a command |
 | `x=~` as an argument reads as plain text, though Bash expands the `~` | Mark a `~` after `=` or `:` as unknown. The prototype got this wrong |
 | `>>&!` is accepted, though Bash rejects it | Refuse a redirect whose target is `!` |
-| zsh forms `=id`, `$=x`, `>! file`, and `>&! file` read as Bash | Mark a word that starts with `=` or `$=`, and a redirect whose target is `!`, as unknown. This list comes from zsh's manual, so it needs a check in zsh |
+| zsh forms `=id`, `$=x`, `>! file`, `>>! file`, and `>&! file` read as Bash | Mark a word that starts with `=` or `$=`, and a redirect whose target is `!`, as unknown |
+| `repeat 2 id`, `noglob id`, `nocorrect id`, and `- id` read as programs named `repeat`, `noglob`, `nocorrect`, and `-`, though zsh runs `id` | The check above doesn't catch these. The rules have to treat each of these words as one that runs the command after it |
+| `id &!` reads as a Bash background job | Finding 8 covers this form (M03) |
+
+The zsh rows come from zsh's manual and aren't a complete list, so they need a check in zsh. `complete-9f7e.txt` in the saved output has every zsh form we tried.
 
 None of these needs the adapter to scan the command's text to find its structure. Each one looks at a word, a redirect, or a field that Parable has already separated.
 
@@ -224,7 +232,7 @@ These answers come from each issue's own examples. "Would close" means the facts
 | Facts are right, but no rule was tried | #685, #806 |
 | Would close once the rules cover one more case | #561: its five harmless commands were cleared, but both versions also cleared its `bash <<'EOF'` script. The facts were right, since they hold the script's text and the program that reads it |
 | Would close in part | #802: `uv run pytest -k wfctl $ARGS` stays refused, since the text can't show what `$ARGS` holds. #716: a `python -c` script that lists the commands stays refused. #821: no version cleared the harmless dry runs and also refused the zsh forms |
-| Missed today. The facts let a new rule refuse them, and this comes first in the migration | #822, #1154 |
+| Missed today. The facts let a new rule refuse them, and this comes first in the migration | #822, and #1154, whose forms with a variable in front of an option were refused by neither version of the rules |
 | Needs a new rule, not a parser | #1006 |
 | Already refused by today's guard in every form we tried, so check whether they can be closed | #805, #819, #895 |
 | Stays open | #823, which needs zsh's own rules. #963, where Python builds the command from strings |
@@ -234,18 +242,20 @@ No single version of the rules got every example in the first row right. For exa
 
 Some gaps can't be closed by reading a command at all, and need a check at the point of action:
 
-1. **A person-only command run by a script or another language** (#963, and the forms the accepted record lets through). The command itself has to know that a person approved it.
+1. **A person-only command run by a script or another language** (#963, and the forms `prompt-approves-person-commands` lets through). The command itself has to know that a person approved it.
 2. **A review note written by hand** (#806 and #1006). The guard can refuse the forms in those issues, but a script can still write a note. CI would have to tell a real note from a forged one.
 3. **The settings file changed by a program** (#1154). wfctl would have to check the settings when it reads them.
 
 #### 11. The baseline, and what the migration has to reach
 
-These counts combine the 185, the guard tests' commands, and every example from the other issues and the docs, with each command counted once. They leave out the forms the accepted record lets through.
+These counts combine the 185, the guard tests' commands, and every example from the other issues and the docs, with each command counted once. They leave out the 9 forms from finding 1 that the accepted records let through.
 
 | Today's guard | Count | Where |
 | --- | --- | --- |
 | Must-refuse commands missed | 19 of 438 | #1154 (11), #806 (3), #963 (2), #822, #823, and #1006 (1 each) |
 | Harmless commands refused | 66 of 306 | #802 and #803 (8 each), #917 (7), #561 and #807 (5 each), and 33 from other sources |
+
+If the 4 #1154 forms that finding 1 describes count as misses too, today's guard misses 23 of 442.
 
 The cases were chosen because they're hard, so these counts aren't rates for real sessions.
 
@@ -254,10 +264,10 @@ The limits below are proposed. The maintainer settles them in the architecture r
 **Missed commands**
 
 1. All 419 must-refuse commands refused today stay refused, and every existing guard test passes unchanged.
-2. The 15 misses from #1154, #822, and #806 are refused, and #1154's expected-failure tests become ordinary tests. The five forms in #1128's second comment are refused too.
+2. The 15 misses from #1154, #822, and #806 are refused, and #1154's 11 expected-failure tests become ordinary tests. That includes the 3 with a variable in front of an option, which no trial rule has refused yet. The five forms in #1128's second comment are refused too.
 3. The other 4 have their own path. #823 needs zsh's rules, #1006 needs a new rule, and #963 needs a check at the point of action.
 4. At least 100 new must-refuse commands are written before the rules and kept from whoever writes them. None that today's guard refuses is allowed.
-5. A failed reading, an incomplete reading, or a timeout never allows a protected command. A test covers each one, including the input that hangs Parable.
+5. A failed reading, an incomplete reading, or a timeout never allows a protected command. The same goes for an analyzer or a rule list that fails to load, in every check that uses it. A test covers each one, including the input that hangs Parable.
 
 **False refusals**
 
@@ -274,7 +284,7 @@ The maintainer asked for these five answers before approving an architecture. Th
 2. **What owning the code costs over time.** wfctl would own a file of about 11,000 lines from a project that has been quiet since March, including the fix for #420. Each removal makes a later upstream fix harder to apply, so the plan should compare that with the start-up time and the review effort it saves. The lists of programs and options that can run another command also need upkeep, and no parser removes that work.
 3. **How we avoid maintaining two readers permanently.** The criteria for deleting the old readers are under "The migration". The plan should also name the groups of rules, their order, and the issue that tracks each deletion.
 4. **How we measure improvement.** Finding 11 has the baseline and the proposed limits. Every step reports both counts on the same commands, and on new commands that the rules' author hasn't seen.
-5. **What happens to a command that can't be settled by reading it.** A command that could run a protected action keeps its refusal when the reading is incomplete. The forms the accepted record already lets through need a decision on whether they stay. #963's scripts need a check at the point of action, tracked in a separate issue.
+5. **What happens to a command that can't be settled by reading it.** A command that could run a protected action keeps its refusal when the reading is incomplete. The forms the two accepted records already let through need a decision on whether they stay. #963's scripts need a check at the point of action, tracked in a separate issue.
 
 The first import stays unchanged apart from attribution, and any removal is a separate change. The analyzer reports only the facts the guard's rules use. It isn't a general-purpose shell parser, and we don't extend Parable's grammar for forms the guard doesn't need.
 
@@ -291,7 +301,8 @@ Running both readers is temporary. The old reader for a group is deleted when al
 1. With the old reader turned off, the new one refuses every must-refuse command in that group, including the new commands from finding 11.
 2. With the old reader turned off, it refuses no more harmless commands than the two readers did together.
 3. Every saved command where the two readers disagree has an explanation that the maintainer accepted.
-4. No other code calls the old reader.
+4. With the old reader turned off, a command that names a protected action is refused when the analyzer doesn't know one of its programs or options. Until then, the old reader is what keeps that refusal.
+5. No other code calls the old reader.
 
 The PR that meets them deletes the old code, and doesn't keep it as a fallback. The migration ends when none of the 39 functions in finding 9 (944 lines) is left. If a group can't meet the criteria, the old reader stays for that group, and the maintainer decides what happens next.
 
