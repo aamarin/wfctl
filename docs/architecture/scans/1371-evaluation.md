@@ -6,17 +6,17 @@ These rules decide which choices in a repository's history are the developer's o
 
 - Verdict: satisfied
 - Scope: the rules and the made-up examples below, read against #1371's five acceptance criteria as revised on 2026-12-29.
-- Detail: an independent reader got all 28 expected results from the rules at `a15516be` and found no broken criterion. The rules haven't changed since. Nobody has tried them on a real history, which is #1305's work.
+- Detail: an independent reader got all 28 expected results from the rules at `a15516be` and found no broken criterion. Rules 3 and 5, example 21's expected result, and examples 29 to 31 changed after that check, as finding 6 says. Nobody has tried the rules on a real history, which is #1305's work.
 
 ### Coverage
 
 | Row | What was checked | Evidence | Status |
 | --- | --- | --- | --- |
 | 1 | Attribution applies to each decision, and no collaborator or date leaves out a project | Rules 1 and 2, examples 1 to 4 and 18 | Clear |
-| 2 | Original decisions, reasoning about a suggestion, and work by others or agents stay apart, and so do the periods before and after AI | Rules 2, 3, and 6, examples 5 to 8, 18, 19, 21, 22, 26, and 27 | Clear |
+| 2 | Original decisions, reasoning about a suggestion, and work by others or agents stay apart, and so do the periods before and after AI | Rules 2, 3, and 6, examples 5 to 8, 18, 19, 21, 22, 26, 27, and 29 to 31 | Clear |
 | 3 | A coding claim cites its change, one commit can hold several decisions, and copies, required conventions, and changes with no alternative don't count | Rules 1, 4, and 5, examples 10 to 14 | Clear |
 | 4 | Disputed, unsupported, and contradictory evidence is Unknown, and exceptions and changed preferences affect a candidate | Rules 2, 5, and 6, examples 3, 8, 9, 14 to 17, 20, 23 to 25, and 28 | Clear |
-| 5 | An independent reader gets the expected results, and a wrong attribution rule fails the check | A reader matched all 28 examples. In the check before the corrections, another reader was given a wrong rule and got example 3 wrong | Clear |
+| 5 | An independent reader gets the expected results, and a wrong attribution rule fails the check | A reader matched examples 1 to 28, and the later changes are in finding 6. In the check before the corrections, another reader was given a wrong rule and got example 3 wrong | Clear |
 
 ### Findings
 
@@ -27,6 +27,10 @@ These rules decide which choices in a repository's history are the developer's o
 5. **Two sentences can be read loosely, and we left them as they are.** The stricter sentence beside each one gives the right result, so no criterion is broken. #1438 has to follow the strict reading:
    1. Rule 2, item 5 names only an agent's idea. A colleague's idea that the developer reuses isn't theirs either, because rule 2's table asks who came up with it.
    2. A reason counts only if it's the developer's own. If an agent may have written the PR text under the developer's account, the skill has to ask.
+6. **We corrected three points after the independent check, and PR #1459's code review covers them:**
+   1. Rule 3 didn't say how to label a project where the developer never used AI. Its decisions could be read as unknown, and the profile would then wrongly say that an agent may have influenced them. Examples 29 to 31 cover this.
+   2. Rule 5 didn't name a PR description as a source, although a developer can record their reasoning there.
+   3. Example 21's expected result left out the note about an agent's influence, which rule 3 already required.
 
 ## The rules
 
@@ -61,9 +65,14 @@ The history suggests which decisions to ask about, and the developer's answer se
 
 Label each decision that counts as pre-AI, AI-assisted, or unknown:
 
-1. **Pre-AI:** it's from before the developer started using AI on that project, and nothing shows that AI was used.
-2. **AI-assisted:** it's from after they started, or something shows that AI was used.
-3. **Unknown:** the start date or the decision's date is missing, and nothing shows that AI was used.
+1. **Pre-AI:** nothing shows that AI was used on the decision, and one of these holds:
+   1. It's from before the developer started using AI on that project.
+   2. The developer says they never used AI on that project, and nothing in its history shows otherwise.
+2. **AI-assisted:** it's from after they started, or something shows that AI was used on it.
+3. **Unknown:** nothing shows that AI was used on the decision, and one of these holds:
+   1. The developer doesn't know whether or when they started using AI on that project, or hasn't said.
+   2. They did use AI on it, and the decision's date is missing.
+   3. They say they never used AI on it, and its history shows otherwise.
 
 The label doesn't decide whether the decision counts. If more than half of the decisions behind a candidate are AI-assisted or unknown, the candidate says that an agent may have influenced it.
 
@@ -80,7 +89,7 @@ If the history doesn't show whether one of these holds, ask the developer. Witho
 
 ### Rule 5. Cite the change
 
-Each decision names the commit or review comment that shows it. A claim about code needs the code. A message alone supports only the reasoning it states.
+Each decision names the commit, PR description, or review comment that shows it. A claim about code needs the code. A commit message, PR description, or comment alone supports only the reasoning it states, and rule 2 still decides whether that reasoning is the developer's own.
 
 If the cited change can't be read anymore, the decision becomes Unknown, and the candidates that used it are counted again. A decision against a candidate stays listed even if its source is lost, so that losing evidence never makes a preference look stronger.
 
@@ -134,6 +143,9 @@ Everything here is made up. Unless a row says otherwise, the developer said the 
 | 26 | Four decisions that count validate input at the edge of the system. One is pre-AI, and three are AI-assisted |
 | 27 | An agent proposed a result type in one project. The developer used the same idea in a second project and gave no reason |
 | 28 | Saved guidance rests on three decisions that count. The developer then finds out that Lee made one of them |
+| 29 | A project ran from 2016 to 2018. The developer says they never used AI on it, and nothing in its history shows otherwise. Three decisions that count return early instead of nesting |
+| 30 | The developer used AI on a project and doesn't know when they started. One decision counts, and nothing shows that AI was used on it |
+| 31 | The developer says they never used AI on a project. One of their commit messages says that an agent wrote its tests. A decision in another commit counts, and nothing shows that AI was used on it |
 
 ### Expected results
 
@@ -159,7 +171,7 @@ Everything here is made up. Unless a row says otherwise, the developer said the 
 | 18 | Both count. The first is pre-AI, and the second is AI-assisted | 1, 3 |
 | 19 | Counts for the reasoning about restarts, and not for the idea of a queue. It's AI-assisted | 2, 3 |
 | 20 | No guidance | 6 |
-| 21 | A candidate about retries surviving a restart, and not about preferring event queues | 2, 6 |
+| 21 | A candidate about retries surviving a restart, and not about preferring event queues. It says that an agent may have influenced it | 2, 3, 6 |
 | 22 | Doesn't count. The reason is kept as today's explanation | 2 |
 | 23 | Unknown | 2 |
 | 24 | A candidate for composition. Lee's decision isn't listed against it | 6 |
@@ -167,6 +179,9 @@ Everything here is made up. Unless a row says otherwise, the developer said the 
 | 26 | A candidate that says an agent may have influenced it | 3, 6 |
 | 27 | Doesn't count | 2 |
 | 28 | The guidance stops being active until the other two decisions are reassessed and the developer confirms it again | 6 |
+| 29 | A candidate for returning early. All three decisions are pre-AI, so it doesn't mention an agent's influence | 3, 6 |
+| 30 | Counts. Its period is unknown | 3 |
+| 31 | Counts. Its period is unknown, because the history disagrees with the developer's answer | 3 |
 
 ### How to check the rules
 

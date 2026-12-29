@@ -1,5 +1,7 @@
 # Evaluation scan for #1304
 
+**#1371 replaced this report's procedure on 2026-12-29 with the rules in `1371-evaluation.md`.** The report is kept as research. Where it says that #1305 can use the procedure or waits on its four open problems, it describes the earlier plan. #1461 holds the questions that are still open, and #1305 still needs its own approval before it reads real history.
+
 This is an `evaluation`, the kind of scan file written when a branch's result is research. It proposes a reusable method for collecting evidence of how a developer thinks about and solves engineering problems, from every project they authorize. Coverage rows A to L come from the issue's scope and acceptance criteria, and they were written down before any check ran. Rows M to P come from the independent review's requests, rows Q and R from the maintainer's acceptance, rows S to U from the principles the maintainer set after the first code review, row V from the maintainer's later instructions about the two periods, rows W and X from the maintainer's approval of a single procedure, and row Y from the last two reviews. They were added with those changes. Nothing here changes wfctl, designs shared infrastructure, or approves reading anyone's history.
 
 ## Session 2026-12-22
