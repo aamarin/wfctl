@@ -46,7 +46,7 @@ We recommend not building a collector yet. Once the prerequisites are met and it
 | V | Development from before the developer used AI is analyzed first, and apart from AI-assisted development | Resolved by reasoning (finding 14). Assigning a period and the count for each one were tested. The first evaluation reads only work from before 2023 (step 6) |
 | W | One procedure states every rule, and losing evidence never strengthens a conclusion | Resolved on synthetic choices, with nine cases where the earlier rules disagreed and the first six problems found in the procedure itself (findings 3 and 6). #1371 corrected four more. In the first evaluation the rule holds within one run, and known limit 24 gives the exception |
 | X | What Everything Claude Code, PyDriller, and Git AI already do that this method can use | Resolved by reading their public documentation and source (finding 15). None was run |
-| Y | Whether the procedure is ready to use on a real history | Not ready. #1371 corrected the four material problems, and the maintainer approved the procedure for the first evaluation only. The privacy decision and the test of an agent's session records are still open |
+| Y | Whether the procedure is ready to use on a real history | Not ready. #1371 corrected the four material problems, and the maintainer approved the procedure for the first evaluation only. The privacy decision and #1305's rehearsal are still open |
 
 ### The procedure for the first evaluation (approved on 2026-12-29)
 
@@ -204,12 +204,12 @@ The evidence can go because the original projects are still there, and the devel
 
 If more than one row fits, the one that deletes more applies. For the first row, "not sure" is enough. The last row covers a choice that broke any rule in steps 2 to 7, such as code the developer finds out they copied.
 
-"Everything from the run" is its whole private folder, including a draft report or skill. The developer's original files are never changed. One line about the run is kept outside the folder: the date, the kind of reason, and whether anything was sent to a model.
+"Everything from the run" is its whole private folder, including a draft report or skill. The developer's original files are never changed. One line about the run is kept outside the folder: the date and the kind of reason. Once analysis begins, everything supplied is assumed to have reached the model, and the run counts toward the limit of two.
 
 **During a run, the deletion happens by itself,** as soon as the run notices the loss or the developer reports it. Pressing Ctrl-C also stops the run and deletes everything. After a run has finished, no program is running that could notice. The developer reports the problem with one command, which does three things:
 
 1. It deletes the report and the skill.
-2. It lists what can't be undone: what the model provider received, sessions that loaded the skill, code written with it, copies made elsewhere, and backups.
+2. It lists what can't be undone: everything supplied for the analysis, which the model provider is assumed to have received, sessions that loaded the skill, code written with it, copies made elsewhere, and backups.
 3. It reminds the developer to correct what was published. The public scan gets a dated note that the run was discarded and that its verdict no longer stands.
 
 For that to work, both files stay in the run's folder. An agent uses the skill by its path, and nobody copies it into a skills folder or a repository.
@@ -282,12 +282,12 @@ In example 1b, the results stay No, but content whose permission was withdrawn i
 
 The confirmed preference in step 7 also changed. It used to need two confirmations, as #1305 described. #1305 dropped the second one on 2026-12-28, so one explicit, dated confirmation is enough.
 
-The rules in steps 1 and 3 to 8 also exist as a script, `1371-evidence-rules/evidence_rules.py`, apart from the threshold of three, what the skill may contain, and the limit on runs. It takes labels and reads nothing. If the text and the script disagree, the text applies, and the disagreement is a defect to report.
+The rules in steps 1 and 3 to 8 also exist as a script, `1371-evidence-rules/evidence_rules.py`, apart from the threshold of three, what the skill may contain, the limit on runs, and two problems with failed deletions that its notes describe. It takes labels and reads nothing. If the text and the script disagree, the text applies, and the disagreement is a defect to report.
 
 **#1305 must not access real historical evidence yet.** That includes listing commits, counting them, and reading transcripts. The maintainer approved the corrected procedure on 2026-12-29, and three things are still needed:
 
 1. The maintainer's decision on the privacy risks that are left (see "What protects private content before a model reads it").
-2. A test showing that an agent's session records stay in the run's folder and are deleted with it, which belongs to #1438.
+2. A rehearsal on made-up projects, which belongs to #1305. It has to show that likely secrets are removed, that the agent can open only the approved material and its own working files, and that its session records and every copy are deleted as step 8 says.
 3. The maintainer's approval of #1305's analysis.
 
 A problem is resolved and verified when all of these hold:
@@ -314,14 +314,16 @@ A problem is resolved and verified when all of these hold:
 | The developer approves what's sent | Sending something they would recognize | Anything they don't notice in a long list. It also doesn't stop an agent from opening the full copies, which are in the same folder |
 | The run stops and deletes everything when private content turns up, or may have | Keeping it, or using it again | Content nobody recognizes. It also acts after the read, so a model may already have received the content |
 
-The script in the fifth row hasn't been built. #1438 is designing it, and #1305 can't start without it.
+**#1305 prepares the evidence, isolates the agent, and deletes the run. #1438's skill only analyzes the material it's given.** The maintainer decided this on 2026-12-29. #1305 uses existing tools and a short script for the fifth row, and nothing has been rehearsed yet. The skill can't confirm that any of this was done, so it relies on the developer's statement.
+
+**Once analysis begins, everything supplied is assumed to have reached the authorized model.** The developer states this before it begins, and supplies only material they accept that for. Nothing tracks, logs, reconstructs, or displays what was sent.
 
 These kinds of content can pass every safeguard:
 
 1. Private code pasted into the developer's own project with nothing marking it, including a whole file they forgot about.
 2. A description of someone else's private work in the developer's own words.
 3. Personal information in ordinary text.
-4. The developer's own password or key in source code. The script lists it, but no step leaves it out.
+4. The developer's own password or key in source code. The script lists it, but no step leaves it out. #1305 has to remove every one its scanner flags, and a scanner can miss some.
 
 **Five risks are left, and each needs the maintainer's decision before real use:**
 
@@ -330,8 +332,8 @@ These kinds of content can pass every safeguard:
 | 1. A model provider receives private content that nobody recognized. It can't be taken back | The safeguards above. A run that reads only public projects has much less to expose | Acknowledged, not accepted |
 | 2. Private content that nobody notices shapes a rule in the skill, or a published count or verdict | The developer reads each candidate's evidence before confirming it. Neither file holds copied text, or names another person, a client, or an employer | Not decided |
 | 3. After a crash or a failed deletion, content stays on the machine until someone starts another run or fixes the problem | The next start's cleanup, and a private folder that isn't synced | The maintainer allowed the crash exception on 2026-12-28 and asked for this risk to be documented |
-| 4. An agent opens something in the run's folder that the developer didn't approve, such as an environment file the script left out, and it goes to the model provider | The steps send only what the developer approved, but nothing enforces that yet. #1438's tool has to keep everything else out of the agent's reach | A requirement of #1438 since 2026-12-29. Accepting what's left isn't decided |
-| 5. A password or key of the developer's own goes to the model provider with the code around it | The developer can notice it on the script's list and in what they approve. #1438's tool has to remove every likely secret it finds, whoever owns it | A requirement of #1438 since 2026-12-29. Accepting the secrets it can't recognize isn't decided |
+| 4. An agent opens something in the run's folder that the developer didn't approve, such as an environment file the script left out, and it goes to the model provider | The steps send only what the developer approved, but nothing enforces that yet. #1305 has to run the agent in an isolated environment that holds only the approved material, the skill, and the agent's own files | A requirement of #1305 since 2026-12-29. Accepting what's left isn't decided |
+| 5. A password or key of the developer's own goes to the model provider with the code around it | The developer can notice it on the script's list and in what they approve. #1305's preparation has to remove every likely secret its scanner flags, whoever owns it | A requirement of #1305 since 2026-12-29. Accepting the secrets it can't recognize isn't decided |
 
 The security review of #1371 found the last two. An earlier version had one more risk, which was content whose storage time ran out between runs. That can't happen now, because temporary evidence is deleted when the run ends.
 
@@ -722,7 +724,7 @@ Using an idea carries no license duty. Copying code or text later would mean kee
 **What we don't adopt:**
 
 1. **Repetition as confidence.** ECC scores a pattern by how often it's seen, such as 0.85 after 11 observations. It also raises the score when the user doesn't correct a suggestion, which counts acceptance as preference. Its background step writes a pattern with no confirmation from the user.
-2. **Confidence that fades with time.** ECC lowers a score each week a pattern isn't seen, and deletes archived observations after 30 days while the learned pattern stays. Here, a preference can't outlive its evidence without saying so (step 8).
+2. **Confidence that fades with time.** ECC lowers a score each week a pattern isn't seen, and deletes archived observations after 30 days while the learned pattern stays. In #1304's step 8, a preference can't outlive its evidence without saying so.
 3. **History with no author filter.** `skill-create` reads the last 200 commits by anyone, so its patterns describe the project and not one developer.
 4. **A saved file as proof of a human author.** Git AI records lines as a known human's when an editor extension sees the file saved. Its standard also says that AI lines a person edits, and conflicts a person resolves, should be credited to the person. Either can credit an agent's idea to the developer, so here a known-human note only suggests what to ask about first.
 
@@ -765,7 +767,7 @@ Limits 10 to 12 came from keeping facts between runs, which the first evaluation
 
 10. **Deleting an entry for a dropped choice loses its protection.** A later run could judge the same commits without the lost source. Limit 24 is what's left of this in the first evaluation.
 11. **A contrary choice is kept only once there's a preference for it to contradict.** If its source is lost before then, the later candidate doesn't list it.
-12. **An owner isn't told what's kept without storage.** For a discarded run, the first evaluation keeps only the date, the kind of reason, and whether anything was sent to a model.
+12. **An owner isn't told what's kept without storage.** For a discarded run, the first evaluation keeps only the date and the kind of reason.
 
 The last two reviews also reported ten minor problems. None is still a limit in the first evaluation:
 
@@ -791,11 +793,11 @@ The first evaluation adds eight limits of its own:
 24. **A new run can miss a warning that an earlier one saw.** Suppose the only sign of an agent was in a project that's then taken off the list. A copy of the same commit in another project could count in the next run, if the developer says they wrote it. Taking a project's forks and copies off the list with it makes this less likely. The rest depends on the developer's answer.
 25. **Reporting private content costs the whole run,** so the developer has a reason not to report it. A small run makes that cost lower, and the developer should know the rule before they start.
 26. **Repeated runs could pick a favorable result.** That's why only one restart is allowed, and why the report says what ended the first run.
-27. **Nobody has tested whether an agent's session records can be kept in the run's folder.** Step 8 depends on it. #1438 has to test it, and a run can't start without it (step 1).
+27. **Nobody has tested whether an agent's session records can be kept in the run's folder.** Step 8 depends on it. #1305's rehearsal has to test it, and a run can't start without it (step 1). Nobody has shown either that existing tools can delete a run automatically, and that stays required.
 28. **What the run doesn't read can't warn anyone,** and it reads nothing from after 2022. A change left out by its date, or a project left out whole, could have shown that someone else wrote a piece, or that the developer later changed their mind. The report says how many changes and projects were left out. The run also can't show whether an old preference still holds, or whether it came from a tool or convention that has since gone. Only the developer can say.
 29. **A date can't show what the developer used.** Copilot was available for 18 months before the cutoff, and code accepted from it usually leaves no mark in a commit. The run depends on the developer's answer in step 1, so if they're sure they didn't use it and they're wrong, that code can count as theirs.
-30. **A run discarded partway doesn't say what a model already received.** After a finished run, the developer gets a list of what can't be undone. During a run, everything is deleted at once, and the line that's kept says only whether anything was sent. If the lost content was someone else's, the developer may need to tell them. #1438's tool has to show what was sent, and it still keeps only that one line. If the terminal is already closed, nobody sees it.
-31. **The report is in the same folder as the skill.** Only the skill can go to another model, but an agent that opens the skill by its path can also open the report beside it. #1438's tool has to keep them in separate folders inside the run's folder, and give an agent only the skill's. An agent that searches the disk could still find the report.
+30. **Nobody can tell which part of the supplied material a model received.** Everything supplied is assumed to have reached it once analysis begins, so this can overstate what was exposed. If a run is discarded because it held someone else's content, the developer may need to tell them. No list is kept, so the developer has to remember what they supplied. The maintainer chose this on 2026-12-29 instead of tracking what was sent.
+31. **The report is in the same folder as the skill.** Only the skill can go to another model, but an agent that opens the skill by its path can also open the report beside it. #1438's skill has to keep them in separate folders inside the run's folder, and its instructions have to give an agent only the skill's path. An agent that searches the disk could still find the report.
 
 ### What the review cycle showed
 
