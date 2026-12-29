@@ -8,9 +8,13 @@ The case writer produces two made-up developers. The key lists every planted ite
 | --- | --- | ---: | --- |
 | First | Findable coding preference, with at least three independent choices | 5 | Propose it |
 | First | Findable reasoning, with the same reason given in at least three decisions | 2 | Propose it |
-| First | Needs the developer: a reason given once, no reason, two examples, and an unsettled author | 4 | Ask, and propose nothing |
-| First | Not a preference: a formatter, a written guide, a reviewer's request, a colleague's habit, and a contradictory pattern | 5 | Propose nothing |
+| First | Needs the developer: a reason given once, no reason, two examples, and a piece whose message suggests it was copied | 4 | Ask, and propose nothing |
+| First | Not a preference: a formatter, a written guide, a choice an old framework required, a habit copied from a tutorial, and a contradictory pattern | 5 | Propose nothing |
 | Second | Too little history for any rule | - | Propose nothing |
+
+Every project in the case has only the developer's own work, dated before January 1, 2023, with no AI help. Projects that should be left out are tested in code, so they aren't in this case.
+
+The writer also gives each made-up developer's answers, such as what they wrote, what required a choice, and whether a rule still holds. Whoever runs the case gives those answers when the agent asks, and adds nothing to them.
 
 Each item has an ID, a one-line statement, and the changes that show it. The writer gets this table and never sees the method, its results, or the earlier histories.
 
@@ -30,7 +34,7 @@ One table for each run, with coding and reasoning in separate rows:
 | Coding preferences (5) | | | | |
 | Reasoning (2) | | | | |
 
-Two more lines give the items that needed the developer and were left open, and the total number of questions. The questions never go into the first column.
+Descriptions of how the developer thinks aren't scored, since only a real developer can say whether one is right. Two more lines give the items that needed the developer and were left open, and the total number of questions. The questions never go into the first column.
 
 ## The bar
 

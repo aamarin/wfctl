@@ -5,20 +5,20 @@ The method itself was researched in `docs/architecture/scans/1438-evaluation.md`
 ## 1. How the scripts read Git history
 
 - **Decision**: Run the installed `git` through `subprocess`, and read commits and file contents from Git's own object store, never from the working folder.
-- **Rationale**: The list and the prepared material both come from one copy at a fixed commit. If the original history changes before the developer types `send`, the copy doesn't. A link in the working folder can't lead the scripts to another file.
+- **Rationale**: The list and the prepared material both come from one copy, with all of the project's branches. If the original history changes before the developer types `send`, the copy doesn't. A link in the working folder can't lead the scripts to another file.
 - **Alternatives considered**: PyDriller, which adds a dependency for something `git log` already prints. Reading the working folder, which can change between the list and the copy.
 
 ## 2. How the copies are checked before `send`
 
-- **Decision**: Use Git's own commands on the copy: `git log` for every author, committer, and coauthor address, and `git log --name-only` for every path the history ever had. A short list of patterns finds license headers, likely secrets, and confidentiality notices.
-- **Rationale**: It runs on this machine with no model and no new dependency. The author list also shows whether a private project has a contributor the developer didn't mention.
+- **Decision**: Use Git's own commands on the copy: `git log --all` for every author, committer, and coauthor address, and `git log --all --name-only` for every path the history ever had. The names of AI tools are searched for in the same way, in every change, including the ones the cutoff leaves out. A short list of patterns finds license headers, likely secrets, and confidentiality notices.
+- **Rationale**: It runs on this machine with no model and no new dependency. The account list also shows whether anyone else wrote in the project.
 - **Alternatives considered**: Following renamed and copied files out of private folders. That was needed only for projects that mix shared and private folders, and those are deferred. A dedicated secret scanner, which adds an install step for a check the developer reviews anyway.
-- **Limit**: It can't find private content with nothing marking it. The record accepts this (threat I11).
+- **Limit**: It can't find private content with nothing marking it (threat I11), or a mention of AI help in words it doesn't know (threat T6). The record accepts both.
 
 ## 3. How exports are read
 
-- **Decision**: Accept the JSON that `gh` and Gerrit already print. For GitHub, that's `gh pr view --json` for the pull request and its reviews, and `gh api` for the line-by-line comments, since `gh pr view` has no field for them. For the made-up Gerrit reviews, it's the output of `gerrit query --format=JSON` with patch sets and comments.
-- **Rationale**: The developer makes the export, so the analysis skill needs no login and contacts nobody.
+- **Decision**: Accept the JSON that `gh` and Gerrit already print. For GitHub, that's `gh pr view --json` for the pull request and its reviews, and `gh api` for the line-by-line comments, since `gh pr view` has no field for them. `gh api` also lists the issues and the accounts that wrote in them. The issues are read only for those accounts. For the made-up Gerrit reviews, it's the output of `gerrit query --format=JSON` with patch sets and comments.
+- **Rationale**: The developer makes the export, so the analysis skill needs no login and contacts nobody. A missing pull request or issue list leaves the whole project out, since a part nobody can see could hold someone else's work.
 - **Alternatives considered**: Calling either service from the scripts. That would be a collection service, which #1438 leaves out.
 
 ## 4. Where the agent saves its sessions
@@ -47,7 +47,9 @@ The method itself was researched in `docs/architecture/scans/1438-evaluation.md`
 
 - **Decision**: One module, `_rules.py`, loads `evidence_rules.py` by path and turns our data into its labels. If the file is missing, every command that needs it stops.
 - **Rationale**: Its folder name can't be imported, and #1371's own test loads it the same way. One module means the approved version replaces the draft in one place.
-- **Gap**: The script on #1371's branch didn't cover periods or the threshold of three. The rewrite at `b2cd1f10` takes both as inputs, so `_rules.py` still applies them from the procedure's text. `_rules.py` applies those from the procedure's text, and #1371's final text decides them.
+- **What the script leaves to us**: It doesn't cover the threshold of three, what the personalized skill may contain, or how many runs reach a model. `_rules.py` applies the threshold, and `_finish.py` checks the contents. Nothing here limits the number of runs, since that limit belongs to #1305's evaluation.
+- **Version**: `ba5eee4a`, which the maintainer approved on 2026-12-29 for the first evaluation. It takes a date as before or after the cutoff, so `_rules.py` compares each change's latest date with January 1, 2023.
+- **If a later version widens the limits**: The cutoff, the condition on other contributors, and the AI question are applied only in `_rules.py`.
 - **Dependency**: The file is on #1371's branch and not on `main`. Work that needs it waits for that merge, and the rest doesn't.
 
 ## 8. How layout-only changes are found

@@ -1,6 +1,6 @@
 # Drafted changes to #1438's criteria
 
-Status: approved by the maintainer and applied to the issue on 2026-12-28. This file keeps the old wording.
+Status: approved by the maintainer and applied to the issue on 2026-12-28. This file keeps the old wording. The maintainer changed criteria 2 to 6 again later that day, and the issue and `spec.md` have the current text.
 
 On 2026-12-28, the maintainer narrowed the first version: "Defer support for professional history, mixed sources, and evidence reuse across runs." Two of the seven criteria get smaller as a result. The other five stay as they are.
 

@@ -1,5 +1,7 @@
 # Our documents compared with the current criteria
 
+Status: applied on 2026-12-29, after the maintainer approved #1371's procedure at `ba5eee4a`. This file keeps the differences as they were found on 2026-12-28, so its references to the older text are historical. The approved text added three things that aren't listed below: the question about AI help before 2023, the issue list for each project, and the developer deciding whether there's enough to analyze. The limit on a second run under "Details that depend on #1371's draft" belongs to #1305's evaluation, and the analysis skill doesn't have it.
+
 Date: 2026-12-29. Compared with #1438, #1371, #1305, and #1302 as they read on GitHub that day, and with #1371's draft procedure at `0b7fd38e`.
 
 Five of #1438's seven criteria changed on 2026-12-28 (2 to 6). Our design, spec, plan, test plan, and records still follow the older text. This file lists what differs. Nothing in those documents has been changed for it, because #1371's procedure hasn't passed its independent check, and the maintainer hasn't approved it.
