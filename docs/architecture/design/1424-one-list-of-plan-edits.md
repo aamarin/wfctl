@@ -33,10 +33,13 @@ Scenarios 2 and 9 import `edits_of` from scenario 5's file, as scenario 6 does. 
 
 The list moves to its own module, `live_scenarios/scenarios/_plan_edits.py`. It gives every edit in order, with its time, the lines it added and removed, and a note when one saved change may be more than one edit. It never says whether an edit was a fix.
 
-The note appears when the file edits alone don't account for a saved change, in either of these cases:
+The note appears when at least two calls could have made a saved change, and the evidence doesn't show how each one changed the plan. That happens in three cases:
 
-1. A file edit was made since the last saved change, so something else changed the plan too.
-2. At least two shell commands could have made the change. A command counts if it was running between the watcher's last two looks and isn't one that's known to leave files alone, whether or not its text names `plan.md`. One that runs in the background counts until the session ends.
+1. Repeating the file edits doesn't give the saved text, so something else changed the plan too.
+2. A `Write` gives the saved text and a shell command was running too. A `Write` replaces the whole file, so it hides what the command did.
+3. A subagent made one of several file edits. The time a call started doesn't show when it wrote the file.
+
+A shell command counts if it was running between the watcher's last two looks and isn't one that's known to leave files alone, whether or not its text names `plan.md`. One that runs in the background counts until the session ends.
 
 The note names each call's tool and time, and says that the order is unknown.
 
