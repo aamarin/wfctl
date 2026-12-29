@@ -29,7 +29,8 @@ def test_a_test_file_outside_the_suite_cannot_write_to_the_real_private_folder(t
     probe = tmp_path / "elsewhere" / "test_probe.py"
     probe.parent.mkdir()
     probe.write_text(_OUTSIDE.format(home=str(home)))
-    env = {k: v for k, v in os.environ.items() if k not in ("XDG_STATE_HOME", "PYTEST_ADDOPTS")}
+    ours = ("XDG_STATE_HOME", "WFCTL_TESTS_CHOSE_STATE_HOME", "PYTEST_ADDOPTS")
+    env = {k: v for k, v in os.environ.items() if k not in ours}
 
     ran = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--basetemp={tmp_path / 'base'}",
