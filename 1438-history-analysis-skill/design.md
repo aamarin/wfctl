@@ -66,7 +66,7 @@ The maintainer approved the first design on 2026-12-28, with its three limits, a
 3. **The scripts** decide whether a quote is real, whether a choice is allowed to count, and whether a run's evidence is gone. The agent would be checking its own work.
 4. **The agent** proposes patterns, hypotheses, and questions, and records the developer's words. It can't approve anything.
 
-The two records below hold these decisions with their threat models. Both are proposed, and wait for the maintainer. The second one replaces `developer-confirms-run-preferences.md`, which they accepted on 2026-12-28, before the criteria changed:
+The two records below hold these decisions with their threat models. The maintainer accepted both on 2026-12-29. The second one replaces `developer-confirms-run-preferences.md`, which they accepted on 2026-12-28, before the criteria changed:
 
 - `docs/architecture/history-use-follows-permission.md`
 - `docs/architecture/developer-approves-saved-guidance.md`

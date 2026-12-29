@@ -404,4 +404,5 @@ SC-005 and SC-006 are the proposed bar for the paid runs. The maintainer can cha
 
 - They approved the procedure at `ba5eee4a` for the first evaluation, with its documented limits: https://github.com/aamarin/wfctl/issues/1371#issuecomment-8169843671.
 - They asked for one update of every document against the current criteria, and for the analysis skill's lasting rules to stay separate from the limits of the first evaluation. The table near the top of this spec does that. No command limits how many times a developer can run the analysis.
-- The confirmation record's threat model changed, so `developer-approves-saved-guidance.md` replaces it, once the maintainer accepts it. `history-use-follows-permission.md` was still proposed, so it was edited in place.
+- The confirmation record's threat model changed, so `developer-approves-saved-guidance.md` replaces it. `history-use-follows-permission.md` was still proposed, so it was edited in place.
+- They accepted both records later the same day. Accepting the permissions record doesn't accept the privacy risk of reading real history, which #1305 asks for separately.

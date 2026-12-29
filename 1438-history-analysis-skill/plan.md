@@ -35,7 +35,7 @@ This repository has no constitution, so the gates come from `AGENTS.md`, the acc
 - [x] A failing test is committed before the code that makes it pass (`testing-policy.md`).
 - [x] Nothing installs for every wfctl user (`design/1438-history-analysis-own-folder.md`).
 - [x] Private output stays outside anything wfctl pushes (`review-reports-stay-local.md` is the closest precedent).
-- [ ] Both level-2 records are accepted. `history-use-follows-permission` and `developer-approves-saved-guidance` are both `proposed`. The second one replaces `developer-confirms-run-preferences`. Only the maintainer accepts them. **The plan review and the tasks don't start until then.**
+- [x] Both level-2 records are accepted. The maintainer accepted `history-use-follows-permission` and `developer-approves-saved-guidance` on 2026-12-29. The second one replaces `developer-confirms-run-preferences`.
 - [x] The limits of the first version and of #1305's evaluation are kept apart from the skill's lasting rules (see the table in `spec.md`). `_rules.py` applies the first kind, and nothing here enforces the second.
 
 ### Who decides what

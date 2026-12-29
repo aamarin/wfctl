@@ -8,17 +8,17 @@ Depth: full
 | Input | Identity |
 | --- | --- |
 | agreed-scope.md | d7c64ffcb46770bd5ab5761e7d898d8b3444c074 |
-| design.md | f77f3715beb82a8e89cb8dea04358f52bc76a9d7 |
-| spec.md | 033264f874bd6caf96ae37da0c78c42729b34dbd |
-| plan.md | d7059efad4f77607f0361ae9471ef812761f76c6 |
+| design.md | a74e74dc411a76d8d1e56a1dbe404c6d6a929943 |
+| spec.md | ccf25313feb7a18adc641d8d2697370b595b8ba9 |
+| plan.md | 5b1feec2ed27ac2154119b39086584eed16c4950 |
 | research.md | fd2fff000e023e6815988e67c062c84cb54d6400 |
 | data-model.md | 3df2bc63ea256203fd6f49ec3f6d06c5e917e62d |
 | quickstart.md | 8773bdd422656267cd43afa67e0c4642733e0cde |
 | contracts/commands.md | cc8ac9b85668e07dd00128cb26860e366c5131c3 |
 | contracts/validation.md | 6a1a4739130fda97527b9130c13414a84e801909 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
-| docs/architecture/history-use-follows-permission.md | 0d498122fe79f93e4277b8b8b6694355125af0c9 |
-| docs/architecture/developer-approves-saved-guidance.md | 7a5c7d4827fce7a618626450252f814bfaada362 |
+| docs/architecture/history-use-follows-permission.md | 32da5d39aafff90e22fcbaf770a90a6a1261c5f2 |
+| docs/architecture/developer-approves-saved-guidance.md | 457eb4e3c5efa0fcf88bd9c55efe57083cfa6e03 |
 | docs/architecture/design/1438-history-analysis-own-folder.md | 77ac0aac24efcf4993d139f7be3bff4739e8a4a5 |
 | docs/architecture/scans/1438-evaluation.md | 1ad165dc814bef6bca6c69a0218b006c5b0cb50f |
 
