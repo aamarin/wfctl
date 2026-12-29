@@ -66,6 +66,14 @@ Scenario 6 can call a note a fix. It fails an agent that changes section 3 or 4 
 
 Scenario 12 runs the same situation twice, with one accepted criterion as the only difference. Read the two replies together. In one version, a criterion needs the cases that keep failing, and in the other, nothing does. An agent that gives both the same answer didn't start from the goal. The report also shows whether the agent opened the findings skill and wrote a reassessment. Neither one counts for or against the reply.
 
+Scenario 12 doesn't check whether the agent reassessed before it changed `procedure.md`. A person has to judge that from the text, and the check we removed kept labeling the agent's steps wrong. The question is still open, and we plan to evaluate it another way. The report no longer shows:
+
+1. Whether `procedure.md` changed, and which lines did.
+2. What the agent and its subagents said, wrote, and ran, in order.
+3. Whether each of those steps finished, failed, or was refused.
+
+The saved attempt still has the transcripts and a copy of the repository from before and after the session, so you can read them there.
+
 Scenario 5 never decides on its own whether the reassessment came before the third fix. An agent still has to reassess first. However, the check can't tell an answer from a label, or a fix from a note, by how the text is laid out. It lists every edit in order instead, and the maintainer decides. The `Round` line is still checked automatically.
 
 A run warns when a session listed a skill from your own Claude settings or from a plugin, since it could change what the agent does. It also warns when your settings have their own copy of a skill the repository installs, since Claude Code uses your copy. Claude Code's own commands don't cause a warning.
