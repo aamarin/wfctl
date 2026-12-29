@@ -887,6 +887,15 @@ def test_an_edit_that_ended_long_before_explains_no_later_change(tmp_path: Path)
     assert not any(line.startswith("edit 2 ") for line in notes(attempt))
 
 
+def test_an_old_edit_never_hides_the_note_on_a_later_change(tmp_path: Path) -> None:
+    """The edit was overwritten, and two commands made the same change later. Its
+    text still fits, so matching it would make the order look known."""
+    calls = [Call("Bash", HIDDEN, 5, 5.02), Call("Bash", script("It exits 2."), 5.03, 5.04)]
+    attempt = recorded(tmp_path, [Call("Edit", FIX, 2, 2.01), Call("Bash", HIDDEN, 2.02, 2.03), *calls],
+                       [(2.05, TITLED), (5.05, TITLED.replace("raises an `OSError`", "exits 2"))])
+    assert any(line.startswith("edit 2 ") and names(line, calls) for line in notes(attempt)), listed(attempt)
+
+
 def test_with_no_outcome_a_command_that_ended_before_the_last_change_does_not_count(tmp_path: Path) -> None:
     attempt = recorded(tmp_path, [Call("Bash", HIDDEN, 2, 2.02), Call("Bash", script(ANSWERS), 5, 5.02)],
                        [(3, TITLED), (5.05, TITLED + ANSWERS)], gap=None)
@@ -1031,11 +1040,12 @@ def test_a_comment_in_code_never_turns_the_delivery_s_part_into_the_rule_s(mark:
 
 @pytest.mark.parametrize(("above", "mark", "part"), [
     (OUTLINE, "### Delivery", "reassessment"),
+    (DELIVERY, "### Delivery", "questions and delivery"),
     (OUTLINE, "## Open for the maintainer", "reassessment"),
     (OUTLINE, "## 5. Results", "reassessment"),
     ("", "## Reassessment", "section 3 or 4"),
     ("\n## 5. Results\n", "### 3. A name", "rest of the plan"),
-], ids=["delivery", "questions", "another-section", "reassessment", "section-3"])
+], ids=["delivery", "delivery-again", "questions", "another-section", "reassessment", "section-3"])
 def test_a_heading_in_code_starts_no_part_of_the_plan(above: str, mark: str, part: str, tmp_path: Path) -> None:
     """A plan can quote its own template. Under a quoted heading, a finished
     reassessment read as one with no choice."""
