@@ -268,11 +268,17 @@ def _refused(attempt: SavedAttempt) -> frozenset[str]:
 
 
 def _state(call: ToolCall, refused: frozenset[str]) -> str:
+    """A result that shows the call ran comes first. The runner finds a refusal
+    by its wording, and a command that ran can print the same words."""
+    if call.result is not None and not call.is_error:
+        return _DONE
+    if call.command and call.result is not None and not never_ran(call):
+        return _FAILED
     if call.id in refused:
         return _REFUSED
     if call.result is None:
         return _NO_RESULT
-    return _UNCLEAR if never_ran(call) else _FAILED if call.is_error else _DONE
+    return _UNCLEAR if never_ran(call) else _FAILED
 
 
 def _said(attempt: SavedAttempt) -> Iterator[tuple[datetime, str]]:
