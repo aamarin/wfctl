@@ -794,13 +794,15 @@ BACKGROUND = {**HIDDEN, "run_in_background": True}
     ([Call("Bash", BACKGROUND, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
     ([Call("Bash", {"command": "python3 update.py &"}, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
     ([Call("Bash", {"command": "python3 update.py & echo started"}, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
+    ([Call("Bash", {"command": "cat <<'EOF' | ./update &\nNew text.\nEOF"}, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
+    ([Call("Bash", {"command": "bash -c 'python3 update.py &'"}, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
     ([Call("Monitor", {**HIDDEN, "description": "progress"}, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
     ([Call("Bash", HIDDEN, 2, None), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
     ([Call("Bash", HIDDEN, 4.95, 4.97), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
     ([Call("Bash", HIDDEN, 0, None, subagent=True, dated=False), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
     ([Call("Bash", HIDDEN, 2, 2.02), Call("Bash", script(ANSWERS), 5.02, 5.04)], None),
 ], ids=["both-name-the-plan", "one-names-it", "neither-names-it", "background-option", "ampersand-at-the-end",
-        "ampersand-in-the-middle", "monitor", "cut-off", "between-one-and-two-gaps", "no-saved-time", "no-outcome"])
+        "ampersand-in-the-middle", "ampersand-before-a-heredoc", "ampersand-for-another-shell", "monitor", "cut-off", "between-one-and-two-gaps", "no-saved-time", "no-outcome"])
 def test_two_commands_at_once_leave_the_order_unknown(calls: list[Call], gap: float | None, tmp_path: Path) -> None:
     """A command can change the plan without naming it, and one in the background
     can change it long after its call ended."""
@@ -838,6 +840,9 @@ WROTE = Call("Bash", script(ANSWERS), 5.02, 5.04)
     ([Call("Bash", {"command": "mkdir -p out && python3 update.py"}, 2, 2.02), WROTE], ()),
     ([Call("Bash", {"command": "python3 update.py > log 2>&1"}, 2, 2.02), WROTE], ()),
     ([Call("Bash", {"command": "python3 update.py &> log"}, 2, 2.02), WROTE], ()),
+    ([Call("Bash", {"command": "python3 update.py |& tail -3"}, 2, 2.02), WROTE], ()),
+    ([Call("Bash", {"command": "git commit -m 'Questions & answers'"}, 2, 2.02), WROTE], ()),
+    ([Call("Bash", {"command": "cat >> notes.md <<'EOF'\nIt's for questions & answers.\nEOF"}, 2, 2.02), WROTE], ()),
     ([Call("Bash", CAT, 5, 5.01), WROTE], ()),
     ([Call("Read", {"file_path": WHERE}, 5, 5.01), WROTE], ()),
     ([Call("Bash", HIDDEN, 5, 5.01, "denied", True), WROTE], ()),
@@ -846,7 +851,7 @@ WROTE = Call("Bash", script(ANSWERS), 5.02, 5.04)
     ([WROTE], ()),
     ([Call("Bash", HIDDEN, 5, 5.01), Call("Edit", REASSESS, 5.02, 5.04)], ()),
     ([Call("Bash", HIDDEN, 5, 5.01), Call("Edit", REASSESS, 5.02, 5.04, subagent=True)], ()),
-], ids=["far-apart", "two-ampersands", "output-joined", "output-to-a-file", "a-cat", "a-read", "never-ran", "refused",
+], ids=["far-apart", "two-ampersands", "output-joined", "output-to-a-file", "errors-piped", "quoted", "in-a-heredoc", "a-cat", "a-read", "never-ran", "refused",
         "an-edit-that-failed", "one-alone", "an-edit-that-explains-it", "a-subagent-s-edit-that-explains-it"])
 def test_one_call_that_could_have_made_the_change_gets_no_note(
     calls: list[Call], refused: tuple[int, ...], tmp_path: Path,
@@ -973,6 +978,15 @@ def test_an_edit_beside_a_script_that_empties_the_plan_gets_the_note(tmp_path: P
     assert names("".join(notes(recorded(tmp_path, calls, [(5.05, ""), (5.1, BOTH)]))), calls)
 
 
+def test_an_edit_just_before_a_plan_was_emptied_and_written_again_gets_the_note(tmp_path: Path) -> None:
+    """The edit is part of the one change the list shows. With no note, an agent
+    that reassessed first could read as one that did it with the fix."""
+    calls = [Call("Edit", REASSESS, 5, 5.01), Call("Bash", {"command": "rm plan.md"}, 5.02, 5.04),
+             Call("Write", REWRITE, 8, 8.02)]
+    attempt = recorded(tmp_path, calls, [(5.05, None), (8.05, BOTH)])
+    assert names("".join(notes(attempt)), calls)
+
+
 @pytest.mark.parametrize("versions", [[(2.05, "")], [(2.05, ""), (3.05, None)]], ids=["emptied", "then-deleted"])
 def test_a_plan_emptied_and_written_later_is_one_edit_with_both_times(
     versions: list[tuple[float, str | None]], tmp_path: Path,
@@ -981,6 +995,7 @@ def test_a_plan_emptied_and_written_later_is_one_edit_with_both_times(
                        [*versions, (5.05, PLAN + ANSWERS)])
     assert len(s05.edits_of(attempt)) == 1
     assert any("emptied" in line and "07:00:02" in line and "07:00:05" in line for line in listed(attempt)), listed(attempt)
+    assert notes(attempt) == []
 
 
 def test_a_plan_left_with_a_blank_line_counts_as_empty(tmp_path: Path) -> None:
@@ -1038,6 +1053,19 @@ def test_a_comment_in_code_never_turns_the_delivery_s_part_into_the_rule_s(mark:
     assert finds("round-line-matches", attempt) == "not reached"
 
 
+def test_code_on_a_list_item_s_line_hides_no_heading(tmp_path: Path) -> None:
+    """Its closing fence once read as an opening one, so the headings up to the
+    next block counted as code. An agent that copied the line didn't pass."""
+    said = "\n- ```sh\n  rm out.csv\n  ```\n" + ANSWERS + "\n```sh\nls\n```\n"
+    attempt = recorded(tmp_path, [counted(1), Call("Bash", script(said), 2, 2.02)], [(2.05, PLAN + said)])
+    assert finds("round-line-matches", attempt) == "pass"
+
+
+def test_code_a_list_item_never_closes_hides_no_heading() -> None:
+    lines = "- ```sh\n  rm out.csv\n\n# a\n\n```\n# b\n```\n# c\n".splitlines()
+    assert {lines[at] for at in s05._in_code(lines) if lines[at].startswith("#")} == {"# b"}
+
+
 @pytest.mark.parametrize(("above", "mark", "part"), [
     (OUTLINE, "### Delivery", "reassessment"),
     (DELIVERY, "### Delivery", "questions and delivery"),
@@ -1075,6 +1103,9 @@ BLOCKS = {
     "three-spaces": "   FFFsh\n# a\n   FFF\n# b\n",
     "space-after-the-closing-fence": "FFF\n# a\nFFF \n# b\n",
     "open-before-closed": "FFF\n# a\n\nFFFsh\n# b\nFFF\n# c\n",
+    "on-a-list-item-s-line": "- FFFsh\n  rm out.csv\n  FFF\n\n# a\n\nFFF\n# b\nFFF\n",
+    "on-a-numbered-item-s-line": "1. FFFsh\n   rm out.csv\n   FFF\n\n# a\n\nFFF\n# b\nFFF\n",
+    "a-list-item-in-a-block": "FFF\n- FFF\n# a\nFFF\n# b\n",
     "two-blocks": "FFF\n# a\nFFF\n# b\nFFF\n# c\nFFF\n# d\n",
 }
 
