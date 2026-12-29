@@ -44,10 +44,13 @@ def _live_payload() -> dict:
     (FR-013b, 423-the-promised-shape-is-a-shipped-data-file.md § Decision).
     """
     root = build_live_probe_repo()
-    env = isolated_subprocess_env(WFCTL_STATE_DIR=str(root / ".agent-runs"))
-    result = subprocess.run(
-        [wfctl_binary(), "status", "--json"], cwd=root, env=env, capture_output=True, check=True,
-    )
+    try:
+        env = isolated_subprocess_env(WFCTL_STATE_DIR=str(root / ".agent-runs"))
+        result = subprocess.run(
+            [wfctl_binary(), "status", "--json"], cwd=root, env=env, capture_output=True, check=True,
+        )
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
     return json.loads(result.stdout)
 
 
