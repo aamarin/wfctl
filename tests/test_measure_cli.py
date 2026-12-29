@@ -13,6 +13,7 @@ from typer.testing import CliRunner
 from tests.conftest import git_repo, use_state_folder
 from tests.fixtures.measure import builders as b
 from wfctl.cli import app
+from wfctl.core import private_dir
 from wfctl.evidence._measure import _sources
 
 runner = CliRunner()
@@ -25,8 +26,15 @@ class Measured:
         self.repo, self.specs, self.logs, self.state = repo, specs, logs, state
 
     @property
-    def folder(self) -> Path:
+    def spec(self) -> Path:
         return self.specs / b.BRANCH
+
+    @property
+    def folder(self) -> Path:
+        return self.private(b.BRANCH)
+
+    def private(self, branch: str) -> Path:
+        return private_dir(self.repo, branch) / "measurement"
 
     @property
     def shared(self) -> Path:
@@ -48,6 +56,10 @@ class Measured:
 
 @pytest.fixture
 def measured(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Measured:
+    return measured_repo(tmp_path, monkeypatch)
+
+
+def measured_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Measured:
     repo = git_repo(tmp_path / "other-project")
     subprocess.run(["git", "-C", str(repo), "checkout", "-b", b.BRANCH], check=True, capture_output=True)
     specs = tmp_path / "specs"
@@ -122,7 +134,7 @@ def test_a_second_run_by_hand_counts_the_calls_made_since(
 
 
 def test_no_file_holds_a_message_a_command_or_a_path(measured: Measured) -> None:
-    """C23. The files are published with the specs."""
+    """C23. The files can be sent to the user's private repository."""
     measured.session(
         b.prompt(T.format(2), text="the client is Zebra Holdings"),
         b.call(T.format(3), "m2", commands=("curl -H 'token: s3cret' ~/secrets '/Users/x/key'",),
@@ -134,28 +146,14 @@ def test_no_file_holds_a_message_a_command_or_a_path(measured: Measured) -> None
 
     measured.run()
 
-    published = "".join((measured.folder / name).read_text() for name in FILES)
+    written = "".join((measured.folder / name).read_text() for name in FILES)
     for leak in ("Zebra", "s3cret", "secrets", "/Users", "private", str(measured.repo)):
-        assert leak not in published, leak
-
-
-def test_a_branch_an_epics_folder_claims_writes_to_its_own_subfolder(measured: Measured) -> None:
-    """C37. Two sub-issues of one epic must not overwrite each other."""
-    (measured.folder).rmdir()
-    epic = measured.specs / "1-epic"
-    epic.mkdir()
-    (epic / "delivery.md").write_text(
-        "## Issue Grouping Map\n\n| Issue | Tasks |\n| --- | --- |\n| #7 | T001 |\n")
-    subprocess.run(["git", "-C", str(measured.repo), "remote", "add", "origin", "x"], check=True)
-
-    measured.run()
-
-    assert (epic / "measurements" / b.BRANCH / "measurement.json").is_file()
-    assert not (epic / "measurement.json").exists()
+        assert leak not in written, leak
 
 
 def test_a_newer_records_file_is_refused_and_left_alone(measured: Measured) -> None:
     path = measured.folder / "measurement-records.jsonl"
+    path.parent.mkdir(parents=True)
     path.write_text('{"format": "measure-records 9"}\n')
 
     out = measured.run(code=1)
@@ -233,9 +231,9 @@ def test_a_shared_state_folder_counts_only_the_measured_branchs_installs_and_ver
 
     summary = measured.summary()
     assert [i["hash"] for i in summary["identity"]["installs"]] == ["own"]
-    published = (measured.folder / "measurement-records.jsonl").read_text()
-    assert "a" * 40 in published
-    assert "b" * 40 not in published
+    written = (measured.folder / "measurement-records.jsonl").read_text()
+    assert "a" * 40 in written
+    assert "b" * 40 not in written
 
 
 def test_a_shared_state_folder_keeps_every_kind_of_event_the_summary_reads(
@@ -321,8 +319,8 @@ def test_a_measurement_holding_an_old_review_run_is_uncertain(measured: Measured
 
 
 def test_the_saved_report_says_when_a_measurement_is_uncertain(measured: Measured) -> None:
-    """`wfctl store specs` pushes `measurement.md`, and its reader never sees what
-    the command printed, so the figures looked certain there."""
+    """The person reading `measurement.md` later never sees what the command
+    printed, so the figures looked certain there."""
     _run_record(measured.state, "a" * 40, 2)
     measured.run()
     assert UNCERTAIN not in (measured.folder / "measurement.md").read_text()
@@ -366,7 +364,7 @@ def test_an_old_event_counts_only_for_the_branch_it_names(
     for branch in ("11-aaa", "22-bbb"):
         result = shared.run(branch, "measure")
         assert result.exit_code == 0, result.output
-        records = next((shared.paths[branch] / "specs").rglob("measurement-records.jsonl"))
+        records = private_dir(shared.paths[branch], branch) / "measurement" / "measurement-records.jsonl"
         held[branch] = "a" * 40 in records.read_text()
 
     assert held == {"11-aaa": True, "22-bbb": False}

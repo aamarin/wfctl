@@ -656,7 +656,7 @@ def _claims(by_kind: dict[str, list[dict]], marks: dict) -> dict[str, set[str]]:
     """The findings whose decision, fix, or fix effort the branch's own
     records don't show is its own, by finding ID. Every
     figure reads these three sets, so none applies a weaker version of the
-    rule than another (`measurement-evidence-kept-with-specs`).
+    rule than another (`measurements-stay-private`).
 
     In a branch's own folder every decision, fix, and effort is its own, as
     before. In a shared folder several branches' saves build up one round
