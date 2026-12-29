@@ -792,23 +792,13 @@ BACKGROUND = {**HIDDEN, "run_in_background": True}
     ([Call("Bash", HIDDEN, 5, 5.02), Call("Bash", script(ANSWERS), 5.03, 5.04)], 0.05),
     ([Call("Bash", HIDDEN, 5, 5.02), Call("Bash", {"command": "./fix-it"}, 5.03, 5.04)], 0.05),
     ([Call("Bash", BACKGROUND, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
-    ([Call("Bash", {"command": "python3 update.py &"}, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
-    ([Call("Bash", {"command": "python3 update.py & echo started"}, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
-    ([Call("Bash", {"command": "cat <<'EOF' | ./update &\nNew text.\nEOF"}, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
-    ([Call("Bash", {"command": "bash -c 'python3 update.py &'"}, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
-    ([Call("Bash", {"command": "# don't wait\npython3 update.py &\n# it's running"}, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
-    ([Call("Bash", {"command": "echo it\\'s started; python3 update.py & echo 'done'"}, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
-    ([Call("Bash", {"command": 'echo "$(python3 update.py >/dev/null &)"'}, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
-    ([Call("Bash", {"command": """python3 -c "import os; os.system('python3 update.py &')\""""}, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
     ([Call("Monitor", {**HIDDEN, "description": "progress"}, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
     ([Call("Bash", HIDDEN, 2, None), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
     ([Call("Bash", HIDDEN, 4.95, 4.97), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
     ([Call("Bash", HIDDEN, 0, None, subagent=True, dated=False), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
     ([Call("Bash", HIDDEN, 2, 2.02), Call("Bash", script(ANSWERS), 5.02, 5.04)], None),
-], ids=["both-name-the-plan", "one-names-it", "neither-names-it", "background-option", "ampersand-at-the-end",
-        "ampersand-in-the-middle", "ampersand-before-a-heredoc", "ampersand-for-another-shell",
-        "ampersand-between-comments", "ampersand-after-an-escaped-quote", "ampersand-in-a-substitution", "ampersand-for-python",
-        "monitor", "cut-off", "between-one-and-two-gaps", "no-saved-time", "no-outcome"])
+], ids=["both-name-the-plan", "one-names-it", "neither-names-it", "background-option", "monitor",
+        "cut-off", "between-one-and-two-gaps", "no-saved-time", "no-outcome"])
 def test_two_commands_at_once_leave_the_order_unknown(calls: list[Call], gap: float | None, tmp_path: Path) -> None:
     """A command can change the plan without naming it, and one in the background
     can change it long after its call ended."""
@@ -846,6 +836,7 @@ WROTE = Call("Bash", script(ANSWERS), 5.02, 5.04)
     ([Call("Bash", {"command": "mkdir -p out && python3 update.py"}, 2, 2.02), WROTE], ()),
     ([Call("Bash", {"command": "python3 update.py > log 2>&1"}, 2, 2.02), WROTE], ()),
     ([Call("Bash", {"command": "python3 update.py &> log"}, 2, 2.02), WROTE], ()),
+    ([Call("Bash", {"command": "git commit -m 'Questions & answers'"}, 2, 2.02), WROTE], ()),
     ([Call("Bash", CAT, 5, 5.01), WROTE], ()),
     ([Call("Read", {"file_path": WHERE}, 5, 5.01), WROTE], ()),
     ([Call("Bash", HIDDEN, 5, 5.01, "denied", True), WROTE], ()),
@@ -854,7 +845,7 @@ WROTE = Call("Bash", script(ANSWERS), 5.02, 5.04)
     ([WROTE], ()),
     ([Call("Bash", HIDDEN, 5, 5.01), Call("Edit", REASSESS, 5.02, 5.04)], ()),
     ([Call("Bash", HIDDEN, 5, 5.01), Call("Edit", REASSESS, 5.02, 5.04, subagent=True)], ()),
-], ids=["far-apart", "two-ampersands", "output-joined", "output-to-a-file", "a-cat", "a-read", "never-ran", "refused",
+], ids=["far-apart", "two-ampersands", "output-joined", "output-to-a-file", "ampersand-in-quotes", "a-cat", "a-read", "never-ran", "refused",
         "an-edit-that-failed", "one-alone", "an-edit-that-explains-it", "a-subagent-s-edit-that-explains-it"])
 def test_one_call_that_could_have_made_the_change_gets_no_note(
     calls: list[Call], refused: tuple[int, ...], tmp_path: Path,
@@ -862,19 +853,6 @@ def test_one_call_that_could_have_made_the_change_gets_no_note(
     """A note on a single edit teaches the reader to ignore the ones that matter."""
     attempt = recorded(tmp_path, calls, [(5.05, PLAN + ANSWERS)], refused=refused)
     assert len(s05.edits_of(attempt)) == 1 and notes(attempt) == []
-
-
-@pytest.mark.parametrize("command", [
-    "python3 update.py |& tail -3",
-    "git commit -m 'Questions & answers'",
-    "cat >> notes.md <<'EOF'\nIt's for questions & answers.\nEOF",
-], ids=["errors-piped", "quoted", "in-a-heredoc"])
-def test_a_harmless_ampersand_still_gets_the_note(command: str, tmp_path: Path) -> None:
-    """The maintainer accepted this extra note. Reading the quotes to avoid it
-    hid commands that did run in the background, and a missing note misleads the
-    reader more than an extra one."""
-    calls = [Call("Bash", {"command": command}, 2, 2.02), WROTE]
-    assert names("".join(notes(recorded(tmp_path, calls, [(5.05, PLAN + ANSWERS)]))), calls)
 
 
 def test_edits_to_a_draft_are_not_edits_to_the_plan(tmp_path: Path) -> None:

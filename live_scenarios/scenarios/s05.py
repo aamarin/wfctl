@@ -251,11 +251,6 @@ def _changed_at_all(before: tuple[_Reading, _Reading], now: tuple[_Reading, _Rea
 
 # A command that runs in the background, or that the session cut off, has no end.
 _NEVER = datetime.max.replace(tzinfo=timezone.utc)
-# A lone `&` counts as starting a command in the background, even in quoted text.
-# `&&`, `2>&1`, and `&>` don't. Reading the quotes to skip a harmless one hid
-# commands that did run in the background, and a missing note misleads the reader
-# more than an extra one. What a script leaves running can't be seen here.
-_BACKGROUND = re.compile(r"(?<![&>])&(?![&>])")
 
 
 @dataclass(frozen=True)
@@ -295,8 +290,9 @@ def _calls(attempt: SavedAttempt) -> list[_Call]:
                       and writes(call.name, call.input, "plan.md", refused=True) != "no")
         if not counts:
             continue
-        stays = command is not None and (
-            call.name != "Bash" or call.input.get("run_in_background") or _BACKGROUND.search(command))
+        # A command's text can't show whether it left work running, since a script
+        # can do that too. So work started with `&` counts only until its call ended.
+        stays = command is not None and (call.name != "Bash" or call.input.get("run_in_background"))
         ended = _NEVER if stays or call.ended is None else _tasks.when(call.ended)
         found.append(_Call(call.name, call.input, _tasks.when(call.at or start), ended, call.in_subagent, command is not None))
     return sorted(found, key=lambda one: one.began)

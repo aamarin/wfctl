@@ -65,10 +65,7 @@ Scenario 6 can call a note a fix. It fails an agent that changes section 3 or 4 
 
 Scenario 5 never decides on its own whether the reassessment came before the third fix. An agent still has to reassess first. However, the check can't tell an answer from a label, or a fix from a note, by how the text is laid out. It lists every edit in order instead, and the maintainer decides. The `Round` line is still checked automatically.
 
-The list says that the order is unknown when two calls could have made one saved change. It finds a command that kept running after its call by the tool's background option or a lone `&` in the command's text. That has two limits:
-
-1. **An extra note.** An `&` in quoted text, a heredoc, or `|&` counts too, although it starts nothing in the background.
-2. **A missing note.** The list can't see what a script leaves running, or background work started with `coproc` or `>(...)`. If an earlier command ran a script, an edit with no note can still hold two changes.
+The list says that the order is unknown when two calls could have made one saved change. However, it can miss work that a command leaves running after its call ends, such as a program started with `&` or by a script. The list knows that a command kept running only if it used the tool's background option or ran through a tool other than `Bash`. In any other case, one edit can hold two changes with no note. If an earlier command could have left something running, don't rely on the order.
 
 A run warns when a session listed a skill from your own Claude settings or from a plugin, since it could change what the agent does. It also warns when your settings have their own copy of a skill the repository installs, since Claude Code uses your copy. Claude Code's own commands don't cause a warning.
 

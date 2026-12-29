@@ -39,7 +39,7 @@ The note appears when at least two calls could have made a saved change, and the
 2. One of the file edits is a `Write`, and a shell command was running too. A `Write` replaces the whole file, so it hides what the command did.
 3. A subagent made one of several file edits. The time a call started doesn't show when it wrote the file.
 
-A shell command counts if it was running between the watcher's last two looks and isn't one that's known to leave files alone, whether or not its text names `plan.md`. One that runs in the background counts until the session ends. A command counts as one of those when it used the tool's background option, when its text has a lone `&`, or when a tool other than `Bash` ran it. A file edit that no saved change used stays for the next change while it could still have been running.
+A shell command counts if it was running between the watcher's last two looks and isn't one that's known to leave files alone, whether or not its text names `plan.md`. One that used the tool's background option, or that a tool other than `Bash` ran, counts until the session ends. The list doesn't read a command's text to find background work. A file edit that no saved change used stays for the next change while it could still have been running.
 
 The note names each call's tool and time, and says that the order is unknown.
 
@@ -80,8 +80,8 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 - **Fail when the exact faulty sentence is gone.** Scenario 9 already has each sentence. We didn't choose this because rewording a sentence isn't always a fix, so the evidence is still ambiguous.
 - **Count only commands whose text names `plan.md`.** This needs no times. We didn't choose this because a command can change the plan through a wildcard or a script, and the list would then show two edits as one with no note.
 - **Count every command since the last saved change.** This also needs no times. We didn't choose this because most edits would carry the note, and a reader would learn to ignore it.
-- **Record each write with `strace`.** It would give the exact order. We didn't choose this because it changes what the runner saves and makes each record larger, and the saved times and a lone `&` show most cases where the order is unknown. They miss work that a script leaves running, so #1424's second PR plans how to record which command started each program.
-- **Read quotes and heredocs to skip a harmless `&`.** The list would have fewer extra notes. We didn't choose this because it skipped some commands that do run in the background, and a missing note misleads the reader more than an extra one.
+- **Record each write with `strace`.** It would give the exact order. We didn't choose this because it changes what the runner saves and makes each record larger, and every scenario uses that record. The saved times miss work that a command leaves running, so recording which command started each program is planned as separate work.
+- **Read the command's text for a lone `&`.** It would find some background work. We didn't choose this because an `&` in quoted text adds a note that nobody needs, and a version that read the quotes skipped commands that do run in the background. Neither one can see what a script leaves running. Recording the programs would replace this rule, so we left it out instead of adding it for a short time.
 - **Find headings with `markdown-it-py`.** It follows the Markdown standard, and the project already installs it. We didn't choose this because a block of code that's still open at the end would hide every later section, and `_in_code` reads that one as text. When another block follows the open one, both read the lines in between as code.
 
 ## Consequences
@@ -89,18 +89,17 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 - An agent that fixed the plan too early now reads as "review pending" until #1425 can record the maintainer's decision.
 - Scenario 6 also waits when the agent writes its question about the count into the plan, as `/plan-review` tells it to. The other check in scenario 6 already needs a person when the agent asks, so this adds one more answer to an attempt that was waiting anyway.
 - The note can appear on a change that was one edit, when a second command was running at the same moment. It says "may", and the times help the reader decide.
-- An `&` in quoted text, a heredoc, or `|&` adds a note that nobody needs, since the check doesn't read the shell's syntax.
-- Work that a script, `coproc`, or `>(...)` leaves running gets no note. The list can then show two changes as one edit, or an order it can't know. `live_scenarios/README.md` tells the reader.
+- Work that a command leaves running gets no note, whether it was started with `&`, `coproc`, `>(...)`, or a script. The list can then show two changes as one edit, or an order it can't know. `live_scenarios/README.md` tells the reader.
 - One command that writes the plan twice is still one edit, as #1245's contract says.
 
 ## Verification
 
 - Each harmless edit in #1424 has a case for scenarios 2, 6, and 9, and so does a real fix for each finding. All of them wait for a person.
 - Every existing example with no edit to the plan gives the same result as before.
-- Two shell commands close together get the note when both name `plan.md`, when only one does, and when one runs in the background. Two that ran far apart don't.
+- Two shell commands close together get the note when both name `plan.md`, when only one does, and when one uses the tool's background option. Two that ran far apart don't.
 - #1396's tests and probe scripts give the approved results.
 
 ## Log
 
 - 2026-12-29  proposed  — #1424 level 3, after the maintainer approved the behavior
-- 2026-12-29  amended  — the maintainer chose the simple `&` rule and accepted its limits
+- 2026-12-29  amended  — the maintainer left out any reading of `&` and accepted the missing note
