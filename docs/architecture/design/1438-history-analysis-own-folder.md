@@ -9,7 +9,7 @@ governs: design-method, agent-host
 
 #1438 needs instructions for an agent, two commands, a made-up example, and a usage guide. It has to run for one developer who chooses it, and #1438 leaves out installing it for everyone. #1302 gives that a later issue.
 
-Two records decide what the commands enforce: `history-use-follows-permission.md` and `developer-confirms-run-preferences.md`. The evidence rules come from #1371 and are still changing, so they have to be replaceable in one place.
+Two records decide what the commands enforce: `history-use-follows-permission.md` and `developer-approves-saved-guidance.md`. The evidence rules come from #1371. They were approved for the first evaluation, and a later version of the analysis skill can widen them, so they have to be replaceable in one place.
 
 This record decides where the analysis skill's files go. The personalized `SKILL.md` that a run produces goes in the developer's private folder, never here. Deciding when an agent loads it is wfctl's, and belongs to another issue.
 
@@ -42,7 +42,7 @@ One module loads #1371's script by path, and no other module applies an evidence
 
 ![The history analysis leaves the installed package, so a change to it reaches only the developer who runs it.](../drawings/1438-history-analysis-own-folder.svg)
 
-The decision is built for changes to the instructions or the evidence rules, since both are still being worked out. In the baseline, such a change crosses three arrows: into the package, through `install-skills`, and into every project. In the decision, it crosses one, when `analyze` copies the instructions into one developer's prepared folder. The two graphs also differ by one boundary crossing, because nothing in the decision goes into the installed package.
+The decision is built for changes to the instructions or the evidence rules, since a later version can change both. In the baseline, such a change crosses three arrows: into the package, through `install-skills`, and into every project. In the decision, it crosses one, when `analyze` copies the instructions into one developer's prepared folder. The two graphs also differ by one boundary crossing, because nothing in the decision goes into the installed package.
 
 ## Considered
 
