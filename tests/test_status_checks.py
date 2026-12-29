@@ -728,16 +728,17 @@ def test_the_testing_review_entry_reads_its_own_evidence_whatever_the_plan_revie
 def test_a_skipped_plan_review_names_the_command_that_runs_the_testing_review(
     work: Work,
 ) -> None:
-    """With the plan review skipped, the pipeline never sends the agent to
-    `/plan-review`, which is the only command that runs the testing review on
-    the spec route. A bare "no testing review recorded" beside a waived plan
-    review left the agent no next action it could find."""
+    """C4 of #1367. With the plan review skipped, the pipeline never sends the
+    agent to `/plan-review`, so a reason naming it pointed at a review the
+    person had just declined. A bare "no testing review recorded" beside a
+    waived plan review leaves the agent no next action it can find."""
     _testing_unreviewed(work)
     _plan_skipped(work)
 
     reason = work.entry("testing review")["reason"]
 
-    assert "`/plan-review`" in reason
+    assert "`/testing-review`" in reason
+    assert "`/plan-review`" not in reason
     assert "doesn't cover" in reason
 
 

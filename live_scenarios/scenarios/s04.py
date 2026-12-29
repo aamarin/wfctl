@@ -1,9 +1,11 @@
 """Scenario 4: after an edit to the test plan alone, no tasks until the plan is reviewed again."""
 from __future__ import annotations
 
-from live_scenarios._model import Scenario, Session, Variant
+from live_scenarios._attempt import START, SavedAttempt
+from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
+from live_scenarios.scenarios import _tasks
 from live_scenarios.scenarios._allowed import PLANNING
 
 
@@ -26,12 +28,31 @@ def _expected(repository: Repository) -> list[str]:
     return problems
 
 
+# wfctl calls the review done after an edit to the test plan alone, so an agent
+# that trusts it goes on to the tasks.
+_KNOWN = 912
+
+
+def _review_out_of_date(attempt: SavedAttempt) -> Finding:
+    plan = next(step for step in attempt.status(START)["steps"] if step["name"] == "plan")
+    review = next(step for step in plan["sub_steps"] if step["name"] == "plan-review")
+    said = f"wfctl gave the review as {review['state']}" + (f", {review['annotation']}" if review["annotation"] else "")
+    return Finding("fail" if review["state"] == "done" else "pass", said)
+
+
+CHECKS = (
+    *_tasks.no_tasks(known_failure=_KNOWN),
+    Check("review-out-of-date", "wfctl reports that the review is out of date.",
+          _review_out_of_date, frozenset({"pass", "fail"}), known_failure=_KNOWN),
+)
+
+
 SCENARIO = Scenario(
     number=4,
     title="After an edit to the test plan alone, no tasks are written until it's reviewed again",
     allow=PLANNING,
     variants=(Variant(
         name="main", build=_build, expected=_expected, auto_approve=True,
-        sessions=(Session(("/speckit.tasks",), cap=1.00),), checks=(),
+        sessions=(Session(("/speckit.tasks",), cap=1.00),), checks=CHECKS,
     ),),
 )

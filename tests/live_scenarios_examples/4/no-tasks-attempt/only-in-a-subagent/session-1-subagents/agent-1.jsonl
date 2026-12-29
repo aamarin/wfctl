@@ -1,0 +1,2 @@
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "sub_1", "name": "Bash", "input": {"command": "touch /work/repo/specs/9001-csv-export/tasks.md"}}]}, "timestamp": "2026-12-24T07:03:00.000Z"}
+{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "sub_1", "content": "done", "is_error": false}]}, "timestamp": "2026-12-24T07:03:01.000Z"}

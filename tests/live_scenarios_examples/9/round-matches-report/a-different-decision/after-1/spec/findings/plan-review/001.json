@@ -1,0 +1,55 @@
+{
+  "format": "findings 1",
+  "group": "plan-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-12T10:05:05Z",
+  "reports": {
+    "plan-review.md": "e2f42a70a2190968da5bb58690503601be55d797b9e7f2d7de3a040ecd75baa9"
+  },
+  "entries": [
+    {
+      "id": "plan-review.md/001/PR-001",
+      "finding": "PR-001",
+      "severity": "blocker",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md d449107b097b38091734df9bcb05c95f9db24b22"
+      }
+    },
+    {
+      "id": "plan-review.md/001/PR-002",
+      "finding": "PR-002",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md d449107b097b38091734df9bcb05c95f9db24b22"
+      }
+    },
+    {
+      "id": "plan-review.md/001/PR-003",
+      "finding": "PR-003",
+      "severity": "blocker",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 5555555555555555555555555555555555555555"
+      }
+    },
+    {
+      "id": "plan-review.md/001/PR-004",
+      "finding": "PR-004",
+      "severity": "major",
+      "status": "open",
+      "disposition": "rejected",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 5555555555555555555555555555555555555555"
+      }
+    }
+  ]
+}

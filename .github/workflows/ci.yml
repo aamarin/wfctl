@@ -65,6 +65,11 @@ jobs:
       - name: Install
         run: uv sync
 
+      # The live scenario runner starts every session under it, and its tests do
+      # the same with a stand-in for the agent.
+      - name: Install strace
+        run: command -v strace || { sudo apt-get update && sudo apt-get install -y strace; }
+
       # Fails the job if the interpreter is not the one the matrix asked for,
       # so a silent fallback shows up as a red build instead of a green lie.
       - name: Assert the interpreter matches the matrix

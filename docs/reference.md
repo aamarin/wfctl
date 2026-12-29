@@ -53,6 +53,27 @@ status` shows which are done):
 | review | `/fanning-out-code-review` | a completed run from each review group covering the newest commit, or a person's sign-off ([details](#review-groups-review)) |
 | pre-open | `/pre-open` | a pre-open result that `wfctl pre-open` records, covering the newest commit on a clean tree with nothing left to fix, with no later edit to the agreed scope or test plan. Under auto-approve, a problem that needs a person goes in the PR body instead |
 
+If you skip the plan review (using `wfctl step none plan.plan-review`), the
+testing review is still required. While a task is incomplete, wfctl holds
+`implement` until a testing review has read the current test plan and left no
+BLOCKER open. `wfctl status`, `wfctl next`, and `wfctl resume` name the
+command that clears the hold:
+
+1. If there's no test plan, the command is `/test-planning`.
+2. If no testing review has read the current plan, the command is
+   `/testing-review`, which runs that review without the plan review. The same
+   goes for a `testing-review.md` that's missing or that wfctl can't read.
+3. If the review left a BLOCKER open, the command is still `/testing-review`,
+   but the run waits for a person, even under auto-approve. `attention` in
+   `wfctl status --json` names each open BLOCKER. Once you've told the agent
+   how to settle each one, the reviewer runs again. Your answers alone don't
+   lift the hold, since only the reviewer closes a finding. If an answer isn't
+   enough, the report says what's still missing, and the reviewer doesn't run
+   again until you've answered that.
+
+wfctl doesn't hold a feature whose tasks are all complete, or a change that
+skips Spec Kit.
+
 `brainstorm` is where the `design-levels` skill runs, and it is the step most
 worth not skipping. It descends four levels — behavior, architecture, data and
 ownership, implementation — presenting one per approval instead of a finished
@@ -1028,14 +1049,19 @@ Then run `/tmp/F-m7.patch` with `wfctl fault run` in your worktree.
 Only one fault run or probe runs at a time on a branch, and a second waits up
 to 2 seconds before it refuses. If wfctl is stopped by Ctrl-C, SIGTERM, or
 SIGHUP, it stops the test command and its children, records every fault it
-reserved as `inconclusive`, and exits 130 or 143. If it is killed outright, the
-next run stops the leftover test command, records the faults, and deletes the
-leftover copy before it starts.
+reserved as `inconclusive`, and exits 130 or 143. If the signal arrives during
+the final cleanup, every fault already has its result, so the run still exits 0.
+If wfctl is killed outright, the next run stops the leftover test command,
+records the faults, and deletes the leftover copy before it starts.
 
-There's one exception. If the leftover command has exited but its children are
-still running, wfctl can't confirm it started them. It prints a `⚠` line, leaves
-them running, and keeps the copy they may be using. A later run deletes the
-copy once they've all exited.
+There are two exceptions, since wfctl stops only what it can confirm it started:
+
+1. The leftover command has exited, but its children are still running.
+2. wfctl can't tell when the leftover command started, such as on macOS when `ps`
+   doesn't answer within 5 seconds.
+
+In both cases, wfctl prints a `⚠` line, leaves the processes running, and keeps the
+copy they may be using. A later run deletes the copy once they've all exited.
 
 ## What lands in your repo
 

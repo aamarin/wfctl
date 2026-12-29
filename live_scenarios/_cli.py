@@ -2,17 +2,19 @@
 from __future__ import annotations
 
 import argparse
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from live_scenarios import _results, _runner
 from live_scenarios._attempt import AttemptError, SavedRun
-from live_scenarios._model import validate
+from live_scenarios._model import Check, validate
 from live_scenarios._runner import Prepared, RunStopped, Target
+from live_scenarios._starts import RECORDER
 from live_scenarios.scenarios import SCENARIOS
 
 DEFAULT_MODEL = "claude-sonnet-5-6"
@@ -40,6 +42,19 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--effort", default=DEFAULT_EFFORT, metavar="level")
     report = commands.add_parser("report", help="Print a saved run's report again.")
     report.add_argument("run", help="The run's folder name.")
+    recheck = commands.add_parser(
+        "recheck", help="Run the current checks on a saved run. It starts no session.")
+    recheck.add_argument("run", help="The run's folder name.")
+    compare = commands.add_parser(
+        "compare", help="Compare two saved runs that differ in the wfctl commit. It starts no session.")
+    compare.add_argument("runs", nargs=2, metavar="run", help="A run's folder name.")
+    recommend = commands.add_parser(
+        "recommend", help="Save an answer you suggest to the maintainer for a check only they can settle. It changes no result.")
+    recommend.add_argument("attempt", help="The attempt's folder, such as <run>/10-thanks/1.")
+    recommend.add_argument("check", help="The check's name, as the report gives it.")
+    recommend.add_argument("step", help="The step the report printed, such as 2-9f2c1a7b.")
+    recommend.add_argument("answer", choices=_results.ANSWERS)
+    recommend.add_argument("--note", required=True, metavar="why", help="Why, in a sentence.")
     return parser
 
 
@@ -57,16 +72,90 @@ def results_root() -> Path:
     return Path(asked.stdout.strip()).parent / ".live-scenarios"
 
 
-def _report(name: str) -> int:
+def summary_path() -> Path | None:
+    """The summary in this branch's spec folder, or None when wfctl names no
+    folder. Each run's record keeps the path, so a later command finds it."""
+    try:
+        asked = subprocess.run([WFCTL, "feature-paths"], capture_output=True, text=True, cwd=_runner.CHECKOUT)
+    except OSError:
+        return None
+    named = [word.partition("=")[2] for word in shlex.split(asked.stdout) if word.startswith("FEATURE_DIR=")]
+    return Path(named[0]) / "live-scenarios.md" if asked.returncode == 0 and named and named[0] else None
+
+
+def _summarize(run: SavedRun, *, new: bool = False) -> None:
+    said = _results.write_summary(run, new=new)
+    if said:
+        _say(said)
+
+
+def _saved_run(name: str) -> SavedRun:
     root = results_root()
-    folder = root / name
-    if not (folder / "run.json").exists():
+    if not (root / name / "run.json").exists():
         saved = sorted(path.parent.name for path in root.glob("*/run.json"))
-        print(f"no run is called {name}. The saved runs are: {', '.join(saved) or 'none'}", file=sys.stderr)
-        return 2
-    run = SavedRun(folder)
+        raise RunStopped(f"no run is called {name}. The saved runs are: {', '.join(saved) or 'none'}")
+    return SavedRun(root / name)
+
+
+def _current() -> dict[str, tuple[Check, ...]]:
+    return {f"{scenario.number}-{variant.name}": variant.checks
+            for scenario in SCENARIOS for variant in scenario.variants}
+
+
+def _report(name: str) -> int:
+    run = _saved_run(name)
     print(_results.report(run))
     return _results.exit_code(_results.judge_run(run))
+
+
+def _recheck(name: str) -> int:
+    run = _saved_run(name)
+    changed, unread = _results.check_again(run, _current())
+    print("\n".join([*unread, *(changed or ([] if unread else ["No result changed."])), ""]))
+    print(_results.report(run))
+    _summarize(run)
+    # An earlier pass isn't one that the current checks gave.
+    return _results.exit_code(_results.judge_run(run)) or (2 if unread else 0)
+
+
+def _compare(names: Sequence[str]) -> int:
+    runs = [_saved_run(name) for name in names]
+    differ = _results.differences(runs)
+    if differ:
+        print("\n".join(["These runs can't be compared:", *(f"  {one}" for one in differ)]), file=sys.stderr)
+        return 2
+    said, code = _results.compare(runs, _current())
+    print(said)
+    return code
+
+
+def _recommend(args: argparse.Namespace) -> int:
+    root = results_root()
+    every = {f"{path.parent.name}/{planned.name}/{planned.attempt}": (run, planned)
+             for path in sorted(root.glob("*/run.json"))
+             if (run := _readable(path.parent)) for planned in run.planned
+             if (run.folder_of(planned) / "attempt.json").exists()}
+    run, planned = every.get(args.attempt.strip("/"), (None, None))
+    if run is None or planned is None or (attempt := run.attempt(planned)) is None:
+        print(f"no attempt is called {args.attempt}. The saved attempts are: {', '.join(every) or 'none'}",
+              file=sys.stderr)
+        return 2
+    try:
+        _results.recommend(planned, attempt, args.check, args.step, args.answer, args.note)
+    except _results.RecommendationRefused as refused:
+        print(refused, file=sys.stderr)
+        return 2
+    print("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
+    _summarize(run)
+    return 0
+
+
+def _readable(folder: Path) -> SavedRun | None:
+    """A damaged run can't keep the others from being judged."""
+    try:
+        return SavedRun(folder)
+    except AttemptError:
+        return None
 
 
 def _targets(names: Sequence[str]) -> tuple[list[Target], list[Target]]:
@@ -95,21 +184,23 @@ def _run(args: argparse.Namespace) -> int:
     if args.repeat < 1:
         raise RunStopped("--repeat needs 1 or more")
     selected, others = _targets(args.targets)
-    if args.start:
-        _runner.refuse_start(selected, args.repeat)
     validate(SCENARIOS)
     _runner.check_caps(selected)
+    if shutil.which(RECORDER[0]) is None:
+        raise RunStopped(f"{RECORDER[0]} isn't installed. A run uses it to record each wfctl command a session starts, "
+                         "and it's for Linux only. On Debian or Ubuntu, install it with: sudo apt install strace")
     commit = _runner.resolve(args.rev)
     work = Path(tempfile.mkdtemp(prefix="live-scenarios-"))
     try:
         tested = _runner.install(commit, work / "wfctl")
-        ready = _runner.prepare(selected, tested, work / "attempts")
-        _say(_plan(ready, others, commit, args))
+        # A plan needs one of each, and only a started run needs the others.
+        ready, cannot = _runner.prepare(selected, tested, work / "attempts", args.repeat if args.start else 1)
+        _say(_plan(selected, others, ready, cannot, commit, args))
         if not args.start:
             shutil.rmtree(work)
             return 0
         _runner.grant(ready, tested)
-        run = _start(ready, others, commit, args)
+        run = _start(selected, others, cannot, commit, args)
         unsaved = _runner.run(ready, run, _runner.Settings(args.model, args.effort), _say)
     except RunStopped:
         shutil.rmtree(work)
@@ -118,6 +209,7 @@ def _run(args: argparse.Namespace) -> int:
     if not unsaved:
         shutil.rmtree(work)
     results = _results.judge_run(run)
+    _summarize(run, new=True)
     _say("\n".join(_results.report_end(run, results)))
     _say(f"Results: {run.folder}")
     return _results.exit_code(results)
@@ -129,24 +221,29 @@ def _say(text: str) -> None:
 
 
 def _start(
-    ready: Sequence[Prepared], others: Sequence[Target], commit: str, args: argparse.Namespace,
+    selected: Sequence[Target], others: Sequence[Target], cannot: Mapping[str, str], commit: str,
+    args: argparse.Namespace,
 ) -> SavedRun:
-    folder = results_root() / _runner.run_name(commit)
+    folder, summary = results_root() / _runner.run_name(commit), summary_path()
     try:
         return SavedRun.create(folder, {
-            "commit": commit, "model": args.model, "effort": args.effort, "summary": None,
+            "commit": commit, "model": args.model, "effort": args.effort,
+            "summary": str(summary) if summary else None,
             "planned": [
-                {"scenario": one.target.scenario.number, "variant": one.target.variant.name, "attempt": 1}
-                for one in ready
+                {"scenario": target.scenario.number, "variant": target.variant.name, "attempt": attempt}
+                for target in selected for attempt in range(1, args.repeat + 1)
             ],
-            "not_selected": [target.name for target in others], "cannot_run": {},
+            "not_selected": [target.name for target in others], "cannot_run": dict(cannot),
         })
     except FileExistsError as error:
         raise RunStopped(f"{folder} exists, and a run never replaces another one") from error
+    except OSError as error:
+        raise RunStopped(f"the run's folder, {folder}, can't be made: {error}") from error
 
 
 def _plan(
-    ready: Sequence[Prepared], others: Sequence[Target], commit: str, args: argparse.Namespace,
+    selected: Sequence[Target], others: Sequence[Target], ready: Sequence[Prepared],
+    cannot: Mapping[str, str], commit: str, args: argparse.Namespace,
 ) -> str:
     """What the maintainer says yes to, so it names everything a run costs."""
     lines = [
@@ -154,11 +251,17 @@ def _plan(
         f"wfctl commit: {commit}", f"Model: {args.model}, {args.effort} effort",
     ]
     sessions, cap, last = 0, 0.0, None
-    for one in ready:
-        scenario, variant = one.target.scenario, one.target.variant
+    first = {one.target.name: one for one in ready if one.attempt == 1}
+    for target in selected:
+        scenario, variant = target.scenario, target.variant
         if scenario.number != last:
             lines += ["", f"Scenario {scenario.number}: {scenario.title}"]
             last = scenario.number
+        one = first.get(target.name)
+        if one is None or one.invalid:
+            why = f"{_results.INVALID['setup']}: {one.invalid}" if one else cannot[target.folder]
+            lines.append(f"  {variant.name}: won't run: {why}")
+            continue
         caps = [session.cap or 0 for session in variant.sessions]
         each = " each" if args.repeat > 1 else ""
         lines.append(
@@ -192,7 +295,17 @@ def _count(number: int, what: str) -> str:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        return _report(args.run) if args.command == "report" else _run(args)
+        match args.command:
+            case "report":
+                return _report(args.run)
+            case "recheck":
+                return _recheck(args.run)
+            case "compare":
+                return _compare(args.runs)
+            case "recommend":
+                return _recommend(args)
+            case _:
+                return _run(args)
     except (RunStopped, AttemptError) as stopped:
         print(stopped, file=sys.stderr)
         return 2
