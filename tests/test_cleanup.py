@@ -1,5 +1,6 @@
 """Tests for `wfctl cleanup`, which lists the worktrees that can go and removes
-the ones the user confirms after saving their measurement and spec folder.
+the ones the user confirms after saving their measurement on this machine and
+their spec folder in its store.
 
 Every test builds a real repository with an `origin`, since the merge rule
 comes from what git reports. Workmux is a fake on `PATH` that serves
@@ -18,8 +19,14 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from tests.fixtures.measure.builders import write_measurement
+from tests.test_measure_sync import sent_to, set_private_repo, with_remote
 from tests.test_spec_store import _remote_and_clones
+from tests.test_worktree_remove import (
+    _LABEL, _NO_LABEL, GAPS, _is_saved, _on_remote, _open_gap, _tracker,
+)
 from wfctl.cli import app
+from wfctl.core import private_dir, record_checkout
 
 runner = CliRunner()
 
@@ -128,6 +135,9 @@ class Workspace:
         monkeypatch.setenv("NO_COLOR", "1")
         monkeypatch.delenv("WFCTL_BRANCH", raising=False)
         monkeypatch.chdir(self.main)
+        from wfctl.evidence._measure._collect import collect
+
+        self.real_collect = collect
         self._stub_measurement()
         self.current(True)
 
@@ -144,15 +154,23 @@ class Workspace:
 
     def _stub_measurement(self) -> None:
         """Measuring reads the tracker and the agent's logs, which a test of the
-        cleanup has no use for, so it writes the file `wfctl measure` writes."""
+        cleanup has no use for, so it writes the files `wfctl measure` writes."""
         def collect(repo_root: Path, branch: str, *args: object, **kwargs: object) -> object:
             self.measured.append(branch)
-            folder = self.spec_dir(branch)
-            folder.mkdir(parents=True, exist_ok=True)
-            (folder / "measurement.json").write_text(json.dumps({"branch": branch}) + "\n")
-            return types.SimpleNamespace(folder=folder, warnings=[], summary={})
+            write_measurement(self.private(branch), branch)
+            return types.SimpleNamespace(folder=self.private(branch), warnings=[], summary={})
 
-        self.monkeypatch.setattr("wfctl.evidence.collect", collect)
+        self.collects_with(collect)
+
+    def collects_with(self, collect: object) -> None:
+        self.monkeypatch.setattr("wfctl.evidence._measure._collect.collect", collect)
+
+    def private(self, branch: str) -> Path:
+        return private_dir(self.main, branch) / "measurement"
+
+    def marked(self, branch: str) -> Path:
+        self.private(branch).mkdir(parents=True, exist_ok=True)
+        return self.private(branch)
 
     def current(self, current: bool, line: str = "", remedy: str = "") -> None:
         """Stand in for the installed-wfctl checks, which `test_currency.py` tests."""
@@ -436,8 +454,7 @@ def test_a_removed_worktree_is_measured_and_stored_first_and_its_branch_deleted(
     assert code == 0, out
     assert ws.calls()[-1] == ["remove", "-k", "41-done"]
     assert ws.measured == ["41-done"]
-    assert "41-done/measurement.json" in git(ws.spec_remote, "ls-tree", "-r", "--name-only",
-                                              "specs-trunk")
+    assert "41-done/spec.md" in git(ws.spec_remote, "ls-tree", "-r", "--name-only", "specs-trunk")
     assert str(path) not in ws.listed()
     assert not ws.has_branch("41-done")
     section = subprocess.run(["git", "-C", str(ws.main), "config", "--get", "branch.41-done.remote"],
@@ -512,27 +529,137 @@ def test_a_failed_spec_push_keeps_that_worktree_and_the_next_one_is_still_remove
     assert not ws.has_branch("52-second")
 
 
-def test_a_failed_measurement_keeps_that_worktree_and_names_wfctl_measure(
-    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("label", ["label", "no-label"])
+def test_the_cleanup_saves_the_measurement_on_this_machine_and_sends_it_nowhere(
+    ws: Workspace, tmp_path: Path, label: str,
 ) -> None:
-    """C7, second variant (O7). A measurement that fails leaves the spec store
-    with the older one, so the worktree stays until `wfctl measure` works."""
-    ws.add("51-first", merged=True)
+    """C4 (O3, O8). The spec store can be public, so the measurement the
+    cleanup takes must not go out with the spec folder, whatever the label."""
+    path = ws.add("41-done", merged=True)
+    _tracker(path, *(_LABEL if label == "label" else _NO_LABEL))
+    ws.monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    ws.monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    ws.collects_with(ws.real_collect)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 0, out
+    assert _is_saved(ws.private("41-done")), out
+    for remote in (ws.spec_remote, ws.state_remote, ws.origin):
+        assert _on_remote(remote, "--all") == []
+    # A commit here would go out with the user's next push.
+    assert _on_remote(ws.main, "--all") == []
+    assert "✓ 41-done: measured 41-done, saved on this machine" in out
+
+
+@pytest.mark.parametrize("gap", GAPS)
+def test_the_cleanup_publishes_no_measurement_the_spec_store_holds(ws: Workspace, gap: str) -> None:
+    """O2 and O5, for #1384's first criterion. The cleanup stores each spec
+    folder too. When the store refuses, the worktree stays, since its spec
+    folder isn't on a remote yet."""
+    ws.add("41-done", merged=True)
+    held = _open_gap(ws.monkeypatch, ws.specs, gap)
+
+    code, out = ws.run("--remove", "41-done")
+
+    for remote in (ws.spec_remote, ws.state_remote, ws.origin):
+        assert _on_remote(remote, "--all") == []
+    assert held and git(ws.specs, "merge-base", "--is-ancestor", held[0], "HEAD") == ""
+    assert _is_saved(ws.private("41-done"))
+    refused = gap == "a replaced commit"
+    assert code == (1 if refused else 0), out
+    assert (f"commit {held[0]} holds a measurement" in out) is refused
+    assert _removes(ws) == ([] if refused else ["41-done"])
+
+
+@pytest.mark.parametrize("how", ["raises", "empty"])
+def test_a_measurement_that_is_not_saved_keeps_that_worktree_and_says_how_to_go_on(
+    ws: Workspace, how: str,
+) -> None:
+    """C12 (O10). The worktree stays, even with a valid measurement from an
+    earlier run, and the next one is still removed. The cleanup stops before
+    the hook would have saved the ignored `scratch/` folder, so the command
+    that saves it comes ahead of the one that deletes the worktree."""
+    path = ws.add("51-first", merged=True)
     ws.add("52-second", merged=True)
-    stub = __import__("wfctl.evidence", fromlist=["collect"]).collect
+    (path / "wfctl.json").write_text('{"save_on_remove": ["scratch/"]}')
+    (path / "scratch").mkdir()
+    (path / "scratch" / "notes.md").write_text("n\n")
+    write_measurement(ws.private("51-first"), "51-first")
 
     def fails_for_first(repo_root: Path, branch: str, *a: object, **k: object) -> object:
+        write_measurement(ws.private(branch), branch)
         if branch == "51-first":
-            raise OSError("no logs folder")
-        return stub(repo_root, branch)
+            if how == "raises":
+                raise OSError("no logs folder")
+            (ws.private(branch) / "measurement.json").write_text("")
+        return types.SimpleNamespace(folder=ws.private(branch), warnings=[], summary={})
 
-    monkeypatch.setattr("wfctl.evidence.collect", fails_for_first)
+    ws.collects_with(fails_for_first)
 
     code, out = ws.run("--remove", "51-first", "52-second")
 
     assert code == 1
     assert _removes(ws) == ["52-second"]
-    assert "✗ 51-first: kept — `wfctl measure 51-first` failed (no logs folder)" in out
+    assert str(path) in ws.listed() and ws.has_branch("51-first")
+    reason = "no logs folder" if how == "raises" else "measurement.json"
+    line = next((ln for ln in lines(out) if "couldn't save the measurement" in ln), "")
+    assert line.startswith("✗ 51-first: kept — couldn't save the measurement for 51-first (")
+    assert reason in line
+    archive = f"wfctl archive unsaved {path}"
+    assert (out.index("wfctl measure 51-first") < out.index("Save the other files first:")
+            < out.index(archive) < out.index("Remove anyway:")
+            < out.index(f"git worktree remove --force {path}")), out
+    assert runner.invoke(app, archive.split()[1:]).exit_code == 0
+    assert list(ws.state.rglob("unsaved/scratch/notes.md"))
+
+
+@pytest.mark.parametrize("pushes", [True, False], ids=["sent", "push-fails"])
+def test_the_cleanup_sends_the_measurement_and_a_failed_push_does_not_keep_the_worktree(
+    ws: Workspace, tmp_path: Path, pushes: bool,
+) -> None:
+    """C13, C18, and C19 (O11, O15, O17), through the cleanup. It keeps a
+    worktree whose spec folder can't be pushed, but the measurement is already
+    saved outside the worktree, so a failed push only waits for the next sync."""
+    private, remote = with_remote(tmp_path, "notes")
+    set_private_repo(ws.main, private)
+    if not pushes:
+        remote.rename(tmp_path / "away.git")
+    ws.add("41-done", merged=True)
+    # Only this checkout's own measurements are sent, so the stub's needs its mark.
+    record_checkout(ws.main, ws.marked("41-done"), has_reports=False)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 0, out
+    assert _removes(ws) == ["41-done"]
+    assert _is_saved(ws.private("41-done"))
+    if pushes:
+        assert "✓ 41-done: measured 41-done, saved and sent to the private repository" in out
+        assert "measurements/main/41-done/measurement.json" in sent_to(remote)
+    else:
+        assert "⚠ 41-done: measured 41-done, saved on this machine but not sent (" in out
+        assert "unreachable" in out
+        assert "    run `wfctl store measurements` to send it" in out
+
+
+@pytest.mark.parametrize("specs", ["store", "inside-the-worktree"])
+def test_a_branch_with_no_spec_folder_is_measured_and_removed(
+    ws: Workspace, specs: str,
+) -> None:
+    """C30 (O27). Measuring no longer creates a spec folder, so a branch that
+    skipped the spec pipeline has none, and nothing there needs saving. With no
+    spec store, that folder would have been inside the worktree."""
+    if specs == "inside-the-worktree":
+        ws.monkeypatch.delenv("WFCTL_SPEC_DIR")
+    ws.add("41-done", merged=True, spec=False)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 0, out
+    assert _removes(ws) == ["41-done"]
+    assert _is_saved(ws.private("41-done"))
+    assert "ℹ 41-done: no spec folder to store" in out
 
 
 @pytest.mark.parametrize("outcome, code", [("busy", 1), ("pushed", 0)])
@@ -607,7 +734,7 @@ def test_a_handle_that_changed_since_the_list_is_kept_and_no_other_is_removed(
 def test_a_spec_folder_with_no_remote_keeps_its_worktree(
     ws: Workspace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, layout: str,
 ) -> None:
-    """C19 (O19). The issue asks for the measurement on a remote before the
+    """C19 (O19). The cleanup asks for the spec folder on a remote before the
     worktree goes, and neither a plain folder nor one inside the main checkout
     has a push that would put it there. Surviving the removal on this disk
     isn't a backup. Every named worktree is still processed and told why."""
@@ -633,9 +760,8 @@ def test_a_spec_folder_with_no_remote_keeps_its_worktree(
 def test_a_spec_folder_inside_the_worktree_keeps_it_and_nothing_is_saved(
     ws: Workspace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """C21 (O22). Measuring into a spec folder inside the worktree writes a file
-    the hook then finds differing from the main checkout's copy, which stops
-    the removal. So the cleanup keeps such a worktree and says what to do."""
+    """C21 (O22). Nothing on a remote holds a spec folder that's inside the
+    worktree. So the cleanup keeps such a worktree and says what to do."""
     monkeypatch.delenv("WFCTL_SPEC_DIR")
     path = ws.add("41-done", merged=True, spec=False)
     (path / "specs" / "41-done").mkdir(parents=True)
@@ -1003,8 +1129,7 @@ def test_a_state_push_that_raises_is_reported_and_exits_1(
 
 
 def test_a_spec_store_with_no_upstream_keeps_the_worktree(ws: Workspace) -> None:
-    """A commit that stays on this machine isn't a backup, and the issue asks
-    for the measurement on the remote before the worktree goes."""
+    """A commit that stays on this machine isn't a backup of the spec folder."""
     git(ws.specs, "branch", "--unset-upstream")
     ws.add("41-done", merged=True)
 
@@ -1016,60 +1141,13 @@ def test_a_spec_store_with_no_upstream_keeps_the_worktree(ws: Workspace) -> None
     assert "no remote holds it" in out
 
 
-@pytest.mark.parametrize("rule_file", [".git/info/exclude", ".gitignore"])
-def test_a_measurement_the_spec_store_ignores_keeps_the_worktree(
-    ws: Workspace, rule_file: str,
-) -> None:
-    """The push then succeeds without the measurement in it. A committed
-    `.gitignore` hides it from the store's own list of ignored files, so the
-    cleanup can't rely on that list."""
-    (ws.specs / rule_file).write_text("measurement.json\n")
-    if rule_file == ".gitignore":
-        subprocess.run(["git", "-C", str(ws.specs), "add", rule_file], check=True)
-        subprocess.run(["git", "-C", str(ws.specs), "commit", "-qm", "ignore"], check=True)
-    ws.add("41-done", merged=True)
-
-    code, out = ws.run("--remove", "41-done")
-
-    assert code == 1, out
-    assert _removes(ws) == []
-
-
 def test_the_removal_hook_is_told_the_branch_is_already_measured(ws: Workspace) -> None:
-    """A second measurement in the hook would be newer than the one pushed, and
-    a failed push there doesn't stop the removal."""
+    """The cleanup has just saved one, so a second in the hook repeats it."""
     ws.add("41-done", merged=True)
 
     ws.run("--remove", "41-done")
 
     assert (ws.log.parent / "workmux.log.env").read_text() == "41-done\n"
-
-
-@pytest.mark.parametrize("second", ["raises", "none"])
-def test_a_spec_folder_lookup_that_fails_after_measuring_keeps_the_worktree(
-    ws: Workspace, monkeypatch: pytest.MonkeyPatch, second: str,
-) -> None:
-    """The measurement was just written somewhere, so not finding its folder is
-    a failure and never "nothing to store"."""
-    from wfctl import cli
-
-    real = cli.resolve_spec_dir
-
-    def lookup(branch: str, repo_root: Path) -> Path | None:
-        if not ws.measured:
-            return real(branch, repo_root)
-        if second == "raises":
-            raise ValueError("unreadable manifest")
-        return None
-
-    ws.add("41-done", merged=True)
-    monkeypatch.setattr("wfctl.cli.resolve_spec_dir", lookup)
-
-    code, out = ws.run("--remove", "41-done")
-
-    assert code == 1, out
-    assert _removes(ws) == []
-    assert "✗ 41-done: kept — couldn't find the spec folder" in out
 
 
 @pytest.mark.parametrize("change", [{"has_uncommitted_changes": True},
@@ -1079,13 +1157,15 @@ def test_work_that_starts_while_the_worktree_is_saved_keeps_it(
 ) -> None:
     """Saving takes seconds, and the agent in the worktree can start in them."""
     ws.add("41-done", merged=True)
-    stub = __import__("wfctl.evidence", fromlist=["collect"]).collect
+    from wfctl.evidence._measure import _collect
+
+    stub = _collect.collect
 
     def busy_meanwhile(repo_root: Path, branch: str, *a: object, **k: object) -> object:
         ws.set("41-done", **change)
         return stub(repo_root, branch)
 
-    monkeypatch.setattr("wfctl.evidence.collect", busy_meanwhile)
+    ws.collects_with(busy_meanwhile)
 
     code, out = ws.run("--remove", "41-done")
 
@@ -1247,13 +1327,15 @@ def test_the_in_tree_refusal_says_how_to_remove_the_worktree(
 ) -> None:
     """Running the cleanup again refuses again, so the line can't suggest it."""
     monkeypatch.delenv("WFCTL_SPEC_DIR")
-    ws.add("41-done", merged=True, spec=False)
+    path = ws.add("41-done", merged=True, spec=False)
+    (path / "specs" / "41-done").mkdir(parents=True)
 
     code, out = ws.run("--remove", "41-done")
 
     assert code == 1, out
     assert ws.measured == []
     assert "wfctl store specs --overwrite" in out
+    assert "wfctl measure" not in out  # the hook measures by itself
     assert "workmux remove -k 41-done" in out
     assert "run the cleanup again" not in out
 
@@ -1270,61 +1352,7 @@ def test_a_squash_merged_branch_is_kept(ws: Workspace) -> None:
     assert "keep    41-squashed  not merged into main" in out
 
 
-# --- Shared epic folders and changes during a removal ------------------------
-
-
-def _epic_child(ws: Workspace, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A merged child branch whose spec folder is its epic's, so its
-    measurement goes under `measurements/<branch>/` there."""
-    ws.add("41-done", merged=True, spec=False)
-    epic = ws.specs / "40-epic"
-    epic.mkdir()
-    (epic / "spec.md").write_text("epic\n")
-
-    def collect(repo_root: Path, branch: str, *a: object, **k: object) -> object:
-        ws.measured.append(branch)
-        folder = epic / "measurements" / branch
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / "measurement.json").write_text(json.dumps({"branch": branch}) + "\n")
-        return types.SimpleNamespace(folder=folder, warnings=[], summary={})
-
-    monkeypatch.setattr("wfctl.evidence.collect", collect)
-    monkeypatch.setattr("wfctl.cli.resolve_spec_dir", lambda branch, root: epic)
-    return epic
-
-
-def test_a_child_of_an_epic_is_removed_once_its_measurement_is_stored(
-    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The check once listed only the top folder, so `measurements` never
-    matched a tracked file and no epic child's worktree was ever removed."""
-    _epic_child(ws, monkeypatch)
-
-    code, out = ws.run("--remove", "41-done")
-
-    assert code == 0, out
-    assert _removes(ws) == ["41-done"]
-    assert git(ws.spec_remote, "show",
-               "specs-trunk:40-epic/measurements/41-done/measurement.json")
-
-
-@pytest.mark.parametrize("failure", ["ignored", "unpushed"])
-def test_a_child_of_an_epic_stays_when_its_measurement_is_not_backed_up(
-    ws: Workspace, monkeypatch: pytest.MonkeyPatch, failure: str,
-) -> None:
-    """The nested measurement has to reach the remote like any other."""
-    _epic_child(ws, monkeypatch)
-    if failure == "ignored":
-        (ws.specs / ".git/info/exclude").write_text("measurement.json\n")
-    else:
-        git(ws.specs, "remote", "set-url", "origin", str(ws.tmp / "gone.git"))
-
-    code, out = ws.run("--remove", "41-done")
-
-    assert code == 1, out
-    assert _removes(ws) == []
-    if failure == "ignored":
-        assert "not in the spec store: measurements/41-done/measurement.json" in out
+# --- Changes during a removal ------------------------------------------------
 
 
 @pytest.mark.parametrize("change", ["branch", "path", "commit"])

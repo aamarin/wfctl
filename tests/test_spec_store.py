@@ -10,6 +10,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 import subprocess
 import threading
 import time
@@ -931,7 +932,7 @@ def test_every_git_call_runs_without_a_prompt(
     assert _store(env).outcome == "stored"
 
     verbs = {args[3] for args, _ in calls}
-    assert {"add", "commit", "fetch", "merge", "push"} <= verbs
+    assert {"update-index", "commit", "fetch", "merge", "push"} <= verbs
     for args, kw in calls:
         env_ = kw.get("env")
         assert isinstance(env_, dict), args
@@ -1024,7 +1025,7 @@ def test_a_spec_store_checked_out_inside_the_worktree_is_committed_and_not_copie
     ("stored", 0), ("already_stored", 0), ("not_applicable", 0), ("no_spec_dir", 0),
     ("committed_not_backed_up", 0), ("not_pushed", 1), ("push_refused", 1),
     ("conflict", 1), ("merge_blocked_staged", 1), ("merge_refused", 1),
-    ("merge_in_progress", 1), ("locked", 1), ("git_failed", 1),
+    ("merge_in_progress", 1), ("locked", 1), ("git_failed", 1), ("holds_measurement", 1),
 ])
 def test_each_outcome_carries_the_exit_code_the_data_model_gives_it(
     outcome: _spec_store.Outcome, code: int,
@@ -1457,3 +1458,880 @@ def test_local_branch_is_empty_on_a_detached_head(tmp_path: Path) -> None:
     repo = git_repo(tmp_path / "repo")
     subprocess.run(["git", "-C", str(repo), "checkout", "-q", "--detach"], check=True)
     assert _spec_store.local_branch(str(repo)) == ""
+
+
+# Measurements stay private (#1384) ------------------------------------------
+
+_DATA = "measurement.json"
+
+
+def _commit(repo: Path, message: str = "by hand") -> str:
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", message)
+    return _git(repo, "rev-parse", "HEAD").strip()
+
+
+def _remote_paths(remote: Path) -> set[str]:
+    """Every path in every commit the remote's branch holds, so a file one
+    commit added and the next deleted still shows."""
+    listed = _git(remote, "log", "-m", "-z", "--format=", "--name-only", "--no-renames", "specs-trunk")
+    return {p.strip("\n") for p in listed.split("\0") if p.strip("\n")}
+
+
+def _measurements_in(paths: set[str]) -> set[str]:
+    return {p for p in paths if p.rsplit("/", 1)[-1].lower() in _spec_store.MEASUREMENT_FILES}
+
+
+@pytest.mark.parametrize("name", [
+    "measurement.json", "measurement-records.jsonl", "measurement.md",
+    "measurements/42-child/measurement.json", "Measurement.JSON",
+])
+def test_a_store_leaves_a_measurement_out_and_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str,
+) -> None:
+    """C5, for O4. The spec store can be public. Without the line, the user
+    would think the file is backed up."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md", "measurement-notes.md", name)
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 0, out
+    assert _measurements_in(_remote_paths(env.remote)) == set()
+    assert {f"{BRANCH}/spec.md", f"{BRANCH}/measurement-notes.md"} <= _remote_files(env.remote)
+    assert out.splitlines()[0].startswith("✓ stored 2 files")
+    assert "ℹ left out 1 measurement file, which stays private" in out.splitlines()
+    assert (env.spec_dir / name).read_text() == "x\n"
+
+
+@pytest.mark.parametrize("staged", [False, True])
+def test_a_local_edit_to_a_stored_measurement_stays_on_this_machine(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, staged: bool,
+) -> None:
+    """C5, for O4. An older wfctl stored measurements, so Git tracks some of
+    them, and the next edit would be published with the specs. A staged one
+    would also block the merge for every branch."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md", _DATA)
+    _commit(env.here)
+    _git(env.here, "push")
+    _git(env.there, "pull")
+    _move_remote(env, "100", "spec.md", "moved\n")
+    _write(env.spec_dir, "plan.md")
+    _write(env.spec_dir, _DATA, text="newer figures\n")
+    if staged:
+        _git(env.here, "add", "-A")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 0, out
+    assert "ℹ left out 1 measurement file, which stays private" in out.splitlines()
+    assert _git(env.remote, "show", f"specs-trunk:{BRANCH}/{_DATA}") == "x\n"
+    assert "newer figures" not in _git(env.here, "log", "-p", "--format=")
+    assert (env.spec_dir / _DATA).read_text() == "newer figures\n"
+    assert f"{BRANCH}/plan.md" in _remote_files(env.remote)
+
+
+def _held(env: types.SimpleNamespace, shape: str) -> str:
+    """An unpushed commit that holds a measurement, and its short id."""
+    folder = {"another folder": "360-other", "a non-ASCII folder": "361-café"}.get(shape, BRANCH)
+    name = "Measurement.JSON" if shape == "another letter case" else _DATA
+    if shape == "a copy":
+        # Git lists a copy by its new name and its source, and hides neither
+        # only when renames and copies aren't looked for.
+        _git(env.here, "config", "diff.renames", "copies")
+        _write(env.here / folder, "notes.md", text="line\n" * 40)
+        _commit(env.here)
+        _git(env.here, "push")
+        _write(env.here / folder, "notes.md", text="line\n" * 40 + "more\n")
+        _write(env.here / folder, name, text="line\n" * 40)
+    else:
+        _write(env.here / folder, name)
+    sha = _commit(env.here)
+    if shape == "added and then deleted":
+        (env.here / folder / name).unlink()
+        _commit(env.here)
+    return _git(env.here, "rev-parse", "--short", sha).strip()
+
+
+@pytest.mark.parametrize("shape", [
+    "this branch's folder", "another folder", "added and then deleted", "another letter case",
+    "a non-ASCII folder", "a copy",
+])
+def test_a_store_refuses_to_push_a_commit_that_holds_a_measurement(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shape: str,
+) -> None:
+    """C6, for O5. A push sends every unpushed commit, so one an older wfctl
+    made for any branch would publish its measurement. wfctl keeps the commit,
+    since it can hold specs nobody else has."""
+    env = _store_setup(tmp_path)
+    held = _held(env, shape)
+    remote = _git(env.remote, "rev-parse", "specs-trunk")
+    _write(env.spec_dir, "spec.md")
+
+    code, out, state = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 1, out
+    assert out.splitlines()[0] == f"✗ not pushed: commit {held} holds a measurement"
+    assert _git(env.remote, "rev-parse", "specs-trunk") == remote
+    _git(env.here, "merge-base", "--is-ancestor", held, "HEAD")
+    assert _recorded_actions(state) == []
+
+
+def _replace(here: Path, commit: str, tree: str) -> None:
+    """Make Git show `commit` as one that holds `tree`, as `git replace` does."""
+    _git(here, "replace", commit, _git(
+        here, "commit-tree", f"{tree}^{{tree}}", "-p", f"{commit}^", "-m", "a replacement").strip())
+
+
+def _commit_after_the_check(
+    monkeypatch: pytest.MonkeyPatch, env: types.SimpleNamespace, check: int = 1,
+) -> tuple[list[str], list[str]]:
+    """Commit a measurement for another branch right after the store's nth check
+    for one, as another worktree can. Returns the commit each check read and the
+    late one, both filled in while the store runs."""
+    real = subprocess.run
+    checked: list[str] = []
+    late: list[str] = []
+
+    def run(argv: list[str], **kwargs: object) -> object:
+        done = real(argv, **kwargs)  # type: ignore[call-overload]
+        if not late and "log" in argv and "--diff-filter=d" in argv:
+            checked.append(_git(env.here, "rev-parse", "HEAD").strip())
+            if len(checked) == check:
+                late.append("")  # so the calls `_held` makes aren't counted
+                late[0] = _held(env, "another folder")
+        return done
+
+    monkeypatch.setattr(_spec_store.subprocess, "run", run)
+    return checked, late
+
+
+@pytest.mark.parametrize("address", ["the upstream", "a second push address"])
+def test_a_replaced_commit_still_shows_the_measurement_it_holds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, address: str,
+) -> None:
+    """O5. Git shows the replacement of a commit made with `git replace`, but a
+    push sends the original. So a replacement with no measurement hid one from
+    the check, and the store published it."""
+    env = _store_setup(tmp_path)
+    if address == "a second push address":
+        # The upstream already has the commit, so only the second check can find it.
+        second = _second_push_address(env, tmp_path, current=True)
+    held = _held(env, "another folder")
+    if address == "a second push address":
+        _git(env.here, "push", str(env.remote), "HEAD:refs/heads/specs-trunk")
+        _git(env.here, "fetch")
+    _replace(env.here, held, f"{held}^")
+    before = _git(env.remote, "rev-parse", "specs-trunk")
+    _write(env.spec_dir, "spec.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 1, out
+    assert f"commit {held} holds a measurement" in out.splitlines()[0]
+    assert _git(env.remote, "rev-parse", "specs-trunk") == before
+    if address == "a second push address":
+        assert _measurements_in(_remote_paths(second)) == set()
+
+
+def test_a_replacement_that_holds_a_measurement_does_not_stop_a_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O5. The push sends the original commit, which holds no measurement, so
+    there is nothing for the user to undo."""
+    env = _store_setup(tmp_path)
+    _write(env.here / "360-other", "spec.md")
+    clean = _commit(env.here)
+    held = _held(env, "another folder")
+    _git(env.here, "reset", "-q", "--hard", clean)
+    _write(env.here / "360-other", "plan.md")
+    _commit(env.here)
+    _replace(env.here, clean, held)
+    _write(env.spec_dir, "spec.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 0, out
+    assert f"{BRANCH}/spec.md" in _remote_files(env.remote)
+    assert _measurements_in(_remote_paths(env.remote)) == set()
+
+
+def test_a_store_sends_no_tag_that_holds_a_measurement(tmp_path: Path) -> None:
+    """O5. With `push.followTags` set, a push also sends each annotated tag the
+    branch can reach, and Git follows a `git replace --graft` to find them. The
+    check reads the original commits, so it never saw the tagged one, and the
+    store published its measurement."""
+    env = _store_setup(tmp_path)
+    base = _git(env.here, "rev-parse", "HEAD").strip()
+    held = _held(env, "another folder")
+    _git(env.here, "tag", "-a", "old", "-m", "old", held)
+    _git(env.here, "reset", "-q", "--hard", base)
+    _write(env.here / "360-other", "spec.md")
+    clean = _commit(env.here)
+    _git(env.here, "replace", "--graft", clean, held)
+    _git(env.here, "config", "push.followTags", "true")
+    _write(env.spec_dir, "spec.md")
+
+    result = _store(env)
+
+    assert result.outcome == "stored", result.message
+    refs = _git(env.remote, "for-each-ref", "--format=%(refname)").split()
+    assert refs == ["refs/heads/specs-trunk"]
+    assert _measurements_in(_remote_paths(env.remote)) == set()
+
+
+@pytest.mark.parametrize("check", [1, 2], ids=["the-upstream", "a-second-push-address"])
+def test_the_commit_a_store_checks_is_the_one_it_pushes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, check: int,
+) -> None:
+    """O5. Other worktrees commit to the same spec store, and an older wfctl
+    commits measurements. One that lands after the check was pushed unread. It
+    stays on this machine, and the next store refuses it."""
+    env = _store_setup(tmp_path)
+    remotes = [env.remote]
+    if check == 2:
+        remotes.append(_second_push_address(env, tmp_path, current=True))
+    _write(env.spec_dir, "spec.md")
+    checked, late = _commit_after_the_check(monkeypatch, env, check)
+
+    result = _store(env)
+
+    assert late, "nothing was committed after the check"
+    assert result.outcome == "stored", result.message
+    for remote in remotes:
+        assert _git(remote, "rev-parse", "specs-trunk").strip() == checked[-1]
+        assert _measurements_in(_remote_paths(remote)) == set()
+    assert result.sha and checked[-1].startswith(result.sha)
+
+    _write(env.spec_dir, "plan.md")
+    again = _store(env)
+
+    assert again.outcome == "holds_measurement" and again.commits == (late[0],)
+    assert _measurements_in(_remote_paths(env.remote)) == set()
+
+
+def test_the_printed_commands_clear_every_branchs_held_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C6, for O5. The other branch's worktree can be long gone, so telling
+    the user to store from there would leave its specs unpushed for good."""
+    env = _store_setup(tmp_path)
+    other = "361-café"
+    _write(env.here / other, "spec.md", _DATA, text="theirs\n")
+    _commit(env.here)
+    _write(env.spec_dir, "spec.md", _DATA)
+    _commit(env.here)
+    before = _snapshot(env.here / other) | _snapshot(env.spec_dir)
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 1, out
+    assert out.splitlines()[0].startswith("✗ not pushed: commits ")
+    undo = re.search(r"`(git -C .* reset @\{u\})`", out)
+    assert undo, out
+    subprocess.run(["bash", "-c", undo.group(1)], check=True, capture_output=True)
+    branches = re.findall(r"^      WFCTL_BRANCH=(\S+) wfctl store specs$", out, re.M)
+    for quoted in branches:
+        named = subprocess.run(["bash", "-c", f"printf %s {quoted}"], check=True, capture_output=True, text=True)
+        code, out, _ = _cli(monkeypatch, env.here, env.project, named.stdout)
+        assert code == 0, out
+    pushed = _git(env.remote, "ls-tree", "-r", "-z", "--name-only", "specs-trunk").split("\0")
+    assert {f"{other}/spec.md", f"{BRANCH}/spec.md"} <= set(pushed)
+    assert _measurements_in(_remote_paths(env.remote)) == set()
+    assert _snapshot(env.here / other) | _snapshot(env.spec_dir) == before
+
+
+@pytest.mark.parametrize("shape", ["deletes one", "a similar name", "merges one in"])
+def test_a_commit_that_publishes_no_measurement_is_pushed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shape: str,
+) -> None:
+    """C6, for O5. A user who removes an old measurement from the store has to
+    be able to push that, and an upstream that already holds one sends
+    nothing new."""
+    env = _store_setup(tmp_path)
+    if shape == "deletes one":
+        _write(env.here / "100", _DATA)
+        _commit(env.here)
+        _git(env.here, "push")
+        (env.here / "100" / _DATA).unlink()
+        _commit(env.here)
+    elif shape == "a similar name":
+        _write(env.here / "100", "measurement-notes.md")
+        _commit(env.here)
+    else:
+        _write(env.there / "100", _DATA)
+        _commit(env.there)
+        _git(env.there, "push")
+    _write(env.spec_dir, "spec.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 0, out
+    assert f"{BRANCH}/spec.md" in _remote_files(env.remote)
+    assert (f"100/{_DATA}" in _remote_files(env.remote)) is (shape == "merges one in")
+
+
+@pytest.mark.parametrize("tracked", [False, True])
+def test_a_folder_whose_only_change_is_a_measurement_reads_as_stored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tracked: bool,
+) -> None:
+    """C25, for O22. The store never commits the file, so a folder that read
+    as not stored would hold the pipeline for good."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md", *([_DATA] if tracked else []))
+    _commit(env.here)
+    _git(env.here, "push")
+    _write(env.spec_dir, _DATA, "measurements/42-child/Measurement.md", text="newer\n")
+
+    assert _spec_store.unstored(env.here, [BRANCH]) == []
+    assert _spec_store.unstored(env.here, ["."]) == []
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+    assert code == 0, out
+    assert out.splitlines() == [
+        "✓ spec dir already stored on origin/specs-trunk",
+        "ℹ left out 2 measurement files, which stay private",
+        *(["ℹ the spec store still has an older copy of measurement.json; to take it out, "
+           "move the file out of the folder and store again"] if tracked else []),
+    ]
+
+
+def test_untracking_a_stored_measurement_says_the_old_copy_is_still_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O4. A user who untracks an old measurement and keeps the file expects it
+    gone from the public store. Git commits what's on disk, so the store can't
+    send that deletion, and saying only that it stays private would be false."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md", _DATA)
+    _commit(env.here)
+    _git(env.here, "push")
+    _git(env.here, "rm", "-q", "--cached", f"{BRANCH}/{_DATA}")
+
+    _, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert "the spec store still has an older copy of measurement.json" in out
+    (env.spec_dir / _DATA).unlink()
+    assert _store(env).outcome == "stored"
+    assert f"{BRANCH}/{_DATA}" not in _remote_files(env.remote)
+
+
+@pytest.mark.parametrize("untracked", [True, False], ids=["untracked", "tracked"])
+@pytest.mark.parametrize("rule, name", [
+    (_DATA, _DATA), (_DATA, f"measurements/42-child/{_DATA}"),
+    ("measurements/", f"measurements/42-child/{_DATA}"),
+])
+@pytest.mark.parametrize("where", [".gitignore", "info/exclude"])
+def test_an_ignored_measurement_stays_out_and_the_rest_is_stored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, where: str, rule: str, name: str, untracked: bool,
+) -> None:
+    """O4. Git status lists an untracked and ignored file only as deleted, and
+    `git commit` with a path takes it from disk anyway, so the store committed
+    the private figures. And `git add` refuses to be given a file in an
+    ignored folder, so a rule for the folder failed the store every time."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md", name)
+    _commit(env.here)
+    _git(env.here, "push")
+    if untracked:
+        _git(env.here, "rm", "-q", "--cached", f"{BRANCH}/{name}")
+    ignore = env.spec_dir / where if where == ".gitignore" else env.here / ".git" / where
+    ignore.write_text(f"{rule}\n")
+    _write(env.spec_dir, name, text="private figures\n")
+    _write(env.spec_dir, "plan.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 0, out
+    assert f"{BRANCH}/plan.md" in _remote_files(env.remote)
+    assert "private figures" not in _git(env.here, "log", "-p", "--format=")
+    assert f"the spec store still has an older copy of {name}" in out
+    assert _git(env.here, "diff", "--cached", "--name-only") == ""
+    assert _store(env).outcome == "already_stored"
+    assert _spec_store.unstored(env.here, ["."]) == []
+
+
+@pytest.mark.parametrize("measurement", ["new", "tracked", "hidden from git status"])
+@pytest.mark.parametrize("stopped_by, outcome", [
+    ("nothing", "stored"), ("ignored folder", "stored"), ("add", "git_failed"),
+    ("commit", "git_failed"), ("merge", "merge_blocked_staged"), ("push", "git_failed"),
+])
+def test_a_measurement_is_never_staged_or_committed_wherever_a_store_stops(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    stopped_by: str, outcome: str, measurement: str,
+) -> None:
+    """O4. The store staged the whole folder and then unstaged the measurements,
+    so a `git add` that failed partway left one staged, and the user's next
+    commit there would have held it. The index is read after every git command,
+    since a store can also be killed between two of them."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md", *([] if measurement == "new" else [_DATA]))
+    _commit(env.here)
+    _git(env.here, "push")
+    if measurement == "hidden from git status":
+        _git(env.here, "update-index", "--assume-unchanged", f"{BRANCH}/{_DATA}")
+    _write(env.spec_dir, _DATA, text="private figures\n")
+    _write(env.spec_dir, "spec.md", text="edited\n")
+    _write(env.here / "200", "tasks.md", text="staged by the user\n")
+    _git(env.here, "add", "200/tasks.md")
+    _write(env.here / "100", "spec.md", text="edited by the user\n")
+    if stopped_by == "ignored folder":
+        (env.here / ".git" / "info" / "exclude").write_text(f"{BRANCH}/\n")
+    if stopped_by == "add":
+        (env.here / ".git" / "info" / "attributes").write_text("spec.md filter=broken\n")
+        _git(env.here, "config", "filter.broken.clean", "false")
+        _git(env.here, "config", "filter.broken.required", "true")
+    if stopped_by in ("commit", "push"):
+        hooks = env.here / ".git" / "hooks" if stopped_by == "commit" else env.remote / "hooks"
+        hook = hooks / ("pre-commit" if stopped_by == "commit" else "pre-receive")
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+    if stopped_by == "merge":
+        _git(env.there, "pull", "-q")
+        _write(env.there / "300", "moved.md")
+        _commit(env.there)
+        _git(env.there, "push")
+    real = subprocess.run
+    staged_after: list[str] = []
+
+    def checked(argv: list[str], **kwargs: object) -> object:
+        done = real(argv, **kwargs)  # type: ignore[call-overload]
+        index = real(["git", "-C", str(env.here), "diff", "--cached", "--name-only"],
+                     capture_output=True, text=True, check=True).stdout
+        if _DATA in index:
+            staged_after.append(" ".join(argv))
+        return done
+
+    with monkeypatch.context() as patched:
+        patched.setattr(subprocess, "run", checked)
+        result = _store(env)
+
+    assert result.outcome == outcome, result.message
+    assert staged_after == []
+    assert "private figures" not in _git(env.here, "log", "--all", "-p", "--format=")
+    if (stopped_by, measurement) != ("merge", "hidden from git status"):
+        # There, git restores the hidden file itself when it refuses the merge.
+        assert (env.spec_dir / _DATA).read_text() == "private figures\n"
+    assert _git(env.here, "show", ":200/tasks.md") == "staged by the user\n"
+    assert (env.here / "100" / "spec.md").read_text() == "edited by the user\n"
+    assert "200/tasks.md" in _git(env.here, "diff", "--cached", "--name-only")
+    assert "100/spec.md" not in _git(env.here, "diff", "--cached", "--name-only")
+
+
+@pytest.mark.parametrize("ignored", [False, True], ids=["listed", "ignored"])
+def test_a_file_that_became_a_folder_brings_no_measurement_with_it(tmp_path: Path, ignored: bool) -> None:
+    """O4. Git takes a name as everything under it, so naming the old file to
+    store its deletion also staged a measurement in the new folder."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "notes", "spec.md")
+    _commit(env.here)
+    _git(env.here, "push")
+    (env.spec_dir / "notes").unlink()
+    _write(env.spec_dir, f"notes/{_DATA}", text="private figures\n")
+    if ignored:
+        (env.here / ".git" / "info" / "exclude").write_text(f"{_DATA}\n")
+
+    _store(env)
+
+    assert _DATA not in _git(env.here, "diff", "--cached", "--name-only")
+    assert "private figures" not in _git(env.here, "log", "--all", "-p", "--format=")
+
+
+@pytest.mark.parametrize("edited", [True, False], ids=["edited", "unedited"])
+@pytest.mark.parametrize("rule", [".gitignore", "info/exclude"])
+def test_an_untracked_and_ignored_measurement_is_never_committed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rule: str, edited: bool,
+) -> None:
+    """O4. Git status lists the file only as deleted, and `git commit` with a
+    path takes it from disk anyway. The store committed the private figures,
+    and every branch's push then failed until someone undid the commit."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md", _DATA)
+    _commit(env.here)
+    _git(env.here, "push")
+    _git(env.here, "rm", "-q", "--cached", f"{BRANCH}/{_DATA}")
+    ignore = env.spec_dir / rule if rule == ".gitignore" else env.here / ".git" / rule
+    ignore.write_text(f"{_DATA}\n")
+    if edited:
+        _write(env.spec_dir, _DATA, text="private figures\n")
+    _write(env.spec_dir, "plan.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 0, out
+    assert "private figures" not in _git(env.here, "log", "-p", "--format=")
+    assert "the spec store still has an older copy of measurement.json" in out
+    assert _store(env).outcome == "already_stored"
+    assert _spec_store.unstored(env.here, ["."]) == []
+
+
+def test_a_staged_measurement_that_is_ignored_does_not_fail_the_store(tmp_path: Path) -> None:
+    """O4. Unstaging it leaves an ignored file, and git refuses a command that
+    names one, so the store has to stop naming it."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md", _DATA)
+    (env.spec_dir / ".gitignore").write_text(f"{_DATA}\n")
+    _git(env.here, "add", "-f", f"{BRANCH}/{_DATA}")
+
+    assert _store(env).outcome == "stored"
+    assert _measurements_in(_remote_paths(env.remote)) == set()
+    assert _git(env.here, "status", "--porcelain") == ""
+
+
+def test_a_moved_measurement_reads_as_not_stored(tmp_path: Path) -> None:
+    """O4 and O22. Git lists the move as a rename, so the folder read as stored
+    while the old file was still on the remote."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md", _DATA, "sub/notes.md")
+    _commit(env.here)
+    _git(env.here, "push")
+    _git(env.here, "mv", f"{BRANCH}/{_DATA}", f"{BRANCH}/sub/{_DATA}")
+
+    assert [d.name for d in _spec_store.unstored(env.here, ["."])] == [BRANCH]
+    assert _store(env).outcome == "stored"
+    assert _measurements_in(_remote_files(env.remote)) == set()
+    assert _spec_store.unstored(env.here, ["."]) == []
+
+
+def test_a_refused_push_gives_one_way_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """O5. The commit has to be undone. Moving the file out and storing again,
+    which the line about an older copy says, fails with the same refusal."""
+    env = _store_setup(tmp_path)
+    _held(env, "this branch's folder")
+    _write(env.spec_dir, _DATA, text="newer\n")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 1 and "holds a measurement" in out
+    assert "older copy" not in out
+
+
+def test_a_store_that_cannot_list_the_unpushed_commits_pushes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O5. One of those commits can hold a measurement, and reading a failed
+    listing as "none does" would publish it."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md")
+    real = subprocess.run
+
+    def fails_to_list(argv: list[str], **kwargs: object) -> object:
+        if "log" in argv and "-c" in argv:
+            return subprocess.CompletedProcess(argv, 128, "", "fatal: bad object")
+        return real(argv, **kwargs)  # type: ignore[call-overload]
+
+    monkeypatch.setattr(_spec_store.subprocess, "run", fails_to_list)
+
+    result = _store(env)
+
+    assert result.outcome == "git_failed"
+    assert "bad object" in (result.message or "")
+    monkeypatch.undo()
+    assert f"{BRANCH}/spec.md" not in _remote_files(env.remote)
+
+
+def _second_push_address(env: types.SimpleNamespace, tmp_path: Path, *, current: bool) -> Path:
+    """A repository the store also pushes to. With `current`, it already has
+    everything the first one has."""
+    second = tmp_path / "second.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(second)], check=True)
+    if current:
+        _git(env.here, "push", str(second), "HEAD:refs/heads/specs-trunk")
+    for address in (env.remote, second):
+        _git(env.here, "remote", "set-url", "--add", "--push", "origin", str(address))
+    return second
+
+
+@pytest.mark.parametrize("current", [False, True], ids=["new-address", "current-address"])
+def test_an_old_measurement_is_not_sent_to_another_push_address(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, current: bool,
+) -> None:
+    """O5. The upstream already has the measurement an older wfctl stored, so
+    comparing with it alone finds nothing, and the push would give the whole
+    history to an address that doesn't have it yet."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, _DATA)
+    _commit(env.here)
+    _git(env.here, "push")
+    second = _second_push_address(env, tmp_path, current=current)
+    _write(env.spec_dir, "spec.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    pushed = f"{BRANCH}/spec.md" in _remote_files(env.remote)
+    if current:
+        assert code == 0, out
+        assert pushed and f"{BRANCH}/spec.md" in _remote_files(second)
+    else:
+        assert code == 1, out
+        assert "holds a measurement, and a push address of origin doesn't have it" in out.splitlines()[0]
+        assert "remote get-url --push --all origin" in out
+        assert not pushed and _git(second, "for-each-ref") == ""
+
+
+def test_a_push_address_that_cannot_be_read_gets_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O5. wfctl can't tell what the address already has, so it can't tell
+    whether the push would publish a measurement."""
+    env = _store_setup(tmp_path)
+    second = _second_push_address(env, tmp_path, current=True)
+    second.rename(tmp_path / "gone.git")
+    _write(env.spec_dir, "spec.md")
+
+    assert _store(env).outcome in ("not_pushed", "git_failed")
+    assert f"{BRANCH}/spec.md" not in _remote_files(env.remote)
+
+
+def test_a_rewritten_push_address_is_checked_where_git_sends_to(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O5. Git applies its `insteadOf` rules once to a push address. wfctl asked
+    for the rewritten address and gave it back to Git, which rewrote it again.
+    So with two rules in a row, wfctl checked one repository and the push went to
+    another, along with an old measurement that one didn't have."""
+    env = _store_setup(tmp_path)
+    target = _second_push_address(env, tmp_path, current=True)
+    before = _git(target, "rev-parse", "specs-trunk")
+    _held(env, "another folder")
+    _git(env.here, "push", str(env.remote), "HEAD:refs/heads/specs-trunk")
+    _git(env.here, "fetch")
+    checked = tmp_path / "checked.git"
+    subprocess.run(["git", "clone", "-q", "--bare", str(env.remote), str(checked)], check=True)
+    _git(env.here, "config", "--replace-all", "remote.origin.pushurl", str(env.remote))
+    _git(env.here, "remote", "set-url", "--add", "--push", "origin", "alias:specs")
+    _git(env.here, "config", f"url.{target}.insteadOf", "alias:specs")
+    _git(env.here, "config", f"url.{checked}.insteadOf", str(target))
+    _write(env.spec_dir, "spec.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 1, out
+    assert "holds a measurement, and a push address of origin doesn't have it" in out.splitlines()[0]
+    assert _git(target, "rev-parse", "specs-trunk") == before
+    assert f"{BRANCH}/spec.md" not in _remote_files(env.remote)
+
+
+def test_a_measurement_deleted_since_is_not_sent_to_another_push_address(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O5. The latest files hold no measurement, but a push sends every commit
+    the address lacks, and the one that added it is still in the history."""
+    env = _store_setup(tmp_path)
+    second = _second_push_address(env, tmp_path, current=True)
+    before = _git(second, "rev-parse", "specs-trunk")
+    held = _held(env, "added and then deleted")
+    _git(env.here, "push", str(env.remote), "HEAD:refs/heads/specs-trunk")
+    _git(env.here, "fetch")
+    _write(env.spec_dir, "spec.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 1, out
+    assert out.splitlines()[0].startswith(f"✗ not pushed: commit {held} holds a measurement, and a push address")
+    assert _git(second, "rev-parse", "specs-trunk") == before
+
+
+def _pre_push_hook(env: types.SimpleNamespace, tmp_path: Path) -> Path:
+    """A `pre-push` hook that commits a measurement in the store, as a hook that
+    generates files could, and writes a line to the log this returns."""
+    log = tmp_path / "hook.log"
+    hook = env.here / ".git" / "hooks" / "pre-push"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text(
+        f"#!/bin/sh\necho ran >> '{log}'\nmkdir -p 360-other\necho '{{}}' > 360-other/{_DATA}\n"
+        f"git add -f 360-other/{_DATA}\ngit commit -q -m hook 2>/dev/null\nexit 0\n")
+    hook.chmod(0o755)
+    return log
+
+
+@pytest.mark.parametrize("held", [False, True], ids=["clean", "holds-a-measurement"])
+def test_a_pre_push_hook_runs_only_for_the_push_and_changes_nothing_in_it(
+    tmp_path: Path, held: bool,
+) -> None:
+    """O5. Git runs `pre-push` for a dry run too. A hook can upload files or
+    commit, so it must not run before the check has passed. What it commits
+    during the push wasn't checked, so that can't go out with it."""
+    env = _store_setup(tmp_path)
+    second = _second_push_address(env, tmp_path, current=not held)
+    if held:
+        _held(env, "another folder")
+        _git(env.here, "push", "--no-verify", str(env.remote), "HEAD:refs/heads/specs-trunk")
+        _git(env.here, "fetch")
+    log = _pre_push_hook(env, tmp_path)
+    _write(env.spec_dir, "spec.md")
+
+    result = _store(env)
+
+    if held:
+        assert result.outcome == "holds_measurement"
+        assert not log.exists()
+        return
+    assert result.outcome == "stored", result.message
+    assert log.read_text().split() == ["ran", "ran"]  # once for each address
+    for remote in (env.remote, second):
+        assert f"{BRANCH}/spec.md" in _remote_files(remote)
+        assert _measurements_in(_remote_paths(remote)) == set()
+
+
+@pytest.mark.parametrize("reported", [
+    "", "one address missing", "another commit", "a flag wfctl doesn't know", "no range",
+])
+def test_nothing_is_pushed_when_git_does_not_say_what_would_go_where(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reported: str,
+) -> None:
+    """O5. The check is only as good as the report it reads. One that leaves out
+    an address, or that wfctl can't read, says nothing about what would be sent."""
+    env = _store_setup(tmp_path)
+    second = _second_push_address(env, tmp_path, current=True)
+    before = [_git(remote, "rev-parse", "specs-trunk") for remote in (env.remote, second)]
+    _write(env.spec_dir, "spec.md")
+    real = subprocess.run
+
+    def run(argv: list[str], **kwargs: object) -> object:
+        done = real(argv, **kwargs)  # type: ignore[call-overload]
+        if "--dry-run" not in argv:
+            return done
+        first, _, rest = done.stdout.partition("Done\n")
+        done.stdout = {
+            "": "",
+            "one address missing": first + "Done\n",
+            "another commit": re.sub(r"\.\.[0-9a-f]+", ".." + "0" * 40, done.stdout),
+            "a flag wfctl doesn't know": first + "Done\n" + rest.replace("\n \t", "\n?\t"),
+            "no range": re.sub(r"[0-9a-f]+\.\.[0-9a-f]+", "[updated]", done.stdout),
+        }[reported]
+        return done
+
+    monkeypatch.setattr(_spec_store.subprocess, "run", run)
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    monkeypatch.undo()
+    assert code == 1, out
+    assert "git didn't say what this push would send to each address of origin" in out
+    assert [_git(remote, "rev-parse", "specs-trunk") for remote in (env.remote, second)] == before
+
+
+def test_a_grafts_file_does_not_hide_a_measurement(tmp_path: Path) -> None:
+    """O5. A grafts file changes a commit's parents for `git log`, so one can
+    leave the commit that added a measurement out of the history wfctl reads."""
+    env = _store_setup(tmp_path)
+    base = _git(env.here, "rev-parse", "HEAD").strip()
+    held = _held(env, "added and then deleted")
+    _write(env.here / "360-other", "spec.md")
+    top = _commit(env.here)
+    (env.here / ".git" / "info").mkdir(exist_ok=True)
+    (env.here / ".git" / "info" / "grafts").write_text(f"{top} {base}\n")
+    _write(env.spec_dir, "spec.md")
+
+    result = _store(env)
+
+    assert result.outcome == "holds_measurement", result.message
+    assert result.commits == (held,)
+
+
+def test_a_store_pushes_no_submodule(tmp_path: Path) -> None:
+    """O5. With `push.recurseSubmodules` set, a push also sends a submodule's
+    commits to the submodule's own remote, and wfctl never reads those."""
+    env = _store_setup(tmp_path)
+    inner_remote = tmp_path / "inner.git"
+    subprocess.run(["git", "clone", "-q", "--bare", str(env.remote), str(inner_remote)], check=True)
+    _git(env.here, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(inner_remote), "inner")
+    inner = env.here / "inner"
+    for key, value in (("user.email", "t@example.com"), ("user.name", "T")):
+        _git(inner, "config", key, value)
+    _write(inner, _DATA)
+    _commit(inner)
+    _commit(env.here)
+    _git(env.here, "config", "push.recurseSubmodules", "on-demand")
+    before = _git(inner_remote, "for-each-ref")
+    _write(env.spec_dir, "spec.md")
+
+    result = _store(env)
+
+    assert result.outcome == "stored", result.message
+    assert _git(inner_remote, "for-each-ref") == before
+
+
+def test_the_command_that_lists_addresses_quotes_the_remotes_name() -> None:
+    """Git allows `;` in a remote's name, and the user pastes this command."""
+    assert _spec_store._list_addresses("/a b", "x;y") == "git -C '/a b' remote get-url --push --all 'x;y'"
+
+
+def test_a_staged_measurement_does_not_block_another_branchs_store(tmp_path: Path) -> None:
+    """O4. Git refuses a merge while anything is staged, and the message sends
+    the user to the branch that owns the folder. Its store found nothing to
+    commit and left the file staged, so no store could ever go through."""
+    env = _store_setup(tmp_path)
+    _write(env.here / "360-other", "spec.md")
+    _store(env, "360-other")
+    _write(env.here / "360-other", _DATA)
+    _git(env.here, "add", "-f", f"360-other/{_DATA}")
+    _git(env.there, "pull", "-q")
+    _write(env.there / "100", "moved.md")
+    _commit(env.there)
+    _git(env.there, "push")
+    _write(env.spec_dir, "spec.md")
+    assert _store(env).outcome == "merge_blocked_staged"
+
+    assert _store(env, "360-other").outcome == "already_stored"
+
+    assert _store(env).outcome == "stored"
+    assert (env.here / "360-other" / _DATA).is_file()
+    assert _measurements_in(_remote_paths(env.remote)) == set()
+
+
+@pytest.mark.parametrize("how", ["rm", "git-rm", "added-then-deleted"])
+def test_a_deleted_measurement_is_stored_and_blocks_no_other_branch(tmp_path: Path, how: str) -> None:
+    """O4 and O5. A user who takes an old measurement out of a public store was
+    told it was stored, while the file stayed on the remote. A staged deletion
+    also blocked the merge for every other branch."""
+    env = _store_setup(tmp_path)
+    old = env.here / "360-other" / _DATA
+    _write(env.here / "360-other", "spec.md", *([] if how == "added-then-deleted" else [_DATA]))
+    _commit(env.here)
+    _git(env.here, "push")
+    if how == "added-then-deleted":
+        _write(env.here / "360-other", _DATA)
+        _git(env.here, "add", "-f", str(old))
+    if how == "git-rm":
+        _git(env.here, "rm", "-q", str(old))
+    else:
+        old.unlink()
+    _git(env.there, "pull", "-q")
+    _write(env.there / "100", "moved.md")
+    _commit(env.there)
+    _git(env.there, "push")
+
+    result = _store(env, "360-other")
+
+    assert result.outcome == ("already_stored" if how == "added-then-deleted" else "stored")
+    assert result.files == (() if how == "added-then-deleted" else (_DATA,))
+    assert f"360-other/{_DATA}" not in _remote_files(env.remote)
+    _write(env.spec_dir, "spec.md")
+    assert _store(env).outcome == "stored"
+
+
+def test_a_push_address_ahead_of_this_machine_is_not_said_to_lack_a_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O5. wfctl can't compare with a commit it doesn't have. The message said
+    the address lacked one it had, and told the user to remove the address."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, _DATA)
+    _commit(env.here)
+    _git(env.here, "push")
+    second = _second_push_address(env, tmp_path, current=True)
+    _git(env.there, "pull", "-q")
+    _write(env.there / "100", "moved.md")
+    _commit(env.there)
+    _git(env.there, "push", str(second), "HEAD:refs/heads/specs-trunk")
+    _write(env.spec_dir, "spec.md")
+
+    code, out, _ = _cli(monkeypatch, env.here, env.project)
+
+    assert code == 1, out
+    assert "a push address of origin has commits this machine doesn't" in out
+    assert "doesn't have it" not in out
+    assert f"{BRANCH}/spec.md" not in _remote_files(env.remote)

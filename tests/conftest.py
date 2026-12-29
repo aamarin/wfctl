@@ -392,8 +392,7 @@ def _removal_hook_measures_nothing(request: pytest.FixtureRequest,
 
     Measuring reads the tracker and the agent's logs under `HOME`, so every
     test that runs the hook would reach the network and this machine's real
-    logs, and its spec push would carry measurement files the test never
-    wrote. The cases that test the measurement carry `real_removal_measure`.
+    logs, and a measurement that failed there would stop the removal. The cases that test the measurement carry `real_removal_measure`.
     """
     if "real_removal_measure" in request.keywords:
         return

@@ -681,7 +681,7 @@ def _open_reports(folders: ReviewFolders, group: str, number: int) -> None:
     except core.PrivateFolderRefused as e:
         raise FindingsRefused([str(e)], f"  {e.hint}") from e
     except OSError as e:
-        raise FindingsRefused([f"can't write to the private folder for review reports: {e}"]) from e
+        raise FindingsRefused([f"can't write to wfctl's private folder: {e}"]) from e
 
 
 def withhold(entry: dict, fields: tuple[str, ...] = WITHHELD) -> None:

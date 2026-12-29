@@ -748,6 +748,10 @@ of ordinary files out of the state repository:
 2. The handoff and other state of a project called `reviews`, or of a branch
    such as `reviews/x` or `a/reviews/b`.
 
+The store also leaves out any file named `measurement-records.jsonl`,
+`measurement.json`, or `measurement.md`, in any folder and any letter case. A
+worktree removal can save an older one with the untracked files.
+
 The files stay where they are. The store says why and lists each folder with
 files it left out, so you know they aren't backed up. It needs Git 2.31 or
 later.
@@ -1097,12 +1101,13 @@ it and only the implementation ships.
 | `timings` | Print how long features keep a worktree open, and how long each verify command takes, across every branch, with full and light runs in separate blocks. `--since 90d` or `--since all` changes the default 30 days. It reads the event logs and git's worktree folder, and stores nothing |
 | `end` | End the current session and write summary scaffold |
 | `archive unsaved` | Stop a removal that would lose uncommitted edits or unmerged commits, and save the untracked files and the files and folders `save_on_remove` lists to `unsaved/` in the state dir |
-| `store specs` | Commit this branch's spec dir in its spec store, merge the remote's changes, and push. A spec dir inside the worktree is copied to the main checkout's spec dir instead; `--overwrite` replaces files that differ |
+| `store specs` | Commit this branch's spec dir in its spec store, merge the remote's changes, and push. It leaves out measurement files, and pushes nothing while an unpushed commit holds one. If you delete one an older wfctl stored, the store sends that deletion, but the remote's history still has the file. A spec dir inside the worktree is copied to the main checkout's spec dir instead; `--overwrite` replaces files that differ |
 | `check specs` | List every spec dir in the spec store that is not stored; exits 1 when one has no worktree left |
 | `check security-findings` | Say whether the trunk's `wfctl.json` allows security details in pushed plan files. Exits 0 only when it does, and 1 with the reason otherwise |
 | `check reviews` | List each commit on this branch a review group hasn't reviewed, from the review notes, and exit 1 while there is one. The groups are the trunk's committed `wfctl.json` plus any the head's adds. `--base <branch>` names the branch the PR merges into, as the `review` job on GitHub passes it |
 | `store reviews` | Send the review notes to `origin`, joining them with `origin`'s when the push is rejected, then rerun the PR's failed `review` check. wfctl sends them itself when a review completes; this is for a send that failed |
-| `store state` | Commit everything that changed in the state dir except review reports, rebase onto its upstream, and push. It never sends review reports, even with [`sync_security_findings`](#review-reports-and-the-state-store-sync_security_findings) on. It runs only if you've made the state dir a Git repository whose top folder is the state dir or `$XDG_STATE_HOME/wfctl`, and leaves a state dir inside another repository alone. If `WFCTL_STATE_DIR` is set, the top folder has to be that folder. It pushes only to a branch, so an upstream that names any other ref counts as no upstream. The worktree removal hook runs the same step, so this is for a push that failed there |
+| `store measurements` | Send this project's measurements to the private repository `measurement-repo` names. A worktree removal sends them itself; this is for a send that failed. Exits 1 when the repository can't be used, the send fails, or any measurement is left unsent, as [Keeping a private copy](#keeping-a-private-copy-measurement-repo) describes |
+| `store state` | Commit everything that changed in the state dir except review reports and measurements, rebase onto its upstream, and push. It never sends review reports, even with [`sync_security_findings`](#review-reports-and-the-state-store-sync_security_findings) on. It runs only if you've made the state dir a Git repository whose top folder is the state dir or `$XDG_STATE_HOME/wfctl`, and leaves a state dir inside another repository alone. If `WFCTL_STATE_DIR` is set, the top folder has to be that folder. It pushes only to a branch, so an upstream that names any other ref counts as no upstream. The worktree removal hook runs the same step, so this is for a push that failed there |
 | `log` | Print color-coded event timeline for the current session |
 | `state-dir` | Print the active XDG state directory path (`--branch` for another's). |
 | `feature-paths` | Print the active feature's `spec.md`/`plan.md`/`tasks.md` paths (used by the installed speckit scripts) |
@@ -1110,6 +1115,7 @@ it and only the implementation ships.
 | `corrections` | List each commit the branch has that its trunk doesn't, with the rules each one corrected or reassessed, so an agent can read every earlier fix before the next one. Below the list, it prints how many commits fixed each rule on the whole branch and which commits reassessed it. That number leaves out commits with no trailer, so `corrections <rule>` is the one to compare with two. The trunk is the one reviews use: `trunk` in the default branch's `wfctl.json`, or else the default branch. Exits 1 in the same cases as `corrections <rule>` |
 | `corrections --plan <PR-ID>` | Count the earlier fixes of a plan review finding's rule, from the rounds `wfctl review findings` saved, before the next fix. The count starts again after a reassessment whose `- Round:` line `plan.md` carries. Exits 1 when part of the history is missing or was changed after wfctl saved it, names each problem, and gives the count as "at least" a number. Don't read that as zero |
 | `spec-root` | Show, set, or clear the directory this repo's spec dirs live under |
+| `measurement-repo` | Show, set, or clear the private repository measurements are sent to (see [Keeping a private copy](#keeping-a-private-copy-measurement-repo)) |
 | `arch-root` | Show the directory this repo's architecture records live under |
 | `arch context` | Print the in-force architectural contract — accepted records only (`--index` for the shorter form a session start loads) |
 | `arch none` | Declare that a change draws no new architectural boundary |
@@ -1117,7 +1123,7 @@ it and only the implementation ships.
 | `arch check` | Check that a written record is committed and will reach a reviewer |
 | `arch approve-imports` | Approve what a branch adds to the import check, as a person at a terminal; the guard refuses it from an agent |
 | `review start` | Start the next run of a review group, listing its reviewers and where their reports go. `--reason` says why the run started (`first`, `correction`, `changed-input`, `asked`, or `other`), and `--from-fixes N` says how many of the previous run's findings earlier fixes caused. Both are saved with the run |
-| `measure` | Measure what a branch's delivery cost and how each review ran, and write the results to its spec folder (see [Measuring a delivery](#measuring-a-delivery-measure)) |
+| `measure` | Measure what a branch's delivery cost and how each review ran, and write the results to wfctl's private folder on this machine (see [Measuring a delivery](#measuring-a-delivery-measure)) |
 | `scope save` | Save the issue's title and body as the text this branch agreed to deliver (see [The agreed scope](#the-agreed-scope-scope)) |
 | `scope check` | Compare the issue with the agreed scope, print each line that changed, and list each acceptance criterion no test plan obligation covers or that waits on the maintainer |
 | `scope record` | Record what was decided about a change to the issue: `editorial`, `amended`, or `declined` |
@@ -1138,7 +1144,7 @@ it and only the implementation ships.
 | `uninstall-skills` | Remove what `install-skills` installed for `--agent`, restoring anything it overwrote |
 | `install-config` | Seed a standardized repo config wfctl ships into the project (`workmux`, `github`) |
 | `tracker-check` | Validate a tracker config: the built-in `github` one, or a `.agents/trackers/<name>.json` |
-| `hook` | Run a hook from an agent's `settings.json` or workmux's `.workmux.yaml` (`worktree-guard`, `user-prompt`, `session-restart`, `worktree-remove`); not for interactive use. `worktree-remove` is what `pre_remove` calls: it runs the checks, `store specs` and `archive unsaved`, and stops the removal when work would be lost. It then [keeps the review commits](#review-commits-kept-at-removal) the branch dropped. It runs `store state` last, and a failed push or reports that stayed on the machine there warn without stopping the removal |
+| `hook` | Run a hook from an agent's `settings.json` or workmux's `.workmux.yaml` (`worktree-guard`, `user-prompt`, `session-restart`, `worktree-remove`); not for interactive use. `worktree-remove` is what `pre_remove` calls: it runs the checks, measures the branch, then runs `store specs` and `archive unsaved`, and stops the removal when work or the measurement would be lost. It sends the measurement to the private repository if one is set. It then [keeps the review commits](#review-commits-kept-at-removal) the branch dropped. It runs `store state` last, and a failed push or files that stayed on the machine there warn without stopping the removal |
 | `check-body` | Check a PR description's drawings, the sections `change_sections` lists, and whether the definition of done has passed |
 | `doctor` | Check the installed skills against the ones this wfctl ships |
 
@@ -1219,7 +1225,8 @@ side by side or inside a coordinator's turn. It's a lower bound, since the
 records start a subagent's time at its first reply, and the wait before
 that reply isn't counted. It reads the agent's session logs, the branch's
 event log and review runs, and git, and makes no model call. It writes three
-files to the branch's spec folder:
+files to wfctl's private folder on this machine, in
+`$XDG_STATE_HOME/wfctl-private/<project>/<branch>/measurement/`:
 
 1. `measurement-records.jsonl` keeps every record it has read. Agent logs get
    deleted, so a later run adds to this file and drops nothing it read. The
@@ -1229,10 +1236,23 @@ files to the branch's spec folder:
 3. `measurement.md` is the report, in three parts: why each review ran, what it
    found, and what it cost.
 
-None of the three holds a message, a command line, a path, or a credential,
-since they're stored with the specs. The one typed text they keep is the
-`--reason` you gave `wfctl review authorize`, so don't put anything private in it. A figure no source records, such as
-active effort, reads `unavailable` with its reason instead of 0.
+None of the three holds a message, a command line, a path, or a credential. The
+one typed text they keep is the `--reason` you gave `wfctl review authorize`.
+They do hold the time of each prompt you sent, so wfctl never publishes them.
+`wfctl store specs` and `wfctl store state` both leave them out. To keep a copy
+off this machine, [name a private repository](#keeping-a-private-copy-measurement-repo).
+A figure no source records, such as active effort, reads `unavailable` with its
+reason instead of 0.
+
+An older wfctl wrote the three files to the branch's spec folder. A branch's
+first measurement now starts from those records and leaves the old files as they
+are. If the spec store has a commit you haven't pushed that holds a measurement,
+`wfctl store specs` pushes nothing, names the commit, and prints the commands
+that undo it and keep every file. It also pushes nothing if its remote has a
+second push address that lacks a commit holding a measurement, since that push
+would send the old measurements there. To find out, it asks Git for a dry run of
+the push, which sends nothing. If Git doesn't say what each address would
+receive, nothing is pushed.
 
 You can run it on any branch, and it reads the agent's logs from
 `~/.claude/projects`, or from `projects` under `CLAUDE_CONFIG_DIR` when that is
@@ -1245,7 +1265,16 @@ While the label is on, `wfctl review check` (when a run completes), `wfctl
 end`, and `wfctl pre-open` each collect, and print nothing unless collection
 fails. A failure prints one `⚠` line and doesn't change the command's exit
 code. Removing the label stops these collections, and what was already
-collected stays.
+collected stays. The label doesn't decide where a measurement goes.
+
+Removing a worktree measures its branch first, with or without the label, since
+part of what a measurement reads goes with the worktree. If the measurement
+can't be saved, the worktree stays. The output gives the reason, then the
+command to try again and the one that removes the worktree anyway. `wfctl
+cleanup` does the same for each worktree it removes. If Git can't say which
+branch the worktree is on, the worktree also stays, and the output gives the
+command that shows what's wrong. A worktree on no branch, such as one partway
+through a rebase, has nothing to measure, so its removal goes ahead.
 
 Each branch has its own event log and review runs, and all of them count. If
 you set `WFCTL_STATE_DIR` with an older wfctl, every branch wrote to one log at
@@ -1410,7 +1439,9 @@ runs. For each group, it takes the last confirmed run with measured tokens. A
 plan or testing review never sets the cost, even for a custom group named
 `plan`. If any group has no such run, the cost is unknown rather than a
 partial sum. A `measurement.json` written before the marks is schema 1, and
-the cost reads unknown until `wfctl measure` rebuilds it from the records.
+the cost reads unknown until `wfctl measure` rebuilds it from the records. The
+cost comes from the private measurement, or from the one in the spec folder
+until the branch has been measured again.
 
 The records file keeps every review, round, and finding it read, whatever its
 ownership, including those left out as from before the branch started.
@@ -1431,6 +1462,105 @@ wfctl measure --recover 2026-12-10T01:00:00Z 2026-12-10T05:00:00Z
 The report marks that interval `recovery`, so a reader can tell it from a
 labelled one. A later run without the option measures the whole branch again,
 and counts each model call once.
+
+### Keeping a private copy (`measurement-repo`)
+
+Measurements stay on this machine until you name a private repository, so losing
+the machine loses them. To keep a copy, clone a private repository and give wfctl
+the path of the clone:
+
+```bash
+wfctl measurement-repo ~/Development/my-private-notes
+wfctl store measurements           # send what's already here
+wfctl measurement-repo             # show the path
+wfctl measurement-repo --unset     # keep measurements on this machine only
+```
+
+Use a standard private Git repository, one that stores the measurement files as
+they are. Encrypted repositories aren't supported yet, as the list below
+describes.
+
+After that, each worktree removal sends the project's measurements to
+`measurements/<project>/<branch>/` in that repository. If the push fails, the
+removal still finishes, and the next one or `wfctl store measurements` sends
+whatever is missing. Sending twice adds no second commit.
+
+wfctl adds one commit to the remote's latest version and pushes only that. It
+goes to the upstream of the branch your clone has checked out. If you check out
+another branch there, later measurements go to that branch's upstream. wfctl
+doesn't change your clone's files, staged changes, or branch, and no file you've
+changed there affects what's sent, including ignore rules. Your own unpushed
+commits stay unpushed. To see new measurements in the clone, run `git pull`.
+
+wfctl uses your clone's Git settings this way:
+
+1. If `commit.gpgSign` is on, wfctl signs the commit. If signing fails, it sends
+   nothing.
+2. If the repository's `.gitattributes` names a filter for the measurement files,
+   Git runs it when your clone's settings define it. If a filter marked
+   `required` fails, wfctl sends nothing. If any other filter is missing or
+   fails, Git stores the file unchanged and reports no error.
+3. The `pre-push` hook runs, and can stop the push. Commit hooks, such as
+   `pre-commit` and `commit-msg`, don't run, since they check the clone's files.
+
+You can measure and send from several worktrees at once. wfctl sends a branch's
+three files only when they come from one measurement. If they don't match, for
+example because `wfctl measure` was killed, or another `wfctl measure` is still
+writing them after 10 seconds, wfctl sends the other branches and leaves that one
+on this machine. `wfctl store measurements` then names its folder and exits 1. To
+send it, run `wfctl measure <branch>` and then `wfctl store measurements` again.
+
+If you measure the same branch at the same time from two terminals, the one that
+finishes last reads everything again before it saves, so neither puts back older
+values.
+
+Two machines can send at the same time. If another push arrives first, wfctl
+starts over from the new version, up to 5 times.
+
+wfctl never replaces a copy that has data this machine doesn't, or one it can't
+read. This happens if you measure one branch on two machines, or if this machine
+lost its records. The private repository keeps its copy, and `wfctl store
+measurements` names the branch and exits 1. To send this machine's measurement
+instead:
+
+1. In the private repository, open `measurements/<project>/<branch>/`.
+2. Delete only `measurement-records.jsonl`, `measurement.json`, and
+   `measurement.md`. Don't delete the folder. If the branch is `feat`, its folder
+   also holds the measurements of branches such as `feat/add`.
+3. Commit, push, and run `wfctl store measurements` again.
+
+If two branch names differ only in case, such as `Feat` and `feat`, keep the
+clone on a disk that tells them apart. On one that doesn't, such as a Windows
+drive under WSL, wfctl can store one branch's measurement under both names and
+report both as sent. The copies on this machine stay correct.
+
+Before you set a path, check two things:
+
+1. wfctl can't tell whether the repository is private, so that's yours to check.
+2. If the repository encrypts its files, such as with `git-crypt`, don't use it
+   for measurements. wfctl can store them there unencrypted and still report them
+   as sent. This happens when your clone isn't set up for the encryption, or when
+   the filter's command is a relative path and isn't marked `required`. Anyone who
+   can read the repository can then see the time of every prompt you sent, and
+   removing those files means rewriting its Git history. Support for encrypted
+   repositories is described in #1443.
+
+wfctl refuses a path that is the code repository, the spec store, or the state
+repository, or that shares a remote or any commit with one of them. A private
+fork of your project is refused too, so use a repository that started on its
+own. For remotes, wfctl compares the owner and repository name and ignores the
+host, since an SSH alias can hide it. The path
+also has to be the top of a checkout whose branch has an upstream. wfctl checks
+all of this again each time it sends.
+
+The path is saved as `measurement_repo` in the main checkout's
+`.wf-skills-manifest.json`. If Git tracks that file, wfctl won't save a path in
+it and ignores one that's already there, since someone else could have written it.
+
+wfctl names a project after its folder, so `~/work/api` and `~/oss/api` share one
+private folder. wfctl sends only the measurements this checkout wrote, and names
+the folder of any it skipped. That includes one that both checkouts wrote to
+because each has a branch with the same name.
 
 ## The agreed scope (`scope`)
 
