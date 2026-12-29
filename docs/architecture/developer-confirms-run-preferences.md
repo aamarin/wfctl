@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded
 diagram: data-flow
 governs: design-method, agent-host
 supersedes: developer-confirms-history-preferences
@@ -144,3 +144,4 @@ The script decides whether the evidence is real and allowed to count. The agent 
 
 - 2026-12-28  proposed    — #1438: the first version keeps nothing between runs and has no separate finish command, so the accepted record no longer describes it
 - 2026-12-28  accepted    — confirmed with --yes at a terminal · drawing drawings/developer-confirms-run-preferences-data-flow.svg sha256:773d82d6afe2
+- 2026-12-29  superseded  — by developer-approves-saved-guidance

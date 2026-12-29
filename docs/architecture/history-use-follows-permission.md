@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: design-method, agent-host
 ---
@@ -214,3 +214,4 @@ The scripts decide whether a run's evidence is gone. The agent shouldn't answer 
 ## Log
 
 - 2026-12-28  proposed    — #1438: the design needed a boundary for what reaches the model, and the maintainer asked how withdrawal reaches everything made from a source
+- 2026-12-29  accepted    — approved at the permission prompt · drawing drawings/history-use-follows-permission-data-flow.svg sha256:17d4525b8c71

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: design-method, agent-host
 supersedes: developer-confirms-run-preferences
@@ -160,3 +160,4 @@ The script decides whether the evidence is real and allowed to count. The agent 
 ## Log
 
 - 2026-12-29  proposed    — #1438: the current criteria let approved descriptions into the guidance, ask whether an old preference still holds, and end a finished SKILL.md when a counted choice is disproved
+- 2026-12-29  accepted    — approved at the permission prompt · drawing drawings/developer-approves-saved-guidance-data-flow.svg sha256:10f336f0dda5
