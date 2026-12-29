@@ -27,6 +27,7 @@ from typing import NamedTuple
 from wfctl.core import inherited_git_location, resolve_branch, write_atomic
 
 from ._fault_copy import (
+    STOP_SIGNALS,
     Busy,
     Copy,
     Ran,
@@ -40,11 +41,14 @@ from ._fault_copy import (
     load_orphans,
     make_run_temp,
     peek,
+    process_alive,
     remove_leftover,
     remove_own_temp,
     remove_run_temps,
     run_command,
+    run_git,
     save_orphans,
+    signals_blocked,
     sweep_orphans,
     usable_pgid,
 )
@@ -125,8 +129,7 @@ def parse_faults(value: object) -> tuple[FaultsConfig | None, list[str]]:
     # second.
     if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout < 1:
         return None, ["faults.timeout isn't a positive whole number of seconds"]
-    # `Popen.wait` raises OverflowError past a platform limit, and a run
-    # longer than a day is a typo rather than a test suite.
+    # A run longer than a day is a typo rather than a test suite.
     if timeout > MAX_TIMEOUT:
         return None, [f"faults.timeout is more than {MAX_TIMEOUT} seconds (one day)"]
     return FaultsConfig(tuple(command), tuple(tests), timeout), []
@@ -167,14 +170,8 @@ class Refused(Exception):
 
 class _Stopped(Exception):
     """Raised by the signal handler, so the batch unwinds through its
-    `finally` blocks, which stop the test command and remove the copy."""
-
-    def __init__(self, signum: int) -> None:
-        super().__init__(signum)
-        self.signum = signum
-
-
-_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    `finally` blocks, which stop the test command and remove the copy. The
+    batch's `signum` says which signal it was."""
 
 
 def _quiet(emit: Emit) -> Emit:
@@ -249,9 +246,7 @@ def _in_commit(repo_root: Path, sha: str, name: str, patterns: Iterable[str]) ->
     Only exit 1 means the name isn't there. A `git grep` that fails counts
     as found, so the probe says to rename its test rather than count a test
     it may not have added."""
-    done = subprocess.run(
-        ["git", "grep", "-l", "-z", "-w", "-F", "-e", name, sha], cwd=repo_root, capture_output=True,
-    )
+    done = run_git(repo_root, "grep", "-l", "-z", "-w", "-F", "-e", name, sha)
     if done.returncode == 1:
         return False
     if done.returncode != 0:
@@ -426,6 +421,9 @@ class _Batch:
         self.repo_root = repo_root
         self.emit = emit
         self.current: str | None = None
+        # Every stop signal, kept because the handler doesn't always raise and
+        # the exception it raises can be lost. `stop_if_signalled` reads it.
+        self.noted: list[int] = []
         # Absolute, since the command runs in the copy.
         self.faults = state.resolve() / "faults"
         self.work = self.faults / "work"
@@ -440,6 +438,14 @@ class _Batch:
         self.content: dict = {}
         self.copy: Copy | None = None
         self.run_id = ""
+        # Read before the stop handlers go in, since Python runs `uname` for it
+        # and a signal can't stop that.
+        self.platform = platform.platform()
+
+    @property
+    def signum(self) -> int | None:
+        """The first stop signal, which the exit code and the records name."""
+        return self.noted[0] if self.noted else None
 
     def start(self, kind: str, prefix: str, patches: list[Path], data: list[bytes], tests: list[str]) -> list[_Pending]:
         # Every write and delete below runs under `faults/`, so a link there
@@ -457,7 +463,13 @@ class _Batch:
             )
         self.lock.acquire()
         self._clean_leftover()
-        sha = _git(self.repo_root, "rev-parse", "HEAD").strip()
+        head = run_git(self.repo_root, "rev-parse", "HEAD", noted=self.noted)
+        if head.returncode != 0:
+            raise OSError(f"git rev-parse failed: {head.stderr.decode(errors='replace').strip()}")
+        sha = head.stdout.decode().strip()
+        # The last point where a stop leaves nothing to record. The handler only
+        # notes a signal during the steps above, and each of them can finish.
+        self.stop_if_signalled()
         started = datetime.now(timezone.utc)
         self.run_id = f"{started:%Y%m%dT%H%M%SZ}-{os.getpid()}"
         n = _next_number(self.faults, prefix)
@@ -518,7 +530,7 @@ class _Batch:
         orphaned = False
         pgid = content.get("child_pgid")
         if usable_pgid(pgid):
-            now = leader_started(pgid)
+            now = leader_started(pgid, self.noted)
             recorded = content.get("child_started")
             if now is not None and recorded is not None:
                 # A leader with another start time is a process wfctl didn't
@@ -529,7 +541,7 @@ class _Batch:
                 # With either start time missing, wfctl can't tell its group
                 # from another one, so it neither kills the group nor deletes
                 # the copy the group may still be running in.
-                why = "its leader has exited, so " if now is None else ""
+                why = "" if process_alive(pgid) else "its leader has exited, so "
                 self.emit(
                     f"⚠ Left process group {pgid} from an earlier fault run running: "
                     f"{why}wfctl can't confirm it started it."
@@ -584,7 +596,7 @@ class _Batch:
             "report_file": None, "failed": [], "errored": [], "baseline": None,
             "baseline_report": None, "exit": None, "seconds": None,
             "started": content.get("started"), "finished": _now(), "wfctl": _wfctl_version(),
-            "platform": platform.platform(),
+            "platform": self.platform,
         }
 
     def _write(self, fid: str, record: dict) -> None:
@@ -622,6 +634,9 @@ class _Batch:
             self.tmp = make_run_temp(self.work, self.run_id)
         tmp = self.tmp
         env = {**os.environ, "TMPDIR": str(tmp), "TMP": str(tmp), "TEMP": str(tmp)}
+        # Starting the command is the step that can take minutes, so a signal
+        # lost in the short git steps before it has to stop the batch here.
+        self.stop_if_signalled()
         return run_command(argv, self.copy.path, limit, log, started, ended, env=env)
 
     def record(self, entry: _Pending, outcome: Outcome, **fields: object) -> bool:
@@ -638,7 +653,7 @@ class _Batch:
             "report_file": None, "failed": list(outcome.failed), "errored": list(outcome.errored),
             "baseline": None, "baseline_report": self.baseline_report, "exit": None, "seconds": None,
             "started": fields.pop("started", self.content["started"]), "finished": _now(),
-            "wfctl": _wfctl_version(), "platform": platform.platform(),
+            "wfctl": _wfctl_version(), "platform": self.platform,
         }
         record.update(fields)
         try:
@@ -658,6 +673,15 @@ class _Batch:
             pass
         return True
 
+    def stop_if_signalled(self) -> None:
+        """Raise `_Stopped` for a signal the handler only noted, or whose own
+        `_Stopped` was lost.
+
+        Python prints and drops an exception raised while it frees an object,
+        such as the `Popen` of a git step that just ended."""
+        if self.signum is not None:
+            raise _Stopped
+
     def stopped(self, pending: list[_Pending], signum: int) -> None:
         """Record every reserved ID that has no record as `inconclusive`,
         after a signal stopped the batch."""
@@ -669,7 +693,7 @@ class _Batch:
 
         self._unfinished(pending, reason)
 
-    def failed(self, pending: list[_Pending], error: OSError) -> None:
+    def failed(self, pending: list[_Pending], error: Exception) -> None:
         """Record every reserved ID that has no record as `inconclusive`,
         after an error stopped the batch, such as git failing in the copy.
         The next run would otherwise record them as stopped by a signal,
@@ -772,11 +796,14 @@ def run_faults(
     try:
         config, ref, commit, data = _prepare(repo_root, patches, emit)
         batch = _Batch(repo_root, state, config, ref, commit, emit)
-        pending = _start(batch, "fault", "F", patches, data, tests)
+        return _guarded(
+            batch,
+            lambda: _start(batch, "fault", "F", patches, data, tests),
+            lambda pending: _run_batch(batch, pending, tests, emit),
+        )
     except Refused as refused:
         emit(str(refused))
         return 1
-    return _guarded(batch, pending, lambda: _run_batch(batch, pending, tests, emit))
 
 
 def _start(
@@ -786,55 +813,67 @@ def _start(
         return batch.start(kind, prefix, patches, data, tests)
     except Busy as busy:
         raise Refused(_busy_line(busy.content)) from None
-    except Refused:
-        batch.finish()
-        raise
     except OSError as exc:
-        batch.finish()
         reason = f"{exc.strerror}: {exc.filename}" if exc.strerror and exc.filename else exc.strerror or exc
         raise Refused(f"✗ Couldn't start the fault run ({reason}).") from None
 
 
-def _ignore_signals() -> None:
-    """Ignore the stop signals while a stopped or failed batch writes its
-    records, since a second signal there would cut them short."""
-    for sig in _SIGNALS:
-        signal.signal(sig, signal.SIG_IGN)
-
-
-def _guarded(batch: _Batch, pending: list[_Pending], body: Callable[[], None]) -> int:
-    """Run `body` with SIGINT, SIGTERM, and SIGHUP turned into `_Stopped`.
+def _guarded(
+    batch: _Batch, start: Callable[[], list[_Pending]], body: Callable[[list[_Pending]], None],
+) -> int:
+    """Reserve the batch's IDs with `start` and run `body` on them, with
+    SIGINT, SIGTERM, and SIGHUP turned into `_Stopped`.
 
     A stopped batch records every reserved ID before it exits, so a pane
     restart or Ctrl-C never leaves an ID without a record. It exits 130 for
     SIGINT and 143 otherwise, as a shell reports a process stopped by
     SIGTERM.
+
+    The handler raises at most once, and only while `body` runs. Everywhere
+    else it only notes the signal, so none can interrupt the reservation, the
+    records, or the cleanup.
     """
+    running = False
 
     def stop(signum: int, _frame: object) -> None:
-        raise _Stopped(signum)
+        nonlocal running
+        batch.noted.append(signum)
+        if running:
+            running = False
+            raise _Stopped
 
-    previous = {sig: signal.signal(sig, stop) for sig in _SIGNALS}
+    with signals_blocked():
+        previous = {sig: signal.signal(sig, stop) for sig in STOP_SIGNALS}
+    pending: list[_Pending] = []
     try:
-        body()
-        return 0
-    except _Stopped as stopped:
-        _ignore_signals()
-        batch.stopped(pending, stopped.signum)
-        return 130 if stopped.signum == signal.SIGINT else 143
-    except OSError as error:
-        # `Copy.make` and `Copy.reset` raise it when git fails. The run can't
-        # go on without a clean copy, so what's left is recorded, not run.
-        _ignore_signals()
-        batch.failed(pending, error)
-        return 1
+        try:
+            try:
+                pending = start()
+                running = True
+                batch.stop_if_signalled()
+                body(pending)
+            finally:
+                running = False
+            batch.stop_if_signalled()
+            return 0
+        except (_Stopped, OSError, Refused) as error:
+            # git fails when a signal stops it, and `start` can refuse after one
+            # it only noted, so a noted signal is the reason whichever came out.
+            if batch.signum is not None:
+                batch.stopped(pending, batch.signum)
+                return 130 if batch.signum == signal.SIGINT else 143
+            if isinstance(error, Refused):
+                raise
+            # `Copy.make` and `Copy.reset` raise it when git fails. The run can't
+            # go on without a clean copy, so what's left is recorded, not run.
+            batch.failed(pending, error)
+            return 1
+        finally:
+            batch.finish()
     finally:
-        # Deleting the copy can take a while, and a signal raised inside
-        # `rmtree` would leave a half-deleted copy that no later run removes.
-        _ignore_signals()
-        batch.finish()
-        for sig, handler in previous.items():
-            signal.signal(sig, handler)
+        with signals_blocked():
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
 
 
 def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: Emit) -> None:
@@ -1010,11 +1049,14 @@ def run_probe(repo_root: Path, state: Path, patch: Path, tests: list[str], emit:
     try:
         config, ref, commit, data = _prepare(repo_root, [patch], emit)
         batch = _Batch(repo_root, state, config, ref, commit, emit)
-        pending = _start(batch, "probe", "P", [patch], data, tests)
+        return _guarded(
+            batch,
+            lambda: _start(batch, "probe", "P", [patch], data, tests),
+            lambda pending: _run_probe(batch, pending[0], tests, emit),
+        )
     except Refused as refused:
         emit(str(refused))
         return 1
-    return _guarded(batch, pending, lambda: _run_probe(batch, pending[0], tests, emit))
 
 
 def _run_probe(batch: _Batch, entry: _Pending, tests: list[str], emit: Emit) -> None:
