@@ -9,7 +9,7 @@ The change rewrites the procedure in `docs/architecture/scans/1304-evaluation.md
 
 | Input | Identity |
 | --- | --- |
-| agreed-scope.md | de9ca8bd0c3d7ed2a84b7ebb4c0e5cf5092ac138 |
+| agreed-scope.md | 93927e47d975aaf2dceef4f9877f62e295e58158 |
 | narrow-first-version.md | 93a24175307ecaef6026192845a7c6e586b5c40f |
 | preparation.md | 752185db94a6aa93947a97b31375ca9a976942b1 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |

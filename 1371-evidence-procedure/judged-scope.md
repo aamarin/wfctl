@@ -71,9 +71,38 @@ It covers:
 
 It doesn't cover:
 
-1. **A collector.** Nothing here reads Git, a transcript, or a review host, or copies, stores, or deletes real evidence. #1438 builds the parts that do. The check takes made-up labels as input, such as "human coauthor: yes".
+1. **A collector.** Nothing here reads Git, a transcript, or a review host, or copies, stores, or deletes real evidence. #1305 prepares the evidence and deletes it, and #1438 only analyzes what it's given. The check takes made-up labels as input, such as "human coauthor: yes".
 2. **Real history,** including listing repositories, commits, or authors, and counting them.
 3. The accepted research direction, #1305's success criterion, its threshold of three, or its effort limit.
+
+### Who carries out each step
+
+The approved steps say what has to happen. This table says who does it, and changes none of them:
+
+| Step | Carried out by |
+| --- | --- |
+| 1. List the projects, check permissions, copy, screen, and approve what's sent | The developer, in #1305's preparation |
+| 2 to 5. List the choices, and settle who wrote and shaped them and what else explains them | #1438's skill, with the developer's answers |
+| 6. Leave out work by date, bots, and AI | #1305's preparation before a model reads anything, and #1438's skill for any sign that turns up later |
+| 7. Count | #1438's skill |
+| 8. What the report and the skill may contain | #1438's skill, and the developer who approves them |
+| 8. Keep session records in the run's folder, and delete the run | #1305's environment and the developer |
+
+**Automatic deletion is still required.** Changing who does the work doesn't relax it. #1305 can't read real history until its rehearsal shows that step 8's deletion is met, or the maintainer approves a change.
+
+### What was sent to a model
+
+On 2026-12-29, the maintainer replaced reporting what was sent with one assumption: **once analysis begins, everything supplied may have reached the authorized model.** The developer states this before the analysis starts. Nothing tracks, logs, or reconstructs what was sent.
+
+Three places in #1304's report conflict with that, or need to be read differently:
+
+| Where | What it says | How it reads now |
+| --- | --- | --- |
+| Step 8, the line kept about a discarded run | The date, the kind of reason, and whether anything was sent | The date and the kind of reason. If analysis began, everything supplied is assumed sent, and the run counts toward the limit of two |
+| Step 8, the list of what can't be undone | It includes what the model provider received | It names all the supplied material, with no list of items |
+| Known limit 30 | #1438's tool has to show what was sent | No longer required. The assumption replaces it |
+
+The report's text still has the old wording, and #1459 has to update it before it merges. Its summary of the four security gaps in `1371-evaluation.md` needs the same correction. No evidence, attribution, permission, or deletion rule changes.
 
 Dependencies: starts after #1304's report merges. **Blocks #1305.** The block covers all of #1305's contact with real history, including the preliminary inventory and the count of unknown authorship. #1306, #1307, and #1308 don't wait on this.
 
@@ -173,7 +202,7 @@ These come from the independent reviews of #1304. We judged them minor, and none
 
 - [ ] The procedure reads only the developer's own projects that nobody else wrote in. A client's or an employer's source, a transcript, a project with another person's commit, issue, review, or comment, a project that AI helped with before 2023 or may have, evidence from an earlier run, and a project that couldn't be copied in full are each refused. Verified by a test over every combination of a source's labels, and by the independent check.
 - [ ] Private content that nobody permitted is deleted when it's found, along with everything else from the run. The same happens when the developer isn't sure whether content is private, and when a permission is withdrawn. Verified by examples 1a and 1b, and by a test of the procedure's table.
-- [ ] When a run finishes, its temporary evidence is deleted automatically, and only the report and the personalized skill stay. They can't be used until the deletion succeeds, and if it fails, the run is discarded. After a crash, the next start deletes what's left before it does anything else. Verified by tests on labels. #1438 tests it on files.
+- [ ] When a run finishes, its temporary evidence is deleted automatically, and only the report and the personalized skill stay. They can't be used until the deletion succeeds, and if it fails, the run is discarded. After a crash, the next start deletes what's left before it does anything else. Verified by tests on labels. #1305's rehearsal tests it on made-up files.
 - [ ] A project that another person wrote in isn't read, so none of their work can be credited to the developer. Verified by examples 2a and 2b.
 - [ ] Work counts only if nothing the run read says that someone else wrote it, and nobody settles a disagreement. Verified by a test of the procedure's table, and by the independent check.
 - [ ] Only work from before January 1, 2023 counts. Any sign that AI helped before that date, or may have, leaves out the whole project, even if the date already leaves out the change with the sign. A sign of a bot leaves out the whole change. AI help includes writing code or text, suggesting a solution, and giving a reason that influenced a decision. Verified by examples 4a to 4c, by tests of help found before, during, and after a run, and by the seven statements.
@@ -197,4 +226,8 @@ These come from the independent reviews of #1304. We judged them minor, and none
 - #1305, which this blocks.
 - [#1079's evaluation](https://github.com/aamarin/wfctl/blob/main/docs/architecture/scans/1079-evaluation.md) on choosing between a decision table, an exhaustive check, and a model.
 - #1062 holds the case study of #1304's reviews.
+
+## Changes since filing
+
+2026-12-29: the maintainer moved the work in steps 1 and 8 from #1438 to #1305, because #1438 now only analyzes prepared material. They also replaced reporting what was sent with the assumption that everything supplied may have reached the model, and "What was sent to a model" lists the wording that affects. The rest of the procedure approved at `ba5eee4a` didn't change, including its evidence rules and automatic deletion.
 
