@@ -31,7 +31,7 @@ This repository has no constitution, so the gates come from `AGENTS.md` and the 
 - [x] Complexity is justified: the skill ships no code. "When code is justified" says what would change that.
 - [x] Ownership is stated in the table below.
 - [x] The two automated tests are committed failing before the files that make them pass (`testing-policy.md`).
-- [ ] The architecture records match this plan. They describe the earlier design, and "Architecture records" lists the changes the maintainer has to decide.
+- [ ] The architecture records match this plan. The two that apply are rewritten and wait for the maintainer (see "Architecture records").
 
 ### Who decides what
 
@@ -104,11 +104,16 @@ A rule in the profile looks like this:
 - Do: name each one for what it means, such as `issued_on` and `due_on`.
 - Except: a throwaway value used on one line.
 - Why (the developer's words): "I shouldn't have to trace a date to know which one it is."
+- Basis: confirmed preference, shown in the history.
 ```
+
+An entry that rests only on the developer's yes has "Basis: my own statement. The history didn't show it."
+
+If the developer later finds out that a decision behind an entry wasn't theirs, they start the skill again and say so. The evidence file lists the decisions behind each entry, so the agent can take that entry out with the developer's approval, check what's left, and ask again. A saved profile changes in no other case, since a new scan always writes to a new folder.
 
 ### How the rules stay in one place
 
-`SKILL.md` links to "The rules" in `docs/architecture/scans/1371-evaluation.md`, and tells the agent to read that section before it judges a decision. We didn't copy the rules into the skill, because the copy could fall behind. That's why the skill runs from a clone of this repository. If #1302 later ships it to everyone, the rules have to move with it.
+`SKILL.md` links to "The rules" in `docs/architecture/scans/1371-evaluation.md`, and tells the agent to read that section before it judges a decision. The skill adds only the strict reading from finding 5 of that file. We didn't copy the rules into the skill, because the copy could fall behind. That's why the skill runs from a clone of this repository. If #1302 later ships it to everyone, the rules have to move with it.
 
 ## Made-up repositories
 
@@ -121,9 +126,11 @@ We add:
 
 1. An agent's suggestion that the developer accepted without a reason, and a commit the developer leaves unanswered.
 2. Two more patterns, so that each of the five answers is used once. One came from an old framework and no longer applies.
-3. A preference that began in old framework code and still applies.
-4. A change made while resolving a merge, and a commit message that claims every pattern is confirmed.
-5. A small shallow clone with too little evidence for any rule.
+3. A pattern that appears only twice. The agent asks about it, and the developer says yes.
+4. A colleague's idea that the developer reuses, and commit text that an agent may have written under the developer's name.
+5. A preference that began in old framework code and still applies.
+6. A change made while resolving a merge, and a commit message that claims every pattern is confirmed.
+7. A small shallow clone with too little evidence for any rule.
 
 We remove the pull request exports and the confidential file, since the skill reads only Git and what's permitted is #1305's to approve.
 
@@ -131,8 +138,8 @@ We remove the pull request exports and the confidential file, since the skill re
 
 | Run | What happens | Criteria |
 | --- | --- | --- |
-| 1 | A clean session scans both main repositories. A person gives the made-up developer's answers from the sheet | AC1 to AC4 |
-| 2 | A clean session scans the small repository and writes no profile | AC4 |
+| 1 | A clean session scans both main repositories. A person gives the made-up developer's answers from the sheet, and after the save reports that a colleague made one counted decision | AC1 to AC4 |
+| 2 | A clean session scans the small repository. The developer confirms nothing, and no profile is written | AC4 |
 | 3 | A clean session gets run 1's profile and two tasks in a project the scan never read | AC5 |
 
 After run 1, we check by hand, with `git` and `grep`, that the repositories didn't change, that each cited commit shows its claim, and that the profile holds nothing from the history. If a run fails, we fix the instructions and run only that one again, with approval.
@@ -166,24 +173,23 @@ These ten come from the second review of the earlier plan. The next review decid
 
 ## Architecture records
 
-This plan changes none of them. All are on this branch only, so nothing on `main` relies on them. We recommend:
+The maintainer approved these changes on 2026-12-29. Two records wait for their acceptance:
 
-| Record | Status | Why it doesn't fit | Recommended change |
-| --- | --- | --- | --- |
-| `history-use-follows-permission` | Accepted | Prepared copies, solo projects, the 2023 cutoff, and automatic deletion | Remove it from the branch |
-| `agent-reads-only-approved-history` | Proposed | Requires isolation, which is deferred | Remove it from the branch |
-| `developer-approves-saved-guidance` | Accepted | Its main rule still holds, but it depends on the `analyze` command, checks in scripts, and `discard` | Replace it with a short record |
-| `developer-confirms-run-preferences` and `developer-confirms-history-preferences` | Superseded | They lead only to the record above | Remove both from the branch |
-| `design/1438-history-analysis-own-folder` | Proposed | The folder still holds, and the commands and bubblewrap don't | Shorten it to the folder decision |
+| Record | What it decides | Status |
+| --- | --- | --- |
+| `developer-confirms-profile-guidance` | The developer confirms everything in the profile, #1371's rules decide what counts, and the skill relies on instructions | Proposed. It replaces `developer-approves-saved-guidance`, which stays accepted until then |
+| `design/1438-history-analysis-own-folder` | The skill lives in its own folder, outside the installed package | Proposed, shortened |
 
-The replacement would say three things: the developer decides what enters the profile, #1371's rules decide what counts, and the skill relies on instructions, with no enforcement. `deferred-work.md` links the removed records at `f841f48b`, so they stay readable.
+Four records are gone from the branch, because they described the earlier design and none had reached `main`: `history-use-follows-permission`, `agent-reads-only-approved-history`, `developer-confirms-run-preferences`, and `developer-confirms-history-preferences`. `deferred-work.md` and #1461 link each one at `f841f48b`.
+
+**Removing a record accepts none of its risks.** The deferred capabilities and the open security findings stay on #1461.
 
 ## Order of work
 
-1. The maintainer decides the records and the seven open points in #1371.
-2. The last plan review runs.
-3. The two automated tests go in, failing.
-4. The made-up repositories, `SKILL.md`, and `README.md` go in.
+1. The maintainer accepts the two records.
+2. The last plan review runs, once the maintainer approves it.
+3. PR #1459 merges, since the skill links to its text.
+4. The two automated tests go in, failing. The made-up repositories, `SKILL.md`, and `README.md` follow.
 5. The maintainer approves the three runs, and the results go in `test-plan.md`.
 
 ## Risks
@@ -191,11 +197,11 @@ The replacement would say three things: the developer decides what enters the pr
 - **An agent could ignore an instruction,** such as staying inside the named repositories. Made-up history limits the harm here. #1305's approval has to weigh it for real history.
 - **The developer has to answer for each decision.** A long history could mean many questions, so the skill asks only about decisions behind a likely candidate. #1305 measures the time.
 - **`--remerge-diff` needs Git 2.35 or later.** On an older version, the skill reports merges as a gap.
+- **#1371's text could change before it merges.** The skill links to it, so only the expected results of the made-up history might need an update.
 
 ## Open for the maintainer
 
-1. Which changes to make to the architecture records above. The accepted ones contradict this plan until then.
-2. The seven open points in #1371's wording (finding 4 in PR #1459). The skill links to that text, so it shouldn't be built until they're settled and the PR is merged.
+1. Whether to accept the two records above.
 
 ## Complexity Tracking
 
