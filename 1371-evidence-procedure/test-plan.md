@@ -16,7 +16,7 @@ The change rewrites the procedure in `docs/architecture/scans/1304-evaluation.md
 
 ## Policy
 
-`docs/architecture/testing-policy.md` applies. Documentation is exempt from a new behavioral test, but this plan claims no exemption, since #1371 asks for the check and #1438 will call the script. The failing tests are committed before the corrected rules.
+`docs/architecture/testing-policy.md` applies. Documentation is exempt from a new behavioral test, but this plan claims no exemption, since #1371 asks for the check and a later tool can call the script. The failing tests are committed before the corrected rules.
 
 ## Obligations
 
@@ -109,7 +109,7 @@ The change rewrites the procedure in `docs/architecture/scans/1304-evaluation.md
 ## Assumptions
 
 - The labels are right. Whether someone can recognize private content or a constraint in a real project is known limits 2 and 5.
-- Deleting a run's folder deletes each copy, excerpt, note, and session record in it. The script has one label for all of them, and #1438 tests the deletion on files.
+- Deleting a run's folder deletes each copy, excerpt, note, and session record in it. The script has one label for all of them, and #1305's rehearsal tests the deletion on files.
 - An agent's session records can be kept in the run's folder. Nobody has tested it (known limit 27).
 - Step 7's threshold of three, the limit of one restart, and what the skill may say aren't in the script. The independent check covers them in the text.
 
@@ -166,8 +166,8 @@ Every test is in `tests/test_evidence_rules.py`. The rules were narrowed four ti
 | C7 | test_finding_6s_six_problems_stay_fixed | failed at 46e67bd2: `assert 'held' == 'not_read'`; passes at ba5eee4a |
 | C8 | test_the_script_reads_nothing | can't fail before: the script never read anything; passes at ba5eee4a |
 | C9 | test_the_table_of_whose_work_it_is_matches_the_script and test_the_procedures_counting_table_matches_the_script | failed at 46e67bd2 and 53a7e69f: the procedure's table and the script gave different rows; passes at ba5eee4a |
-| C10 | walkthrough: `independent-check-7/`, with the results in `result.md`. The six earlier checks found blocking problems and are in the folders beside it | not rerun, because the maintainer said on 2026-12-29 that this version needs no further independent check, and steps 1 to 8 haven't changed since. The check at ba5eee4a covered 56 cases and 15 new ones, and found no broken requirement and no unclear rule that could cause harm. In H8, the checker gave two safe readings, and one is the expected result. Decides: maintainer |
-| C11 | walkthrough: the report and `docs/architecture/scans/1371-evaluation.md`, read against the issue's criteria | ran at ed00728d: every criterion has a row, limits 13 to 22 each have a reason, the safeguards list what they can't detect, five risks are left for the maintainer, and the inputs hold no real history. The agent that wrote the scan did this reading |
+| C10 | walkthrough: `independent-check-7/`, with the results in `result.md`. The six earlier checks found blocking problems and are in the folders beside it | not rerun, because the maintainer said on 2026-12-29 that this version needs no further independent check, and only two lines of step 8 changed since, at 6baeb683, to match the maintainer's decision that everything supplied is assumed to have reached the model. The check at ba5eee4a covered 56 cases and 15 new ones, and found no broken requirement and no unclear rule that could cause harm. In H8, the checker gave two safe readings, and one is the expected result. Decides: maintainer |
+| C11 | walkthrough: the report and `docs/architecture/scans/1371-evaluation.md`, read against the issue's criteria | ran at 6baeb683, against the issue as edited on 2026-12-29: every criterion has a row, preparation, isolation, and deletion name #1305, the three places the issue lists under "What was sent to a model" match it, limits 13 to 22 each have a reason, the safeguards list what they can't detect, five risks are left for the maintainer, and the inputs hold no real history. The agent that wrote the scan did this reading |
 | C12 | test_each_example_gives_its_listed_result, for "the message shows it, and the code doesn't" | failed at 08b68c78: it gave coding a Yes; passes at ba5eee4a |
 | C13 | test_a_label_the_procedure_doesnt_name_is_refused and test_a_label_left_out_is_refused | failed at 08b68c78: a discarded run could still finish. The refused labels themselves can't fail before; passes at ba5eee4a |
 | C14 | test_only_a_complete_permitted_solo_project_is_read | failed at 8ed67747: projects with `helped` and `not_sure` were read; passes at ba5eee4a |
@@ -181,7 +181,7 @@ Every test is in `tests/test_evidence_rules.py`. The rules were narrowed four ti
 | C23 | test_work_found_not_to_count_after_the_run_ends_its_results | failed at 46e67bd2: the run was still `finished` instead of `discarded`; passes at ba5eee4a |
 | C24 | test_a_coding_claim_covers_only_the_developers_piece and test_a_judgment_claim_covers_only_what_the_developer_did | can't fail before: shows behavior the change keeps; passes at ba5eee4a |
 | C25 | test_another_explanation_stops_a_choice_from_counting | can't fail before: shows behavior the change keeps; passes at ba5eee4a |
-| C26 | walkthrough: https://github.com/aamarin/wfctl/issues/1371#issuecomment-8169843671 | ran at ed00728d: the comment is dated 2026-12-29, names `ba5eee4a`, and quotes the maintainer's approval from the working session. Steps 1 to 8 are the same as in that commit |
+| C26 | walkthrough: https://github.com/aamarin/wfctl/issues/1371#issuecomment-8169843671 | ran at 6baeb683: the comment is dated 2026-12-29, names `ba5eee4a`, and quotes the maintainer's approval from the working session. Two lines of step 8 changed since, as #1371 requires, and nothing else in steps 1 to 8 did |
 
 ### Tests added after the reviews
 
@@ -203,4 +203,4 @@ e0ac5d2a and ee6778a7 each commit their tests and code together, although the te
 
 ### Gaps
 
-The analysis ran and found no uncovered decision in the changed lines. The last code review removed rules one at a time and found five that no test holds, although the script follows each one today. They're listed on #1438, which has to settle them before its tool uses the script.
+The analysis ran and found no uncovered decision in the changed lines. The last code review removed rules one at a time and found five that no test holds, although the script follows each one today. Finding 8 of the scan gives each one an owner, #1305 or #1438.
