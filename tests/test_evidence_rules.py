@@ -48,11 +48,11 @@ def source(id: str = "project", **labels: str) -> Any:
     return er.Source(id=id, **{**base, **labels})
 
 
-def change(dated: str = "before", agent: str = "no", id: str = "change", source: str = "project") -> Any:
+def change(dated: str = "before", agent: str = "none", id: str = "change", source: str = "project") -> Any:
     return er.Change(id=id, source=source, dated=dated, agent=agent)
 
 
-ALONE, WITH_AGENT = change(), change(agent="yes")
+ALONE, WITH_AGENT, WITH_BOT = change(), change(agent="ai"), change(agent="bot")
 
 
 def record(kind: str = "code", **labels: Any) -> Any:
@@ -159,7 +159,7 @@ def test_the_draft_gets_the_four_reported_problems_wrong() -> None:
 @pytest.mark.parametrize("name", ["4a", "4b"])
 def test_agent_work_doesnt_count_even_before_the_loss(name: str) -> None:
     """The maintainer changed these from Yes to No for judgment. The first evaluation
-    reads only work from before the developer used AI, so there's no fallback to an agent's."""
+    reads only work from before 2023, in projects no AI helped with, so an agent's work never counts."""
     assert not er.evaluate(after(), EXAMPLES[name][0]).judgment
 
 
@@ -190,7 +190,7 @@ def test_a_project_that_ai_may_have_helped_with_isnt_read(answer: str) -> None:
     assert er.evaluate(state, IN_OTHER).coding
 
 
-@pytest.mark.parametrize("marked", [change(dated, "yes", id="marked") for dated in er.Change.ALLOWED["dated"]])
+@pytest.mark.parametrize("marked", [change(dated, "ai", id="marked") for dated in er.Change.ALLOWED["dated"]])
 def test_ai_help_found_during_the_run_leaves_out_the_whole_project(marked: Any) -> None:
     """The sixth check's case was an agent's commit from 2022, merged in 2023. The date
     left out that change, and the project's other work still counted."""
@@ -199,6 +199,20 @@ def test_ai_help_found_during_the_run_leaves_out_the_whole_project(marked: Any) 
     assert not er.evaluate(state, choice(record(), record(change=marked))).judgment
     assert not er.evaluate(state, choice(record())).judgment
     assert er.evaluate(state, IN_OTHER).coding
+
+
+@pytest.mark.parametrize("where", ["project", "fork"])
+@pytest.mark.parametrize("dated, agent, counts", [
+    ("before", "ai", False), ("unknown", "ai", False), ("on_or_after", "ai", True),
+    ("before", "bot", True), ("unknown", "bot", True)])
+def test_an_ai_sign_on_one_change_leaves_out_its_project(dated: str, agent: str, counts: bool, where: str) -> None:
+    """The code review found that one label covered AI and other bots. A choice still
+    counted through a clean change when another one, from before the cutoff, was AI's.
+    A bot leaves out only its own change, and so does a date after the cutoff."""
+    marked = record(change=change(dated, agent, id="marked", source=where))
+    state = after(sources=(PROJECT, FORK, OTHER))
+    assert er.evaluate(state, choice(record(), marked)).coding is counts
+    assert er.evaluate(state, choice(record(change=change(source="other", id="clean")), marked)).coding
 
 
 FORK = source("fork", family="project")
@@ -241,9 +255,15 @@ def test_work_found_not_to_count_after_the_run_ends_its_results() -> None:
     learned_later = er.discard(done, "wrongly_counted", "project", deleted=True)
     assert learned_later.run == "discarded" and not learned_later.kept
     assert not er.evaluate(learned_later, choice(record())).judgment
-    learned_first = er.discard(after(), "wrongly_counted", "project", deleted=True)
-    assert learned_first == after()  # the run goes on, and only that choice stops counting
-    assert not er.evaluate(learned_first, choice(record(disputed="yes"))).judgment
+
+
+def test_a_choice_found_wrong_during_the_run_has_to_be_relabelled() -> None:
+    """The code review reported a wrong choice during a run, and it still counted,
+    because the script changed nothing and didn't say so. Only the choice's labels can
+    take it out, and the run goes on."""
+    with pytest.raises(ValueError, match="correct the choice's labels"):
+        er.discard(after(), "wrongly_counted", "project", deleted=True)
+    assert not er.evaluate(after(), choice(record(disputed="yes"))).judgment
 
 
 def test_finishing_leaves_only_the_report_and_the_skill() -> None:
@@ -355,6 +375,22 @@ def test_finding_6s_six_problems_stay_fixed() -> None:
     assert read(owner="client_or_employer", permission="granted") == "not_read"  # 6. no approval opens an employer's
 
 
+@pytest.mark.parametrize("other", ["proposed", "reasoned"])
+def test_contributions_that_disagree_are_refused(other: str) -> None:
+    """Following advice "with no reason of their own" can't be true of someone who
+    proposed the solution or gave a reason. Step 4 says that such answers count toward
+    nothing, and the code review found that they counted."""
+    both = (other, "accepted_only")
+    with pytest.raises(ValueError, match="shaping_conflict"):
+        choice(record(), contributions=both)
+    assert not er.evaluate(after(), choice(record(), contributions=both, shaping_conflict="yes")).judgment
+
+
+def test_a_yes_that_doesnt_say_what_they_contributed_counts_for_nothing() -> None:
+    """The code review removed this rule from step 4, and every test still passed."""
+    assert not er.evaluate(after(), choice(record(), contributions=("not_specified",))).judgment
+
+
 @pytest.mark.parametrize("labels", [dict(alternative="no"), dict(alternative="unknown"), dict(constraint="found"),
                                     dict(constraint="unknown"), dict(independent="no")])
 def test_another_explanation_stops_a_choice_from_counting(labels: dict[str, str]) -> None:
@@ -377,7 +413,7 @@ def sweep_choices() -> Iterator[Any]:
     answers = er.Record.ALLOWED["answer"]
     words = [None, *itertools.product(answers, ("no", "yes"), ("no", "yes"))]
     for dated, agent, answer, disputed, shows, message in itertools.product(
-            er.Change.ALLOWED["dated"], ("no", "yes"), answers, ("no", "yes"), ("no", "yes"), words):
+            er.Change.ALLOWED["dated"], er.Change.ALLOWED["agent"], answers, ("no", "yes"), ("no", "yes"), words):
         both = change(dated, agent)
         code = record(change=both, answer=answer, disputed=disputed, shows_choice=shows)
         if message is None:
@@ -390,7 +426,7 @@ def sweep_choices() -> Iterator[Any]:
 def surely_theirs(one: Any) -> bool:
     """Whether a piece may count, from the raw labels and without the script's own rules."""
     return ((one.change.dated, one.change.agent, one.answer, one.disputed, one.shows_choice)
-            == ("before", "no", "wrote_it", "no", "yes"))
+            == ("before", "none", "wrote_it", "no", "yes"))
 
 
 def broken_statements(rules: Any, every: int = 1) -> tuple[dict[int, int], set[bool]]:
@@ -503,11 +539,11 @@ SHOWS = {"The developer's own code": [record()],
          "The developer's own words, such as a commit message or a review comment": [COMMENT],
          "Only something that isn't the developer's own": [
              record(k, **labels) for k in ("code", "words") for labels in (
-                 dict(answer="did_not"), dict(disputed="yes"), dict(change=WITH_AGENT))]}
+                 dict(answer="did_not"), dict(disputed="yes"), dict(change=WITH_AGENT), dict(change=WITH_BOT))]}
 
 
 def test_the_procedures_counting_table_matches_the_script() -> None:
-    """Two copies of a rule drift. The table is what a person follows, and the script is what #1438 calls."""
+    """Two copies of a rule drift. The table is what a person follows, and the script is what #1438 plans to call."""
     rows = {shows: (YES[judgment], YES[coding]) for shows, judgment, coding in table_rows(COUNT_HEADER)}
     assert set(rows) == set(SHOWS)
     for shows, records in SHOWS.items():
@@ -545,10 +581,11 @@ HAPPENS: dict[str, list[Event]] = {
     "Something shows, or may show, that AI helped with a project's work from before the cutoff":
         [EVENTS["ai_help_found", "project"]],
     "Something shows, or may show, that a choice shouldn't count":
-        [lambda s: er.discard(s, "wrongly_counted", "project", deleted=True)],
+        [lambda s: s if s.run == "open" else er.discard(s, "wrongly_counted", "project", deleted=True)],
     "The developer stops the run, or closes the terminal": [EVENTS["stopped", "project"]],
-    "A crash, a forced kill, or a power loss": [EVENTS["crash", ""]],
-    "The original project changes or disappears": [lambda s: s]}
+    "A crash, a forced kill, or a power loss": [EVENTS["crash", ""]]}
+NO_EVENT = "The original project changes or disappears"
+"""The run reads only its own copies, so the script has nothing to call for this row."""
 OUTCOME: dict[str, Callable[[Any, Any], bool]] = {
     "Everything from the run is deleted": lambda s, was: s.run == "discarded" and set(s.evidence) == {"deleted"},
     "The report and the skill are deleted": lambda s, was: s.run == "discarded" and not s.kept,
@@ -566,6 +603,7 @@ def test_the_table_of_what_ends_a_run_matches_the_script() -> None:
     """The last check found no row for a mistake noticed after the run, and none for a
     developer who isn't sure whether something is private. The keys hold both."""
     rows = {what: (during, later) for what, during, later in table_rows(RUN_HEADER)}
+    assert rows.pop(NO_EVENT) == ("Nothing changes", "Nothing changes")
     assert set(rows) == set(HAPPENS)
     for what, events in HAPPENS.items():
         for happens, (was, outcome) in itertools.product(events, list(zip((after(), er.finish(after(), deleted=True)), rows[what]))):
@@ -616,6 +654,29 @@ def test_a_caller_cant_leave_out_how_a_deletion_went(name: str, call: Callable[[
     a deletion that worked."""
     with pytest.raises(TypeError, match=name):
         call()
+
+
+@pytest.mark.parametrize("bad", ["no", "failed", None, 1])
+def test_only_true_or_false_says_how_a_deletion_went(bad: Any) -> None:
+    """The code review found that `deleted="no"` read as a deletion that worked, since
+    any text counts as true in Python."""
+    for call in (lambda: er.discard(after(), "private_found", "project", deleted=bad),
+                 lambda: er.clean_up(er.crash(after()), deleted=bad), lambda: er.finish(after(), deleted=bad)):
+        with pytest.raises(ValueError, match="deleted"):
+            call()
+
+
+def test_a_run_that_is_still_open_blocks_a_new_one() -> None:
+    """The code review removed this rule, and every test still passed."""
+    with pytest.raises(ValueError, match="no evidence can be read"):
+        er.start(SOURCES, earlier=after())
+
+
+@pytest.mark.parametrize("reason", ["stopped", "evidence_lost"])
+def test_stopping_an_interrupted_run_leaves_its_cleanup_to_the_next_start(reason: str) -> None:
+    """After a crash, nothing is running that could be stopped or could delete anything."""
+    left = er.crash(after())
+    assert er.discard(left, reason, "project", deleted=True) == left
 
 
 SAFE_IMPORTS = {"__future__", "collections.abc", "dataclasses", "typing"}

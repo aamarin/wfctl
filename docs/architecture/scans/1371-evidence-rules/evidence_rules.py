@@ -116,11 +116,12 @@ class Change(_Labels):
     """A pull request with everything in it, or a commit that has none, along with any
     copies. `dated` compares the latest date on any of it with the cutoff, the start of
     2023, and is `unknown` if a date is missing or anything shows it's wrong. `agent` is
-    `yes` if anything shows that an agent or a bot worked on any of it, or the developer
-    says so. If it's AI and any of the work is from before the cutoff, or has no clear date,
-    report `ai_help_found` too, whatever `dated` says."""
+    `ai` or `bot` if anything shows that one worked on any of it, or the developer says so,
+    and `ai` if it isn't clear whether a bot uses AI. If it's `ai` and any of the work is
+    from before the cutoff, or has no clear date, report `ai_help_found` too, whatever
+    `dated` says."""
 
-    ALLOWED = {"dated": ("before", "on_or_after", "unknown"), "agent": YES_NO}
+    ALLOWED = {"dated": ("before", "on_or_after", "unknown"), "agent": ("none", "bot", "ai")}
     id: str
     source: str
     dated: str
@@ -281,19 +282,19 @@ def finish(state: State, *, deleted: bool) -> State:
 
 def left_out(change: Change, rules: Rules = CORRECTED) -> bool:
     """Step 6: a change goes as a whole, with every comment in it."""
-    return (rules.only_work_from_before_the_cutoff and change.dated != "before") or (rules.agent_work_left_out and change.agent == "yes")
+    return (rules.only_work_from_before_the_cutoff and change.dated != "before") or (rules.agent_work_left_out and change.agent != "none")
 
 
 def developers_own(record: Record, rules: Rules = CORRECTED) -> bool:
     """Step 3: the developer says they wrote the piece, and nothing says otherwise."""
-    if left_out(record.change, rules) or record.change.agent == "yes" or record.answer != "wrote_it":
+    if left_out(record.change, rules) or record.change.agent != "none" or record.answer != "wrote_it":
         return False
     return not (rules.disputed_work_left_out and record.disputed == "yes")
 
 
 def _drafts_agent_work(record: Record, rules: Rules) -> bool:
     """The draft let work an agent wrote count toward judgment, so a sign of one could make a choice count."""
-    return (not rules.agent_work_left_out and not left_out(record.change, rules) and record.change.agent == "yes"
+    return (not rules.agent_work_left_out and not left_out(record.change, rules) and record.change.agent != "none"
             and record.answer in ("none", "did_not"))
 
 
