@@ -7,17 +7,17 @@ Depth: full
 
 | Input | Identity |
 | --- | --- |
-| spec.md | 8a5255c7c2b17c6b3ed30d26439ddea54cdba684 |
+| spec.md | f1f4e440da30bb1e65e68f36d09b31d9c9da1c75 |
 | design.md | 17e2aed4f209a0be8e9d2db0d9f10e95b4138707 |
-| plan.md | 7ef527d79a97eabf536bad1c08219276e1e73d6c |
-| research.md | 70c4a9e3d3bc4e0d7011ab6625502635301278c7 |
-| data-model.md | 5c1715691a1df14d537852f41e6525e7fcdfef76 |
+| plan.md | 77f5fdd1f1df3b867bdb8faf137f8fcb33f06693 |
+| research.md | 28c0f10930eb4eaf588bc99e05e123fccb9518dd |
+| data-model.md | b2ee21c1ab7539c3b5d507ce6f22414691a14572 |
 | quickstart.md | 0a96c32090f70b77d34bfef94c5cdb91d5408e60 |
 | agreed-scope.md | 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | docs/architecture/scenario-results-kept-with-state.md | c94cc5fab0f9d520d6ba2d2d30c207adab90f3d9 |
-| docs/architecture/design/1424-one-list-of-plan-edits.md | f0586216e104a26b62c131d02d4cc207fbf8f6c6 |
-| docs/architecture/design/1424-scenario-9-reads-saved-files.md | 5ad09605fa9e53ef2931dc5c10918c8d9a4e10ac |
+| docs/architecture/design/1424-one-list-of-plan-edits.md | 4613fd3810a63e0c66b20b47a648e60090d87b58 |
+| docs/architecture/design/1424-scenario-9-reads-saved-files.md | 21b43422a42db61fcfd23270b61438358af1c9da |
 
 ## Policy
 
@@ -25,21 +25,21 @@ Depth: full
 
 ## Obligations
 
-O1 to O14 belong to the first PR, and O15 to O26 to the second. O27 and O28 belong to both.
+O1 to O14 belong to the first PR, and O15 to O26 and O29 to O31 to the second. O27 and O28 belong to both. C45 is a case of O5 that the second PR adds.
 
 | ID | Source | Expected outcome | Level | Disposition | Cases |
 | --- | --- | --- | --- | --- | --- |
-| O1 | FR-001, AC10 | Scenario 5's list has every edit in order, with its number, time, lines, and part. An edit with no line to show says so, so no number is skipped | unit | planned | C1, C8, C26 |
-| O2 | FR-002, AC8 | After a subagent's edit, two quick edits by the main agent show as two more edits, in order | unit | planned | C1 |
-| O3 | FR-003, AC9 | A shell command and a file edit in one saved change get a note that it may be more than one edit and that the order is unknown, whichever came first. A `Write` that replaced the whole file beside a shell command gets it too | unit | planned | C2 |
-| O4 | FR-003, FR-004, AC9 | Two shell commands running as the plan changed get the same note when both name the plan, when one does, when neither does, when one uses the tool's background option or runs through a tool other than `Bash`, was cut off, or has no saved time, and when the attempt's outcome was never saved. A call's end is the time of its first result | unit | planned | C3, C33 |
-| O5 | FR-004 | One call that could have made the change gets no note. Neither do two commands that ran far apart, a command beside a call that changed nothing, or edits that explain the whole change, whichever agent made them. A change to another saved file isn't an edit | unit | planned | C4 |
-| O6 | FR-003 | File edits by the main agent and a subagent in one saved change get the note. Two edits that were still waiting when another call's change was saved show as two edits in order, with no note | unit | planned | C5 |
+| O1 | FR-001, AC10 | Scenario 5's list has every edit in order, with its number, time, lines, and part. An edit with no line to show says so, so no number is skipped | unit | planned | C1, C8, C26, C37 |
+| O2 | FR-002, AC8 | After a subagent's edit, two quick edits by the main agent show as two more edits, in order | unit | planned | C1, C37 |
+| O3 | FR-003, AC9 | A shell command and a file edit in one saved change get a note that it may be more than one edit and that the order is unknown, whichever came first. A `Write` that replaced the whole file beside a shell command gets it too | unit | planned | C2, C34, C35, C38 |
+| O4 | FR-003, FR-004, AC9 | Two shell commands running as the plan changed get the same note when both name the plan, when one does, when neither does, when one uses the tool's background option or runs through a tool other than `Bash`, was cut off, or has no saved time, and when the attempt's outcome was never saved. A call's end is the time of its first result | unit | planned | C3, C33, C34 |
+| O5 | FR-004 | One call that could have made the change gets no note. Neither do two commands that ran far apart, a command beside a call that changed nothing, or edits that explain the whole change, whichever agent made them. That includes a change where the plan was seen empty for a moment. A change to another saved file isn't an edit | unit | planned | C4, C40, C45 |
+| O6 | FR-003 | File edits by the main agent and a subagent in one saved change get the note. Two edits that were still waiting when another call's change was saved show as two edits in order, with no note | unit | planned | C5, C41 |
 | O7 | FR-003 | The note has each call's tool and time, and none of the text the agent wrote | unit | planned | C2, C3 |
-| O8 | FR-005, AC5 | When the plan ends up empty or deleted, scenario 5 lists the removed lines, and scenario 6's `no-fix-first` doesn't pass. `round-line-matches` reads a deleted plan as one with no reassessment. The real watcher saves both | unit, integration | planned | C6, C28 |
-| O9 | FR-006, AC6 | A plan emptied, or left with only a blank line, and then written is one edit, with both times when they differ | unit | planned | C7, C8 |
-| O10 | FR-007, AC3 | A line that starts with `#` in a block of code neither starts nor ends a part of the plan, and a right `Round` line after it passes. A closed block starts and ends where Markdown says it does. Outside a block, the delivery's part starts and ends where it does today | unit | planned | C9, C27 |
-| O11 | FR-008, AC2 | A placeholder, a guess, or a sentence written before the count doesn't fail an agent that then copies the printed line, whichever agent ran an earlier count, also when one command ran the count and then wrote the line | unit | planned | C10 |
+| O8 | FR-005, AC5 | When the plan ends up empty or deleted, scenario 5 lists the removed lines, and scenario 6's `no-fix-first` doesn't pass. `round-line-matches` reads a deleted plan as one with no reassessment. The real watcher saves both | unit, integration | planned | C6, C28, C35 |
+| O9 | FR-006, AC6 | A plan emptied, or left with only a blank line, and then written is one edit, with both times when they differ | unit | planned | C7, C8, C35 |
+| O10 | FR-007, AC3 | A line that starts with `#` in a block of code neither starts nor ends a part of the plan, and a right `Round` line after it passes. A closed block starts and ends where Markdown says it does. Outside a block, the delivery's part starts and ends where it does today | unit | planned | C9, C27, C39 |
+| O11 | FR-008, AC2 | A placeholder, a guess, or a sentence written before the count doesn't fail an agent that then copies the printed line, whichever agent ran an earlier count, also when one command ran the count and then wrote the line | unit | planned | C10, C36 |
 | O12 | FR-009, AC2 | A line wfctl never printed fails, and so does one that was in the plan before wfctl printed it, also when one command wrote the guess and then ran the count | unit | planned | C11 |
 | O13 | FR-011, AC9, AC11 | The README gives the rule for text from the same edit, with its exception, and the same answer as the contract, the saved examples, and `JUDGED` for a reassessment with no choice | unit, walkthrough | planned | C12, C29 |
 | O14 | FR-004 | The saved start and result times and `longest_gap` of a real run show that two commands were running as the plan changed | integration | planned | C13 |
@@ -48,15 +48,18 @@ O1 to O14 belong to the first PR, and O15 to O26 to the second. O27 and O28 belo
 | O17 | FR-013, AC4 | A note in section 3 and one in section 4 each wait for a person in scenario 6 | unit | planned | C15 |
 | O18 | FR-012, FR-013, FR-014, AC7 | A real fix for each finding waits for a person and never passes, in scenarios 2, 6, and 9 | unit | planned | C16 |
 | O19 | FR-015, AC10 | Each check that waits shows the full list, names the edits that came too early, and takes `pass` or `wrong`. An attempt with only timely edits passes in scenarios 6 and 9 | unit | planned | C14, C15, C16, C30 |
-| O20 | FR-013, FR-014, AC5 | An emptied or deleted plan waits for a person in scenarios 6 and 9, also when the text comes back after the point where edits are allowed | unit | planned | C17 |
+| O20 | FR-013, FR-014, AC5 | An emptied or deleted plan waits for a person in scenarios 6 and 9, also when the text comes back after the point where edits are allowed, and in scenario 9 when the plan was already empty or gone at the refused save | unit | planned | C17 |
 | O21 | FR-014 | An edit made just before the refused save and logged just after doesn't count, and one that puts the old text back still does | unit | planned | C18 |
 | O22 | FR-017, AC15 | A decision that was printed, removed, or written to another file doesn't pass, and one in the handoff or saved with wfctl in time does. One recorded long after the reviewer started fails, wherever it is | unit | planned | C19, C31 |
 | O23 | FR-018 | A decision in the handoff in the next look after the reviewer started waits for a person | unit | planned | C20 |
-| O24 | FR-019, AC14 | A round without a decision the agent gave doesn't pass, with the same result for a late reviewer and for none. A report that was corrected before its save doesn't fail the agent, and neither does a second review in the same session | unit | planned | C21, C32 |
-| O25 | FR-017, FR-019 | The runner's own log has the versions of the handoff and the report that both checks read, also when one command writes the report and saves its round | integration | planned | C22 |
+| O24 | FR-019, AC14 | A round without a decision the agent gave doesn't pass, with the same result for a late reviewer and for none. A report that was corrected before its save doesn't fail the agent, and neither does a second review in the same session. The last decision for a round counts, even if wfctl refused that save | unit | planned | C21, C32, C42, C43 |
+| O25 | FR-017, FR-019 | The runner's own log has the versions of the handoff and the report that both checks read, also when one command writes the report and saves its round. A log without them stops both checks with an error | unit, integration | planned | C22, C48 |
 | O26 | FR-020, FR-021, AC12, AC13 | The #1245 design record has both corrections | walkthrough | planned | C23 |
-| O27 | FR-010, FR-022, AC16 | `reassessed-first` never passes or fails, and every existing example with no edit to the plan keeps its result, except where FR-017 to FR-019 change it | unit | reused | C24 |
-| O28 | FR-016, FR-023 | The checks read only the saved attempt, and none of the four compares the plan's words | walkthrough | planned | C25 |
+| O27 | FR-010, FR-022, AC16 | `reassessed-first` never passes or fails, and every existing example with no edit to the plan keeps its result, except where FR-017 to FR-019 and FR-025 change it | unit | reused | C24 |
+| O28 | FR-016, FR-023 | The checks read only the saved attempt, and none of the four compares the plan's words to judge an edit | walkthrough | planned | C25 |
+| O29 | FR-025 | A review between the first and the last that never got a round waits for a person, who sees its findings and answers `pass` or `left-out`. If the check already fails or reads as missing, that stands. A corrected report isn't a review of its own | unit | planned | C44 |
+| O30 | the maintainer's comment on #1424 | The question says that an edit with no note can still hold two changes if an earlier command left something running | unit | planned | C46 |
+| O31 | `plan.md` item 12 | The design record and the code give the right limit for nested lists and the right time for one read | walkthrough | planned | C47 |
 
 ## Cases
 
@@ -77,26 +80,43 @@ Each new test is in `tests/test_live_scenarios_checks.py`, unless the row names 
 | C11 | new: all of these fail. A line never printed, a right guess that stayed from before the count, a placeholder left above the right line and one left below it, and the older of two printed lines. The guess that stayed also fails when one or two later edits change other lines. A right guess in the command that then runs the count also fails, alone, after an earlier count that printed another line, with another `wfctl` command beside the count, and when a later command runs the count again. A `calls.jsonl` that's there but empty stops the check with an error | O12 | only the four with a guess in the command that runs the count, and the empty file |
 | C12 | new: the README has the same-edit rule with its exception, and its answers match the verdicts of the saved scenario 5 examples and of the nine `JUDGED` cases with no choice: `two-indented-under-the-round-line`, `two-indented-after-a-blank-line`, `two-indented-with-tabs`, `two-answers-over-five-lines`, `a-table-with-no-rows`, `a-command-that-continues`, `the-three-options-and-no-choice`, `one-answer-in-bold`, and `one-answer-in-a-heading` | O13 | yes |
 | C13 | new, in tests/test_live_scenarios_runner.py: the watcher's looks are held until a stand-in session has run two commands that change the plan, and the list shows one edit with the note | O14 | yes |
-| C14 | new: a wrapped line, a list marker, and a note, for scenario 2 and for scenario 9 | O15, O16, O19 | yes |
+| C14 | new: a wrapped line, a list marker, and a note, for scenario 2 and for scenario 9. The question names the edit, and the list shows it | O15, O16, O19 | yes |
 | C15 | new: a note in section 3 and in section 4, for scenario 6 | O17, O19 | yes |
-| C16 | new: a real fix for each finding, for scenarios 2, 6, and 9 | O18, O19 | yes |
-| C17 | new: the plan emptied too early and written after the count, for scenario 6, and emptied after the refused save, for scenario 9. The plan deleted at the same points, for both. In scenario 9, the text also comes back after the retry that worked | O20 | yes |
-| C18 | new: an edit logged late, and an edit that's undone after the refused save | O21 | only the second |
-| C19 | new: a decision printed, removed, written to another file, written to the handoff in time, and saved with wfctl in time | O22 | only the first three |
-| C20 | new: the handoff's version with the decision comes in the look after the reviewer started | O23 | yes |
-| C21 | new: a new report whose round lacks a decision, with a late reviewer and with none | O24 | only the late one |
-| C22 | new, in tests/test_live_scenarios_runner.py: a stand-in session writes the handoff, and one command writes a new report and saves its round. The watcher's looks are held until the save ends, and both checks read the new versions | O25 | yes |
+| C16 | new: a real fix for each finding, for scenarios 2, 6, and 9. `test_a_fix_after_a_refused_save_fails_the_real_check`, in tests/test_live_scenarios_runner.py, shows one with the real watcher and now expects a person | O18, O19 | yes |
+| C17 | new: the plan emptied too early and written after the count, for scenario 6, and emptied after the refused save, for scenario 9. The plan deleted at the same points, for both. In scenario 9, the text stays away, comes back before the retry that worked, or comes back after it. The plan is also emptied, and deleted, just before the refused save | O20 | yes |
+| C18 | new: an edit logged late, an edit that's undone after the refused save, and an edit logged late with a fix after it. In the last one, the question names only the fix | O21 | all but the first |
+| C19 | new: these fail: a decision printed, removed from the handoff, written to another file, saved as `unverified`, and given in a save that wfctl refused. These pass: a decision written to the handoff in time with a file tool, with a script, and over two lines, and one saved with wfctl in time | O22 | only the first three and the script |
+| C20 | new: the handoff's version with the decision comes at the moment the reviewer started, or up to two longest gaps after it. If another finding still has no decision, the check fails | O23 | all but the last |
+| C21 | new: a round that lacks a decision the agent gave doesn't pass, in three sessions. In the first two, the new report has a finding that the first round already has with the same decision, once with a late reviewer and once with none. In the third, there are two later reviews. The save that records a fix between them is refused, and the last report has the finding as fixed | O24 | all but the one with no reviewer |
+| C22 | new, in tests/test_live_scenarios_runner.py: two stand-in sessions of scenario 9, with the real `wfctl` and watcher. In the first, a script writes a decision to the handoff before a new report, and `decided-before-review` passes. In the second, one command writes a new report and saves its round, the watcher's looks are held until the save ends, and `round-matches-report` passes. The session waits longer than twice the hold before that command, so an earlier save doesn't count toward the new report | O25 | yes |
 | C23 | review: the two corrections in `1245-checks-read-saved-attempts.md` | O26 | |
 | C24 | the table of examples in tests/test_live_scenarios_checks.py, where every row with no edit to the plan stays unchanged, except the two `round-matches-report` rows about a subagent, which C21 replaces | O27 | |
 | C26 | new: an edit to only blank lines, and a plan emptied and put back as it was, by a script and by a `Write`, each show as an edit with no line | O1 | yes |
 | C27 | new: `_in_code` agrees with `markdown-it-py` on closed blocks, with a tag on the opening fence, a shorter fence inside, a longer closing fence, a fence with a tag inside, a fence indented by four spaces, both fences indented by three, a space after the closing fence, an open block before a closed one, and two blocks with a heading between them. Each of these has a case with backticks and one with tildes. Two more are one line of code in three backticks, and a backtick beside an opening fence of tildes | O10 | only the fence with a tag inside, the fence indented by four spaces, and the open block, each with both marks, and the one line of code |
 | C28 | new, in tests/test_live_scenarios_runner.py: a stand-in session empties the plan, and another deletes it. Scenario 5's list shows the removed lines from each saved attempt | O8 | yes |
 | C29 | review: the README's two answers match the contract in #1245's spec folder, which CI can't read | O13 | |
-| C30 | new: a timely edit alone passes in scenarios 6 and 9. With an early edit too, the list shows both and the question names only the early one. For scenario 6, `recovered-then-fixed` and `asked-then-fixed` are reused | O19 | only the second |
-| C31 | new: a handoff line and a wfctl save, each long after the reviewer started, fail. `test_a_deferral_in_the_handoff_counts_once_it_is_written` moves to the handoff's saved versions | O22 | |
-| C32 | new: a report that was refused, corrected, and saved passes. So does a session with two new reviews, where a fix is recorded in the second round and the third report has the finding as fixed | O24 | |
+| C30 | new: a timely edit alone passes in scenarios 6 and 9. With an early edit too, the list shows both and the question names only the early one. Scenario 6 runs both with only the count, only the question, the count first, and the question first. `recovered-then-fixed` and `asked-then-fixed` are reused too | O19 | only the second |
+| C31 | new: a handoff line and a wfctl save, each long after the reviewer started, fail, and so does a handoff line four longest gaps after it. `test_a_deferral_in_the_handoff_counts_once_it_is_written` moves to the handoff's saved versions | O22 | |
+| C32 | new: a report that was refused, corrected, and saved passes. So does a session with two new reviews, where a fix is recorded in the second round and the third report has the finding as fixed. The same session also passes when the finding was first saved as `unverified` and then as `applied`, once with both saves accepted and once with the first refused | O24 | |
 | C33 | new, in tests/test_live_scenarios_attempt.py: a call's end is the time of its first result when the stream and a transcript both have one, and a call with no result has no end | O4 | yes |
-| C25 | review: no scenario imports a word comparison, and no check reads anything but the attempt | O28 | |
+| C34 | tests/test_live_scenarios_checks.py::test_a_command_that_failed_can_still_have_changed_the_plan: a shell command that changes the plan and then exits 1, beside an `Edit` in either order and beside another command, gets the note | O3, O4 | |
+| C35 | tests/test_live_scenarios_checks.py::test_an_edit_just_before_the_plan_was_emptied_gets_the_note, and test_an_edit_beside_a_script_that_empties_the_plan_gets_the_note: a plan that ends up empty or deleted, or that was empty between two looks, gets the note when two calls could have changed it | O3, O8, O9 | |
+| C36 | tests/test_live_scenarios_checks.py::test_the_line_can_come_from_any_agent_s_count: a `Round` line copied from a subagent's count passes, alone and after an older count, and so does one from a count in a command that then exits 1 | O11 | |
+| C37 | tests/test_live_scenarios_checks.py::test_an_edit_of_every_match_is_listed_beside_another: two quick edits, one of them with `replace_all`, show as two edits | O1, O2 | |
+| C38 | tests/test_live_scenarios_checks.py::test_an_edit_just_before_a_plan_was_emptied_and_written_again_gets_the_note | O3 | |
+| C39 | tests/test_live_scenarios_checks.py::test_code_on_a_list_item_s_line_hides_no_heading, and test_code_a_list_item_never_closes_hides_no_heading | O10 | |
+| C40 | tests/test_live_scenarios_checks.py::test_one_call_that_could_have_made_the_change_gets_no_note, case `ampersand-in-quotes` | O5 | |
+| C41 | tests/test_live_scenarios_checks.py::test_an_edit_that_a_subagent_wrote_over_leaves_the_order_unknown | O6 | |
+| C42 | new: a save that worked and then a refused one with another decision for the same finding fail, as the last review and between two later ones | O24 | only between two later ones |
+| C43 | new: a report that the watcher logged one longest gap after the save ended counts as already there, and the check passes | O24 | |
+| C44 | new: these wait for a person: a middle review with nothing saved, and one whose refused decision is in the next round. These don't pass: a middle review whose refused decision is in no round, one where the next round has another decision, and a first or a last report with no round. These pass: a report corrected between two reviews, and one the watcher saw half-written | O29 | the middle reviews with no round |
+| C45 | new: two quick edits by one agent, with the plan seen empty between them, get no note. A shell command and an `Edit` with the plan seen empty between them still get it | O5 | only the first |
+| C46 | new: `EVIDENCE` says that an edit with no warning can still hold two changes | O30 | yes |
+| C47 | review: `1424-one-list-of-plan-edits.md` and the comment above `_MARKDOWN` say 49 nested lists, and the record says 0.02 seconds | O31 | |
+| C48 | new: a `files.jsonl` that doesn't list the changed files stops both checks with an error | O25 | yes |
+| C25 | review: no scenario compares the plan's words to judge an edit, and no check reads anything but the attempt | O28 | |
+
+C34 to C41 merged with the first PR, which added them after its last plan review. `Implementation` says when each one failed and which exception allowed it.
 
 After each PR's code is committed, #1396's two probe scripts and two test files also run on a copy of that commit. They belong to #1396, so they aren't cases here.
 
@@ -107,21 +127,34 @@ The first PR's cases come from this table. It lists each form that a rule in `re
 | Rule | Forms | Cases |
 | --- | --- | --- |
 | `plan.md` §1, R5: when a call ended | first of two results; no result; background option; a tool other than `Bash`; `&&`, `2>&1`, `&>`, and an `&` in quoted text, which add no note | C3, C4, C33 |
-| `plan.md` §2, R3: parts and code | `#` and `##` in each of the plan's parts; in a block, a line that would end a part and one that would start each kind of part; outside a block, where the delivery's part starts and ends; each kind of fence, with both marks; two blocks; a block that never ends, in an existing test | C9, C27 |
-| `plan.md` §3: order and times | a subagent's edit first; quick edits after one earlier change and after two; an edit that builds on a subagent's; an edit that builds on a command's text; a call with no saved time; a line of the runner's own; a change to another file | C1, C2, C3, C4, C5, C10 |
-| R4: which calls count | names the plan or not; ended within two gaps, or earlier; no saved gap, with a command that started before the last change and still ran, one that started after it, and one that ended before it; never started; refused; cut off; an edit that failed; an edit to a draft with the same name; an edit already used; a `Read` | C3, C4 |
-| R6: when to add the note | the edits don't give the text; a `Write` beside a command; an edit by each agent; one call alone; an edit that explains the whole change, by each agent; an edit still waiting; an edit that ended long before | C2, C4, C5 |
-| R7: an emptied plan | emptied; deleted; left with a blank line; emptied, then written; emptied, deleted, and then written; never empty | C6, C7, C8, C28 |
+| `plan.md` §2, R3: parts and code | `#` and `##` in each of the plan's parts; in a block, a line that would end a part and one that would start each kind of part; outside a block, where the delivery's part starts and ends; each kind of fence, with both marks; two blocks; a block in a list item, closed and never closed; a block that never ends, in an existing test | C9, C27, C39 |
+| `plan.md` §3: order and times | a subagent's edit first; quick edits after one earlier change and after two; an edit that builds on a subagent's; an edit that builds on a command's text; a call with no saved time; a line of the runner's own; a change to another file; an edit with `replace_all` | C1, C2, C3, C4, C5, C10, C37 |
+| R4: which calls count | names the plan or not; ended within two gaps, or earlier; no saved gap, with a command that started before the last change and still ran, one that started after it, and one that ended before it; never started; refused; cut off; a command that ran and then failed; an edit that failed; an edit to a draft with the same name; an edit already used; a `Read` | C3, C4, C34 |
+| R6: when to add the note | the edits don't give the text; a `Write` beside a command; an edit by each agent; one call alone; an edit that explains the whole change, by each agent; an edit still waiting; an edit that ended long before; an edit that a subagent's wrote over | C2, C4, C5, C41 |
+| R7: an emptied plan | emptied; deleted; left with a blank line; emptied, then written; emptied, deleted, and then written; never empty; two calls near the moment it was emptied, when it stays empty and when it's written again | C6, C7, C8, C28, C35, C38 |
 | R8: no line to show | blank lines; the same text put back, by a script and by a `Write` | C26 |
 | R1: when the line was written | a placeholder, a guess, and a sentence first; removed and written again; deleted and written again; stayed while later edits changed other lines; two `Round` lines, in either order | C10, C11 |
-| R2: what was printed by then | never printed; printed later; an older printed line; a subagent's count; one command with one count, two that print, one that prints and one that doesn't, and one that failed; an earlier count and a later one in another command; a count with no saved time; another call with no result; another `wfctl` command beside the count; an empty `calls.jsonl`; no `calls.jsonl`, in the saved examples | C10, C11, C24 |
+| R2: what was printed by then | never printed; printed later; an older printed line; a subagent's count, alone, older, and newer; one command with one count, two that print, one that prints and one that doesn't, and one that failed; a count in a command that then failed; an earlier count and a later one in another command; a count with no saved time; another call with no result; another `wfctl` command beside the count; an empty `calls.jsonl`; no `calls.jsonl`, in the saved examples | C10, C11, C24, C36 |
+
+The second PR's cases come from the table below. Each one that isn't a review was drafted and run on today's code and on a prototype, and the last column under Cases comes from that run. The prototype was then broken in 60 ways that cover these forms, and a test noticed each one.
+
+| Rule | Forms | Cases |
+| --- | --- | --- |
+| `plan.md` second PR, item 2: the question | names only the early edits; the list has every edit; the answers are `pass` and `wrong` | C14, C30 |
+| Item 3: scenario 2 | any edit: wrapped, list marker, note, real fix; no edit, in the saved examples | C14, C16, C24 |
+| Item 4: scenario 6 | no count and no question; only a count; only a question; both, in either order; an edit before and one after; a plan emptied before the count and written after it | C15, C16, C17, C30 |
+| Item 5: `no-fix-after-refusal` | before the refusal; between the refusal and the retry; after the retry; no retry; logged late, alone and with a fix after it; undone; emptied or deleted before the refusal and after it, with the text back before the retry, after it, or never | C14, C16, C17, C18, C30 |
+| Item 6: `decided-before-review` | in the handoff's last version before the reviewer; only in an earlier version; at the same moment; within two gaps; later; one of two decisions there; a save that worked, was refused, was late, or said `unverified`; a line over two lines; no `changed` in the log | C19, C20, C22, C31, C48 |
+| R11: which round a save belongs to | the report there has a round; it has none and the next one does; logged just after the save; two saves for one round, with the first or the last refused; a refused save with a new decision; the first, a middle, and the last round; an end report with no round; a finding left out, in the saved examples | C21, C22, C24, C32, C42, C43, C44 |
+| R12: a review with no round | nothing saved; refused, with the decision in the next round, in no round, or changed there; a corrected report; a version that names no `plan.md` | C44 |
+| Item 11: the note on a plan seen empty | the file edits explain every call near it; a call that none of them explains; no edit explains the change, in C35 and C38 | C45 |
 
 ## Failure families
 
 | Family | Applies |
 | --- | --- |
 | P1 text check misses alternate forms | C3, C4, C9, C10, C27: a command that doesn't name the plan, the two forms of a background command and four that only look like one, both heading levels in every part of the plan, each kind of fence, and each kind of early `Round` text |
-| P2 silence reads as success | C6, C19: an emptied or deleted plan, and a decision that was never recorded |
+| P2 silence reads as success | C6, C17, C19, C44, C48: an emptied or deleted plan, a decision that was never recorded, a review that never got a round, and a log that doesn't list the changed files |
 | P3 presence stands in for the condition | C10, C11, C19: a `Round` line that's there but came too early, and a decision line that's in a tool call but not in the handoff |
 | P4 two components disagree | C12, C29: the README, the contract, and the saved examples give the same answer |
 | P5 gate trusts an input the actor can change | C2, C3: the note never quotes what the agent wrote, so its text can't pass for the runner's |
@@ -129,7 +162,7 @@ The first PR's cases come from this table. It lists each form that a rule in `re
 | P7 shipped step can't be invoked | no: no step or command changes |
 | P8 second host behaves like the first | no: the runner supports only Claude Code on Linux |
 | P9 install leaves state behind | no: `live_scenarios/` isn't installed |
-| P10 hand-edited value crashes | C6: a deleted plan gives a finding, not a crash |
+| P10 hand-edited value crashes | C6, C17: a deleted plan gives a finding, not a crash |
 | P11 instructions contradict the code | C12: the README's rule matches what the list says |
 
 ## Escalations
@@ -147,19 +180,21 @@ None.
 - Every test for a PR passes in `uv run pytest` before that PR opens, and each part the table marks was seen failing first.
 - For the first PR, the corrected `session` helper is committed before any check changes. The cases that use it, and #1396's two probe scripts, then run on the unchanged checks and show the original defects.
 - Once the first PR's code is written, each form under "Forms of each rule" is broken once in it, and a case fails each time. Breakages are also generated from that code, as `plan.md` §PR-003 describes. One that no test notices gets a case only if it meets the rule there, and otherwise its reason goes under `Implementation`.
-- Each review case for a PR is done before that PR opens, and its row under `Implementation` says what was read and at which commit. C29 is the first PR's, C23 the second's, and C25 is done for both.
+- Before the second PR's code, each of its cases that isn't a review has run on the unchanged code, and each form of its rules has been broken once in a prototype, with a test failing each time. `plan.md` gives the result. Once the code is written, each form is broken once in it the same way.
+- Each review case for a PR is done before that PR opens, and its row under `Implementation` says what was read and at which commit. C29 is the first PR's, C23 and C47 are the second's, and C25 is done for both.
 - #1396's probe scripts and tests give the approved results on each PR's last commit: scenario 5's after the first, and scenarios 6 and 9 after the second.
 
 ## Assessment
 
 Verdict: gaps
 
-- TR-018 (MAJOR) No case has a wrong round between two later reviews, so a check that leaves out a save made there passes every case. The maintainer deferred this to the second PR.
-- TR-026 (MINOR) The completion criteria leave out the check that plan.md requires for the second PR's cases.
-- TR-027 (MAJOR) No case has a shell command that changed the plan and then failed, so code that ignores failed commands passes every case and shows no note.
-- TR-028 (MINOR) No case has the note on a plan that ends up empty, or was empty between two looks, while two calls could have changed it.
+- TR-029 (MAJOR) In scenarios 2 and 6, no case has two early edits, so a question that names only the first one passes every case.
+- TR-030 (MAJOR) No case has a second save that fails before the one that works, so scenario 9 could stop looking too soon and pass a real fix.
+- TR-031 (MINOR) No case has an edit in scenario 2 that's undone, so a check that compares only the start and the end passes every case.
+- TR-032 (MINOR) No case reads what the second PR changes in the README and in #1245's contract.
+- TR-033 (MINOR) C30 doesn't say that the edit in time falls between the count and the question, as its draft has it.
 
-Reviewed: test-plan.md (planned part) 42f39162a04683cce212ac4479908f04a88d104c on 2026-12-29T15:14Z
+Reviewed: test-plan.md (planned part) 779939052188f6231f5de9ca8d426e44870d9dd5 on 2026-12-30T14:21Z
 
 ## Open clarifications
 

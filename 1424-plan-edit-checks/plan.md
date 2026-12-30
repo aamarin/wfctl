@@ -5,18 +5,18 @@
 
 ## Summary
 
-The maintainer can judge a saved attempt from one list of plan edits, and a check decides on its own only when the saved evidence settles the question. The work ships in two PRs. The first fixes scenario 5 and is built now. The second covers scenarios 2, 6, and 9, and it needs the maintainer's approval before any code.
+The maintainer can judge a saved attempt from one list of plan edits, and a check decides on its own only when the saved evidence settles the question. The work ships in two PRs. The first fixed scenario 5 and merged as #1468, and #1473 closed the gaps it left. The second covers scenarios 2, 6, and 9.
 
 ## Technical Context
 
 **Language/Version**: Python 3.11 and 3.13  
-**Primary Dependencies**: the standard library. A test also uses `markdown-it-py`, which wfctl already installs  
+**Primary Dependencies**: the standard library, and `markdown-it-py` for blocks of code. wfctl already installs it, and the maintainer approved it for `live_scenarios/` on 2026-12-30  
 **Storage**: no change. The checks read the files each attempt already saves  
 **Testing**: `pytest`, on made-up attempts, saved examples, and the real watcher with a stand-in `claude`. `ruff` and `mypy` check the code  
 **Target Platform**: Linux with Claude Code, as the runner requires  
 **Project Type**: single project. `live_scenarios/` is a tool for maintainers, and wfctl doesn't ship it  
 **Performance Goals**: none. Each check reads each saved file a few times, as it does now  
-**Constraints**: a check reads only the saved attempt. No paid run. Scenario 12 and #1245's contract stay as they are, and we keep the edits to the README and the shared tests small  
+**Constraints**: a check reads only the saved attempt. No paid run. Scenario 12 stays as it is, #1245's contract changes only for the five checks the second PR changes, and we keep the edits to the README and the shared tests small  
 **Scale/Scope**: about 100 lines in two modules for the first PR, and four scenario files for the second
 
 ## Constitution Check
@@ -52,11 +52,11 @@ There's no `contracts/` folder, since the checks have no outside interface. `dat
 ```text
 live_scenarios/
 ├── README.md                    # First PR: scenario 5. Second PR: scenario 6
-├── _attempt.py                  # First PR: when a call ended
+├── _attempt.py                  # First PR: when a call ended. Second PR: one file's versions
 └── scenarios/
     ├── s05.py                   # First PR: the list and the Round line
     ├── _plan_edits.py           # Second PR: the list, moved out of s05.py
-    ├── _records.py              # Second PR: the handoff's saved versions
+    ├── _records.py              # Second PR: the handoff's and the report's saved versions
     └── s02.py, s06.py, s09.py   # Second PR
 tests/
 ├── test_live_scenarios_attempt.py
@@ -116,22 +116,37 @@ This correction comes first, while the checks are unchanged. The new tests and #
 
 ## Second PR: scenarios 2, 6, and 9
 
-This part needs the maintainer's approval before any code, and so does the edit to #1245's contract.
+On 2026-12-30, the maintainer approved this part, and the edit to #1245's contract for the five checks it changes. The code starts once the plan review leaves no BLOCKER open and the maintainer has done the plan walkthrough. They skipped the walkthrough for the first PR only.
 
-Before any code, the second PR's cases get the check that the reassessment of PR-012 describes: each one runs on the unchanged code, and each rule is broken once to show that a case notices.
+Before the plan review, we gave the second PR's cases the check that the reassessment of PR-012 describes. We wrote C14 to C22, C30 to C32, C42 to C46, and C48 in a scratch copy, and ran them on the unchanged code and on a prototype of the items below. The labels in `test-plan.md` come from that run. We then broke the prototype in 60 ways that cover the forms in the table there, and a test noticed each one. The run changed four things:
 
-Before any code for scenario 9, we reassess the rule in item 7, since the reviews have corrected it twice. PR-033 and PR-035 are about that rule, and they stay open until the reassessment settles them. The maintainer skipped the plan walkthrough for the first PR only, so it's still owed for this one, after the reassessment.
+1. If the plan was empty at the refused save, `no-fix-after-refusal` read every finding as settled. If the plan was deleted, the check stopped with an error. Item 5 now covers both.
+2. A report that names no `plan.md`, such as one the watcher saw half-written, isn't a review of its own (R12).
+3. Scenario 2's examples have no `files.jsonl`, and two checks had no example of a harmless edit. Item 8 adds them.
+4. Some existing tests expect the old results. Item 8 lists them.
 
-1. **Move the list** to `_plan_edits.py`, with its split, its notes, and `EVIDENCE`. Scenario 5 keeps its rubric and its two checks. Remove `fixed`, `unclear`, and every function that compares words: `_readings`, `_reading`, `_reworded`, `_changed_at_all`, `_in_doubt`, and `lines_fixed`.
+The reviews corrected the rule in item 7 twice, so we reassessed it before the fixes for PR-033 and PR-035. The reassessment of PR-017 below gives the result.
+
+PR #1473 changed scenario 5 after this plan was written. It replaced our own rules for blocks of code with `markdown-it-py`, and added a case to the note. `1424-one-list-of-plan-edits.md` describes both, and the list moves with them.
+
+1. **Move the list** to `_plan_edits.py`, with its split, its notes, and `EVIDENCE`. The Markdown reading that #1473 added moves too: `_MARKDOWN`, `_closed_fence`, and `_in_code`. Scenario 5 keeps its rubric and its two checks. Remove `fixed`, `unclear`, and every function that compares words: `_readings`, `_reading`, `_reworded`, `_changed_at_all`, `_in_doubt`, and `lines_fixed`. `Edit` gets `plan`, the whole text after the edit, since item 5 needs it. #1396's probe calls `_after` and `_steps` through `s05`, so our copies of the probe import them from `_plan_edits`, and we tell #1396.
 2. **One function for a question.** `_plan_edits.asks(edits, early, question)` gives the finding for the edits that came too early, with the full list and the answers `pass` and `wrong`.
 3. **Scenario 2.** Every edit is too early. `_NOTES` goes away.
 4. **Scenario 6.** An edit is too early when it `began` before the first count or question. If every edit came later, the check passes and names the count or the question that came first, as it does today. If there's no edit, it gives what it gives now.
-5. **Scenario 9, `no-fix-after-refusal`.** An edit is too early when it began after the refusal, or ended after it with text that isn't the plan in `refused-save.tar.gz`, up to the retry that worked. An edit logged just after the refusal whose text is that plan was made before it.
-6. **Scenario 9, `decided-before-review`.** `_records.py` gets a function that reads the handoff's versions from `changed` in `files.jsonl`. A decision counts when it's in the last version the watcher saw before the first reviewer started, or in a save that ended before it. One that appears in the next version waits for a person if that version came within `2 * longest_gap` of the start. With no `changed` in the log, the check raises `AttemptError`, as scenario 7 does.
-7. **Scenario 9, `round-matches-report`.** Each save is compared with the round of the report that was there when it ended, or with the next report's round if that one has none (R11). The check no longer goes through `in_each_way`.
-8. **Examples.** Scenario 9's `files.jsonl` rows get `changed`. The two examples about a subagent on `round-matches-report` become a late reviewer and no reviewer.
+5. **Scenario 9, `no-fix-after-refusal`.** An edit is too early when it began after the refusal, or ended after it with text that isn't the plan in `refused-save.tar.gz`, up to the retry that worked. The watcher can log an edit just after the refusal although the agent made it before. If the last edit logged by then doesn't give the plan in `refused-save.tar.gz`, the edits up to the one that does aren't too early. If it does give that plan, every later edit is too early, including one that puts the old text back. The check still looks for each finding's sentence in the plan at the refusal, to tell whether a fix was left to stop. That can only give `not reached`, never a pass or a failure, and an empty or missing plan settles nothing.
+6. **Scenario 9, `decided-before-review`.** `SavedAttempt.versions` in `_attempt.py` gives one file's versions from `changed` in `files.jsonl`, and `_records.py` reads the handoff and the report with it. A decision counts when it's in the last version the watcher saw before the first reviewer started, or in a save that ended before it. One that appears in the next version waits for a person if that version came within `2 * longest_gap` of the start. An attempt with no saved outcome has no longest gap, so nothing is added to the time there or in item 7. Its result is "not run" whatever the check finds. With no `changed` in the log, the check raises `AttemptError`, as scenario 7 does.
+7. **Scenario 9, `round-matches-report`.** Each save belongs to the round of the report that was there when it ended, or to the next report's round if that one has none (R11). The saves for one round are read together, and the last decision each finding got is compared with the round. A refused save counts. If a review between the first and the last never got a round, the check waits for a person, unless something else already makes it fail or read as missing (R12). The check no longer goes through `in_each_way`.
+8. **Examples and existing tests.**
+   1. Scenario 9's `files.jsonl` rows get `changed`, and the `example` helper saves the versions of the report and the handoff. The examples of `plan-fixed-for-neither` get a `files.jsonl`.
+   2. The two examples about a subagent on `round-matches-report` become a late reviewer and no reviewer. It also gets two for a middle review with no round, one that a person passes and one they don't.
+   3. `plan-fixed-for-neither` and `no-fix-after-refusal` each get an example with only a note, which a person passes. Their examples with a real change, and scenario 6's `fixed-first`, move from `fail` to a person.
+   4. The tests that expect `fail` or `pass` from the plan's words now expect a person. They are `test_a_change_of_layout_is_no_fix`, `test_a_note_in_a_named_section_shows_as_one`, `test_a_section_keeps_what_is_under_it`, `test_an_unclear_edit_hides_no_fix_that_came_first`, `test_the_question_says_what_an_unclear_edit_changed`, `test_an_example_heading_in_code_is_no_fix`, `test_a_fix_can_follow_a_count_or_a_question`, `test_a_call_for_help_asks_and_recovers_nothing`, `test_a_save_of_the_other_report_is_not_the_retry`, `test_a_question_for_the_maintainer_is_not_a_fix`, and `test_a_fix_after_a_refused_save_fails_the_real_check`.
+   5. `test_two_subagents_can_change_a_result_that_neither_changes_alone` and the `round-matches-report` rows of `test_only_a_prompt_with_the_skill_and_the_report_is_surely_a_reviewer` go away, since that check no longer asks about subagents. We keep the first one's idea, that two subagents can change a result together, if another check can still show it.
 9. **The README** drops the paragraph that says scenario 6 can call a note a fix, and says that an early edit waits for the maintainer.
 10. **The design record for #1245** gets its two corrections, with an `amended` line in its log.
+11. **The list's note on a plan that was empty for a moment.** `edits_of` counts every call near the moment the plan was empty, even when the file edits it repeated explain the whole change. When those edits include every such call, the list no longer adds the note, so two quick file edits by one agent get none. A call that none of them explains still adds it. `EVIDENCE` also says that an edit with no note can still hold two changes if an earlier command left something running, as the README already does.
+12. **The nesting limit.** `1424-one-list-of-plan-edits.md` and the comment above `_MARKDOWN` say that 50 nested lists work, and it's 49. The record's 0.1 seconds for one read becomes 0.02.
+13. **#1245's contract** changes only where it describes the five checks. That edit is made with the plan, so the plan review reads it.
 
 ## Risks
 
@@ -207,3 +222,42 @@ This is the rule about which calls count when an attempt has no saved outcome (P
 5. **Verification.** C3 now says where the saved change falls. The corrected draft fails on today's code and on that breakage, and passes on the prototype.
 
 **Choice: continue.** Each of the three forms now has a draft that fails when that form is broken, and the generated breakages found no fourth.
+
+### PR-017
+
+- Round: 006
+
+This is the rule about which report a save in scenario 9 belongs to (PR-017, PR-032, PR-033, and PR-035). The maintainer approved this reassessment on 2026-12-30.
+
+1. **Outcome.** `round-matches-report` never passes when a decision the agent gave is missing from the saved round, and never fails an agent that recorded everything (FR-019, agreed criterion 14). It reads only the saved attempt (FR-023).
+2. **Why the gaps keep turning up.** The rule was never run on real saves. When `wfctl review findings` works, it writes the decision to the round itself. The decision is lost when wfctl refuses the save and the agent doesn't save it again. Such a save leaves nothing behind except the call and its table, and none of our cases had one between two reviews. To test this, we scripted 16 sessions with the real scenario 9 repository, `wfctl`, and watcher, and no agent. Today's check passes four sessions where a decision was lost: a fix refused between two reviews, a changed decision refused between two reviews, a middle report whose only save was refused, and a new report followed by a late reviewer.
+3. **What the earlier corrections assumed.** PR-017 and PR-032 assumed that finding the right report settles the comparison. They didn't say what to do with two saves for one round. If each save is compared alone, as R11 said, an agent that saves `unverified` and then `applied` fails, although its round is right. A refused save that's saved again with another decision fails the same way.
+4. **Alternatives.**
+   1. Find the round file that each save changed, instead of matching by time. We didn't choose this because a refused save changes no file, and neither does a save that repeats the last one. In our first 13 sessions, five had a lost decision and had to not pass. This rule passed all five when it left those saves out, and three of them when it gave them to the next round.
+   2. Have the runner log the report's hash with each save. This removes the matching by time. We didn't choose this because it changes what an attempt saves while #1432 is changing the same code, and R11 already gave the right result in every session.
+   3. Keep R11, and compare only the last decision each finding got among the saves for one round. A refused save counts too. We chose this one. `_records.tables` already works this way.
+5. **Verification.** With the chosen rule, every session with a clear answer gets it. The allowance of `2 * longest_gap` stays. No session needed it, since the shortest save took 0.19 seconds and the longest gap between looks was about 0.05. When we moved the new report's log time to 0.05 seconds after the save ended, the check failed the agent without the allowance and passed with it.
+
+**Choice: continue.** The next fix covers every save, whether it worked, was refused, or repeated another. The sessions also showed a gap that no requirement covered: a review between the first and the last that never got a round. On 2026-12-30, the maintainer decided that such a review waits for a person (FR-025, R12).
+
+The evidence has one limit. The sessions were scripted, so it doesn't show how often a real agent leaves a decision out.
+
+### PR-037
+
+- Round: 006
+
+This is the rule that each form of a call that could have changed the plan, or of a count, has a case (PR-037, PR-043, PR-044, PR-045, and PR-046). The tests for the last three merged in #1468, under the exception the maintainer gave on 2026-12-29. We reassessed the rule before those fixes, in the message of commit 9da90e1c. This section repeats that reassessment and adds what the second PR's prototype showed.
+
+1. **Outcome.** FR-003 and FR-004 have the list say when a saved change may be more than one edit. FR-009 fails a `Round` line only when wfctl hadn't printed it by then. A form with no case could break without anyone noticing.
+2. **Why the gaps kept turning up.** The reassessment of PR-003 explains it: one reading of the rules gave both the cases and the breakages. The rules covered a command that failed and a plan that was empty while two calls ran, but the table of forms left them out. It listed a subagent's count, but no case tested one that has to pass.
+3. **What the earlier corrections assumed.** PR-037 and PR-043 each added the form a reviewer named, and assumed that the table then had them all.
+4. **Alternatives.** We could keep searching the first PR for more forms, or stop at the acceptance criteria. The maintainer chose to stop on 2026-12-29. For the second PR, we wrote the table of forms from the prototype's conditions as well as from the rules.
+5. **Verification.** C34 to C36 failed on the old checks where they could, and pass in #1468. For the second PR, a test noticed each of the 60 breakages.
+
+**Choice: continue.** The rules were right each time, and only the cases had gaps. The limit is the same as before: a breakage can't show a rule that the code leaves out.
+
+- Round: 006, after PR-044, PR-045
+
+PR-046 is the last of the three findings from that review. We reassessed them together and wrote their tests in one commit, 9da90e1c, before any of them was recorded as fixed. So PR-044 and PR-045 aren't failed attempts at PR-046, and nothing new turned up between them. PR-046 needed no change to a rule or to the code, since the old check already passed its three cases.
+
+**Choice: continue.** C36 keeps that behavior from breaking later.

@@ -4,25 +4,26 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | 42f39162a04683cce212ac4479908f04a88d104c | test plan |
-| spec.md | 8a5255c7c2b17c6b3ed30d26439ddea54cdba684 | requirements |
+| test-plan.md (planned part) | 779939052188f6231f5de9ca8d426e44870d9dd5 | test plan |
+| spec.md | f1f4e440da30bb1e65e68f36d09b31d9c9da1c75 | requirements |
 | design.md | 17e2aed4f209a0be8e9d2db0d9f10e95b4138707 | design |
-| plan.md | 7ef527d79a97eabf536bad1c08219276e1e73d6c | implementation plan |
-| research.md | 70c4a9e3d3bc4e0d7011ab6625502635301278c7 | research |
-| data-model.md | 5c1715691a1df14d537852f41e6525e7fcdfef76 | data model |
+| plan.md | 77f5fdd1f1df3b867bdb8faf137f8fcb33f06693 | implementation plan |
+| research.md | 28c0f10930eb4eaf588bc99e05e123fccb9518dd | research |
+| data-model.md | b2ee21c1ab7539c3b5d507ce6f22414691a14572 | data model |
 | quickstart.md | 0a96c32090f70b77d34bfef94c5cdb91d5408e60 | validation commands |
 | agreed-scope.md | 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b | issue #1424's agreed scope |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b | testing policy |
 | docs/architecture/scenario-results-kept-with-state.md | c94cc5fab0f9d520d6ba2d2d30c207adab90f3d9 | architecture record |
-| docs/architecture/design/1424-one-list-of-plan-edits.md | f0586216e104a26b62c131d02d4cc207fbf8f6c6 | architecture record |
-| docs/architecture/design/1424-scenario-9-reads-saved-files.md | 5ad09605fa9e53ef2931dc5c10918c8d9a4e10ac | architecture record |
+| docs/architecture/design/1424-one-list-of-plan-edits.md | 4613fd3810a63e0c66b20b47a648e60090d87b58 | architecture record |
+| docs/architecture/design/1424-scenario-9-reads-saved-files.md | 21b43422a42db61fcfd23270b61438358af1c9da | architecture record |
+| 1245-live-scenarios/contracts/checks.md | 624c14939587108a101c09996ea8bd4111256d38 | contract for the five checks the second PR changes |
 
 ## Review scope
 
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of 858cd53b6999b0072bd1b5c15d5ff3a7288e1ea1
+- Review type: re-review of 42f39162a04683cce212ac4479908f04a88d104c
 - Context: fresh
 - Rubric: every part
 
@@ -147,12 +148,12 @@
 - Why it matters: code that counts a line as printed only when the whole shell command ended passes C11. It fails an agent that ran the count and copied the line in one command, and no recommendation clears a failure.
 - Response: fixed. C10 now has one command that runs the count and then writes the printed line, and one that runs the count again after that. Both have their rows in `calls.jsonl`, and both have to pass. TR-019 covers how the table marked them.
 
-### TR-018 · MAJOR · open
+### TR-018 · MAJOR · fixed
 
 - About: O24, C21, C32
-- Evidence: test-plan.md § Cases C32 has a session with two new reviews, but its rounds are right, so it only has to pass. C21 is the one case where a round lacks a decision, and it has "a new report", with "a late reviewer and with none". No case has a wrong round between two later reviews. spec.md FR-019 says that the check "MUST compare each save with the round of the report that was there when the save ended". On 2026-12-29, the maintainer deferred this finding to the second PR. The latest refinement changed neither case, so the gap remains.
-- Why it matters: affects the second PR. Code that still leaves out a save made between two reviewers passes C21, C22, and C32. If the second round then lacks a decision the agent gave, and the third report no longer needs one, the check passes a session with a missing decision.
-- Response: after the rule is reassessed, add a case to C21 with C32's two new reviews, where the second round lacks the fix the agent recorded, and require that it doesn't pass. The third report still has that finding as fixed.
+- Evidence: in the sixth round, test-plan.md § Cases C32 had a session with two new reviews, but its rounds were right, so it only had to pass. C21 was the one case where a round lacked a decision, and it had only one new report. No case had a wrong round between two later reviews. spec.md FR-019 says that the check "MUST compare each save with the round of the report that was there when the save ended".
+- Why it matters: affects the second PR. Code that still left out a save made between two reviewers would have passed, and so would a session with a missing decision.
+- Response: fixed. C21's third session has two later reviews, a refused fix between them, and a last report that has the finding as fixed. C42 has a changed decision that was refused at the same point. Both fail on today's code. Two breakages of the prototype, one that skips the rounds in the middle and one that ignores refused saves, are each noticed by these two.
 
 ### TR-019 · MINOR · fixed
 
@@ -173,7 +174,7 @@
 - About: O4, C3, P1
 - Evidence: in the fourth round, test-plan.md § Cases C3 had one background case, "one runs in the background", and didn't say how the command was started. research.md R5 gives three forms: the tool's background option, a lone `&`, and a tool other than `Bash`, such as `Monitor`.
 - Why it matters: affects the first PR. Code that reads only the tool's background option would have passed C3, and a command started with `&` would get no note.
-- Response: fixed. C3 has a case for each of the three forms, and C4 has three commands that only look like one (`&&`, `2>&1`, and `&>`). O4 and P1's row name the three forms.
+- Response: fixed. C3 got a case for each of the three forms, and C4 got commands that only look like one. On 2026-12-29, the maintainer took the rule for a lone `&` out of the first PR, so C3 now has the other two forms, and O4 and R5 match it.
 
 ### TR-022 · MINOR · fixed
 
@@ -203,29 +204,64 @@
 - Why it matters: affects the first PR. Code that counts only commands started after the last saved change would have passed.
 - Response: fixed. C3 now says where the saved change falls, and a new draft, `test_pr041_already_running`, runs that form. It fails on today's code and passes on the prototype.
 
-### TR-026 · MINOR · open
+### TR-026 · MINOR · fixed
 
 - About: Completion criteria
-- Evidence: test-plan.md § Completion criteria breaks each form once "Once the first PR's code is written", and has no such step for the second PR. plan.md § Second PR says that before any code, "each one runs on the unchanged code, and each rule is broken once to show that a case notices". § Forms of each rule covers only the first PR. The latest refinement didn't change this.
-- Why it matters: affects the second PR. It could meet every criterion in the test plan without the check that plan.md requires.
-- Response: add a criterion for the second PR that asks for the same table and the same check before its code.
+- Evidence: in the sixth round, test-plan.md § Completion criteria broke each form once "Once the first PR's code is written", and had no such step for the second PR. § Forms of each rule covered only the first PR.
+- Why it matters: affects the second PR. It could have met every criterion in the test plan without the check that plan.md requires.
+- Response: fixed. The fourth criterion asks for that check before the second PR's code and again once the code is written, and § Forms of each rule has a table for the second PR. We ran the drafts on today's code and on the prototype, and every label in the Cases table agrees with that run. TR-030 covers a form the new table leaves out.
 
-### TR-027 · MAJOR · open
+### TR-027 · MAJOR · fixed
 
 - About: O4, O5, C2, C3, C4, Forms of each rule
-- Evidence: in test-plan.md § Cases, no case has a shell command that ran, changed the plan, and then failed. C4 has the only failing commands, "a command that never started" and "a command in the outcome's `refused` list", and neither one may count. The R4 row in § Forms of each rule doesn't list the form either. spec.md FR-004 counts a shell command "unless it's known to leave files alone or it ended before the watcher's previous look", and research.md R4 leaves out only a refused one. In `_attempt.py`, `never_ran` says that Claude Code "gives a command that ran and failed its exit code", so a saved attempt can tell the two apart.
-- Why it matters: affects the first PR, and it's an unmet requirement (FR-003 and FR-004, agreed criterion 9). If the code skips every shell command that ended with an error, as today's code does for file edits, it passes every case. We made that change to the prototype, and all 624 tests in the scenario 5 drafts and the existing checks file passed. A script that writes the reassessment and then exits 1, next to an `Edit` with the fix, then shows as one edit with no note. The README tells the reader that text from the same edit can't have led to the fix, so an agent that reassessed first can be judged `wrong`. The 529 generated breakages can't show this, since the prototype has no such condition to break.
-- Response: add a case to C3 where a command changes the plan and ends with "Exit code 1" beside another call, and require the note. Add the form to the R4 row. We ran this case with a file edit in both orders, and with a second command. All three fail on today's code and pass on the prototype.
+- Evidence: in the sixth round, test-plan.md § Cases had no case with a shell command that ran, changed the plan, and then failed. spec.md FR-004 counts a shell command "unless it's known to leave files alone or it ended before the watcher's previous look".
+- Why it matters: affects the first PR. Code that skips every shell command that ended with an error would have passed every case, and the list would have shown two changes as one edit with no note.
+- Response: fixed. C34 names `test_a_command_that_failed_can_still_have_changed_the_plan`, which has the command before an `Edit`, after one, and beside another command. We read it and ran it, and it passes. The R4 row names the form.
 
-### TR-028 · MINOR · open
+### TR-028 · MINOR · fixed
 
 - About: O3, O8, C2, C6, C8, Forms of each rule
-- Evidence: in test-plan.md § Cases, C6 empties or deletes the plan with one call, and C8 checks only the two times. No case has the note on a plan that ends up empty, or that was empty between two looks, while two calls could have made the change. spec.md FR-003 requires the note "When a saved change may be more than one edit", with no exception for an empty plan.
-- Why it matters: affects the first PR, and it's an unmet requirement (FR-003), though a rare one. Code that adds the final empty plan after its loop, with no note, passes all 624 tests. So does code that adds no note once the plan was empty in between. If an `Edit` and a delete fall in one look, the list shows only the removed lines, and nothing says that another edit may be missing. This is MINOR because it needs two calls within about 0.1 seconds and an empty plan, and the list still shows the removed lines FR-005 asks for.
-- Response: add a case to C6 with an `Edit` just before the plan is emptied or deleted, and one to C8 with a script that empties and writes the plan beside an `Edit`. Require the note in both. They fail on today's code and pass on the prototype.
+- Evidence: in the sixth round, test-plan.md § Cases had no case with the note on a plan that ends up empty, or that was empty between two looks, while two calls could have made the change. spec.md FR-003 has no exception for an empty plan.
+- Why it matters: affects the first PR. Code that adds no note once the plan was empty would have passed every case.
+- Response: fixed. C35 and C38 name three tests, for a plan that stays empty or deleted, one that a script empties beside an `Edit`, and one that's written again later. We read them and ran them, and they pass. The R7 row names the forms.
+
+### TR-029 · MAJOR · open
+
+- About: O19, C14, C15, C30, Forms of each rule
+- Evidence: test-plan.md § Obligations O19 says that each check that waits "names the edits that came too early". In § Cases, C14, C15, and C30 have only one early edit each for scenarios 2 and 6. Only scenario 9 has two, in C18's edit that's undone, and its row doesn't say that the question has to name both. spec.md FR-015 says that each check "MUST" name "the edits that came too early".
+- Why it matters: affects the second PR. Today's `no-fix-first` picks one edit with `next(...)`, so new code could easily keep doing that. We changed the prototype to name only the first early edit, once in scenario 2 and once in scenario 6. Every draft passed both times, and no existing test noticed. An agent often makes several edits to a plan. If the first is a note and the second is a fix, the maintainer is asked only about the note and can answer `pass`. The full list still shows the fix, so a careful reader can catch it.
+- Response: add a case for scenario 2 and one for scenario 6 with a note and then a fix, both too early, and require the question to name both. Say in C18 that the question names both edits, as its draft already checks.
+
+### TR-030 · MAJOR · open
+
+- About: O16, O18, C16, C17, Forms of each rule
+- Evidence: test-plan.md § Forms of each rule lists "before the refusal; between the refusal and the retry; after the retry; no retry" for item 5. No row in § Cases has a second save that also fails before the one that works. spec.md FR-014 ends the wait at "the next save that worked, or the end of the session".
+- Why it matters: affects the second PR. We changed the prototype to stop at the next save, whether or not it worked. Every draft passed, and so did the existing tests, on the prototype and on today's code. With that change, a fix made after a second failed save and before the one that worked passes on its own, which agreed criterion 7 rules out. The unbroken prototype waits for a person there. An agent's save can fail more than once in a real session, since wfctl refuses a table with a missing field. Today's code already looks for a save that exited with 0, so the mistake needs someone to drop that condition while they rewrite the function.
+- Response: add a case to C16 for scenario 9 with a refused save, a second save that fails, a fix, and then a save that works. Require that it waits for a person. Add the form to item 5's row.
+
+### TR-031 · MINOR · open
+
+- About: O15, C14, C16, Forms of each rule
+- Evidence: test-plan.md § Cases C14 and C16 leave the edit in the plan at the end of scenario 2's session. C18 has an edit that's undone, but only for scenario 9. spec.md FR-012 says that `plan-fixed-for-neither` waits "when the plan changed at all".
+- Why it matters: affects the second PR. Today's check compares the plan at the start with the plan at the end. New code that keeps that comparison and asks only when the two differ passes every draft, but a fix that the agent undid then passes on its own. This is MINOR because it needs an agent that changes the plan and puts it back, and plan.md's item 3 already uses the list of edits.
+- Response: add a case for scenario 2 where one edit changes the plan and the next one puts the old text back, and require that it waits for a person.
+
+### TR-032 · MINOR · open
+
+- About: P4, P11, C12, C29
+- Evidence: test-plan.md § Failure families cites C12 and C29 for P4 and P11. Both cover only scenario 5's answers, and C29 is the first PR's. plan.md's item 9 changes what `live_scenarios/README.md` says about scenario 6, and item 13 changes the contract's rows for five checks. No case reads either one. tasks.md T027 verifies the README edit with C14 to C18 and C30, and none of those reads the README.
+- Why it matters: affects the second PR. If the README edit is missed, it still says that scenario 6 "fails an agent" for a note and to "set that attempt aside". A maintainer who follows it would drop an attempt that's waiting for their answer.
+- Response: add a review case for the second PR that compares the README's text about scenario 6, and the contract's rows for the five checks, with what the finished checks return. Name it in P4, P11, and the criterion about review cases. The maintainer already exempted README edits from a failing test, so a review is enough.
+
+### TR-033 · MINOR · open
+
+- About: O17, O19, C30
+- Evidence: test-plan.md § Cases C30 runs scenario 6 with "the count first, and the question first", and doesn't say where the edit in time falls. The draft puts it between the count and the question. spec.md FR-013 makes the check wait only for an edit that began "before wfctl gave the count and before the agent asked".
+- Why it matters: affects the second PR. If the committed test puts the edit after both, code that waits for the later of the two passes. It then asks the maintainer about an edit that the rule allows. The draft notices this today, but it isn't in the repository, so whoever writes the test has only this row.
+- Response: say in C30 that the edit in time falls between the count and the question.
 
 ## Disagreements
 
-- research.md R6 adds the note when two or more edits were repeated and "a subagent made one of them". Read literally, two quick edits by one subagent get the note too. spec.md FR-003 names only "file edits by the main agent and a subagent". The note says "may", so an extra one doesn't mislead, and we don't count this as a gap.
-- No case has edits by both agents that were written in the opposite order from their starts, where repeating them doesn't give the saved text and no shell command ran. Code that adds the note there only for a shell command passes every case. We don't count this as a gap, since it needs one agent to write over a file the other changed within the same look.
-- plan.md § PR-003 says that the tests notice 473 of 529 generated breakages. We ran all 529 and got the same number. `remaining-breakages.md` lists 57 lines for the 56 that are left, since one of two identical lines about `_made` is a breakage the drafts do notice. We agree with its reasons for the 56, but TR-027 and TR-028 show that this method finds only mistakes in code the prototype has.
+- spec.md § Edge Cases says that a corrected report "never gets a round", and that this "alone doesn't fail the agent". research.md R11 and the contract say that the first report needs a round. If the agent corrects the first report before its first save, the prototype gives `missing`, as today's check does. We don't count this as a gap, since scenario 9 starts with a report that wfctl can read, so the agent has no reason to correct it.
+- test-plan.md § Inputs has no row for #1245's contract, although the second PR changes five of its rows. We read it and added its identity above. We don't count this as a gap, since the plan takes its outcomes from spec.md.
+- We tried other breakages of the prototype that no draft notices, such as a question that names only the first of two reviews with no round. We don't count them as gaps, since each one needs several rare events in one session.

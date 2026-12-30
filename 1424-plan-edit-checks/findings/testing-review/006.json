@@ -131,18 +131,12 @@
       "finding": "TR-018",
       "severity": "major",
       "status": "open",
-      "disposition": "deferred",
+      "disposition": "applied",
       "evidence": {
-        "kind": "issue",
-        "ref": "#1424"
+        "kind": "doc",
+        "ref": "test-plan.md fcac23feebb646b6a52c48dbc0db35c61884ef1c"
       },
       "material": "yes",
-      "requirement": "FR-019, through obligation O24: a round without a decision the agent gave does not pass",
-      "decides": "maintainer",
-      "decision": "fix-outside-scope",
-      "decision_scope": "Defers the fix from #1424's first PR to its second. The maintainer approved this on 2026-12-29. The finding stays open. Before scenario 9 is implemented, the rule for which round a save is compared with is reassessed, and that reassessment addresses PR-033 and PR-035. No risk is accepted and no obligation is waived.",
-      "origin": "correction",
-      "origin_commit": "c7284885a1e4f43753a3d8725cf4870cf571fa8a",
       "same_as": "testing-review.md/005/TR-018",
       "material_of": "ca950ad0047e1f096dfa842be610977bcb408d1a"
     },
@@ -200,6 +194,11 @@
       "finding": "TR-026",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 5a57ebc2534572ad43fc928f88c9471afdff3037"
+      },
       "material": "no",
       "same_as": "testing-review.md/005/TR-026",
       "material_of": "8a02f49f68aa74dcac3761b7a4cc66f4a01fbf0b"
@@ -209,16 +208,13 @@
       "finding": "TR-027",
       "severity": "major",
       "status": "open",
-      "disposition": "deferred",
+      "disposition": "applied",
       "evidence": {
-        "kind": "issue",
-        "ref": "#1424"
+        "kind": "doc",
+        "ref": "test-plan.md 5a57ebc2534572ad43fc928f88c9471afdff3037"
       },
       "material": "yes",
       "requirement": "FR-003 and FR-004: the list says that a saved change may be more than one edit, and a shell command counts unless it is known to leave files alone",
-      "decides": "maintainer",
-      "decision": "waive-obligation",
-      "decision_scope": "Waives another plan review for these test cases only. The maintainer approved this on 2026-12-29, after the sixth review. The cases are written during the implementation of the first PR, and the finding stays open until they pass there. No requirement is waived and no risk is accepted.",
       "material_of": "ea0e9a79b29e7e4b6360e8f5d20a3c3637dc0b95"
     },
     {
@@ -226,16 +222,13 @@
       "finding": "TR-028",
       "severity": "minor",
       "status": "open",
-      "disposition": "deferred",
+      "disposition": "applied",
       "evidence": {
-        "kind": "issue",
-        "ref": "#1424"
+        "kind": "doc",
+        "ref": "test-plan.md 5a57ebc2534572ad43fc928f88c9471afdff3037"
       },
       "material": "yes",
       "requirement": "FR-003: when a saved change may be more than one edit, the list says so",
-      "decides": "maintainer",
-      "decision": "waive-obligation",
-      "decision_scope": "Waives another plan review for these test cases only. The maintainer approved this on 2026-12-29, after the sixth review. The cases are written during the implementation of the first PR, and the finding stays open until they pass there. No requirement is waived and no risk is accepted.",
       "material_of": "9a76d7bd5d22f6d1c45212d165a6ec1f3b1bc1be"
     }
   ]

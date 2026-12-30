@@ -19,7 +19,18 @@ A result that appears in both the stream and a transcript keeps the first time.
 | `began` | new | When the plan was emptied, or `at` if it wasn't |
 | `note` | new, empty by default | The calls that could have made this change, when it may be more than one edit |
 | `changed`, `reassessment` | none | The lines the edit changed, and the reassessment after it |
+| `plan` | new in the second PR | What the whole plan said after the edit. Scenario 9 compares it with the plan at the refused save |
 | `fixed`, `unclear` | removed in the second PR | Scenario 6 alone reads them |
+
+## `Report` (`live_scenarios/scenarios/_records.py`, second PR)
+
+One version of the review report, from `changed` in `files.jsonl`.
+
+| Field | Meaning |
+| --- | --- |
+| `at`, `text` | When the watcher saw it, and what it said |
+| `plan` | The identity of the `plan.md` it reviewed, or `None` if it names none |
+| `round` | The round wfctl saved for this version, or `None` if there is none |
 
 ## The list a person reads
 

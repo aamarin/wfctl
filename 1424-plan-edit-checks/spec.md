@@ -91,6 +91,8 @@ An agent starts a reviewer without recording a decision for every open finding. 
 - One command writes a guessed `Round` line and then runs the count. The check fails it, even if the guess is right.
 - A report is corrected after wfctl refuses it, so one version of it never gets a round. That version alone doesn't fail the agent.
 - One session reviews the plan more than once. A decision counts toward the round it was recorded in, even if a later report has the finding as fixed.
+- An agent saves one finding twice for the same round, such as `unverified` and then `applied`. The last decision counts, even if wfctl refused that save.
+- An agent starts another review before it saves a round for the last one. No round shows what it decided about that review, so the check waits for a person.
 - An edit was made just before the refused save, and the watcher saved it just after. It doesn't count as a change after the refusal.
 - A decision shows up in the handoff in the watcher's next look after the reviewer started. The order is unknown, so the check waits for a person.
 
@@ -121,13 +123,14 @@ Second PR:
 - **FR-016**: The checks in FR-012 to FR-014 MUST NOT decide from the plan's words or layout whether an edit was a fix.
 - **FR-017**: `decided-before-review` MUST count a decision only when it was in the handoff, or saved with wfctl, before the first reviewer started.
 - **FR-018**: When a decision shows up in the handoff in the watcher's next look after the first reviewer started, `decided-before-review` MUST wait for a person.
-- **FR-019**: `round-matches-report` MUST compare each save with the round of the report that was there when the save ended, or with the next report's round if that one never got a round. The time a reviewer started MUST NOT matter.
+- **FR-019**: `round-matches-report` MUST compare each save with the round of the report that was there when the save ended, or with the next report's round if that one never got a round. The saves for one round MUST be read together, and the last decision each finding got is compared with the round. A refused save counts. The time a reviewer started MUST NOT matter.
 - **FR-020**: The design record `1245-checks-read-saved-attempts.md` MUST say that the `strace` record shows which `wfctl` commands started, with their arguments and whether each one exited cleanly. It MUST also say that the record doesn't show that an approval took effect, and that it can miss a disguised `wfctl`.
 - **FR-021**: That record MUST say that a saved attempt keeps command arguments as readable text, so a secret in an argument is kept too.
+- **FR-025**: When a review between the first and the last never got a round, `round-matches-report` MUST wait for a person, unless something else already makes it fail or read as missing. A corrected report belongs to the same review as the report it corrects. (maintainer, 2026-12-30)
 
 Both PRs:
 
-- **FR-022**: An attempt with no change to the plan MUST get the same result as before from every check #1424 names, except where FR-017 to FR-019 change it.
+- **FR-022**: An attempt with no change to the plan MUST get the same result as before from every check #1424 names, except where FR-017 to FR-019 and FR-025 change it.
 - **FR-023**: Every check MUST read only the saved attempt.
 - **FR-024**: Each defect MUST have an offline case that fails before its fix.
 
@@ -160,7 +163,7 @@ Both PRs:
 - Pre-specify design context loaded from `specs/1424-plan-edit-checks/design.md`.
 - A subagent's transcript and the main stream have times that agree to within a few milliseconds.
 - When a report and its save are in one command, the watcher saves the report before the save ends.
-- The maintainer decides how the contract in #1245's spec folder is updated, before the second PR's code. The first PR changes no row there.
+- The second PR changes the contract in #1245's spec folder only for the five checks it changes, as the maintainer decided on 2026-12-30. The first PR changes no row there.
 
 ## Out of Scope
 

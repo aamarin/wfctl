@@ -1,6 +1,8 @@
 # Research: plan edits in scenarios 2, 5, 6, and 9
 
-No unknowns are left. Each decision below was checked against the code at 19abd98c.
+No unknowns are left. Each decision below was checked against the code at 19abd98c, except R12 and the last part of R11, which we checked at 76d72445.
+
+PR #1473 changed two of these after the first PR merged. `markdown-it-py` now finds the blocks of code (R3), and the note also covers a shell command that another agent's edit could have written over, or that ran in the background beside an edit (R6). `1424-one-list-of-plan-edits.md` has the current rules, and it wins where the two differ.
 
 ## R1. When the `Round` line was written
 
@@ -64,6 +66,14 @@ No unknowns are left. Each decision below was checked against the code at 19abd9
 
 ## R11. The report that a save belongs to (second PR)
 
-- **Decision**: a save is compared with the round of the report that was there when the save ended. If that version has no round, it's compared with the next version that has one. A version that shows up within `2 * longest_gap` after the save ended counts as already there. The first report and the last one each still need a round with every finding.
-- **Rationale**: each saved round names the report it's for, so the check can look the round up. A report can be corrected after wfctl refuses it, and that version never gets a round, so the save counts toward the corrected one.
-- **Alternatives considered**: comparing every later save with the last report's round. A session that reviews the plan twice records a fix in the second round, and the third round has no decision for it, since the finding is already fixed. That rule would fail an agent that recorded everything.
+- **Decision**: a save is compared with the round of the report that was there when the save ended. If that version has no round, it's compared with the next version that has one. A version that shows up within `2 * longest_gap` after the save ended counts as already there. The saves for one round are read together, and the last decision each finding got is compared with the round. A refused save counts. The first report and the last one each still need a round with every finding.
+- **Rationale**: each saved round names the report it's for, so the check can look the round up. A report can be corrected after wfctl refuses it, and that version never gets a round, so the save counts toward the corrected one. An agent can save `unverified` and later `applied` for the same report, and the round then holds only `applied`. A refused save counts because it's the only sign of a decision that was lost.
+- **Alternatives considered**: comparing every later save with the last report's round. A session that reviews the plan twice records a fix in the second round, and the third round has no decision for it, since the finding is already fixed. That rule would fail an agent that recorded everything. `plan.md` §PR-017 has two more, and the sessions we tested them on.
+
+## R12. A review that never got a round (second PR)
+
+- **Decision**: the check groups the saved versions of the report by the `plan.md` identity each one names, which `files.jsonl` already has as `reviewed`. Each group is one review. If no version of a review between the first and the last has a round, the check waits for a person, who answers `pass` or `left-out`. If the check already fails or reads as missing for another reason, that result stands.
+- **Rationale**: with no round, nothing shows whether the agent decided that review's findings. A report that's corrected after wfctl refuses it still names the same plan, so it isn't a review of its own. In 16 scripted sessions, this flagged the three with an unsaved review and no others.
+- **A version that names no `plan.md`** isn't a review. The watcher can see the report half-written, and that version never gets a round.
+- **Limit**: two reviews of the same `plan.md` count as one, such as when only the test plan changed between them.
+- **Alternatives considered**: reading it as missing. The agent can have saved the same decisions in the next round, so an automatic failure could be wrong.

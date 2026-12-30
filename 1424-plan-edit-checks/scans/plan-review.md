@@ -202,3 +202,39 @@
 - **PR-044, MAJOR, open.** No case has a shell command that changed the plan and then failed (TR-027). The evidence is in the report.
 - **PR-045, MINOR, open.** No case has the note on a plan that was emptied (TR-028). The evidence is in the report.
 - **PR-046, MINOR, open.** No case has the agent copy the line from a subagent's count, or from a count in a command that then failed. The evidence is in the report.
+
+## Review 2026-12-30T14:38Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 77f5fdd1f1df3b867bdb8faf137f8fcb33f06693, spec.md f1f4e440da30bb1e65e68f36d09b31d9c9da1c75, .specify/memory/constitution.md absent, design.md 17e2aed4f209a0be8e9d2db0d9f10e95b4138707, docs/architecture/design/1424-one-list-of-plan-edits.md 4613fd3810a63e0c66b20b47a648e60090d87b58, docs/architecture/design/1424-scenario-9-reads-saved-files.md 21b43422a42db61fcfd23270b61438358af1c9da, docs/architecture/design/1245-checks-read-saved-attempts.md 2c08b65919ca56553c416b58ee8b14c859e1bdbb, research.md 28c0f10930eb4eaf588bc99e05e123fccb9518dd, data-model.md b2ee21c1ab7539c3b5d507ce6f22414691a14572, quickstart.md 0a96c32090f70b77d34bfef94c5cdb91d5408e60, test-plan.md (planned part) 779939052188f6231f5de9ca8d426e44870d9dd5, testing-review.md 0cfd59341d0fb61ed8b40201025f7e45d5c93b68, tasks.md 9cf13acfacc3413046c5e608b5b5d193fd79ffce, agreed-scope.md 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b, judged-scope.md 3807a3abd8b87a4ed87d6f6ab0d5c4c3cda4b06b, scope-changes.md 57163a5d99466157fe614ec934cef0d494d486a6, scans/clarify.md ebe10f1b819252b38b60b2b465d83e73ed3f3a7a, exceptions/design-method/boundary.md fce3e82e024dc89679a560c52bd1e6abdd6c92ba, exceptions/plan.plan-walkthrough.md 943265a08892936563b88a6a531f22195688bde6, /home/pfms/wfctl-specs/1245-live-scenarios/contracts/checks.md 624c14939587108a101c09996ea8bd4111256d38, plan-review.plan.md 7ef527d79a97eabf536bad1c08219276e1e73d6c (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 2 · MINOR 4 · Fixed since the earlier review: 6
+- Detail: /home/pfms/wfctl-specs/1424-plan-edit-checks/plan-review.md
+- Reason: correction
+- From fixes: 0
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Outstanding (PR-052) |
+| Architecture and boundaries | Clear |
+| Adversarial implementation and verification | Resolved (PR-035 and PR-046 fixed) |
+| Testing adequacy | Outstanding (PR-047, PR-048, PR-049, PR-050, PR-051) |
+| Security and reliability | Deferred (the checks only read saved files, and add no permission, secret, or write) |
+
+### Findings
+
+- **PR-047, MAJOR, open.** No case in scenario 2 or 6 has two early edits, so a question that names only the first one passes every case (TR-029). Stands because nothing verifies that part of FR-015.
+- **PR-048, MAJOR, open.** No case has a second save that fails before the one that works, so scenario 9 could stop looking too early (TR-030). Stands because nothing verifies that part of FR-014.
+- **PR-049, MINOR, open.** No case in scenario 2 has an edit that's undone (TR-031). The evidence is in the report.
+- **PR-050, MINOR, open.** No case reads what the second PR changes in the README and the contract (TR-032). The evidence is in the report.
+- **PR-051, MINOR, open.** C30 doesn't say that the edit in time falls between the count and the question (TR-033). The evidence is in the report.
+- **PR-052, MINOR, open.** Item 8 of the second PR gives one test only a new expected result, and it also needs the edit in its log. The evidence is in the report.
+- **PR-033, MAJOR, fixed.** C21 and C42 now have a wrong round between two later reviews (TR-018).
+- **PR-035, MINOR, fixed.** R11 now says that the last decision for a round counts.
+- **PR-042, MINOR, fixed.** The completion criteria now ask for the check of the second PR's cases (TR-026).
+- **PR-044, MAJOR, fixed.** C34 has a command that changed the plan and then failed (TR-027).
+- **PR-045, MINOR, fixed.** C35 has the note on a plan that was emptied (TR-028).
+- **PR-046, MINOR, fixed.** C36 has the line copied from a subagent's count, and from a count in a command that then failed.
