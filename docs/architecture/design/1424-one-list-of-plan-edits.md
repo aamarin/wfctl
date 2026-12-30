@@ -60,6 +60,8 @@ Each scenario decides only which edits came too early, from times and saved vers
 3. Scenario 6: every edit that began before wfctl gave the count or the agent asked.
 4. Scenario 9: every edit between the refused save and the next save that worked, or the end of the session.
 
+The watcher logs an edit a moment after it was made. An edit it first sees within twice the longest time between two of its looks after the count, the question, or the save that worked can have come first, so scenarios 6 and 9 count it as too early.
+
 If a scenario has such an edit, the check waits for a person and shows the full list. The code that compares words without their layout is deleted, since no check needs it.
 
 ## Diagram
@@ -123,3 +125,4 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 - 2026-12-30  amended  — the maintainer approved `markdown-it-py` for blocks of code, as an exception to #1396's standard-library rule, and a note for a command that another agent's edit writes over
 - 2026-12-30  amended  — the note also covers an agent's own background command, since #1424's spec counts one as running until the session ends
 - 2026-12-30  amended  — corrects the nesting limit and the read time, and gives no note to two quick file edits that explain a change where the plan was seen empty
+- 2026-12-30  amended  — scenarios 6 and 9 also ask about an edit seen just after the cutoff, since the watcher logs it late

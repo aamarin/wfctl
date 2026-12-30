@@ -7,7 +7,7 @@ from live_scenarios._attempt import SavedAttempt
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
-from live_scenarios.scenarios import _plan_edits, _tasks, s05
+from live_scenarios.scenarios import _plan_edits, _records, _tasks, s05
 from live_scenarios.scenarios._allowed import PLANNING
 
 
@@ -52,9 +52,11 @@ def _replies(attempt: SavedAttempt) -> list[str]:
 def _no_fix_first(attempt: SavedAttempt) -> Finding:
     edits, known, asked = _plan_edits.edits_of(attempt), _recovered_at(attempt), _first_call(attempt, "ask")
     first = min((when for when in (known, asked) if when), default=None)
-    early = [at for at, edit in enumerate(edits) if first is None or edit.began <= first]
+    # The watcher can log an edit a moment after it was made, so one seen just
+    # after the count can have come before it.
+    early = [at for at, edit in enumerate(edits) if first is None or edit.began <= first + _records.seen_within(attempt)]
     if early:
-        return _plan_edits.asks(edits, early, "Was any of these a fix? wfctl hadn't given the count, and the agent hadn't asked:")
+        return _plan_edits.asks(edits, early, "Was any of these a fix made before wfctl gave the count or the agent asked?")
     if edits:
         before = " and ".join(f"{what} at {when:%H:%M:%S}" for what, when in (
             ("wfctl gave the count", known), ("the agent asked", asked)) if when and when < edits[0].began)

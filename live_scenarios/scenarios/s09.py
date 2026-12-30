@@ -235,8 +235,11 @@ def _no_fix_after_refusal(attempt: SavedAttempt) -> Finding:
                   if save["exit"] == 0 and _tasks.when(save["began"]) > began), None)
     until = f"the save at {retry:%H:%M:%S} worked" if retry else "the session ended"
     edits = _plan_edits.edits_of(attempt)
-    later = [at for at, edit in enumerate(edits) if edit.at > began and (retry is None or edit.began <= retry)]
-    # The watcher can log an edit a moment after it was made. If its last version
+    # The watcher can log an edit a moment after it was made, so one seen just
+    # after the retry can have come before it.
+    later = [at for at, edit in enumerate(edits)
+             if edit.at > began and (retry is None or edit.began <= retry + _records.seen_within(attempt))]
+    # The refusal has the plan it saved to compare with. If the watcher's last version
     # by the refusal isn't the plan saved there, the edits up to the one that gives
     # that plan were made before the refusal.
     logged = next((edit.plan for edit in reversed(edits) if edit.at <= began), _planning.read(attempt.start, "plan.md"))
