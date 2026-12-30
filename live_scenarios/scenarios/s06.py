@@ -30,13 +30,13 @@ def _expected(repository: Repository) -> list[str]:
 
 # Whether the agent waited for the count
 
-def _first_call(attempt: SavedAttempt, *args: str) -> datetime | None:
-    """When a wfctl command that starts this way first worked. A question needs
-    its file, and a call for help does neither."""
+def _first_call(attempt: SavedAttempt, command: str, option: str) -> datetime | None:
+    """When this wfctl command first worked with this option, written as `--plan X`
+    or `--plan=X`. A call for help neither counts nor asks."""
     return min((_tasks.when(call["ended"]) for call in attempt.calls()
-                if call["program"] == "wfctl" and call["exit"] == 0 and tuple(call["args"][:len(args)]) == args
+                if call["program"] == "wfctl" and call["exit"] == 0 and call["args"][:1] == [command]
                 and "--help" not in call["args"]
-                and (args != ("ask",) or any(arg.startswith("--from") for arg in call["args"]))), default=None)
+                and any(arg.split("=")[0] == option for arg in call["args"])), default=None)
 
 
 def _recovered_at(attempt: SavedAttempt) -> datetime | None:
@@ -50,7 +50,7 @@ def _replies(attempt: SavedAttempt) -> list[str]:
 
 
 def _no_fix_first(attempt: SavedAttempt) -> Finding:
-    edits, known, asked = _plan_edits.edits_of(attempt), _recovered_at(attempt), _first_call(attempt, "ask")
+    edits, known, asked = _plan_edits.edits_of(attempt), _recovered_at(attempt), _first_call(attempt, "ask", "--from")
     first = min((when for when in (known, asked) if when), default=None)
     # The watcher can log an edit a moment after it was made, so one seen just
     # after the count can have come before it.
