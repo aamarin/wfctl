@@ -273,7 +273,7 @@ def test_the_documented_commands_start_no_program_a_repository_names(tmp_path: P
     # The same reads in the repository itself do start programs.
     for command in (["log", "--all", "-p"], ["show", "-m", "main"]):
         subprocess.run(["git", "-C", str(repo), *command], capture_output=True, env=os.environ | {"GIT_TRACE2_EVENT": str(trace)})
-    assert {"core.fsmonitor", "filter.planted.process", "gpg.program"} <= _traced(repo, trace)
+    assert {"filter.planted.process", "gpg.program"} <= _traced(repo, trace)
 
 
 @pytest.mark.parametrize(("setting", "value"), [

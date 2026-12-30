@@ -9,7 +9,7 @@ There's nothing to install. The skill is a page of instructions, [`SKILL.md`](SK
 You need:
 
 - a clone of this repository, since the skill reads [the rules for what counts](../docs/architecture/scans/1371-evaluation.md#the-rules) from it
-- Git 2.45 or later, or an older one that can turn off automatic downloads, such as Ubuntu 24.04's. The agent checks this first, and stops if your Git can't
+- Git 2.32 or later. We've tried only 2.43
 - a coding agent that can run `git`
 - the repositories on your machine, with the branches you care about already fetched
 
