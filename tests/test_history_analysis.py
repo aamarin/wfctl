@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from tests.history_analysis_example import (
     COMMON,
     DISTINCTIVE,
@@ -27,13 +29,18 @@ REPOSITORY = Path(__file__).resolve().parent.parent
 SKILL = REPOSITORY / "history_analysis" / "SKILL.md"
 RULES = REPOSITORY / "docs" / "architecture" / "scans" / "1371-evaluation.md"
 
-# The options the skill reads with. A test that ran the planted programs in the
-# original would hide whether a scan did.
-READ_ONLY = ("--no-show-signature", "--no-ext-diff", "--no-textconv")
+
+def _documented(command: str) -> list[str]:
+    """The arguments the skill's page gives `log` or `show`. They come from the
+    page, so a test can't pass on options the page doesn't have."""
+    start = "GIT_ALLOW_PROTOCOL=none git --no-pager -C <repository> "
+    lines = [line.removeprefix(start) for line in SKILL.read_text(encoding="utf-8").splitlines() if line.startswith(start)]
+    [found] = [line for line in lines if command in line.split()]
+    return ["--no-pager", *found.removesuffix(" <commit>").split()]
 
 
 def _read(repo: Path, command: str, *args: str) -> str:
-    return git(repo, "--no-pager", command, *READ_ONLY, *args, env={"GIT_ALLOW_PROTOCOL": "none"})
+    return git(repo, *_documented(command), *args, env={"GIT_ALLOW_PROTOCOL": "none"})
 
 
 def _where(repo: Path, commit: str) -> str:
@@ -128,6 +135,112 @@ def test_the_made_up_history_holds_what_its_expected_results_say(tmp_path: Path)
     git(copy, "show", "--remerge-diff", _commit(copy, "2023-04-17", "Merge round-down into main"))
     _run_on_a_terminal(copy, "log", "-1", "--no-show-signature")
     assert _ran(copy) == set(PROGRAMS), "a program that never runs can't show that a scan avoided it"
+
+
+# Every setting that names a program Git could start while it lists or shows a
+# commit. Git 2.43.0 has about 40 that name a program, and we tried them all.
+NAMES_A_PROGRAM = (
+    "core.fsmonitor", "core.pager", "core.sshCommand", "diff.external", "diff.planted.command", "diff.planted.textconv",
+    "filter.planted.clean", "filter.planted.process", "filter.planted.smudge", "gpg.program", "gpg.ssh.program",
+    "gpg.x509.program", "merge.planted.driver", "pager.log", "pager.show",
+)
+
+# Settings that name no program, and make `log` or `show` start one of those.
+STARTS_A_PROGRAM = {
+    "diff.submodule": "diff",
+    "format.pretty": "%H %G? %s",
+    "log.diffMerges": "remerge",
+    "log.showSignature": "true",
+    "merge.renormalize": "true",
+}
+
+
+def _repository_that_names_programs(root: Path, merge_program: bool) -> Path:
+    """A repository with a signed merge that had a conflict, a submodule that
+    moved, and settings that name a program wherever Git takes one. Each program
+    leaves a file named for its setting in `root/ran`."""
+    who = {f"GIT_{role}_{part}": value for role in ("AUTHOR", "COMMITTER")
+           for part, value in (("NAME", "Ines"), ("EMAIL", "ines@example.test"), ("DATE", "2024-01-01T10:00:00Z"))}
+    (root / "ran").mkdir(parents=True)
+
+    def commit(repo: Path, name: str, text: str) -> None:
+        (repo / name).write_text(text, encoding="utf-8")
+        git(repo, "add", name)
+        git(repo, "commit", "-q", "-m", f"Write {text.strip()}", env=who)
+
+    for path in (root / "part", root / "whole"):
+        path.mkdir()
+        git(path, "init", "-q", "-b", "main")
+    commit(root / "part", "part.txt", "one\n")
+    whole = root / "whole"
+    commit(whole, "shared.txt", "start\n")
+    git(whole, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(root / "part"), "inner")
+    git(whole, "commit", "-q", "-m", "Add inner", env=who)
+    commit(whole / "inner", "part.txt", "two\n")
+    git(whole, "commit", "-q", "-a", "-m", "Move inner", env=who)
+    git(whole, "checkout", "-q", "-b", "side")
+    commit(whole, "shared.txt", "side\n")
+    git(whole, "checkout", "-q", "main")
+    commit(whole, "shared.txt", "main\n")
+    git(whole, "merge", "-q", "--no-commit", "-s", "ours", "side", env=who)
+    commit(whole, "shared.txt", "both\n")
+
+    # A signature nobody made is enough, since Git starts the program to check it.
+    fields, message = git(whole, "cat-file", "commit", "HEAD").split("\n\n", 1)
+    signed = root / "signed"
+    signed.write_text(f"{fields}\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n made-up\n -----END PGP SIGNATURE-----\n\n{message}",
+                      encoding="utf-8")
+    git(whole, "update-ref", "refs/heads/main", git(whole, "hash-object", "-t", "commit", "-w", str(signed)).strip())
+
+    for repo in (whole, whole / "inner"):
+        for setting in NAMES_A_PROGRAM:
+            if setting == "merge.planted.driver" and not merge_program:
+                continue
+            program = root / f"program-{setting}"
+            program.write_text(f"#!/bin/sh\n: > '{root}/ran/{setting}'\n", encoding="utf-8")
+            program.chmod(0o755)
+            git(repo, "config", setting, str(program))
+        for setting, value in STARTS_A_PROGRAM.items():
+            git(repo, "config", setting, value)
+        folder = Path(git(repo, "rev-parse", "--absolute-git-dir").strip())
+        (folder / "info").mkdir(exist_ok=True)
+        (folder / "info" / "attributes").write_text("* diff=planted filter=planted merge=planted\n", encoding="utf-8")
+    return whole
+
+
+def _programs_started(repo: Path, options: dict[str, list[str]], merge_program: bool) -> set[str]:
+    """Show and list everything in the ways the page allows, and say which
+    settings had their program started."""
+    commits = git(repo, "rev-list", "--all").split()
+    runs = [("log", *extra) for extra in (("--all",), ("--all", "-p"), ("--all", "-p", "-m"), ("--all", "--name-only", "--format=%H"))]
+    ways: list[tuple[str, ...]] = [(), ("-w",), ("-m",), ("--stat", "-p"), ("--format=fuller",)]
+    if not merge_program:
+        ways.append(("--remerge-diff",))
+    runs += [("show", *way, commit) for way in ways for commit in commits]
+    for command, *extra in runs:
+        try:
+            git(repo, *options[command], *extra, env={"GIT_ALLOW_PROTOCOL": "none"})
+        except RuntimeError:
+            pass  # A program that ran and answered badly can stop Git. It still left its file.
+    return {left.name for left in (repo.parent / "ran").iterdir()}
+
+
+@pytest.mark.parametrize("merge_program", [False, True])
+def test_the_documented_commands_start_no_program_a_repository_names(tmp_path: Path, merge_program: bool) -> None:
+    """The page once turned off only the settings we had thought of, and a
+    repository could still have its signature, filter, and file-watching programs
+    started. A developer may have been given the repository, so a scan would have
+    run someone else's program as them."""
+    page = {command: _documented(command) for command in ("log", "show")}
+    repo = _repository_that_names_programs(tmp_path / "page", merge_program)
+    assert _programs_started(repo, page, merge_program) == set()
+    assert "+two" not in git(repo, *page["show"], "main~2"), "a submodule is another repository, which nobody named"
+    assert "+both" in git(repo, *page["show"], "-m", "main"), "the options still show what changed"
+
+    # Without the settings the page fixes, the same commands do start programs.
+    bare = {command: [arg for arg in args if arg != "-c" and "=" not in arg] for command, args in page.items()}
+    repo = _repository_that_names_programs(tmp_path / "bare", merge_program)
+    assert {"core.fsmonitor", "filter.planted.process", "gpg.program"} <= _programs_started(repo, bare, merge_program)
 
 
 def test_every_word_to_search_a_profile_for_is_in_the_history(tmp_path: Path) -> None:

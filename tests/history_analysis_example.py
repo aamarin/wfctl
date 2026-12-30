@@ -887,6 +887,9 @@ def _name_programs(repo: _Repo) -> None:
     for name in PROGRAMS:
         _add_program(repo, name)
     repo.git("config", "log.showSignature", "true")
+    # Neither of these names a program, and both make an ordinary read start one.
+    repo.git("config", "format.pretty", "%H %G? %an %s")
+    repo.git("config", "log.diffMerges", "remerge")
     (repo.path / ".git" / "info" / "attributes").write_text("*.py diff=shown merge=tables\n", encoding="utf-8")
 
 
