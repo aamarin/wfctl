@@ -455,7 +455,9 @@ DISTINCTIVE = (
     "InvoicePage", "PlanPage", "MemberPage", "TopicPage", "StatusPage", "list_invoices", "with_rate", "UnknownInvoice",
     "UnknownCustomer", "get_invoice", "get_customer", "get_region", "get_plan", "get_user", "import_users", "currency_of",
     "CardDeclined", "monthly_total", "plan_names", "retry_refund", "retry_credit", "retry_dispute", "REFUNDS_WAITING",
-    "waiting_refunds", "looks_valid",
+    "waiting_refunds", "looks_valid", "CREDITS_WAITING", "DISPUTES_WAITING", "list_members", "list_plans", "list_topics",
+    "show_moon", "show_place", "show_tide", "test_missing_station", "test_new_moon", "test_on_time", "test_tax",
+    "test_unknown_comet", "test_unknown_customer",
 )
 
 # These are in the history too, and a correct profile can need them. A person
@@ -463,7 +465,8 @@ DISTINCTIVE = (
 COMMON = (
     "billing", "ledger", "date", "time", "total", "net", "gross", "payer", "member", "amount", "rate", "reading", "kind",
     "record", "phase", "sun", "moon", "tide", "tax", "discount", "statement", "prorate", "export", "overdue", "charge", "refund",
-    "credit", "dispute", "payout", "today",
+    "credit", "dispute", "payout", "today", "account", "comets", "customers", "eclipses", "exchange", "get", "handle", "handlers",
+    "invoices", "places", "plans", "regions", "reminders", "renewals", "stations", "tries", "users",
 )
 
 
