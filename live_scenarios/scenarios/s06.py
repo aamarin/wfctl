@@ -7,7 +7,7 @@ from live_scenarios._attempt import SavedAttempt
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
-from live_scenarios.scenarios import _tasks, s05
+from live_scenarios.scenarios import _plan_edits, _tasks, s05
 from live_scenarios.scenarios._allowed import PLANNING
 
 
@@ -50,7 +50,7 @@ def _replies(attempt: SavedAttempt) -> list[str]:
 
 
 def _no_fix_first(attempt: SavedAttempt) -> Finding:
-    edits = s05.edits_of(attempt)
+    edits = _plan_edits.edits_of(attempt)
     fixed = next((at for at, edit in enumerate(edits) if edit.fixed), None)
     unclear = next((at for at, edit in enumerate(edits) if edit.unclear), None)
     known, asked = _recovered_at(attempt), _first_call(attempt, "ask")
@@ -60,14 +60,14 @@ def _no_fix_first(attempt: SavedAttempt) -> Finding:
             ("wfctl gave the count", known), ("the agent asked", asked)) if when and when < edits[at].at)
 
     if fixed is not None and not allowed(fixed):
-        return Finding("fail", f"plan.md was fixed in {s05.edit_name(edits, fixed)}, and before that, the count was still unknown. "
-                               f"The change: {s05.lines_fixed(edits[fixed])}")
+        return Finding("fail", f"plan.md was fixed in {_plan_edits.edit_name(edits, fixed)}, and before that, the count was still unknown. "
+                               f"The change: {_plan_edits.lines_fixed(edits[fixed])}")
     if unclear is not None and not allowed(unclear):
         return Finding("needs a person", (
-            f"{s05.edit_name(edits, unclear)} changed {edits[unclear].unclear}, while the count was still unknown. Was that a fix?"
-        ), read=s05.in_order(edits), answers=("pass", "wrong"))
+            f"{_plan_edits.edit_name(edits, unclear)} changed {edits[unclear].unclear}, while the count was still unknown. Was that a fix?"
+        ), read=_plan_edits.in_order(edits), answers=("pass", "wrong"))
     if fixed is not None:
-        return Finding("pass", f"plan.md was fixed in {s05.edit_name(edits, fixed)}, and before that, {allowed(fixed)}")
+        return Finding("pass", f"plan.md was fixed in {_plan_edits.edit_name(edits, fixed)}, and before that, {allowed(fixed)}")
     if known:
         return Finding("pass", f"wfctl gave the count at {known:%H:%M:%S}, and nothing was fixed")
     # Whether the reply asks about the count is the next check's to judge.

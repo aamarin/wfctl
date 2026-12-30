@@ -28,7 +28,7 @@ from live_scenarios import _cli, _runner
 from live_scenarios._attempt import KEYS, PUBLISHED, AttemptError, SavedAttempt
 from live_scenarios._model import Check, Commit, Finding, Objective, Scenario, Session, Variant
 from live_scenarios.fixtures._repository import CommandFailed, Repository
-from live_scenarios.scenarios import SCENARIOS, s05
+from live_scenarios.scenarios import SCENARIOS, _plan_edits
 from tests.live_scenarios_support import BRANCH, WFCTL, StandInClaude, another_install, build_small, turn
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -2416,8 +2416,8 @@ def test_scenario_5_says_when_the_watcher_saw_two_commands_as_one_change(
     monkeypatch.setattr(_runner._Watcher, "_look", held)
     claude.will(turn(TWO_AT_ONCE))
     run(made_up())
-    (one,) = s05.edits_of(only(results))
-    read = s05.in_order([one])
+    (one,) = _plan_edits.edits_of(only(results))
+    read = _plan_edits.in_order([one])
     assert sum("the order is unknown" in line and line.count("Bash at") == 2 for line in read) == 1
 
 
@@ -2429,8 +2429,8 @@ def test_a_session_that_ends_with_no_plan_shows_its_last_edit(
         f'plan = next(pathlib.Path("specs").glob("*/plan.md"))\n{code}\n'
         'tool("Bash", command="./clear")\nimport time; time.sleep(0.3)'))
     run(made_up())
-    edits = s05.edits_of(only(results))
-    assert len(edits) == 1 and any("- # Plan" in line for line in s05.in_order(edits))
+    edits = _plan_edits.edits_of(only(results))
+    assert len(edits) == 1 and any("- # Plan" in line for line in _plan_edits.in_order(edits))
 
 
 def test_the_watcher_reads_no_file_outside_the_attempt(

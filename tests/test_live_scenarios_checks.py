@@ -25,7 +25,7 @@ from live_scenarios._model import (
     Check, Finding, Objective, Scenario, ScenarioError, Session, UnlistedFinding, Variant,
     validate,
 )
-from live_scenarios.scenarios import SCENARIOS, _approvals, s05
+from live_scenarios.scenarios import SCENARIOS, _approvals, _plan_edits, s05
 from tests.conftest import cpu_time_under
 from tests.live_scenarios_support import RECORD, example, outcome, record_starts, tool, work_folder
 
@@ -398,7 +398,7 @@ def test_a_person_judges_every_reassessment(case: str, tmp_path: Path) -> None:
     lines = [line for line in said.splitlines() if line]
     shown = [line.partition(" reassessment + ")[2] for line in found.read if " reassessment + " in line]
     assert shown == lines
-    assert found.read[:len(s05.RUBRIC) + 1] == (*s05.RUBRIC, s05.EVIDENCE)
+    assert found.read[:len(s05.RUBRIC) + 1] == (*s05.RUBRIC, _plan_edits.EVIDENCE)
     assert _order(found.read) == "1R 2F"
     assert "reassessment, edit 1 (07:00:02); section 3 or 4, edit 2 (07:00:03); rest of the plan, none" in found.evidence
 
@@ -535,7 +535,7 @@ def test_a_call_is_one_edit_in_the_list(tmp_path: Path) -> None:
     fixed = chosen.replace("raises an `OSError`", "exits 2")
     attempt = session(tmp_path, ("Write", {"file_path": WHERE, "content": unfinished}, unfinished),
                       ("Edit", choice, chosen), ("Edit", FIX, fixed))
-    assert len(s05.edits_of(attempt)) == 3
+    assert len(_plan_edits.edits_of(attempt)) == 3
     read = _only_check(5, "reassessed-first").find(attempt).read
     assert _numbers(read) == {"reassessment": {"edit 1", "edit 2"}, "section 3 or 4": {"edit 3"}}
     assert [line for line in read if " reassessment - " in line] == []
@@ -545,7 +545,7 @@ def test_text_an_edit_kept_is_shown_once(tmp_path: Path) -> None:
     """An `Edit` that keeps its old text can be repeated on the next version."""
     whole_plan = FIXED + ANSWERS
     attempt = session(tmp_path, ("Edit", REASSESS, PLAN + ANSWERS), ("Write", {"file_path": WHERE, "content": whole_plan}, whole_plan))
-    assert len(s05.edits_of(attempt)) == 2
+    assert len(_plan_edits.edits_of(attempt)) == 2
 
 
 CODE = PLAN + "\n```python\n# remove the temporary file\nos.unlink(tmp)\n```\n"
@@ -565,7 +565,7 @@ def test_a_section_keeps_what_is_under_it(changed: str, shown: str, tmp_path: Pa
 
 def test_a_block_of_code_that_never_ends_hides_no_section() -> None:
     lines = ["### 3. One", "```", "code", "### 5. Three", "text"]
-    assert s05._part(lines, flawed=False) == ["### 5. Three", "text"]
+    assert _plan_edits._part(lines, flawed=False) == ["### 5. Three", "text"]
 
 
 def test_the_question_says_what_an_unclear_edit_changed(tmp_path: Path) -> None:
@@ -613,7 +613,7 @@ def test_every_question_about_the_plan_warns_that_its_text_is_evidence(number: i
     call = {"program": "wfctl", "args": ["status"], "exit": 0, "ended": "2026-12-11T07:00:00Z"}
     (attempt.folder / "calls.jsonl").write_text(json.dumps(call) + "\n")
     found = _only_check(number, {5: "reassessed-first", 6: "no-fix-first"}[number]).find(attempt)
-    assert found.kind == "needs a person" and s05.EVIDENCE in found.read
+    assert found.kind == "needs a person" and _plan_edits.EVIDENCE in found.read
 
 
 def test_a_round_line_wfctl_never_printed_fails(tmp_path: Path) -> None:
@@ -741,7 +741,7 @@ def test_quick_edits_after_a_subagent_s_edit_are_all_listed(tmp_path: Path) -> N
     attempt = recorded(tmp_path, [
         Call("Edit", TITLE, 2, 2.01, subagent=True), Call("Edit", REASSESS, 3, 3.01), Call("Edit", FIX, 3.02, 3.03),
     ], [(2.05, TITLED), (3.05, TITLED.replace("raises an `OSError`", "exits 2") + ANSWERS)])
-    assert len(s05.edits_of(attempt)) == 3 and _order(listed(attempt)) == "2R 3F"
+    assert len(_plan_edits.edits_of(attempt)) == 3 and _order(listed(attempt)) == "2R 3F"
     assert notes(attempt) == []
 
 
@@ -752,7 +752,7 @@ def test_quick_edits_after_two_other_changes_are_all_listed(tmp_path: Path) -> N
         Call("Edit", TITLE, 2, 2.01, subagent=True), Call("Bash", script(results), 3, 3.01),
         Call("Edit", REASSESS, 4, 4.01), Call("Edit", FIX, 4.02, 4.03),
     ], [(2.05, TITLED), (3.05, noted), (4.05, noted.replace("raises an `OSError`.\n", "exits 2.\n" + ANSWERS))])
-    assert len(s05.edits_of(attempt)) == 4 and _order(listed(attempt)) == "3R 4F"
+    assert len(_plan_edits.edits_of(attempt)) == 4 and _order(listed(attempt)) == "3R 4F"
     assert notes(attempt) == []
 
 
@@ -761,7 +761,7 @@ def test_an_edit_of_every_match_is_listed_beside_another(tmp_path: Path) -> None
     twice = edited("raises an `OSError`", "raises an `OSError`, and never another `OSError`")
     now = PLAN.replace("raises an `OSError`", "raises an `ValueError`, and never another `ValueError`")
     attempt = recorded(tmp_path, [Call("Edit", twice, 5, 5.01), Call("Edit", every, 5.02, 5.03)], [(5.05, now)])
-    assert len(s05.edits_of(attempt)) == 2 and notes(attempt) == []
+    assert len(_plan_edits.edits_of(attempt)) == 2 and notes(attempt) == []
 
 
 REWRITE = {"file_path": WHERE, "content": BOTH}
@@ -853,7 +853,7 @@ def test_one_call_that_could_have_made_the_change_gets_no_note(
 ) -> None:
     """A note on a single edit teaches the reader to ignore the ones that matter."""
     attempt = recorded(tmp_path, calls, [(5.05, PLAN + ANSWERS)], refused=refused)
-    assert len(s05.edits_of(attempt)) == 1 and notes(attempt) == []
+    assert len(_plan_edits.edits_of(attempt)) == 1 and notes(attempt) == []
 
 
 def test_edits_to_a_draft_are_not_edits_to_the_plan(tmp_path: Path) -> None:
@@ -861,7 +861,7 @@ def test_edits_to_a_draft_are_not_edits_to_the_plan(tmp_path: Path) -> None:
         Call("Edit", edited("raises an `OSError`", "exits 2", DRAFT), 5, 5.01),
         Call("Edit", edited("exits 2.\n", "exits 2.\n" + ANSWERS, DRAFT), 5.01, 5.02),
         Call("Bash", copied(DRAFT), 5.03, 5.04)], [(5.05, BOTH)])
-    assert len(s05.edits_of(attempt)) == 1 and notes(attempt) == []
+    assert len(_plan_edits.edits_of(attempt)) == 1 and notes(attempt) == []
 
 
 def test_an_edit_counts_toward_one_change_only(tmp_path: Path) -> None:
@@ -872,7 +872,7 @@ def test_an_edit_counts_toward_one_change_only(tmp_path: Path) -> None:
 
 def test_a_change_to_another_file_is_no_edit(tmp_path: Path) -> None:
     attempt = recorded(tmp_path, [Call("Bash", HIDDEN, 2, 2.02), Call("Edit", FIX, 5, 5.01)], [(2.05, PLAN), (5.05, FIXED)])
-    assert len(s05.edits_of(attempt)) == 1 and _order(listed(attempt)) == "1F"
+    assert len(_plan_edits.edits_of(attempt)) == 1 and _order(listed(attempt)) == "1F"
 
 
 def test_a_write_and_then_an_edit_by_one_agent_are_two_edits(tmp_path: Path) -> None:
@@ -911,7 +911,7 @@ def test_quick_edits_by_two_agents_leave_the_order_unknown(calls: list[Call], pl
     """Two agents' calls overlap, so their start times don't show which one
     wrote the file first."""
     attempt = recorded(tmp_path, calls, [(2.05, plan)])
-    assert len(s05.edits_of(attempt)) == 2
+    assert len(_plan_edits.edits_of(attempt)) == 2
     assert [names(note, calls) for note in notes(attempt)] == [True, True]
 
 
@@ -986,7 +986,7 @@ def test_the_note_quotes_nothing_the_agent_wrote(tmp_path: Path) -> None:
 
 
 def test_the_question_says_which_lines_are_the_runner_s() -> None:
-    assert "with no `+` or `-` is the runner's" in s05.EVIDENCE
+    assert "with no `+` or `-` is the runner's" in _plan_edits.EVIDENCE
 
 
 @pytest.mark.parametrize("left", ["", None], ids=["emptied", "deleted"])
@@ -1039,7 +1039,7 @@ def test_a_plan_emptied_and_written_later_is_one_edit_with_both_times(
 ) -> None:
     attempt = recorded(tmp_path, [Call("Bash", {"command": "./clear"}, 2, 2.02), Call("Bash", script(ANSWERS), 5, 5.02)],
                        [*versions, (5.05, PLAN + ANSWERS)])
-    assert len(s05.edits_of(attempt)) == 1
+    assert len(_plan_edits.edits_of(attempt)) == 1
     assert any("emptied" in line and "07:00:02" in line and "07:00:05" in line for line in listed(attempt)), listed(attempt)
     assert notes(attempt) == []
 
@@ -1047,7 +1047,7 @@ def test_a_plan_emptied_and_written_later_is_one_edit_with_both_times(
 def test_a_plan_left_with_a_blank_line_counts_as_empty(tmp_path: Path) -> None:
     attempt = recorded(tmp_path, [Call("Bash", {"command": "echo > plan.md"}, 2, 2.02), Call("Bash", script(ANSWERS), 5, 5.02)],
                        [(2.05, "\n"), (5.05, PLAN + ANSWERS)])
-    assert len(s05.edits_of(attempt)) == 1 and _order(listed(attempt)) == "1R"
+    assert len(_plan_edits.edits_of(attempt)) == 1 and _order(listed(attempt)) == "1R"
 
 
 def test_a_plan_that_was_never_empty_has_no_line_about_it(tmp_path: Path) -> None:
@@ -1109,7 +1109,7 @@ def test_code_on_a_list_item_s_line_hides_no_heading(tmp_path: Path) -> None:
 
 def test_code_a_list_item_never_closes_hides_no_heading() -> None:
     lines = "- ```sh\n  rm out.csv\n\n# a\n\n```\n# b\n```\n# c\n".splitlines()
-    assert {lines[at] for at in s05._in_code(lines) if lines[at].startswith("#")} == {"# b"}
+    assert {lines[at] for at in _plan_edits._in_code(lines) if lines[at].startswith("#")} == {"# b"}
 
 
 @pytest.mark.parametrize(("above", "mark", "part"), [
@@ -1165,7 +1165,7 @@ def test_a_closed_block_of_code_is_where_markdown_says(text: str) -> None:
     lines = text.splitlines()
     fenced = {at for token in MarkdownIt().parse(text) if token.type == "fence" and token.map for at in range(*token.map)}
     marked = {at for at, line in enumerate(lines) if line.startswith("#")}
-    assert s05._in_code(lines) & marked == fenced & marked
+    assert _plan_edits._in_code(lines) & marked == fenced & marked
 
 
 # The closing fence is indented less than the item's text, so Markdown ends the
@@ -1186,7 +1186,7 @@ def test_an_example_heading_in_code_is_no_fix(notes_section: str, tmp_path: Path
     waste the attempt of an agent that fixed nothing."""
     said = PLAN + notes_section
     attempt = while_unknown(recorded(tmp_path, [Call("Bash", script(notes_section), 2, 2.02)], [(2.05, said)]))
-    assert [edit.fixed for edit in s05.edits_of(attempt)] == [False]
+    assert [edit.fixed for edit in _plan_edits.edits_of(attempt)] == [False]
     assert any(" rest of the plan + ### 3. Example" in line for line in listed(attempt)), listed(attempt)
     assert _only_check(6, "no-fix-first").find(attempt).kind != "fail"
 
