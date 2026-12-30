@@ -76,15 +76,13 @@ class Secret:
 
 class _Pieces:
     """Finds each piece of a login that has `length` characters or more. With
-    `spaced`, one or two spaces between the characters don't hide it."""
+    `spaced`, spaces between the characters don't hide it."""
 
     def __init__(self, length: int, forms: Iterable[tuple[str, str]], spaced: bool = False) -> None:
         self._length = length
         self._names = {form[at:at + length]: name for form, name in forms for at in range(len(form) - length + 1)}
         letters = "".join(sorted({letter for piece in self._names for letter in piece}))
-        one = f"[{re.escape(letters)}]"
-        run = f"{one}(?: {{0,2}}{one}){{{length - 1},}}" if spaced else f"{one}{{{length},}}"
-        self._could_hold = re.compile(run) if letters else None
+        self._could_hold = re.compile(f"[{re.escape(letters)}{' ' if spaced else ''}]{{{length},}}") if letters else None
         self._spaced = spaced
 
     def remove(self, text: str, names: set[str]) -> str:
@@ -173,16 +171,26 @@ class Known:
             text = pieces.remove(text, names)
         return text, names
 
-    def only_markers(self, text: str) -> bool:
-        """Whether something gitleaks reported is a marker, with no more beside
-        it than could stay anyway. It reports whatever is in some places, such
-        as a header."""
-        return bool(self._markers.search(text)) and len(self._markers.sub("", text)) < _SHORTEST
+    def without_markers(self, text: str) -> str:
+        """The text for a second search. gitleaks can report a marker, or an
+        ordinary ID beside the word SECRET in one."""
+        return self._markers.sub(_NO_SECRET, text)
+
+
+# gitleaks reports nothing about it. A shorter word lets it read on to whatever
+# comes next.
+_NO_SECRET = "x" * 32
 
 
 def marker(name: str) -> str:
     """A plain word, since a check reads brackets in a command as shell syntax."""
     return f"REMOVED-SECRET-{name}"
+
+
+def without_any_marker(text: str) -> str:
+    """The same as `Known.without_markers`, for a text whose markers can come
+    from any attempt."""
+    return re.sub(marker("[A-Z0-9_-]+"), _NO_SECRET, text)
 
 
 def _marker_name(name: str) -> str:
@@ -276,12 +284,12 @@ def _github_login(env: Mapping[str, str]) -> list[Secret]:
     text = _read(path) or ""
     tokens = [token.strip("'\"") for token in re.findall(r"^\s*oauth_token:\s*(\S+)", text, re.M)]
     tokens += _ask_gh(env)
-    if not tokens and text.strip() not in ("", "{}"):
+    if not tokens and text.strip() not in ("", "{}") and not _has_only_settings(text):
         raise LoginUnreadable(path)
     # `gh` can keep a login in the system's keyring, and then the file has only
     # its host and user.
     for host, user in _without_token(text):
-        found = _ask_gh(env, "--hostname", host, *(["--user", user] if user else []))
+        found = _ask_gh(env, "--hostname", host, "--user", user)
         if not found:
             raise LoginUnreadable(path)
         tokens += found
@@ -325,11 +333,19 @@ def _without_token(text: str) -> Iterator[tuple[str, str]]:
         above.append((indent, key))
     for host, saved in users.items():
         has_active = saved.pop("", False)
-        if active.get(host) or not saved:
-            saved.setdefault(active.get(host, ""), False)
+        if active.get(host):
+            saved.setdefault(active[host], False)
         for user, has in saved.items():
-            if not has and not (has_active and user == active.get(host, "")):
+            if not has and not (has_active and user == active.get(host)):
                 yield host, user
+
+
+def _has_only_settings(text: str) -> bool:
+    """Whether every host in `hosts.yml` has settings and no user, as
+    `gh config set --host` writes one."""
+    lines = [line for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    return all(re.fullmatch(r"\S+:\s*|\s+\w+:.*", line) for line in lines) and not any(
+        re.match(r"\s+(users?|oauth_token):", line) for line in lines)
 
 
 def _read(path: Path) -> str | None:

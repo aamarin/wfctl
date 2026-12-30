@@ -14,7 +14,7 @@ from live_scenarios import _destination, _results, _runner
 from live_scenarios._attempt import AttemptError, SavedRun
 from live_scenarios._model import Check, validate
 from live_scenarios._runner import Prepared, RunStopped, Target
-from live_scenarios._secrets import Known, LoginUnreadable, SearchFailed, search
+from live_scenarios._secrets import Known, LoginUnreadable, SearchFailed, search, without_any_marker
 from live_scenarios._starts import RECORDER
 from live_scenarios.scenarios import SCENARIOS
 
@@ -141,7 +141,7 @@ def _unsafe(note: str) -> str | None:
     """Why a note can't be saved. It's the one text added to an attempt after
     the attempt was searched."""
     try:
-        if Known.read().remove(note)[1] or search([note]):
+        if Known.read().remove(note)[1] or search([without_any_marker(note)]):
             return "the note holds a secret, so nothing was saved"
     except (SearchFailed, LoginUnreadable):
         return "the note couldn't be searched for secrets, so nothing was saved"

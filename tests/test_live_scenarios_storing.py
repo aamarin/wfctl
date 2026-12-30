@@ -332,7 +332,7 @@ def break_search(run: Run, when: str, does: str) -> None:
     program.write_text(f"""#!{sys.executable}
 import json, os, pathlib, subprocess, sys, time
 given = sys.stdin.buffer.read()
-which = "last" if b"REMOVED-SECRET" in given else "first" if b"a session said this" in given else "test"
+which = "test" if b"a session said this" not in given else "first" if b"{SECRET}" in given else "last"
 state = pathlib.Path({str(run.folder / 'state')!r})
 if {when!r} in (which, "all"):
     (pathlib.Path(__file__).parent / "saw").write_text(json.dumps(

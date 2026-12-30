@@ -82,8 +82,7 @@ def verify(folder: Path, known: Known) -> None:
     that removed the secrets can't check itself."""
     try:
         texts = [each for text in dict.fromkeys(opened(folder)) for each in _read_as(text.text)]
-        left = any(known.remove(text)[1] for text in texts) or any(
-            not known.only_markers(found.value) for found in search(texts))
+        left = any(known.remove(text)[1] for text in texts) or search(map(known.without_markers, texts))
     except (Unreadable, SearchFailed, OSError):
         raise NotStored(SEARCH_FAILED) from None
     if left:
