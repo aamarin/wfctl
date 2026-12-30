@@ -3,6 +3,7 @@ on: the made-up history its runs are judged against, and its link to #1371's rul
 """
 from __future__ import annotations
 
+import json
 import os
 import pty
 import re
@@ -50,7 +51,7 @@ class Documented:
 
 
 def _documented(command: str) -> Documented:
-    lines = re.findall(r"^((?:GIT_\w+=\S+ )+)git --no-pager -C <repository> (.+)$", SKILL.read_text(encoding="utf-8"), re.MULTILINE)
+    lines = re.findall(r"^((?:GIT_\w+=\S* )+)git --no-pager -C <repository> (.+)$", SKILL.read_text(encoding="utf-8"), re.MULTILINE)
     [(env, found)] = [(env, rest) for env, rest in lines if command in rest.split()]
     words = [word for word in found.split() if word != "<commit>"]
     end = words.index("--") if "--" in words else len(words)
@@ -228,7 +229,10 @@ def _repository_that_names_programs(root: Path, merge_program: bool) -> Path:
 
 def _programs_started(repo: Path, page: dict[str, Documented], merge_program: bool) -> set[str]:
     """Show and list everything in the ways the page allows, and say which
-    settings had their program started."""
+    settings had their program started. Git also reports each process it starts,
+    which finds one that no setting here names."""
+    trace = repo.parent / "trace"
+    page = {command: replace(documented, env=documented.env | {"GIT_TRACE2_EVENT": str(trace)}) for command, documented in page.items()}
     commits = git(repo, "rev-list", "--all").split()
     runs = [("log", *extra) for extra in (("--all",), ("--all", "-p"), ("--all", "-p", "-m"), ("--all", "--name-only", "--format=%H"))]
     ways: list[tuple[str, ...]] = [(), ("-w",), ("-m",), ("--stat", "-p"), ("--format=fuller",)]
@@ -240,7 +244,9 @@ def _programs_started(repo: Path, page: dict[str, Documented], merge_program: bo
             page[command].run(repo, *extra)
         except RuntimeError:
             pass  # A program that ran and answered badly can stop Git. It still left its file.
-    return {left.name for left in (repo.parent / "ran").iterdir()}
+    events = [json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines()]
+    children = {f"process: {' '.join(event['argv'][:2])}" for event in events if event["event"] == "child_start"}
+    return children | {left.name for left in (repo.parent / "ran").iterdir()}
 
 
 @pytest.mark.parametrize("merge_program", [False, True])
@@ -259,6 +265,33 @@ def test_the_documented_commands_start_no_program_a_repository_names(tmp_path: P
     bare = {command: documented.without_settings() for command, documented in page.items()}
     repo = _repository_that_names_programs(tmp_path / "bare", merge_program)
     assert {"core.fsmonitor", "filter.planted.process", "gpg.program"} <= _programs_started(repo, bare, merge_program)
+
+
+@pytest.mark.parametrize("old_git", [False, True])
+def test_a_missing_file_starts_no_program(tmp_path: Path, old_git: bool) -> None:
+    """Git fetches a file that a partial clone left out, and the address it uses
+    can name a program. The page once blocked that with
+    `GIT_ALLOW_PROTOCOL=none`, which allows a protocol called "none". A Git
+    before 2.45 can ignore `GIT_NO_LAZY_FETCH`, so the other setting has to be
+    enough without it."""
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    origin, clone, ran = tmp_path / "origin", tmp_path / "clone", tmp_path / "ran"
+    origin.mkdir()
+    git(origin, "init", "-q", "-b", "main")
+    git(origin, "config", "uploadpack.allowFilter", "true")
+    (origin / "a.txt").write_text("a\n", encoding="utf-8")
+    git(origin, "add", "-A")
+    git(origin, "commit", "-q", "-m", "Add a file", env=who)
+    git(tmp_path, "clone", "-q", "--no-checkout", "--filter=blob:none", origin.as_uri(), str(clone))
+    git(clone, "config", "remote.origin.url", "none::x")
+    git(clone, "config", "alias.remote-none", f"!: > '{ran}'; false")
+
+    show = _documented("show")
+    if old_git:
+        show = replace(show, env={name: value for name, value in show.env.items() if name != "GIT_NO_LAZY_FETCH"})
+    with pytest.raises(RuntimeError):
+        show.run(clone, "HEAD")
+    assert not ran.exists(), "the repository's own program ran"
 
 
 def test_a_file_name_in_a_repository_is_never_read_as_an_option(tmp_path: Path) -> None:
