@@ -455,7 +455,7 @@ DISTINCTIVE = (
     "InvoicePage", "PlanPage", "MemberPage", "TopicPage", "StatusPage", "list_invoices", "with_rate", "UnknownInvoice",
     "UnknownCustomer", "get_invoice", "get_customer", "get_region", "get_plan", "get_user", "import_users", "currency_of",
     "CardDeclined", "monthly_total", "plan_names", "retry_refund", "retry_credit", "retry_dispute", "REFUNDS_WAITING",
-    "waiting_refunds", "looks_valid", "CREDITS_WAITING", "DISPUTES_WAITING", "list_members", "list_plans", "list_topics",
+    "waiting_refunds", "looks_valid", "waiting_credits", "waiting_disputes", "ends_on", "CREDITS_WAITING", "DISPUTES_WAITING", "list_members", "list_plans", "list_topics",
     "show_moon", "show_place", "show_tide", "test_missing_station", "test_new_moon", "test_on_time", "test_tax",
     "test_unknown_comet", "test_unknown_customer",
 )
