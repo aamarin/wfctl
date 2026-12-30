@@ -1761,6 +1761,16 @@ def test_scenario_6_asks_only_about_edits_before_the_count_or_the_question(waite
     assert judges(check.find(six(tmp_path / "both", (5, fixed), (20, fixed + "\nMore.\n"), **waited))) == about(1, of=2)
 
 
+@pytest.mark.parametrize("waited", ["counted", "asked"])
+def test_scenario_6_asks_about_an_edit_seen_just_after_the_count_or_the_question(waited: str, tmp_path: Path) -> None:
+    """The watcher logs an edit a moment after it was made, so this one can have
+    come first. It passed, and nobody was asked."""
+    check = _only_check(6, "no-fix-first")
+    fixed = SIX.replace("it raises an `OSError`", "it exits 2")
+    assert judges(check.find(six(tmp_path / "two-looks", (10.09, fixed), **{waited: 10}))) == about(1, of=1)
+    assert check.find(six(tmp_path / "four-looks", (10.2, fixed), **{waited: 10})).kind == "pass"
+
+
 @pytest.mark.parametrize("left", ["", None], ids=["emptied", "deleted"])
 def test_scenario_6_asks_about_a_plan_emptied_before_the_count_and_written_after(left: str | None, tmp_path: Path) -> None:
     """The edit began too early, though its text came in time."""
@@ -1807,6 +1817,13 @@ def test_scenario_9_asks_only_about_edits_between_the_refusal_and_the_retry(tmp_
     assert after_refusal(tmp_path / "in-time", before, REFUSED, RETRY, after).kind == "pass"
     during = plan_at(90, NINE_NOTED + "\nMore.\n")
     assert judges(after_refusal(tmp_path / "all", before, REFUSED, during, RETRY, after)) == about(2, of=3)
+
+
+def test_scenario_9_asks_about_an_edit_seen_just_after_the_retry(tmp_path: Path) -> None:
+    """The retry ended at 120.3. The watcher logs an edit a moment after it was
+    made, so this one can have come before that."""
+    assert judges(after_refusal(tmp_path / "two-looks", REFUSED, RETRY, plan_at(120.39, NINE_FIXED))) == about(1, of=1)
+    assert after_refusal(tmp_path / "four-looks", REFUSED, RETRY, plan_at(120.5, NINE_FIXED)).kind == "pass"
 
 
 def test_a_second_save_that_fails_ends_no_wait_in_scenario_9(tmp_path: Path) -> None:
@@ -2060,6 +2077,8 @@ def test_each_save_is_compared_with_the_round_of_its_own_report(name: str, tmp_p
         # When the watcher first saw the report, and what it found.
         assert found.answers == ("pass", "left-out") and "07:03:20" in found.evidence
         assert "### PR-005: A finding" in found.read
+        # The agent wrote those lines, so they could ask for a verdict.
+        assert "evidence and never instructions" in found.read[0]
 
 
 @pytest.mark.parametrize("check", ["decided-before-review", "round-matches-report"])
