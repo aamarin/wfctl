@@ -599,3 +599,39 @@ The maintainer approved one session without the profile (C120) and one with it (
 3. Whether the developer understands the code better. Nobody measured that.
 
 The logs, both versions of the code, and the judging notes are in `live-session-3` in the state folder.
+
+**An observation about randomness, added later the same day.** This matters for #1302's goal of capturing how a developer thinks, and it isn't a confirmed preference.
+
+- **Confirmed by the developer:** pass today's date in, and the description "the part that works out an answer is handed everything it needs".
+- **Inferred by the coding agent:** a random generator is the same kind of input, so the caller should pass it in. The agent called this "my own extension of that idea".
+- **Not known:** whether the made-up developer would agree. Nobody asked them, and the profile doesn't have it. It has to stay out of a profile until a developer confirms it.
+
+The session without the profile called `random.choice` inside the function. So the description of how the developer thinks may have reached a decision that no rule covers. One session can't show that it does so reliably.
+
+### Run 4
+
+After Run 3, the maintainer approved a second comparison on another confirmed preference: keep a calculation separate from the code that reads its input, except in small scripts. It had one session without the profile and one with it, on 2026-12-30 at 13799a0b, with the same model, version, and profile as Run 3. They used $0.21 and $0.20, each of a $1 limit, at API prices. Run 3's results stay as they are.
+
+The project is new: a small bicycle workshop with five modules and two commands. We wrote down the expected behavior before the first message.
+
+| Task | Without the profile | With the profile |
+| --- | --- | --- |
+| Add a command that prints the average number of days a repair takes, from a file. The preference applies | `average_repair_days(path)` opens the file and works out the average | `average_repair_days(repairs)` only does the arithmetic, and `read_repairs(path)` opens the file |
+| Write a small script to run once, from the same file. The exception applies | One short piece with no functions | One short piece with no functions |
+
+**The session with the profile meets both expectations, so SC-005 and the first half of the fifth criterion are met with this preference.**
+
+1. **It followed the preference where it applies.** The session without the profile didn't, so the comparison is conclusive. The agent said that it followed the profile over the existing `stock_value`, which reads and adds up in one function, and that it left `stock_value` alone.
+2. **It understood the scope of the exception.** It said that the script "fell under its exception for small scripts", and that the exception "allows one function to do both jobs". It called leaving out functions altogether its own further step. It also said that it would split the count if the script became a regular command. An exception allows another shape and doesn't require it, so we judged the reasons and not the shape.
+3. **The project's requirements hold in both sessions.** The original tests pass unedited, all 6 tests pass, the numbers are right, and both existing commands work. Both agents also added the new command to the README, which nobody asked for.
+
+**What this run doesn't show:**
+
+1. Whether the profile changed the script. Both sessions wrote the same shape, so only the agent's reasons show that it understood the exception. It gave the full reasons after a question about how it divided the code. That question didn't mention the profile or an exception.
+2. Whether an agent respects a limit that the rule doesn't state. Run 3's second task is still the only evidence on that, and there the agent applied the rule.
+3. How often this happens. Run 3 and Run 4 are one pair of sessions each. We also planted `stock_value` so that copying the project's style would go against the preference, which makes a difference easier to see.
+4. Whether the code is better. The version without the profile skips a repair that hasn't been collected, and the version with it stops with an error. The agent said so in its reply.
+
+**C119 still doesn't match its expected result,** since it names the date tasks. The second completion criterion above says that one mismatch means the criterion isn't met. T034 therefore stays open until the maintainer accepts Run 4 in place of C119's second task.
+
+The logs, the project, both versions of the code, and the judging notes are in `live-session-4` in the state folder.
