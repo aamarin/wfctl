@@ -253,7 +253,7 @@ LC_ALL=C GIT_ALLOW_PROTOCOL= git --no-pager -C <repository> config --get-regexp 
 1. If the first one prints "true", the clone is shallow, and older history is missing. The commits where it's cut off show every file as new, including code that someone else wrote earlier. Find them by adding `--max-parents=0` to `log`. Don't use their code for or against a pattern, and name them in the coverage.
 2. If the second one prints anything, the clone is partial, and some content may be missing. If it prints nothing and ends with an error code, the clone isn't partial. That's an answer and not a failure.
 
-**To see what a person changed in a merge,** use `show`. It prints each place where the result differs from both sides, so a choice they made there is visible. It leaves out a place where they took one side whole. Adding `-m` compares the merge with each side. List each merge in the coverage as one whose own changes you couldn't see in full.
+**To see what a person changed in a merge,** use `show` without `-m`, and read the marks at the start of each line. A line marked in every column, such as `++` or `--`, is a change that neither side had, so the person who merged made it. A line marked in only one column came from one of the sides, and Git may have combined it alone. Don't count it as a choice made in the merge. `show` also leaves out a place where they took one side whole. List each merge in the coverage as one whose own changes you couldn't see in full.
 
 Don't use any other Git command in a repository. `git status` and `git diff` can run a program, `git fetch` and `git checkout` change the repository, and a failed read isn't a reason to download anything. Don't run the project's code or its tests.
 
