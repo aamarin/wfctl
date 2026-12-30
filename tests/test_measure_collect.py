@@ -14,6 +14,7 @@ from typer.testing import CliRunner
 from tests.fixtures.measure import builders as b
 from tests.test_review import commit, git, report, review_repo
 from wfctl.cli import app
+from wfctl.core import private_dir
 from wfctl.evidence._measure import _collect
 from wfctl.tracker import _tracker
 
@@ -95,6 +96,11 @@ class Branch:
     def __init__(self, repo: Path, folder: Path, logs: Path, history: Path) -> None:
         self.repo, self.folder, self.logs, self.history = repo, folder, logs, history
 
+    @property
+    def measured(self) -> Path:
+        """Where the branch's measurement goes, which is never the spec folder."""
+        return private_dir(self.repo, BRANCH) / "measurement"
+
     def label(self, *changes: tuple[str, int]) -> None:
         self.history.write_text("".join(f"{event}\t{T.format(hour)}\n" for event, hour in changes))
 
@@ -109,7 +115,7 @@ class Branch:
         (self.repo / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "fake"}))
 
     def calls(self) -> set[str]:
-        path = self.folder / "measurement-records.jsonl"
+        path = self.measured / "measurement-records.jsonl"
         if not path.exists():
             return set()
         rows = [json.loads(line) for line in path.read_text().splitlines()[1:]]
@@ -162,6 +168,7 @@ def test_each_command_collects_for_a_labelled_issue_and_says_nothing(command: st
     _, out = branch.run(command)
 
     assert branch.calls() == {"m1"}
+    assert list(branch.folder.glob("measurement*")) == []
     assert "measure" not in out
 
 
@@ -172,25 +179,25 @@ def test_nothing_is_collected_for_an_issue_that_never_had_the_label(command: str
 
     _, out = branch.run(command)
 
-    assert list(branch.folder.glob("measurement*")) == []
+    assert [*branch.folder.glob("measurement*"), *branch.measured.glob("measurement*")] == []
     assert "measure" not in out
 
 
 def test_removing_the_label_stops_collection_and_keeps_what_was_collected(branch: Branch) -> None:
     """C49."""
     branch.run("end")
-    before = (branch.folder / "measurement-records.jsonl").read_bytes()
+    before = (branch.measured / "measurement-records.jsonl").read_bytes()
     branch.label(("labeled", 1), ("unlabeled", 3))
     branch.call("m2", 4, output=100)
 
     for command in COMMANDS:
         branch.run(command)
-    assert (branch.folder / "measurement-records.jsonl").read_bytes() == before
+    assert (branch.measured / "measurement-records.jsonl").read_bytes() == before
 
     result = runner.invoke(app, ["measure"])
     assert result.exit_code == 0, result.output
-    summary = json.loads((branch.folder / "measurement.json").read_text())
-    assert (branch.folder / "measurement.md").is_file()
+    summary = json.loads((branch.measured / "measurement.json").read_text())
+    assert (branch.measured / "measurement.md").is_file()
     assert [(i["source"], i["start"], i["end"]) for i in summary["intervals"]] == [
         ("label", T.format(1), T.format(3))]
     assert summary["values"]["tokens.output"]["value"] == 4
@@ -213,7 +220,7 @@ def test_an_unreadable_label_history_skips_the_collection_with_one_warning(
 
     assert code == expected
     assert out.count(SKIPPED) == 1, out
-    assert list(branch.folder.glob("measurement*")) == []
+    assert [*branch.folder.glob("measurement*"), *branch.measured.glob("measurement*")] == []
 
 
 @pytest.mark.parametrize("command", COMMANDS)
@@ -222,7 +229,7 @@ def test_a_collection_that_cannot_write_warns_once(command: str, branch: Branch)
     branch.label()
     expected, _ = branch.run(command)
     branch.label(("labeled", 1))
-    (branch.folder / "measurement-records.jsonl").mkdir()
+    (branch.measured / "measurement-records.jsonl").mkdir(parents=True)
 
     code, out = branch.run(command)
 
@@ -270,17 +277,17 @@ def test_a_run_by_hand_measures_without_the_label_history(
     assert result.exit_code == 0, result.output
     assert result.output.count(
         "⚠ couldn't read #637's label history; using the intervals already stored") == 1
-    summary = json.loads((branch.folder / "measurement.json").read_text())
+    summary = json.loads((branch.measured / "measurement.json").read_text())
     assert [i["source"] for i in summary["intervals"]] == ["label" if stored else "recovery"]
 
 
 def _rows(branch: Branch) -> list[dict]:
-    path = branch.folder / "measurement-records.jsonl"
+    path = branch.measured / "measurement-records.jsonl"
     return [json.loads(line) for line in path.read_text().splitlines()[1:]]
 
 
 def _rewrite(branch: Branch, change) -> None:
-    path = branch.folder / "measurement-records.jsonl"
+    path = branch.measured / "measurement-records.jsonl"
     header, *rows = path.read_text().splitlines()
     path.write_text("".join(line + "\n" for line in [header, *change([json.loads(r) for r in rows])]))
 
@@ -296,7 +303,7 @@ def test_a_label_added_after_a_run_by_hand_limits_what_is_measured(branch: Branc
 
     assert runner.invoke(app, ["measure"]).exit_code == 0
 
-    summary = json.loads((branch.folder / "measurement.json").read_text())
+    summary = json.loads((branch.measured / "measurement.json").read_text())
     assert [i["source"] for i in summary["intervals"]] == ["label"]
     assert summary["values"]["tokens.output"]["value"] == 4
 
@@ -549,8 +556,9 @@ def test_an_unknown_trunk_counts_no_commits(branch: Branch) -> None:
 @pytest.mark.parametrize("committed", [True, False])
 def test_measuring_specs_kept_in_the_repo_leaves_the_tree_clean(
         committed: bool, branch: Branch, monkeypatch: pytest.MonkeyPatch) -> None:
-    """pre-open collects after it records its result, so files the collection
-    wrote made the result stale, and every rerun wrote them again."""
+    """pre-open collects after it records its result. An older wfctl wrote the
+    files in the spec folder, which made the result stale, and they can still
+    be there."""
     from wfctl import _verify
     monkeypatch.setenv("WFCTL_SPEC_DIR", str(branch.repo / "specs"))
     if committed:
@@ -559,10 +567,13 @@ def test_measuring_specs_kept_in_the_repo_leaves_the_tree_clean(
         git(branch.repo, "add", "specs")
         git(branch.repo, "commit", "-qm", "spec")
 
+    leftover = branch.repo / "specs" / BRANCH / "measurement.json"
+    leftover.parent.mkdir(parents=True, exist_ok=True)
+    leftover.write_text("{}\n")
+
     result = runner.invoke(app, ["measure"])
 
     assert result.exit_code == 0, result.output
-    assert (branch.repo / "specs" / BRANCH / "measurement.json").is_file()
     assert _verify.code_identity(branch.repo)[1] is False
 
 
@@ -746,7 +757,7 @@ def test_an_epic_child_leaves_out_the_reviews_its_folder_held_before_it_started(
     collected = _collect.collect(branch.repo, BRANCH)
     summary = collected.summary
 
-    assert collected.folder == epic / "measurements" / BRANCH
+    assert collected.folder == branch.measured
     assert len(_plan_passes(summary)) == 1
     # Raised before #1038's ownership marks, and unknown after them, since no
     # event ties the 03:00 round to the branch.
@@ -1189,7 +1200,7 @@ def test_a_branch_name_with_a_slash_shares_its_folder_only_with_another_branch(
 
     assert summary["ownership"]["shared"] is shared
     assert [r["ownership"]["mark"] for r in summary["rounds"]] == ["unknown" if shared else "confirmed"]
-    assert (folder / "measurement.json").exists() is not shared
+    assert (private_dir(branch.repo, measured) / "measurement" / "measurement.json").exists()
 
 
 def test_a_branch_on_the_same_issue_with_its_own_spec_folder_shares_nothing(branch: Branch) -> None:
@@ -1209,7 +1220,7 @@ def test_a_branch_on_the_same_issue_with_its_own_spec_folder_shares_nothing(bran
 
     assert summary["ownership"]["shared"] is False
     assert [r["ownership"]["mark"] for r in summary["rounds"]] == ["confirmed"]
-    assert (branch.folder / "measurement.json").exists()
+    assert (branch.measured / "measurement.json").exists()
 
 
 def test_an_issue_key_written_with_leading_zeros_is_the_same_issue(branch: Branch) -> None:

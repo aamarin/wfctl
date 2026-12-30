@@ -1,14 +1,15 @@
 """What may never be in a commit on the state repository's branch.
 
-A report that reaches a remote can't be taken back, so the store leaves these
-paths out of every commit it makes, and pushes nothing when an unpushed commit
-already holds one (`review-reports-stay-local`).
+A report or a measurement that reaches a remote can't be taken back, so the
+store leaves these paths out of every commit it makes, and pushes nothing when
+an unpushed commit already holds one (`review-reports-stay-local`,
+`measurements-stay-private`).
 """
 from __future__ import annotations
 
 import re
 
-from wfctl.evidence import is_sensitive
+from wfctl.evidence import is_measurement, is_sensitive
 
 # A bundle holds review commits a rebase discarded (#1121). The second half of
 # the pattern covers a state dir pinned onto `kept-review-heads/` itself.
@@ -20,4 +21,4 @@ def is_bundle(path: str) -> bool:
 
 
 def is_protected(path: str) -> bool:
-    return is_sensitive(path) or is_bundle(path)
+    return is_sensitive(path) or is_bundle(path) or is_measurement(path)

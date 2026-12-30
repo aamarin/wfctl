@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import itertools
 import json
 import os
@@ -12,10 +13,15 @@ import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import pytest
 
+# Copies the step table as it's imported, so it has to be imported before any test
+# can replace that table. Otherwise every later test in the process reads the
+# replacement. A module belongs here when it copies, at import, a name that a test
+# replaces where it's defined, and that test can be the first to import the module.
+import wfctl._declared  # noqa: F401
 from wfctl._evidence import _REQUIRED_PLAN_SECTIONS, _REQUIRED_SPEC_SECTIONS
 from wfctl.core import resolve_agent_dir, resolve_branch
 from wfctl.core._paths import spec_scan
@@ -24,6 +30,7 @@ from wfctl.core import private_root
 from wfctl.evidence import ReviewFolders
 
 if TYPE_CHECKING:
+    from wfctl._contract import FixtureRepo
     from wfctl._pipeline import PipelineReport
 
 # Set before any wfctl import: `wfctl.cli` builds its `Console()` at module
@@ -392,8 +399,7 @@ def _removal_hook_measures_nothing(request: pytest.FixtureRequest,
 
     Measuring reads the tracker and the agent's logs under `HOME`, so every
     test that runs the hook would reach the network and this machine's real
-    logs, and its spec push would carry measurement files the test never
-    wrote. The cases that test the measurement carry `real_removal_measure`.
+    logs, and a measurement that failed there would stop the removal. The cases that test the measurement carry `real_removal_measure`.
     """
     if "real_removal_measure" in request.keywords:
         return
@@ -987,48 +993,59 @@ def payload_of(
     }
 
 
-def _build_contract_fixtures() -> tuple[dict[str, "PipelineReport"], dict[str, dict]]:
-    """The five named states FR-013a asks for, each a `PipelineReport` built
-    through `build_report` against its own throwaway repo, paired with the
-    exact payload `payload_of` would build from it.
+class ContractState(NamedTuple):
+    """One of the contract's named states: its sample repository, and the payload
+    `payload_of` builds from it."""
+
+    repo: "FixtureRepo"
+    payload: dict
+
+
+@pytest.fixture(scope="session")
+def contract_states() -> Iterator[dict[str, ContractState]]:
+    """The named states FR-013a asks for, each built through `build_report`
+    against its own throwaway repo.
 
     The repos themselves come from `wfctl._contract.fixture_states` rather
     than from logic duplicated in this file: `wfctl contract regenerate`
-    needs the identical five states at runtime, in an installed tree with no
+    needs the identical states at runtime, in an installed tree with no
     `tests/` package to import from, so FR-014a's "the same union" is only
     true when both callers build it from one function — which has to live in
     `wfctl/`, the only package both sides can reach.
 
-    Both dicts, rather than the reports alone: `payload_of` needs the
-    `branch` and `spec_dir` each state carries, which live on the
-    `FixtureRepo` and nowhere else once this function returns.
+    A fixture, because building them starts about 800 processes, and only the
+    tests that ask for them should wait for that (#1410).
 
-    Built once, at import time, rather than re-built per test: every consumer
-    reads the same five reports, and none of them mutates one — a handful of
-    `git init` calls is cheap next to the live `wfctl status --json` subprocess
-    `test_status_contract.py` runs beside them.
+    Ask for it, or for `contract_payloads`, as a test argument, never through
+    `getfixturevalue`. pytest sets up a session fixture named as an argument
+    before any of the test's own, so the build and the payloads never see an
+    environment variable or a folder that a test changed.
+
+    Every test in the process shares these repositories, so a test that runs a
+    command against one gives it a copy of whatever the command writes to.
     """
     from wfctl._contract import fixture_states
     from wfctl._pipeline import build_report
 
-    reports: dict[str, object] = {}
-    payloads: dict[str, dict] = {}
-    for name, env in fixture_states().items():
-        report = build_report(env.spec_dir, env.repo_root, env.agent_dir)
-        reports[name] = report
-        payloads[name] = payload_of(
-            report, "423", env.branch, env.spec_dir, env.repo_root, env.agent_dir,
-        )
+    repos = fixture_states()
+    try:
+        states = {}
+        for name, env in repos.items():
+            report = build_report(env.spec_dir, env.repo_root, env.agent_dir)
+            states[name] = ContractState(env, payload_of(
+                report, "423", env.branch, env.spec_dir, env.repo_root, env.agent_dir,
+            ))
+        yield states
+    finally:
+        for env in repos.values():
+            shutil.rmtree(env.repo_root, ignore_errors=True)
 
-    return reports, payloads
 
-
-# Module scope, not a fixture: `test_status_contract.py` needs the union of
-# every state's paths, computed once and shared, the same reasoning
-# `_build_contract_fixtures` gives for building the reports once.
-CONTRACT_FIXTURES: dict[str, "PipelineReport"]
-CONTRACT_FIXTURE_PAYLOADS: dict[str, dict]
-CONTRACT_FIXTURES, CONTRACT_FIXTURE_PAYLOADS = _build_contract_fixtures()
+@pytest.fixture
+def contract_payloads(contract_states: dict[str, ContractState]) -> dict[str, dict]:
+    """Each named state's payload, copied for this test, so a test that changes
+    one can't change what a later test compares."""
+    return {name: copy.deepcopy(state.payload) for name, state in contract_states.items()}
 
 
 @pytest.fixture

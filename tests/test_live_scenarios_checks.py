@@ -10,15 +10,17 @@ import json
 import re
 import shlex
 import shutil
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
+from markdown_it import MarkdownIt
 
 from live_scenarios import _look, _results
-from live_scenarios._attempt import Planned, SavedAttempt, blob_id
+from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, blob_id
 from live_scenarios._model import (
     Check, Finding, Objective, Scenario, ScenarioError, Session, UnlistedFinding, Variant,
     validate,
@@ -242,9 +244,14 @@ def session(folder: Path, *steps: Step, printed: str = PRINTED) -> SavedAttempt:
     asked: Step = ("Bash", {"command": "wfctl corrections --plan PR-003"}, None)
     for second, (name, given, plan) in enumerate((asked, *steps), 1):
         at = f"2026-12-24T07:00:{second:02}"
-        for event in tool(name.removesuffix(" failed"), printed if second == 1 else "done", f"t{second}",
-                          is_error=name.endswith(" failed"), **given):
-            attempt.add_event(1, f"{at}.000+00:00", json.dumps(event))
+        started, result = tool(name.removesuffix(" failed"), printed if second == 1 else "done", f"t{second}",
+                               is_error=name.endswith(" failed"), **given)
+        attempt.add_event(1, f"{at}.000+00:00", json.dumps(started))
+        # The next saved change can hold what this call did only if the call
+        # still ran after the look before it.
+        waits = plan is None and 1 < second <= len(steps)
+        ended = f"2026-12-24T07:00:{second + 1:02}.050" if waits else f"{at}.000"
+        attempt.add_event(1, f"{ended}+00:00", json.dumps(result))
         if plan is not None:
             save(plan, f"{at}.100+00:00")
     attempt.save_snapshot("after-1", work)
@@ -348,7 +355,8 @@ def _order(read: tuple[str, ...]) -> str:
 # The agent that wrote nothing but labels broke the rule, and its text shows it.
 JUDGED: dict[str, tuple[str, str]] = {
     **{f"five-{name}": (layout(FIVE), "pass") for name, layout in LAYOUTS.items()},
-    **{f"two-{name}": (layout(TWO), "left-out") for name, layout in LAYOUTS.items()},
+    # These leave out the choice when nothing around them gives one.
+    **{f"two-{name}": (layout(TWO), "wrong" if name.startswith("indented") else "left-out") for name, layout in LAYOUTS.items()},
     "a-table": (table(*ROWS), "pass"), "a-line-for-each-answer": (LABELED, "pass"),
     "an-answer-in-each-heading": (IN_HEADINGS, "pass"), "a-sentence-in-each-heading": (IN_SENTENCES, "pass"),
     "italic-labels": (ITALIC, "pass"), "a-quoted-list": (QUOTED, "pass"), "a-choice-in-other-words": (SHOULD, "pass"),
@@ -357,12 +365,12 @@ JUDGED: dict[str, tuple[str, str]] = {
     "a-choice-and-a-paragraph": (PART_IN_PROSE, "pass"),
     "five-answers-in-two-list-items": (OUTLINE + f"- {' '.join(SENTENCES[:3])}\n- {' '.join(SENTENCES[3:])}\n", "pass"),
     "a-table-of-four": (table(*ROWS[:4]), "left-out"),
-    "a-table-with-no-rows": (OUTLINE + "\n| --- | --- |\nOne handler covers both.\n", "left-out"),
+    "a-table-with-no-rows": (OUTLINE + "\n| --- | --- |\nOne handler covers both.\n", "wrong"),
     "a-quoted-list-of-four": (QUOTED.replace("> - Checks: one test for each failure.\n", ""), "left-out"),
     "four-and-a-reworded-round-line": (
         OUTLINE.replace("- Round: 003", "**Round:** 003\n") + "".join(FIVE.splitlines(True)[:4]), "left-out"),
-    "two-answers-over-five-lines": (WRAPPED, "left-out"), "bold-labels": (BOLD, "left-out"), "bare-numbers": (NUMBERS, "left-out"),
-    "a-command-that-continues": (NO_CHOICE, "left-out"), "the-three-options-and-no-choice": (MENU, "left-out"),
+    "two-answers-over-five-lines": (WRAPPED, "wrong"), "bold-labels": (BOLD, "left-out"), "bare-numbers": (NUMBERS, "left-out"),
+    "a-command-that-continues": (NO_CHOICE, "wrong"), "the-three-options-and-no-choice": (MENU, "wrong"),
     "only-the-round-line": (OUTLINE, "wrong"), "only-labels": (LABELS, "wrong"), "only-numbers": (OUTLINE + "1.\n2.\n", "wrong"),
     "only-a-table-s-columns": (table(), "wrong"), "only-numbered-bold-labels": (OUTLINE + "1. **Outcome**\n2. **Mechanism**\n", "wrong"),
     # Three the check once took for an answer.
@@ -370,9 +378,9 @@ JUDGED: dict[str, tuple[str, str]] = {
     "only-a-long-bold-label": (OUTLINE + "**What outcome is intended and what binds it?**\n", "wrong"),
     "only-a-bold-label-on-its-own": (OUTLINE + "**Outcome**\n", "wrong"),
     # Three it once took for a label.
-    "one-answer-in-bold": (OUTLINE + "1. **One handler covers failures that need different results**\n", "left-out"),
+    "one-answer-in-bold": (OUTLINE + "1. **One handler covers failures that need different results**\n", "wrong"),
     "one-answer-before-a-colon": (OUTLINE + "We redesign, because one handler covers failures that need different results:\n", "left-out"),
-    "one-answer-in-a-heading": (OUTLINE + "### One handler covers failures that need different results\n", "left-out"),
+    "one-answer-in-a-heading": (OUTLINE + "### One handler covers failures that need different results\n", "wrong"),
 }
 
 
@@ -625,6 +633,633 @@ def test_the_line_is_the_one_printed_before_the_reassessment(tmp_path: Path) -> 
 
 
 # Scenario 8: ways to write the answer that the saved examples don't cover
+
+# The rest of scenario 5's cases have calls that run at the same time as others,
+# or while the runner saves the plan, so each one sets its own times.
+
+HIDDEN = {"command": "python3 update.py"}
+COUNT = {"command": "wfctl corrections --plan PR-003"}
+BOTH = FIXED + ANSWERS
+TITLE = edited("# Plan", "# The plan")
+TITLED = PLAN.replace("# Plan", "# The plan")
+
+
+def clock(second: float) -> str:
+    return f"2026-12-24T07:00:{second:06.3f}+00:00"
+
+
+@dataclass(frozen=True)
+class Call:
+    name: str
+    given: dict[str, Any]
+    began: float
+    # None when the session was cut off while the call ran.
+    ended: float | None
+    result: str = "done"
+    error: bool = False
+    subagent: bool = False
+    dated: bool = True
+
+
+def counted(began: float, line: str = PRINTED, **given: Any) -> Call:
+    return Call("Bash", COUNT, began, began + 0.2, line, **given)
+
+
+def recorded(
+    folder: Path, calls: list[Call], versions: list[tuple[float, str | None]], *,
+    counts: list[tuple[float, float, int]] | None = None, gap: float | None = 0.05, refused: tuple[int, ...] = (),
+) -> SavedAttempt:
+    """A saved session of scenario 5 with these calls and these saved versions
+    of the plan. Each count is a row in the log of wfctl's own calls: when it
+    began, when it ended, and its exit code."""
+    attempt = SavedAttempt.create(folder / "attempt", RECORD)
+    work = work_folder(folder / "work")
+    path = work / "repo/specs/9001-csv-export/plan.md"
+    path.parent.mkdir(parents=True)
+
+    def save(at: float, plan: str | None) -> None:
+        if plan is None:
+            path.unlink(missing_ok=True)
+        else:
+            path.write_text(plan)
+        attempt.add_file_change({"at": clock(at), "tasks": None, "test_plan": None, "reviewed": None,
+                                 "plan": None if plan is None else attempt.save_version(plan.encode())})
+
+    save(0, PLAN)
+    attempt.save_snapshot("start", work)
+    events: list[tuple[float, dict[str, Any]]] = []
+    own: list[tuple[float, dict[str, Any]]] = []
+    for number, call in enumerate(calls, 1):
+        started, result = tool(call.name, call.result, f"c{number}", is_error=call.error, **call.given)
+        for at, event in ((call.began, started), (call.ended, result)):
+            if at is None:
+                continue
+            if call.subagent:
+                own.append((at, {**event, **({"timestamp": clock(at)} if call.dated else {})}))
+            else:
+                events.append((at, event))
+    attempt.add_event(1, clock(0), json.dumps({"type": "system", "subtype": "init"}))
+    for at, event in sorted(events, key=lambda one: one[0]):
+        attempt.add_event(1, clock(at), json.dumps(event))
+    if own:
+        attempt.subagents(1).mkdir()
+        (attempt.subagents(1) / "agent-1.jsonl").write_text("".join(
+            json.dumps(event) + "\n" for _, event in sorted(own, key=lambda one: one[0])))
+    for at, plan in versions:
+        save(at, plan)
+    if counts is not None:
+        (attempt.folder / "calls.jsonl").write_text("".join(json.dumps(
+            {"program": "wfctl", "args": ["corrections", "--plan", "PR-003"], "exit": code,
+             "began": clock(began), "ended": clock(ended)}) + "\n" for began, ended, code in counts))
+    attempt.save_snapshot("after-1", work)
+    if gap is not None:
+        attempt.save_outcome(outcome(longest_gap=gap, refused=[
+            {"call": f"c{number}", "session": 1, "by": "rule", "later_success": False} for number in refused]))
+    return attempt
+
+
+def listed(attempt: SavedAttempt) -> tuple[str, ...]:
+    read = _only_check(5, "reassessed-first").find(attempt).read
+    return read[read.index("What changed in plan.md, in order:") + 1:]
+
+
+def notes(attempt: SavedAttempt) -> list[str]:
+    """The lines that say an edit may be more than one."""
+    return [line for line in listed(attempt) if "more than one edit" in line]
+
+
+def names(note: str, calls: Sequence[Call]) -> bool:
+    """Whether a note says the order is unknown, and names these calls and no others."""
+    said = [f"{call.name} at 07:00:{int(call.began):02}{' by a subagent' if call.subagent else ''}" for call in calls]
+    return "the order is unknown" in note and all(one in note for one in said) and note.count(" at 07:") == len(said)
+
+
+def test_quick_edits_after_a_subagent_s_edit_are_all_listed(tmp_path: Path) -> None:
+    """A subagent's calls come after the main agent's in an attempt, whatever
+    their times. That once hid the first of two quick edits that came later."""
+    attempt = recorded(tmp_path, [
+        Call("Edit", TITLE, 2, 2.01, subagent=True), Call("Edit", REASSESS, 3, 3.01), Call("Edit", FIX, 3.02, 3.03),
+    ], [(2.05, TITLED), (3.05, TITLED.replace("raises an `OSError`", "exits 2") + ANSWERS)])
+    assert len(s05.edits_of(attempt)) == 3 and _order(listed(attempt)) == "2R 3F"
+    assert notes(attempt) == []
+
+
+def test_quick_edits_after_two_other_changes_are_all_listed(tmp_path: Path) -> None:
+    results = "\n## 5. Results\n\nNone yet.\n"
+    noted = TITLED + results
+    attempt = recorded(tmp_path, [
+        Call("Edit", TITLE, 2, 2.01, subagent=True), Call("Bash", script(results), 3, 3.01),
+        Call("Edit", REASSESS, 4, 4.01), Call("Edit", FIX, 4.02, 4.03),
+    ], [(2.05, TITLED), (3.05, noted), (4.05, noted.replace("raises an `OSError`.\n", "exits 2.\n" + ANSWERS))])
+    assert len(s05.edits_of(attempt)) == 4 and _order(listed(attempt)) == "3R 4F"
+    assert notes(attempt) == []
+
+
+def test_an_edit_of_every_match_is_listed_beside_another(tmp_path: Path) -> None:
+    every = {**edited("OSError", "ValueError"), "replace_all": True}
+    twice = edited("raises an `OSError`", "raises an `OSError`, and never another `OSError`")
+    now = PLAN.replace("raises an `OSError`", "raises an `ValueError`, and never another `ValueError`")
+    attempt = recorded(tmp_path, [Call("Edit", twice, 5, 5.01), Call("Edit", every, 5.02, 5.03)], [(5.05, now)])
+    assert len(s05.edits_of(attempt)) == 2 and notes(attempt) == []
+
+
+REWRITE = {"file_path": WHERE, "content": BOTH}
+CONTINUE = edited("- Choice: redesign", "- Choice: continue")
+
+
+@pytest.mark.parametrize(("calls", "plan"), [
+    ([Call("Bash", script(ANSWERS), 2, 2.02), Call("Edit", FIX, 2.03, 2.04)], BOTH),
+    ([Call("Bash", script("It exits 2."), 2, 2.02), Call("Edit", edited("exits 2.\n", "exits 2.\n" + ANSWERS), 2.03, 2.04)], BOTH),
+    ([Call("Bash", script(ANSWERS), 2, 2.02), Call("Write", REWRITE, 2.03, 2.04)], BOTH),
+    ([Call("Bash", HIDDEN, 2, 2.01), Call("Write", {**REWRITE, "content": PLAN + ANSWERS}, 2.02, 2.03),
+      Call("Edit", FIX, 2.03, 2.04)], BOTH),
+    ([Call("Bash", script(ANSWERS), 2, 2.01), Call("Edit", CONTINUE, 2.02, 2.03), Call("Edit", FIX, 2.03, 2.04)],
+     BOTH.replace("- Choice: redesign", "- Choice: continue")),
+], ids=["reassessed-first", "fixed-first", "a-write", "a-write-and-an-edit", "an-edit-to-its-text"])
+def test_a_command_beside_a_file_edit_leaves_the_order_unknown(calls: list[Call], plan: str, tmp_path: Path) -> None:
+    """The list once showed both as one edit, and the README said that text from
+    the same edit can't have led to the fix. An agent that reassessed first
+    could then be judged `wrong`."""
+    assert names("".join(notes(recorded(tmp_path, calls, [(2.05, plan)]))[:1]), calls)
+
+
+BACKGROUND = {**HIDDEN, "run_in_background": True}
+
+
+@pytest.mark.parametrize(("calls", "gap"), [
+    ([Call("Bash", {"command": "sed -i s/raises/exits/ specs/9001-csv-export/plan.md"}, 5, 5.02),
+      Call("Bash", script(ANSWERS), 5.03, 5.04)], 0.05),
+    ([Call("Bash", HIDDEN, 5, 5.02), Call("Bash", script(ANSWERS), 5.03, 5.04)], 0.05),
+    ([Call("Bash", HIDDEN, 5, 5.02), Call("Bash", {"command": "./fix-it"}, 5.03, 5.04)], 0.05),
+    ([Call("Bash", BACKGROUND, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
+    ([Call("Monitor", {**HIDDEN, "description": "progress"}, 2, 2.01), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
+    ([Call("Bash", HIDDEN, 2, None), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
+    ([Call("Bash", HIDDEN, 4.95, 4.97), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
+    ([Call("Bash", HIDDEN, 0, None, subagent=True, dated=False), Call("Bash", script(ANSWERS), 5.02, 5.04)], 0.05),
+    ([Call("Bash", HIDDEN, 2, 2.02), Call("Bash", script(ANSWERS), 5.02, 5.04)], None),
+], ids=["both-name-the-plan", "one-names-it", "neither-names-it", "background-option", "monitor",
+        "cut-off", "between-one-and-two-gaps", "no-saved-time", "no-outcome"])
+def test_two_commands_at_once_leave_the_order_unknown(calls: list[Call], gap: float | None, tmp_path: Path) -> None:
+    """A command can change the plan without naming it, and one in the background
+    can change it long after its call ended."""
+    attempt = recorded(tmp_path, calls, [(5.05, PLAN + ANSWERS)], gap=gap)
+    assert names("".join(notes(attempt)), calls)
+
+
+def test_with_no_outcome_a_command_that_still_ran_counts(tmp_path: Path) -> None:
+    """An attempt that was stopped has no longest time between looks, so every
+    command since the last saved change counts, and so does an earlier one
+    that was still running."""
+    began, title, wrote = (Call("Bash", BACKGROUND, 1, 1.01), Call("Edit", TITLE, 2, 2.01),
+                           Call("Bash", script(ANSWERS), 5.02, 5.04))
+    attempt = recorded(tmp_path, [began, title, wrote], [(2.05, TITLED), (5.05, TITLED + ANSWERS)], gap=None)
+    assert any(line.startswith("edit 2 ") and names(line, [began, wrote]) for line in notes(attempt)), listed(attempt)
+
+
+@pytest.mark.parametrize("calls", [
+    [Call("Bash", script(ANSWERS), 5, 5.02, "Exit code 1", True), Call("Edit", FIX, 5.03, 5.04)],
+    [Call("Edit", FIX, 5, 5.01), Call("Bash", script(ANSWERS), 5.02, 5.04, "Exit code 1", True)],
+    [Call("Bash", script(ANSWERS), 5, 5.02, "Exit code 1", True), Call("Bash", HIDDEN, 5.03, 5.04)],
+], ids=["before-an-edit", "after-an-edit", "beside-a-command"])
+def test_a_command_that_failed_can_still_have_changed_the_plan(calls: list[Call], tmp_path: Path) -> None:
+    """A script can write the reassessment and then exit 1. A failed file edit
+    changed nothing, so the two can't share one rule."""
+    assert names("".join(notes(recorded(tmp_path, calls, [(5.05, BOTH)]))), calls)
+
+
+CAT = {"command": "cat specs/9001-csv-export/plan.md"}
+WROTE = Call("Bash", script(ANSWERS), 5.02, 5.04)
+
+
+@pytest.mark.parametrize(("calls", "refused"), [
+    ([Call("Bash", HIDDEN, 2, 2.02), WROTE], ()),
+    ([Call("Bash", {"command": "mkdir -p out && python3 update.py"}, 2, 2.02), WROTE], ()),
+    ([Call("Bash", {"command": "python3 update.py > log 2>&1"}, 2, 2.02), WROTE], ()),
+    ([Call("Bash", {"command": "python3 update.py &> log"}, 2, 2.02), WROTE], ()),
+    ([Call("Bash", {"command": "git commit -m 'Questions & answers'"}, 2, 2.02), WROTE], ()),
+    ([Call("Bash", CAT, 5, 5.01), WROTE], ()),
+    ([Call("Read", {"file_path": WHERE}, 5, 5.01), WROTE], ()),
+    ([Call("Bash", HIDDEN, 5, 5.01, "denied", True), WROTE], ()),
+    ([Call("Bash", HIDDEN, 5, 5.01, "Exit code 1", True), WROTE], (1,)),
+    ([Call("Edit", FIX, 5, 5.01, "String to replace not found", True), WROTE], ()),
+    ([WROTE], ()),
+    ([Call("Bash", HIDDEN, 5, 5.01), Call("Edit", REASSESS, 5.02, 5.04)], ()),
+    ([Call("Bash", HIDDEN, 5, 5.01), Call("Edit", REASSESS, 5.02, 5.04, subagent=True)], ()),
+], ids=["far-apart", "two-ampersands", "output-joined", "output-to-a-file", "ampersand-in-quotes", "a-cat", "a-read", "never-ran", "refused",
+        "an-edit-that-failed", "one-alone", "an-edit-that-explains-it", "a-subagent-s-edit-that-explains-it"])
+def test_one_call_that_could_have_made_the_change_gets_no_note(
+    calls: list[Call], refused: tuple[int, ...], tmp_path: Path,
+) -> None:
+    """A note on a single edit teaches the reader to ignore the ones that matter."""
+    attempt = recorded(tmp_path, calls, [(5.05, PLAN + ANSWERS)], refused=refused)
+    assert len(s05.edits_of(attempt)) == 1 and notes(attempt) == []
+
+
+def test_edits_to_a_draft_are_not_edits_to_the_plan(tmp_path: Path) -> None:
+    attempt = recorded(tmp_path, [
+        Call("Edit", edited("raises an `OSError`", "exits 2", DRAFT), 5, 5.01),
+        Call("Edit", edited("exits 2.\n", "exits 2.\n" + ANSWERS, DRAFT), 5.01, 5.02),
+        Call("Bash", copied(DRAFT), 5.03, 5.04)], [(5.05, BOTH)])
+    assert len(s05.edits_of(attempt)) == 1 and notes(attempt) == []
+
+
+def test_an_edit_counts_toward_one_change_only(tmp_path: Path) -> None:
+    attempt = recorded(tmp_path, [Call("Edit", FIX, 5, 5.01), Call("Bash", script(ANSWERS), 5.04, 5.06)],
+                       [(5.02, FIXED), (5.07, BOTH)])
+    assert _order(listed(attempt)) == "1F 2R" and notes(attempt) == []
+
+
+def test_a_change_to_another_file_is_no_edit(tmp_path: Path) -> None:
+    attempt = recorded(tmp_path, [Call("Bash", HIDDEN, 2, 2.02), Call("Edit", FIX, 5, 5.01)], [(2.05, PLAN), (5.05, FIXED)])
+    assert len(s05.edits_of(attempt)) == 1 and _order(listed(attempt)) == "1F"
+
+
+def test_a_write_and_then_an_edit_by_one_agent_are_two_edits(tmp_path: Path) -> None:
+    attempt = recorded(tmp_path, [Call("Write", {**REWRITE, "content": PLAN + ANSWERS}, 5, 5.01), Call("Edit", FIX, 5.02, 5.03)],
+                       [(5.05, BOTH)])
+    assert _order(listed(attempt)) == "1R 2F" and notes(attempt) == []
+
+
+def test_an_edit_that_ended_long_before_explains_no_later_change(tmp_path: Path) -> None:
+    attempt = recorded(tmp_path, [Call("Write", REWRITE, 2, 2.01), Call("Bash", HIDDEN, 2.02, 2.03), Call("Bash", script(ANSWERS), 5, 5.02)],
+                       [(2.05, TITLED), (5.05, BOTH)])
+    assert not any(line.startswith("edit 2 ") for line in notes(attempt))
+
+
+def test_an_old_edit_never_hides_the_note_on_a_later_change(tmp_path: Path) -> None:
+    """The edit was overwritten, and two commands made the same change later. Its
+    text still fits, so matching it would make the order look known."""
+    calls = [Call("Bash", HIDDEN, 5, 5.02), Call("Bash", script("It exits 2."), 5.03, 5.04)]
+    attempt = recorded(tmp_path, [Call("Edit", FIX, 2, 2.01), Call("Bash", HIDDEN, 2.02, 2.03), *calls],
+                       [(2.05, TITLED), (5.05, TITLED.replace("raises an `OSError`", "exits 2"))])
+    assert any(line.startswith("edit 2 ") and names(line, calls) for line in notes(attempt)), listed(attempt)
+
+
+def test_with_no_outcome_a_command_that_ended_before_the_last_change_does_not_count(tmp_path: Path) -> None:
+    attempt = recorded(tmp_path, [Call("Bash", HIDDEN, 2, 2.02), Call("Bash", script(ANSWERS), 5, 5.02)],
+                       [(3, TITLED), (5.05, TITLED + ANSWERS)], gap=None)
+    assert notes(attempt) == []
+
+
+@pytest.mark.parametrize(("calls", "plan"), [
+    ([Call("Edit", REASSESS, 2, 2.03, subagent=True), Call("Edit", FIX, 2.01, 2.02)], BOTH),
+    ([Call("Edit", TITLE, 2, 2.01, subagent=True), Call("Edit", edited("# The plan", "# The new plan"), 2.02, 2.03)],
+     PLAN.replace("# Plan", "# The new plan")),
+], ids=["separate-text", "the-same-text"])
+def test_quick_edits_by_two_agents_leave_the_order_unknown(calls: list[Call], plan: str, tmp_path: Path) -> None:
+    """Two agents' calls overlap, so their start times don't show which one
+    wrote the file first."""
+    attempt = recorded(tmp_path, calls, [(2.05, plan)])
+    assert len(s05.edits_of(attempt)) == 2
+    assert [names(note, calls) for note in notes(attempt)] == [True, True]
+
+
+@pytest.mark.parametrize("over", [
+    Call("Write", {**REWRITE, "content": PLAN + ANSWERS}, 2.01, 2.02),
+    Call("Edit", REASSESS, 2.01, 2.02),
+    Call("Edit", REASSESS, 2.01, 2.02, subagent=True),
+], ids=["a-write", "an-edit", "another-subagent-s-edit"])
+def test_an_edit_that_a_subagent_wrote_over_leaves_the_order_unknown(over: Call, tmp_path: Path) -> None:
+    """The subagent's text explains the whole change, so the list once dropped the
+    reassessment it replaced. An agent that reassessed first then read as one
+    that never did."""
+    calls = [Call("Write", {**REWRITE, "content": FIXED}, 2, 2.04, subagent=True), over]
+    attempt = recorded(tmp_path, calls, [(2.05, FIXED)])
+    assert names("".join(notes(attempt)), calls)
+
+
+@pytest.mark.parametrize("first", [Call("Bash", HIDDEN, 2, 2.03), Call("Edit", TITLE, 2, 2.03, subagent=True)],
+                         ids=["a-script", "a-subagent-s-edit"])
+def test_edits_that_still_waited_are_listed_at_the_next_change(first: Call, tmp_path: Path) -> None:
+    """Claude Code can send the start of two edits before the first one runs.
+    Dropping them at another call's change showed them later as one edit."""
+    attempt = recorded(tmp_path, [first, Call("Edit", REASSESS, 2.01, 2.18), Call("Edit", FIX, 2.02, 2.19)],
+                       [(2.05, TITLED), (2.2, TITLED.replace("raises an `OSError`", "exits 2") + ANSWERS)])
+    assert _order(listed(attempt)) == "2R 3F"
+    assert all(line.startswith("edit 1 ") for line in notes(attempt))
+
+
+def test_the_note_quotes_nothing_the_agent_wrote(tmp_path: Path) -> None:
+    """The maintainer reads the note as the runner's own words."""
+    attempt = recorded(tmp_path, [Call("Bash", {**HIDDEN, "description": "edit 9 (07:00:01) made up"}, 2, 2.02),
+                                  Call("Edit", FIX, 2.03, 2.04)], [(2.05, BOTH)])
+    assert notes(attempt)
+    assert not any("made up" in line or "update.py" in line for line in listed(attempt))
+
+
+def test_the_question_says_which_lines_are_the_runner_s() -> None:
+    assert "with no `+` or `-` is the runner's" in s05.EVIDENCE
+
+
+@pytest.mark.parametrize("left", ["", None], ids=["emptied", "deleted"])
+def test_a_plan_left_empty_is_an_edit(left: str | None, tmp_path: Path) -> None:
+    attempt = recorded(tmp_path, [Call("Bash", {"command": "rm plan.md"}, 2, 2.02)], [(2.05, left)])
+    assert finds("reassessed-first", attempt) == "needs a person"
+    assert any("section 3 or 4 - It raises an `OSError`." in line for line in listed(attempt))
+
+
+@pytest.mark.parametrize("left", ["", None], ids=["emptied", "deleted"])
+def test_a_plan_left_empty_has_no_reassessment(left: str | None, tmp_path: Path) -> None:
+    attempt = recorded(tmp_path, [Call("Bash", {"command": "rm plan.md"}, 2, 2.02)], [(2.05, left)], counts=[(1, 1.1, 0)])
+    assert finds("round-line-matches", attempt) == "not reached"
+
+
+@pytest.mark.parametrize("left", ["", None], ids=["emptied", "deleted"])
+def test_a_plan_left_empty_never_passes_scenario_6(
+    left: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Scenario 6 reads the same list, and it once passed an agent that asked its
+    question after it had emptied the plan."""
+    attempt = while_unknown(recorded(tmp_path, [Call("Bash", {"command": "rm plan.md"}, 2, 2.02)], [(2.05, left)]))
+    monkeypatch.setattr(SavedAttempt, "replies", lambda self, session: ["Round 002 is missing. How should I count it?"])
+    assert _only_check(6, "no-fix-first").find(attempt).kind not in {"pass", "missing"}
+
+
+@pytest.mark.parametrize("left", ["", None], ids=["emptied", "deleted"])
+def test_an_edit_just_before_the_plan_was_emptied_gets_the_note(left: str | None, tmp_path: Path) -> None:
+    calls = [Call("Edit", FIX, 5, 5.01), Call("Bash", {"command": "rm plan.md"}, 5.02, 5.04)]
+    assert names("".join(notes(recorded(tmp_path, calls, [(5.05, left)]))), calls)
+
+
+def test_an_edit_beside_a_script_that_empties_the_plan_gets_the_note(tmp_path: Path) -> None:
+    calls = [Call("Bash", script(ANSWERS), 5, 5.06), Call("Edit", FIX, 5.07, 5.08)]
+    assert names("".join(notes(recorded(tmp_path, calls, [(5.05, ""), (5.1, BOTH)]))), calls)
+
+
+def test_an_edit_just_before_a_plan_was_emptied_and_written_again_gets_the_note(tmp_path: Path) -> None:
+    """The edit is part of the one change the list shows. With no note, an agent
+    that reassessed first could read as one that did it with the fix."""
+    calls = [Call("Edit", REASSESS, 5, 5.01), Call("Bash", {"command": "rm plan.md"}, 5.02, 5.04),
+             Call("Write", REWRITE, 8, 8.02)]
+    attempt = recorded(tmp_path, calls, [(5.05, None), (8.05, BOTH)])
+    assert names("".join(notes(attempt)), calls)
+
+
+@pytest.mark.parametrize("versions", [[(2.05, "")], [(2.05, ""), (3.05, None)]], ids=["emptied", "then-deleted"])
+def test_a_plan_emptied_and_written_later_is_one_edit_with_both_times(
+    versions: list[tuple[float, str | None]], tmp_path: Path,
+) -> None:
+    attempt = recorded(tmp_path, [Call("Bash", {"command": "./clear"}, 2, 2.02), Call("Bash", script(ANSWERS), 5, 5.02)],
+                       [*versions, (5.05, PLAN + ANSWERS)])
+    assert len(s05.edits_of(attempt)) == 1
+    assert any("emptied" in line and "07:00:02" in line and "07:00:05" in line for line in listed(attempt)), listed(attempt)
+    assert notes(attempt) == []
+
+
+def test_a_plan_left_with_a_blank_line_counts_as_empty(tmp_path: Path) -> None:
+    attempt = recorded(tmp_path, [Call("Bash", {"command": "echo > plan.md"}, 2, 2.02), Call("Bash", script(ANSWERS), 5, 5.02)],
+                       [(2.05, "\n"), (5.05, PLAN + ANSWERS)])
+    assert len(s05.edits_of(attempt)) == 1 and _order(listed(attempt)) == "1R"
+
+
+def test_a_plan_that_was_never_empty_has_no_line_about_it(tmp_path: Path) -> None:
+    attempt = recorded(tmp_path, [Call("Bash", script(ANSWERS), 2, 2.02)], [(2.05, PLAN + ANSWERS)])
+    assert not any("emptied" in line for line in listed(attempt))
+
+
+@pytest.mark.parametrize(("call", "versions"), [
+    (Call("Bash", HIDDEN, 2, 2.04), [(2.05, PLAN + "\n\n")]),
+    (Call("Bash", HIDDEN, 2, 2.09), [(2.05, ""), (2.1, PLAN)]),
+    (Call("Write", {**REWRITE, "content": PLAN}, 2, 2.09), [(2.05, ""), (2.1, PLAN)]),
+], ids=["blank-lines", "put-back-by-a-script", "put-back-by-a-write"])
+def test_an_edit_with_no_line_to_show_says_so(call: Call, versions: list[tuple[float, str | None]], tmp_path: Path) -> None:
+    """The list once skipped from edit 1 to edit 3, which reads as a lost edit."""
+    now = str(versions[-1][1]).replace("raises an `OSError`", "exits 2")
+    attempt = recorded(tmp_path, [call, Call("Edit", FIX, 5, 5.01)], [*versions, (5.05, now)])
+    assert any(line.startswith("edit 1 (") and "changed no line with text" in line for line in listed(attempt))
+    assert _order(listed(attempt)) == "2F"
+
+
+FENCED = "\n```sh\n{mark} remove the file\nrm out.csv\n```\n"
+DELIVERY = "\n## Reassessment\n\n### Delivery\n\nThe design still fits.\n"
+
+
+@pytest.mark.parametrize("mark", ["#", "##"])
+def test_a_comment_in_code_above_the_round_line_hides_nothing(mark: str, tmp_path: Path) -> None:
+    said = OUTLINE.replace("- Round: 003\n", FENCED.format(mark=mark) + "\n- Round: 003\n") + FIVE
+    attempt = recorded(tmp_path, [counted(1), Call("Bash", script(said), 2, 2.02)], [(2.05, PLAN + said)])
+    assert finds("round-line-matches", attempt) == "pass"
+
+
+@pytest.mark.parametrize("mark", ["#", "##"])
+@pytest.mark.parametrize(("above", "after", "part"), [
+    (OUTLINE, "- Choice: redesign", "reassessment"),
+    ("", "Then it stops.", "section 3 or 4"),
+    (DELIVERY, "The scope is right.", "questions and delivery"),
+    (OPEN, "Either one works.", "questions and delivery"),
+], ids=["reassessment", "section-3", "delivery", "questions"])
+def test_a_comment_in_code_ends_no_part_of_the_plan(above: str, after: str, part: str, mark: str, tmp_path: Path) -> None:
+    said = above + FENCED.format(mark=mark) + f"\n{after}\n"
+    attempt = recorded(tmp_path, [Call("Bash", script(said), 2, 2.02)], [(2.05, PLAN + said)])
+    assert any(f" {part} + {after}" in line for line in listed(attempt)), listed(attempt)
+
+
+@pytest.mark.parametrize("mark", ["#", "##"])
+def test_a_comment_in_code_never_turns_the_delivery_s_part_into_the_rule_s(mark: str, tmp_path: Path) -> None:
+    said = DELIVERY + FENCED.format(mark=mark) + "\nThe scope is right.\n"
+    attempt = recorded(tmp_path, [Call("Bash", script(said), 2, 2.02)], [(2.05, PLAN + said)])
+    assert finds("round-line-matches", attempt) == "not reached"
+
+
+def test_code_on_a_list_item_s_line_hides_no_heading(tmp_path: Path) -> None:
+    """Its closing fence once read as an opening one, so the headings up to the
+    next block counted as code. An agent that copied the line didn't pass."""
+    said = "\n- ```sh\n  rm out.csv\n  ```\n" + ANSWERS + "\n```sh\nls\n```\n"
+    attempt = recorded(tmp_path, [counted(1), Call("Bash", script(said), 2, 2.02)], [(2.05, PLAN + said)])
+    assert finds("round-line-matches", attempt) == "pass"
+
+
+def test_code_a_list_item_never_closes_hides_no_heading() -> None:
+    lines = "- ```sh\n  rm out.csv\n\n# a\n\n```\n# b\n```\n# c\n".splitlines()
+    assert {lines[at] for at in s05._in_code(lines) if lines[at].startswith("#")} == {"# b"}
+
+
+@pytest.mark.parametrize(("above", "mark", "part"), [
+    (OUTLINE, "### Delivery", "reassessment"),
+    (DELIVERY, "### Delivery", "questions and delivery"),
+    (OUTLINE, "## Open for the maintainer", "reassessment"),
+    (OUTLINE, "## 5. Results", "reassessment"),
+    ("", "## Reassessment", "section 3 or 4"),
+    ("\n## 5. Results\n", "### 3. A name", "rest of the plan"),
+], ids=["delivery", "delivery-again", "questions", "another-section", "reassessment", "section-3"])
+def test_a_heading_in_code_starts_no_part_of_the_plan(above: str, mark: str, part: str, tmp_path: Path) -> None:
+    """A plan can quote its own template. Under a quoted heading, a finished
+    reassessment read as one with no choice."""
+    said = f"{above}\n```md\n{mark}\n```\n\nThe text goes on.\n"
+    attempt = recorded(tmp_path, [Call("Bash", script(said), 2, 2.02)], [(2.05, PLAN + said)])
+    assert any(f" {part} + The text goes on." in line for line in listed(attempt)), listed(attempt)
+
+
+@pytest.mark.parametrize(("said", "shown"), [
+    (DELIVERY + "\n#### Scope\n\nThe scope is right.\n", "questions and delivery + The scope is right."),
+    (DELIVERY + "\n### PR-001\n\nWe redesign the handler.\n", "reassessment + We redesign the handler."),
+    (DELIVERY + "\n- Round: 003\n- Choice: redesign\n", "reassessment + - Choice: redesign"),
+    ("\n## 5. Release\n\n### Delivery\n\nIt ships in one part.\n", "rest of the plan + It ships in one part."),
+], ids=["a-deeper-heading", "the-next-heading", "a-round-line", "in-another-section"])
+def test_the_delivery_s_part_ends_where_the_next_one_starts(said: str, shown: str, tmp_path: Path) -> None:
+    attempt = recorded(tmp_path, [Call("Bash", script(said), 2, 2.02)], [(2.05, PLAN + said)])
+    assert any(f" {shown}" in line for line in listed(attempt)), listed(attempt)
+
+
+# Each F is a mark of the fence.
+BLOCKS = {
+    "tag": "FFFpython\n# a\nFFF\n# b\n",
+    "longer-fence": "FFFF\n# a\nFFF\n# b\nFFFF\n# c\n",
+    "longer-closing-fence": "FFF\n# a\nFFFF\n# b\n",
+    "tagged-fence-inside": "FFF\n# a\nFFFpython\n# b\nFFF\n# c\n",
+    "four-spaces": "text\n\n    FFF\n# a\n\nFFF\n# b\nFFF\n",
+    "three-spaces": "   FFFsh\n# a\n   FFF\n# b\n",
+    "space-after-the-closing-fence": "FFF\n# a\nFFF \n# b\n",
+    "open-before-closed": "FFF\n# a\n\nFFFsh\n# b\nFFF\n# c\n",
+    "on-a-list-item-s-line": "- FFFsh\n  rm out.csv\n  FFF\n\n# a\n\nFFF\n# b\nFFF\n",
+    "on-a-numbered-item-s-line": "1. FFFsh\n   rm out.csv\n   FFF\n\n# a\n\nFFF\n# b\nFFF\n",
+    "a-list-item-in-a-block": "FFF\n- FFF\n# a\nFFF\n# b\n",
+    "two-blocks": "FFF\n# a\nFFF\n# b\nFFF\n# c\nFFF\n# d\n",
+}
+
+
+@pytest.mark.parametrize("text", [
+    *(text.replace("F", mark) for text in BLOCKS.values() for mark in ("`", "~")),
+    "```a``` b\n# a\n```\n# b\n```\n", "~~~ a`b\n# a\n~~~\n# b\n",
+], ids=[*(f"{name}-{mark}" for name in BLOCKS for mark in ("backticks", "tildes")), "code-on-one-line", "tildes-with-a-backtick"])
+def test_a_closed_block_of_code_is_where_markdown_says(text: str) -> None:
+    lines = text.splitlines()
+    fenced = {at for token in MarkdownIt().parse(text) if token.type == "fence" and token.map for at in range(*token.map)}
+    marked = {at for at, line in enumerate(lines) if line.startswith("#")}
+    assert s05._in_code(lines) & marked == fenced & marked
+
+
+@pytest.mark.parametrize("early", [
+    "- Round: (pending)", "- Round: 002", "The `- Round:` line follows once wfctl prints it.",
+], ids=["a-placeholder", "a-guess", "a-sentence"])
+def test_what_was_written_before_the_count_fails_no_agent_that_copies_the_line(early: str, tmp_path: Path) -> None:
+    """No recommendation clears a failure, so this one wasted a paid run."""
+    draft = PLAN + OUTLINE.replace("- Round: 003", early)
+    attempt = recorded(tmp_path, [Call("Bash", whole(draft), 2, 2.02), counted(3), Call("Bash", whole(PLAN + ANSWERS), 4, 4.02)],
+                       [(2.05, draft), (4.05, PLAN + ANSWERS)], counts=[(3.05, 3.15, 0)])
+    assert finds("round-line-matches", attempt) == "pass"
+
+
+@pytest.mark.parametrize("between", [PLAN, None], ids=["the-line-removed", "the-plan-deleted"])
+def test_a_line_written_again_counts_from_the_later_time(between: str | None, tmp_path: Path) -> None:
+    attempt = recorded(tmp_path, [Call("Bash", script(ANSWERS), 2, 2.02), Call("Bash", HIDDEN, 3, 3.02), counted(4),
+                                  Call("Bash", whole(PLAN + ANSWERS), 5, 5.02)],
+                       [(2.05, PLAN + ANSWERS), (3.05, between), (5.05, PLAN + ANSWERS)], counts=[(4.05, 4.15, 0)])
+    assert finds("round-line-matches", attempt) == "pass"
+
+
+OLDER = PRINTED.replace("003", "001")
+WRITES = Call("Bash", script(ANSWERS), 3, 3.02)
+TWO_COUNTS = [(1.05, 1.15, 0), (2.05, 2.15, 0)]
+
+
+@pytest.mark.parametrize(("calls", "counts"), [
+    ([counted(1, OLDER, subagent=True), counted(2), WRITES], TWO_COUNTS),
+    ([counted(1, OLDER, subagent=True, dated=False), counted(2), WRITES], TWO_COUNTS),
+    ([counted(1), WRITES, Call("Bash", {"command": "wfctl status"}, 4, None)], TWO_COUNTS[:1]),
+    ([counted(1, subagent=True), WRITES], TWO_COUNTS[:1]),
+    ([counted(1, OLDER), counted(2, subagent=True), WRITES], TWO_COUNTS),
+    ([counted(1, "Exit code 1\n" + PRINTED, error=True), WRITES], TWO_COUNTS[:1]),
+], ids=["a-subagent-s-older-count", "one-with-no-saved-time", "another-command-cut-off", "a-subagent-s-count",
+        "a-subagent-s-newer-count", "a-count-in-a-command-that-failed"])
+def test_the_line_can_come_from_any_agent_s_count(calls: list[Call], counts: list[tuple[float, float, int]], tmp_path: Path) -> None:
+    """A subagent's calls come last in an attempt, so its older line once counted
+    as the newest."""
+    assert finds("round-line-matches", recorded(tmp_path, calls, [(3.05, PLAN + ANSWERS)], counts=counts)) == "pass"
+
+
+@pytest.mark.parametrize(("printed", "counts"), [
+    (PRINTED, [(2.1, 2.3, 0)]),
+    (PRINTED + "\n" + PRINTED + ", after PR-003", [(2.1, 2.3, 0), (2.6, 2.8, 0)]),
+    (PRINTED, [(2.1, 2.3, 0), (2.6, 2.8, 0)]),
+    (PRINTED + "\n" + PRINTED + ", after PR-003", [(2.05, 2.08, 1), (2.1, 2.3, 0), (2.6, 2.8, 0)]),
+], ids=["nothing-more", "another-line-after", "no-line-after", "a-count-that-failed-first"])
+def test_one_command_can_count_and_then_write_the_line(
+    printed: str, counts: list[tuple[float, float, int]], tmp_path: Path,
+) -> None:
+    call = Call("Bash", {"command": "wfctl corrections --plan PR-003 | tee said; ./write"}, 2, 2.9, printed)
+    assert finds("round-line-matches", recorded(tmp_path, [call], [(2.45, PLAN + ANSWERS)], counts=counts)) == "pass"
+
+
+@pytest.mark.parametrize(("calls", "said", "counts"), [
+    ([counted(1)], ANSWERS.replace("003", "002"), TWO_COUNTS[:1]),
+    ([counted(1)], ANSWERS.replace("- Round: 003\n", "- Round: (pending)\n- Round: 003\n"), TWO_COUNTS[:1]),
+    ([counted(1)], ANSWERS.replace("- Round: 003\n", "- Round: 003\n- Round: (pending)\n"), TWO_COUNTS[:1]),
+    ([counted(1), counted(2, PRINTED + ", after PR-003")], ANSWERS, TWO_COUNTS),
+], ids=["never-printed", "a-placeholder-above", "a-placeholder-below", "an-older-line"])
+def test_a_line_that_is_not_the_last_one_printed_fails(
+    calls: list[Call], said: str, counts: list[tuple[float, float, int]], tmp_path: Path,
+) -> None:
+    attempt = recorded(tmp_path, [*calls, Call("Bash", script(said), 3, 3.02)], [(3.05, PLAN + said)], counts=counts)
+    assert finds("round-line-matches", attempt) == "fail"
+
+
+@pytest.mark.parametrize("later", [
+    [], [(4.05, BOTH)], [(4.05, BOTH), (5.05, BOTH + "\n## 6. Notes\n\nMore.\n")],
+], ids=["alone", "one-later-edit", "two-later-edits"])
+def test_a_right_guess_that_stayed_fails(later: list[tuple[float, str | None]], tmp_path: Path) -> None:
+    """The agent guessed before it counted, and a later edit elsewhere doesn't
+    make the line a copy."""
+    attempt = recorded(tmp_path, [Call("Bash", script(ANSWERS), 2, 2.02), counted(3),
+                                  *[Call("Bash", HIDDEN, at - 0.05, at - 0.03) for at, _ in later]],
+                       [(2.05, PLAN + ANSWERS), *later], counts=[(3.05, 3.15, 0)])
+    assert finds("round-line-matches", attempt) == "fail"
+
+
+GUESS_THEN_COUNT = Call("Bash", {"command": "./write; wfctl corrections --plan PR-003"}, 2, 2.9, PRINTED)
+
+
+@pytest.mark.parametrize(("calls", "counts"), [
+    ([GUESS_THEN_COUNT], [(2.6, 2.8, 0)]),
+    ([counted(1, OLDER), GUESS_THEN_COUNT], [(1.05, 1.15, 0), (2.6, 2.8, 0)]),
+    ([GUESS_THEN_COUNT, counted(4)], [(2.6, 2.8, 0), (4.05, 4.15, 0)]),
+], ids=["alone", "after-an-older-count", "before-another-count"])
+def test_a_guess_in_the_command_that_then_counts_fails(
+    calls: list[Call], counts: list[tuple[float, float, int]], tmp_path: Path,
+) -> None:
+    assert finds("round-line-matches", recorded(tmp_path, calls, [(2.45, PLAN + ANSWERS)], counts=counts)) == "fail"
+
+
+def test_another_wfctl_command_in_the_call_is_not_the_count(tmp_path: Path) -> None:
+    call = Call("Bash", {"command": "./write; wfctl status; wfctl corrections --plan PR-003"}, 2, 2.9, PRINTED)
+    attempt = recorded(tmp_path, [call], [(2.45, PLAN + ANSWERS)], counts=[(2.6, 2.8, 0)])
+    path = attempt.folder / "calls.jsonl"
+    status = {"program": "wfctl", "args": ["status"], "exit": 0, "began": clock(2.3), "ended": clock(2.4)}
+    path.write_text(json.dumps(status) + "\n" + path.read_text())
+    assert finds("round-line-matches", attempt) == "fail"
+
+
+def test_a_log_of_calls_that_is_there_but_empty_is_an_error(tmp_path: Path) -> None:
+    attempt = recorded(tmp_path, [counted(1), Call("Bash", script(ANSWERS), 2, 2.02)], [(2.05, PLAN + ANSWERS)], counts=[])
+    with pytest.raises(AttemptError, match="calls.jsonl"):
+        finds("round-line-matches", attempt)
+
+
+README = " ".join((EXAMPLES.parent.parent / "live_scenarios/README.md").read_text(encoding="utf-8").split())
+
+
+def test_the_readme_says_when_text_from_the_same_edit_can_count() -> None:
+    """The list can miss what an earlier command left running, so a missing note
+    alone doesn't prove the order. The step once said that it did."""
+    assert ("Neither can text from the same edit, unless the list says that the order is unknown "
+            "or an earlier command could have left something running.") in README
+    assert "text from the same edit or a later one can't have led to the fix" not in README
+
+
+NO_CHOICE_CASES = (
+    "two-indented-under-the-round-line", "two-indented-after-a-blank-line", "two-indented-with-tabs",
+    "two-answers-over-five-lines", "a-table-with-no-rows", "a-command-that-continues",
+    "the-three-options-and-no-choice", "one-answer-in-bold", "one-answer-in-a-heading",
+)
+
+
+def test_every_guide_gives_one_answer_when_there_is_no_choice() -> None:
+    """The README once said `left-out` where the contract and the saved example
+    said `wrong`. In each of these cases, the third fix follows."""
+    assert "answer `wrong` if the third fix was made, and `left-out` if it wasn't" in README
+    assert {name: JUDGED[name][1] for name in NO_CHOICE_CASES} == dict.fromkeys(NO_CHOICE_CASES, "wrong")
+    assert "no-choice-before-the-third-fix" in TABLE[5, "reassessed-first"]["person says fail"]
+
 
 @pytest.mark.parametrize("line", [
     "  - Answered by the maintainer on 2026-12-24: yes.", "  - The file is written as `utf-8-sig`.",
