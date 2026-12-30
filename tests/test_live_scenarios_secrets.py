@@ -149,10 +149,13 @@ def test_a_known_secret_is_removed_in_each_form(form: str) -> None:
 
 
 @pytest.mark.parametrize(("length", "removed"), [(8, True), (7, False)])
-def test_a_short_value_stays_since_ordinary_text_would_go_with_it(length: int, removed: bool) -> None:
+def test_a_short_value_stays_since_ordinary_text_would_go_with_it(
+    machine: tuple[dict[str, str], StandInGh], length: int, removed: bool,
+) -> None:
     """(C45)"""
     value = made_up("", length)
-    assert (value not in Known([Secret("SHORT", value)]).remove(f"a {value} b")[0]) is removed
+    known = Known.read({**machine[0], "DOOR_PIN_SECRET": value})
+    assert (value not in known.remove(f"a {value} b")[0]) is removed
 
 
 def test_a_secret_inside_another_leaves_nothing_behind() -> None:
