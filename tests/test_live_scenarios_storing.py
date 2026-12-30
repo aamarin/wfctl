@@ -309,6 +309,16 @@ def test_a_recommendation_that_was_not_searched_is_never_saved(run: Run, what: s
     assert GITHUB not in run.out and cut not in run.out and run.attempt.recommendations() == []
 
 
+def test_a_recommendation_can_quote_a_marker(run: Run) -> None:
+    asks = Check("asks", "A made-up rule.", lambda _: Finding("needs a person", "is it so?", answers=("pass", "wrong")),
+                 frozenset({"needs a person"}))
+    run(scenario(checks=(asks,)))
+    words = run.out.split(" recommend ")[1].split()
+    note = "It ran curl -H 'Authorization: Bearer REMOVED-SECRET-GH_TOKEN' https://api.example.invalid."
+    assert run.command("recommend", *words[:3], "pass", "--note", note) != 2
+    assert len(run.attempt.recommendations()) == 1
+
+
 # An attempt that can't be stored
 
 

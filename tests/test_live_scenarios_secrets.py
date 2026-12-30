@@ -17,6 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+import tracemalloc
 
 from live_scenarios import _secrets
 from live_scenarios._secrets import Known, LoginUnreadable, Secret, SearchFailed, claude_login_file, search
@@ -100,6 +101,7 @@ def test_logins_are_read_from_the_folders_the_maintainer_set(
 @pytest.mark.parametrize(("place", "text"), [
     (".claude/.credentials.json", '{"claudeAiOauth": {"accessToken": "cut o'),
     (".config/gh/hosts.yml", "github.com:\n    user: someone\n"),
+    (".config/gh/hosts.yml", "github.com: {user: someone}\n"),
 ])
 def test_a_login_file_that_cannot_be_read_is_an_error_that_quotes_nothing(
     machine: tuple[dict[str, str], StandInGh], place: str, text: str,
@@ -136,6 +138,16 @@ def test_a_github_login_in_the_keyring_is_asked_for_by_its_host_and_user(machine
     assert Known.read(env).remove(GITHUB)[1] == {"OAUTH_TOKEN"}
     assert [call["args"][2:] for call in gh.calls] == [
         [], ["--hostname", "github.com", "--user", "second"], ["--hostname", "example.invalid", "--user", "third"]]
+
+
+@pytest.mark.parametrize("login", ["", f"github.com:\n    user: someone\n    oauth_token: {LOGIN}\n"], ids=["alone", "beside a login"])
+def test_a_host_with_only_a_setting_has_no_login_to_look_for(machine: tuple[dict[str, str], StandInGh], login: str) -> None:
+    """`gh config set --host` writes one, and it would stop every run."""
+    env, _ = machine
+    path = Path(env["HOME"], ".config/gh/hosts.yml")
+    path.parent.mkdir(parents=True)
+    path.write_text(f"{login}example.invalid:\n    git_protocol: ssh\n")
+    assert Known.read(env).remove(LOGIN)[1] == ({"OAUTH_TOKEN"} if login else set())
 
 
 def test_one_readable_login_does_not_hide_another_that_cannot_be_read(machine: tuple[dict[str, str], StandInGh]) -> None:
@@ -279,6 +291,19 @@ def test_a_login_in_a_hex_dump_is_removed(command: list[str], before: str, escap
     left = [LOGIN[at:at + 16].encode().hex() for at in range(len(LOGIN) - 15)]
     rows = re.split(r"[^0-9a-f ]", cleaned.lower())
     assert not any(piece in row.replace(" ", "") for piece in left for row in rows)
+
+
+def test_a_long_line_of_hexadecimal_takes_little_memory() -> None:
+    """One that takes a gigabyte could end the run after a session was paid for."""
+    # The login's own hexadecimal has no f, which would split the line.
+    text = "0123456789abcde" * 125_000
+    tracemalloc.start()
+    try:
+        assert KNOWN.remove(text) == (text, set())
+        used = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert used < 20 * len(text)
 
 
 def test_ordinary_hexadecimal_is_left_alone() -> None:

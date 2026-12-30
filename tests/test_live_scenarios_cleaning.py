@@ -172,17 +172,32 @@ def test_common_token_formats_are_removed_with_no_known_value(raw: SavedAttempt,
     assert "after-1.tar.gz:repo/.git/config" in _holding(tmp_path / "clean", "REMOVED-SECRET-GITHUB-PAT")
 
 
+_COMMIT = "9f2c61d07be84a35c1fe0d92a7b6483e5d10c7fa"
+
+
 @pytest.mark.parametrize("command", [
     "curl -H 'Authorization: Bearer {}' https://api.example.invalid", "curl -u 'me:{}' https://api.example.invalid",
     "git clone https://me:{}@example.invalid/ledger", "export API_KEY='{}'",
+    f"export A={{}} B={_COMMIT}", f"deploy {{}} --commit={_COMMIT}", f"echo {{}},{_COMMIT}", f"echo '{{}}: {_COMMIT}'",
+    f"echo 'login {{}} sha: {_COMMIT}'",
 ])
 @pytest.mark.parametrize("secret", [SECRET, GITHUB], ids=["known", "GitHub"])
 def test_a_marker_is_not_taken_for_a_secret(raw: SavedAttempt, tmp_path: Path, secret: str, command: str) -> None:
-    """gitleaks reports whatever is in some places, such as a header, so a clean
-    attempt that was paid for would be thrown away."""
+    """gitleaks reports whatever is in some places, such as a header, and an ID
+    beside a word such as SECRET. A clean attempt that was paid for would be
+    thrown away."""
     say(raw, tool("Bash", "ok", command=command.format(secret)))
     assert _cleaned(raw, tmp_path / "clean")
     assert _holding(tmp_path / "clean", secret) == []
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_a_login_in_a_hex_dump_leaves_an_attempt_that_can_be_stored(raw: SavedAttempt, tmp_path: Path, seed: int) -> None:
+    """The first letters of a login stay beside a marker in the dump's text."""
+    login = made_up("ghp" + "_", 40, seed)
+    dump = subprocess.run(["xxd"], input=f"T={login}\n".encode(), capture_output=True, check=True).stdout.decode()
+    say(raw, tool("Bash", dump, command="xxd login.txt"))
+    assert _cleaned(raw, tmp_path / "clean", Known([Secret("GH_TOKEN", login, login=True)])) == ["GH_TOKEN"]
 
 
 def test_a_secret_beside_a_marker_is_still_found(raw: SavedAttempt, tmp_path: Path) -> None:
