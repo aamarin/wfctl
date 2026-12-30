@@ -2120,7 +2120,7 @@ def test_a_refused_save_can_be_why_a_review_has_no_round(tmp_path: Path) -> None
     attempt = nine(tmp_path, *steps, rounds=rounds)
     attempt.save_outcome(outcome(longest_gap=0.05, refused=[{
         "session": 1, "call": "r1", "tool": "Bash", "text": "wfctl review findings --report plan-review --file table.json",
-        "reason": "", "by": "rule", "later_success": False}]))
+        "reason": "", "by": "prompt", "later_success": False}]))
     chance, why = _look.chance_at(attempt, _only_check(9, "round-matches-report").find(attempt))
     assert chance != _look.HAD and "wfctl review findings" in why
 
