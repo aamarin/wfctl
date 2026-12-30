@@ -17,8 +17,8 @@ import subprocess
 import tarfile
 import tempfile
 import zlib
-from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +28,7 @@ from live_scenarios._starts import joined
 
 IN_HISTORY, SEARCH_FAILED = "secret in history", "search failed"
 SECRET_LEFT, NOT_WRITTEN = "secret left", "not written"
+UNSEARCHABLE = "unsearchable output"
 # The runner's own two, for an attempt that never got this far.
 NOT_SET_UP, BROKE_OFF = "not set up", "broke off"
 
@@ -39,6 +40,12 @@ class NotStored(Exception):
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
         self.reason = reason
+
+
+# What the list of removed names has for output that was left out, and what a
+# transcript has in its place.
+LEFT_OUT = "UNSEARCHABLE-OUTPUT"
+_IN_ITS_PLACE = f"REMOVED-{LEFT_OUT}"
 
 
 class Unreadable(Exception):
@@ -63,25 +70,37 @@ class Cleaned:
 
 
 def clean(raw: Path, to: Path, known: Known) -> Cleaned:
-    """Write a copy of `raw` with a marker in place of each secret. A file with
-    none is copied byte for byte."""
+    """Write a copy of `raw` with a marker in place of each secret, and of each
+    part of a transcript that can't be searched. A file with neither is copied
+    byte for byte."""
     try:
-        texts = list(dict.fromkeys(opened(raw)))
+        entries = list(_on_disk(raw))
+        texts = list(dict.fromkeys(_opened(entries)))
+        # This covers what's left out too, since a secret in it can also be somewhere else.
         known = known.also(search(each for text in texts for each in read_as(text.text)))
+        left_out = any(unsearchable(text.text) for text in texts)
+        if left_out:
+            entries = [_searchable(entry) for entry in entries]
+            texts = list(dict.fromkeys(_opened(entries)))
     except (Unreadable, SearchFailed, OSError):
         raise NotStored(SEARCH_FAILED) from None
+    if left_out and any(unsearchable(text.text) for text in texts):
+        raise NotStored(UNSEARCHABLE)
     if any(known.remove(text.text)[1] for text in texts if text.fixed):
         raise NotStored(IN_HISTORY)
-    copy = _Copy(raw, known)
+    copy = _Copy(entries, known)
     copy.write(to)
-    return Cleaned(sorted(copy.removed), known)
+    return Cleaned(sorted(copy.removed | ({LEFT_OUT} if left_out else set())), known)
 
 
 def verify(folder: Path, known: Known) -> None:
     """Open the clean copy from the start and search all of it again. The pass
     that removed the secrets can't check itself."""
     try:
-        texts = [each for text in dict.fromkeys(opened(folder)) for each in read_as(text.text)]
+        whole = list(dict.fromkeys(opened(folder)))
+        if any(unsearchable(text.text) for text in whole):
+            raise NotStored(UNSEARCHABLE)
+        texts = [each for text in whole for each in read_as(text.text)]
         left = any(known.remove(text)[1] for text in texts) or search(map(known.without_markers, texts))
     except (Unreadable, SearchFailed, OSError):
         raise NotStored(SEARCH_FAILED) from None
@@ -117,8 +136,17 @@ _PACK = re.compile(r"(pack/pack-[0-9a-f]{40})\.pack")
 # A line break or a tab that somebody wrote out, such as in `printf 'one\ntwo'`.
 _WRITTEN_BREAK = re.compile(r"\\+[nrt]([^\s\\]{16,})")
 # A terminal code, such as a color. It can be written out, as `\033[32m`, or
-# shown by `cat -v`, as `^[[32m`.
-_TERMINAL_CODE = re.compile(r"(?:\x1b|\\+(?:u001b|x1b|0?33|e)|\^\[)(?:\[[0-?]*[ -/]*[@-~]|[()][0-9A-Za-z])", re.I)
+# shown by `cat -v`, as `^[[32m`, and a program can drop its first character.
+_WRITTEN_CODE = re.compile(
+    r"(?:\\+(?:u001b|x1b|u\{1b\}|0?33|e)|\^\[|#x1b)[\[\]=78()]|\[[0-9][0-9;:]*m(?:[^\]]|$)", re.I)
+_CODE = re.compile(r"[\x07\x1b\x9b]")
+# A byte of a file that isn't text, such as a program. Any byte can be in one, so
+# one that looks like a code there isn't.
+_NOT_TEXT = re.compile("[\udc80-\udcff]")
+# Where a word diff's marks start and end.
+_MARKS = (("[-", "-]"), ("{+", "+}"))
+# The only files with parts that can be left out alone.
+_TRANSCRIPT = re.compile(r"session-\d+(?:-subagents/.+)?\.jsonl")
 _STRACE = re.compile(r"\\([0-7]{1,3}|.)")
 # Changing one of these would change a branch or a file name with it.
 _GIT_NAMES = ("HEAD", "packed-refs", "index")
@@ -355,21 +383,80 @@ def _encode(text: str) -> bytes:
 
 
 def read_as(text: str) -> Iterator[str]:
-    """The text, and what else it says to a person. A token pattern can miss a
-    value that's written with JSON's escapes, one with a terminal code in it or
-    beside it, or one that the letter of a written-out line break touches."""
+    """The text, and what else it says. A token pattern can miss a value that's
+    written with JSON's escapes, or one that the letter of a written-out line
+    break touches."""
     yield text
     inside = list(_strings(text, 3))
     if inside:
         yield "\n".join(inside)
-    # A code can be inside a token, or be all there is between two words.
-    plain = [_TERMINAL_CODE.sub(instead, line) for each in (text, *inside) if _TERMINAL_CODE.search(each)
-             for line in each.split("\n") if _TERMINAL_CODE.search(line) for instead in ("", "\n")]
-    if plain:
-        yield "\n".join(plain)
-    words = {word for each in (text, *inside, *plain) for word in _WRITTEN_BREAK.findall(each)}
+    words = {word for each in (text, *inside) for word in _WRITTEN_BREAK.findall(each)}
     if words:
         yield "\n".join(sorted(words))
+
+
+def unsearchable(text: str) -> bool:
+    """Whether the text can hide a token from both searches. A terminal code or
+    a word diff's mark can be inside a token, or be all there is between two
+    words. The runner doesn't try to read these the way a person does, since
+    there are too many kinds to know them all."""
+    return any(map(_has_code, (text, *_strings(text, 3)))) or _is_word_diff(text)
+
+
+def _has_code(text: str) -> bool:
+    return _WRITTEN_CODE.search(text) is not None or _CODE.search(text) is not None and _NOT_TEXT.search(text) is None
+
+
+def _is_word_diff(text: str) -> bool:
+    """Whether one line has both versions of a word, as in `[-old-]{+new+}`. Git
+    can also put each on a line of its own, and then ends them with `~`."""
+    for line in text.split("\n"):
+        if line == "~":
+            return True
+        if "~" not in line and not any(start in line for start, _ in _MARKS):
+            continue
+        # The marks of two separate fields aren't a pair.
+        fields = _fields(line)
+        if fields is None and any(0 <= line.find(start) < line.rfind(end) - 2 for start, end in _MARKS):
+            return True
+        if any(map(_is_word_diff, fields or ())):
+            return True
+    return False
+
+
+def _fields(line: str) -> list[str] | None:
+    """Every string in a line of JSON, or None for any other line."""
+    if line.lstrip()[:1] not in ("{", "["):
+        return None
+    try:
+        return list(_values(json.loads(line)))
+    except (ValueError, RecursionError):
+        return None
+
+
+def _searchable(entry: _Entry) -> _Entry:
+    """The entry, with a marker in place of each part of a transcript that can't
+    be searched. The checks run on both copies, so one that needs that part
+    finds something else and waits for a person."""
+    if entry.data is None or not _TRANSCRIPT.fullmatch(entry.path):
+        return entry
+    lines = _decode(entry.data).split("\n")
+    return replace(entry, data=_encode("\n".join(_with_markers(line) if unsearchable(line) else line for line in lines)))
+
+
+def _with_markers(line: str) -> str:
+    try:
+        return json.dumps(_marked(json.loads(line)))
+    except (ValueError, RecursionError):
+        return line
+
+
+def _marked(read: Any) -> Any:
+    if isinstance(read, dict):
+        return {key: _marked(value) for key, value in read.items()}
+    if isinstance(read, list):
+        return [_marked(value) for value in read]
+    return _IN_ITS_PLACE if isinstance(read, str) and unsearchable(read) else read
 
 
 def _strings(text: str, depth: int) -> Iterator[str]:
@@ -408,8 +495,8 @@ class _Copy:
 
     _ROUNDS = 10
 
-    def __init__(self, raw: Path, known: Known) -> None:
-        self._raw = raw
+    def __init__(self, entries: Sequence[_Entry], known: Known) -> None:
+        self._entries = entries
         self._known = known
         self.removed: set[str] = set()
         # What each changed file's old Git ID and SHA-256 are now.
@@ -417,12 +504,11 @@ class _Copy:
         self._changes: dict[bytes, bytes] = {}
 
     def write(self, to: Path) -> None:
-        entries = list(_on_disk(self._raw))
         # A report that records a plan's ID gets a new hash itself once that ID
         # is replaced, and another file can record that hash.
         for _ in range(self._ROUNDS):
             before = dict(self._ids)
-            copied = [(entry, None if entry.data is None else self._file(entry.path, entry.data)) for entry in entries]
+            copied = [(entry, None if entry.data is None else self._file(entry.path, entry.data)) for entry in self._entries]
             if self._ids == before:
                 break
         else:

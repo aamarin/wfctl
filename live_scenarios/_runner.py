@@ -331,7 +331,7 @@ def _keep(
         removed = _clean(attempt, clean, known, one, say)
         _cleaning.store(clean, run.folder_of(planned), partial_of(run))
         if removed:
-            say(f"{name} had secrets removed: {', '.join(removed)}")
+            say(f"{name} had text removed: {', '.join(removed)}")
     except NotStored as refused:
         reason = refused.reason
     except LoginUnreadable as unreadable:
@@ -352,7 +352,7 @@ def _keep(
 
 def _clean(attempt: SavedAttempt, to: Path, known: Known, one: Prepared, say: Callable[[str], None]) -> list[str]:
     """Write a clean copy with what the checks find in it, and search that copy
-    again. Gives the names of the secrets that were removed."""
+    again. Gives the names of what was removed."""
     cleaned = _cleaning.clean(attempt.folder, to, known)
     copy = SavedAttempt(to)
     copy.save_outcome({**(copy.outcome or {}), "removed": cleaned.removed})

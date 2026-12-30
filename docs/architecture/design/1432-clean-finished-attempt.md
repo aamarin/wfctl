@@ -33,6 +33,8 @@ Call a `clean` function in each method that writes, such as `add_event`, `save_s
 
 Every writer keeps writing plain files, but in a raw folder. After the last session, one pass in `_cleaning.py` walks every file in that folder, whatever its name. It opens each file by type, removes what `_secrets.py` finds, and writes the clean copy. It then opens the clean copy from the start and searches it again. If it can't open a file, the attempt isn't stored, so a new kind of file can stop a save but can't slip through one.
 
+Some output can hide a token from both searches, such as text with color codes or a word diff. If a transcript has it, the pass puts a marker in place of that whole field, since each line there is JSON with its own fields. The checks already run on the raw and the clean copy, so a check that needs the missing output finds something else and waits for a person. In any other file, the attempt isn't stored.
+
 A recommendation is the only new text added after an attempt is stored, so the runner searches it on its own and refuses one that holds a secret. A recheck reads only clean files, so what it adds needs no search.
 
 ## Diagram
@@ -44,6 +46,9 @@ The change this absorbs is a new kind of file. In the baseline, that takes one m
 ## Considered
 
 - **Clean each line as it arrives.** A secret would never reach the disk from the runner's own writers. We didn't choose this because outside programs still write their own files, and a secret split across two lines wouldn't be found.
+- **Read terminal codes and word diffs the way a person does.** This would keep that output. We didn't choose this because each fix missed another kind. In 249 made-up cases, 99 still had a secret, and 2 do with the output left out. The agent split the secret on purpose in both.
+- **Refuse every attempt with such output.** This is simpler. We didn't choose this because it refused 172 of the 249 cases, and leaving the output out refuses 9.
+- **Rely on settings that turn color off.** A session gets them, and they prevent most color. We didn't choose this alone because a command such as `git diff --color-words` ignores them.
 - **List the files to clean by name.** This is easy to read. We didn't choose this because a file missing from the list would be saved with no error.
 - **Let gitleaks read the folder directly.** It can open archives. We didn't choose this because it can't read Git objects in them, and a settings file the agent wrote there could turn its rules off.
 
@@ -52,14 +57,17 @@ The change this absorbs is a new kind of file. In the baseline, that takes one m
 1. Raw files with secrets are on the disk while a session runs. They're in a folder only the maintainer's account can read, and a one-line cleanup command deletes them if the runner dies.
 2. A runner that dies before the pass loses the attempt's evidence, even if every session finished.
 3. A file type the pass can't open loses the attempt. The tests need one example of each type an attempt saves.
+4. If an agent saves a colored log in the repository, the attempt is lost.
 
 ## Verification
 
 1. A test puts a made-up secret in every kind of file and finds none in the results.
 2. A test adds a file of an unknown type and expects that nothing is stored.
 3. A test syncs the state folder while a stand-in session runs and finds nothing from the attempt in it.
-4. A test puts `gitleaks:allow` and a `.gitleaks.toml` in an attempt and still finds the secret.
+4. A test puts color codes and word diffs in a transcript, and finds the marker, the rest of the line, and no token.
+5. A test puts `gitleaks:allow` and a `.gitleaks.toml` in an attempt and still finds the secret.
 
 ## Log
 
 - 2026-12-29  proposed  — #1432: one pass covers files the runner doesn't write
+- 2026-12-30  proposed  — #1432: output that can't be searched is left out instead of read as a person would

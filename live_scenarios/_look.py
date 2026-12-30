@@ -81,7 +81,7 @@ def changed_by_removal(raw: Iterable[Mapping[str, Any]], clean: Iterable[Mapping
     needs, and it would then give a pass by itself."""
     before = {one["check"]: one for one in raw}
     return [dict(one) if _same(before.get(one["check"]), one) else {
-        **one, "found": "needs a person", "evidence": "a removed secret changed what this check finds",
+        **one, "found": "needs a person", "evidence": "text that was removed changed what this check finds",
         "chance": "", "why": "", "answers": ["pass", "wrong"],
     } for one in clean]
 

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRun, step_id
-from live_scenarios._cleaning import BROKE_OFF, IN_HISTORY, NOT_SET_UP, NOT_WRITTEN, SEARCH_FAILED, SECRET_LEFT
+from live_scenarios._cleaning import BROKE_OFF, IN_HISTORY, NOT_SET_UP, NOT_WRITTEN, SEARCH_FAILED, SECRET_LEFT, UNSEARCHABLE
 from live_scenarios._look import BROKE, HAD, LOST, STOPS, because, look_again, shown as shown_call
 from live_scenarios._model import Check
 
@@ -38,6 +38,7 @@ NOT_STORED = {
     IN_HISTORY: "a secret is in its Git history or in a name",
     SEARCH_FAILED: "the search for secrets couldn't finish",
     SECRET_LEFT: "a secret was still in it after the removal",
+    UNSEARCHABLE: "it has output the search can't read, such as text with color codes",
     NOT_WRITTEN: "it couldn't be written to the state folder",
     NOT_SET_UP: "its first session couldn't be set up",
     BROKE_OFF: "part of its evidence was lost",
