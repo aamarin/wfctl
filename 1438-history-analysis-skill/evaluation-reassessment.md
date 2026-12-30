@@ -62,7 +62,7 @@ When the separate reader was asked which of these each nearby commit was, it pla
 ## What the results show less than we thought
 
 1. **Confirmed rules.** The scripted developer never gives a reason for any rule they confirm. No session could show that a developer's reasoning reaches the profile.
-2. **The approved descriptions.** The script approves by topic. In the first repeat, it approved a description that dropped the small-script exception, and turned down one with better evidence: "I'll accept a longer list of fields if it means each one has a single, clear meaning."
+2. **The approved descriptions.** The script approves by topic. In both repeats, the description it approved leaves out the small-script exception. In the second repeat, it turned down the one that covered that exception. In the first, it turned down one with better evidence: "I'll accept a longer list of fields if it means each one has a single, clear meaning."
 3. **The H6 exception in all three profiles.** It came from the answer sheet and not from the history. It names only commands, although pages read the clock too.
 4. **The first reader's agreement,** as described above.
 
