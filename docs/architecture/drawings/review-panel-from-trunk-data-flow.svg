@@ -76,12 +76,16 @@
   <text x="577" y="96" text-anchor="start" class="label">approved override</text>
   <rect x="538" y="80" width="22" height="20" class="threat-let-through"/>
   <text x="549" y="94" text-anchor="middle" class="threat-code">L3</text>
+  <rect x="511" y="80" width="22" height="20" class="threat-let-through"/>
+  <text x="522" y="94" text-anchor="middle" class="threat-code">L7</text>
   <path d="M225,165 H463" class="edge later" marker-end="url(#arrow)"/>
   <text x="344" y="148" text-anchor="middle" class="label">added reviewers and groups</text>
-  <rect x="320" y="155" width="22" height="20" class="threat-let-through"/>
-  <text x="331" y="169" text-anchor="middle" class="threat-code">L1</text>
-  <rect x="347" y="155" width="22" height="20" class="threat-let-through"/>
-  <text x="358" y="169" text-anchor="middle" class="threat-code">L2</text>
+  <rect x="306" y="155" width="22" height="20" class="threat-let-through"/>
+  <text x="317" y="169" text-anchor="middle" class="threat-code">L1</text>
+  <rect x="333" y="155" width="22" height="20" class="threat-let-through"/>
+  <text x="344" y="169" text-anchor="middle" class="threat-code">L2</text>
+  <rect x="360" y="155" width="22" height="20" class="threat-let-through"/>
+  <text x="371" y="169" text-anchor="middle" class="threat-code">L6</text>
   <path d="M225,225 H449" class="refused-edge"/>
   <text x="457" y="230" text-anchor="middle" class="refused-label">✗</text>
   <text x="337" y="208" text-anchor="middle" class="refused-label">fewer reviewers or another rubric</text>
@@ -123,13 +127,15 @@
   <circle cx="790" cy="385" r="12" class="threat-accepted"/>
   <text x="790" y="389" text-anchor="middle" class="threat-code">E1</text>
   <path d="M640,440 V505 H883" class="edge" marker-end="url(#arrow)"/>
-  <text x="780" y="482" text-anchor="middle" class="label">settings or copy not trusted</text>
+  <text x="766" y="462" text-anchor="middle" class="label"><tspan x="766" dy="0">settings or copy not trusted,</tspan><tspan x="766" dy="1.3em">or a required reviewer missing</tspan></text>
   <circle cx="740" cy="505" r="12" class="threat-caught"/>
   <text x="740" y="509" text-anchor="middle" class="threat-code">T9</text>
   <circle cx="767" cy="505" r="12" class="threat-caught"/>
   <text x="767" y="509" text-anchor="middle" class="threat-code">T10</text>
   <circle cx="794" cy="505" r="12" class="threat-caught"/>
   <text x="794" y="509" text-anchor="middle" class="threat-code">T11</text>
+  <circle cx="821" cy="505" r="12" class="threat-caught"/>
+  <text x="821" y="509" text-anchor="middle" class="threat-code">T17</text>
   <path d="M520,440 V498" class="edge" marker-end="url(#arrow)"/>
   <text x="510" y="474" text-anchor="end" class="label">saves the copy</text>
   <path d="M540,550 V618" class="edge later" marker-end="url(#arrow)"/>
