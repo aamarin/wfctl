@@ -340,7 +340,10 @@ def test_the_documented_commands_show_a_commit_as_it_was_made(tmp_path: Path, ch
         return git(tmp_path, "rev-parse", "HEAD").strip()
 
     def shown() -> list[str]:
-        return [_read(folder, "log", "-p"), *(_read(folder, "show", made) for made in commits)]
+        # `--all` also lists a note's own commit, which a scan doesn't open.
+        listed = re.split(r"^(?=commit )", _read(folder, "log", "-p"), flags=re.MULTILINE)
+        listed = [entry.strip() for entry in listed if entry[7:47] in commits]
+        return ["\n".join(listed), *(_read(folder, "show", made) for made in commits)]
 
     git(tmp_path, "init", "-q", "-b", "main")
     (tmp_path / "prices.py").write_text(prices, encoding="utf-8")
