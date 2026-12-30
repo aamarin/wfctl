@@ -7,7 +7,7 @@ This is an `evaluation`, the kind of scan file written when a branch runs no pip
 ## Session 2026-12-30
 
 - Verdict: satisfied
-- Scope: pytest 9.1.1 and `pytest-xdist` 3.8 on Python 3.13, with this branch at 76d72445. The work used two of the four allowed full runs. Every experiment used its own temp folder.
+- Scope: pytest 9.1.1 and `pytest-xdist` 3.9.0 on Python 3.13, with this branch at 76d72445. The work used two of the four allowed full runs. Every experiment used its own temp folder.
 - Load: the machine was shared. No other test run overlapped with finding 1, where the load average was 5 - 8, or finding 4, where it fell from 26 to 8 after the test files were copied. Another worktree's full run overlapped with most of the second full run (load 7 - 16) and all the light runs (load 10 - 11), so their total times aren't clean. A timing plugin measured the cleanup separately from the tests.
 - Detail: this branch ran no pipeline step, so the results are in this file. The maintainer keeps the raw data and scripts privately.
 
