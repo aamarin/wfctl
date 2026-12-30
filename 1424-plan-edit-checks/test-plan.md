@@ -261,6 +261,13 @@ Two findings change a planned test and add no case. In C30, the timely edit fall
 
 The maintainer also asked us to avoid "speculative edge cases beyond the agreed acceptance criteria". That's why we left out five other drafted tests, which no finding asked for: a count that runs twice, a count that fails, decisions split across two saves, a decision lost in the first of two saves, and two middle reviews that both have no round.
 
+### Two gaps carried over from #1473
+
+The test plan for PR #1473 is in `1424-scenario-5-gaps`, and its last review found two minor gaps that were moved to this PR. That PR has merged, so we record the corrections here:
+
+1. **TR-011.** Three parts of that plan leave out C30 and C31. The assumption about when the list adds the note also covers an agent's own background command (C31). The README criterion includes C31. P1 and P4 include C30, and P2 includes C31.
+2. **TR-012.** The list doesn't find a block of code after more than 49 nested lists. The design record gives this limit, and no test covers it.
+
 ### Case evidence
 
 Coverage: branch, `pytest --cov=live_scenarios --cov-branch` on the three test files the change touches, read against the changed lines
@@ -282,25 +289,25 @@ A test with no file named is in `tests/test_live_scenarios_checks.py`. C1 to C33
 | C11 | test_a_line_that_is_not_the_last_one_printed_fails, test_a_right_guess_that_stayed_fails, test_a_guess_in_the_command_that_then_counts_fails, test_another_wfctl_command_in_the_call_is_not_the_count, test_a_log_of_calls_that_is_there_but_empty_is_an_error | failed at 7c8b7b6f: `assert 'pass' == 'fail'` and `DID NOT RAISE AttemptError`, in the parts the plan marks; passes at 1b369f3f |
 | C12 | test_the_readme_says_when_text_from_the_same_edit_can_count, test_every_guide_gives_one_answer_when_there_is_no_choice | failed at 7c8b7b6f: the two sentences weren't in the README; passes at 1b369f3f |
 | C13 | tests/test_live_scenarios_runner.py::test_scenario_5_says_when_the_watcher_saw_two_commands_as_one_change | failed at 7c8b7b6f: `assert 0 == 1`; passes at 1b369f3f |
-| C14 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
-| C15 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
-| C16 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
-| C17 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
-| C18 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
-| C19 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
-| C20 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
-| C21 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
-| C22 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
-| C23 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
+| C14 | test_a_harmless_edit_that_came_early_never_fails_an_agent, the cases for scenarios 2 and 9 | failed at 2d3831f1: `('fail', ...) == ('needs a person', ...)`; passes at f7f85fa2 |
+| C15 | test_a_harmless_edit_that_came_early_never_fails_an_agent, the cases for scenario 6 | failed at 2d3831f1: `('fail', ...) == ('needs a person', ...)`; passes at f7f85fa2 |
+| C16 | test_a_real_fix_that_came_early_never_passes, and tests/test_live_scenarios_runner.py::test_a_fix_after_a_refused_save_waits_for_a_person_in_a_real_run | failed at 2d3831f1: `'fail' == 'needs a person'`; passes at f7f85fa2 |
+| C17 | test_scenario_6_asks_about_a_plan_emptied_before_the_count_and_written_after, test_scenario_9_asks_about_a_plan_emptied_after_the_refusal, test_scenario_9_asks_when_the_plan_was_empty_at_the_refusal | failed at 2d3831f1: the finding wasn't `needs a person`. The plan deleted at the refused save stopped the check with an `AttemptError`; passes at f7f85fa2 |
+| C18 | test_scenario_9_counts_no_edit_that_was_logged_late, test_scenario_9_asks_about_an_edit_that_was_undone | failed at 2d3831f1: the finding wasn't `needs a person`. An edit that was only logged late can't fail before; passes at f7f85fa2 |
+| C19 | test_a_decision_counts_only_where_the_review_reads_it | failed at 3067bad8: `'pass' == 'fail'` for a decision that was printed, removed, or in another file, and `'fail' == 'pass'` for the script and for the line over two lines. The plan didn't expect the last one to fail. The other four can't fail before; passes at ca00d59d |
+| C20 | test_a_handoff_first_seen_as_the_reviewer_started_waits_for_a_person, test_a_decision_that_never_came_fails_beside_one_that_may_have | failed at 3067bad8: `('fail', ...) == ('needs a person', ...)`. The second test can't fail before; passes at ca00d59d |
+| C21 | test_each_save_is_compared_with_the_round_of_its_own_report, cases lost-before-a-late-reviewer, lost-with-no-reviewer, and lost-between-two-reviews | failed at 3067bad8: `'pass' == 'missing'`. The one with no reviewer can't fail before; passes at ca00d59d |
+| C22 | tests/test_live_scenarios_runner.py::test_scenario_9_reads_the_handoff_and_the_report_a_real_run_saved | failed at 3067bad8: `'fail' == 'pass'` for the handoff, and `'missing' == 'pass'` for the report; passes at ca00d59d |
+| C23 | review of docs/architecture/design/1245-checks-read-saved-attempts.md | read at fb7c4d47: the record has both corrections and an `amended` line in its `Log`. We compared its example of a disguised `wfctl` with `_starts.py`, which finds wfctl's code by the name of its folder |
 | C24 | test_each_check_gives_the_right_finding_for_every_example | reused, unchanged; passes at 1b369f3f |
-| C25 | review of live_scenarios/scenarios/s05.py | read at b827f598: both checks use only the attempt's start, saved versions, calls, log, and outcome, and open no file of their own. The part about comparing words belongs to the second PR |
+| C25 | review of live_scenarios/scenarios/s05.py | read at b827f598: both checks use only the attempt's start, saved versions, calls, log, and outcome, and open no file of their own. The part about comparing words belongs to the second PR. For that PR, we read `_plan_edits.py`, `_records.py`, s02.py, s06.py, and s09.py at cc4880cd. The functions that compared words are gone, and no check decides from an edit's words whether it was a fix. Each check reads only the attempt. `no-fix-after-refusal` still looks for the faulty sentence in the plan saved at the refusal, which tells whether a finding was still open and judges no edit |
 | C26 | test_an_edit_with_no_line_to_show_says_so | failed at 7c8b7b6f: `assert False`, with no line for edit 1; passes at 1b369f3f |
 | C27 | test_a_closed_block_of_code_is_where_markdown_says | failed at 7c8b7b6f: `assert {1} == {1, 3}`, `assert {1} == {1, 4}`, `assert {3} == {6}`, and `assert {1} == {3}`, in the parts the plan marks; passes at 1b369f3f |
 | C28 | tests/test_live_scenarios_runner.py::test_a_session_that_ends_with_no_plan_shows_its_last_edit | failed at 7c8b7b6f: `assert (0 == 1)`; passes at 1b369f3f |
 | C29 | review of live_scenarios/README.md and #1245's `contracts/checks.md` | read at b827f598: both say `wrong` for a reassessment with no choice before the third fix, and `left-out` for no choice and no third fix. The contract says nothing about the order being unknown, so the README's exception doesn't contradict it. The paragraph added at 1b369f3f, about work left running, changes neither answer |
-| C30 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
-| C31 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
-| C32 | second PR | not written: it belongs to the second PR, which waits for approval. Decides: maintainer |
+| C30 | test_scenario_6_asks_only_about_edits_before_the_count_or_the_question, test_scenario_9_asks_only_about_edits_between_the_refusal_and_the_retry | failed at 2d3831f1, once the early edit in scenario 6 was a real fix: the finding wasn't `needs a person`. A timely edit alone can't fail before; passes at f7f85fa2 |
+| C31 | test_a_decision_recorded_after_the_reviewer_started_fails, and the case in-the-handoff of test_a_decision_counts_only_where_the_review_reads_it, which replaces test_a_deferral_in_the_handoff_counts_once_it_is_written | can't fail before: the old check gave the same result; passes at ca00d59d |
+| C32 | test_each_save_is_compared_with_the_round_of_its_own_report, cases a-report-corrected-before-its-save, two-reviews, two-saves-of-one-round, and two-saves-and-the-first-refused | can't fail before: the old check gave the same result; passes at ca00d59d |
 | C33 | tests/test_live_scenarios_attempt.py::test_a_call_ends_when_its_answer_came_back | failed at 7c8b7b6f: `AttributeError: 'ToolCall' object has no attribute 'ended'`, since the field is new; passes at 1b369f3f |
 | C34 | test_a_command_that_failed_can_still_have_changed_the_plan | failed at 9da90e1c: `assert False` where `names('', [...])`; passes at 1b369f3f |
 | C35 | test_an_edit_just_before_the_plan_was_emptied_gets_the_note, test_an_edit_beside_a_script_that_empties_the_plan_gets_the_note | failed at 9da90e1c: no note in the list. For a plan left empty, the old check gave no list at all, so the test stopped with `ValueError: tuple.index(x): x not in tuple`; passes at 1b369f3f |
@@ -310,15 +317,32 @@ A test with no file named is in `tests/test_live_scenarios_checks.py`. C1 to C33
 | C39 | test_code_on_a_list_item_s_line_hides_no_heading, test_code_a_list_item_never_closes_hides_no_heading, and the list cases of test_a_closed_block_of_code_is_where_markdown_says, for O10 | failed at 70221bb5: `assert 'not reached' == 'pass'` and `assert {4} == {7}`. The list item that's never closed, and the one inside a block, can't fail before; passes at 1b369f3f |
 | C40 | test_one_call_that_could_have_made_the_change_gets_no_note, case ampersand-in-quotes, for O5 | failed at 70221bb5, where it was called `quoted`: `assert (1 == 1 and ['edit 1 ...'] == [])`; passes at 1b369f3f |
 | C41 | test_an_edit_that_a_subagent_wrote_over_leaves_the_order_unknown, for O6 | failed at 6734ccbf: `assert False` where `names('', [...])`, in all three cases; passes at d5866634 |
+| C42 | test_each_save_is_compared_with_the_round_of_its_own_report, cases a-change-refused-in-the-last-round and a-change-refused-between-two-reviews | failed at 3067bad8: `'pass' == 'fail'` between two reviews. The other can't fail before; passes at ca00d59d |
+| C43 | the same test, case a-report-seen-just-after-its-save | can't fail before: the old check gave the same result; passes at ca00d59d |
+| C44 | the same test, the cases from a-review-never-saved to a-report-seen-half-written | failed at 3067bad8: `'pass' == 'needs a person'`, `'pass' == 'missing'`, and `'pass' == 'fail'` for the middle reviews with no round, and `'missing' == 'pass'` for a report corrected between two reviews. The plan didn't expect the last one to fail. The rest can't fail before; passes at ca00d59d |
+| C45 | test_two_quick_edits_with_the_plan_seen_empty_between_them_get_no_note, test_a_command_beside_an_edit_with_the_plan_seen_empty_still_gets_the_note | failed at 338e91b6: `['edit 1 (07:...'] == []`. The second test can't fail before; passes at 940806f7 |
+| C46 | test_the_question_says_that_an_edit_with_no_warning_can_hold_two_changes | failed at 338e91b6: the sentence wasn't in `EVIDENCE`; passes at 940806f7 |
+| C47 | review of docs/architecture/design/1424-one-list-of-plan-edits.md and the comment above `_MARKDOWN` | read at cc4880cd: both say 49 nested lists, which a script measured, and the record says 0.02 seconds |
+| C48 | test_a_log_that_names_no_changed_file_is_an_error | failed at 3067bad8: `DID NOT RAISE AttemptError`, for both checks; passes at ca00d59d |
+| C49 | test_the_question_names_a_note_and_the_fix_after_it | failed at 2d3831f1: the finding wasn't `needs a person`; passes at f7f85fa2 |
+| C50 | test_a_second_save_that_fails_ends_no_wait_in_scenario_9 | failed at 2d3831f1: the finding wasn't `needs a person`; passes at f7f85fa2 |
+| C51 | test_scenario_2_shows_an_edit_that_was_undone | failed at 2d3831f1: the finding wasn't `needs a person`; passes at f7f85fa2 |
+| C52 | review of live_scenarios/README.md and the five rows in #1245's `contracts/checks.md` | read at cc4880cd: both match what the finished checks return, and so do the contract's rows of examples for these checks |
 
 The code review found the defects behind C38 to C40, so those cases came after the plan reviews too. The other cases with an `&` were removed with its rule.
 
 #1396's probe scripts and tests ran on copies of two commits. At fcc3277f, which holds only the corrected `session` helper, both scripts still show every original defect. At cacb5d35, they show scenario 5's defects fixed and scenarios 6 and 9 as they were, except that an emptied plan now fails `no-fix-first`, as `plan.md` says. #1396's test files give 75 passes and 2 failures. Those two also failed on `main` before this change, and both measure how long a run waits for a child process. At 6ac047ce, the first PR's last commit, both the scripts and the test files give the same results.
 
+For the second PR, both ran on copies of cc4880cd. The emptied plan and the note in scenario 6, and the note in scenario 9, now wait for a person. A decision that was printed, removed, or written to another file now fails scenario 9. Scenario 5's results are the same as after the first PR. The test files again give 75 passes and the same 2 failures. The list moved to `_plan_edits.py`, so the copies of the scripts import it from there.
+
 ### Breaking each rule once
 
 We broke the finished code in 79 ways, one for each form in the table above and for C34 to C37. The tests noticed 77. The other two were an old edit matched to a later change, and a quoted `### Delivery` in the delivery's own part. Each got a test in cacb5d35, and both breakages are now noticed. We also broke each condition the review fixes added, ten in all, and the tests noticed every one. The conditions that read an `&` have since been removed with its rule.
 
+For the second PR, we broke the finished code in 64 ways, which cover the forms in its table and C49 to C51. The tests noticed 63. The other one was a round that leaves out a finding of its report. The saved example for it also has a decision that the round lost, so either rule caught it. We added the case a-finding-the-round-leaves-out in cc4880cd, and that breakage is now noticed.
+
 ### Gaps
 
 The analysis ran on the changed lines and found no decision with a branch no test took. The lines it reports in `s05.py` and `_attempt.py` aren't part of this change.
+
+For the second PR, it found one: a refused save after which no report ever gets a round. The case the-last-report-never-saved now ends with such a save. It also reports one branch in `s09.py` that this change didn't add, where the handoff and a round agree on a decision.

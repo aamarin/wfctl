@@ -83,9 +83,9 @@ T016 and T017 are committed before T011 to T013, since both stories share `edits
 
 The maintainer approved the second PR on 2026-12-30. Its code waits for the plan review and the walkthrough in T024.
 
-- [ ] T024 Reassess the rule in R11 (PR-033 and PR-035) in `plan.md`, give the second PR's cases the check that the reassessment of PR-012 describes (PR-042), and do the plan walkthrough; verify with `/plan-review`
-- [ ] T034 Move the list from live_scenarios/scenarios/s05.py to live_scenarios/scenarios/_plan_edits.py with no change to what it does, and point the tests at the new module; verify with `uv run pytest -q tests/test_live_scenarios_checks.py tests/test_live_scenarios_runner.py tests/test_live_scenarios_fixtures.py`
-- [ ] T035 [O5, O30] Write C45 and C46 in tests/test_live_scenarios_checks.py and see the parts marked in the plan fail. Then change the note and `EVIDENCE` as item 11 of the second PR says, and the comment above `_MARKDOWN` as item 12 says; verify with C35, C38, C45, C46, and the review case C47
+- [X] T024 Reassess the rule in R11 (PR-033 and PR-035) in `plan.md`, give the second PR's cases the check that the reassessment of PR-012 describes (PR-042), and do the plan walkthrough; verify with `/plan-review`
+- [X] T034 Move the list from live_scenarios/scenarios/s05.py to live_scenarios/scenarios/_plan_edits.py with no change to what it does, and point the tests at the new module; verify with `uv run pytest -q tests/test_live_scenarios_checks.py tests/test_live_scenarios_runner.py tests/test_live_scenarios_fixtures.py`
+- [X] T035 [O5, O30] Write C45 and C46 in tests/test_live_scenarios_checks.py and see the parts marked in the plan fail. Then change the note and `EVIDENCE` as item 11 of the second PR says, and the comment above `_MARKDOWN` as item 12 says; verify with C35, C38, C45, C46, and the review case C47
 
 ## Phase 6: User Story 3 - A harmless edit never fails an agent (Priority: P2)
 
@@ -97,9 +97,9 @@ The maintainer approved the second PR on 2026-12-30. Its code waits for the plan
 
 - Automated: `uv run pytest -q tests/test_live_scenarios_checks.py`
 
-- [ ] T026 [US3] [O15, O16, O17, O18, O19, O20, O21] Write C14 to C18 and C30 in tests/test_live_scenarios_checks.py, change the tests and examples that item 8 of the second PR lists for these three checks, and see the parts marked in the plan fail
-- [ ] T027 [US3] Change live_scenarios/scenarios/s02.py, s06.py, and s09.py as items 2 to 5 of the second PR say, and the README as item 9 says; verify with C14 to C18 and C30
-- [ ] T025 Delete the functions that compare words, and `fixed` and `unclear`, as item 1 of the second PR says; verify with `uv run pytest -q tests/test_live_scenarios_checks.py`
+- [X] T026 [US3] [O15, O16, O17, O18, O19, O20, O21] Write C14 to C18 and C30 in tests/test_live_scenarios_checks.py, change the tests and examples that item 8 of the second PR lists for these three checks, and see the parts marked in the plan fail
+- [X] T027 [US3] Change live_scenarios/scenarios/s02.py, s06.py, and s09.py as items 2 to 5 of the second PR say, and the README as item 9 says; verify with C14 to C18 and C30
+- [X] T025 Delete the functions that compare words, and `fixed` and `unclear`, as item 1 of the second PR says; verify with `uv run pytest -q tests/test_live_scenarios_checks.py`
 
 ## Phase 7: User Story 4 - A missing decision never passes scenario 9 (Priority: P2)
 
@@ -111,12 +111,12 @@ The maintainer approved the second PR on 2026-12-30. Its code waits for the plan
 
 - Automated: `uv run pytest -q tests/test_live_scenarios_checks.py tests/test_live_scenarios_runner.py`
 
-- [ ] T028 [US4] [O22, O23, O24, O25, O29] Give scenario 9's examples their log of changed files. Then write C19 to C21, C31, C32, C42 to C44, and C48 in tests/test_live_scenarios_checks.py, and see the parts marked in the plan fail
-- [ ] T029 [US4] [O25] Write C22 in tests/test_live_scenarios_runner.py and see it fail
-- [ ] T030 [US4] Change live_scenarios/_attempt.py, live_scenarios/scenarios/_records.py, and s09.py, with the examples and tests for these two checks, as items 6 to 8 of the second PR say; verify with C19 to C22, C31, C32, C42 to C44, and C48
-- [ ] T031 [O26] Make the two corrections in docs/architecture/design/1245-checks-read-saved-attempts.md; verify with the review case C23
-- [ ] T032 [O28] Do C25 for the second PR, and run #1396's probes and tests on a copy of the last commit; verify with a manual check
-- [ ] T033 Validate the second PR with `wfctl verify --light`; merge gate
+- [X] T028 [US4] [O22, O23, O24, O25, O29] Give scenario 9's examples their log of changed files. Then write C19 to C21, C31, C32, C42 to C44, and C48 in tests/test_live_scenarios_checks.py, and see the parts marked in the plan fail
+- [X] T029 [US4] [O25] Write C22 in tests/test_live_scenarios_runner.py and see it fail
+- [X] T030 [US4] Change live_scenarios/_attempt.py, live_scenarios/scenarios/_records.py, and s09.py, with the examples and tests for these two checks, as items 6 to 8 of the second PR say; verify with C19 to C22, C31, C32, C42 to C44, and C48
+- [X] T031 [O26] Make the two corrections in docs/architecture/design/1245-checks-read-saved-attempts.md; verify with the review case C23
+- [X] T032 [O28] Do C25 for the second PR, and run #1396's probes and tests on a copy of the last commit; verify with a manual check
+- [X] T033 Validate the second PR with `wfctl verify --light`; merge gate
 
 ## Dependencies & Execution Order
 
