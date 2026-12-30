@@ -210,11 +210,11 @@ The developer gives you both files and tells you that a decision behind the prof
 
 1. Use the evidence file to find every entry that rests on that decision. Add each description of how they think that names one of those entries.
 2. Take all of them out of `SKILL.md` right away, and say which ones you took out. Don't ask first. Guidance that rests on someone else's decision is no longer active, and taking it out adds nothing new. Change nothing else. If no entry is left, delete `SKILL.md`.
-3. Update the evidence file: who made the decision, and that it no longer counts.
-4. Before you open a repository, repeat the ones in the evidence file's scope, and say that everything you read goes to the model that's running this session. Wait for a yes, even if you scanned them earlier. Without one, open nothing. An entry can then come back only as the developer's own statement. After a yes, use only the commands in "Read without changing anything", and run its checks first.
+3. Update the evidence file now, so that both files agree even if you stop here. Write who made the decision, and that it no longer counts. For each entry you took out, say so in the candidates and the saved entries, and list the commit IDs still behind it.
+4. Before you open a repository, repeat the ones in the evidence file's scope, and say that everything you read goes to the model that's running this session. Wait for a yes, even if you scanned them earlier. After a yes, use only the commands in "Read without changing anything", and run its checks first. If there's no yes, or your Git fails its check, open nothing. An entry can then come back only as the developer's own statement.
 5. Check the decisions that are left. With at least three, propose the entry again as in step 5 of a scan. With fewer, it can come back only as the developer's own statement.
-6. If they want an entry or a description back, write the new text to `draft.md`, print the whole file, and wait for a yes. Then copy and compare it as in step 6 of a scan.
-7. Update the candidates and the saved entries in the evidence file, whether or not anything came back. For each entry that changed, write its kind, the commit IDs still behind it, and the developer's answer in their words. The next correction starts from this list.
+6. If they want an entry or a description back, start `draft.md` over. Copy the current `SKILL.md` into it, or write the opening again if you deleted the file. The old draft still has everything you took out. Add only what's coming back, and then follow items 2 to 5 of "The profile" in the folder that holds their two files.
+7. For each entry that came back, update the candidates and the saved entries again, with its kind and the developer's answer in their words. The next correction starts from this list.
 
 This is the only time a saved profile changes. A new scan always writes to a new folder.
 
