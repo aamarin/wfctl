@@ -19,6 +19,10 @@ _SSH = re.compile(r"(?:[^/:]*@)?([^/@:]+):(?!//)(.+)")
 _REPOSITORY = re.compile(r"\w[\w.-]*/[\w.-]+")
 
 
+class _NoAnswer(Exception):
+    """Git failed, so nobody knows where a push would go."""
+
+
 @dataclass(frozen=True)
 class Destination:
     # What the plan says.
@@ -30,7 +34,11 @@ class Destination:
 def check(state: Path) -> Destination:
     """Ask Git for every address a push from `state` could go to, and GitHub
     whether each one is private. Any other answer counts as public."""
-    places = sorted({_place(address) for address in _addresses(state)})
+    try:
+        places = sorted({_place(address) for address in _addresses(state)})
+    except _NoAnswer:
+        problem = "Results can't be stored: Git can't say where the state folder can be pushed"
+        return Destination(problem, problem)
     if not places:
         return Destination("Results stay on this machine, since the state folder has nowhere to push")
     for host, path in places:
@@ -58,7 +66,16 @@ def _git(state: Path, *args: str) -> list[str]:
     folder = next(folder for folder in (state, *state.parents) if folder.is_dir())
     # These would name another repository than the one the folder is in.
     env = {name: value for name, value in os.environ.items() if name not in ("GIT_DIR", "GIT_WORK_TREE")}
-    return subprocess.run(["git", "-C", str(folder), *args], env=env, capture_output=True, text=True).stdout.splitlines()
+    try:
+        ran = subprocess.run(["git", "-C", str(folder), *args], env={**env, "LC_ALL": "C"}, capture_output=True, text=True)
+    except OSError:
+        raise _NoAnswer from None
+    # `git config` exits 1 when nothing matches. A folder in no repository has
+    # nowhere to push. After any other error, there could be an address.
+    nothing = args[0] == "config" and ran.returncode == 1 or "fatal: not a git repository" in ran.stderr
+    if ran.returncode != 0 and not nothing:
+        raise _NoAnswer
+    return ran.stdout.splitlines()
 
 
 def _place(address: str) -> tuple[str, str]:
@@ -71,12 +88,13 @@ def _place(address: str) -> tuple[str, str]:
 def _why_not(host: str, path: str) -> str | None:
     if host != "github.com":
         return "isn't on GitHub"
-    # `GH_HOST` would ask another server about a repository of the same name.
+    # `GH_HOST`, or a login for only one other server, would ask that server
+    # about a repository of the same name.
     env = {name: value for name, value in os.environ.items() if name != "GH_HOST"}
     try:
         if not _REPOSITORY.fullmatch(path):
             return "can't be checked"
-        ran = subprocess.run(["gh", "repo", "view", path, "--json", "visibility"], env=env, capture_output=True,
+        ran = subprocess.run(["gh", "repo", "view", f"{host}/{path}", "--json", "visibility"], env=env, capture_output=True,
                              text=True, timeout=30)
         visibility = str(json.loads(ran.stdout)["visibility"]).lower() if ran.returncode == 0 else ""
     except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
