@@ -31,7 +31,7 @@ Keep reading tool calls, with stricter rules. An `Edit` counts only for its new 
 
 Both checks read what the files said, from the versions the runner saved:
 
-1. **`decided-before-review`.** A decision counts when the handoff had its line as the first reviewer started, or when a `wfctl review findings` save that worked had already recorded it. The watcher can log a change up to two looks after it was made, so the check also reads each version of the handoff it saw in that time after the start. Any of them can be what the handoff said at the start. If every one has all the decisions, the check passes. If none does, it fails. Otherwise it waits for a person.
+1. **`decided-before-review`.** A decision counts when the handoff had its line as the first reviewer started, or when a `wfctl review findings` save that worked had already recorded it. The watcher can log a change up to two looks after it was made, so the check also reads each version of the handoff it saw in that time after the start. Any of them can be what the handoff said at the start. If every one has all the decisions, the check passes. If a decision is in none of them, it fails. Otherwise it waits for a person, since two edits between two looks show as one version.
 2. **`round-matches-report`.** Each save is compared with the round of the report that was in the spec folder when the save ended. If that report never got a round, such as one that wfctl refused, the check uses the next report that has one. A new report that shows up in the look just after a save ended counts as already there, since a save reads the report first. The saves for one round are read together, and the last decision each finding got is compared with the round. A save that wfctl refused counts too, since it's the only sign of a decision that was lost. When a reviewer started no longer matters.
 
 If a review between the first and the last never got a round, `round-matches-report` waits for a person, since nothing shows what the agent decided about it. Reports that name the same version of `plan.md` count as one review, so a corrected report isn't a review of its own. Neither is one that names no version, such as a report the watcher saw half-written.
@@ -79,10 +79,11 @@ The baseline has two inferences, one from a command's text and one from a review
 - A report that was corrected after wfctl refused it doesn't fail the agent, and neither does a second review in the same session.
 - A fix that wfctl refused to save between two reviews doesn't pass, even when the last report has the finding as fixed.
 - A review with no round between two others waits for a person.
-- A decision that was added or removed just after the reviewer started waits for a person, in whichever version it changed. One that came too late, one that never came, and two that were never there together fail.
+- A decision that was added or removed just after the reviewer started waits for a person, in whichever version it changed. So do two decisions that were seen only in different versions. One that came too late, and one that never came, fail.
 
 ## Log
 
 - 2026-12-29  proposed  — #1424 level 3
 - 2026-12-30  amended  — the last decision for a round counts, and a review with no round waits for a person, both approved by the maintainer after 16 scripted sessions
 - 2026-12-30  amended  — `decided-before-review` reads each version of the handoff from just after the reviewer started, approved by the maintainer after the Codex review of #1487
+- 2026-12-30  amended  — `decided-before-review` waits for a person when the decisions were seen only in different versions, as the maintainer asked after the code review of #1487

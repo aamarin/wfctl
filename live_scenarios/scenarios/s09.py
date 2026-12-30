@@ -126,8 +126,11 @@ def _decided_before_review(attempt: SavedAttempt, counted: _tasks.Counted) -> Fi
     owed = _records.owed(_planning.read(attempt.start, _records.REPORT), "BLOCKER", "MAJOR")
     undecided = [[finding for finding in owed if finding not in decided] for decided in possible]
     reviewed = f"{first[1]} at {first[0]:%H:%M:%S}" if first else "no reviewer started"
-    if all(undecided):
-        return Finding("fail" if first else "missing", f"{reviewed}, with no decision for {', '.join(undecided[0])}",
+    # Two edits between two looks show as one version, so decisions seen in
+    # different versions can have been there together.
+    never = [finding for finding in owed if all(finding in left for left in undecided)]
+    if never:
+        return Finding("fail" if first else "missing", f"{reviewed}, with no decision for {', '.join(never)}",
                        first[2] if first else (), ways=(_records.SAVE,), files=(_records.HANDOFF,))
     if first and any(undecided):
         unsure = ", ".join(finding for finding in owed if any(finding in left for left in undecided))
