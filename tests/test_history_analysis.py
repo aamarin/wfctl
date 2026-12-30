@@ -310,6 +310,30 @@ def test_a_missing_file_starts_no_program(tmp_path: Path, setting: str, value: s
         assert ran.exists(), "a program that never runs can't show that the page stops it"
 
 
+def test_a_folder_inside_a_repository_is_not_read_as_one(tmp_path: Path) -> None:
+    """Git looks in the folders above when a folder has no repository of its own.
+    A developer who names an unpacked copy inside a private repository would
+    have that repository's history sent to the model, and nothing would fail."""
+    def printed(folder: Path) -> str | None:
+        block = _page_block("git -C <repository> rev-parse --show-prefix").replace("<repository>", shlex.quote(str(folder)))
+        env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+        done = subprocess.run(["bash", "-c", block], capture_output=True, text=True, env=env | {"LC_ALL": "C"})
+        return None if done.returncode else done.stdout.strip()
+
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    outer, bare, worktree = tmp_path / "outer", tmp_path / "bare.git", tmp_path / "worktree"
+    (outer / "unpacked").mkdir(parents=True)
+    git(outer, "init", "-q", "-b", "main")
+    git(outer, "commit", "-q", "--allow-empty", "-m", "Start", env=who)
+    git(outer, "worktree", "add", "-q", "--detach", str(worktree))
+    git(tmp_path, "clone", "-q", "--bare", str(outer), str(bare))
+
+    assert printed(outer / "unpacked") == "unpacked/"
+    assert printed(tmp_path) is None, "a folder with no repository around it is an error"
+    for repo in (outer, bare, worktree):
+        assert printed(repo) == "", "a repository the developer named can still be read"
+
+
 def test_the_page_never_has_an_agent_redo_a_merge() -> None:
     """Redoing a merge can start a merge program, a filter, or a submodule's
     download. The page once named the options to avoid and missed
