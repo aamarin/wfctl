@@ -35,8 +35,11 @@ _SECRET_NAME = re.compile("TOKEN|KEY|SECRET|PASSW|PASSPHRASE|CREDENTIAL|AUTH|COO
 # Removing a shorter value would take ordinary text with it.
 _SHORTEST = 8
 # The start that every Claude login shares has 13 characters, so a mention of
-# the format stays.
-_PIECE = 16
+# the format stays. Encoded, that start is 18 characters of base64 and 26 of
+# hexadecimal, so a piece of either has to be longer.
+_PIECE, _BASE64_PIECE, _HEX_PIECE = 16, 20, 28
+# These hold a login too, and nothing else.
+_LOGINS = ("CLAUDE_CODE_OAUTH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN")
 
 # `base64` starts a new line every 76 characters and `xxd -p` every 60, so a
 # login is on more than one. A transcript has the line breaks as JSON escapes.
@@ -70,6 +73,36 @@ class Secret:
     login: bool = False
 
 
+class _Pieces:
+    """Finds each piece of a login that has `length` characters or more."""
+
+    def __init__(self, length: int, forms: Iterable[tuple[str, str]]) -> None:
+        self._length = length
+        self._names = {form[at:at + length]: name for form, name in forms for at in range(len(form) - length + 1)}
+        letters = "".join(sorted({letter for piece in self._names for letter in piece}))
+        self._could_hold = re.compile(f"[{re.escape(letters)}]{{{length},}}") if letters else None
+
+    def remove(self, text: str, names: set[str]) -> str:
+        if self._could_hold is None:
+            return text
+        return self._could_hold.sub(lambda run: "".join(self._without(run[0], names)), text)
+
+    def _without(self, text: str, names: set[str]) -> Iterator[str]:
+        kept = at = 0
+        while at <= len(text) - self._length:
+            name = self._names.get(text[at:at + self._length])
+            if name is None:
+                at += 1
+                continue
+            names.add(name)
+            yield text[kept:at] + marker(name)
+            at += 1
+            while text[at:at + self._length] in self._names:
+                at += 1
+            kept = at = at + self._length - 1
+        yield text[kept:]
+
+
 class Known:
     """The secrets to look for. Printing it shows only their names."""
 
@@ -85,11 +118,15 @@ class Known:
             ((form, pattern, secret.name) for secret in self.secrets for form, pattern in _forms(secret.value)),
             key=lambda one: -len(one[0]))
         logins = [secret for secret in self.secrets if secret.login and not _plain_address(secret.value)]
-        self._pieces = {
-            secret.value[at:at + _PIECE]: secret.name
-            for secret in logins for at in range(len(secret.value) - _PIECE + 1)}
-        letters = "".join(sorted({letter for piece in self._pieces for letter in piece}))
-        self._could_hold_pieces = re.compile(f"[{re.escape(letters)}]{{{_PIECE},}}") if letters else None
+        # A listing or a diff puts text in front of each line of an encoded
+        # login, so its lines are pieces with something in between.
+        self._pieces = (
+            _Pieces(_PIECE, [(secret.value, secret.name) for secret in logins]),
+            _Pieces(_BASE64_PIECE, [(form, secret.name) for secret in logins for form in _as_base64(secret.value)]),
+            _Pieces(_HEX_PIECE, [(form, secret.name) for secret in logins for form in _as_hex(secret.value)]),
+        )
+        names = sorted({marker(secret.name) for secret in self.secrets}, key=len, reverse=True)
+        self._markers = re.compile("|".join(map(re.escape, names)) or "(?!)")
 
     def __repr__(self) -> str:
         return f"Known({', '.join(secret.name for secret in self.secrets)})"
@@ -99,9 +136,11 @@ class Known:
         """The secrets on this machine now. Claude Code can renew its login
         during a session, so the runner reads them again after each one."""
         env = os.environ if env is None else env
-        return cls([*_claude_login(env), *_github_login(env), *(
-            Secret(_marker_name(name), value, login=name == "CLAUDE_CODE_OAUTH_TOKEN")
-            for name, value in env.items() if _SECRET_NAME.search(name) and len(value) >= _SHORTEST)])
+        found = [*_claude_login(env), *_github_login(env), *(
+            Secret(_marker_name(name), value, login=name in _LOGINS)
+            for name, value in env.items() if _SECRET_NAME.search(name) and len(value) >= _SHORTEST)]
+        # Removing `https://github.com` would change every GitHub address.
+        return cls(secret for secret in found if not _ONLY_A_HOST.fullmatch(secret.value))
 
     def also(self, secrets: Iterable[Secret]) -> Known:
         return Known([*self.secrets, *secrets])
@@ -119,26 +158,15 @@ class Known:
                 if not count:
                     continue
             names.add(name)
-        if self._could_hold_pieces is not None:
-            def cut(run: re.Match[str]) -> str:
-                return "".join(self._without_pieces(run[0], names))
-            text = self._could_hold_pieces.sub(cut, text)
+        for pieces in self._pieces:
+            text = pieces.remove(text, names)
         return text, names
 
-    def _without_pieces(self, text: str, names: set[str]) -> Iterator[str]:
-        kept = at = 0
-        while at <= len(text) - _PIECE:
-            name = self._pieces.get(text[at:at + _PIECE])
-            if name is None:
-                at += 1
-                continue
-            names.add(name)
-            yield text[kept:at] + marker(name)
-            at += 1
-            while text[at:at + _PIECE] in self._pieces:
-                at += 1
-            kept = at = at + _PIECE - 1
-        yield text[kept:]
+    def only_markers(self, text: str) -> bool:
+        """Whether something gitleaks reported is a marker, with no more beside
+        it than could stay anyway. It reports whatever is in some places, such
+        as a header."""
+        return bool(self._markers.search(text)) and len(self._markers.sub("", text)) < _SHORTEST
 
 
 def marker(name: str) -> str:
@@ -161,22 +189,33 @@ def _forms(value: str) -> Iterator[tuple[str, re.Pattern[str] | None]]:
     }
     for form in as_is:
         yield form, None
-    raw = value.encode(errors="surrogateescape")
-    encoded = {raw.hex(), raw.hex().upper()}
-    # What's in front of a value shifts its base64, so there are three. The
-    # characters that also depend on the text around the value are left out.
-    for shift, first in ((0, 0), (1, 2), (2, 3)):
-        text = base64.b64encode(b"\0" * shift + raw).decode()[first:(shift + len(raw)) * 8 // 6]
-        encoded |= {text, text.replace("+", "-").replace("/", "_")}
-    for form in encoded:
+    for form in _as_base64(value) | _as_hex(value):
         if len(form) >= _SHORTEST:
             yield form, re.compile(_BREAK.join(map(re.escape, form)))
+
+
+def _as_hex(value: str) -> set[str]:
+    form = value.encode(errors="surrogateescape").hex()
+    return {form, form.upper()}
+
+
+def _as_base64(value: str) -> set[str]:
+    """What's in front of a value shifts its base64, so there are three. The
+    characters that also depend on the text around the value are left out."""
+    raw, forms = value.encode(errors="surrogateescape"), set()
+    for shift, first in ((0, 0), (1, 2), (2, 3)):
+        form = base64.b64encode(b"\0" * shift + raw).decode()[first:(shift + len(raw)) * 8 // 6]
+        forms |= {form, form.replace("+", "-").replace("/", "_")}
+    return forms
 
 
 def _as_strace(value: str) -> str:
     named = {9: r"\t", 10: r"\n", 11: r"\v", 12: r"\f", 13: r"\r", 34: r"\"", 92: r"\\"}
     return "".join(named.get(byte) or (chr(byte) if 32 <= byte < 127 else f"\\{byte:o}")
                    for byte in value.encode(errors="surrogateescape"))
+
+
+_ONLY_A_HOST = re.compile(r"https?://[^/@?#\s]+/?")
 
 
 def _plain_address(value: str) -> bool:
@@ -225,17 +264,61 @@ def _github_login(env: Mapping[str, str]) -> list[Secret]:
     path = Path(folder, "hosts.yml")
     text = _read(path) or ""
     tokens = [token.strip("'\"") for token in re.findall(r"^\s*oauth_token:\s*(\S+)", text, re.M)]
-    # `gh` can keep the login in the system's keyring. These two would hide it.
-    without = {name: value for name, value in env.items() if name not in ("GH_TOKEN", "GITHUB_TOKEN")}
-    try:
-        ran = subprocess.run(["gh", "auth", "token"], env=without, capture_output=True, text=True, timeout=30,
-                             start_new_session=True)
-        tokens += ran.stdout.split() if ran.returncode == 0 else []
-    except (OSError, subprocess.TimeoutExpired):
-        pass
+    tokens += _ask_gh(env)
     if not tokens and text.strip() not in ("", "{}"):
         raise LoginUnreadable(path)
+    # `gh` can keep a login in the system's keyring, and then the file has only
+    # its host and user.
+    for host, user in _without_token(text):
+        found = _ask_gh(env, "--hostname", host, *(["--user", user] if user else []))
+        if not found:
+            raise LoginUnreadable(path)
+        tokens += found
     return [Secret("OAUTH_TOKEN", token, login=True) for token in tokens]
+
+
+def _ask_gh(env: Mapping[str, str], *which: str) -> list[str]:
+    # A login in one of these variables would hide the saved one.
+    without = {name: value for name, value in env.items() if name not in _LOGINS}
+    try:
+        ran = subprocess.run(["gh", "auth", "token", *which], env=without, capture_output=True, text=True, timeout=30,
+                             start_new_session=True)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return ran.stdout.split() if ran.returncode == 0 else []
+
+
+def _without_token(text: str) -> Iterator[tuple[str, str]]:
+    """Each host and user in `hosts.yml` whose login isn't in it."""
+    above: list[tuple[int, str]] = []
+    users: dict[str, dict[str, bool]] = {}
+    active: dict[str, str] = {}
+    for line in text.splitlines():
+        found = re.match(r"( *)([^\s#:][^:]*):(?: +(\S+))?", line)
+        if found is None:
+            continue
+        indent, key, value = len(found[1]), found[2].strip("'\""), (found[3] or "").strip("'\"")
+        above = [one for one in above if one[0] < indent]
+        match [*(name for _, name in above), key]:
+            case [host]:
+                users[host] = {}
+            case [host, "user"]:
+                active[host] = value
+            case [host, "users", name]:
+                users[host].setdefault(name, False)
+            case [host, "users", name, "oauth_token"]:
+                users[host][name] = True
+            case [host, "oauth_token"]:
+                # It's the active user's, whose name can come later.
+                users[host][""] = True
+        above.append((indent, key))
+    for host, saved in users.items():
+        has_active = saved.pop("", False)
+        if active.get(host) or not saved:
+            saved.setdefault(active.get(host, ""), False)
+        for user, has in saved.items():
+            if not has and not (has_active and user == active.get(host, "")):
+                yield host, user
 
 
 def _read(path: Path) -> str | None:

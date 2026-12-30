@@ -82,7 +82,8 @@ def verify(folder: Path, known: Known) -> None:
     that removed the secrets can't check itself."""
     try:
         texts = [each for text in dict.fromkeys(opened(folder)) for each in _read_as(text.text)]
-        left = any(known.remove(text)[1] for text in texts) or search(texts)
+        left = any(known.remove(text)[1] for text in texts) or any(
+            not known.only_markers(found.value) for found in search(texts))
     except (Unreadable, SearchFailed, OSError):
         raise NotStored(SEARCH_FAILED) from None
     if left:
@@ -178,7 +179,9 @@ def _contents(path: str, data: bytes, fixed: bool = False) -> Iterator[Text]:
     if data.startswith(_UNKNOWN) or _is_zlib(data):
         raise Unreadable(path)
     if data.startswith(_GZIP):
-        yield from _contents(path, _decompressed(path, data), fixed)
+        headers, inside = _decompressed(path, data)
+        yield Text(_decode(headers), fixed=True)
+        yield from _contents(path, inside, fixed)
         return
     if _is_archive(data):
         members = _members(path, data)
@@ -205,12 +208,11 @@ def _is_zlib(data: bytes) -> bool:
     ordinary text, such as `x^`, can start one."""
     if data[:2] not in (b"x\x01", b"x^", b"x\x9c", b"x\xda"):
         return False
-    opening = zlib.decompressobj()
     try:
-        opening.decompress(data)
-    except zlib.error:
+        _inflated("", data)
+    except Unreadable:
         return False
-    return opening.eof
+    return True
 
 
 def _is_starts(path: str) -> bool:
@@ -221,11 +223,42 @@ def _is_archive(data: bytes) -> bool:
     return data[257:262] == b"ustar"
 
 
-def _decompressed(path: str, data: bytes) -> bytes:
+def _decompressed(path: str, data: bytes) -> tuple[bytes, bytes]:
+    """What a gzip file's headers say, such as a file's name, and its text. One
+    file can be several, one after another."""
+    headers, inside = [], []
+    while data.startswith(_GZIP):
+        headers.append(_gzip_header(path, data))
+        text, data = _inflated(path, data, zlib.MAX_WBITS | 16)
+        inside.append(text)
+        data = data.lstrip(b"\0")
+    if data:
+        raise Unreadable(path)
+    return b"\n".join(headers), b"".join(inside)
+
+
+def _gzip_header(path: str, data: bytes) -> bytes:
+    flags, at = data[3] if len(data) > 11 else 0, 10
+    if flags & 4:
+        at += 2 + int.from_bytes(data[10:12], "little")
+    for text in (8, 16):
+        if flags & text:
+            at = data.find(b"\0", at) + 1
+            if not at:
+                raise Unreadable(path)
+    return data[10:at]
+
+
+def _inflated(path: str, data: bytes, format: int = zlib.MAX_WBITS) -> tuple[bytes, bytes]:
+    """The text of one piece of compressed data, and what comes after it."""
+    opening = zlib.decompressobj(format)
     try:
-        return gzip.decompress(data)
-    except (OSError, EOFError, zlib.error):
+        text = opening.decompress(data)
+    except zlib.error:
         raise Unreadable(path) from None
+    if not opening.eof:
+        raise Unreadable(path)
+    return text, opening.unused_data
 
 
 def _members(path: str, data: bytes) -> list[tuple[tarfile.TarInfo, _Entry]]:
@@ -266,10 +299,9 @@ def _git_texts(files: Mapping[str, bytes]) -> Iterator[Text]:
         if name in listed:
             continue
         if name.rpartition("/")[2].startswith("tmp_obj_"):
-            try:
-                data = zlib.decompress(data)
-            except zlib.error:
-                raise Unreadable(name) from None
+            data, after = _inflated(name, data)
+            if after:
+                raise Unreadable(name)
         yield from _contents(name, data, fixed=True)
     with tempfile.TemporaryDirectory() as folder:
         git_dir = Path(folder)
@@ -388,10 +420,15 @@ class _Copy:
 
     def _file(self, path: str, data: bytes) -> bytes:
         if data.startswith(_GZIP):
-            inside = gzip.decompress(data)
-            new = self._file(path, inside)
-            return data if new == inside else gzip.compress(new, mtime=0)
-        return self._archive(path, data) if _is_archive(data) else self._text(path, data)
+            _, inside = _decompressed(path, data)
+            changed = self._file(path, inside)
+            new = data if changed == inside else gzip.compress(changed, mtime=0)
+        else:
+            new = self._archive(path, data) if _is_archive(data) else self._text(path, data)
+        if new != data:
+            self._ids |= {_encode(blob_id(data)): _encode(blob_id(new)),
+                          _sha256(data): _sha256(new)}
+        return new
 
     def _archive(self, path: str, data: bytes) -> bytes:
         members = _members(path, data)
@@ -418,9 +455,6 @@ class _Copy:
         new = self._without_secrets(path, data)
         for old, now in self._ids.items():
             new = new.replace(old, now)
-        if new != data:
-            self._ids |= {_encode(blob_id(data)): _encode(blob_id(new)),
-                          _sha256(data): _sha256(new)}
         return new
 
     def _without_secrets(self, path: str, data: bytes) -> bytes:
