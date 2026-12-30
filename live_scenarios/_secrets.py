@@ -7,6 +7,7 @@ for a value the runner knows is here.
 from __future__ import annotations
 
 import base64
+import bisect
 import json
 import os
 import random
@@ -74,20 +75,27 @@ class Secret:
 
 
 class _Pieces:
-    """Finds each piece of a login that has `length` characters or more."""
+    """Finds each piece of a login that has `length` characters or more. With
+    `spaced`, one or two spaces between the characters don't hide it."""
 
-    def __init__(self, length: int, forms: Iterable[tuple[str, str]]) -> None:
+    def __init__(self, length: int, forms: Iterable[tuple[str, str]], spaced: bool = False) -> None:
         self._length = length
         self._names = {form[at:at + length]: name for form, name in forms for at in range(len(form) - length + 1)}
         letters = "".join(sorted({letter for piece in self._names for letter in piece}))
-        self._could_hold = re.compile(f"[{re.escape(letters)}]{{{length},}}") if letters else None
+        one = f"[{re.escape(letters)}]"
+        run = f"{one}(?: {{0,2}}{one}){{{length - 1},}}" if spaced else f"{one}{{{length},}}"
+        self._could_hold = re.compile(run) if letters else None
+        self._spaced = spaced
 
     def remove(self, text: str, names: set[str]) -> str:
         if self._could_hold is None:
             return text
         return self._could_hold.sub(lambda run: "".join(self._without(run[0], names)), text)
 
-    def _without(self, text: str, names: set[str]) -> Iterator[str]:
+    def _without(self, run: str, names: set[str]) -> Iterator[str]:
+        text = run.replace(" ", "") if self._spaced else run
+        # Where each character of `text` is in `run`.
+        where = range(len(run)) if text == run else [at for at, one in enumerate(run) if one != " "]
         kept = at = 0
         while at <= len(text) - self._length:
             name = self._names.get(text[at:at + self._length])
@@ -95,12 +103,13 @@ class _Pieces:
                 at += 1
                 continue
             names.add(name)
-            yield text[kept:at] + marker(name)
+            yield run[kept:where[at]] + marker(name)
             at += 1
             while text[at:at + self._length] in self._names:
                 at += 1
-            kept = at = at + self._length - 1
-        yield text[kept:]
+            at += self._length - 1
+            kept = where[at - 1] + 1
+        yield run[kept:]
 
 
 class Known:
@@ -123,7 +132,9 @@ class Known:
         self._pieces = (
             _Pieces(_PIECE, [(secret.value, secret.name) for secret in logins]),
             _Pieces(_BASE64_PIECE, [(form, secret.name) for secret in logins for form in _as_base64(secret.value)]),
-            _Pieces(_HEX_PIECE, [(form, secret.name) for secret in logins for form in _as_hex(secret.value)]),
+            # `xxd`, `hexdump -C`, and `od -tx1` put spaces between the digits,
+            # and 16 bytes on each line.
+            _Pieces(_HEX_PIECE, [(form, secret.name) for secret in logins for form in _as_hex(secret.value)], spaced=True),
         )
         names = sorted({marker(secret.name) for secret in self.secrets}, key=len, reverse=True)
         self._markers = re.compile("|".join(map(re.escape, names)) or "(?!)")
@@ -413,19 +424,26 @@ def search(texts: Iterable[str]) -> list[Secret]:
 def _blocks(data: bytes) -> Iterator[bytes]:
     # It skips all its input when the first bytes look like a program or a PDF.
     yield b"The text to search:"
+    long_words = [word.span() for word in re.finditer(rb"[\w+/-]{1000,}", data)]
     at = 0
     while len(data) - at > _BLOCK:
-        end = _word_end(data, at + _BLOCK)
+        end = _word_end(data, at + _BLOCK, long_words)
         yield data[at:end]
-        at = _word_end(data, end - _REPEATED)
+        at = _word_end(data, end - _REPEATED, long_words)
     yield data[at:]
 
 
-def _word_end(data: bytes, near: int) -> int:
+def _word_end(data: bytes, near: int, long_words: list[tuple[int, int]]) -> int:
     """The last space or line break before `near`. Half a word can look like a
-    token that the whole word isn't."""
+    token that the whole word isn't. A long word can be base64, which only
+    decodes from every fourth character, so it's cut at one of those."""
     found = max(data.rfind(space, near - 1000, near) for space in (b" ", b"\n"))
-    return near if found < 0 else found
+    if found >= 0:
+        return found
+    at = bisect.bisect(long_words, (near,)) - 1
+    if at >= 0 and near < long_words[at][1]:
+        return near - (near - long_words[at][0]) % 4
+    return near
 
 
 def _list(found: Any) -> list[Any]:

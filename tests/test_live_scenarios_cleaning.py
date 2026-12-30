@@ -272,6 +272,18 @@ def test_a_token_after_a_break_in_a_programs_argument_is_removed(raw: SavedAttem
     assert _holding(tmp_path / "clean", token) == []
 
 
+@pytest.mark.parametrize("before", ["\\n", "\\t", "\\r\\n"])
+def test_a_token_after_a_break_somebody_wrote_out_is_removed(raw: SavedAttempt, work: Path, tmp_path: Path, before: str) -> None:
+    """A command such as `printf 'one\\ntwo'` has the two characters, and so
+    does a program's printed list."""
+    token = "AKIA" + "Q3ZX7RTN4WKPL2VB"
+    say(raw, tool("Bash", "ok", command=f"printf 'one{before}{token} two'"))
+    (work / "repo/notes.md").write_text(f"['one{before}{token} two']\n")
+    raw.save_snapshot("after-1", work)
+    assert _cleaned(raw, tmp_path / "clean", Known([])) == ["AWS-ACCESS-TOKEN"]
+    assert _holding(tmp_path / "clean", token) == []
+
+
 # A secret that can't be removed
 
 
@@ -365,7 +377,7 @@ def _behind_an_archives_end(path: Path, damaged: bool) -> None:
 @pytest.mark.parametrize("what", [
     "zip", "zip in a gzip file", "bzip2", "zlib", "old lzma", "damaged object", "damaged leftover", "damaged archive", "cut-off gzip",
     "bundle", "pack with no index", "unfinished pack", "unfinished push", "long object names", "two archives in one", "damaged member",
-    "text after a leftover",
+    "text after a leftover", "cut-off zlib", "damaged zlib",
 ])
 def test_a_file_nobody_can_open_keeps_the_attempt_from_being_stored(
     raw: SavedAttempt, work: Path, tmp_path: Path, what: str,
@@ -386,6 +398,10 @@ def test_a_file_nobody_can_open_keeps_the_attempt_from_being_stored(
             (work / "repo/a.dat").write_bytes(bz2.compress(SECRET.encode()))
         case "zlib":
             (work / "repo/a.dat").write_bytes(zlib.compress(SECRET.encode()))
+        case "cut-off zlib" | "damaged zlib":
+            # The start of either one still opens, and has the secret.
+            packed = zlib.compress(" ".join([SECRET, *(f"word{at}" for at in range(500))]).encode())
+            (work / "repo/a.dat").write_bytes(packed[:-200] + (b"\xff" * 200 if what == "damaged zlib" else b""))
         case "old lzma":
             (work / "repo/a.dat").write_bytes(lzma.compress(SECRET.encode(), format=lzma.FORMAT_ALONE))
         case "bundle" | "pack with no index" | "unfinished pack" | "unfinished push" | "long object names":
@@ -533,7 +549,7 @@ def test_a_stored_link_stays_a_link(raw: SavedAttempt, tmp_path: Path) -> None:
 
 def test_a_formula_is_not_taken_for_compressed_data(raw: SavedAttempt, work: Path, tmp_path: Path) -> None:
     """Compressed data can start with the same two characters as this text."""
-    for name, text in (("a.md", "x^2 + y^2 = z^2\n"), ("b.md", "x^"), ("c.md", "PACKAGE\n")):
+    for name, text in (("a.md", "x^2 + y^2 = z^2\n"), ("b.md", "x^"), ("d.md", "x^2"), ("e.md", "x^n is a power, " * 9), ("c.md", "PACKAGE\n")):
         (work / "repo" / name).write_text(text)
     raw.save_snapshot("after-1", work)
     assert _cleaned(raw, tmp_path / "clean") == []

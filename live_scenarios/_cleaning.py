@@ -115,6 +115,8 @@ _GZIP = b"\x1f\x8b"
 # a file anywhere else, so a compressed one keeps the attempt from being stored.
 _LOOSE = re.compile(r"[0-9a-f]{2}/[0-9a-f]{38}")
 _PACK = re.compile(r"(pack/pack-[0-9a-f]{40})\.pack")
+# A line break or a tab that somebody wrote out, such as in `printf 'one\ntwo'`.
+_WRITTEN_BREAK = re.compile(r"\\+[nrt]([^\s\\]{16,})")
 _STRACE = re.compile(r"\\([0-7]{1,3}|.)")
 # Changing one of these would change a branch or a file name with it.
 _GIT_NAMES = ("HEAD", "packed-refs", "index")
@@ -204,10 +206,21 @@ def _unescaped(escape: re.Match[str]) -> str:
 
 
 def _is_zlib(data: bytes) -> bool:
-    """Whether it's one whole piece of compressed data. Two characters of
-    ordinary text, such as `x^`, can start one."""
+    """Whether it starts as compressed data, even when it's cut off or damaged
+    further on. Two characters of ordinary text, such as `x^`, can start one."""
     if data[:2] not in (b"x\x01", b"x^", b"x\x9c", b"x\xda"):
         return False
+    opening = zlib.decompressobj()
+    try:
+        # One byte at a time, since an error hides what came before it.
+        if not any(opening.decompress(data[at:at + 1]) for at in range(len(data))):
+            return False
+    except zlib.error:
+        return False
+    try:
+        data.decode()
+    except UnicodeDecodeError:
+        return True
     try:
         _inflated("", data)
     except Unreadable:
@@ -341,11 +354,15 @@ def _encode(text: str) -> bytes:
 
 def _read_as(text: str) -> Iterator[str]:
     """The text, and what the strings of any JSON in it say. A token pattern can
-    miss a value that's written with JSON's escapes."""
+    miss a value that's written with JSON's escapes, or one that the letter of
+    a written-out line break touches."""
     yield text
     inside = list(_strings(text, 3))
     if inside:
         yield "\n".join(inside)
+    words = {word for each in (text, *inside) for word in _WRITTEN_BREAK.findall(each)}
+    if words:
+        yield "\n".join(sorted(words))
 
 
 def _strings(text: str, depth: int) -> Iterator[str]:

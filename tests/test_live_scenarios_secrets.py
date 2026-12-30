@@ -264,6 +264,29 @@ def test_an_encoded_login_is_removed_whatever_starts_each_line(
     assert not any(piece[at:at + length] in cleaned for piece in pieces for at in range(len(piece) - length + 1))
 
 
+@pytest.mark.parametrize("command", [["xxd"], ["xxd", "-u"], ["xxd", "-c", "32"], ["hexdump", "-C"], ["od", "-An", "-tx1"], ["od", "-tx1"]],
+                         ids=" ".join)
+@pytest.mark.parametrize("before", ["", "a", "HOME=/home/someone\nMADE_UP="])
+@pytest.mark.parametrize("escaped", [False, True], ids=["as text", "as JSON"])
+def test_a_login_in_a_hex_dump_is_removed(command: list[str], before: str, escaped: bool) -> None:
+    """These put spaces between the digits. Up to 15 characters can stay at the
+    login's start and end, as in any other place it's cut."""
+    dump = subprocess.run(command, input=(before + LOGIN + "\n").encode(), capture_output=True, check=True).stdout.decode()
+    cleaned, names = KNOWN.remove(json.dumps(dump) if escaped else dump)
+    assert names == {"LOGIN"}
+    digits = re.sub(r"[^0-9a-f]", "", re.sub(r"REMOVED-SECRET-LOGIN|\\n", "|", cleaned).lower().replace("|", "g"))
+    assert LOGIN.encode().hex()[32:-32] not in digits
+    left = [LOGIN[at:at + 16].encode().hex() for at in range(len(LOGIN) - 15)]
+    rows = re.split(r"[^0-9a-f ]", cleaned.lower())
+    assert not any(piece in row.replace(" ", "") for piece in left for row in rows)
+
+
+def test_ordinary_hexadecimal_is_left_alone() -> None:
+    dump = subprocess.run(["xxd"], input=b"ordinary text " * 20, capture_output=True, check=True).stdout.decode()
+    for text in (dump, "a" * 40 + " " + "0123456789abcdef" * 4):
+        assert KNOWN.remove(text) == (text, set())
+
+
 def test_the_encoded_start_every_claude_login_shares_is_left_alone() -> None:
     known = Known([Secret("ACCESS_TOKEN", CLAUDE, login=True)])
     start = CLAUDE[:13].encode()
@@ -351,6 +374,18 @@ def test_a_token_is_found_wherever_it_falls_in_a_long_text() -> None:
     tokens = [made_up("ghp" + "_", 40, seed) for seed in range(5000)]
     for between in (" ", "\n", " and then "):
         assert set(tokens) - {secret.value for secret in search([between.join(tokens)])} == set()
+
+
+@pytest.mark.parametrize("lead", ["", "out: ", "a "])
+def test_a_token_is_found_anywhere_in_a_long_encoded_line(lead: str) -> None:
+    """A piece that starts at the wrong character of a base64 line decodes to
+    nothing readable, so cutting the line hid most tokens in it."""
+    words = " ".join(f"word{at}" for at in range(12_000))
+    tokens = [made_up("ghp" + "_", 40, seed) for seed in range(20)]
+    step = len(words) // len(tokens)
+    text = " ".join(f"{words[at * step:(at + 1) * step]} {token}" for at, token in enumerate(tokens))
+    encoded = lead + base64.b64encode(text.encode()).decode()
+    assert set(tokens) - {secret.value for secret in search([encoded])} == set()
 
 
 @pytest.mark.parametrize("start", ["MZ ", "%PDF-1.7 ", "BZh "])
