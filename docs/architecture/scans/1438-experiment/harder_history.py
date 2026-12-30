@@ -1,11 +1,18 @@
 """Builds a longer made-up history with terse messages. Everyone here is fictional."""
-import json, os, shutil, subprocess, sys
+import json
+import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
-H = Path(sys.argv[1]); shutil.rmtree(H, ignore_errors=True)
-(H / "projects").mkdir(parents=True); (H / "exports").mkdir()
+H = Path(sys.argv[1])
+shutil.rmtree(H, ignore_errors=True)
+(H / "projects").mkdir(parents=True)
+(H / "exports").mkdir()
 ENV = {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
-INES = ("Ines Duarte", "ines@example.test"); OLU = ("Olu Bankole", "olu@example.test")
+INES = ("Ines Duarte", "ines@example.test")
+OLU = ("Olu Bankole", "olu@example.test")
 AI = "\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
 
 def git(repo, *a, date=None, who=INES):
@@ -18,14 +25,18 @@ def git(repo, *a, date=None, who=INES):
 
 def commit(repo, date, msg, files, who=INES):
     for p, t in files.items():
-        f = repo / p; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(t)
-    git(repo, "add", "-A"); git(repo, "commit", "-q", "-m", msg, date=date, who=who)
+        f = repo / p
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(t)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", msg, date=date, who=who)
     return git(repo, "rev-parse", "HEAD")
 
 def add(repo, p, t):
     return (repo / p).read_text() + t
 
-A = H / "projects/almanac"; B = H / "projects/billing"
+A = H / "projects/almanac"
+B = H / "projects/billing"
 for r in (A, B):
     subprocess.run(["git", "init", "-q", "-b", "main", str(r)], env=ENV, check=True)
 
@@ -62,8 +73,10 @@ commit(B, "2020-09-02", "discount", {"discount.py": "def discount(amount, months
 q = {p.name: p.read_text().replace("'", '"') for p in B.glob("*.py")}
 commit(B, "2020-11-30", "Run the formatter", q)
 KEEP = commit(B, "2021-04-19", "invoices", {"invoices.py": 'INVOICES = {}\n\n\nclass UnknownInvoice(LookupError):\n    pass\n\n\ndef get_invoice(number):\n    """Return one invoice."""\n    if number not in INVOICES:\n        raise UnknownInvoice(number)\n    return INVOICES[number]\n'})
-git(B, "branch", "release-2", "HEAD~1"); git(B, "checkout", "-q", "release-2")
-git(B, "cherry-pick", KEEP, date="2021-04-25"); git(B, "checkout", "-q", "main")
+git(B, "branch", "release-2", "HEAD~1")
+git(B, "checkout", "-q", "release-2")
+git(B, "cherry-pick", KEEP, date="2021-04-25")
+git(B, "checkout", "-q", "main")
 commit(B, "2021-06-28", "late fee", {"late_fee.py": 'def late_fee(amount, days):\n    """Return the fee for paying late."""\n    return amount * 0.01 * max(days, 0)\n',
     "test_late_fee.py": "from late_fee import late_fee\n\n\ndef test_on_time():\n    assert late_fee(100, 0) == 0\n",
     "cli.py": add(B, "cli.py", '\n\ndef print_late_fee(path, days):\n    """Print the fee for paying late."""\n    with open(path) as f:\n        print(late_fee(float(f.read()), days))\n').replace("from tax", "from late_fee import late_fee\nfrom tax")})

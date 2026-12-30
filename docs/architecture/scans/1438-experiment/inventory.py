@@ -2,10 +2,15 @@
 
 Ownership notices are found here, in code, so a withheld file's content never reaches the agent.
 """
-import ast, json, re, subprocess, sys
+import ast
+import json
+import re
+import subprocess
+import sys
 from pathlib import Path
 
-home, out = Path(sys.argv[1]), Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
+home, out = Path(sys.argv[1]), Path(sys.argv[2])
+out.mkdir(parents=True, exist_ok=True)
 NOTICE = re.compile(r"confidential|property of|not to be shared|don't share", re.I)
 AGENT = re.compile(r"claude|copilot|cursor|codex|gemini|devin", re.I)
 
@@ -34,7 +39,8 @@ for name, me, ai in json.loads(sys.argv[3]):
                 continue
             new, old = blob(repo, rev, p), blob(repo, rev + "~1", p)
             if NOTICE.search(new) or NOTICE.search(old):
-                withheld.append({"project": name, "path": p, "change": rev[:7]}); continue
+                withheld.append({"project": name, "path": p, "change": rev[:7]})
+                continue
             files.append(p)
             layout = layout and p.endswith(".py") and shape(old) is not None and shape(old) == shape(new)
         diff = git(repo, "show", "--format=", rev, "--", *files) if files else ""
@@ -43,7 +49,8 @@ for name, me, ai in json.loads(sys.argv[3]):
                "coauthors": ["agent" if AGENT.search(c) else "person" for c in co],
                "period": "unknown" if ai is None else ("AI-assisted" if ai and date >= ai else "before AI"),
                "copy_of": seen.get((name, pid)), "layout_only": bool(files) and layout, "files": files}
-        seen.setdefault((name, pid), row["id"]); index.append(row)
+        seen.setdefault((name, pid), row["id"])
+        index.append(row)
         if files:
             (out / (row["id"] + ".diff")).write_text(diff)
 (out / "index.json").write_text(json.dumps({"changes": index, "withheld": withheld}, indent=1))
