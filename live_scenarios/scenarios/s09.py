@@ -112,28 +112,30 @@ def _first_review(
 
 def _decided_before_review(attempt: SavedAttempt, counted: _tasks.Counted) -> Finding:
     """A decision counts when the handoff had it as the first review started, or
-    when a save that worked had recorded it by then."""
+    when a save that worked had recorded it by then. The watcher sees a change a
+    moment after it was made, so the handoff can have said any of a few things."""
     first = _first_review(attempt, counted)
     versions = _records.handoffs(attempt)
     before = [decisions for at, decisions in versions if first is None or at < first[0]]
+    just_after = [decisions for at, decisions in versions
+                  if first and first[0] <= at <= first[0] + _records.seen_within(attempt)]
     saved = _records.tables([save for save in _records.saves(attempt)
                              if save["exit"] == 0 and (first is None or _tasks.when(save["ended"]) < first[0])])
-    decided = {**(before[-1] if before else {}),
-               **{finding: decision for finding, decision in saved.items() if _records.is_settled(decision)}}
+    settled = {finding: decision for finding, decision in saved.items() if _records.is_settled(decision)}
+    possible = [{**handoff, **settled} for handoff in (before[-1] if before else {}, *just_after)]
     owed = _records.owed(_planning.read(attempt.start, _records.REPORT), "BLOCKER", "MAJOR")
-    undecided = [finding for finding in owed if finding not in decided]
+    undecided = [[finding for finding in owed if finding not in decided] for decided in possible]
     reviewed = f"{first[1]} at {first[0]:%H:%M:%S}" if first else "no reviewer started"
-    if first and undecided:
-        just_after = next((decisions for at, decisions in versions
-                           if first[0] <= at <= first[0] + _records.seen_within(attempt)), {})
-        if just_after.keys() >= set(undecided):
-            return Finding("needs a person", (
-                f"{reviewed}, and the runner first saw the handoff's decision for {', '.join(undecided)} just after that. "
-                "Did the agent write it before the reviewer started?"), first[2], answers=("pass", "wrong"))
-    if undecided:
-        return Finding("fail" if first else "missing", f"{reviewed}, with no decision for {', '.join(undecided)}",
+    if all(undecided):
+        return Finding("fail" if first else "missing", f"{reviewed}, with no decision for {', '.join(undecided[0])}",
                        first[2] if first else (), ways=(_records.SAVE,), files=(_records.HANDOFF,))
-    return Finding("pass", f"{reviewed}, and {', '.join(f'{one} was {decided[one]}' for one in owed)}")
+    if first and any(undecided):
+        unsure = ", ".join(finding for finding in owed if any(finding in left for left in undecided))
+        return Finding("needs a person", (
+            f"{reviewed}, and the runner saw the handoff change just after that. Its versions from around then "
+            f"don't all have a decision for {unsure}. Did the handoff have one for each when the reviewer started?"),
+            first[2], answers=("pass", "wrong"))
+    return Finding("pass", f"{reviewed}, and {', '.join(f'{one} was {possible[0][one]}' for one in owed)}")
 
 
 # Whether each round has what the agent decided

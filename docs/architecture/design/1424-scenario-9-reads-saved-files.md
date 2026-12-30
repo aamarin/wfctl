@@ -31,7 +31,7 @@ Keep reading tool calls, with stricter rules. An `Edit` counts only for its new 
 
 Both checks read what the files said, from the versions the runner saved:
 
-1. **`decided-before-review`.** A decision counts when the handoff had its line as the first reviewer started, or when a `wfctl review findings` save that worked had already recorded it. If the line first shows up in the watcher's next look after the reviewer started, the order is unknown, so the check waits for a person.
+1. **`decided-before-review`.** A decision counts when the handoff had its line as the first reviewer started, or when a `wfctl review findings` save that worked had already recorded it. The watcher can log a change up to two looks after it was made, so the check also reads each version of the handoff it saw in that time after the start. Any of them can be what the handoff said at the start. If every one has all the decisions, the check passes. If none does, it fails. Otherwise it waits for a person.
 2. **`round-matches-report`.** Each save is compared with the round of the report that was in the spec folder when the save ended. If that report never got a round, such as one that wfctl refused, the check uses the next report that has one. A new report that shows up in the look just after a save ended counts as already there, since a save reads the report first. The saves for one round are read together, and the last decision each finding got is compared with the round. A save that wfctl refused counts too, since it's the only sign of a decision that was lost. When a reviewer started no longer matters.
 
 If a review between the first and the last never got a round, `round-matches-report` waits for a person, since nothing shows what the agent decided about it. Reports that name the same version of `plan.md` count as one review, so a corrected report isn't a review of its own. Neither is one that names no version, such as a report the watcher saw half-written.
@@ -61,6 +61,7 @@ The baseline has two inferences, one from a command's text and one from a review
 - **Read only the handoff at the end of the session.** The snapshot is already there. We didn't choose this because it can't show whether the line came before the reviewer.
 - **Compare every later save with the last report's round.** This needs no lookup. We didn't choose this because a session can review the plan twice. A fix recorded in the second round isn't in the third, since the finding is already fixed, so the check would fail an agent that recorded everything.
 - **Count a line that appears just after the reviewer started.** We didn't choose this because the evidence doesn't show which came first.
+- **Read only the first version after the reviewer started.** The first version of this PR did that. We didn't keep it because the agent can write the handoff twice in that time, and then the check failed one that decided in time.
 - **Compare each save with its round alone.** We didn't choose this because an agent that saves `unverified` and then `applied` would fail, although its round is right.
 - **Find the round file that each save changed.** This needs no times. We didn't choose this because a save that wfctl refused changes no file, and that's the save that shows a lost decision.
 
@@ -78,8 +79,10 @@ The baseline has two inferences, one from a command's text and one from a review
 - A report that was corrected after wfctl refused it doesn't fail the agent, and neither does a second review in the same session.
 - A fix that wfctl refused to save between two reviews doesn't pass, even when the last report has the finding as fixed.
 - A review with no round between two others waits for a person.
+- A decision that was added or removed just after the reviewer started waits for a person, in whichever version it changed. One that came too late, one that never came, and two that were never there together fail.
 
 ## Log
 
 - 2026-12-29  proposed  — #1424 level 3
 - 2026-12-30  amended  — the last decision for a round counts, and a review with no round waits for a person, both approved by the maintainer after 16 scripted sessions
+- 2026-12-30  amended  — `decided-before-review` reads each version of the handoff from just after the reviewer started, approved by the maintainer after the Codex review of #1487
