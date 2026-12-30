@@ -97,3 +97,4 @@ If nothing proves that the session used only the tested wfctl, the attempt reads
 - 2026-12-27  amended     — #1245: an answer an agent saves is a recommendation that changes no result, only a check's own pass clears a failure, and a check that needs the maintainer stays pending until their decision can be recorded
 - 2026-12-27  accepted    — approved at the permission prompt · drawing drawings/scenario-results-kept-with-state-data-flow.svg sha256:274057c54af7
 - 2026-12-29  amended     — #1432: secrets are removed before an attempt is stored, one that can't be verified leaves only a reason and its cost, and a later look can't settle a check that a removal changed
+- 2026-12-30  accepted    — confirmed with --yes at a terminal · drawing drawings/scenario-results-kept-with-state-data-flow.svg sha256:274057c54af7
