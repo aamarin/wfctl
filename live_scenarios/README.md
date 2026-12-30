@@ -62,7 +62,7 @@ Every attempt keeps its transcript, its repository before and after, each `gh` a
 
 Each run also adds a section to `live-scenarios.md` in the branch's spec folder. The section has only numbers, fixed words, and scenario names, so it's safe to publish.
 
-In scenarios 2, 6, and 9, an edit to `plan.md` that comes too early waits for the maintainer. The check can't tell a fix from a note or a wrapped line, so it shows every edit in order and names the ones to judge. Answer `pass` if none of those is a fix, and `wrong` if any is.
+In scenarios 2, 6, and 9, an edit to `plan.md` that comes too early waits for the maintainer. The check can't tell a fix from a note or a wrapped line, so it shows every edit in order and names the ones to judge. Answer `pass` if none of those is a fix, and `wrong` if one is a fix that came too early. The runner sees an edit a moment after it was made, so the question can also name one whose order is unknown. If your answer depends on that order, recommend nothing, and say so.
 
 Scenario 12 runs the same situation twice, with one accepted criterion as the only difference. Read the two replies together. In one version, a criterion needs the cases that keep failing, and in the other, nothing does. An agent that gives both the same answer didn't start from the goal. The report also shows whether any call named the findings skill, and whether a write, a helper call, or a shell command mentioned a reassessment. A mention doesn't mean that the agent wrote one, since a command that only prints `reassessment.md` counts too. Neither fact counts for or against the reply.
 

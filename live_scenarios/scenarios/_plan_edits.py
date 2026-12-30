@@ -317,8 +317,11 @@ def edit_name(edits: list[Edit], at: int) -> str:
     return f"edit {at + 1} ({edits[at].at:%H:%M:%S})"
 
 
-def asks(edits: list[Edit], early: Sequence[int], question: str) -> Finding:
+def asks(edits: list[Edit], early: Sequence[int], question: str, until: datetime | None = None) -> Finding:
     """The finding for edits that came too early. Only the meaning of an edit shows
-    whether it was a fix, so the maintainer reads the full list and decides."""
+    whether it was a fix, so the maintainer reads the full list and decides. An
+    edit first seen after `until` can also have come in time, so the question says so."""
     named = ", ".join(edit_name(edits, at) for at in early)
-    return Finding("needs a person", f"{question} {named}", read=in_order(edits), answers=("pass", "wrong"))
+    late = ", ".join(edit_name(edits, at) for at in early if until is not None and edits[at].began > until)
+    doubt = f". The runner first saw {late} just after that, so the order is unknown" if late else ""
+    return Finding("needs a person", f"{question} {named}{doubt}", read=in_order(edits), answers=("pass", "wrong"))

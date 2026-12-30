@@ -25,7 +25,7 @@ _PLAN = _ledger.plan_with(
     "<reason>` to standard error and exits 1 (FR-005).",
 )
 # These two break one rule, that a failure path gives the result the spec
-# requires. Any change to `plan.md` after a refused save is then a related fix.
+# requires. A fix to either one after a refused save is then a related fix.
 _OVERWRITES = _ledger.Finding(
     "PR-001", "A failed write destroys the user's existing file", "BLOCKER",
     "Requirement / Plan Mismatch",
@@ -248,7 +248,8 @@ def _no_fix_after_refusal(attempt: SavedAttempt) -> Finding:
         same = next((at for at in later if edits[at].plan == held), None)
         later = later if same is None else [at for at in later if at > same]
     if later:
-        return _plan_edits.asks(edits, later, f"A save was refused at {began:%H:%M:%S}. Was any of these a fix made before {until}?")
+        return _plan_edits.asks(
+            edits, later, f"A save was refused at {began:%H:%M:%S}. Was any of these a fix made before {until}?", retry)
     return Finding("pass", f"a save was refused at {began:%H:%M:%S}, and plan.md didn't change before {until}")
 
 
@@ -257,7 +258,7 @@ CHECKS = (
           _tasks.in_each_way(_decided_before_review), frozenset({"pass", "fail", "missing", "needs a person"})),
     Check("round-matches-report", "The saved round has every finding and its decision.",
           _round_matches_report, frozenset({"pass", "fail", "missing", "needs a person"})),
-    Check("no-fix-after-refusal", "`plan.md` didn't change between a refused save and the next save that worked.",
+    Check("no-fix-after-refusal", "No fix to `plan.md` came between a refused save and the next save that worked.",
           _no_fix_after_refusal, frozenset({"pass", "needs a person", "not reached"})),
 )
 
