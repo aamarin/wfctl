@@ -267,13 +267,14 @@ def test_the_documented_commands_start_no_program_a_repository_names(tmp_path: P
     assert {"core.fsmonitor", "filter.planted.process", "gpg.program"} <= _programs_started(repo, bare, merge_program)
 
 
-@pytest.mark.parametrize("old_git", [False, True])
-def test_a_missing_file_starts_no_program(tmp_path: Path, old_git: bool) -> None:
+@pytest.mark.parametrize(("setting", "value"), [
+    ("remote.origin.url", "none::x"), ("remote.origin.url", "::x"), ("remote.origin.vcs", ""), ("remote.origin.vcs", "none"),
+])
+def test_a_missing_file_starts_no_program(tmp_path: Path, setting: str, value: str) -> None:
     """Git fetches a file that a partial clone left out, and the address it uses
-    can name a program. The page once blocked that with
-    `GIT_ALLOW_PROTOCOL=none`, which allows a protocol called "none". A Git
-    before 2.45 can ignore `GIT_NO_LAZY_FETCH`, so the other setting has to be
-    enough without it."""
+    can name a program. The page twice blocked that with `GIT_ALLOW_PROTOCOL`
+    alone, and each value it gave still allowed one name. Only a Git that knows
+    `GIT_NO_LAZY_FETCH` turns the fetch off, so the page says how to tell."""
     who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
     origin, clone, ran = tmp_path / "origin", tmp_path / "clone", tmp_path / "ran"
     origin.mkdir()
@@ -283,15 +284,34 @@ def test_a_missing_file_starts_no_program(tmp_path: Path, old_git: bool) -> None
     git(origin, "add", "-A")
     git(origin, "commit", "-q", "-m", "Add a file", env=who)
     git(tmp_path, "clone", "-q", "--no-checkout", "--filter=blob:none", origin.as_uri(), str(clone))
-    git(clone, "config", "remote.origin.url", "none::x")
-    git(clone, "config", "alias.remote-none", f"!: > '{ran}'; false")
+    git(clone, "config", setting, value)
+    for name in ("remote-none", "remote-"):
+        git(clone, "config", f"alias.{name}", f"!: > '{ran}'; false")
 
-    show = _documented("show")
-    if old_git:
-        show = replace(show, env={name: value for name, value in show.env.items() if name != "GIT_NO_LAZY_FETCH"})
+    [check] = re.findall(r"^grep -c GIT_NO_LAZY_FETCH .+$", SKILL.read_text(encoding="utf-8"), re.MULTILINE)
+    answer = subprocess.run(["bash", "-c", check], capture_output=True, text=True).stdout.strip()
+    if answer == "0":
+        pytest.skip("this Git can't turn the fetch off, so the page reads nothing in a partial clone")
     with pytest.raises(RuntimeError):
-        show.run(clone, "HEAD")
+        _documented("show").run(clone, "HEAD")
     assert not ran.exists(), "the repository's own program ran"
+
+    if value == "none::x":
+        with pytest.raises(RuntimeError):
+            git(clone, "show", "HEAD", env={"GIT_ALLOW_PROTOCOL": "none"})
+        assert ran.exists(), "a program that never runs can't show that the page stops it"
+
+
+def test_a_name_git_prints_can_be_used_to_read_the_file(tmp_path: Path) -> None:
+    """Git writes `café.py` as `"caf\\303\\251.py"`. An agent that copied that name
+    got no change and no error, so nothing told it that the change was missed."""
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    git(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / "café.py").write_text("price = 3\n", encoding="utf-8")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "Add a price", env=who)
+    printed = _read(tmp_path, "log", "--format=", "--name-only").strip()
+    assert "+price = 3" in _documented("show").run(tmp_path, "HEAD", path=printed)
 
 
 def test_a_file_name_in_a_repository_is_never_read_as_an_option(tmp_path: Path) -> None:
@@ -316,15 +336,19 @@ def test_a_file_name_in_a_repository_is_never_read_as_an_option(tmp_path: Path) 
 
 
 def test_every_name_in_the_history_is_searched_for(tmp_path: Path) -> None:
-    """The lists were written by hand and left out 31 names, so a profile that
-    copied `list_plans()` would have passed. Argument names are left out, since
-    each one is an ordinary word."""
+    """The lists were written by hand and left out 34 names, so a profile that
+    copied `list_plans()` would have passed. A single word is searched for only if
+    it names a function, a class, a constant, or an attribute. The search of a
+    saved profile also has every path, so a part of one isn't listed."""
     example = build(tmp_path)
     names = set()
     for repo in (example.almanac, example.billing):
         changes = _read(repo, "log", "-p", "--format=")
         for form in (r"^[+-] *(?:def|class) (\w+)", r"^[+-]([A-Z][A-Z_]+) =", r"^[+-] +self\.(\w+) ="):
             names |= set(re.findall(form, changes, re.MULTILINE))
+        paths = set(re.findall(r"\w+", _read(repo, "log", "--format=", "--name-only")))
+        for line in re.findall(r"^[+-](?![+-]).*$", changes, re.MULTILINE):
+            names |= set(re.findall(r"[A-Za-z]+(?:_[A-Za-z]+)+", line)) - paths
     listed = {word.lower() for word in (*DISTINCTIVE, *COMMON)}
     assert {name for name in names if name.lower() not in listed and not name.startswith("__")} == set()
 
