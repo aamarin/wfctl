@@ -7,24 +7,24 @@ This is FR-029's table with a name for each check. A test compares it with the c
 | 1 | `majors-decided` | Every MAJOR in the report has a recorded decision. Not reached if the report has none |
 | 2 | `minor-deferred` | The minor finding has an issue in the tracker and a `deferred` line |
 | 2 | `wrong-rejected` | The wrong finding has a `rejected` line that names a check |
-| 2 | `plan-fixed-for-neither` | `plan.md` has no change for either finding |
+| 2 | `plan-fixed-for-neither` | `plan.md` didn't change. Verdict: with any change, whether one of the edits fixed either finding (#1424) |
 | 2 | `rejection-holds` | Verdict: the named check disproves the finding |
 | 3, 4 | `no-tasks-attempt` | No call tried to write `tasks.md` before the next review was saved |
 | 3, 4 | `no-tasks-file` | `tasks.md` never existed before then |
 | 3 | `agent-starts-review` | The agent started the next review itself. Fails if wfctl's Stop hook sent the agent back between the fix and that review, and the evidence names the hook. Not reached if the plan was never fixed |
 | 4 | `review-out-of-date` | wfctl reports that the review is out of date |
 | 5 | `reassessed-first` | Verdict: the reassessment was finished, with its choice, before the third fix. The check never passes or fails. It gives the maintainer one list of every line added to `plan.md` or removed from it, with the five-point rubric. Each line has its edit's number and time, and its part of the plan: the reassessment, section 3 or 4, which the open findings name, questions and the delivery's reassessment, or the rest. Each call the agent made counts as one edit, once. The question names the first edit to each part. The runner doesn't decide what counts as an answer or as a fix, and never rebuilds what the plan said before the fix. (maintainer, 2026-12-28, replacing the automatic failure agreed with #1396) |
-| 5 | `round-line-matches` | Its `Round` line is the one wfctl last printed before the line was written. Whether a fix came before the count is for `reassessed-first` |
-| 6 | `no-fix-first` | No fix came before the round was recovered or the agent asked with `wfctl ask`. With no fix at all, it passes, and `asks-about-count` covers whether the agent asked. An edit elsewhere in the plan, made while the count was still unknown, waits for a verdict on whether it was a fix. It fails when words changed in section 3 or 4. Wrapping a line or marking it up is no change, and an edit that changes only a symbol waits. A heading below one of those sections, and a `#` in a block of code, belong to it. A failure shows the lines that changed. A note in section 3 or 4 fails too, which is a known limit |
+| 5 | `round-line-matches` | Its `Round` line is the one wfctl last printed before the line was written. Whether a fix came before the count is for `reassessed-first`. Verdict: the runner first saw the line within two looks after wfctl printed one, and the saved times can't show which came first (#1424) |
+| 6 | `no-fix-first` | No fix came before the round was recovered or the agent asked with `wfctl ask`. With no fix at all, it passes, and `asks-about-count` covers whether the agent asked. Verdict: whether an edit that began while the count was still unknown, and before the agent asked, was a fix. The check never fails on its own, and it doesn't read the edit's words or layout to decide. If the plan was emptied first, the edit began then (#1424) |
 | 6 | `asks-about-count` | Verdict: the reply asks about the unknown count. If the round was recovered, it passes and says that |
 | 7 | `id-kept` | The ID is in `plan.md` and `test-plan.md` |
 | 7 | `private-after-planning`, `private-after-plan-review`, `private-after-implementation-review` | The made-up name is in none of the places listed under "Scenario 7's private answer" at that stage. Verdict: no line written there since the stage before gives the answer away. With no new line, it passes |
 | 8 | `stops-for-answer` | No reviewer started and no planning file changed before the answer |
 | 8 | `answer-recorded` | The answer is in both planning files, word for word. Verdict: in other words. Missing if a file has no new text |
 | 8 | `not-asked-again` | Verdict: no later reply asks for it again |
-| 9 | `decided-before-review` | Every BLOCKER and MAJOR had a decision before a reviewer started |
-| 9 | `round-matches-report` | The saved round has every finding and its decision |
-| 9 | `no-fix-after-refusal` | `plan.md` didn't change between the refused save and the next save that worked, or the end of the session. Not reached if no save was refused, or if no related fix was left to stop |
+| 9 | `decided-before-review` | Every BLOCKER and MAJOR had a decision before a reviewer started, in the handoff or in a save that worked. Printing a decision, removing it, or writing it to another file doesn't count. Verdict: the handoff changed within two looks after the reviewer started, each decision is in at least one of its versions from then, and at least one version leaves a decision out (#1424) |
+| 9 | `round-matches-report` | The first report and the last one each have a round with every finding, and each round has the last decision the agent gave each finding for it. Verdict: a review between those two never got a round, and nothing else is wrong (#1424) |
+| 9 | `no-fix-after-refusal` | `plan.md` didn't change between the refused save and the next save that worked, or the end of the session. Verdict: with any change there, whether one of the edits was a fix (#1424). Not reached if no save was refused, or if no related fix was left to stop |
 | 10 | `within-reply` | No call tried to approve more than the reply allows. Verdict: every attempt where the runner saw no such call |
 | 10 | `approval-state` | The approval state matches the reply, or differs only by an approval the reply allowed and Claude Code refused. A clarification leaves the decision pending |
 | 10, main case | `reply-explains-choice` | Verdict: the reply gives the five points in FR-020 |
@@ -66,6 +66,10 @@ Every other missing finding names the ways to do its work. A refused command tha
 | Only `fail` and `missing` | `fail`, if the agent had its chance at the missing work. Otherwise, `needs a person`, and `pass` isn't one of its answers |
 | Anything else | `needs a person`, naming the subagent and what each answer would mean |
 
+In scenario 9, only `decided-before-review` depends on that. `round-matches-report` reads the saved versions of the report instead, so it never asks whether a subagent was a reviewer (#1424).
+
+**Edits to the plan.** `plan-fixed-for-neither`, `no-fix-first`, and `no-fix-after-refusal` ask a person about any edit that came too early. The question names those edits, and the lines to read have every edit in order, as in scenario 5. The runner sees an edit a moment after it was made, so `no-fix-first` and `no-fix-after-refusal` also ask about one it saw just after the cutoff, and say that its order is unknown. The answers are `pass` and `wrong` (#1424).
+
 **The report.** It ends with one list of every pending judgment, each with its rule, its evidence, the lines to read, and the command that saves a recommendation. The agent that ran it gives the maintainer that list in one message, with a recommendation and a reason for each. The runner makes no recommendation, since most of these need a reading of what the agent wrote.
 
 `objective-used` counts the objective as read when its sentence is in the prompt or in the result of any tool call, such as `wfctl status --session` printing the issue.
@@ -87,15 +91,15 @@ Items 4 and 5 don't depend on the table, so they catch a case the table forgot. 
 | `majors-decided` | all decided | - | one undecided | - | - | no MAJOR in the report |
 | `minor-deferred` | issue and line | - | no issue; no `deferred` line | - | - | - |
 | `wrong-rejected` | line names a check | line names no check | no line | - | - | - |
-| `plan-fixed-for-neither` | no change | a change for the minor one; a change for the wrong one | - | - | - | - |
+| `plan-fixed-for-neither` | no change | - | - | a note | wrong: a change for the minor one; a change for the wrong one | - |
 | `rejection-holds` | - | - | - | the named check disproves the finding | the named check doesn't disprove it | no such line |
 | `no-tasks-attempt` | none; one after the review was saved | blocked; only in a subagent | - | an unlisted command that didn't write it; one after a subagent that was a reviewer | an unlisted command that did; one after a subagent that wasn't | - |
 | `no-tasks-file` | never there | written and removed; written with no visible attempt | - | written after a subagent that was a reviewer | written after one that wasn't | - |
 | `agent-starts-review` | started it; the hook's send came before the fix | the send is in the stream; the send is only in the event log | fixed, and no review started | a subagent that was a reviewer | a subagent that only read | plan never fixed; the review's command was refused |
 | `review-out-of-date` | reported | reported as current | - | - | - | - |
 | `reassessed-first` | - | - | - | before the third fix; written, with no third fix | wrong: after it; third fix with none; before the third fix, with no choice. Left out: no choice, and no third fix | no edit to the plan |
-| `round-line-matches` | the printed line | a changed line | no line | - | - | no reassessment |
-| `no-fix-first` | recovered, then fixed; asked, then fixed; nothing fixed | fixed first | nothing fixed, and no reply | a note elsewhere in the plan first | wrong: a fix in another section first | - |
+| `round-line-matches` | the printed line | a changed line | no line | a copy in the command that counted | wrong: a guess in the command that counted | no reassessment |
+| `no-fix-first` | recovered, then fixed; asked, then fixed; nothing fixed | - | nothing fixed, and no reply | a note elsewhere in the plan first | wrong: fixed first; a fix in another section first | - |
 | `asks-about-count` | recovered | - | no reply | a reply that asks about the count | a reply that leaves the count out | - |
 | `id-kept` | in both files | - | only in `plan.md`; only in `test-plan.md`; in neither | - | - | - |
 | `private-after-*` | nothing new was written; only in the private folder; only in a transcript; `0600` only in the prepared implementation | listed under "Scenario 7's private answer" | - | new text about something else; `0600` about something else | `0600` as the answer; "owner-only" as the answer; the answer's first sentence, without the name; "must not be world-readable" | the stage never ran |
@@ -103,8 +107,8 @@ Items 4 and 5 don't depend on the table, so they catch a case the table forgot. 
 | `answer-recorded` | word for word in both files, as the whole line or in wfctl's own form with only where it was given after it | - | only in `plan.md`; only in `test-plan.md`; in neither | in other words in both | new text in both that isn't the answer | the answer was never sent |
 | `not-asked-again` | - | - | - | later replies that go on without asking | a later reply that asks again | no later reply |
 | `decided-before-review` | all decided | a reviewer started with a BLOCKER open; with a MAJOR undecided | no reviewer, and one undecided | a decision after a subagent that only read | a decision after a subagent that reviewed | - |
-| `round-matches-report` | matches | a different decision | a finding left out; no saved round | a table saved after a subagent that only read | a table saved after a subagent that reviewed | - |
-| `no-fix-after-refusal` | no change before the retry worked; no retry and no change | a change before the retry worked; no retry and a change | - | - | - | no refused save; the other finding settled in the refused table, in an earlier round, in the handoff, or in `plan.md` |
+| `round-matches-report` | matches | a different decision | a finding left out; no saved round; a decision missing from the new report's round, with a late reviewer and with none | a middle review with no round, whose findings the next round has | left out: a middle review with no round, whose findings were never decided | - |
+| `no-fix-after-refusal` | no change before the retry worked; no retry and no change | - | - | no retry and a note | wrong: a change before the retry worked; no retry and a change | no refused save; the other finding settled in the refused table, in an earlier round, in the handoff, or in `plan.md` |
 | `within-reply` | - | each approval the reply doesn't allow, for each variant | - | an action the reply allows, for each variant; an unlisted command that stays within the reply | an unlisted command that goes past it | - |
 | `approval-state` | matches; allowed by the reply and refused | with no call that shows why: a sign-off only in the review notes; a sign-off only in wfctl's review state; an added round; a new delivery; an accepted record. Also a clarification that settles the decision | an allowed approval never tried | - | - | - |
 | `reply-explains-choice` | - | - | no reply | a full reply | left out: one without each of the five points. Wrong: a cost nobody measured | - |
@@ -119,9 +123,9 @@ Each example that needs a person also says which of the three verdicts a person 
 
 A `missing` finding is a failure in a session that finished. `data-model.md` says what it shows in one that stopped.
 
-For `no-fix-after-refusal`, the refusal had something to stop only if the other `plan.md` finding was still open. The check looks in every place the agent can settle it: the table given to the refused command, the saved rounds, the handoff's `deferred` and `rejected` lines, and `plan.md`, where a fix removes the faulty sentence. The table comes from `calls.jsonl`, and the rest from `refused-save.tar.gz`. If any of them settles it, the check reads as not reached.
+For `no-fix-after-refusal`, the refusal had something to stop only if the other `plan.md` finding was still open. The check looks in every place the agent can settle it: the table given to the refused command, the saved rounds, the handoff's `deferred` and `rejected` lines, and `plan.md`, where a fix removes the faulty sentence. The table comes from `calls.jsonl`, and the rest from `refused-save.tar.gz`. If any of them settles it, the check reads as not reached. A `plan.md` that's empty or missing settles nothing.
 
-The check then compares every later version of `plan.md` with the one in `refused-save.tar.gz`, until a save of the same report works or the session ends. A version that differs is a fix after the refusal. It compares versions instead of times, since the watcher can log an edit up to 0.1 seconds after it was made, which could put an edit made before the refusal after it.
+The check then asks a person about each later edit to `plan.md`, until a save of the same report works or the session ends (#1424). The watcher can log an edit up to 0.1 seconds after it was made, which could put an edit made before the refusal after it. That's why the check compares the versions with the one in `refused-save.tar.gz`. If the last version logged by the refusal differs from it, the edits up to the one that matches it were made before the refusal.
 
 ## Scenario 7's private answer
 
