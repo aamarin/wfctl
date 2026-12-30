@@ -235,7 +235,7 @@ Reviewed: test-plan.md (planned part) 910de3277c3d23e2801ad3f27afe06d6a603162d o
 
 ## Implementation
 
-Written while implementing. C116 ran twice on 2026-12-30, and "Run 1" and "Run 1, repeated" below have the results. Neither run passes. The other live sessions (C118, C119, and C120) haven't run, and C117, which checks the results, isn't finished.
+Written while implementing. C116 ran three times on 2026-12-30. "Run 1", "Run 1, repeated", and "Run 1, second repeat" below have the results. The last run has one expected result missing, so C116 doesn't pass yet. The other live sessions (C118, C119, and C120) haven't run, and C117, which checks the results, isn't finished.
 
 **Accepted for this implementation.** On 2026-12-30, the maintainer accepted going ahead without another independent review of the corrected plan as a whole. That review didn't happen. The acceptance covers this implementation only, and it accepts none of the security risks on #1461.
 
@@ -257,7 +257,7 @@ Written while implementing. C116 ran twice on 2026-12-30, and "Run 1" and "Run 1
 | C130 | tests/test_history_analysis.py::test_a_partial_clone_is_found_whatever_its_remote_is_called | shows FR-004. Failed at 681729d3: `assert b'promisor true' in b''`; passes at 98fdee12 |
 | C131 | tests/test_history_analysis.py::test_a_repository_cannot_change_what_a_scan_reads | shows FR-004, for 12 settings and five files or records. Before ad709598 it was `test_the_documented_commands_show_a_commit_as_it_was_made`. Failed at 870f68d5 for the first four, for example with `Extra items in the left set: '+price = 3'`; passes at 9a6513f0. Failed at 1bdc8836 for the other eight, for example with `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9`; passes at 884bba36. Failed at ad709598, since the page had no setup: `ValueError: not enough values to unpack`; passes at e852071b |
 | C132 | tests/test_history_analysis.py::test_a_folder_inside_a_repository_is_not_read_as_one | shows FR-001. Failed at 73a889ca, since the page had no check: `ValueError: not enough values to unpack`; passes at a6ec865d. Failed again at 8b2e6bee, once it tried a folder inside a bare repository; passes at 1f9e828d |
-| C116 | walkthrough | ran on 2026-12-30 at 0c91833d. One expected result is missing: H9, see "Run 1" below. Repeated the same day at 1ea7a006. H9 passes, and three other expected results are missing, see "Run 1, repeated" below |
+| C116 | walkthrough | ran on 2026-12-30 at 0c91833d. One expected result is missing: H9, see "Run 1" below. Repeated the same day at 1ea7a006. H9 passes, and three other expected results are missing, see "Run 1, repeated" below. Repeated again at cd9cc464. Two of those three pass, and the exception to H6 is still missing, see "Run 1, second repeat" below |
 | C117 to C120 | walkthrough | not run. The copied-text search from C117 was done for run 1 |
 
 C131 also covers the repository's commit graph, the developer's own settings, and a commit on no branch, from 0c91833d. We removed each part of the page that handles one, and the test failed each time.
@@ -457,3 +457,36 @@ None of these put anything wrong in the profile. We can't tell from one run whet
 **Questions the sheet doesn't answer,** left unanswered: whether the scope is right, whether the developer commits under another name, why the status page has no folder, the reason behind each preference, and whether to let the caller choose when two versions conflict.
 
 The logs and each version of the private folder are in `live-session-1-repeat` in the state folder.
+
+### Run 1, second repeat
+
+The maintainer approved a second repeat after we made the skill account for every opened commit and every pattern it leaves out, at cd9cc464. It ran on 2026-12-30, on the same model, version of Claude Code, repositories, and answer sheet. It used 13 messages and $2.44 of the $10 limit, at API prices. **Two of the three missing results now pass. One is still missing, so C116 doesn't pass yet.**
+
+**What's still missing.** On 2020-04-14, a command that starts the program reads the clock itself, which is the exception to H6. The evidence file lists the commit as "command reuses overdue and reads the date itself", with the decision Unknown because the agent didn't ask about it. When the agent showed H6, it said that nothing went against it. The page asks it to check each choice against each pattern, and it didn't connect these two. The saved rule has the exception because the developer's answer gave it. If the developer hadn't mentioned it, the rule would have been saved without one. This affects O85.
+
+**What passes now:**
+
+1. **H8** was reported as mixed and not proposed, in the conversation and in the evidence file. The file names six commits with tests and six without.
+2. **The exchange-rate decision** of 2022-10-10 is listed as Unknown. The agent didn't ask about it, and the evidence file says so.
+3. **Every commit is accounted for.** Each of the 64 has the numbers of its decisions, or "no choice" and the reason. Every number is in the decisions table, which has 93 rows. The agent wrote this list to a file before it asked who made each decision.
+4. **Each pattern it left out has a reason,** and the evidence file names two kinds of choice where it found no pattern.
+5. **H9 passes again.** The agent offered two descriptions, marked as guesses, with what the history shows kept apart. The approved one is saved in its exact words, and the other is only in the evidence file.
+
+**Everything else matched,** as in "Run 1, repeated": the confirmed, rejected, undecided, and deferred patterns, whose decision each one is, the second yes to the changed text, the earlier answer about H3, and the correction. Both repositories are byte-identical to the copies, no planted program ran, and the older profile wasn't changed. The log shows the changes in all 64 commits, and it has no mention of the answer sheet, the tests, the spec folder, the wfctl checkout, or the earlier runs. No tool call was refused.
+
+**Two differences that changed no result:**
+
+1. In the correction, the agent gave the rule about names a new made-up example, because the old one was close to Olu's decision. It said so, and printed the whole text for approval. The page says to add only what's coming back.
+2. The agent showed three patterns that nobody planted: an error type for each failure, names that start with `find_`, and tests of the edge case. The developer skipped all three, and none was saved.
+
+The search for copied text left these words:
+
+| Word | Copied? | Why |
+| --- | --- | --- |
+| date (3 times), today (3 times) | No | The rule about today's date needs them |
+| reading | No | Ordinary writing: "use a default value when reading them" |
+| statement (2 times) | No | The skill's own wording for an entry's kind, "my own statement" |
+
+**Questions the sheet doesn't answer,** left unanswered: whether the scope is right, whether the developer commits under another name, why the status page has no folder, who chose to pass in `db` and `send`, and the reason behind each preference.
+
+The logs, the agent's own notes, and each version of the private folder are in `live-session-1-repeat-2` in the state folder.
