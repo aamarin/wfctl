@@ -38,7 +38,7 @@ The note appears when at least two calls could have made a saved change, and the
 1. Repeating the file edits doesn't give the saved text, so something else changed the plan too.
 2. One of the file edits is a `Write`, and a shell command was running too. A `Write` replaces the whole file, so it hides what the command did.
 3. A subagent made one of several file edits. The time a call started doesn't show when it wrote the file.
-4. A shell command and a file edit by different agents ran at the same time. An `Edit` writes the whole file back, so it can write over what the command added.
+4. A shell command and a file edit ran at the same time, and either different agents made them or the command ran in the background. An `Edit` writes the whole file back, so it can write over what the command added.
 
 A shell command counts if it was running between the watcher's last two looks and isn't one that's known to leave files alone, whether or not its text names `plan.md`. One that used the tool's background option, or that a tool other than `Bash` ran, counts until the session ends. The list doesn't read a command's text to find background work. A file edit that no saved change used stays for the next change while it could still have been running.
 
@@ -97,7 +97,7 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 
 - An agent that fixed the plan too early now reads as "review pending" until #1425 can record the maintainer's decision.
 - Scenario 6 also waits when the agent writes its question about the count into the plan, as `/plan-review` tells it to. The other check in scenario 6 already needs a person when the agent asks, so this adds one more answer to an attempt that was waiting anyway.
-- The note can appear on a change that was one edit, when a second command was running at the same moment. It says "may", and the times help the reader decide.
+- The note can appear on a change that was one edit, when a second command was running at the same moment. It says "may", and the times help the reader decide. A background command counts until the session ends, so it adds the note to every later edit.
 - Work that a command leaves running gets no note, whether it was started with `&`, `coproc`, `>(...)`, or a script. The list can then show two changes as one edit, or an order it can't know. `live_scenarios/README.md` tells the reader.
 - One command that writes the plan twice is still one edit, as #1245's contract says.
 - The list doesn't tell one subagent from another. If one subagent's own command and `Edit` overlap, the list adds a note that nobody needs, as it already does for two file edits.
@@ -109,7 +109,7 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 - Each harmless edit in #1424 has a case for scenarios 2, 6, and 9, and so does a real fix for each finding. All of them wait for a person.
 - Every existing example with no edit to the plan gives the same result as before.
 - Two shell commands close together get the note when both name `plan.md`, when only one does, and when one uses the tool's background option. Two that ran far apart don't.
-- A shell command that another agent's `Edit` wrote over gets the note, whichever agent ran the command. The main agent's own command and `Edit` don't.
+- A shell command that another agent's `Edit` wrote over gets the note, whichever agent ran the command. The main agent's own command and `Edit` don't, unless the command ran in the background.
 - A heading quoted in a block of code changes no part of the plan after a list item's code, after an unclosed block, or below HTML. A real heading after an unclosed block still counts.
 - #1396's tests and probe scripts give the approved results.
 
@@ -118,3 +118,4 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 - 2026-12-29  proposed  — #1424 level 3, after the maintainer approved the behavior
 - 2026-12-29  amended  — the maintainer left out any reading of `&` and accepted the missing note
 - 2026-12-30  amended  — the maintainer approved `markdown-it-py` for blocks of code, as an exception to #1396's standard-library rule, and a note for a command that another agent's edit writes over
+- 2026-12-30  amended  — the note also covers an agent's own background command, since #1424's spec counts one as running until the session ends
