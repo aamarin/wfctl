@@ -115,7 +115,7 @@ Sometimes nothing from an attempt is saved. The report then gives the reason and
 
 1. A secret is in the test repository's Git history, or in the name of a branch or a file.
 2. The search couldn't finish, or it couldn't open a file, such as a `.zip` the agent made.
-3. The second search still found a secret.
+3. The second search still found a secret, such as a token with a color code in the middle.
 4. The files couldn't be collected or saved, or the first session couldn't be set up.
 
 ### What can still get through

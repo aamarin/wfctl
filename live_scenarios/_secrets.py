@@ -189,10 +189,9 @@ def marker(name: str) -> str:
 
 def without_any_marker(text: str) -> str:
     """The same as `Known.without_markers`, for a text whose markers can come
-    from any attempt. A secret can touch a marker, so what reads as its name
-    is searched too."""
-    any_marker = re.compile(marker("([A-Z0-9_-]*[A-Z0-9])"))
-    return "\n\n".join([any_marker.sub(_NO_SECRET, text), *any_marker.findall(text)])
+    from any attempt. A secret can touch a marker, so the whole word after
+    its start is searched too."""
+    return "\n\n".join([re.sub(marker("[A-Z0-9_-]*[A-Z0-9]"), _NO_SECRET, text), *re.findall(marker(r"([\w.-]+)"), text)])
 
 
 def _marker_name(name: str) -> str:

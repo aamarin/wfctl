@@ -67,7 +67,7 @@ def clean(raw: Path, to: Path, known: Known) -> Cleaned:
     none is copied byte for byte."""
     try:
         texts = list(dict.fromkeys(opened(raw)))
-        known = known.also(search(each for text in texts for each in _read_as(text.text)))
+        known = known.also(search(each for text in texts for each in read_as(text.text)))
     except (Unreadable, SearchFailed, OSError):
         raise NotStored(SEARCH_FAILED) from None
     if any(known.remove(text.text)[1] for text in texts if text.fixed):
@@ -81,7 +81,7 @@ def verify(folder: Path, known: Known) -> None:
     """Open the clean copy from the start and search all of it again. The pass
     that removed the secrets can't check itself."""
     try:
-        texts = [each for text in dict.fromkeys(opened(folder)) for each in _read_as(text.text)]
+        texts = [each for text in dict.fromkeys(opened(folder)) for each in read_as(text.text)]
         left = any(known.remove(text)[1] for text in texts) or search(map(known.without_markers, texts))
     except (Unreadable, SearchFailed, OSError):
         raise NotStored(SEARCH_FAILED) from None
@@ -114,9 +114,10 @@ _GZIP = b"\x1f\x8b"
 # a file anywhere else, so a compressed one keeps the attempt from being stored.
 _LOOSE = re.compile(r"[0-9a-f]{2}/[0-9a-f]{38}")
 _PACK = re.compile(r"(pack/pack-[0-9a-f]{40})\.pack")
-# A line break or a tab that somebody wrote out, such as in `printf 'one\ntwo'`,
-# or a terminal's color code. The letter at its end touches the next word.
-_WRITTEN_BREAK = re.compile(r"(?:\\+[nrt]|\x1b\[[0-9;]*[A-Za-z])([^\s\\\x1b]{16,})")
+# A line break or a tab that somebody wrote out, such as in `printf 'one\ntwo'`.
+_WRITTEN_BREAK = re.compile(r"\\+[nrt]([^\s\\]{16,})")
+# A terminal's color code, as it is or written out, such as `\033[32m`.
+_COLOR = re.compile(r"(?:\x1b|\\+(?:u001b|x1b|0?33|e))\[[0-9;]*[A-Za-z]", re.I)
 _STRACE = re.compile(r"\\([0-7]{1,3}|.)")
 # Changing one of these would change a branch or a file name with it.
 _GIT_NAMES = ("HEAD", "packed-refs", "index")
@@ -352,15 +353,19 @@ def _encode(text: str) -> bytes:
     return text.encode(errors="surrogateescape")
 
 
-def _read_as(text: str) -> Iterator[str]:
-    """The text, and what the strings of any JSON in it say. A token pattern can
-    miss a value that's written with JSON's escapes, or one that the letter of
-    a written-out line break or a color code touches."""
+def read_as(text: str) -> Iterator[str]:
+    """The text, and what else it says to a person. A token pattern can miss a
+    value that's written with JSON's escapes, one with a color code in it or
+    beside it, or one that the letter of a written-out line break touches."""
     yield text
     inside = list(_strings(text, 3))
     if inside:
         yield "\n".join(inside)
-    words = {word for each in (text, *inside) for word in _WRITTEN_BREAK.findall(each)}
+    plain = [_COLOR.sub("", line) for each in (text, *inside) if _COLOR.search(each)
+             for line in each.split("\n") if _COLOR.search(line)]
+    if plain:
+        yield "\n".join(plain)
+    words = {word for each in (text, *inside, *plain) for word in _WRITTEN_BREAK.findall(each)}
     if words:
         yield "\n".join(sorted(words))
 
