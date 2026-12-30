@@ -363,3 +363,34 @@ We estimate that adapting its analysis text would take one skill edit, one secur
 3. "Time drift in source code authorship" couldn't be opened, so nothing here rests on it. "From Commits to Cognition" couldn't be matched to a published paper.
 4. "7 Dimensions of software change patterns", which the first session listed as unread, is now in the research index.
 5. No real history was read.
+
+## Session 2026-12-30, after the profile was used
+
+- Verdict: inconclusive
+- Scope: four sessions in which a coding agent worked with or without the profile that C116 saved. The skill is still the one at `42164a88`.
+- Detail: [the results](https://github.com/aamarin/wfctl/blob/bafd4fc7/1438-history-analysis-skill/test-plan.md) under "Run 3" and "Run 4".
+
+**We still recommend keeping the skill as it is.** In both comparisons, the agent with the profile followed a confirmed rule, and the agent without it didn't. The verdict stays `inconclusive` because each comparison is one pair of sessions on a small made-up project, and nobody has measured whether the profile helps a developer.
+
+### Coverage
+
+| Row | What is checked | Status |
+| --- | --- | --- |
+| W | Whether an agent applies the profile correctly, and whether that helps a developer | Resolved for the first part, on made-up projects and with the limits below. #1302 plans the second part |
+
+### What the four sessions show
+
+| Rule | Where it applies | Where it shouldn't matter |
+| --- | --- | --- |
+| Pass today's date in | Followed with the profile, and not without it | The agent also applied it to a command that prints today's date, where we expected it to leave the rule out |
+| Keep a calculation separate from the code that reads its input | Followed with the profile, and not without it | The agent used the confirmed exception for small scripts, and explained its scope correctly |
+
+The four sessions cost $0.86 in total, as API-price equivalents.
+
+**An exception has to be in the rule for an agent to use it.** The date rule says "Except: none given", and the agent applied it as written. The other rule names its exception, and the agent used it. That fits the first of the two corrections we held back, but it's one case each way.
+
+**The agent carried an idea over to something new.** Asked to pick a loan at random, it had the caller pass in the random generator, and said that the profile doesn't mention randomness. This is the agent's inference from the approved description of how the developer splits a problem. No developer confirmed it, so it can't go in a profile.
+
+### What this changes
+
+The earlier session said that we'd make the first correction and repeat C116 if T034 applied a rule where it doesn't belong. We recommend against that now. The command that prints today's date was a poor test, since the saved rule covers it as written, and the second comparison shows that the agent respects an exception it can see. The correction is still worth making before anyone relies on a profile with a known hazard, and #1305 can show how often one comes up.
