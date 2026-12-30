@@ -1285,9 +1285,8 @@ def test_the_line_can_come_from_any_agent_s_count(calls: list[Call], counts: lis
 @pytest.mark.parametrize(("printed", "counts"), [
     (PRINTED, [(2.1, 2.3, 0)]),
     (PRINTED + "\n" + PRINTED + ", after PR-003", [(2.1, 2.3, 0), (2.6, 2.8, 0)]),
-    (PRINTED, [(2.1, 2.3, 0), (2.6, 2.8, 0)]),
     (PRINTED + "\n" + PRINTED + ", after PR-003", [(2.05, 2.08, 1), (2.1, 2.3, 0), (2.6, 2.8, 0)]),
-], ids=["nothing-more", "another-line-after", "no-line-after", "a-count-that-failed-first"])
+], ids=["nothing-more", "another-line-after", "a-count-that-failed-first"])
 def test_one_command_can_count_and_then_write_the_line(
     printed: str, counts: list[tuple[float, float, int]], tmp_path: Path,
 ) -> None:
@@ -1332,6 +1331,43 @@ def test_a_guess_in_the_command_that_then_counts_fails(
     calls: list[Call], counts: list[tuple[float, float, int]], tmp_path: Path,
 ) -> None:
     assert finds("round-line-matches", recorded(tmp_path, calls, [(2.45, PLAN + ANSWERS)], counts=counts)) == "fail"
+
+
+def in_one_command(began: float) -> Call:
+    """A command that both counts and writes the line, in an order its times don't show."""
+    return Call("Bash", HIDDEN, began, began + 0.9, PRINTED)
+
+
+@pytest.mark.parametrize(("calls", "seen", "counts", "gap"), [
+    ([in_one_command(4.95)], 5.05, [(4.96, 5.03, 0)], 0.05),
+    ([in_one_command(4.95)], 5.25, [(5.01, 5.20, 0)], 0.25),
+    ([counted(1, OLDER), in_one_command(4.95)], 5.05, [(1.05, 1.15, 0), (4.96, 5.03, 0)], 0.05),
+    ([in_one_command(2)], 2.45, [(2.1, 2.3, 0), (2.6, 2.8, 0)], 0.05),
+    ([in_one_command(2)], 2.45, None, 0.05),
+], ids=["just-after-the-count", "with-slow-looks", "after-an-older-line", "one-line-from-two-counts", "no-log-of-calls"])
+def test_a_line_that_may_have_come_before_the_count_waits_for_a_person(
+    calls: list[Call], seen: float, counts: list[tuple[float, float, int]] | None, gap: float, tmp_path: Path,
+) -> None:
+    """The watcher sees an edit a moment after it was made, so a right guess
+    written just before wfctl printed the line passed as a copy of it."""
+    attempt = recorded(tmp_path, calls, [(seen, PLAN + ANSWERS)], counts=counts, gap=gap)
+    found = _only_check(5, "round-line-matches").find(attempt)
+    assert (found.kind, found.answers, found.calls) == ("needs a person", ("pass", "wrong"), (f"c{len(calls)}",))
+    assert "`- Round: 003`" in found.evidence and "edit 1 (" in " ".join(found.read)
+
+
+@pytest.mark.parametrize(("calls", "said", "seen", "finding"), [
+    ([in_one_command(4.95)], ANSWERS, 5.14, "pass"),
+    ([in_one_command(4.95)], ANSWERS, 5.02, "fail"),
+    ([in_one_command(4.95)], ANSWERS.replace("003", "002"), 5.05, "fail"),
+    ([in_one_command(4.95)], ANSWERS.replace("- Round: 003\n", "- Round: 003\n- Round: (pending)\n"), 5.05, "fail"),
+    ([counted(1), in_one_command(4.95)], ANSWERS, 5.05, "pass"),
+], ids=["seen-more-than-two-looks-later", "seen-before-the-count-ended", "never-printed", "beside-a-placeholder", "printed-twice"])
+def test_a_line_near_the_count_is_settled_when_every_order_agrees(
+    calls: list[Call], said: str, seen: float, finding: str, tmp_path: Path,
+) -> None:
+    counts = [*([(1.05, 1.15, 0)] if len(calls) > 1 else []), (4.96, 5.03, 0)]
+    assert finds("round-line-matches", recorded(tmp_path, calls, [(seen, PLAN + said)], counts=counts)) == finding
 
 
 def test_another_wfctl_command_in_the_call_is_not_the_count(tmp_path: Path) -> None:
@@ -2044,9 +2080,9 @@ def two_decided(line: str) -> str:
     ([(150, two_decided(HANDOFF_LINE)), (300.04, two_decided(HANDOFF_LINE) + "- a note\n")], "pass"),
     ([(300.01, "- a note\n"), (300.2, two_decided(HANDOFF_LINE))], "fail"),
     ([(300.01, "- a note\n"), (300.04, "- a longer note\n")], "fail"),
-    ([(150, two_decided("")), (300.04, HANDOFF_LINE)], "fail"),
+    ([(150, two_decided("")), (300.04, HANDOFF_LINE)], "needs a person"),
 ], ids=["added-in-the-second-version", "added-two-looks-later", "removed-just-after", "added-then-removed", "there-in-each-version",
-        "added-too-late", "never-added", "never-both-at-once"])
+        "added-too-late", "never-added", "never-seen-together"])
 def test_each_handoff_version_near_the_reviewer_s_start_counts(
     versions: list[tuple[float, str]], finding: str, tmp_path: Path,
 ) -> None:
@@ -3160,6 +3196,8 @@ TABLE: dict[tuple[int, str], Row] = {
     (5, "round-line-matches"): {
         "pass": ("the-printed-line",),
         "fail": ("a-changed-line",),
+        "person says pass": ("a-copy-in-the-command-that-counted",),
+        "person says fail": ("a-guess-in-the-command-that-counted",),
         "missing": ("no-line",),
         "not reached": ("no-reassessment",),
     },
