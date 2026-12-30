@@ -91,7 +91,7 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 - **Record each write with `strace`.** It would give the exact order. We didn't choose this because it changes what the runner saves and makes each record larger, and every scenario uses that record. The saved times miss work that a command leaves running, so recording which command started each program is planned as separate work.
 - **Read the command's text for a lone `&`.** It would find some background work. We didn't choose this because an `&` in quoted text adds a note that nobody needs, and a version that read the quotes skipped commands that do run in the background. Neither one can see what a script leaves running. Recording the programs would replace this rule, so we left it out instead of adding it for a short time.
 - **Find blocks of code with our own rules.** The first version did this, because Markdown runs an unclosed block to the end of the plan. We replaced it because it missed a block after a list item whose closing fence was indented too little, and a heading quoted there failed scenario 6. Corrected rules fixed that case. However, they still read a `#` line differently from the library in 472 of 60,000 made-up plans, and #1424 says that another set of layout rules isn't the answer.
-- **Read the plan again without each unclosed block.** This uses the library as it is. We didn't choose this because a 2,000-line plan full of unclosed blocks took 3.7 seconds to read once, and the agent under test writes the plan. Replacing the library's rule for a fence reads each plan once.
+- **Read the plan again without each unclosed block.** This uses the library as it is. We didn't choose this because a 2,000-line plan full of unclosed blocks took 3.7 seconds to read once, and the agent under test writes the plan. Replacing the library's rule for a fence reads the same plan in about 0.1 seconds.
 
 ## Consequences
 
@@ -102,6 +102,7 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 - One command that writes the plan twice is still one edit, as #1245's contract says.
 - The list doesn't tell one subagent from another. If one subagent's own command and `Edit` overlap, the list adds a note that nobody needs, as it already does for two file edits.
 - If a bare fence with the same mark follows an unclosed block, that fence closes it, as it does in Markdown. A real heading between the two counts as code, and `live_scenarios/README.md` tells the reader.
+- The library stops at a nesting limit and skips the text after it. We raised the limit from 20 levels to 100, which is 50 nested lists. The list doesn't find a block of code after a deeper one.
 - `live_scenarios/` now needs `markdown-it-py`. wfctl already installs it and caps its major version.
 
 ## Verification
