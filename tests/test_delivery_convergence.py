@@ -249,7 +249,7 @@ def test_step_four_gives_one_order_for_asking_reassessing_and_fixing() -> None:
     """Three pages each gave a limit, and none said which came first. In the paid
     replay of #1304, the agent took the older limit as a reason to go on."""
     step = _step(4)
-    assert "Before each fix to code, check these in this order" in step
+    assert "Before each fix to a deliverable, check these in this order" in step
     assert "take the first one that applies" in step
     places = [step.index(item) for item in _ORDER]
     assert places == sorted(places)
@@ -278,12 +278,34 @@ def test_the_delivery_count_in_step_four_restarts_after_a_reassessment() -> None
         "`wfctl corrections` with no rule shows which rules were reassessed, and at which commit",
         '"Record the reassessment" in `references/delivery-convergence.md` says where to look for '
         "one of the delivery",
+        "A rule's reassessment that isn't committed yet is under `## In Flight` in the handoff",
     ],
 )
 def test_step_four_says_how_to_find_an_earlier_reassessment(source: str) -> None:
     """The first item can't apply for an agent that doesn't know a reassessment
     happened, which is what the replay of #1304 showed."""
     assert source in _step(4)
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "once you've chosen, before you make the change",
+        "Until the fix is committed, under `## In Flight` in the handoff, with the open finding you were about to fix",
+        "This note doesn't restart the count",
+        "After a restart, carry out the choice it records instead of reassessing again, unless something it relied on has changed",
+        "In the body of the commit that carries it out, with `Reassessed: <rule>` and `Corrects: <rule>` trailers. "
+        "Only the `Reassessed` trailer restarts the count",
+        "A reassessment of a plan goes where `/plan-review` says",
+        "leave an unfixed security case out of both",
+    ],
+    ids=["before the change", "before the commit", "no reset", "after a restart", "the commit", "plans", "security"],
+)
+def test_a_rules_reassessment_survives_until_its_commit(part: str) -> None:
+    """The page named only the commit. A restart before it lost the five answers,
+    and the count still said to write them (#1346)."""
+    recorded = _REASSESSMENT.read_text().split("\n## Record it\n")[1]
+    assert part in " ".join(recorded.split())
 
 
 def test_the_convergence_page_says_where_the_finding_records_are() -> None:
@@ -402,7 +424,7 @@ def test_stopping_is_the_sixth_option_and_accepts_nothing(part: str) -> None:
 @pytest.mark.parametrize(
     "part",
     [
-        "A correction to code failed after a reassessment",
+        "A correction to a deliverable failed after a reassessment",
         "whether or not it caused another defect",
     ],
 )
@@ -443,8 +465,8 @@ def test_the_reassessment_page_points_to_the_failed_correction_section(place: st
     [
         "identify whether the limitation is in the implementation, the design, or the available "
         "evidence",
-        "If the evidence can't establish the conclusion the code has to reach, changing how the "
-        "code interprets it doesn't help",
+        "If the evidence can't establish the conclusion the deliverable has to reach, changing how "
+        "the deliverable interprets it doesn't help",
         "getting evidence that can",
         "narrowing the claim",
         "leaving the judgment to someone who can make it",
@@ -711,11 +733,11 @@ def test_the_agent_makes_routine_choices_itself() -> None:
     [
         "At two, reassess the delivery before another correction",
         "For a plan, the next time it reaches two, ask the maintainer instead of reassessing again",
-        f'For code, "{_FAILED}" below says when to ask',
+        f'For any other deliverable, "{_FAILED}" below says when to ask',
     ],
 )
-def test_the_stop_at_two_material_defects_covers_plans_and_defers_for_code(rule: str) -> None:
-    """`/plan-review` sends plan findings here, so its stop stays. For code it said
+def test_the_stop_at_two_material_defects_covers_plans_and_defers_for_the_rest(rule: str) -> None:
+    """`/plan-review` sends plan findings here, so its stop stays. For the rest it said
     to ask after two more defects while the section below said one."""
     heading = "When corrections have caused two material defects"
     assert rule in " ".join(_raw_section(_CONVERGENCE, heading).split())
@@ -725,8 +747,8 @@ def test_the_stop_at_two_material_defects_covers_plans_and_defers_for_code(rule:
     "scope",
     [
         "After a reassessment of one rule, this section covers later corrections to that rule",
-        "After a reassessment of the delivery, it covers every later correction to code on "
-        "the branch",
+        "After a reassessment of the delivery, it covers every later correction to a deliverable "
+        "on the branch",
         "The choice the reassessment made doesn't matter",
     ],
 )
@@ -766,13 +788,123 @@ def test_the_section_says_when_it_stops_applying(part: str) -> None:
 
 
 @pytest.mark.parametrize("place", ["section", "step 1", "reason 2", "choose one"])
-def test_the_failed_correction_rule_covers_code_only(place: str) -> None:
-    """`/plan-review` reads the same skill, counts from its saved rounds, and
+def test_the_failed_correction_rule_covers_every_deliverable_but_a_plan(place: str) -> None:
+    """#1371 corrected a written procedure, and the rule covered only code, so it
+    never applied there. A plan stays out: `/plan-review` reads the same skill, counts from its saved rounds, and
     can't write the note this section asks for (PR-050)."""
     if place == "section":
-        assert "This section covers corrections to code" in _failed()
+        assert "This section covers corrections to every deliverable" in _failed()
         assert "A correction to a plan follows `/plan-review` instead" in _failed()
     elif place == "step 1":
-        assert "A correction to code failed after a reassessment" in _step(1)
+        assert "A correction to a deliverable failed after a reassessment" in _step(1)
     else:
-        assert "If a correction to code fails after a reassessment" in _pointers()[place]
+        assert "If a correction to a deliverable fails after a reassessment" in _pointers()[place]
+
+
+# --- a reassessment starts from the goal (#1346) ----------------------------------
+
+_GOAL = "Start from the goal"
+_TWO_DEFECTS = "When corrections have caused two material defects"
+_REASSESSMENT = _SKILL / "references" / "reassessment.md"
+
+
+def _goal() -> str:
+    return " ".join(_raw_section(_CONVERGENCE, _GOAL).split())
+
+
+_GOAL_QUESTIONS = [
+    "What is the smallest solution that meets the goal?",
+    "Which scenarios come from accepted requirements, and which came from reviews?",
+    "Which ones are required behavior, realistic risks, optional hardening, or speculation, and "
+    "which can be left out safely?",
+    "Does the complexity come from the problem, or from the design we chose?",
+    "Knowing what we know now, would we choose the same approach?",
+]
+
+
+def test_the_goal_section_asks_five_questions_in_order() -> None:
+    """On #1304, six reassessments in a row chose to continue. Each asked how to
+    state the rules better, and none asked whether every case the reviewers
+    raised was needed."""
+    asked = _list_after(_raw_section(_CONVERGENCE, _GOAL), "not from the current solution or the findings:")
+    assert len(asked) == len(_GOAL_QUESTIONS)
+    for question, item in zip(_GOAL_QUESTIONS, asked):
+        assert item.startswith(question)
+
+
+@pytest.mark.parametrize(
+    "limit",
+    [
+        "Answer them from the goal and the accepted requirements, not from the current solution or the findings",
+        "Keep every security, privacy, and correctness obligation",
+        "a solution that drops it doesn't meet the goal",
+        "Only the maintainer changes an accepted requirement",
+        "Continuing can be the right answer",
+    ],
+)
+def test_the_goal_section_keeps_each_limit(limit: str) -> None:
+    """Without the limits, "leave it out" becomes the easy answer to every hard
+    finding, and a requirement goes with it."""
+    assert limit in _goal()
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Is the evaluation larger than the outcome needs?",
+        "Check whether one supported setup causes most of the findings, and whether an agreed "
+        "criterion needs that setup",
+    ],
+)
+def test_a_question_about_scope_is_asked_in_one_place_on_the_page(question: str) -> None:
+    """Both questions sat in the two-defects section. A second copy there would
+    let the two drift apart, and an agent could answer the wrong one."""
+    assert question in _goal()
+    assert question not in " ".join(_raw_section(_CONVERGENCE, _TWO_DEFECTS).split())
+
+
+@pytest.mark.parametrize(
+    ("path", "heading", "choice"),
+    [
+        (_CONVERGENCE, _TWO_DEFECTS, "Is the design still right for the agreed outcome?"),
+        (_CONVERGENCE, _FAILED, "identify whether the limitation is in the implementation"),
+        (_REASSESSMENT, "Write these five", "The alternatives and why you chose one"),
+    ],
+    ids=["two defects", "failed correction", "write these five"],
+)
+def test_the_goal_comes_before_the_choice_to_continue(path: Path, heading: str, choice: str) -> None:
+    """A pointer after the choice is read once the agent has already chosen."""
+    section = " ".join(_raw_section(path, heading).split())
+    assert f'"{_GOAL}"' in section
+    assert section.index(f'"{_GOAL}"') < section.index(choice)
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "write it down once you've chosen, before you make the change",
+        "If the branch hasn't changed the deliverable yet and has a `plan.md`, under a `### Delivery` heading",
+        "Otherwise, under `## In Flight` in the handoff, with the open finding you were about to fix",
+        "Once you commit the change it chose, in the body of that commit too",
+    ],
+    ids=["before the change", "work not started", "work started, nothing committed", "committed"],
+)
+def test_a_reassessment_of_any_deliverable_has_a_place_to_go(part: str) -> None:
+    """The places were "before any code" and "once there's code". A branch that
+    delivers a procedure has no code and may have no plan, so a restarted
+    session could miss the reassessment and write another one (#1346).
+
+    The first rewording said "before you change the deliverable", which is true
+    before every correction. It sent an agent in code review back to `plan.md`,
+    and that made the plan review stale. The handoff covers the time between the
+    choice and its commit, and it carries an open finding past each restart."""
+    recorded = _CONVERGENCE.read_text().split("### Record the reassessment")[1].split("\n## ")[0]
+    assert part in " ".join(recorded.split())
+
+
+def test_the_goal_questions_after_a_failed_correction_are_not_another_reassessment() -> None:
+    """Counted as one, they would restart the count each time a correction
+    failed, and the maintainer would never be asked."""
+    section = _failed()
+    assert "Put the answers in what you tell the maintainer" in section
+    assert "They don't count as another reassessment" in section
