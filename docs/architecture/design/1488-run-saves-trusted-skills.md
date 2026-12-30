@@ -14,7 +14,7 @@ governs: evidence-and-derivation, design-method, install-and-drift, consumer-rep
 1. wfctl ships 50 skills, 1.3 MB in all (`wfctl/agents/skills/`, 9d778827).
 2. `code-review` and `reviewing-security` link to three and two other skills. Following every link from either one reaches 21 skills, 840 KB.
 3. `code-review` links to `clean-code` and `resolving-engineering-findings` only as `.agents/skills/<skill>`.
-4. `_export` in `evidence/_import_check.py` writes a commit's files to a folder through a throwaway index. Its docstring says why `git archive` is unsafe there: a branch's `.gitattributes` could hide files from it.
+4. `git checkout-index` applies the worktree's `.gitattributes`. In a test repository on 2026-12-30, an uncommitted `*.md text eol=crlf` changed the text it wrote for a file from `main`. `git cat-file` returned the file as committed.
 5. The import check lets no `evidence` module import `install`, and lets `cli.py` import both.
 6. `is_private_report` in `evidence/_folders.py` counts any file it doesn't know in a run's folder as a report.
 
@@ -31,7 +31,7 @@ Save only the rubric's own folder. The reviewer follows the rubric's links from 
 `review start` builds one folder, `rubric/`, beside the run's reports:
 
 1. It copies the installed wfctl package's skills. It skips this step if the package is inside the worktree.
-2. It writes the skills the trunk tracks over them, from `.agents/skills/` or, in wfctl's own repository, `wfctl/agents/skills/`.
+2. It replaces each skill the trunk tracks with the trunk's copy, from `.agents/skills/` or, in wfctl's own repository, `wfctl/agents/skills/`. It reads the files with `git cat-file`, so nothing in the worktree can change their text.
 3. In the copy, it rewrites each `.agents/skills/<skill>` link as the matching `../` link, so no link leads back to the worktree. The rewrite depends only on the file's place in the folder, so two runs with the same skills save the same bytes.
 
 It then reads the links in the rubric's own folder once. If the rubric or a skill it links to isn't in the copy, `review start` refuses. If the worktree's version of any of them differs from the trusted text before the rewrite, it warns.
@@ -67,7 +67,11 @@ The decision removes the arrow from the reviewer to the worktree's skills. When 
 
 ## Consequences
 
-Each run uses about 1.3 MB of local disk. The copy holds no review findings, so the code that finds reports has to skip `rubric/`. Otherwise every run would seem to hold hundreds of reports.
+The saved copy and its hash show which instructions a run was given. They don't show that a reviewer opened or followed them.
+
+Each run uses about 1.3 MB of local disk, and wfctl keeps it as long as the run's reports. The machine we measured has 656 saved runs, which would come to about 0.9 GB. Reading and writing the copy took under 0.05 seconds.
+
+The copy holds no review findings, so the code that finds reports has to skip `rubric/`. Otherwise every run would seem to hold hundreds of reports.
 
 The saved text isn't byte for byte the trusted text, because its links are rewritten. That's why the comparison with the worktree happens before the rewrite.
 
@@ -83,3 +87,4 @@ A link written a third way, such as an absolute path, isn't rewritten.
 ## Log
 
 - 2026-12-30  proposed  — #1488 level 3
+- 2026-12-30  proposed  — revised while planning. The trunk's files are read with `git cat-file`, and the disk use is measured
