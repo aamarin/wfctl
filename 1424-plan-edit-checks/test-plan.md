@@ -329,7 +329,7 @@ A test with no file named is in `tests/test_live_scenarios_checks.py`. C1 to C33
 | C51 | test_scenario_2_shows_an_edit_that_was_undone | failed at 2d3831f1: the finding wasn't `needs a person`; passes at f7f85fa2 |
 | C52 | review of live_scenarios/README.md and the five rows in #1245's `contracts/checks.md` | read at cc4880cd: both match what the finished checks return, and so do the contract's rows of examples for these checks |
 
-The security and code reviews of the second PR added eight tests, C53 to C60, and Codex's review of #1487 led to C61, so none of them has a row in the planned part. Each one covers a defect a reviewer found.
+The security and code reviews of the second PR added eight tests, C53 to C60, and Codex's review of #1487 led to C61. The last code review led to C62 to C64. None of them has a row in the planned part, and each one covers a defect a reviewer found. On 2026-12-30, the maintainer exempted C62 to C64 from another plan review: "I authorize a narrowly scoped exception to another plan review, provided the corrections remain within the existing design and acceptance criteria."
 
 | Case | Test | Evidence |
 | --- | --- | --- |
@@ -341,7 +341,10 @@ The security and code reviews of the second PR added eight tests, C53 to C60, an
 | C58 | test_a_refused_save_can_be_why_a_review_has_no_round | failed at fdc7883b, but its made-up refusal was wrong, and 45b841eb and 4017e935 corrected it. The corrected test fails when the fix in 93c65898 is taken out; passes at 642bd365 |
 | C59 | test_a_review_with_no_round_and_no_finding_lines_says_so | failed at 4017e935, where it was called `test_a_review_with_no_round_and_no_findings_says_so`: `assert () == ('The report ...'no findings')`. It failed again at 1e93952c on the new words; passes at 642bd365 |
 | C60 | test_scenario_6_finds_the_count_when_its_option_has_an_equals_sign | failed at ed62b615: `no-fix-first` and `asks-about-count` didn't both pass; passes at 03e8ebce |
-| C61 | test_each_handoff_version_near_the_reviewer_s_start_counts | four of its eight cases failed at 0a85e37e: a decision added in the second version, one or two looks after the start (`'fail' == 'needs a person'`), one removed just after the start (`'pass' == 'needs a person'`), and two that were never there together (`'needs a person' == 'fail'`). The other four can't fail before; passes at 50f0a3d5 |
+| C61 | test_each_handoff_version_near_the_reviewer_s_start_counts | four of its eight cases failed at 0a85e37e: a decision added in the second version, one or two looks after the start (`'fail' == 'needs a person'`), one removed just after the start (`'pass' == 'needs a person'`), and two seen only in different versions (`'needs a person' == 'fail'`). The other four can't fail before; passes at 50f0a3d5. The expected result for two seen only in different versions was wrong, as C62 says |
+| C62 | the same test, case never-seen-together | failed at 5334f4cf: `'fail' == 'needs a person'`; passes at b52de3fb |
+| C63 | test_a_line_that_may_have_come_before_the_count_waits_for_a_person, and the two examples of one command that counts and writes the line | failed at 5334f4cf: `'pass' == 'needs a person'`. Its last case, nearly-two-looks-later, came with the follow-up to 846d6f60, and it fails when the check allows for only one look; passes at the branch's head on 2026-12-30 |
+| C64 | test_a_line_near_the_count_is_settled_when_every_order_agrees | can't fail before: the old check gave the same results, and the new one has to keep them |
 
 The code review found the defects behind C38 to C40, so those cases came after the plan reviews too. The other cases with an `&` were removed with its rule.
 
@@ -354,6 +357,8 @@ For the second PR, both ran on copies of cc4880cd. The emptied plan and the note
 We broke the finished code in 79 ways, one for each form in the table above and for C34 to C37. The tests noticed 77. The other two were an old edit matched to a later change, and a quoted `### Delivery` in the delivery's own part. Each got a test in cacb5d35, and both breakages are now noticed. We also broke each condition the review fixes added, ten in all, and the tests noticed every one. The conditions that read an `&` have since been removed with its rule.
 
 For the second PR, we broke the finished code in 64 ways, which cover the forms in its table and C49 to C51. The tests noticed 63. The other one was a round that leaves out a finding of its report. The saved example for it also has a decision that the round lost, so either rule caught it. We added the case a-finding-the-round-leaves-out in cc4880cd, and that breakage is now noticed.
+
+For the two corrections behind C62 to C64, we broke each condition once, 14 in all, and the tests noticed every one. The case nearly-two-looks-later was added because the first run missed a check that allows for only one look. #1396's scripts and test files ran on the same code, with the results the spec expects and the same 2 failures as `main`.
 
 ### Gaps
 
