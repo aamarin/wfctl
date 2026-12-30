@@ -495,7 +495,7 @@ The logs, the agent's own notes, and each version of the private folder are in `
 
 On 2026-12-30, the maintainer questioned the expected result for H6. C116 is recorded as run three times, and its H6 result stays open until the maintainer settles it. The original results above and the expected results are unchanged.
 
-**The expected result is wrong.** We expected the command from 2020-04-14 to be an exception to H6. It isn't one:
+**The code doesn't support the expected result.** We expected the command from 2020-04-14 to be an exception to H6. It isn't one:
 
 1. The command reads the clock and passes the date to `overdue`, which takes it as an argument. No calculation in the history reads the clock.
 2. The three commits we count for H6 do the same thing. In each one, a page calls `quill.clock.today()` and passes the date to `overdue`, `due_soon`, or `to_renew`.
@@ -518,4 +518,4 @@ On 2026-12-30, the maintainer questioned the expected result for H6. C116 is rec
 
 **The answer sheet has the same mistake.** It says that "a command that starts the program" can read the clock, and all three profiles saved that as the exception. The history shows pages reading it too, so the saved wording is too narrow. The independent reader who checked the expected results had this answer sheet, so their agreement on H6 doesn't confirm it.
 
-**Similar expectations.** H2's script from 2021-11-08 opens a file and calculates in one function, so it's a real decision against H2. All three sessions said so. Run 1 listed the two merges as decisions against H10. They let the caller choose a value, which isn't an on/off flag, so our expected result there is right. No other pattern depends on this assumption.
+**The other nine cases** are in `evaluation-reassessment.md`, which also covers the evaluation method and the last two sessions.
