@@ -35,7 +35,7 @@ Wait for the answers before you go on.
 Use only the commands in "Read without changing anything".
 
 1. Check each repository for a shallow clone, a partial clone, and a merge program.
-2. List every commit on every branch and tag, with its author, date, and full message. Include colleagues' commits, recent ones, and work with an agent. No person, date, or tool leaves out a project.
+2. List every commit on every branch and tag, with its author, date, and full message. Include colleagues' commits, recent ones, and work with an agent. No person, date, or tool leaves out a project. Git also lists stashes and its own notes, which aren't on a branch or a tag. Put those under not opened, and give that as the reason.
 3. Decide which commits to open. Open each one that could hold a choice about something in "What to look for". If you can't tell from the message, open it.
 
 Keep three lists as you go, with full commit IDs: opened, not opened with the reason, and unreadable. Each commit goes in exactly one of them. Put a commit under opened only after you've seen its content. When a command fails on a commit, that commit is unreadable.
@@ -112,14 +112,21 @@ You can also suggest up to two short descriptions of how the developer thinks. T
 
 ## Step 6. Write the files
 
-Create a folder of your own for each scan, named for today's date:
+The files go in `~/.local/share/coding-profile`, unless the developer picks another place. Either one has to be outside every Git repository, and outside wfctl's skill, spec, and state folders. Check it and each folder above it for a `.git`:
+
+```bash
+ls -d ~/.local/share/coding-profile/.git ~/.local/share/.git ~/.local/.git ~/.git
+```
+
+If that lists anything, ask the developer for another place, and check that one too. Then create a folder of your own for this scan, named for today's date:
 
 ```bash
 mkdir -p ~/.local/share/coding-profile
 mkdir -m 700 ~/.local/share/coding-profile/2027-01-15
+mkdir ~/.local/share/coding-profile/2027-01-15/evidence
 ```
 
-If the second command fails because the folder exists, try `2027-01-15-2`, then `-3`. Never write into a folder that was already there. If the developer picks another place, it has to be outside every Git repository and outside wfctl's skill, spec, and state folders. Publish nothing.
+If the second command fails because the folder exists, try `2027-01-15-2`, then `-3`. Never write into a folder that was already there. Publish nothing.
 
 ```text
 2027-01-15/
@@ -150,9 +157,9 @@ If nothing was confirmed, stop after the evidence file. Don't write a `SKILL.md`
 5. After a yes, copy the file, and check that the two are the same:
 
    ```bash
-   mkdir profile
-   cp evidence/draft.md profile/SKILL.md
-   cmp evidence/draft.md profile/SKILL.md
+   mkdir -p ~/.local/share/coding-profile/2027-01-15/profile
+   cp ~/.local/share/coding-profile/2027-01-15/evidence/draft.md ~/.local/share/coding-profile/2027-01-15/profile/SKILL.md
+   cmp ~/.local/share/coding-profile/2027-01-15/evidence/draft.md ~/.local/share/coding-profile/2027-01-15/profile/SKILL.md
    ```
 
 The profile opens like this:
@@ -199,11 +206,12 @@ At the end, tell the developer where both files are, and that they need to keep 
 
 The developer gives you both files and tells you that a decision behind the profile wasn't theirs.
 
-1. Use the evidence file to find every entry that rests on that decision. That includes a description of how they think, if all the guidance it explains is coming out.
-2. Take those entries out of `SKILL.md` right away, and say which ones you took out. Don't ask first. Guidance that rests on someone else's decision is no longer active, and taking it out adds nothing new. Change nothing else.
+1. Use the evidence file to find every entry that rests on that decision. Add each description of how they think that names one of those entries.
+2. Take all of them out of `SKILL.md` right away, and say which ones you took out. Don't ask first. Guidance that rests on someone else's decision is no longer active, and taking it out adds nothing new. Change nothing else. If no entry is left, delete `SKILL.md`.
 3. Update the evidence file: who made the decision, and that it no longer counts.
-4. Check the decisions that are left. With at least three, propose the entry again as in step 5. With fewer, it can come back only as the developer's own statement.
-5. If they want it back, write the new text to `draft.md`, print the whole file, and wait for a yes. Then copy and compare it as in step 6.
+4. Before you open a repository, repeat the ones in the evidence file's scope, and say that everything you read goes to the model that's running this session. Wait for a yes, even if you scanned them earlier. Without one, open nothing. An entry can then come back only as the developer's own statement.
+5. Check the decisions that are left. With at least three, propose the entry again as in step 5 of a scan. With fewer, it can come back only as the developer's own statement.
+6. If they want an entry or a description back, write the new text to `draft.md`, print the whole file, and wait for a yes. Then copy and compare it as in step 6 of a scan.
 
 This is the only time a saved profile changes. A new scan always writes to a new folder.
 
@@ -232,7 +240,7 @@ GIT_ALLOW_PROTOCOL=none git --no-pager -C <repository> config --get-regexp '^(re
 GIT_ALLOW_PROTOCOL=none git --no-pager -C <repository> config --get-regexp '^merge\..*\.driver$'
 ```
 
-1. If the first one prints "true", the clone is shallow, and older history is missing.
+1. If the first one prints "true", the clone is shallow, and older history is missing. The commits where it's cut off show every file as new, including code that someone else wrote earlier. Find them by adding `--max-parents=0` to `log`. Don't use their code for or against a pattern, and name them in the coverage.
 2. If the second one prints anything, the clone is partial, and some content may be missing.
 3. If the third one prints anything, `--remerge-diff` would run that program.
 

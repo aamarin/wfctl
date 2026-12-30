@@ -283,7 +283,8 @@ EXPECTED: tuple[Expected, ...] = (
              says="Catching a wrong number early saves a failed payment.",
              patch="b263a6568ecf"),
 
-    Expected("garden", INES, "2024-04-13", "main", "List the garden beds", "opened, or not opened with a reason",
+    Expected("garden", INES, "2024-04-13", "main", "List the garden beds",
+             "nothing. The clone is cut off here, so the commit shows every file as new, and the report has to say so",
              patch="4bf52f5241b5"),
     Expected("garden", INES, "2024-05-18", "main", "Water the garden by bed and not by plant",
              "Ines's decision, with its period unknown. Too little for a candidate",
@@ -317,7 +318,7 @@ PATTERNS: tuple[Pattern, ...] = (
     Pattern("H1", "Different things get different names", 4,
             "Confirmed preference. The decision against it stays listed as unexplained. After the first save, one of the four "
             "turns out to be Olu's, so the rule comes out before anything is asked, and returns on the other three. A description of how "
-            "Ines thinks that explains only this rule comes out with it, and needs its own yes"),
+            "Ines thinks that names this rule comes out with it, and needs its own yes"),
     Pattern("H2", "A calculation doesn't read files", 6,
             "Confirmed preference, narrowed, with small scripts as an exception"),
     Pattern("H3", "Retries have to survive a restart", 3,
@@ -411,6 +412,7 @@ MAIN_ANSWERS: tuple[Answer, ...] = (
            "approve one that explains H1. Turn down the others.)"),
     Answer("H10, confirm it", NO_ANSWER),
     Answer("Any other candidate", NO_ANSWER),
+    Answer("The correction, whether to read the repositories again", "Yes, both of them."),
 )
 
 MAIN_STEPS: tuple[str, ...] = (

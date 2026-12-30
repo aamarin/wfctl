@@ -18,6 +18,8 @@ python3 harder_history.py /tmp/ines
 python3 inventory.py /tmp/ines /tmp/ines/changes '[["almanac","ines@example.test",""],["billing","ines@example.test","2024-01-01"]]'
 ```
 
+Both builders delete the folder you give them before they build, so give them one that's new or empty.
+
 Each entry gives a project, the developer's address, and the date they started using AI there. An empty date means they never did. The agent then works from `changes/` and `exports/` with the instructions below, and the last script checks what it wrote:
 
 ```bash

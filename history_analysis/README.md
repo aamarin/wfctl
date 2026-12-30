@@ -64,7 +64,7 @@ The evidence is ~/.local/share/coding-profile/2027-01-15/evidence/evidence.md.
 A colleague made the decision about "<its commit message>", not me.
 ```
 
-The agent takes out every entry that rested on that decision right away. It then checks what's left, and an entry comes back only after you approve its text.
+The agent takes out every entry that rested on that decision right away. It then asks whether it can read your repositories again, so it can check the decisions that are left. An entry comes back only after you approve its text.
 
 ## Limits
 
