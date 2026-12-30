@@ -356,9 +356,13 @@ def _clean(attempt: SavedAttempt, to: Path, known: Known, one: Prepared, say: Ca
     cleaned = _cleaning.clean(attempt.folder, to, known)
     copy = SavedAttempt(to)
     copy.save_outcome({**(copy.outcome or {}), "removed": cleaned.removed})
+    checks = one.target.variant.checks
     # `recheck` can judge a stored attempt later.
     try:
-        _results.save(copy, _look.look(copy, one.target.variant.checks), _results.checks_hash())
+        found = _look.look(copy, checks)
+        if cleaned.removed:
+            found = _look.changed_by_removal(_look.look(attempt, checks), found)
+        _results.save(copy, found, _results.checks_hash())
     except AttemptError:
         say(f"{one.target.name}'s checks couldn't run")
     _cleaning.verify(to, cleaned.known)

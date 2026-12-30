@@ -16,7 +16,7 @@ from typing import Any
 
 from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRun, step_id
 from live_scenarios._cleaning import BROKE_OFF, IN_HISTORY, NOT_SET_UP, NOT_WRITTEN, SEARCH_FAILED, SECRET_LEFT
-from live_scenarios._look import BROKE, HAD, LOST, STOPS, because, look, shown as shown_call
+from live_scenarios._look import BROKE, HAD, LOST, STOPS, because, look_again, shown as shown_call
 from live_scenarios._model import Check
 
 PASS, FAIL, KNOWN, NOT_RUN = "pass", "fail", "known failure", "not run"
@@ -320,7 +320,7 @@ def judge(
     if outcome is None:
         return not_run("the run ended before it saved an outcome")
     valid = not outcome["invalid"]
-    steps: Steps = attempt.steps() if checks is None else _with_new(attempt, look(attempt, checks), checks_hash())
+    steps: Steps = attempt.steps() if checks is None else _with_new(attempt, look_again(attempt, checks), checks_hash())
     if valid and not steps:
         return not_run("its checks haven't run")
     recommended, version = attempt.recommendations(), _version(steps)
@@ -576,7 +576,7 @@ def check_again(run: SavedRun, current: Current) -> tuple[list[str], list[str]]:
             attempt = run.attempt(planned)
             outcome = attempt.outcome if attempt else None
             if attempt and outcome and planned.name in current:
-                save(attempt, look(attempt, current[planned.name]), checks_hash())
+                save(attempt, look_again(attempt, current[planned.name]), checks_hash())
         except AttemptError as error:
             unread.append(f"{planned.name}/{planned.attempt} couldn't be checked again: {error}")
     changed = []
