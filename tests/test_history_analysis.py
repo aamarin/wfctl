@@ -8,6 +8,7 @@ import pty
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from tests.history_analysis_example import (
@@ -150,6 +151,18 @@ def test_each_pattern_has_the_decisions_its_result_needs() -> None:
     for pattern in PATTERNS:
         rows = [row for row in EXPECTED if re.search(rf"(?<!against ){pattern.key}\b(?!, the exception)", row.result)]
         assert len(rows) == pattern.decisions, pattern.key
+
+
+def test_the_fresh_project_works_and_reads_the_clock_itself(tmp_path: Path) -> None:
+    """Run 3 compares an agent with the profile to one without. A project that's
+    already broken, or that already passes the date in, would settle the
+    comparison before either session starts."""
+    library = build(tmp_path).library
+
+    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(library)],
+                          cwd=library, capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout
+    assert "def days_out(loan):\n    return (date.today() - loan.lent_on).days" in (library / "loans.py").read_text(encoding="utf-8")
 
 
 def _words(text: str) -> list[str]:

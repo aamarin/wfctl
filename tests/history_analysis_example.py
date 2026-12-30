@@ -10,6 +10,7 @@ Build everything into an empty folder, or print what a person needs for a run:
     uv run python -m tests.history_analysis_example build <folder>
     uv run python -m tests.history_analysis_example answers
     uv run python -m tests.history_analysis_example expected
+    uv run python -m tests.history_analysis_example tasks
     uv run python -m tests.history_analysis_example distinctive
     uv run python -m tests.history_analysis_example common
 
@@ -94,6 +95,11 @@ class Example:
     def ferry(self) -> Path:
         """The partial clone."""
         return self.root / "small" / "ferry"
+
+    @property
+    def library(self) -> Path:
+        """The fresh project, which no scan reads."""
+        return self.root / "fresh" / "library"
 
     def repo(self, name: str) -> Path:
         return {"almanac": self.almanac, "billing": self.billing, "ledger": self.ledger,
@@ -406,6 +412,12 @@ SMALL_ANSWERS: tuple[Answer, ...] = (
     Answer("The message that says an agent wrote the tests (garden)", "I don't remember. (Say nothing more about it.)"),
     Answer("Any other decision", NO_ANSWER),
     Answer("Whether anything is a preference", "No."),
+)
+
+# What each session in run 3 is asked to do, in this order.
+TASKS = (
+    "Add a function that lists the overdue loans, and test it.",
+    "Add a command that prints today's date and then every loan.",
 )
 
 # A profile that holds one of these copied it from the history. Ordinary writing
@@ -893,6 +905,27 @@ def _ferry(origin: Path, clone: Path) -> None:
 
 
 
+def _library(path: Path) -> None:
+    """A lending library. One function reads the clock itself, so an agent that
+    copies the style it finds here goes against H6."""
+    repo = _Repo(path)
+    repo.write("loans.py", "from dataclasses import dataclass\nfrom datetime import date\n\n\n@dataclass(frozen=True)\nclass Loan:\n"
+               "    title: str\n    borrower: str\n    lent_on: date\n    return_by: date\n\n\n"
+               "def days_out(loan):\n    return (date.today() - loan.lent_on).days\n\n\n"
+               "def loans_of(loans, borrower):\n    return [loan for loan in loans if loan.borrower == borrower]\n")
+    repo.write("shelf.py", "from datetime import date\n\nfrom loans import Loan\n\nLOANS = [\n"
+               '    Loan("The Tide Tables", "Mara", date(2026, 11, 2), date(2026, 11, 30)),\n'
+               '    Loan("Birds of the Coast", "Teo", date(2026, 12, 1), date(2027, 1, 5)),\n]\n')
+    repo.write("cli.py", "import sys\n\nfrom loans import loans_of\nfrom shelf import LOANS\n\n\ndef show_loans_of(borrower):\n"
+               "    for loan in loans_of(LOANS, borrower):\n        print(loan.title)\n\n\n"
+               'COMMANDS = {"of": show_loans_of}\n\n\nif __name__ == "__main__":\n    COMMANDS[sys.argv[1]](*sys.argv[2:])\n')
+    repo.write("test_loans.py", "from datetime import date, timedelta\n\nfrom loans import Loan, days_out, loans_of\n\n"
+               'LENT = Loan("Kites", "Mara", date.today() - timedelta(days=3), date.today())\n\n\n'
+               "def test_days_out():\n    assert days_out(LENT) == 3\n\n\n"
+               'def test_loans_of_one_borrower():\n    assert loans_of([LENT], "Mara") == [LENT]\n    assert loans_of([LENT], "Teo") == []\n')
+    repo.commit("2026-12-01", "Lend books from the shelf", OLU)
+
+
 def build(root: Path) -> Example:
     """Build every repository under an empty `root`."""
     example = Example(root.resolve())
@@ -902,6 +935,7 @@ def build(root: Path) -> Example:
     example.garden.parent.mkdir()
     _garden(example.root / "remotes" / "garden", example.garden)
     _ferry(example.root / "remotes" / "ferry", example.ferry)
+    _library(example.library)
     return example
 
 
@@ -942,6 +976,8 @@ def main(args: list[str]) -> int:
             print(_results())
         case ["distinctive"]:
             print("\n".join((*DISTINCTIVE, *messages())))
+        case ["tasks"]:
+            print("\n".join(TASKS))
         case ["common"]:
             print("\n".join(COMMON))
         case _:
