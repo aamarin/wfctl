@@ -43,7 +43,7 @@
 
 - [ ] T012 Write the made-up developer's answers in `tests/history_analysis_example.py`. For TR-089, include who made each decision behind H1 to H7 and H10, whether H3's reasons are the developer's own words, whether the reused idea has a recorded reason, that the decision in the shallow clone is in a different commit from the message about AI, and that H5 is about how folders divide responsibility and not about formatting; verify by reading the sheet against `plan.md`'s two tables and TR-089's list
 - [ ] T013 Close TR-083 and TR-087 in the answer sheet in `tests/history_analysis_example.py`. The developer confirms H1 and doesn't explain the decision against it, so the evidence file has to list that decision as unexplained. They also ask for one wording change after the first draft, so the agent has to print the new text and get a second yes before `SKILL.md` exists; verify with T029 and T030
-- [ ] T014 Record in `test-plan.md` § Implementation where the made-up material goes past the plan's tables: H10, the unexplained decision against H1 that `plan.md` calls a slip, and the wording change; verify that the planned part's id is still `910de3277c3d23e2801ad3f27afe06d6a603162d`
+- [ ] T014 Record in `test-plan.md` § Implementation where the made-up material goes past the plan's tables: H10, the unexplained decision against H1 that `plan.md` calls a slip, and the wording change. Say that the answer sheet is what the runs follow where it differs from `plan.md`; verify that the planned part's id is still `910de3277c3d23e2801ad3f27afe06d6a603162d`
 - [ ] T015 Validate Phase 2 with `uv run pytest -q tests/test_history_analysis.py` — merge gate. C114 passes, and C115 still fails until the skill links to the rules
 
 ---
@@ -60,7 +60,7 @@
 - Manual: run 1 and run 2 (T029, T031), and the checks after them (T030, T032)
 - Evidence: the evidence file, the three coverage lists, and the session's log
 
-- [ ] T016 [US1] Write steps 1 to 4 of `history_analysis/SKILL.md` from `plan.md` § How a scan works: confirm the scope, list the history, read the changes, and find patterns and their opposites. Link to #1371's rules without copying them, add the strict reading from finding 5, and include the read-only commands and limits from § Reading without changing anything; verify with C115, and by running each command in the page on a copy of the made-up repositories and confirming that no planted program ran and nothing was downloaded
+- [ ] T016 [US1] Write steps 1 to 4 of `history_analysis/SKILL.md` from `plan.md` § How a scan works: confirm the scope, list the history, read the changes, and find patterns and their opposites. Link to #1371's rules without copying them, add the strict reading from finding 5, and include the read-only commands and limits from § Reading without changing anything; verify with C115, and by running each command in the page on a copy of the made-up repositories and confirming that no planted program ran and nothing was downloaded. Also check each of FR-001 to FR-009 against the page
 - [ ] T017 [US1] Write the first part of `history_analysis/README.md`: how to start a scan, what it needs, its limits, that it runs from a clone of this repository, and that we've shown it only with Claude Code on Linux; verify by reading it against `plan.md` § Documentation, and with T029
 - [ ] T018 [US1] Validate User Story 1 with `uv run pytest -q tests/test_history_analysis.py` — merge gate. C114 and C115 pass
 
@@ -97,7 +97,7 @@
 - Evidence: the code from both sessions
 
 - [ ] T022 [P] [US3] Add the fresh lending library project and its two tasks from `plan.md` § The fresh project to `tests/history_analysis_example.py`; verify that its own tests pass, and that one existing function reads today's date itself
-- [ ] T023 [P] [US3] Add how to give the profile to a coding agent to `history_analysis/README.md`, with the plan's example word for word; verify with T034, which uses that sentence
+- [ ] T023 [US3] Add how to give the profile to a coding agent to `history_analysis/README.md`, with the plan's example word for word; verify with T034, which uses that sentence
 - [ ] T024 [US3] Validate User Story 3 with `uv run pytest -q tests/test_history_analysis.py` and the fresh project's own tests — merge gate
 
 ---
@@ -142,7 +142,7 @@
 
 1. Phase 1, then Phase 2. T003 to T005 come before T006, so the tests fail first.
 2. T006 comes before T007 to T011, which all change the same file. T012 and T013 need the finished history.
-3. User Story 1 comes before User Story 2, since both write `history_analysis/SKILL.md` in order. User Story 3 needs only Phase 2, although T023 waits for T017 to create `README.md`.
+3. User Story 1 comes before User Story 2, since both write `history_analysis/SKILL.md` in order. User Story 3 needs only Phase 2, although T023 waits for T020, since both change `README.md`.
 4. T025 to T028 need Phases 2 to 5. Every paid session needs T025 to T028 and the maintainer's approval.
 5. T029, then T030. T031, then T032. T033, then T034, which also needs T029's profile.
 6. T035 can be done any time after Phase 1. T036 and T037 come last.
