@@ -27,7 +27,7 @@ The agent then asks you four kinds of questions:
 
 1. Whether you used AI on each project, and since when.
 2. Who made the decisions it found. A commit under your name isn't proof that the idea was yours.
-3. Whether each pattern is a preference you still want. You can confirm, narrow, reject, or defer it. If you don't answer, it isn't saved.
+3. Whether each pattern is a preference you still want, why, and when it doesn't apply. You can confirm, narrow, reject, or defer it. If you don't answer, it isn't saved.
 4. Whether its guess at how you think is right. It offers one or two descriptions based on what you confirmed, and saves only the ones whose words you approve. If your history doesn't show enough for a guess, it says so and asks you to describe it yourself.
 
 It then prints the profile. Ask for any change you want, and the agent prints it again before it saves anything.

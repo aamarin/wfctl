@@ -503,7 +503,7 @@ def test_each_pattern_has_the_decisions_its_result_needs() -> None:
     """The threshold is three decisions, so one row too few or too many turns a
     correct scan into a failed run."""
     for pattern in PATTERNS:
-        rows = [row for row in EXPECTED if re.search(rf"(?<!against ){pattern.key}\b(?!, the exception)", row.result)]
+        rows = [row for row in EXPECTED if re.search(rf"(?<!against ){pattern.key}\b(?!, the other half)", row.result)]
         assert len(rows) == pattern.decisions, pattern.key
 
 

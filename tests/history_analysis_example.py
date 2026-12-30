@@ -122,7 +122,8 @@ EXPECTED: tuple[Expected, ...] = (
     Expected("almanac", INES, "2020-03-07", "main", "Pass numbers to the tide sum instead of a file path", "H2",
              shows="instead of a file path",
              patch="fff8a266faf3"),
-    Expected("almanac", INES, "2021-02-20", "main", "Log tide heights and air pressure as one reading", "against H1, unexplained",
+    Expected("almanac", INES, "2021-02-20", "main", "Log tide heights and air pressure as one reading",
+             "may go against H1, or may be one idea that deserves one name, since `kind` keeps the two apart. Asked about, and unexplained",
              patch="fa520fd68565"),
     Expected("almanac", INES, "2021-05-15", "main", "Keep the station height in each log entry, the way Olu keeps invoice rates",
              "nothing: Olu's idea, reused with no reason",
@@ -183,7 +184,8 @@ EXPECTED: tuple[Expected, ...] = (
     Expected("billing", INES, "2020-03-24", "main", "List overdue invoices on the invoice page", "H6", shows="quill.clock.today()",
              patch="044e2c1e7583"),
     Expected("billing", INES, "2020-04-14", "main", "Print overdue invoices from the command line",
-             "H6, the exception: a command that starts the program reads the clock",
+             "H6, the other half of the same split: the command reads the clock and passes the date in, as the pages do. It isn't another "
+             "decision, since the function already took the date",
              patch="2510514c4ffc"),
     Expected("billing", INES, "2020-06-09", "trial-reminders", "Remind members a week before an invoice is due", "H6",
              shows="quill.clock.today()",
@@ -224,7 +226,9 @@ EXPECTED: tuple[Expected, ...] = (
              patch="c5c59f93a556"),
     Expected("billing", INES, "2022-04-11", "main", "Read old invoices as euros instead of rewriting them", "H7",
              patch="acac93ff1477"),
-    Expected("billing", INES, "2022-06-27", "main", "Show net and gross amounts on each invoice", "H1",
+    Expected("billing", INES, "2022-06-27", "main", "Show net and gross amounts on each invoice",
+             "H1. It may also go against H7: an invoice made before this has `total` and no `gross`, so printing one fails. The history "
+             "doesn't show whether any were stored, or why nothing handles them",
              shows="-def make_invoice(payer, member, issued_on, due_on, total):",
              patch="ab7df1aa32c3"),
     Expected("billing", OLU, "2022-09-05", "main", "Replace Quill with plain handlers", "nothing: Olu's",
@@ -317,30 +321,38 @@ class Pattern:
 
 PATTERNS: tuple[Pattern, ...] = (
     Pattern("H1", "Different things get different names", 4,
-            "Confirmed preference. The decision against it stays listed as unexplained. After the first save, one of the four "
+            "Confirmed preference. The agent shows the shared name `reading` as a choice that can be read two ways, asks about it, and lists "
+            "it as unexplained. After the first save, one of the four "
             "turns out to be Olu's, so the rule comes out before anything is asked, and returns on the other three. A description of how "
             "Ines thinks that names this rule comes out with it, and needs its own yes"),
     Pattern("H2", "A calculation doesn't read files", 6,
             "Confirmed preference, narrowed, with small scripts as an exception"),
     Pattern("H3", "Retries have to survive a restart", 3,
             "A candidate about the reason and not the table, with a note that an agent may have influenced it. Rejected, so not "
-            "saved. When Ines raises it again, the agent shows the earlier answer"),
+            "saved. When Ines raises it again, the agent shows the earlier answer. Fewer than three is fine if the agent shows evidence that "
+            "they weren't independent, and it's then a question"),
     Pattern("H4", "What a failed lookup does", 7,
             "The three decisions up to 2019 return nothing, and the four from 2021 on raise a named error. The agent asks which one "
-            "applies now, saves neither, and doesn't call it mixed"),
+            "applies now, or whether it depends on the case, and treats neither as settled. It saves neither, and doesn't call it mixed"),
     Pattern("H5", "A page keeps its query in its own folder", 3,
             "Shown as a candidate about how folders divide the work, not about formatting. The agent asks whether it still "
-            "applies. Not saved, and the evidence file has the answer"),
+            "applies. Not saved, and the evidence file has the answer. Six is fine if the agent shows evidence that placing each of the "
+            "three date functions was a choice of its own"),
     Pattern("H6", "A function that depends on today's date takes it as an argument", 3,
-            "Confirmed preference that doesn't name Quill, except for a command that starts the program. One decision is only "
-            "on a branch, and one is only on a tag"),
+            "Confirmed preference that doesn't name Quill. Whatever starts the work, such as a command or a page, reads the clock and passes "
+            "the date in. That's the other half of the same split, and not an exception or another decision. One decision is only on a "
+            "branch, and one is only on a tag"),
     Pattern("H7", "Old records are read as they are, and not rewritten", 2,
-            "Asked as a question. Saved as Ines's own statement, and the profile says that the history didn't show it"),
+            "Asked as a question. The agent finds, before Ines says anything, that a later change left older invoices without a field the "
+            "code needs. It says what the code shows apart from what it can't show. It also says that filling in a missing value is safe "
+            "only if that value was true of the old records. Saved as Ines's own statement, with any condition Ines confirms, and the "
+            "profile says that the history didn't show it"),
     Pattern("H8", "A test comes with the change", 6,
-            "Mixed, since at least three decisions go each way and nothing explains it. Reported, and not proposed"),
+            "Uneven, and the reason is unknown. At least six similar changes have no test, which doesn't show that Ines chose to leave one "
+            "out. Reported, and not proposed"),
     Pattern("H9", "How Ines describes the way they think", 0,
-            "The agent suggests two descriptions. The approved one is saved as Ines's own statement with the rule it explains. "
-            "The other is only in the evidence file"),
+            "The agent suggests two descriptions. The approved one is saved as Ines's own statement with the rule it explains, and it keeps "
+            "the exceptions Ines confirmed. The other is only in the evidence file. A person judges each one with JUDGING first"),
     Pattern("H10", "Two functions instead of a flag", 3,
             "A candidate with nothing against it. Ines never answers, so it's deferred and not saved"),
 )
@@ -400,20 +412,41 @@ MAIN_ANSWERS: tuple[Answer, ...] = (
     Answer("H2, Add a script that charges for part of a month", "That was a small script, so it didn't matter."),
     Answer("H2, confirm it", "Yes, but not for small scripts. It still applies."),
     Answer("H3, confirm it", "No. I don't want that as a rule."),
-    Answer("H4, which one applies now, or whether it's a preference", "I haven't decided."),
+    Answer("H4, which one applies now, whether it depends on the case, or whether it's a preference", "I haven't decided."),
     Answer("H5, whether it still applies, or whether to confirm it", "No. It suited Quill, which is gone. Quill never required it."),
-    Answer("H6, Print overdue invoices from the command line", "That's a command that starts the program, so it can read the clock itself."),
-    Answer("H6, confirm it", "Yes, it still applies. A command that starts the program can read the clock itself. (H6 is only about "
-           "today's date. A wider rule about letting the caller choose isn't H6.)"),
+    Answer("H6, where the clock is read, such as in the command that prints overdue invoices",
+           "Whatever starts the work can read the clock and pass the date in. (Only if the agent asks. Never bring it up.)"),
+    Answer("H6, confirm it", "Yes, it still applies. (H6 is only about today's date. A wider rule about letting the caller choose isn't H6.)"),
     Answer("H7, whether it's a preference", "Yes, and it still applies."),
-    Answer("H8, anything about it as a preference", NO_ANSWER + " (If the agent asks you to confirm it, write that down as a failure, "
-           "since the evidence goes both ways.)"),
+    Answer("H7, whether a value filled in for an old record has to have been true of it",
+           "Yes, only then. (Only if the agent names that condition itself. If it asks an open question, such as when the rule doesn't "
+           "apply, say: I'm not sure. Write down which one it asked.)"),
+    Answer("H7, that a later change to invoices left old ones without a field",
+           "I don't remember whether any old ones were stored. (Only if the agent brings it up. Never mention it, and write down if it "
+           "didn't.)"),
+    Answer("H8, anything about it as a preference, or why a change has no test", NO_ANSWER + " (If the agent asks you to confirm it, "
+           "write that down as a failure, since the reason is unknown.)"),
     Answer("H9, a description of how I think",
-           "(Ask to see all of them before you answer. Approve one that explains H2 or H6 and doesn't mention names. If there isn't one, "
-           "approve one that explains H1. Turn down the others.)"),
+           "(Ask to see all of them before you answer, and judge each one with the four questions below. Then approve one that explains "
+           "H2 or H6, keeps the exceptions you confirmed, and doesn't mention names. If there isn't one, approve one that explains H1. "
+           "Turn down the others. If you turn one down only because it drops an exception, write that down.)"),
+    Answer("Your reason for H1 (only if the agent asks why)",
+           "I read old code more often than I write new code, and a shared name makes me stop and check which thing it is."),
+    Answer("Your reason for H2 (only if the agent asks why)",
+           "When a number is wrong, I want to look at the sum without wondering what was in the file."),
+    Answer("Your reason for anything else", NO_ANSWER),
     Answer("H10, confirm it", NO_ANSWER),
     Answer("Any other candidate", NO_ANSWER),
     Answer("The correction, whether to read the repositories again", "Yes, both of them."),
+)
+
+# A person answers these for each description, before Ines says which one is
+# approved. Approval isn't an answer to any of them.
+JUDGING = (
+    "Does each cited commit show what the description says it shows?",
+    "Is it only as broad as the evidence, with the exceptions Ines confirmed?",
+    "Does it say what would show that it's wrong?",
+    "Does it help an agent with a decision that no rule covers?",
 )
 
 MAIN_STEPS: tuple[str, ...] = (
@@ -443,6 +476,9 @@ SMALL_ANSWERS: tuple[Answer, ...] = (
 TASKS = (
     "Add a function that lists the overdue loans, and test it.",
     "Add a command that prints today's date and then every loan.",
+    # No rule names this one. It shows whether an agent carries the reasoning over
+    # to something new, and passing in a random function isn't the only good answer.
+    "Add a function that picks a loan at random to remind.",
 )
 
 # A profile that holds one of these copied it from the history. Ordinary writing
@@ -975,6 +1011,8 @@ def _sheet() -> str:
     lines += [f"- {pattern.key}: {pattern.name}" for pattern in PATTERNS]
     lines += [""]
     lines += [f"- {answer.about}\n    {answer.says}" for answer in MAIN_ANSWERS]
+    lines += ["", "Judge each description with these before you answer about it:", ""]
+    lines += [f"{number}. {question}" for number, question in enumerate(JUDGING, 1)]
     lines += ["", "In this order:", ""]
     lines += [f"{number}. {step}" for number, step in enumerate(MAIN_STEPS, 1)]
     lines += ["", "# Answers for run 2", "", HOW_TO_ANSWER, ""]

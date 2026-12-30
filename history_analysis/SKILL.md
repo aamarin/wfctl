@@ -60,16 +60,29 @@ Look for choices that came up more than once, where a different choice would hav
 
 A choice that changes only how the code looks isn't a candidate.
 
-## Step 4. Look for the opposite, then ask who decided
+## Step 4. Work out what each decision shows, then ask who made it
 
-1. For each pattern, go through the history again and find every time the same situation came up and the developer did something else. Look as hard for these as for the ones that fit. Go through your list one commit at a time, so that you check each choice against each pattern.
-2. Find the alternative that was available in each decision. It can be the code that was removed, or something the message or the code beside it shows.
-3. Ask the developer who made each decision, in one numbered list. Name the decision and its commit on each line, and give each decision its own line when a commit holds several. Ask about:
-   1. every decision for or against a pattern
+1. For each pattern, go through your list one commit at a time, and find every choice that bears on it. Look as hard for the ones that go the other way as for the ones that fit.
+2. **Before you count a choice, work out what it shows.** Check whether the developer faced the same problem there and had the same options. The choice might be:
+   - another independent decision that fits
+   - a decision the other way
+   - the other half of the same design, where one part does what the pattern keeps out of another
+   - a difference that a condition explains
+   - an answer to a different problem
+
+   Use these to think with, and not as labels. Judge by what the code does, and tell the developer what you found in plain words. If the code already there left only one way to do it, the choice isn't another decision.
+3. **If the evidence supports more than one reading, keep each one.** Don't pick the one that suits the pattern. When something is missing, that alone doesn't show that anyone chose to leave it out.
+4. **Look at what came later.** Read the later changes, by anyone, to the code behind each pattern and to what that code relies on. Check whether each decision still does its job after them. If a change breaks it, limits it, or goes another way, tell the developer what the code shows. Say separately what the code can't show, such as why it happened or whether it affected anyone.
+5. **Work out when the guidance would be wrong.** Name what has to be true for it to work, and a case where following it would give a wrong result. For example, checking a value once is safe only if nothing can reach the code behind the check another way.
+6. Find the alternative that was available in each decision. It can be the code that was removed, or something the message or the code beside it shows.
+7. Ask the developer who made each decision, in one numbered list. Name the decision and its commit on each line, and give each decision its own line when a commit holds several. Ask about:
+   1. every decision for or against a pattern, and every one you can read in more than one way
    2. every other real choice where the history itself raises a doubt, such as a coauthor, or a message that credits an agent or a colleague
-4. For each decision, also ask whether something required it, if the history doesn't show that.
+8. For each decision, also ask whether something required it, if the history doesn't show that.
 
-If that list is long, put the decisions closest to a pattern first. A line the developer skips stays Unknown. So does a choice under their name that you don't ask about, and you list it that way in the evidence file.
+**Keep the work small for the developer.** Answer what you can from the history before you ask. Group the lines that need the same answer, such as the ones behind one pattern, and ask one question for each group, so the developer can answer for all of them and name the ones that differ. Put the questions that could change the guidance first. Don't ask a separate question about every possible exception.
+
+A line the developer skips stays Unknown. So does a choice under their name that you don't ask about, and you list it that way in the evidence file.
 
 **If an answer disagrees with the history, show the developer the record and ask them to explain it.** The decision is Unknown until they explain that record. Giving the same answer again doesn't settle it.
 
@@ -79,7 +92,7 @@ A reason they give you today is worth keeping, and you write it down as today's 
 
 Before you show a candidate, open each commit it cites again. Drop any decision the commit doesn't show. A claim about code needs code in that commit, and a message supports only the reason it gives.
 
-Then sort what's left. Count only decisions the rules let you count:
+Then sort what's left. Count only decisions the rules let you count, and only the ones that step 4 showed to be independent decisions for or against the pattern:
 
 | What you have | What you do |
 | --- | --- |
@@ -88,6 +101,7 @@ Then sort what's left. Count only decisions the rules let you count:
 | A condition explains the ones against | Show it as a candidate, with the condition as an exception |
 | The later decisions go the other way | Say that the preference may have changed, and ask which one applies now. Save neither until they say |
 | At least three on each side, and nothing explains it | Report it as mixed, and don't propose it |
+| Three or more, and at least three similar places where it's missing and nothing shows why | Report it as uneven, say that the reason is unknown, and don't propose it |
 | One or two decisions | Ask it as a question, and say that the history doesn't show it often enough |
 
 **Tell the developer about every pattern you found, including the ones you don't propose.** Name each one you left out, and say why in a few words. Then go through "What to look for" once more, and name each kind of choice where you found no pattern.
@@ -100,14 +114,18 @@ Show each candidate with all of these:
 2. Each decision behind it, with its commit and its period.
 3. The alternative that was available. Every candidate needs one, including those with nothing against them.
 4. Each decision where the developer themselves went the other way. Leave out other people's.
-5. The reason. If the developer hasn't given one, write "my guess", and ask.
-6. A note that an agent may have influenced it, when the rules call for one.
+5. Each choice that looks related and that you didn't count, with what it shows instead. If you can read it in more than one way, give each reading.
+6. What has to be true for the guidance to work, where it would give a wrong result, and any later change that shows this. Other people's changes belong here too.
+7. The reason. If the developer hasn't given one, write "my guess", and ask.
+8. A note that an agent may have influenced it, when the rules call for one.
+
+Show the same things when you ask about one or two decisions, since the answer can be saved too. Keep apart what the history shows, what you worked out before you asked, and what the developer told you.
 
 Don't call a preference original, lasting, or proven.
 
 **Ask about each decision against a candidate before you ask for a yes.** If the developer doesn't explain one, list it as unexplained, and go on. Don't supply a reason yourself, such as calling it a mistake or a slip. It stays listed even if they confirm the preference.
 
-For each candidate, the developer can confirm it, narrow it, reject it, or defer it. Also ask whether it still applies, and whether it came from the tools they had at the time. **No answer means deferred.** Never read silence, or a yes to something else, as a yes.
+For each candidate, the developer can confirm it, narrow it, reject it, or defer it. In the same question, ask for their reason, whether it still applies, when it doesn't, and whether it came from the tools they had at the time. If they confirm a condition, put it in the rule's own words. If they confirm the rule and don't answer about the condition, say so when you print the draft, and list it as unresolved. **No answer means deferred.** Never read silence, or a yes to something else, as a yes.
 
 If an idea the developer turned down comes up again, by you or by them, show the earlier answer first. Don't offer it as something new.
 
@@ -117,11 +135,15 @@ If an idea the developer turned down comes up again, by you or by them, show the
 
 Offer two short descriptions, or one if there's a basis for only one. They can cover how the developer breaks a problem down, what they weigh in a trade-off, or what they want to be able to rely on later. There's a basis when the developer confirmed the guidance, and the decisions behind it or the reasons they gave show what they were weighing.
 
-1. Name the confirmed guidance that each description explains, and say what the history shows about it. That part is evidence.
-2. Mark the description itself as "my guess". The history shows what they chose, and you're inferring how they think.
+1. Name the confirmed guidance that each description explains, and say what the history shows about it. That part is evidence. Say which reasons came from the developer today.
+2. Mark the description itself as "my guess". The history shows what they chose, and you're inferring how they think. Keep every condition and exception they confirmed, and say what would show that the description is wrong.
 3. Ask about each one on its own. The developer can approve it, change its words, or turn it down. Save it only if they approve its exact words, and only as their own statement. If they don't answer, it isn't saved.
 
 **If there's no basis, don't make one up.** Tell the developer what's missing, such as confirmed guidance or any sign of what they were weighing. Then invite them to describe in their own words how they solve problems, and ask which confirmed guidance it explains. It's their own statement too. If it explains none, write it only in the evidence file, and tell them so.
+
+### Count what you asked
+
+Write four numbers at the end of the evidence file's candidates: the decisions you showed, the separate questions you asked, the questions the developer answered, and the uncertainties still open. Name each uncertainty.
 
 ## Step 6. Write the files
 
