@@ -108,6 +108,14 @@ def _cleaned(raw: SavedAttempt, to: Path, known: Known = KNOWN) -> list[str]:
     return done.removed
 
 
+def _refused(raw: SavedAttempt, to: Path) -> str:
+    """Why nothing was stored, for an attempt whose secrets nobody knows."""
+    with pytest.raises(NotStored) as stopped:
+        _cleaned(raw, to, Known([]))
+    assert AWS not in str(stopped.value)
+    return stopped.value.reason
+
+
 # What is removed
 
 
@@ -401,6 +409,110 @@ def test_output_that_cannot_be_left_out_keeps_the_attempt_from_being_stored(
         clean(raw.folder, tmp_path / "clean", Known([]))
     assert stopped.value.reason == "unsearchable output"
     assert not (tmp_path / "clean").exists()
+
+
+@pytest.mark.parametrize("code", ["\x1b[K", "\x1b[m", "\x1b[2K", "\x1b(B", "\x07"], ids=["clear", "reset", "clear all", "character set", "bell"])
+@pytest.mark.parametrize("odd", [b"caf\xe9\n", b"a\0b\n", b"\xff\xfe\0\n"], ids=["latin", "null", "both"])
+@pytest.mark.parametrize("where", ["changed file", "committed file", "error output"])
+def test_one_odd_byte_does_not_turn_off_the_check_for_codes(
+    raw: SavedAttempt, work: Path, tmp_path: Path, where: str, odd: bytes, code: str,
+) -> None:
+    """A log with one byte that isn't text was stored with a whole key, since the
+    check took the log for a program."""
+    said = odd + f"{code}{AWS}\n".encode()
+    match where:
+        case "changed file":
+            (work / "repo/notes.txt").write_bytes(said)
+        case "committed file":
+            _commit(work, "notes.txt", said)
+        case "error output":
+            (raw.folder / "session-1.err").write_bytes(said)
+    raw.save_snapshot("after-1", work)
+    assert _refused(raw, tmp_path / "clean") == "unsearchable output"
+
+
+def test_half_a_character_does_not_turn_off_the_check_for_codes(raw: SavedAttempt, tmp_path: Path) -> None:
+    """JSON can hold half of an emoji, where a program cut its text."""
+    say(raw, tool("Bash", f"{chr(0xDC80)}\x1b[K{AWS}", command="env"))
+    assert _cleaned(raw, tmp_path / "clean", Known([])) == ["AWS-ACCESS-TOKEN", "UNSEARCHABLE-OUTPUT"]
+    assert _holding(tmp_path / "clean", AWS) == []
+
+
+@pytest.mark.parametrize("name", [
+    "repo/a.pyc", "repo/index", "repo/a.idx", "repo/__pycache__/notes.txt", "repo/.git/notes", "repo/.git/HEAD.pyc", "repo/.git/hooks/index",
+    f"repo/.git/objects/pack/pack-{'a' * 40}.idx", f"origin.git/objects/pack/pack-{'a' * 40}.idx", "repo/.git/objects/pack/a.rev",
+])
+def test_no_name_or_place_hides_a_file_from_the_check_for_codes(
+    raw: SavedAttempt, work: Path, tmp_path: Path, name: str,
+) -> None:
+    """An agent can give a file any name, so a name can't be what lets it through."""
+    path = work / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"\xff\0" + f"\x1b[K{AWS}\n".encode())
+    raw.save_snapshot("after-1", work)
+    assert _refused(raw, tmp_path / "clean") == "unsearchable output"
+
+
+@pytest.mark.parametrize("name", [
+    "repo/__pycache__/a.cpython-313.pyc", "repo/.git/index", "repo/.git/worktrees/x/index", "repo/.git/objects/info/commit-graph",
+    "origin.git/objects/info/commit-graphs/graph", "repo/.git/objects/pack/multi-pack-index", f"repo/.git/objects/pack/pack-{'a' * 40}.rev",
+])
+def test_a_file_a_program_can_rebuild_is_not_saved(raw: SavedAttempt, work: Path, tmp_path: Path, name: str) -> None:
+    """No check reads one. Compiled code and Git's own lists have bytes that look
+    like codes, so a file with such a name is left out whatever it holds."""
+    path = work / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"\xff\0" + f"\x1b[K{AWS}\n{GITHUB}\n".encode())
+    raw.save_snapshot("after-1", work)
+    with tarfile.open(raw.folder / "after-1.tar.gz") as packed:
+        assert name not in packed.getnames() and "repo/README.md" in packed.getnames()
+    assert _cleaned(raw, tmp_path / "clean", Known([])) == []
+
+
+@pytest.mark.parametrize("kind", ["not a listing", "made-up ID", "file name"])
+def test_a_listing_is_trusted_only_for_the_ids_of_objects_it_names(
+    raw: SavedAttempt, work: Path, tmp_path: Path, kind: str,
+) -> None:
+    """Git keeps a folder's listing with raw IDs in it, which can look like
+    codes. An agent can write a listing of its own."""
+    hidden = f"\x1b[K{AWS}".encode()
+    match kind:
+        case "not a listing":
+            listing = hidden
+        case "made-up ID":
+            listing = b"100644 a\0" + b"\x1b[K" + b"a" * 17
+        case _:
+            blob = _git(work / "repo", "rev-parse", "HEAD:README.md")
+            listing = b"100644 " + hidden + b"\0" + bytes.fromhex(blob)
+    (tmp_path / "listing").write_bytes(listing)
+    _git(work / "repo", "hash-object", "-t", "tree", "--literally", "-w", str(tmp_path / "listing"))
+    raw.save_snapshot("after-1", work)
+    assert _refused(raw, tmp_path / "clean") == "unsearchable output"
+
+
+def test_a_listing_is_still_searched_for_secrets(raw: SavedAttempt, work: Path, tmp_path: Path) -> None:
+    """Only the check for codes skips an object's ID."""
+    _commit(work, GITHUB, "ordinary")
+    raw.save_snapshot("after-1", work)
+    assert _refused(raw, tmp_path / "clean") == "secret in history"
+
+
+def test_a_changed_pack_index_is_checked_like_any_file(raw: SavedAttempt, work: Path, tmp_path: Path) -> None:
+    """The runner trusts one only when Git makes the same one from the pack."""
+    _git(work / "repo", "gc", "-q")
+    index = next((work / "repo/.git/objects/pack").glob("*.idx"))
+    index.chmod(0o600)
+    index.write_bytes(index.read_bytes() + f"\x1b[K{AWS}".encode())
+    raw.save_snapshot("after-1", work)
+    assert _refused(raw, tmp_path / "clean") in ("unsearchable output", "search failed")
+
+
+@pytest.mark.parametrize("written", ["\\360\\237\\233\\221", "\\342\\233\\224", "\\342\\234\\205"], ids=["stop", "no entry", "check"])
+def test_an_emoji_in_a_programs_argument_is_kept(raw: SavedAttempt, tmp_path: Path, written: str) -> None:
+    """strace writes each of its bytes alone, and one of them looks like a code."""
+    record = f'1 1.0 execve("/bin/x", ["x", "{written}"], 0x7f) = 0\n1 1.1 +++ exited with 0 +++\n'
+    (raw.folder / "starts-1-0.txt.gz").write_bytes(gzip.compress(record.encode()))
+    assert _cleaned(raw, tmp_path / "clean") == []
 
 
 def test_the_second_search_refuses_output_it_cannot_read(raw: SavedAttempt, tmp_path: Path) -> None:
