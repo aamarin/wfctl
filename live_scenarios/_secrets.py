@@ -283,14 +283,13 @@ def _github_login(env: Mapping[str, str]) -> list[Secret]:
         env.get("XDG_CONFIG_HOME") or Path(env.get("HOME") or Path.home(), ".config"), "gh")
     path = Path(folder, "hosts.yml")
     text = _read(path) or ""
-    tokens = [token.strip("'\"") for token in re.findall(r"^\s*oauth_token:\s*(\S+)", text, re.M)]
-    tokens += _ask_gh(env)
     # `gh` can keep a login in the system's keyring, and then the file has only
     # its host and user.
     try:
-        missing = list(_without_token(text))
+        tokens, missing = _github_hosts(text)
     except ValueError:
         raise LoginUnreadable(path) from None
+    tokens += _ask_gh(env)
     for host, user in missing:
         found = _ask_gh(env, "--hostname", host, *(["--user", user] if user else []))
         # A host with no user has only settings, such as its Git protocol.
@@ -311,9 +310,10 @@ def _ask_gh(env: Mapping[str, str], *which: str) -> list[str]:
     return ran.stdout.split() if ran.returncode == 0 else []
 
 
-def _without_token(text: str) -> Iterator[tuple[str, str]]:
-    """Each host and user in `hosts.yml` whose login isn't in it. It knows only
-    the layout `gh` writes, and any other line is an error."""
+def _github_hosts(text: str) -> tuple[list[str], list[tuple[str, str]]]:
+    """The logins in `hosts.yml`, and each host and user whose login isn't in
+    it. This knows only the layout `gh` writes, and any other line is an error."""
+    tokens: list[str] = []
     above: list[tuple[int, str]] = []
     users: dict[str, dict[str, bool]] = {}
     active: dict[str, str] = {}
@@ -325,6 +325,8 @@ def _without_token(text: str) -> Iterator[tuple[str, str]]:
             raise ValueError
         indent, key, value = len(found[1]), found[2].strip("'\""), (found[3] or "").strip("'\"")
         above = [one for one in above if one[0] < indent]
+        if key == "oauth_token" and value:
+            tokens.append(value)
         match [*(name for _, name in above), key]:
             case [host]:
                 users[host] = {}
@@ -333,18 +335,20 @@ def _without_token(text: str) -> Iterator[tuple[str, str]]:
             case [host, "users", name]:
                 users[host].setdefault(name, False)
             case [host, "users", name, "oauth_token"]:
-                users[host][name] = True
+                users[host][name] = bool(value)
             case [host, "oauth_token"]:
                 # It's the active user's, whose name can come later.
-                users[host][""] = True
+                users[host][""] = bool(value)
         above.append((indent, key))
+    missing = []
     for host, saved in users.items():
         has_active = saved.pop("", False)
         if active.get(host) or not saved:
             saved.setdefault(active.get(host, ""), False)
         for user, has in saved.items():
             if not has and not (has_active and user == active.get(host, "")):
-                yield host, user
+                missing.append((host, user))
+    return tokens, missing
 
 
 def _read(path: Path) -> str | None:

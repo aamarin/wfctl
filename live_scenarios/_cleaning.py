@@ -116,8 +116,9 @@ _LOOSE = re.compile(r"[0-9a-f]{2}/[0-9a-f]{38}")
 _PACK = re.compile(r"(pack/pack-[0-9a-f]{40})\.pack")
 # A line break or a tab that somebody wrote out, such as in `printf 'one\ntwo'`.
 _WRITTEN_BREAK = re.compile(r"\\+[nrt]([^\s\\]{16,})")
-# A terminal's color code, as it is or written out, such as `\033[32m`.
-_COLOR = re.compile(r"(?:\x1b|\\+(?:u001b|x1b|0?33|e))\[[0-9;]*[A-Za-z]", re.I)
+# A terminal code, such as a color. It can be written out, as `\033[32m`, or
+# shown by `cat -v`, as `^[[32m`.
+_TERMINAL_CODE = re.compile(r"(?:\x1b|\\+(?:u001b|x1b|0?33|e)|\^\[)(?:\[[0-?]*[ -/]*[@-~]|[()][0-9A-Za-z])", re.I)
 _STRACE = re.compile(r"\\([0-7]{1,3}|.)")
 # Changing one of these would change a branch or a file name with it.
 _GIT_NAMES = ("HEAD", "packed-refs", "index")
@@ -355,14 +356,15 @@ def _encode(text: str) -> bytes:
 
 def read_as(text: str) -> Iterator[str]:
     """The text, and what else it says to a person. A token pattern can miss a
-    value that's written with JSON's escapes, one with a color code in it or
+    value that's written with JSON's escapes, one with a terminal code in it or
     beside it, or one that the letter of a written-out line break touches."""
     yield text
     inside = list(_strings(text, 3))
     if inside:
         yield "\n".join(inside)
-    plain = [_COLOR.sub("", line) for each in (text, *inside) if _COLOR.search(each)
-             for line in each.split("\n") if _COLOR.search(line)]
+    # A code can be inside a token, or be all there is between two words.
+    plain = [_TERMINAL_CODE.sub(instead, line) for each in (text, *inside) if _TERMINAL_CODE.search(each)
+             for line in each.split("\n") if _TERMINAL_CODE.search(line) for instead in ("", "\n")]
     if plain:
         yield "\n".join(plain)
     words = {word for each in (text, *inside, *plain) for word in _WRITTEN_BREAK.findall(each)}
