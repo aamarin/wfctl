@@ -106,7 +106,7 @@ The results go in wfctl's state folder, which can be pushed with nobody looking 
 Each secret becomes a marker such as `REMOVED-SECRET-GH_TOKEN`. The run looks for:
 
 1. Your Claude login, your GitHub login, and the value of any variable whose name suggests a secret, such as `SERVICE_KEY`. It finds each one as plain text and in common encodings, such as base64, even when line breaks split it.
-2. Any piece of a Claude or GitHub login with 16 or more characters. Encoded, a piece needs 20 characters of base64 or 28 of hexadecimal.
+2. Any piece of a Claude or GitHub login with 16 or more characters. Encoded, a piece needs 20 characters of base64 or 28 of hexadecimal, with or without spaces between them.
 3. The token formats gitleaks knows.
 
 If a removal changes what a check finds, the check waits for the maintainer, now and on every recheck.
@@ -122,9 +122,10 @@ Sometimes nothing from an attempt is saved. The report then gives the reason and
 
 1. A secret the agent split, encrypted, or rewrote, such as one it reversed.
 2. A token in a format gitleaks doesn't know, when the run has no value to compare it with.
-3. A piece of a login that's shorter than that.
-4. Any piece of another secret. Only its whole value is removed, so an encoded one gets through when a listing or a diff puts text in front of each of its lines.
-5. A secret with fewer than 8 characters, since removing it would also remove ordinary text.
+3. A piece of a login that's shorter than that, such as in a hex dump with fewer than 14 bytes on each line.
+4. A login in an encoding the run doesn't look for, such as base32 or the output of `od -c`.
+5. Any piece of another secret. Only its whole value is removed, so an encoded one gets through in a hex dump, or when a listing or a diff puts text in front of each of its lines.
+6. A secret with fewer than 8 characters, since removing it would also remove ordinary text.
 
 If you find a secret in saved results, replace it where it was issued, such as in GitHub's settings. Deleting the file isn't enough, since Git history keeps it.
 
