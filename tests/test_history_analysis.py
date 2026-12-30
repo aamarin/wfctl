@@ -7,6 +7,7 @@ import json
 import os
 import pty
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -174,7 +175,7 @@ STARTS_A_PROGRAM = {
 }
 
 
-def _repository_that_names_programs(root: Path, merge_program: bool) -> Path:
+def _repository_that_names_programs(root: Path) -> Path:
     """A repository with a signed merge that had a conflict, a submodule that
     moved, and settings that name a program wherever Git takes one. Each program
     leaves a file named for its setting in `root/ran`."""
@@ -213,8 +214,6 @@ def _repository_that_names_programs(root: Path, merge_program: bool) -> Path:
 
     for repo in (whole, whole / "inner"):
         for setting in NAMES_A_PROGRAM:
-            if setting == "merge.planted.driver" and not merge_program:
-                continue
             program = root / f"program-{setting}"
             program.write_text(f"#!/bin/sh\n: > '{root}/ran/{setting}'\n", encoding="utf-8")
             program.chmod(0o755)
@@ -227,7 +226,7 @@ def _repository_that_names_programs(root: Path, merge_program: bool) -> Path:
     return whole
 
 
-def _programs_started(repo: Path, page: dict[str, Documented], merge_program: bool) -> set[str]:
+def _programs_started(repo: Path, page: dict[str, Documented]) -> set[str]:
     """Show and list everything in the ways the page allows, and say which
     settings had their program started. Git also reports each process it starts,
     which finds one that no setting here names."""
@@ -236,8 +235,6 @@ def _programs_started(repo: Path, page: dict[str, Documented], merge_program: bo
     commits = git(repo, "rev-list", "--all").split()
     runs = [("log", *extra) for extra in (("--all",), ("--all", "-p"), ("--all", "-p", "-m"), ("--all", "--name-only", "--format=%H"))]
     ways: list[tuple[str, ...]] = [(), ("-w",), ("-m",), ("--stat", "-p"), ("--format=fuller",)]
-    if not merge_program:
-        ways.append(("--remerge-diff",))
     runs += [("show", *way, commit) for way in ways for commit in commits]
     for command, *extra in runs:
         try:
@@ -249,22 +246,21 @@ def _programs_started(repo: Path, page: dict[str, Documented], merge_program: bo
     return children | {left.name for left in (repo.parent / "ran").iterdir()}
 
 
-@pytest.mark.parametrize("merge_program", [False, True])
-def test_the_documented_commands_start_no_program_a_repository_names(tmp_path: Path, merge_program: bool) -> None:
+def test_the_documented_commands_start_no_program_a_repository_names(tmp_path: Path) -> None:
     """The page once turned off only the settings we had thought of, and a
     repository could still have its signature, filter, and file-watching programs
     started. A developer may have been given the repository, so a scan would have
     run someone else's program as them."""
     page = {command: _documented(command) for command in ("log", "show")}
-    repo = _repository_that_names_programs(tmp_path / "page", merge_program)
-    assert _programs_started(repo, page, merge_program) == set()
+    repo = _repository_that_names_programs(tmp_path / "page")
+    assert _programs_started(repo, page) == set()
     assert "+two" not in page["show"].run(repo, "main~2"), "a submodule is another repository, which nobody named"
     assert "+both" in page["show"].run(repo, "-m", "main"), "the options still show what changed"
 
     # Without the settings the page fixes, the same commands do start programs.
     bare = {command: documented.without_settings() for command, documented in page.items()}
-    repo = _repository_that_names_programs(tmp_path / "bare", merge_program)
-    assert {"core.fsmonitor", "filter.planted.process", "gpg.program"} <= _programs_started(repo, bare, merge_program)
+    repo = _repository_that_names_programs(tmp_path / "bare")
+    assert {"core.fsmonitor", "filter.planted.process", "gpg.program"} <= _programs_started(repo, bare)
 
 
 @pytest.mark.parametrize(("setting", "value"), [
@@ -291,7 +287,7 @@ def test_a_missing_file_starts_no_program(tmp_path: Path, setting: str, value: s
     [check] = re.findall(r"^grep -c GIT_NO_LAZY_FETCH .+$", SKILL.read_text(encoding="utf-8"), re.MULTILINE)
     answer = subprocess.run(["bash", "-c", check], capture_output=True, text=True).stdout.strip()
     if answer == "0":
-        pytest.skip("this Git can't turn the fetch off, so the page reads nothing in a partial clone")
+        pytest.skip("this Git can't turn the fetch off, so the page stops before it reads anything")
     with pytest.raises(RuntimeError):
         _documented("show").run(clone, "HEAD")
     assert not ran.exists(), "the repository's own program ran"
@@ -300,6 +296,26 @@ def test_a_missing_file_starts_no_program(tmp_path: Path, setting: str, value: s
         with pytest.raises(RuntimeError):
             git(clone, "show", "HEAD", env={"GIT_ALLOW_PROTOCOL": "none"})
         assert ran.exists(), "a program that never runs can't show that the page stops it"
+
+
+def test_the_page_never_has_an_agent_redo_a_merge() -> None:
+    """`--remerge-diff` does the merge again, and with it Git can start a merge
+    program, a filter, or a submodule's download. The page once looked for those
+    first, and a setting with a broken character in its name hid from the look."""
+    lines = [line for line in SKILL.read_text(encoding="utf-8").splitlines() if "--remerge-diff" in line]
+    assert len(lines) == 1 and "Never add" in lines[0]
+
+
+def test_a_partial_clone_is_found_whatever_its_remote_is_called(tmp_path: Path) -> None:
+    """In most locales, a pattern's `.` skips a byte that isn't valid text, so the
+    report would have called this clone complete."""
+    git(tmp_path, "init", "-q")
+    with (tmp_path / ".git" / "config").open("ab") as config:
+        config.write(b'[remote "or\xffgin"]\n\tpromisor = true\n')
+    [check] = [line for line in SKILL.read_text(encoding="utf-8").splitlines() if "partialclonefilter" in line and "git" in line]
+    shown = subprocess.run(["bash", "-c", check.replace("<repository>", shlex.quote(str(tmp_path)))], capture_output=True,
+                           env=os.environ | {"LC_ALL": "C.UTF-8"})
+    assert b"promisor true" in shown.stdout
 
 
 def test_a_name_git_prints_can_be_used_to_read_the_file(tmp_path: Path) -> None:
