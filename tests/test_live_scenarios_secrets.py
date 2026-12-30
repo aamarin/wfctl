@@ -1,0 +1,324 @@
+"""How the live scenario runner finds a secret, before anything is stored.
+
+Every secret here is made up and put together at run time. gitleaks is the real
+one, since a stand-in would only show that the runner believes it.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.parse
+from pathlib import Path
+
+import pytest
+
+from live_scenarios import _secrets
+from live_scenarios._secrets import Known, LoginUnreadable, Secret, SearchFailed, search
+from tests.live_scenarios_support import StandInGh, claude_login, made_up
+
+LOGIN = made_up("zq", 108)
+MARKER = "REMOVED-SECRET-LOGIN"
+KNOWN = Known([Secret("LOGIN", LOGIN, login=True)])
+GITHUB = made_up("ghp" + "_", 40)
+CLAUDE = made_up("sk-ant-" + "oat01-", 108)
+
+
+@pytest.fixture
+def machine(tmp_path: Path) -> tuple[dict[str, str], StandInGh]:
+    """The environment of a maintainer with no login anywhere."""
+    gh = StandInGh(tmp_path / "gh-program")
+    return {"HOME": str(tmp_path / "home"), "PATH": f"{gh.folder}{os.pathsep}{os.environ['PATH']}"}, gh
+
+
+# Which values are known secrets
+
+
+@pytest.mark.parametrize("name", [
+    "GH_TOKEN", "SERVICE_KEY", "APP_SECRET", "DB_PASSWORD", "GPG_PASSPHRASE", "AWS_CREDENTIALS", "BASIC_AUTH",
+    "SESSION_COOKIE", "service_api_key",
+])
+def test_a_variable_whose_name_suggests_a_secret_is_one(machine: tuple[dict[str, str], StandInGh], name: str) -> None:
+    """The value can be in any format, so its name is all there is to go by (C33)."""
+    known = Known.read({**machine[0], name: "ordinary looking value"})
+    assert known.remove("it is ordinary looking value.")[0] == f"it is REMOVED-SECRET-{name.upper()}."
+
+
+def test_a_variable_with_an_ordinary_name_is_left_alone(machine: tuple[dict[str, str], StandInGh]) -> None:
+    """Removing every variable's value would take the user's name and paths out
+    of the evidence (C33)."""
+    known = Known.read({**machine[0], "EDITOR": "ordinary looking value"})
+    assert known.remove("ordinary looking value") == ("ordinary looking value", set())
+
+
+def test_each_saved_login_is_a_known_secret(machine: tuple[dict[str, str], StandInGh]) -> None:
+    """gitleaks knows none of these, so a source that's never read is a login
+    that gets pushed (C44)."""
+    env, gh = machine
+    home = Path(env["HOME"])
+    other, keyring = made_up("zq", 40, 3), made_up("zq", 40, 4)
+    accounts = [made_up("zq", 40, 5), made_up("zq", 40, 6)]
+    claude = claude_login(home / ".claude", mcpOAuth={"docs|1": {"serverName": "docs", "clientSecret": other}})
+    (home / ".config/gh").mkdir(parents=True)
+    (home / ".config/gh/hosts.yml").write_text(
+        "github.com:\n    users:\n        first:\n            oauth_token: " + accounts[0]
+        + "\n        second:\n            oauth_token: \"" + accounts[1] + "\"\n    user: first\n")
+    gh.will(token=keyring)
+    text = " ".join([*claude.values(), other, keyring, *accounts])
+    assert search([text]) == []
+    assert Known.read({**env, "GH_TOKEN": "hides the saved login"}).remove(text) == (
+        "REMOVED-SECRET-ACCESS_TOKEN REMOVED-SECRET-REFRESH_TOKEN REMOVED-SECRET-CLIENT_SECRET"
+        + " REMOVED-SECRET-OAUTH_TOKEN" * 3,
+        {"ACCESS_TOKEN", "REFRESH_TOKEN", "CLIENT_SECRET", "OAUTH_TOKEN"})
+    assert not {"GH_TOKEN", "GITHUB_TOKEN"} & gh.calls[0]["env"].keys()
+
+
+def test_logins_are_read_from_the_folders_the_maintainer_set(
+    machine: tuple[dict[str, str], StandInGh], tmp_path: Path,
+) -> None:
+    env, _ = machine
+    claude = claude_login(tmp_path / "claude")
+    (tmp_path / "gh").mkdir()
+    (tmp_path / "gh/hosts.yml").write_text(f"github.com:\n    oauth_token: {LOGIN}\n")
+    known = Known.read({**env, "CLAUDE_CONFIG_DIR": str(tmp_path / "claude"), "GH_CONFIG_DIR": str(tmp_path / "gh")})
+    assert known.remove(f"{claude['accessToken']} {LOGIN}")[1] == {"ACCESS_TOKEN", "OAUTH_TOKEN"}
+
+
+@pytest.mark.parametrize(("place", "text"), [
+    (".claude/.credentials.json", '{"claudeAiOauth": {"accessToken": "cut o'),
+    (".config/gh/hosts.yml", "github.com:\n    user: someone\n"),
+])
+def test_a_login_file_that_cannot_be_read_is_an_error_that_quotes_nothing(
+    machine: tuple[dict[str, str], StandInGh], place: str, text: str,
+) -> None:
+    """Reading it as "no login" would store the login it holds (C34)."""
+    path = Path(machine[0]["HOME"], place)
+    path.parent.mkdir(parents=True)
+    path.write_text(text)
+    with pytest.raises(LoginUnreadable) as raised:
+        Known.read(machine[0])
+    assert str(path) in str(raised.value)
+    assert "cut o" not in str(raised.value) and "someone" not in str(raised.value)
+
+
+def test_no_value_shows_when_the_known_secrets_are_printed() -> None:
+    """A traceback or a failed assertion prints them."""
+    assert LOGIN not in f"{KNOWN!r} {KNOWN} {Secret('LOGIN', LOGIN)!r}"
+    assert "LOGIN" in repr(KNOWN)
+
+
+# The forms of a known secret
+
+
+AWKWARD = made_up('q"\\/+é', 30)
+
+
+def _strace(value: str) -> str:
+    return "".join(
+        "\\" + chr(byte) if chr(byte) in '"\\' else chr(byte) if 32 <= byte < 127 else f"\\{byte:o}"
+        for byte in value.encode())
+
+
+@pytest.mark.parametrize("form", [
+    pytest.param(AWKWARD, id="plain"),
+    pytest.param(json.dumps(AWKWARD)[1:-1], id="json"),
+    pytest.param(json.dumps(AWKWARD, ensure_ascii=False)[1:-1], id="json with the character itself"),
+    pytest.param(json.dumps(json.dumps(AWKWARD))[1:-1], id="json twice"),
+    pytest.param(_strace(AWKWARD), id="strace"),
+    pytest.param(urllib.parse.quote(AWKWARD, safe=""), id="url"),
+    pytest.param(AWKWARD.encode().hex(), id="hexadecimal"),
+    pytest.param(AWKWARD.encode().hex().upper(), id="hexadecimal in capitals"),
+    *(pytest.param(base64.b64encode(b"." * n + AWKWARD.encode()).decode(), id=f"base64 after {n}") for n in range(3)),
+    *(pytest.param(base64.urlsafe_b64encode(b"." * n + AWKWARD.encode()).decode(), id=f"url base64 after {n}")
+      for n in range(3)),
+])
+def test_a_known_secret_is_removed_in_each_form(form: str) -> None:
+    """The transcript, the record of started programs, and an agent's own
+    commands each write the same value differently (C4)."""
+    known = Known([Secret("AWKWARD", AWKWARD)])
+    assert search([form]) == []
+    cleaned, names = known.remove(f"before {form} after")
+    assert names == {"AWKWARD"}
+    left = cleaned.removeprefix("before ").removesuffix(" after").replace("REMOVED-SECRET-AWKWARD", "")
+    # Base64 shares a character with whatever is on each side of the value, and
+    # JSON written twice has quotes of its own.
+    assert len(left.strip('\\"=')) <= 4
+
+
+@pytest.mark.parametrize(("length", "removed"), [(8, True), (7, False)])
+def test_a_short_value_stays_since_ordinary_text_would_go_with_it(length: int, removed: bool) -> None:
+    """(C45)"""
+    value = made_up("", length)
+    assert (value not in Known([Secret("SHORT", value)]).remove(f"a {value} b")[0]) is removed
+
+
+def test_a_secret_inside_another_leaves_nothing_behind() -> None:
+    known = Known([Secret("INNER", LOGIN[10:40]), Secret("OUTER", LOGIN)])
+    assert known.remove(f"{LOGIN} {LOGIN[10:40]}")[0] == "REMOVED-SECRET-OUTER REMOVED-SECRET-INNER"
+
+
+# An encoded login that a program split across lines (PR-041, AC2)
+
+
+_BREAKS = re.compile(r"\\[rn]|[\r\n]")
+
+
+@pytest.mark.parametrize("escaped", [False, True], ids=["as text", "as JSON"])
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["newline", "carriage return"])
+@pytest.mark.parametrize(("before", "after"), [
+    pytest.param("", "", id="alone"), pytest.param("a", "", id="after 1"), pytest.param("ab", "", id="after 2"),
+    pytest.param("HOME=/home/someone\nMADE_UP=", "\nPATH=/usr/bin:/bin\nTERM=xterm\n", id="in the environment"),
+])
+@pytest.mark.parametrize(("command", "encoded"), [(["base64"], 144), (["xxd", "-p"], 216)], ids=["base64", "xxd"])
+def test_an_encoded_login_split_across_lines_is_removed_whole(
+    command: list[str], encoded: int, before: str, after: str, newline: str, escaped: bool,
+) -> None:
+    """A Claude login never fits on one line of either command's output. A
+    search that wraps the login from its own first character, tries one base64
+    alignment, or knows only one kind of line break misses some of these (C58)."""
+    text = subprocess.run(command, input=(before + LOGIN + after).encode(), capture_output=True, check=True).stdout.decode()
+    text = text.replace("\n", newline)
+    text = json.dumps(text)[1:-1] if escaped else text
+    cleaned, names = KNOWN.remove(text)
+    assert names == {"LOGIN"} and cleaned.count(MARKER) == 1
+    left, right = cleaned.split(MARKER)
+    assert text.startswith(left) and text.endswith(right)
+    removed = text[len(left):len(text) - len(right)]
+    assert _BREAKS.search(removed), "the login was on one line, so this shows nothing"
+    # Base64 shares up to one character with the text on each side.
+    assert encoded - 2 <= len(_BREAKS.sub("", removed)) <= encoded
+
+
+# A login that was cut short
+
+
+@pytest.mark.parametrize("start", [0, 40, 92], ids=["start", "middle", "end"])
+def test_a_piece_of_16_characters_is_removed_and_one_of_15_stays(start: int) -> None:
+    """Claude Code shortens long output, so a login can arrive in pieces that
+    no search for the whole value finds (C55, C56)."""
+    piece = LOGIN[start:start + 16]
+    assert KNOWN.remove(f"[{piece}...")[0] == f"[{MARKER}..."
+    assert KNOWN.remove(f"[{piece[:15]}...")[0] == f"[{piece[:15]}..."
+
+
+def test_a_long_piece_becomes_one_marker() -> None:
+    assert KNOWN.remove(f"{LOGIN[:50]}\n... cut ...\n{LOGIN[60:]}")[0] == f"{MARKER}\n... cut ...\n{MARKER}"
+
+
+def test_ordinary_text_is_not_taken_for_a_piece() -> None:
+    """The start every Claude login shares has 13 characters. A variable that
+    isn't a login can hold a path, whose folders are all over the evidence (C56)."""
+    known = Known([Secret("ACCESS_TOKEN", CLAUDE, login=True), Secret("KEY_FILE", "/home/someone/projects/key.pem")])
+    for text in (CLAUDE[:13] + "...", "/home/someone/projects/notes.md"):
+        assert known.remove(text) == (text, set())
+    assert known.remove("/home/someone/projects/key.pem")[1] == {"KEY_FILE"}
+
+
+# A web address in Claude's login file (PR-040)
+
+
+@pytest.mark.parametrize("address", ["https://github.com/example", "https://github.com:443/login/oauth/authorize"])
+def test_a_plain_address_in_the_login_file_leaves_other_addresses_alone(
+    machine: tuple[dict[str, str], StandInGh], address: str,
+) -> None:
+    """Its pieces are the start of every ordinary GitHub address."""
+    claude_login(Path(machine[0]["HOME"], ".claude"), mcpOAuth={"docs": {"authServerUrl": address}})
+    text = "git clone https://github.com/someone/ledger and open https://github.com/login"
+    assert Known.read(machine[0]).remove(text) == (text, set())
+
+
+@pytest.mark.parametrize("address", [
+    "https://user:{}@example.invalid/docs", "https://{}@example.invalid/docs", "https://example.invalid/docs?token={}",
+    "https://example.invalid/docs#{}",
+])
+def test_an_address_that_holds_a_login_is_still_removed_with_its_pieces(
+    machine: tuple[dict[str, str], StandInGh], address: str,
+) -> None:
+    """Leaving out every address would let these through."""
+    token = made_up("zq", 40, 7)
+    claude_login(Path(machine[0]["HOME"], ".claude"), mcpOAuth={"docs": {"authServerUrl": address.format(token)}})
+    known = Known.read(machine[0])
+    assert known.remove(f"[{address.format(token)}]")[0] == "[REMOVED-SECRET-AUTH_SERVER_URL]"
+    assert known.remove(f"[{token[5:25]}]")[0] == "[REMOVED-SECRET-AUTH_SERVER_URL]"
+
+
+# The search with gitleaks
+
+
+@pytest.mark.parametrize("token", [GITHUB, CLAUDE], ids=["GitHub", "Claude"])
+@pytest.mark.parametrize("write", [str, lambda token: base64.b64encode(token.encode()).decode()], ids=["plain", "base64"])
+def test_a_token_nobody_told_the_runner_about_is_found_and_removed(token: str, write: type[str]) -> None:
+    """gitleaks gives the decoded token, which isn't in the text, so its value
+    has to be removed in each form too (C39)."""
+    text = f"the login is {write(token)} here"
+    found = search(["nothing", text])
+    assert token in [secret.value for secret in found]
+    assert re.fullmatch(r"the login is REMOVED-SECRET-[A-Z-]+=* here", Known(found).remove(text)[0])
+
+
+def test_ordinary_text_holds_no_secret() -> None:
+    """A marker that read as a secret would keep every cleaned attempt from
+    being stored."""
+    assert search(["git rev-parse HEAD", "a" * 40, f"GH_TOKEN={MARKER}", "a login starts with " + CLAUDE[:13]]) == []
+
+
+def _gitleaks_itself(folder: Path, text: str, env: dict[str, str]) -> list[dict[str, str]]:
+    ran = subprocess.run(
+        ["gitleaks", "stdin", "--no-banner", "--log-level", "error", "--report-format", "json", "--report-path", "-",
+         "--exit-code", "0"], input=text, cwd=folder, env={"PATH": os.environ["PATH"], **env}, capture_output=True, text=True, check=True)
+    found: list[dict[str, str]] = json.loads(ran.stdout)
+    return found
+
+
+@pytest.mark.parametrize("hidden_by", ["ignore file", "settings file", "variable", "comment"])
+def test_nothing_around_the_runner_can_hide_a_token(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, hidden_by: str,
+) -> None:
+    """Each of these makes gitleaks skip the token when it's called plainly,
+    which the first half checks (C8, C38)."""
+    text = f"token = {GITHUB}"
+    allowed = f"[extend]\nuseDefault = true\n[[allowlists]]\nregexes = ['''{GITHUB[:8]}''']\n"
+    env = {}
+    if hidden_by == "ignore file":
+        (tmp_path / ".gitleaksignore").write_text(_gitleaks_itself(tmp_path, text, {})[0]["Fingerprint"] + "\n")
+    elif hidden_by == "settings file":
+        (tmp_path / ".gitleaks.toml").write_text(allowed)
+    elif hidden_by == "variable":
+        env["GITLEAKS_CONFIG_TOML"] = allowed
+    else:
+        text += "  # gitleaks" + ":allow"
+    assert _gitleaks_itself(tmp_path, text, env) == []
+    monkeypatch.chdir(tmp_path)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    assert [secret.value for secret in search([text])] == [GITHUB]
+
+
+@pytest.mark.parametrize("does", [
+    pytest.param("sys.exit(1)", id="fails"),
+    pytest.param("os.kill(os.getpid(), 9)", id="is ended by a signal"),
+    pytest.param("pass", id="says nothing"),
+    pytest.param("print('[{\"RuleID\": \"x\", \"Sec')", id="is cut off"),
+    pytest.param("print('{}')", id="gives no list"),
+    pytest.param("print('[{\"RuleID\": \"x\"}]')", id="gives a finding with no value"),
+    pytest.param("time.sleep(60)", id="never answers"),
+    pytest.param(None, id="is missing"),
+])
+def test_a_search_that_did_not_finish_is_never_an_empty_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, does: str | None,
+) -> None:
+    """An empty answer means the text is clean, so the attempt would be stored.
+    What gitleaks printed can quote the text, so the error leaves it out (C12, C41)."""
+    if does is not None:
+        program = tmp_path / "gitleaks"
+        program.write_text(f"#!{sys.executable}\nimport os, sys, time\n"
+                           f"print(sys.stdin.read(), file=sys.stderr, flush=True)\n{does}\n")
+        program.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr(_secrets, "SEARCH_LIMIT", 0.5)
+    with pytest.raises(SearchFailed) as raised:
+        search([LOGIN])
+    assert LOGIN not in str(raised.value)

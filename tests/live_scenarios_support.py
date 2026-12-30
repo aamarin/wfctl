@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+import random
 import shutil
+import string
 import subprocess
 import sys
 import tempfile
@@ -245,6 +247,62 @@ class StandInClaude:
     def messages(self) -> list[dict[str, Any]]:
         """What it was started with, once for each message."""
         log = self.folder / "messages.jsonl"
+        return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+
+def made_up(prefix: str, length: int, seed: int = 0) -> str:
+    """A secret nobody uses, put together here so that no file in this
+    repository holds text a scanner would report."""
+    letters = random.Random(f"{prefix}{length}{seed}")
+    return prefix + "".join(letters.choices(string.ascii_letters + string.digits, k=length - len(prefix)))
+
+
+def claude_login(folder: Path, **more: Any) -> dict[str, str]:
+    """Write a login file as Claude Code does, in a settings folder. Gives the
+    two values in it that are secret."""
+    values = {"accessToken": made_up("zq", 108, 1), "refreshToken": made_up("zq", 108, 2)}
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / ".credentials.json").write_text(json.dumps({
+        "claudeAiOauth": {**values, "expiresAt": 4102444800000, "scopes": ["user:inference"]}, **more}))
+    return values
+
+
+# The stand-in `gh`. It answers the two questions the runner asks, and logs
+# what it was started with.
+_GH = '''#!{python}
+import json, os, pathlib, sys
+
+here = pathlib.Path(__file__).resolve().parent
+args, will = sys.argv[1:], json.loads((here / "gh.json").read_text())
+with (here / "gh.jsonl").open("a") as out:
+    out.write(json.dumps({{"args": args, "env": dict(os.environ)}}) + "\\n")
+if args[:2] == ["auth", "token"] and will["token"]:
+    print(will["token"])
+elif args[:2] == ["repo", "view"] and args[2] in will["repositories"]:
+    print(json.dumps({{"visibility": will["repositories"][args[2]]}}))
+else:
+    sys.exit("gh: no answer")
+'''
+
+
+class StandInGh:
+    """A `gh` in a folder of its own, for a test to put on `PATH`."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        folder.mkdir(parents=True)
+        program = folder / "gh"
+        program.write_text(_GH.format(python=sys.executable))
+        program.chmod(0o755)
+        self.will()
+
+    def will(self, token: str | None = None, **repositories: str) -> None:
+        """Set the saved login it prints, and what it says each repository is."""
+        (self.folder / "gh.json").write_text(json.dumps({"token": token, "repositories": repositories}))
+
+    @property
+    def calls(self) -> list[dict[str, Any]]:
+        log = self.folder / "gh.jsonl"
         return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
 
 
