@@ -63,3 +63,7 @@ Two things limit what it shows. It's one reading by one agent. The brief also li
 **Check an expected result against the source before correcting the work that missed it.** Have someone find the answer from the source alone, before they see the expected reading. We corrected the skill twice and ran two repeats before anyone checked H6 this way. The first independent reader couldn't have caught it, since they had our interpretation.
 
 This is one case, so it's a candidate and not a rule. It adds no review round, and neither issue has changed.
+
+## Where the comparison with other tools is
+
+The research that followed these runs is on this issue's branch, in [the evaluation scan](https://github.com/aamarin/wfctl/blob/13799a0bce3e1f0a887b727a57e20620fc6b1a31/docs/architecture/scans/1438-evaluation.md) under "Session 2026-12-30". It covers which of our earlier findings the skill kept, ten existing tools with their licenses, and what would change the recommendation. The sources are in `docs/references/README.md`, under "Learning one developer's judgment from their history".
