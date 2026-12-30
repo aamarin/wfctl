@@ -307,7 +307,9 @@ uv run pytest -q -o tmp_path_retention_policy=all tests/<test file>
 ```
 
 If another command starts pytest, set
-`PYTEST_ADDOPTS="-o tmp_path_retention_policy=all"` for that command.
+`PYTEST_ADDOPTS="-o tmp_path_retention_policy=all"` for that command. The files
+are in the run's own `pytest-<number>` folder under `/tmp/pytest-of-<user>`. Later
+runs from any worktree delete that folder, so copy out what you need.
 
 Register a marker in `pyproject.toml` rather than reaching around a fixture; see
 `real_version_check` for the pattern.
