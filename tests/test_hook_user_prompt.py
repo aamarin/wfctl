@@ -9,7 +9,9 @@ Split out of `test_skill_cross_references.py`, which is about skills naming each
 other and had no reason to own a command's failure modes.
 """
 import json
+import shutil
 import types
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -414,3 +416,40 @@ def test_the_prompt_event_leaves_the_digest_output_unchanged(repo: Path) -> None
     ).output
 
     assert after == before
+
+
+_FINDINGS = Path(str(files("wfctl"))) / "agents" / "skills" / "resolving-engineering-findings"
+
+
+@pytest.mark.parametrize(
+    "instruction",
+    [
+        "Two material defects caused by corrections, or two corrections of one rule: reassess before the next one",
+        "Start from the goal, not the current solution or the findings",
+        'A correction failed after a reassessment: read "When a correction fails after a reassessment" and '
+        "tell the maintainer before another correction",
+        "This covers any deliverable, not only code",
+        "Keep every security, privacy, and correctness obligation",
+    ],
+)
+def test_the_findings_skill_repeats_when_to_reassess_with_each_message(repo: Path, instruction: str) -> None:
+    """On #1371, a restart came between a failed correction and the next one, and
+    the agent never opened the skill (#1346). Each condition is checked with its
+    own instruction, since a digest that asks for another reassessment after one
+    has failed is what went wrong on #1304."""
+    shutil.copytree(_FINDINGS, repo / ".agents" / "skills" / _FINDINGS.name)
+    _record(repo, f".agents/skills/{_FINDINGS.name}")
+
+    result = runner.invoke(app, ["hook", "user-prompt"])
+    assert result.exit_code == 0
+    line = next((ln for ln in result.output.splitlines() if ln.startswith(f"- {_FINDINGS.name}: ")), "")
+    assert instruction in line
+    assert not line.endswith("…")
+
+
+def test_the_findings_reminder_puts_the_failed_correction_first() -> None:
+    """Both conditions often hold at once, since the commit that reassessed
+    counts as a correction. In the other order, the reminder asks for another
+    reassessment first, which is what kept #1304 going (#1346)."""
+    digest = " ".join((_FINDINGS / "digest.md").read_text().split())
+    assert digest.index("A correction failed after a reassessment") < digest.index("Two material defects")
