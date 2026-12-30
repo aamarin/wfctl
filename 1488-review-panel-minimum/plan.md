@@ -24,7 +24,7 @@
 The repository has no constitution file, so these gates come from `AGENTS.md` and the accepted records.
 
 - [x] Validation plan exists: the three commands above, the cases in `test-plan.md`, and the walkthroughs in `quickstart.md`.
-- [x] Complexity is justified: one new function and one new module. The two level-3 records give the simpler path each one beat.
+- [x] Complexity is justified: one new function for the minimum, one small one that lists a file's groups, and one new module. The two level-3 records give the simpler path each one beat.
 - [x] Ownership is stated: the trunk decides the minimum and the rubric, wfctl builds the trusted copy, and the user approves anything smaller.
 - [x] Security control: `review-panel-from-trunk` holds the threat model, and the maintainer accepted it in chat on 2026-12-30.
 
@@ -51,7 +51,7 @@ Rechecked after Phase 1: no new violation.
 
 ```text
 wfctl/
-├── _review_config.py     # with_minimum
+├── _review_config.py     # with_minimum, and which groups a wfctl.json lists
 ├── _review.py            # start: refuses a missing required reviewer, writes the copy, records both fields
 ├── cli.py                # the four panel commands use with_minimum; review start's refusals and lines
 ├── evidence/
@@ -76,7 +76,7 @@ The new steps are 1, 3, 5, and 7:
 
 1. Refuse if the clone has no trusted trunk (R8), or if `review.rounds` on the trunk isn't valid (R7).
 2. Resolve the branch's groups, as today.
-3. Apply `with_minimum`.
+3. Apply `with_minimum`. If a group the trunk lists is missing from the branch's file, read `wfctl.json` at the merge base to see whether the branch removed it (R12).
 4. Apply the approved overrides, as today.
 5. Build the trusted copy, or name the plugin or branch the rubric comes from. Refuse if a trusted copy is missing.
 6. Check for new commits, the first group, and the round limit, as today.
@@ -89,7 +89,7 @@ The new steps are 1, 3, 5, and 7:
 
 Each step commits its failing tests first, then its code.
 
-1. **The minimum.** `with_minimum`, the four commands, the warnings, `replaced`, and `--show-origin`. Delivers FR-001 to FR-003, FR-006 to FR-008, and FR-015.
+1. **The minimum.** `with_minimum`, the four commands, the warnings, `replaced`, and `--show-origin`. Includes the warning for a removed group. Delivers FR-001 to FR-003, FR-006 to FR-008, FR-015, and FR-020.
 2. **The refusals.** Missing required reviewers, invalid rounds, and an untrusted trunk. Delivers FR-004, FR-005, FR-014, and FR-018.
 3. **The trusted copy.** The test helper, `_rubric.py`, `rubric/`, the run record, and the report count. Delivers FR-009 to FR-013 and FR-016.
 4. **The panel skill and the documents.** Delivers FR-017 and FR-019, with the release note.

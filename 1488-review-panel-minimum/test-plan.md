@@ -8,18 +8,18 @@ Depth: full
 | Input | Identity |
 | --- | --- |
 | design.md | 4826c6cb03d1ba8ce766bdf65a074fda5023d725 |
-| spec.md | 63584613da40e998f584d2b52a855c68eba2bc53 |
-| plan.md | a04058ab3096fc7a2140503b5ddce746ead9ce04 |
-| research.md | 78f28d155e8c48b689d0cc5eb9d9479816adf834 |
-| data-model.md | 50c129935bcb4e9ea31835340f705faf34500ded |
+| spec.md | 7124c44410666c151a5d73d76d4a2b6e6b8ad961 |
+| plan.md | fb1b5ad3edbf2e4e0e108ea8496bd0a19546beae |
+| research.md | 33c5e12d05e07a01ca0b6fdacaf794b03dfc641a |
+| data-model.md | e35489e056f3bbed89fe5692559dfa79ac345f85 |
 | quickstart.md | c7ee44582031d53513f783785ca602ab88aebc67 |
-| contracts/cli.md | 0003881255aa5ef7e4617dcf7eb1252fc5967f66 |
+| contracts/cli.md | 9adccce054b23332e54e436391aa669b31003418 |
 | agreed-scope.md | 2f74e728975a81c2b279f5948078f334a07ae44b |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | docs/architecture/review-panel-from-trunk.md | a37623bb950ce8403fcfe63b6d100f9a3dd7809b |
 | docs/architecture/review-commands-from-trunk.md | b997607b7b3446f90328f1c53e50b8e100c6f12c |
 | docs/architecture/local-review-overrides.md | 16309318b1c290e733d6abbf33aec7b6af7c99e1 |
-| docs/architecture/design/1488-minimum-before-overrides.md | 58daadf909c110596f05bcde48522a7f7d1d9552 |
+| docs/architecture/design/1488-minimum-before-overrides.md | 43be294647983d4589ac2f6e51482766e295e69a |
 | docs/architecture/design/1488-run-saves-trusted-skills.md | 04c44a218808c86231df1517cc1cb77b9013a726 |
 
 ## Policy
@@ -65,7 +65,8 @@ Each code in `Source`, such as T5, is a threat or an allowed form in `review-pan
 | O31 | FR-009; 1488-run-saves-trusted-skills, Decision | No file in the worktree changes the saved copy's text, including an uncommitted `.gitattributes` | integration | planned | C43 |
 | O32 | Edge case 11 | A missing required reviewer doesn't change the message when the group is up to date or at its round limit | integration | planned | C45 |
 | O33 | FR-017 | The documentation and the panel skill say the saved copy and hash show the instructions a run was given, and don't show that a reviewer followed them | unit, walkthrough | planned | C46, C47 |
-| O35 | Edge case 12 | A branch whose `wfctl.json` doesn't list a group `main` lists runs `main`'s panel and rubric, with no warning | integration | planned | C48 |
+| O35 | FR-020, edge case 12 | A branch that never listed a group `main` lists runs `main`'s panel and rubric, with no warning | integration | planned | C48 |
+| O36 | FR-020, AC15 | A branch that removed a group `main` lists runs `main`'s panel and rubric. `review start` warns that the branch removed it, and the run record keeps the warning | integration | planned | C49, C50 |
 | O34 | SC-005 | Saving the copy adds under half a second to `review start` | walkthrough | planned | C38 |
 
 ## Cases
@@ -121,7 +122,9 @@ Unless a row says otherwise, the trunk asks for two Claude reviewers, and the te
 | C45 | new: C7's setup, once with nothing to review and once at the round limit. Each prints today's message | O32 | |
 | C46 | new: `docs/reference.md` and the panel skill each say the saved copy doesn't show that a reviewer followed it | O33 | yes |
 | C47 | review: read each new line `review start` prints, `run.json`, and the documentation. None of them says the rubric was followed or verified | O33 | |
-| C48 | new: the trunk asks for two Claude and two Codex reviewers. The branch has no `wfctl.json`, and then one that lists only another group. The trunk's four run, with no warning | O35 | yes |
+| C48 | new: the trunk adds a group's entry, with two Claude and two Codex reviewers, after the branch was cut. The branch has no `wfctl.json`, and then one that lists only another group. The trunk's four run, with no warning, and `run.json` has no `replaced` | O35 | yes |
+| C49 | new: the trunk and the merge base list a group. The branch removes it three ways: a committed edit, an uncommitted one, and deleting `wfctl.json`. Each time the trunk's panel runs, the warning prints, and `run.json` holds it in `replaced` | O36 | yes |
+| C50 | new: C48's branch merges the trunk and then removes the group. The warning prints | O36 | yes |
 
 The new `rubric:` line moves the roster down by one, so tests that read the roster by its position change for that alone, C39 included.
 
@@ -141,7 +144,7 @@ These existing tests describe behavior this change replaces, so their expectatio
 | P2 silence reads as success | C7, C20, C22, C25 |
 | P3 presence stands in for the condition | C28: the hash is checked against the saved files, not only for being there. C47: a saved copy isn't presented as proof |
 | P4 two components disagree | C32 |
-| P5 gate trusts an input the actor can change | C1, C2, C11 to C17, C19, C24, C29, C43 |
+| P5 gate trusts an input the actor can change | C1, C2, C11 to C17, C19, C24, C29, C43, C49 |
 | P6 fallback inherits another's state | C24, C29 |
 | P7 shipped step can't be invoked | C38 |
 | P8 second host behaves like the first | no: the change is in `review start`, which runs the same under each host. The panel skill's text names a path, not a host command |

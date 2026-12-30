@@ -56,6 +56,7 @@ Read at 52e49a56 on 2026-12-30.
 
 - **Decision**: it gets the trunk's group. `_declared_groups_or_exit` uses the working tree's copy only for a group its `wfctl.json` names.
 - **Rationale**: `load` fills in the default three Claude reviewers for a group the file leaves out. If `main` asks for two Claude and two Codex reviewers, a branch cut before that change would run five reviewers and be warned that it asks for no Codex, though it never asked for anything.
+- **Warning**: only when the branch removed the group (R12). The maintainer decided this on 2026-12-30.
 - **What changes**: such a branch runs three Claude reviewers today, whatever `main` asks for. It will run `main`'s panel, which can be smaller than three.
 - **Alternatives considered**: keeping the default and adding what's missing, which gives the false warning.
 
@@ -63,3 +64,11 @@ Read at 52e49a56 on 2026-12-30.
 
 - **Decision**: `review_repo` in `tests/test_review.py` writes a small `code-review` and `reviewing-security` into the fake package and into the repository's ignored `.agents/skills/`.
 - **Rationale**: the shared `bundle` fixture has only `test-skill`, so every existing `review start` test would otherwise be refused. One helper builds the repository those tests use.
+
+## R12: How wfctl tells a removed group from an inherited one
+
+- **Decision**: compare which groups `wfctl.json` lists in three places: the trunk, the merge base, and the working tree. A group in the first two and not the third was removed.
+- **Rationale**: a branch cut before `main` added the group doesn't list it at the merge base, so it stays silent. After the branch merges `main`, the merge base moves forward and does list it, so a later removal is caught.
+- **Cost**: one small function that returns the listed names, one `git merge-base`, and one read of a file at a commit, which `_parse_at` already does. The two git calls run only when a group the trunk lists is missing from the branch's file.
+- **No merge base**: `review start` already refuses in a shallow clone, where the merge base can be missing. The other three commands don't print this warning, so they treat the group as inherited.
+- **Alternatives considered**: warning whenever a group is missing, which would warn on every branch cut before `main` added a group. Searching the branch's commits for the one that removed it, which misses an uncommitted removal and reads every commit.

@@ -39,8 +39,8 @@
   Decided against **checking the program first**: a group with nothing to review would fail for a reason that doesn't affect it.
 
 - **Edge Cases & Failure Handling**: the record doesn't say what a branch gets when its `wfctl.json` leaves out a group `main` lists.
-  Q: What runs? → A: `main`'s panel, with no warning.
-  Basis: the branch asked for nothing, and the record says the trunk decides.
+  Q: What runs? → A: `main`'s panel. wfctl warns and records it only if the branch removed the group.
+  Basis: the maintainer decided this in chat on 2026-12-30, after the agent first proposed no warning in either case.
   Decided against **wfctl's default plus what's missing**: a branch cut before `main` added a model would be warned about a request it never made.
 
-No question met the bar for asking the maintainer. The last three answers are the agent's, and the spec marks them for the maintainer to check.
+No question met the bar for asking the maintainer. The last three answers began as the agent's. The maintainer approved the first two on 2026-12-30 and changed the third.

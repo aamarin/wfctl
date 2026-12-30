@@ -12,9 +12,10 @@ A **rubric** is the skill a review group's reviewers follow, such as `code-revie
 ### Session 2026-12-30
 
 - Q: Does the saved copy show that reviewers followed the rubric? → A: No. The saved rubric and its hash establish the intended review instructions, and don't independently prove that reviewers followed them. Decided by the maintainer in chat.
-- Q: What happens when the worktree has no copy of the rubric at all? → A: It counts as different, so the warning prints and the review runs on the trusted copy. Decided by the agent, for the maintainer to check.
-- Q: Does a missing required reviewer matter when there's nothing left to review, or when the group is at its round limit? → A: No. wfctl prints today's message in both cases, since no run would start anyway. Decided by the agent, for the maintainer to check.
-- Q: What runs when the branch's `wfctl.json` doesn't list a group that `main` lists? → A: `main`'s panel, with no warning. Today that branch gets wfctl's default of three Claude reviewers, whatever `main` asks for. Decided by the agent, for the maintainer to check.
+- Q: What happens when the worktree has no copy of the rubric at all? → A: It counts as different, so the warning prints and the review runs on the trusted copy. Approved by the maintainer.
+- Q: Does a missing required reviewer matter when there's nothing left to review, or when the group is at its round limit? → A: No. wfctl prints today's message in both cases, since no run would start anyway. Approved by the maintainer.
+- Q: What runs when the branch's `wfctl.json` doesn't list a group that `main` lists? → A: `main`'s panel. If the branch removed the group, wfctl warns and the run record keeps it. If the branch never listed it, such as when `main` added it later, nothing prints. Today either branch gets wfctl's default of three Claude reviewers, whatever `main` asks for. Decided by the maintainer.
+- Q: How does wfctl tell a removed group from one the branch never listed? → A: It reads `wfctl.json` at the commit where the branch left `main`. If that file lists the group and the branch's doesn't, the branch removed it. Decided by the agent, since it reuses two readers wfctl already has.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -32,6 +33,7 @@ The maintainer sets the reviewers on `main`. Every branch's review runs at least
 2. **Given** the same `main`, **When** the branch swaps Claude for another model, **Then** both Claude reviewers still run.
 3. **Given** the same `main`, **When** the branch asks for three Claude reviewers or adds a group, **Then** the extra reviewers and the new group run.
 4. **Given** an override the maintainer approved for one reviewer, **When** a review starts, **Then** one reviewer runs, with the override's warning.
+5. **Given** a group `main` lists, **When** the branch removes it from `wfctl.json`, committed or not, **Then** `main`'s panel runs, and a warning says the branch removed the group.
 
 ---
 
@@ -97,7 +99,7 @@ A repository that uses wfctl with its default settings sees no change in how its
 9. An older wfctl started the run: it still completes without its missing reviewers.
 10. The installed wfctl is inside the worktree under review: its skills never count as the trusted copy.
 11. A required reviewer can't run, and the group is up to date or at its round limit: wfctl prints today's message for that case.
-12. The branch's `wfctl.json` doesn't list a group that `main` lists, or the branch has no such file: the group runs `main`'s panel and rubric, with no warning.
+12. The branch's `wfctl.json` doesn't list a group that `main` lists, or the branch has no such file: the group runs `main`'s panel and rubric. A warning prints only if the branch removed it (FR-020).
 
 ## Requirements _(mandatory)_
 
@@ -112,6 +114,8 @@ Reviewers:
 - **FR-005** (AC7): If an optional reviewer can't run, the review MUST start without it, with today's warning.
 - **FR-006**: A group with more than 20 reviewers after the branch's additions MUST be refused by name.
 - **FR-007**: `wfctl review start`, `wfctl review groups`, `wfctl relay`, and `wfctl config review` MUST use the same panel. `wfctl config review --show-origin` MUST name the trunk when a count comes from it.
+
+- **FR-020** (AC15): If the branch doesn't list a group the trunk lists, the group MUST run with the trunk's settings. If the group was listed at the commit where the branch left the trunk, `wfctl review start` MUST warn that the branch removed it, and the run record MUST keep the warning. Otherwise it MUST print nothing new.
 
 Rubrics:
 

@@ -17,10 +17,13 @@ New warnings print before the override warnings:
 ```text
 ⚠ code: this branch would run 1 claude reviewer, but origin/main asks for 2, so origin/main's count replaces it
 ⚠ code: this branch would use the rubric quick-look, but origin/main names code-review, so origin/main's rubric replaces it
+⚠ code: this branch removed the group from wfctl.json, but origin/main lists it, so origin/main's settings run
 ⚠ code: this worktree's clean-code differs from the trusted copy, so reviewers are given the trusted copy
 ⚠ code: this worktree has no code-review, so reviewers are given the trusted copy
 ⚠ code: wfctl can't check the text of agent-skills:review, since it comes from a plugin. The run records it as unverified
 ```
+
+The line for a removed group prints only when the branch removed it. A branch that never listed the group prints nothing.
 
 New refusals:
 
