@@ -173,3 +173,12 @@ Coverage: branch, `pytest --cov=live_scenarios.scenarios.s05 --cov-branch` on `t
 ### Gaps
 
 The analysis ran at afb15299, and again over the later fixes at 06f45870. It found no changed line or branch that no test takes. `wfctl fault run` at 6e950d59 also put eight faults in the changed code, one at a time, and the tests caught all eight.
+
+### After the merge
+
+PR #1473 merged into `main` on 2026-12-30 as 76d72445, from 734aaf6e.
+
+1. The merge commit has the same files as 734aaf6e, so the evidence above holds for `main`. The live scenario tests pass on them (1,498 tests in the four files for the checks, the command line, the actions, and the runner).
+2. The session for #1396 checked 734aaf6e on its own and reported that M1 to M5 are met. It ran 9,000 more made-up sessions with no BAD line, and compared 20,000 random plans. In the 10,422 where every block closes, the headings match Markdown exactly. It got the same 75 passes and 2 failures from its two test files. It ran no full `wfctl verify`.
+3. The maintainer confirmed the exemption O10 claims, and decided that the warning about an agent's own background commands stays (C31). They accepted the limitations listed in the PR for this delivery only.
+4. TR-011, TR-012, and the two wrong numbers in the design record move to the next PR for #1424.
