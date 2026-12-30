@@ -230,7 +230,7 @@ def assert_refused(call: Callable[[], Result], *watched: Path) -> None:
     before = tree(*watched)
     result = call()
     assert result.exit_code == 1, result.output
-    assert result.output.startswith("✗ the private folder for review reports is in"), result.output
+    assert result.output.startswith("✗ wfctl's private folder is in"), result.output
     assert tree(*watched) == before
 
 
@@ -299,7 +299,7 @@ def test_a_link_out_of_the_private_folder_is_refused(
     result = call()
 
     assert result.exit_code == 1, result.output
-    assert result.output.startswith("✗ a link takes the private folder for review reports "), (
+    assert result.output.startswith("✗ a link takes wfctl's private folder "), (
         result.output)
     assert tree(shared) == set()
 

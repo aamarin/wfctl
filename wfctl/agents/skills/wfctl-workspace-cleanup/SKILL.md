@@ -45,12 +45,23 @@ Run the command the summary printed, as printed, with the handles it names:
 wfctl cleanup --remove <handle> ...
 ```
 
-For each handle, it checks the worktree again, measures the branch, backs up
-the spec folder, checks the worktree once more, removes it with `workmux remove
--k`, and deletes the branch. If measuring or backing up fails, or `workmux
-remove` does, the worktree stays and its line says why. If only deleting the
+For each handle, it checks the worktree again, measures the branch, saves the
+measurement on this machine, backs up the spec folder, checks the worktree once
+more, removes it with `workmux remove -k`, and deletes the branch. If saving the
+measurement or backing up fails, or `workmux remove` does, the worktree stays and
+its line says why. If only deleting the
 branch fails, or the branch moved, the worktree is already gone and the branch
 stays. After the last removal it pushes each state folder a removal used.
+
+If the user has set a private repository, the command also sends the measurement
+there. A `⚠` line saying it's "saved on this machine but not sent" doesn't keep
+the worktree. The line names `wfctl store measurements`, which sends it later,
+and running that is the user's choice.
+
+When a measurement can't be saved, the lines under the `✗` give the command to
+try again, the ones that save the worktree's other files, and the one that
+removes the worktree anyway. Show them and run none of them, since the last one
+deletes the worktree and its branch.
 
 A worktree also stays when its spec folder has no remote backup, such as a plain
 folder, a folder inside the main checkout, or a spec store with no upstream. Its
@@ -67,6 +78,7 @@ and don't run it.
 ## 5. Report
 
 Report what the command printed, word for word: every `✗` and `⚠` line, the
-state push line, and the "Removed N of M" line. Exit 1 means at least one
+measured line for each worktree, the state push line, and the "Removed N of M"
+line. Exit 1 means at least one
 worktree or branch is still there, or the state push didn't go through. Then
 stop.

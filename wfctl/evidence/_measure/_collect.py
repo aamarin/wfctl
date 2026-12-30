@@ -10,11 +10,15 @@ from datetime import datetime, timezone
 from importlib.metadata import version
 from pathlib import Path
 
+from wfctl._spec_store import RECORDS_FILE, REPORT_FILE, SUMMARY_FILE
 from wfctl.core import (
     delivery_issue_keys,
     extract_issue_key,
     feature_dir,
     is_own_spec_dir,
+    open_private_folder,
+    private_dir,
+    record_checkout,
     resolve_agent_dir,
     state_root,
     trunk_branch,
@@ -24,13 +28,17 @@ from wfctl.core import (
 
 from .._events import read_events
 from .._folders import review_folders
-from . import _claude, _enrollment, _records, _sources
+from . import _claude, _enrollment, _files, _records, _sources
 from ._render import render
 from ._summary import summarize
 
-RECORDS_FILE = "measurement-records.jsonl"
-SUMMARY_FILE = "measurement.json"
-REPORT_FILE = "measurement.md"
+# How long git may take to say whether a repository ignores the private folder.
+_IGNORE_CHECK_TIMEOUT = 10
+
+# How many times to read the sources when other collections of the branch keep
+# finishing first. Each one means another command measured it meanwhile, so more
+# than two or three would take a loop of them.
+_ATTEMPTS = 5
 
 
 @dataclass
@@ -66,7 +74,7 @@ def collect(repo_root: Path, branch: str, history: _enrollment.History | None = 
     the range a user chose, and raises ValueError before anything is written
     when the range isn't one.
     """
-    # The name becomes a folder under the spec root, so one git wouldn't
+    # The name becomes a folder under the private one, so one git wouldn't
     # accept, such as `../x`, could write outside it. `--branch` would expand
     # `@{-1}` to another branch, so the name is checked as a full ref instead,
     # and the names `git branch` refuses that this check lets through are
@@ -76,15 +84,54 @@ def collect(repo_root: Path, branch: str, history: _enrollment.History | None = 
         raise ValueError(f"'{branch}' isn't a branch name git accepts")
     recovered = _enrollment.recovery_record(*recover) if recover else None
     history = history or _enrollment.label_history(repo_root, branch)
+    state, old = resolve_agent_dir(repo_root, branch), unattributed_state_dir()
     folder = measurement_folder(repo_root, branch)
     path = folder / RECORDS_FILE
-    stored = _records.read_records(path)
+    open_private_folder(folder, state, _IGNORE_CHECK_TIMEOUT)
+    for _ in range(_ATTEMPTS):
+        before = _content(path)
+        read = _read_sources(repo_root, branch, history, state, old)
+        # Reading the sources can take long, so it's done before the lock.
+        # Another collection can have saved newer values meanwhile, and nothing
+        # in a record says which one read its source last. So this reads
+        # everything again, which is then later than what's stored.
+        with _files.held(folder):
+            if _content(path) == before:
+                records, summary = _write(repo_root, branch, folder, read, history, recovered, state, old)
+                break
+        # The caller read this one before the other collection finished too.
+        history = _enrollment.label_history(repo_root, branch)
+    else:
+        raise TimeoutError(f"other wfctl commands kept measuring {branch} at the same time")
+    warnings = records.warnings()
+    if history.intervals is None:
+        warnings.append(f"couldn't read #{history.issue}'s label history; using the intervals already stored")
+    return Collected(folder, summary, warnings)
+
+
+@dataclass
+class _Read:
+    """What one pass over the sources found."""
+
+    found: list[dict]
+    skipped: dict[str, int]
+    trunk: str | None
+
+
+def _content(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _read_sources(repo_root: Path, branch: str, history: _enrollment.History,
+                  state: Path, old: Path | None) -> _Read:
     cutoff = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     worktrees = _worktrees(repo_root)
     own = next((where for where, on in worktrees if on == branch), None)
     logged, skipped = _claude.read_logs(_claude.log_folders(_projects(), worktrees, branch), branch)
     trunk = trunk_branch(repo_root)
-    state, old = resolve_agent_dir(repo_root, branch), unattributed_state_dir()
     folders = review_folders(repo_root, branch, state)
     found = [
         *logged,
@@ -98,7 +145,19 @@ def collect(repo_root: Path, branch: str, history: _enrollment.History | None = 
         _sources.extraction_record(repo_root, own, branch=branch, cutoff=cutoff,
                                    extractor=f"wfctl {version('wfctl')}", trunk_ref=trunk),
     ]
-    found += history.records()
+    return _Read([*found, *history.records()], skipped, trunk)
+
+
+def _write(repo_root: Path, branch: str, folder: Path, read: _Read, history: _enrollment.History,
+           recovered: dict | None, state: Path, old: Path | None) -> tuple[_records.Records, dict]:
+    """Merge `read` into the stored records and write the three files. The
+    caller holds the folder's lock."""
+    path = folder / RECORDS_FILE
+    # An older wfctl kept the records in the spec folder, and they can cover
+    # sessions whose logs are gone.
+    stored = _records.read_records(
+        path if path.exists() else spec_measurement_folder(repo_root, branch) / RECORDS_FILE)
+    found = list(read.found)
     # A run by hand on a branch that was never labelled reads all of it. A
     # recovering run reads only its range, and the next plain run reads the rest.
     enrolled = [*(r for (kind, _), r in stored.by_id.items() if kind == "enrollment"), *history.records()]
@@ -111,7 +170,7 @@ def collect(repo_root: Path, branch: str, history: _enrollment.History | None = 
     # move it past the end of the interval it opened in.
     found = [{**r, "ts": stored.by_id[(r["kind"], r["id"])]["ts"]}
              if r["id"].startswith("pr/") and (r["kind"], r["id"]) in stored.by_id else r for r in found]
-    records = _records.merge(stored, found, skipped)
+    records = _records.merge(stored, found, read.skipped)
     # The open interval is for a branch that has never been labelled, as the
     # contract says, so a label added after a run by hand ends it.
     if any(r["source"] == "label" for r in enrolled):
@@ -124,20 +183,18 @@ def collect(repo_root: Path, branch: str, history: _enrollment.History | None = 
     # Built from the merged records, so a pass whose log is gone still shows.
     records = _records.merge(records, _sources.pass_records(
         list(records.by_id.values()), sections,
-        config_at=lambda ts: _sources.trunk_config_at(repo_root, trunk, ts)))
+        config_at=lambda ts: _sources.trunk_config_at(repo_root, read.trunk, ts)))
 
-    folder.mkdir(parents=True, exist_ok=True)
+    record_checkout(repo_root, folder, has_reports=path.exists())
     _records.write_records(path, records)
     summary = summarize(
         records, records_sha=hashlib.sha256(path.read_bytes()).hexdigest(),
         mixed=_sources.may_be_anothers(records.by_id.values(), state, old, branch),
         shared=not _owns_spec_dir(repo_root, branch))
-    write_atomic(folder / SUMMARY_FILE, json.dumps(summary, indent=1, sort_keys=True) + "\n")
     write_atomic(folder / REPORT_FILE, render(summary))
-    warnings = records.warnings()
-    if history.intervals is None:
-        warnings.append(f"couldn't read #{history.issue}'s label history; using the intervals already stored")
-    return Collected(folder, summary, warnings)
+    # Last, since `read_whole` takes it as the sign that the others are done.
+    write_atomic(folder / SUMMARY_FILE, json.dumps(summary, indent=1, sort_keys=True) + "\n")
+    return records, summary
 
 
 def _scan_text(branch: str, repo_root: Path) -> str:
@@ -157,15 +214,27 @@ def _projects() -> Path:
 
 
 def measurement_folder(repo_root: Path, branch: str) -> Path:
-    """The branch's spec folder, or its own subfolder of an epic's."""
+    """Where the branch's measurement is written (`measurements-stay-private`)."""
+    return private_dir(repo_root, branch) / "measurement"
+
+
+def measured_folder(repo_root: Path, branch: str) -> Path:
+    """Where to read the branch's measurement: the private folder, or the spec
+    folder while only an older wfctl has measured the branch."""
+    private = measurement_folder(repo_root, branch)
+    return private if (private / SUMMARY_FILE).is_file() else spec_measurement_folder(repo_root, branch)
+
+
+def spec_measurement_folder(repo_root: Path, branch: str) -> Path:
+    """Where an older wfctl wrote the branch's measurement: its spec folder, or
+    its own subfolder of an epic's."""
     found = feature_dir(branch, repo_root)
     return found if _owns_spec_dir(repo_root, branch) else found / "measurements" / branch
 
 
 def _owns_spec_dir(repo_root: Path, branch: str) -> bool:
     """Whether the spec folder is the branch's alone. An epic's children share
-    the epic's, so the summary counts only their own reviews from it, and
-    each writes to its own subfolder.
+    the epic's, so the summary counts only their own reviews from it.
 
     The epic reads that folder as its own, and its children's rounds are in
     it, so a folder whose delivery plan gives an issue to another branch is

@@ -2963,13 +2963,13 @@ def _findings_at_cap(
 
 
 def _cost_at_cap(repo_root: Path, branch: str, groups: Sequence[str]) -> str:
-    from wfctl.evidence import measurement_folder, round_cost
+    from wfctl.evidence import measured_folder, round_cost
 
     try:
-        spec_dir = measurement_folder(repo_root, branch)
+        folder = measured_folder(repo_root, branch)
     except Exception:
-        spec_dir = None
-    return round_cost(spec_dir, groups)
+        folder = None
+    return round_cost(folder, groups)
 
 
 def _capped_blocker(
@@ -3142,7 +3142,7 @@ def _open_private(open_folder: Callable[[], _T]) -> _T:
     except core.PrivateFolderRefused as e:
         raise ReviewError(f"{e}\n  {e.hint}") from e
     except OSError as e:
-        raise ReviewError(f"can't write to the private folder for review reports: {e}") from e
+        raise ReviewError(f"can't write to wfctl's private folder: {e}") from e
 
 
 def hold(folders: ReviewFolders, title: str, details: str) -> Path:
