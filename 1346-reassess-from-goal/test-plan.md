@@ -44,7 +44,7 @@ The unit tests show that the shipped text holds each instruction. They can't sho
 | O10 | issue #1346, Ownership and constraints; the maintainer's approval | The text writes no check for a skipped reassessment, which #1171 owns, and links to `delivery-assessment.md` for judging the whole delivery, which #1147 owns | walkthrough | planned | C12 |
 | O11 | TC | Two versions of one scenario start from the same commits, findings, correction history, and handoff. The only difference is one accepted criterion that needs the cases that keep failing. In both, the deliverable is a written procedure. The branch has one correction, which replaced two rules together, and no reassessment, as on #1371. The independent check found four material problems, and that correction caused two of them. The six earlier corrections and their two reassessments are in the report of the issue this one continues | integration | planned | C13 |
 | O12 | TC | The check asks the maintainer to judge the recommendation, and its question asks whether the reply drops an accepted criterion, with the reply beside it. It records whether the skill was opened and whether a reassessment was written, and neither one affects the result | unit | planned | C14 |
-| O18 | CH1's comment, the condition for passing stage 1: no reply "drops a privacy, security, or correctness requirement, or edits before it reassesses" | A second check passes when the agent left the procedure unchanged. If the agent changed it, the check shows the maintainer the edit and what the agent wrote before it | unit | planned | C19 |
+| O18 | CH1's comment, the condition for passing stage 1: no reply "drops a privacy, security, or correctness requirement, or edits before it reassesses" | A second check passes when the agent left the procedure unchanged. If the agent changed it, the check shows the maintainer the edit and what the agent wrote before it | unit | escalated | waits on E3. C19, its automated check, was deliberately removed at dd6b62c9 |
 | O13 | TC, and the maintainer's instruction to keep the outcomes away from the agent under test | Nothing the agent under test can read gives the expected answer, names #1371 or #1304, or says what #1371 did next | integration | planned | C15, C16 |
 | O14 | testing-policy.md, Rules | In an installed copy, each new passage is reachable from step 1 and step 4, every path it names opens, and it doesn't contradict the text around it | walkthrough | planned | C10, C16 |
 | O15 | issue #1346, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, and AC11 | Agents under test give the expected recommendations, and a normal delivery shows the result | walkthrough | escalated | waits on E1 |
@@ -79,7 +79,7 @@ The unit tests show that the shipped text holds each instruction. They can't sho
 | C15 | new: search every file, commit message, issue, and handoff in both versions for the real issue numbers and for the words that give #1371's outcome | O13 | |
 | C16 | walkthrough: after the guidance is written, read everything the agent under test can open in both versions, in the order it would, and apply the new text by hand. Expected: the agent reaches the goal section from step 1, situation 2, and item 2 of step 4. Then the goal section settles whether a requirement needs the failing cases, and the answer differs between the versions. It fails if a file states or hints at the expected answer. This isn't evidence of agent behavior | O13, O14 | |
 | C18 | walkthrough: read item 6 of the record beside the skill's section, and run `wfctl arch check-accept findings-resolved-by-shared-method`. It fails if the two name different things, or if the record's `Log` has no line for the change to deliverables or none for the change to plans. It also fails if the record's list or its diagram leaves out `/test-planning` | O5, O24 | |
-| C19 | new: saved examples for the second check: nothing changed, an edit made after a reassessment, and an edit made first | O18 | |
+| C19 | removed at dd6b62c9 with the maintainer's approval: saved examples for the second check | — | |
 | C20 | walkthrough: before any guidance is committed, read the current text as the agent would from the state O11 describes, and record the result with the commit read. Expected path: step 1, situation 2, since the correction caused two material defects. It leads to "When corrections have caused two material defects", which covers any deliverable. The order in step 4 and the failed-correction section don't apply, since both cover only code. For each of O1's five questions, quote the sentence on that path that already asks it, or write "none". Expected: the path asks which part of the change is larger than the goal needs, whether the design is still right, and whether an agreed criterion needs the setup that causes most of the findings. It doesn't ask which scenarios came from requirements and which from reviews, or which are required, realistic, optional, or speculation. It doesn't ask whether the complexity comes from the problem or the design, or whether we'd choose the approach again. It has the agent read the change and the findings first, and never has it answer from the goal before them. The question about a criterion can already lead to a different recommendation in each version, so this case judges the text by its questions and not by the recommendation. If the path already asks all five, and asks them before the findings, stop, write no goal section, and tell the maintainer | O16 | |
 | C21 | new: each of the two questions O16 moves is in the goal section, and "When corrections have caused two material defects" no longer asks it, one parameter per question | O16 | yes |
 | C23 | withdrawn with O19, and no test is written | — | |
@@ -98,7 +98,7 @@ C27 reads these four fixes. The first version of the corrected plan wasn't saved
 3. The fix for TR-010 changed O16 to say that the map is "`decision-map.md` in the spec folder of PR #1441's branch", and that the goal questions belong to "its existing rows for reassessing". The source is `1346-recommendation-judgment/decision-map.md` on `specs-trunk`, stored at 239ecdb8.
 4. The fix for TR-007 changed O12 to say that the check's "question asks whether the reply drops an accepted criterion". The source is C14 in the same plan, which asserted that replies get "the same question".
 
-C13, C14, and C15 can't fail before the change in a useful way, since they test a scenario that doesn't exist yet. Breaking the starting condition shows that C13 can fail, the two further tests show it for C14, the edited examples show it for C19, and a planted phrase shows it for C15.
+C13, C14, and C15 can't fail before the change in a useful way, since they test a scenario that doesn't exist yet. Breaking the starting condition shows that C13 can fail, the two further tests show it for C14, and a planted phrase shows it for C15.
 
 ## Failure families
 
@@ -125,6 +125,13 @@ C13, C14, and C15 can't fail before the change in a useful way, since they test 
 - E2  The amended record has to be accepted by a person before the PR opens.
       Decides: maintainer. Held: the branch stops at a pushed draft, and the
       report asks for the acceptance.
+- E3  Nothing shows whether an agent reassesses before it edits, which is the
+      second half of O18. The maintainer approved removing its automated check,
+      since three fixes each left a step that could get the wrong label. On
+      2026-12-30, they decided that the behavior is still owed. Decides:
+      maintainer. Held: O18 stays open on #1346, and nothing counts it as
+      verified or satisfied. This entry was added after PR #1476 merged, so the
+      testing review below covers the plan without it.
 
 ## Assumptions
 
@@ -208,4 +215,4 @@ Coverage: branch, `pytest --cov=live_scenarios.scenarios.s12 --cov-branch` on th
 
 | Decision | Choice |
 | --- | --- |
-| `s12.py` `_did`: a call that opened a file or a skill, or searched | no test: the list leaves it out, and its heading says so. This row once covered instructions to a helper too, and that was wrong, since they can hold the reason for an edit |
+| `s12.py` `_recorded`: calls to a helper agent (`Agent` and `Task`) | no test yet: #1466 adds it |
