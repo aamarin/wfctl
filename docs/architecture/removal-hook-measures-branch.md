@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded
 diagram: sequence
 governs: evidence-and-derivation, session-continuity, workmux
 ---
@@ -73,3 +73,4 @@ Every removal takes about 5 more seconds, the time `wfctl measure` took on `1212
 - 2026-12-18  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-19  amended     — #1287 review: the hook skips measuring a branch the cleanup already backed up, and the cleanup retries each state repository
 - 2026-12-19  accepted    — by the agent under auto-approve, with no person asked
+- 2026-12-28  superseded  — by removal-preserves-measurement

@@ -117,6 +117,22 @@ def test_a_subagent_s_call_in_the_main_stream_is_still_the_subagent_s(tmp_path: 
     assert [call.in_subagent for call in attempt.tool_calls] == [True, False]
 
 
+def test_a_call_ends_when_its_answer_came_back(tmp_path: Path) -> None:
+    """The watcher looks at the plan between a call's start and its end, so a
+    check needs both times. A subagent's answer can also be saved with no time,
+    and that must not erase the one the main stream had."""
+    attempt = SavedAttempt.create(tmp_path / "1", RECORD)
+    first = tool("Bash", id="t1", command="ls")
+    began, cut_off = "2026-12-24T07:00:01.000+00:00", "2026-12-24T07:00:03.000+00:00"
+    ended = "2026-12-24T07:00:02.000+00:00"
+    attempt.add_event(1, began, json.dumps(first[0]))
+    attempt.add_event(1, ended, json.dumps(first[1]))
+    attempt.add_event(1, cut_off, json.dumps(tool("Bash", id="t2", command="ls")[0]))
+    attempt.subagents(1).mkdir()
+    (attempt.subagents(1) / "agent-1.jsonl").write_text(json.dumps(first[1]) + "\n")
+    assert [call.ended for call in attempt.tool_calls] == [ended, None]
+
+
 def test_an_answer_in_parts_reads_as_one_text(tmp_path: Path) -> None:
     """A subagent's answer comes as a list. A check looks for wfctl's words in
     it, which can be in any part."""

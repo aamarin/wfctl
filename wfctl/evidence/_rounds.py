@@ -428,7 +428,7 @@ def record_round(repo_root: Path, spec_dir: Path, review: str, table: Path, stat
 
     The event is the only evidence a measurement has that a round in a spec
     folder siblings share is this branch's, and only this save knows whether it
-    created the round (`measurement-evidence-kept-with-specs`).
+    created the round (`measurements-stay-private`).
     """
     # On the folder, not on a file in it, since `wfctl store specs` pushes every file there.
     with locked(spec_dir):

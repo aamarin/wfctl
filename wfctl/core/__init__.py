@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from ._md import walk as walk_markdown
     from ._md import walk_lines as walk_markdown_lines
     from ._paths import (
+        BranchUnknown,
         DEFAULT_KEY_PATTERN,
         DESIGN_DIR,
         DOMAIN_DIR,
@@ -49,6 +50,7 @@ if TYPE_CHECKING:
         arch_location,
         arch_root,
         blob_text,
+        checked_out_branch,
         claim_conflicts,
         decided_on_this_branch,
         declared_trunk,
@@ -155,6 +157,8 @@ _LAZY = {
     "feature_dir": ("._paths", "feature_dir"),
     "get_repo_root": ("._paths", "get_repo_root"),
     "is_bare_layout": ("._paths", "is_bare_layout"),
+    "BranchUnknown": ("._paths", "BranchUnknown"),
+    "checked_out_branch": ("._paths", "checked_out_branch"),
     "is_detached": ("._paths", "is_detached"),
     "is_in_tree": ("._paths", "is_in_tree"),
     "is_main_checkout": ("._paths", "is_main_checkout"),
@@ -246,6 +250,8 @@ __all__ = [
     "feature_dir",
     "get_repo_root",
     "is_bare_layout",
+    "BranchUnknown",
+    "checked_out_branch",
     "is_detached",
     "is_in_tree",
     "is_main_checkout",

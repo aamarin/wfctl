@@ -24,8 +24,8 @@ from wfctl.session import _state_store
 
 pytestmark = pytest.mark.usefixtures("ask_rules_installed")
 
-STOPPED = "⚠ nothing was pushed, because unpushed commits hold review reports"
-LEFT = "  wfctl doesn't rewrite commits, and pushing them without wfctl would send the reports"
+STOPPED = "⚠ nothing was pushed, because unpushed commits hold review reports or measurements"
+LEFT = "  wfctl doesn't rewrite commits, and pushing them without wfctl would send those files"
 RUNS = f"{PROJECT}/{BRANCH}/reviews/security/runs"
 
 
@@ -59,7 +59,7 @@ def test_an_unpushed_commit_with_a_report_stops_the_push(
     env.sync(sync)
     env.committed(OLD)
 
-    assert_stopped(env, f"{PROJECT}: 1 report, such as {OLD}")
+    assert_stopped(env, f"{PROJECT}: 1 file, such as {OLD}")
 
 
 def test_a_report_a_later_commit_deleted_still_stops_the_push(env: Env) -> None:
@@ -68,7 +68,7 @@ def test_a_report_a_later_commit_deleted_still_stops_the_push(env: Env) -> None:
     git(env.state, "rm", "-q", OLD)
     git(env.state, "commit", "-q", "-m", "take it back")
 
-    assert_stopped(env, f"{PROJECT}: 1 report, such as {OLD}")
+    assert_stopped(env, f"{PROJECT}: 1 file, such as {OLD}")
 
 
 def test_another_projects_report_stops_the_push_and_is_named(env: Env) -> None:
@@ -78,7 +78,7 @@ def test_another_projects_report_stops_the_push_and_is_named(env: Env) -> None:
     theirs = "other/7-y/reviews/code/runs/002/c1.md"
     env.committed(theirs, "other/7-y/reviews/code/runs/002/c2.md")
 
-    assert_stopped(env, f"other: 2 reports, such as {theirs}")
+    assert_stopped(env, f"other: 2 files, such as {theirs}")
 
 
 def test_a_pinned_state_dir_names_the_commit(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -87,7 +87,7 @@ def test_a_pinned_state_dir_names_the_commit(env: Env, monkeypatch: pytest.Monke
     path = "reviews/security/runs/001/s1.md"
     sha = env.committed(path)
 
-    assert_stopped(env, f"{sha[:7]}: 1 report, such as {path}")
+    assert_stopped(env, f"{sha[:7]}: 1 file, such as {path}")
 
 
 def test_an_unpushed_commit_with_no_report_is_pushed(env: Env) -> None:
@@ -276,7 +276,7 @@ def test_a_report_git_log_leaves_out_by_default_stops_the_push(env: Env, arrange
     """Each of these hid a report from a plain `git log --name-only` (C37)."""
     arrange(env)  # type: ignore[operator]
 
-    assert_stopped(env, f"{PROJECT}: 1 report, such as {OLD}")
+    assert_stopped(env, f"{PROJECT}: 1 file, such as {OLD}")
 
 
 @pytest.mark.parametrize("deletes", [False, True])
@@ -443,7 +443,7 @@ def test_a_sensitive_file_in_an_unpushed_commit_stops_the_push(env: Env, path: s
     """C39 and C40."""
     env.committed(path)
 
-    assert_stopped(env, f"{path.split('/')[0]}: 1 report, such as {path}")
+    assert_stopped(env, f"{path.split('/')[0]}: 1 file, such as {path}")
 
 
 @pytest.mark.parametrize("path", ORDINARY)
@@ -490,7 +490,7 @@ def test_a_file_wfctl_cant_tell_from_a_report_stops_the_push(env: Env, path: str
     """The same files, in a commit the push would send."""
     env.committed(path)
 
-    assert_stopped(env, f"{path.split('/')[0]}: 1 report, such as {path}")
+    assert_stopped(env, f"{path.split('/')[0]}: 1 file, such as {path}")
 
 
 @pytest.mark.parametrize(("gone", "left", "path"), [
@@ -528,7 +528,7 @@ def test_a_branch_named_like_a_save_keeps_its_review_files(
     path = f"{PROJECT}/{branch}/{file}"
     if unpushed:
         env.committed(events, path)
-        assert_stopped(env, f"{PROJECT}: 1 report, such as {path}")
+        assert_stopped(env, f"{PROJECT}: 1 file, such as {path}")
         return
     env.write(events, "{}\n")
     env.write(path)
@@ -589,7 +589,7 @@ def test_a_report_in_a_branch_with_the_folders_name_still_stops_the_push(env: En
     branch = f"{PROJECT}/a/reviews/b"
     env.committed(f"{branch}/events.jsonl", f"{branch}/reviews/security/runs/001/s1.md")
 
-    assert_stopped(env, f"{PROJECT}: 2 reports, such as {branch}/events.jsonl")
+    assert_stopped(env, f"{PROJECT}: 2 files, such as {branch}/events.jsonl")
 
 
 def test_every_folder_with_a_file_that_stayed_is_listed(env: Env) -> None:

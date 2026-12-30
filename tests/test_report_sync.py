@@ -331,8 +331,8 @@ STAYS: list[tuple[Callable[..., None], str, str, int]] = [
     (the_setting_isnt_a_boolean, "sync_security_findings", THREE, 0),
     (in_the_state_dir, "wfctl can't tell it from a review finding",
      f"  {PROJECT}/{BRANCH}/unsaved/src/reviews: 1 file", 1),
-    (in_an_unpushed_commit, "unpushed commits hold review reports",
-     f"  {PROJECT}: 1 report, such as {PROJECT}/{BRANCH}/reviews/r1.md", 1),
+    (in_an_unpushed_commit, "unpushed commits hold review reports or measurements",
+     f"  {PROJECT}: 1 file, such as {PROJECT}/{BRANCH}/reviews/r1.md", 1),
 ]
 
 
@@ -370,7 +370,7 @@ def test_a_report_whose_name_isnt_utf8_doesnt_break_the_line(env: Env, removal: 
     done = run("hook", "worktree-remove", str(env.repo), BRANCH) if removal else run("store", "state")
 
     assert not isinstance(done.exception, UnicodeError)
-    assert "unpushed commits hold review reports" in done.output and "s\N{REPLACEMENT CHARACTER}.md" in done.output
+    assert "unpushed commits hold review reports or measurements" in done.output and "s\N{REPLACEMENT CHARACTER}.md" in done.output
     assert done.exit_code == (0 if removal else 1), done.output
 
 
