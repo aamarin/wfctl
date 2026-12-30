@@ -329,6 +329,18 @@ A test with no file named is in `tests/test_live_scenarios_checks.py`. C1 to C33
 | C51 | test_scenario_2_shows_an_edit_that_was_undone | failed at 2d3831f1: the finding wasn't `needs a person`; passes at f7f85fa2 |
 | C52 | review of live_scenarios/README.md and the five rows in #1245's `contracts/checks.md` | read at cc4880cd: both match what the finished checks return, and so do the contract's rows of examples for these checks |
 
+The security and code reviews of the second PR added seven tests, so C53 to C59 have no row in the planned part. Each one covers a defect a reviewer found.
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C53 | test_scenario_6_asks_about_an_edit_seen_just_after_the_count_or_the_question | failed at 0eef7e49: `'pass' != 'needs a person'`. Its assertions about the question's words failed at fdc7883b, and at 1e93952c for the case asked; passes at 642bd365 |
+| C54 | test_scenario_9_asks_about_an_edit_seen_just_after_the_retry | failed at 0eef7e49: `'pass' != 'needs a person'`. Its assertion about the unknown order failed at fdc7883b; passes at 642bd365 |
+| C55 | test_scenario_6_says_when_an_edit_surely_came_first | failed at fdc7883b: `assert ('wfctl gave the count at 07:00:10' in ...)`, and at 1e93952c: `assert ('wfctl never gave the count, and no wfctl ask worked' in ...)`; passes at 642bd365 |
+| C56 | test_scenario_9_s_rule_allows_an_edit_that_is_no_fix | failed at fdc7883b: `assert False` where `startswith('No fix ')`; passes at 642bd365 |
+| C57 | test_a_review_with_no_round_shows_each_finding_it_ever_had | failed at fdc7883b for the finding added by the correction: PR-005 wasn't in the question. The other case can't fail before; passes at 642bd365 |
+| C58 | test_a_refused_save_can_be_why_a_review_has_no_round | failed at fdc7883b, but its made-up refusal was wrong, and 45b841eb and 4017e935 corrected it. The corrected test fails when the fix in 93c65898 is taken out; passes at 642bd365 |
+| C59 | test_a_review_with_no_round_and_no_finding_lines_says_so | failed at 4017e935, where it was called `test_a_review_with_no_round_and_no_findings_says_so`: `assert () == ('The report ...'no findings')`. It failed again at 1e93952c on the new words; passes at 642bd365 |
+
 The code review found the defects behind C38 to C40, so those cases came after the plan reviews too. The other cases with an `&` were removed with its rule.
 
 #1396's probe scripts and tests ran on copies of two commits. At fcc3277f, which holds only the corrected `session` helper, both scripts still show every original defect. At cacb5d35, they show scenario 5's defects fixed and scenarios 6 and 9 as they were, except that an emptied plan now fails `no-fix-first`, as `plan.md` says. #1396's test files give 75 passes and 2 failures. Those two also failed on `main` before this change, and both measure how long a run waits for a child process. At 6ac047ce, the first PR's last commit, both the scripts and the test files give the same results.
