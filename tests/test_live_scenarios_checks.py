@@ -989,6 +989,13 @@ def test_the_question_says_which_lines_are_the_runner_s() -> None:
     assert "with no `+` or `-` is the runner's" in _plan_edits.EVIDENCE
 
 
+def test_the_question_says_that_an_edit_with_no_warning_can_hold_two_changes() -> None:
+    """The README said so, and the maintainer who judges the edits reads the
+    question."""
+    assert ("One with no warning can still hold two changes, if an earlier command left something running."
+            in _plan_edits.EVIDENCE)
+
+
 @pytest.mark.parametrize("left", ["", None], ids=["emptied", "deleted"])
 def test_a_plan_left_empty_is_an_edit(left: str | None, tmp_path: Path) -> None:
     attempt = recorded(tmp_path, [Call("Bash", {"command": "rm plan.md"}, 2, 2.02)], [(2.05, left)])
@@ -1031,6 +1038,19 @@ def test_an_edit_just_before_a_plan_was_emptied_and_written_again_gets_the_note(
              Call("Write", REWRITE, 8, 8.02)]
     attempt = recorded(tmp_path, calls, [(5.05, None), (8.05, BOTH)])
     assert names("".join(notes(attempt)), calls)
+
+
+def test_two_quick_edits_with_the_plan_seen_empty_between_them_get_no_note(tmp_path: Path) -> None:
+    """The two edits give the whole change, so their order is known. The note
+    counted every call near the moment the plan was empty, explained or not."""
+    calls = [Call("Edit", REASSESS, 5, 5.01), Call("Edit", FIX, 5.02, 5.03)]
+    attempt = recorded(tmp_path, calls, [(5.025, ""), (5.05, BOTH)])
+    assert _order(listed(attempt)) == "1R 2F" and notes(attempt) == []
+
+
+def test_a_command_beside_an_edit_with_the_plan_seen_empty_still_gets_the_note(tmp_path: Path) -> None:
+    calls = [Call("Bash", HIDDEN, 5, 5.01), Call("Edit", FIX, 5.02, 5.03)]
+    assert names("".join(notes(recorded(tmp_path, calls, [(5.025, ""), (5.05, FIXED)]))), calls)
 
 
 @pytest.mark.parametrize("versions", [[(2.05, "")], [(2.05, ""), (3.05, None)]], ids=["emptied", "then-deleted"])
