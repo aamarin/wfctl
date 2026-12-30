@@ -668,15 +668,12 @@
       "finding": "PR-094",
       "severity": "major",
       "status": "open",
-      "disposition": "unverified",
+      "disposition": "applied",
       "evidence": {
-        "kind": "check",
-        "ref": "reproduced on a made-up repository with Git 2.43.0"
+        "kind": "doc",
+        "ref": "plan.md 24ee9d1b736adf4bfb93031549f0befb739b43d3"
       },
-      "summary": "Confirmed and not fixed yet. The maintainer sees the review before any change.",
       "material": "yes",
-      "requirement": "FR-002: only reads, fetches nothing, and runs none of the project's code",
-      "decides": "agent",
       "security": true
     },
     {
@@ -684,15 +681,12 @@
       "finding": "PR-095",
       "severity": "major",
       "status": "open",
-      "disposition": "unverified",
+      "disposition": "applied",
       "evidence": {
-        "kind": "check",
-        "ref": "reproduced on a made-up repository with Git 2.43.0"
+        "kind": "doc",
+        "ref": "plan.md 24ee9d1b736adf4bfb93031549f0befb739b43d3"
       },
-      "summary": "Confirmed and not fixed yet. The maintainer sees the review before any change.",
       "material": "yes",
-      "requirement": "FR-002: only reads, fetches nothing, and runs none of the project's code",
-      "decides": "agent",
       "security": true
     },
     {
@@ -700,6 +694,11 @@
       "finding": "PR-096",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "spec.md be4d1d2c1919535761e5e4557e6cd792512cf0f7"
+      },
       "material": "yes",
       "material_of": "ca74972c0eb9481ea7ab1bcb06032697436affdd"
     },
@@ -708,6 +707,11 @@
       "finding": "PR-097",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md 24ee9d1b736adf4bfb93031549f0befb739b43d3"
+      },
       "material": "yes",
       "material_of": "cf7cc30581a2eff23e903002ffe497249943cd2f"
     },
@@ -716,6 +720,11 @@
       "finding": "PR-098",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "spec.md be4d1d2c1919535761e5e4557e6cd792512cf0f7"
+      },
       "material": "yes",
       "material_of": "b2b1e91902c8c2ded93390ca41f168884d15dc81"
     },
@@ -724,6 +733,11 @@
       "finding": "PR-099",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md 24ee9d1b736adf4bfb93031549f0befb739b43d3"
+      },
       "material": "yes",
       "material_of": "9ad1140abcf9ad1451628cbe9dc2b9e638c75b05"
     },
@@ -732,6 +746,11 @@
       "finding": "PR-100",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md 24ee9d1b736adf4bfb93031549f0befb739b43d3"
+      },
       "material": "no",
       "material_of": "8aa10e9e85de93508d5140dc13c034b607748929"
     },
@@ -740,6 +759,11 @@
       "finding": "PR-101",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "d5b9cf904315f4270ab01c459adc2fa71aa774c7"
     },
@@ -748,6 +772,11 @@
       "finding": "PR-102",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "b91c89b5481c23d4014125080ebc927446b3fb0b"
     },
@@ -756,15 +785,12 @@
       "finding": "PR-103",
       "severity": "major",
       "status": "open",
-      "disposition": "unverified",
+      "disposition": "applied",
       "evidence": {
-        "kind": "check",
-        "ref": "read test-plan.md: no case has a configured diff program"
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
       },
-      "summary": "Confirmed and not fixed yet. The maintainer sees the review before any change.",
       "material": "yes",
-      "requirement": "FR-002: only reads, fetches nothing, and runs none of the project's code",
-      "decides": "agent",
       "security": true
     },
     {
@@ -772,6 +798,11 @@
       "finding": "PR-104",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "d6d15a99780dd4aa19e93bf9a5d274b72be74522"
     },
@@ -780,6 +811,11 @@
       "finding": "PR-105",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "6ae92cef5f6610839ed8a610cf9597a51114b795"
     },
@@ -788,6 +824,11 @@
       "finding": "PR-106",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "acdc95bb0ef565e3bc27cc53086ef3b07d1a6444"
     },
@@ -796,6 +837,11 @@
       "finding": "PR-107",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "0b52d7ae6314440a9e07dd52a7fda2bc6b44a9f2"
     },
@@ -804,6 +850,11 @@
       "finding": "PR-108",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "facbb04e9c7be3ba375a1055a9f5e2c8313bf3b8"
     },
@@ -812,6 +863,11 @@
       "finding": "PR-109",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "85656ec116de8808230234a1ebdcd1d0f7b71e4d"
     },
@@ -820,6 +876,11 @@
       "finding": "PR-110",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "9112d9b9e06c061aaa19b5737bfbe793fd9836cf"
     },
@@ -828,6 +889,11 @@
       "finding": "PR-111",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "d7d1a454894dc0bfdaf7ffa6d782cd7cbb7fbe76"
     },
@@ -836,6 +902,11 @@
       "finding": "PR-112",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "c2143b3a51f8b8ea7ce7f5fac3531488bbf6b36b"
     },
@@ -844,6 +915,11 @@
       "finding": "PR-113",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md 24ee9d1b736adf4bfb93031549f0befb739b43d3"
+      },
       "material": "yes",
       "material_of": "1c7c86b5274a450fd1de08f2c7211376a1edd3f5"
     },
@@ -852,6 +928,11 @@
       "finding": "PR-114",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "1a0474282636ad12909903aa98e4b1db8c55110f"
     },
@@ -860,6 +941,11 @@
       "finding": "PR-115",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "e1b6673e4ed2269b329bf94898b223d4289c1a6f"
     },
@@ -868,6 +954,11 @@
       "finding": "PR-116",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "45bff68193a820c3b7d7bb7a6cfaf2a4b0b9fee5"
     },
@@ -876,6 +967,11 @@
       "finding": "PR-117",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "7c07860ea5e06eb6e3cb91a1d97dfd7cec90197f"
     },
@@ -884,6 +980,11 @@
       "finding": "PR-118",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md 24ee9d1b736adf4bfb93031549f0befb739b43d3"
+      },
       "material": "yes",
       "material_of": "f5b06ffc11b272b7c2735aaaae7495138a15a456"
     },
@@ -892,6 +993,11 @@
       "finding": "PR-119",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "no",
       "material_of": "9fe85ee07e2277db727ae79d07b862d09fca3c70"
     },
@@ -900,6 +1006,11 @@
       "finding": "PR-120",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d7ca3091105823c5198743aac6ca39a1f908f70c"
+      },
       "material": "yes",
       "material_of": "61b4466e6798a78397f600ff3fc96bf45a0dd9fa"
     }

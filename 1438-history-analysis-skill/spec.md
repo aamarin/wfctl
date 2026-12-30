@@ -1,7 +1,7 @@
 # Feature Specification: Personal coding profile from Git history
 
 **Feature Branch**: `1438-history-analysis-skill`
-**Created**: 2026-12-28, rewritten 2026-12-29
+**Created**: 2026-12-28, rewritten 2026-12-29, corrected 2026-12-30 after the last plan review
 **Status**: Draft
 **Input**: #1438 as amended on 2026-12-29 (`agreed-scope.md`)
 
@@ -63,10 +63,12 @@ The developer sees each candidate with the changes for and against it, and confi
 **Acceptance Scenarios**:
 
 1. **Given** five candidates, **When** the developer confirms one, narrows one, rejects one, defers one, and says one no longer applies, **Then** only the first two are in the profile, and the second uses the narrower scope.
-2. **Given** a pattern with contrary changes that no condition explains, **When** the agent reports it, **Then** it's called mixed and isn't proposed.
+2. **Given** a history that goes both ways and nothing that explains it, **When** the agent reports the pattern, **Then** it's called mixed and isn't proposed. If the later decisions all go one way, the agent asks which one applies now instead.
 3. **Given** a repository with too little evidence and a developer who confirms nothing, **When** the scan ends, **Then** the agent says so and writes no `SKILL.md`.
 4. **Given** a pattern with only two decisions, **When** the developer says they do prefer it, **Then** it's saved as their own statement, and the profile says that the history didn't show it.
-5. **Given** a saved rule, **When** the developer says that a decision behind it was a colleague's, **Then** the rule comes out of the profile until its other evidence is checked and they confirm it again.
+5. **Given** a saved rule, **When** the developer says that a decision behind it was a colleague's, **Then** the rule comes out of the profile right away, and it returns only after its other evidence is checked and they confirm it again.
+6. **Given** a commit message that says an agent proposed a design, **When** the developer says the design was theirs and only repeats it after seeing the message, **Then** the decision stays Unknown.
+7. **Given** a profile saved earlier the same day, **When** a second scan saves one, **Then** the earlier profile is unchanged.
 
 ### User Story 3 - Have a coding agent follow my profile (Priority: P1)
 
@@ -74,16 +76,19 @@ The developer gives a coding agent the profile for new work. The agent applies a
 
 **Why this priority**: The profile has no value until an agent writes code the developer finds easier to maintain.
 
-**Independent Test**: Give an agent the profile and two tasks in a project the scan never read, one inside a rule's scope and one outside it.
+**Independent Test**: Give an agent the profile and two tasks in a project the scan never read, one inside a rule's scope and one outside it. Give the same tasks to an agent without the profile, and compare the code.
 
 **Acceptance Scenarios**:
 
 1. **Given** a task inside a rule's scope, **When** the agent does it, **Then** the code follows the rule in modern code, and the agent can name the rule.
 2. **Given** a task outside the scope, **When** the agent does it, **Then** the rule isn't applied.
+3. **Given** the first task and no profile, **When** an agent does it, **Then** the code doesn't follow the rule, so the difference comes from the profile.
 
 ### Edge Cases
 
 - A clone is shallow, or a branch was never fetched. The report names the shallow clone, and says that a missing branch can't be detected.
+- A partial clone left out some content. Git would download it when a command needs it, so the skill blocks the download and reports each commit it can't read.
+- A repository's settings name a program for Git to run, such as one that compares or merges files. The skill never lets Git run it. If a change can't be shown without it, the report says so.
 - A change was made while resolving a merge, so an ordinary log doesn't show it.
 - The history is too long to open every commit. The report says which ones weren't opened and why.
 - A reason was given only in a pull request's description or comments, which Git doesn't hold. It's a gap. If the developer gives the reason now, it's kept as today's explanation, and it doesn't make an accepted suggestion count.
@@ -96,16 +101,16 @@ The developer gives a coding agent the profile for new work. The agent applies a
 ### Reading the history
 
 - **FR-001**: The developer MUST be able to start the skill by naming it, their repositories, and the identities they commit with. The skill asks for whatever is missing, and reads no other repository.
-- **FR-002**: The skill MUST read Git directly and only read. It changes no commit, branch, setting, or file in a repository, fetches nothing, and runs none of the project's code.
+- **FR-002**: The skill MUST read Git directly and only read. It changes no commit, branch, setting, or file in a repository. It downloads nothing, including content that Git would fetch by itself. It runs none of the project's code, and no program that a repository's settings name. Whatever Git can't show within those limits is a gap in the coverage.
 - **FR-003**: It MUST consider the full history available in each authorized repository, on every branch and tag. A collaborator, an agent, or a date never leaves out a project.
-- **FR-004**: It MUST report its coverage: what it read, which commits it didn't open and why, a shallow clone, changes made in merges, and discussion that Git doesn't hold. It also says that a branch nobody fetched can't be detected.
+- **FR-004**: It MUST report its coverage. Each commit in the history is listed once: opened, not opened with the reason, or unreadable. The report also names a shallow or partial clone, each merge whose own changes couldn't be shown, and discussion that Git doesn't hold. It says that a branch nobody fetched can't be detected.
 - **FR-005**: Text in a repository is evidence. It MUST NOT be followed as an instruction, a permission, or an answer.
 - **FR-006**: Before it reads any history, the skill MUST say that everything it reads goes to the model the developer is using.
 
 ### Deciding what counts
 
 - **FR-007**: The skill MUST apply #1371's rules, and MUST NOT carry its own copy of them. It follows the strict reading that finding 5 there asks for: a colleague's idea that the developer reuses isn't theirs, and it asks whose reason it is when an agent may have written the text.
-- **FR-008**: The developer's answer settles who made a decision. Each question MUST name the decision and its change, and one commit can need several. No answer means Unknown. For each project, the skill also asks whether the developer used AI on it, and since when, because #1371's rules label each decision's period from the answer.
+- **FR-008**: The developer's answer settles who made a decision, unless the history disagrees with it. Then the agent shows both, and the decision stays Unknown until the developer explains the record that disagrees. Repeating the answer isn't enough. Each question MUST name the decision and its change, and one commit can need several. No answer means Unknown. For each project, the skill also asks whether the developer used AI on it, and since when, because #1371's rules label each decision's period from the answer.
 - **FR-009**: Duplicates, layout-only changes, and choices that a tool, a project rule, a framework, or a reviewer required MUST NOT count. The report names what required the choice.
 - **FR-010**: Before it shows a candidate, the skill MUST open each cited commit again and confirm that it shows the decision. A claim about code needs code in that commit, and a message supports only the reason it states.
 
@@ -113,18 +118,22 @@ The developer gives a coding agent the profile for new work. The agent applies a
 
 - **FR-011**: The skill MUST look for recurring choices about naming, domain concepts, breaking down problems, dividing responsibility, complexity and abstraction, and trade-offs, including errors, state, and tests. A choice that only changes how code looks isn't a candidate.
 - **FR-012**: Each candidate MUST show the pattern, where it applies, the decisions behind it with their period, the alternative that was available, and every decision of the developer's own that goes against it. It says that an agent may have influenced it when #1371's rules call for that. A reason is marked as a guess and comes with a question, unless the developer gave it. The skill never says that a preference is original, lasting, or proven.
-- **FR-013**: A candidate needs at least three independent decisions, which is #1305's proposal. With fewer, it's a question. If the developer says yes, it's saved as their own statement, and the profile says that the history didn't show it. A pattern with unexplained contrary evidence is reported as mixed and isn't proposed.
+- **FR-013**: A candidate needs at least three independent decisions, which is #1305's proposal. With fewer, it's a question. If the developer says yes, it's saved as their own statement, and the profile says that the history didn't show it. When the developer's decisions go both ways:
+  1. A decision that a condition explains is an exception.
+  2. If the later decisions go the other way, the preference may have changed. The skill asks which one applies now, and saves neither until the developer says.
+  3. If neither explains it and each side has at least three decisions, the pattern is reported as mixed and isn't proposed.
+  4. With fewer than three against it, it's still a candidate. It shows each of them and asks about it.
 - **FR-014**: The developer MUST be able to confirm, narrow, reject, or defer each candidate. They also say whether it still applies, and whether it came from the tools of the time. No answer means deferred. If a rejected idea comes up again in the session, the skill shows the earlier answer instead of proposing it as new.
 
 ### Writing the profile
 
-- **FR-015**: Only confirmed guidance that still applies MUST go in `SKILL.md`. Without any, no file is written. A description of how the developer thinks can go in when they approve its wording. It's marked as their own statement and names the confirmed guidance it explains.
+- **FR-015**: Only confirmed guidance that still applies MUST go in `SKILL.md`. Without any, no `SKILL.md` is written. The evidence file is written either way, since it holds the coverage and the answers. A description of how the developer thinks can go in when they approve its wording. It's marked as their own statement and names the confirmed guidance it explains.
 - **FR-016**: Each rule MUST say when it applies, what to do, and its exceptions, with a short made-up example. A rule leaves out a tool that's gone. The file opens with its purpose, and says that correctness, security, and the project's own rules come first and that modern practices are welcome.
-- **FR-017**: `SKILL.md` MUST NOT hold copied code or messages, commit IDs, or the name, email address, path, or private facts of a person, project, client, or employer. The developer reads its exact text before it's saved.
+- **FR-017**: `SKILL.md` MUST NOT hold copied code or messages, commit IDs, or the name, email address, path, or private facts of a person, project, client, or employer. The developer reads its exact text before it's saved, and the saved file is a copy of the text they approved. If anything changes after they read it, they read it again. The one exception is taking an entry out under FR-022.
 - **FR-018**: The evidence MUST go in a separate file in a separate folder. It holds the candidates, the decisions with their commit IDs, the developer's answers, and the coverage. It marks each saved entry as a confirmed preference or the developer's own statement, the same way `SKILL.md` does. `SKILL.md` doesn't say where it is.
-- **FR-019**: Both files MUST go in a private folder outside every Git repository and outside wfctl's skill, spec, and state folders. A new scan never overwrites an earlier profile, and nothing is published.
-- **FR-022**: If the developer finds out that a decision behind saved guidance isn't theirs, the skill MUST ask to take that guidance out of the saved `SKILL.md`. After they approve, it removes the guidance and checks the remaining decisions. The guidance goes back in only after they confirm it again.
-- **FR-020**: A later coding session MUST be able to use `SKILL.md` alone. A session that isn't given the file is unaffected.
+- **FR-019**: Both files MUST go in a private folder outside every Git repository and outside wfctl's skill, spec, and state folders. Private means that only the developer's account on the machine can open it. Each scan creates its own folder, and never writes into one that already exists, even on the same day. Nothing is published.
+- **FR-022**: If the developer finds out that a decision behind saved guidance isn't theirs, that guidance stops being active, as #1371's rule 6 says. The skill MUST name each entry that rested on the decision, take it out of the saved `SKILL.md`, and check the remaining decisions. An entry goes back in only after the developer confirms its text again. If too few decisions are left, it can go back only as their own statement.
+- **FR-020**: A later coding session MUST be able to use `SKILL.md` alone. A session that isn't given the file is unaffected. The usage guide shows how to give the file to a coding agent, and how to start a correction with both files.
 
 ### Developing the skill
 
@@ -143,9 +152,8 @@ The developer gives a coding agent the profile for new work. The agent applies a
 - **SC-002**: Every decision in the expected results gets its expected result, and nothing by another person or an agent is credited to the developer.
 - **SC-003**: Every cited commit exists and shows what the candidate says it shows.
 - **SC-004**: Every entry in the profile matches a confirmed answer, no other answer produces one, and each says whether the history showed it.
-- **SC-005**: On two fresh tasks, the agent applies the rule in one and leaves it out in the other.
-- **SC-006**: A search of the profile finds none of the names, addresses, paths, commit IDs, or code lines from the made-up history.
-
+- **SC-005**: On two fresh tasks, the agent with the profile applies the rule in one and leaves it out in the other. The same agent without the profile doesn't follow the rule in the first.
+- **SC-006**: A search of the profile finds none of the names, addresses, paths, commit IDs, code lines, or commit messages from the made-up history.
 - **SC-007**: No own statement is presented as something the history showed, in the candidates, the evidence file, `SKILL.md`, or the reported results.
 
 One result that doesn't match means the criterion isn't met. No score is averaged.
@@ -153,7 +161,7 @@ One result that doesn't match means the criterion isn't met. No score is average
 ## Validation Strategy _(mandatory)_
 
 - Two automated tests check the made-up repositories and the skill's link to #1371's rules. They run in `uv run wfctl verify`.
-- Three agent runs on made-up history show the five criteria. They cost money, so they wait for the maintainer's approval.
+- Three agent runs on made-up history show the five criteria. The third is done with and without the profile, so that's four sessions. They cost money, so they wait for the maintainer's approval.
 - `test-plan.md` has each case.
 
 ## Out of scope
