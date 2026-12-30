@@ -78,7 +78,7 @@ Pending: the testing review hasn't assessed this plan yet.
 
 ## Open clarifications
 
-None.
+- E1 answered: maintainer: reviewed the findings and the recommendation, and approved the setting as its own change. #943 is narrowed to protecting a failed run's files and stays on hold, instead of being superseded in full as the evaluation recommends (in the #1475 session, 2026-12-30)
 
 ## Implementation
 
