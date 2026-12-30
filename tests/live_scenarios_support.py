@@ -322,6 +322,9 @@ def isolate(folder: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[StandInClaud
     monkeypatch.setenv("PATH", os.pathsep.join([str(claude.folder), str(gh.folder), os.environ["PATH"]]))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(folder / "login"))
     monkeypatch.setenv("GH_CONFIG_DIR", str(folder / "gh-login"))
+    # Both are where a lookup goes when neither of those is set.
+    monkeypatch.setenv("HOME", str(folder / "their-home"))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     return claude, gh, claude_login(folder / "login")
 
 
