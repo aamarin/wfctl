@@ -93,7 +93,8 @@ def store(folder: Path, to: Path, partial: Path) -> None:
     """Copy a verified attempt into the synced folder. It gets its own name only
     once it's complete, since a sync can run at any moment."""
     try:
-        shutil.copytree(folder, partial)
+        # The search read where a link points, and not the file behind it.
+        shutil.copytree(folder, partial, symlinks=True)
         to.parent.mkdir(parents=True, exist_ok=True)
         partial.rename(to)
     except OSError:
@@ -107,10 +108,13 @@ def store(folder: Path, to: Path, partial: Path) -> None:
 
 # A format this can't open, by the bytes it starts with.
 _UNKNOWN = (b"PK\x03\x04", b"BZh", b"\xfd7zXZ\0", b"\x28\xb5\x2f\xfd", b"7z\xbc\xaf\x27\x1c", b"\x04\x22\x4d\x18",
-            b"\x1f\x9d", b"Rar!\x1a\x07")
+            b"\x1f\x9d", b"Rar!\x1a\x07", b"\x5d\0\0", b"PACK\0\0\0", b"# v2 git bundle\n", b"# v3 git bundle\n")
 _GZIP = b"\x1f\x8b"
-# Git lists what's in these two. Any other file under `objects/` is searched as it is.
-_LISTED = re.compile(r"[0-9a-f]{2}/[0-9a-f]{38,62}|pack/pack-[0-9a-f]+\.pack")
+# Git lists what's in these two. Any other file under `objects/` is opened like
+# a file anywhere else, so a compressed one keeps the attempt from being stored.
+_LOOSE = re.compile(r"[0-9a-f]{2}/[0-9a-f]{38}")
+_PACK = re.compile(r"(pack/pack-[0-9a-f]{40})\.pack")
+_STRACE = re.compile(r"\\([0-7]{1,3}|.)")
 # Changing one of these would change a branch or a file name with it.
 _GIT_NAMES = ("HEAD", "packed-refs", "index")
 
@@ -171,19 +175,42 @@ def _names_refs(path: str, repositories: Iterable[str]) -> bool:
 
 
 def _contents(path: str, data: bytes, fixed: bool = False) -> Iterator[Text]:
-    if data.startswith(_UNKNOWN):
+    if data.startswith(_UNKNOWN) or _is_zlib(data):
         raise Unreadable(path)
     if data.startswith(_GZIP):
         yield from _contents(path, _decompressed(path, data), fixed)
         return
     if _is_archive(data):
-        texts = _opened(entry for _, entry in _members(path, data))
+        members = _members(path, data)
+        yield Text(_around(members, data), fixed=True)
+        texts = _opened(entry for _, entry in members)
         yield from (Text(text.text, True) for text in texts) if fixed else texts
         return
     text = _decode(data)
     yield Text(text, fixed)
     if _is_starts(path):
-        yield Text("\n".join(joined(text)), fixed)
+        whole = "\n".join(joined(text))
+        yield Text(whole, fixed)
+        # The letter of an escape can touch a token, which gitleaks then misses.
+        yield Text(_STRACE.sub(_unescaped, whole), fixed)
+
+
+def _unescaped(escape: re.Match[str]) -> str:
+    what = escape[1]
+    return chr(int(what, 8)) if what.isdigit() and what[0] < "8" else {"n": "\n", "t": "\t", "v": "\v", "f": "\f", "r": "\r"}.get(what, what)
+
+
+def _is_zlib(data: bytes) -> bool:
+    """Whether it's one whole piece of compressed data. Two characters of
+    ordinary text, such as `x^`, can start one."""
+    if data[:2] not in (b"x\x01", b"x^", b"x\x9c", b"x\xda"):
+        return False
+    opening = zlib.decompressobj()
+    try:
+        opening.decompress(data)
+    except zlib.error:
+        return False
+    return opening.eof
 
 
 def _is_starts(path: str) -> bool:
@@ -209,19 +236,34 @@ def _members(path: str, data: bytes) -> list[tuple[tarfile.TarInfo, _Entry]]:
                 file = packed.extractfile(member) if member.isreg() else None
                 inside = file.read() if file is not None else None
                 found.append((member, _Entry(member.name, inside, member.linkname)))
+            rest = data[packed.offset:]
     except (tarfile.TarError, OSError, EOFError):
         raise Unreadable(path) from None
-    # A cut-off archive can end between two members, which reads as its end.
-    if not data.endswith(b"\0" * 1024):
+    # It stops with no error at a damaged member, at the first of two ends, and
+    # where an archive was cut off between two members.
+    if len(rest) < 1024 or rest.strip(b"\0"):
         raise Unreadable(path)
     return found
+
+
+def _around(members: Iterable[tuple[tarfile.TarInfo, _Entry]], data: bytes) -> str:
+    """What an archive holds besides its files' text, such as a comment."""
+    parts, at = [], 0
+    for member, entry in members:
+        parts.append(data[at:member.offset_data])
+        # A sparse file's text isn't in one place, so all of it counts here.
+        at = member.offset_data + (0 if entry.data is None or member.issparse() else member.size)
+    return _decode(re.sub(rb"\0+", b"\n", b"".join([*parts, data[at:]])))
 
 
 def _git_texts(files: Mapping[str, bytes]) -> Iterator[Text]:
     """What's in a repository's `objects` folder. Git reads a copy that has
     only those files, so nothing the agent configured applies."""
+    loose = {name for name in files if _LOOSE.fullmatch(name)}
+    # Git skips a pack with no index and reports nothing.
+    listed = loose | {name for name in files if (pack := _PACK.fullmatch(name)) and f"{pack[1]}.idx" in files}
     for name, data in files.items():
-        if _LISTED.fullmatch(name):
+        if name in listed:
             continue
         if name.rpartition("/")[2].startswith("tmp_obj_"):
             try:
@@ -234,7 +276,7 @@ def _git_texts(files: Mapping[str, bytes]) -> Iterator[Text]:
         (git_dir / "refs").mkdir()
         (git_dir / "HEAD").write_text("ref: refs/heads/main\n")
         for name, data in files.items():
-            if name.startswith("pack/") or _LISTED.fullmatch(name):
+            if name.startswith("pack/") or name in loose:
                 path = git_dir / "objects" / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
@@ -245,11 +287,15 @@ def _git_texts(files: Mapping[str, bytes]) -> Iterator[Text]:
         # It reports an object it can't read and still exits 0.
         if ran.returncode != 0 or ran.stderr:
             raise Unreadable("objects")
+        seen = set()
         try:
             for name, _, data in git_objects(ran.stdout):
+                seen.add(name)
                 yield from _contents(name, data, fixed=True)
         except ValueError:
             raise Unreadable("objects") from None
+        if not {name.replace("/", "") for name in loose} <= seen:
+            raise Unreadable("objects")
 
 
 def _decode(data: bytes) -> str:
