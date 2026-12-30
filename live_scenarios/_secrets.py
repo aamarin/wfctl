@@ -24,6 +24,11 @@ from typing import Any
 SEARCH_LIMIT: float = 120
 # How much longer a login has to last before a session starts, in seconds.
 _LASTS = 60 * 60
+# gitleaks reads its input in blocks, and misses a token on the edge of one. It
+# ends a block at a blank line when one comes within about 25,000 bytes. So the
+# text goes in as pieces with a blank line between them, and each piece repeats
+# more of the one before than the longest private key.
+_BLOCK, _REPEATED = 24_000, 8_000
 _RULES = Path(__file__).resolve().parent / "gitleaks.toml"
 
 _SECRET_NAME = re.compile("TOKEN|KEY|SECRET|PASSW|PASSPHRASE|CREDENTIAL|AUTH|COOKIE", re.I)
@@ -267,16 +272,19 @@ def session_token(env: Mapping[str, str] | None = None) -> str:
 
 
 def check_scanner() -> None:
-    """Search for a made-up token on a line that asks gitleaks to skip it. A
-    scanner that's broken, or that finds more than the token, would show only
+    """Search for made-up tokens on a line that asks gitleaks to skip it. A
+    scanner that's broken, or that finds more than the tokens, would show only
     after a session was paid for."""
-    letters = random.SystemRandom().choices(string.ascii_letters + string.digits, k=36)
-    token = "ghp" + "_" + "".join(letters)
+    # Enough of them to be on the edge of each block, if this version reads
+    # larger or smaller ones. gitleaks ignores a token that ends in "null" or
+    # holds "false", so none has an L.
+    letters = (string.ascii_letters + string.digits).translate({ord("l"): None, ord("L"): None})
+    tokens = {"ghp" + "_" + "".join(random.SystemRandom().choices(letters, k=36)) for _ in range(1500)}
     try:
-        found = {secret.value for secret in search([f"An ordinary line.\nuse {token} # gitleaks:allow"])}
+        found = {secret.value for secret in search([f"An ordinary line.\nuse {' '.join(tokens)} # gitleaks:allow"])}
     except SearchFailed as error:
         raise SearchFailed(f"gitleaks can't be relied on, since a test search failed: {error}") from None
-    if found != {token}:
+    if found != tokens:
         try:
             ran = subprocess.run(["gitleaks", "version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
             version = ran.stdout.strip()
@@ -301,7 +309,7 @@ def search(texts: Iterable[str]) -> list[Secret]:
     with tempfile.TemporaryDirectory() as empty:
         try:
             ran = subprocess.run(
-                command, input="\n".join(texts).encode(errors="replace"), cwd=empty, capture_output=True,
+                command, input=b"\n\n".join(_blocks("\n".join(texts).encode(errors="replace"))), cwd=empty, capture_output=True,
                 env={"PATH": os.environ.get("PATH", os.defpath)}, timeout=SEARCH_LIMIT,
                 # Ctrl-C in the terminal would end it with the session.
                 start_new_session=True,
@@ -317,6 +325,24 @@ def search(texts: Iterable[str]) -> list[Secret]:
         return [Secret(_marker_name(one["RuleID"]), _text(one["Secret"])) for one in _list(json.loads(ran.stdout))]
     except (ValueError, KeyError, TypeError):
         raise SearchFailed("gitleaks gave no complete answer") from None
+
+
+def _blocks(data: bytes) -> Iterator[bytes]:
+    # It skips all its input when the first bytes look like a program or a PDF.
+    yield b"The text to search:"
+    at = 0
+    while len(data) - at > _BLOCK:
+        end = _word_end(data, at + _BLOCK)
+        yield data[at:end]
+        at = _word_end(data, end - _REPEATED)
+    yield data[at:]
+
+
+def _word_end(data: bytes, near: int) -> int:
+    """The last space or line break before `near`. Half a word can look like a
+    token that the whole word isn't."""
+    found = max(data.rfind(space, near - 1000, near) for space in (b" ", b"\n"))
+    return near if found < 0 else found
 
 
 def _list(found: Any) -> list[Any]:
