@@ -946,6 +946,18 @@ def test_a_command_that_another_agent_s_edit_wrote_over_leaves_the_order_unknown
     assert names("".join(notes(attempt)), calls)
 
 
+@pytest.mark.parametrize("command", [
+    Call("Bash", {**script(ANSWERS), "run_in_background": True}, 2, 2.01),
+    Call("Monitor", {**script(ANSWERS), "description": "progress"}, 2, 2.01),
+], ids=["background-option", "monitor"])
+def test_an_agent_s_own_background_command_leaves_the_order_unknown(command: Call, tmp_path: Path) -> None:
+    """One agent's calls run in turn, but this command keeps running after its
+    call ends, so the agent's next edit can write over what it added."""
+    calls = [command, Call("Edit", FIX, 2.02, 2.045)]
+    attempt = recorded(tmp_path, calls, [(2.05, FIXED)])
+    assert names("".join(notes(attempt)), calls)
+
+
 def test_the_main_agent_s_own_command_and_edit_get_no_needless_note(tmp_path: Path) -> None:
     """Claude Code can send both calls at once and run them in turn, so their
     saved times overlap although their order is known."""
@@ -1167,7 +1179,8 @@ UNCLOSED = "\n## 5. Notes\n\n```sh\nrm out.csv\n"
     UNCLOSED + "~~~\n### 3. Example\n~~~\n",
     "\n## 5. Notes\n\n<details>\n\n```md\n### 3. Example\n```\n\n</details>\n",
     "\n## 5. Notes\n\n<details>\n```md\n### 3. Example\n```\n</details>\n",
-], ids=["after-a-list-item-s-code", "after-an-unclosed-block", "below-html", "right-below-html"])
+    "\n## 5. Notes\n\n" + "".join("  " * depth + "- a\n" for depth in range(12)) + "\n```md\n### 3. Example\n```\n",
+], ids=["after-a-list-item-s-code", "after-an-unclosed-block", "below-html", "right-below-html", "after-a-deep-list"])
 def test_an_example_heading_in_code_is_no_fix(notes_section: str, tmp_path: Path) -> None:
     """No recommendation clears scenario 6's failure, so a quoted heading would
     waste the attempt of an agent that fixed nothing."""
