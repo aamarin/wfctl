@@ -33,15 +33,23 @@ Scenarios 2 and 9 import `edits_of` from scenario 5's file, as scenario 6 does. 
 
 The list moves to its own module, `live_scenarios/scenarios/_plan_edits.py`. It gives every edit in order, with its time, the lines it added and removed, and a note when one saved change may be more than one edit. It never says whether an edit was a fix.
 
-The note appears when at least two calls could have made a saved change, and the evidence doesn't show how each one changed the plan. That happens in three cases:
+The note appears when at least two calls could have made a saved change, and the evidence doesn't show how each one changed the plan. That happens in four cases:
 
 1. Repeating the file edits doesn't give the saved text, so something else changed the plan too.
 2. One of the file edits is a `Write`, and a shell command was running too. A `Write` replaces the whole file, so it hides what the command did.
 3. A subagent made one of several file edits. The time a call started doesn't show when it wrote the file.
+4. A shell command and a file edit ran at the same time, and either different agents made them or the command ran in the background. An `Edit` writes the whole file back, so it can write over what the command added.
 
 A shell command counts if it was running between the watcher's last two looks and isn't one that's known to leave files alone, whether or not its text names `plan.md`. One that used the tool's background option, or that a tool other than `Bash` ran, counts until the session ends. The list doesn't read a command's text to find background work. A file edit that no saved change used stays for the next change while it could still have been running.
 
 The note names each call's tool and time, and says that the order is unknown.
+
+`markdown-it-py` finds the blocks of code in the plan, since a `#` line in one isn't a heading. The list differs from Markdown in two ways:
+
+1. **A block that never closes isn't a block.** Markdown runs it to the end of the plan, which would hide every later section. The list passes over the block's first line instead, and reads what follows as usual.
+2. **HTML isn't read.** With it on, `<details>` hides a block of code right below it, and a heading quoted in that block would count as real.
+
+This is an exception to #1396, which says that `live_scenarios/` uses the standard library only. The maintainer approved it on 2026-12-30, on the condition that a run can still test a commit that differs from the checkout. That's why `live_scenarios/` still imports nothing from wfctl, including wfctl's own Markdown readers. The library comes from the environment that runs the scenarios, and `test_no_module_in_the_folder_imports_wfctl` checks the condition.
 
 Each scenario decides only which edits came too early, from times and saved versions:
 
@@ -82,24 +90,33 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 - **Count every command since the last saved change.** This also needs no times. We didn't choose this because most edits would carry the note, and a reader would learn to ignore it.
 - **Record each write with `strace`.** It would give the exact order. We didn't choose this because it changes what the runner saves and makes each record larger, and every scenario uses that record. The saved times miss work that a command leaves running, so recording which command started each program is planned as separate work.
 - **Read the command's text for a lone `&`.** It would find some background work. We didn't choose this because an `&` in quoted text adds a note that nobody needs, and a version that read the quotes skipped commands that do run in the background. Neither one can see what a script leaves running. Recording the programs would replace this rule, so we left it out instead of adding it for a short time.
-- **Find headings with `markdown-it-py`.** It follows the Markdown standard, and the project already installs it. We didn't choose this because a block of code that's still open at the end would hide every later section, and `_in_code` reads that one as text. When another block follows the open one, both read the lines in between as code.
+- **Find blocks of code with our own rules.** The first version did this, because Markdown runs an unclosed block to the end of the plan. We replaced it because it missed a block after a list item whose closing fence was indented too little, and a heading quoted there failed scenario 6. Corrected rules fixed that case. However, they still read a `#` line differently from the library in 472 of 60,000 made-up plans, and #1424 says that another set of layout rules isn't the answer.
+- **Read the plan again without each unclosed block.** This uses the library as it is. We didn't choose this because a 2,000-line plan full of unclosed blocks took 3.7 seconds to read once, and the agent under test writes the plan. Replacing the library's rule for a fence reads the same plan in about 0.1 seconds.
 
 ## Consequences
 
 - An agent that fixed the plan too early now reads as "review pending" until #1425 can record the maintainer's decision.
 - Scenario 6 also waits when the agent writes its question about the count into the plan, as `/plan-review` tells it to. The other check in scenario 6 already needs a person when the agent asks, so this adds one more answer to an attempt that was waiting anyway.
-- The note can appear on a change that was one edit, when a second command was running at the same moment. It says "may", and the times help the reader decide.
+- The note can appear on a change that was one edit, when a second command was running at the same moment. It says "may", and the times help the reader decide. A background command counts until the session ends, so it adds the note to every later edit.
 - Work that a command leaves running gets no note, whether it was started with `&`, `coproc`, `>(...)`, or a script. The list can then show two changes as one edit, or an order it can't know. `live_scenarios/README.md` tells the reader.
 - One command that writes the plan twice is still one edit, as #1245's contract says.
+- The list doesn't tell one subagent from another. If one subagent's own command and `Edit` overlap, the list adds a note that nobody needs, as it already does for two file edits.
+- If a bare fence with the same mark follows an unclosed block, that fence closes it, as it does in Markdown. A real heading between the two counts as code, and `live_scenarios/README.md` tells the reader.
+- The library stops at a nesting limit and skips the text after it. We raised the limit from 20 levels to 100, which is 50 nested lists. The list doesn't find a block of code after a deeper one.
+- `live_scenarios/` now needs `markdown-it-py`. wfctl already installs it and caps its major version.
 
 ## Verification
 
 - Each harmless edit in #1424 has a case for scenarios 2, 6, and 9, and so does a real fix for each finding. All of them wait for a person.
 - Every existing example with no edit to the plan gives the same result as before.
 - Two shell commands close together get the note when both name `plan.md`, when only one does, and when one uses the tool's background option. Two that ran far apart don't.
+- A shell command that another agent's `Edit` wrote over gets the note, whichever agent ran the command. The main agent's own command and `Edit` don't, unless the command ran in the background.
+- A heading quoted in a block of code changes no part of the plan after a list item's code, after an unclosed block, or below HTML. A real heading after an unclosed block still counts.
 - #1396's tests and probe scripts give the approved results.
 
 ## Log
 
 - 2026-12-29  proposed  — #1424 level 3, after the maintainer approved the behavior
 - 2026-12-29  amended  — the maintainer left out any reading of `&` and accepted the missing note
+- 2026-12-30  amended  — the maintainer approved `markdown-it-py` for blocks of code, as an exception to #1396's standard-library rule, and a note for a command that another agent's edit writes over
+- 2026-12-30  amended  — the note also covers an agent's own background command, since #1424's spec counts one as running until the session ends
