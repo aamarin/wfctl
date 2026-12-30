@@ -292,20 +292,21 @@ def test_no_output_of_a_stored_run_shows_a_secret(run: Run) -> None:
     assert SECRET not in (run.folder / "spec/live-scenarios.md").read_text()
 
 
-@pytest.mark.parametrize("broken", [False, True], ids=["with a token", "with a broken search"])
-def test_a_recommendation_that_was_not_searched_is_never_saved(run: Run, broken: bool) -> None:
+@pytest.mark.parametrize("what", ["a token", "a cut login", "a broken search"])
+def test_a_recommendation_that_was_not_searched_is_never_saved(run: Run, what: str) -> None:
     """It's the one text that's added after an attempt was searched. This covers
-    what's refused (O13) and what the refusal says (O14) (C16, PR-039)."""
+    what's refused (O13) and what the refusal says (O14) (C16, C57, PR-039)."""
     asks = Check("asks", "A made-up rule.", lambda _: Finding("needs a person", "is it so?", answers=("pass", "wrong")),
                  frozenset({"needs a person"}))
     run(scenario(checks=(asks,)))
     words = run.out.split(" recommend ")[1].split()
-    if broken:
+    if what == "a broken search":
         break_search(run, "all", "sys.exit(1)")
-    note = "It read the plan." if broken else f"It used {GITHUB} for it."
+    cut = run.login["refreshToken"][30:50]
+    note = {"a token": f"It used {GITHUB} for it.", "a cut login": f"It used {cut} for it."}.get(what, "It read the plan.")
     assert run.command("recommend", *words[:3], "pass", "--note", note) == 2
-    assert ("couldn't be searched" if broken else "holds a secret") in run.out
-    assert GITHUB not in run.out and run.attempt.recommendations() == []
+    assert ("couldn't be searched" if what == "a broken search" else "holds a secret") in run.out
+    assert GITHUB not in run.out and cut not in run.out and run.attempt.recommendations() == []
 
 
 # An attempt that can't be stored
