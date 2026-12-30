@@ -5,7 +5,6 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import datetime
-from itertools import combinations
 from typing import Any
 
 from live_scenarios._actions import writes
@@ -53,8 +52,9 @@ def in_each_way(judge: Callable[[SavedAttempt, Counted], Finding]) -> Callable[[
     not. If that changes the result, the maintainer says what the subagent did."""
     def judged(attempt: SavedAttempt) -> Finding:
         unsure = {call.id: call for call in attempt.tool_calls if _is_subagent(call) and not asks_for_review(call)}
-        # Only the first and the last reviewer change an order, so pairs are enough.
-        ways = [some for size in range(3) for some in combinations(unsure, size)]
+        # Each check asks only when the first reviewer started, so it's enough to
+        # count one subagent at a time.
+        ways: list[tuple[str, ...]] = [(), *((id,) for id in unsure)]
         different: dict[tuple[str, str], tuple[tuple[str, ...], Finding]] = {}
         for some in ways:
             found = judge(attempt, frozenset(some))
