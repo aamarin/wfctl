@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
+import subprocess
 import sys
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -84,6 +87,35 @@ def test_a_session_gets_the_attempt_s_own_folders(tmp_path: Path) -> None:
     for name in ("GH_CONFIG_DIR", "GIT_CONFIG_GLOBAL"):
         assert Path(env.get(name, "/")).is_relative_to(one.scratch), name
     assert two.environment("an-id", CALLER)["TMPDIR"] != env["TMPDIR"]
+
+
+def _in_a_terminal(repository: Repository, command: str) -> bytes:
+    ours, theirs = os.openpty()
+    env = repository.environment("an-id", {**os.environ, "TERM": "xterm-256color"})
+    ran = subprocess.Popen(["sh", "-c", command], cwd=repository.repo, env=env, stdin=theirs, stdout=theirs, stderr=theirs)
+    os.close(theirs)
+    said = b""
+    # Linux raises an error once every program closes its end.
+    with suppress(OSError):
+        while data := os.read(ours, 65536):
+            said += data
+    os.close(ours)
+    assert ran.wait(60) == 0, said
+    return said
+
+
+@pytest.mark.parametrize(("command", "colored"), [
+    ("git --no-pager diff", False), ("git config color.ui always && git --no-pager diff", False), ("grep --color=auto ledger README.md", False),
+    ("ls -a --color=auto", False), (f"{sys.executable} -m pytest --version && {WFCTL} --help", False),
+    ("git --no-pager diff --color=always", True), ("git --no-pager diff --color-words", True),
+])
+def test_a_session_gets_plain_text_unless_a_command_asks_for_color(
+    repository: Repository, command: str, colored: bool,
+) -> None:
+    """Colored output is left out of the results, so less of it means more
+    evidence. A command can still force it, so this protects nothing by itself (#1432)."""
+    (repository.repo / "README.md").write_text("# a ledger\n")
+    assert (b"\x1b[" in _in_a_terminal(repository, command)) is colored
 
 
 def test_two_attempts_share_no_remote_and_no_tracker(begun: Path, tmp_path: Path) -> None:

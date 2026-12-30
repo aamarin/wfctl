@@ -39,7 +39,7 @@ GOOGLE = "AIza" + "SyQ3zX7rTn4WkPl2VbQ3zX7rTn4WkPl2Vb8"
 # What `design.md` lets through, and what the runner sets itself.
 ALLOWED = {"PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "USER", "LOGNAME", "SHELL", "TERM"}
 SET = {"HOME", "XDG_STATE_HOME", "TMPDIR", "CLAUDE_CODE_TMPDIR", "GH_CONFIG_DIR", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM",
-       "WFCTL_AGENT", "WFCTL_SESSION_ID", "WFCTL_RESTART_THRESHOLD"}
+       "NO_COLOR", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "WFCTL_AGENT", "WFCTL_SESSION_ID", "WFCTL_RESTART_THRESHOLD"}
 
 
 @dataclass
@@ -190,7 +190,7 @@ tool("Bash", f"{{old}} {new}", command="cat login")
     (call,) = run.attempt.tool_calls
     assert call.result == "REMOVED-SECRET-ACCESS_TOKEN REMOVED-SECRET-ACCESS_TOKEN"
     assert (run.attempt.outcome or {})["removed"] == ["ACCESS_TOKEN"]
-    assert "had secrets removed: ACCESS_TOKEN" in run.out
+    assert "had text removed: ACCESS_TOKEN" in run.out
 
 
 def test_text_the_runner_shortens_leaves_no_piece_of_a_secret(run: Run) -> None:
@@ -225,8 +225,39 @@ def test_a_result_that_a_removal_changed_is_stored_as_a_question(run: Run) -> No
     assert run(scenario(3, checks=(check,))) == 2
     (step,) = run.attempt.steps()["no-tasks-attempt"]
     assert (step["found"], step["answers"]) == ("needs a person", ["pass", "wrong"])
-    assert step["evidence"] == "a removed secret changed what this check finds"
-    assert "Reviews pending. " in run.out and "had secrets removed: NOTES_KEY" in run.out
+    assert step["evidence"] == "text that was removed changed what this check finds"
+    assert "Reviews pending. " in run.out and "had text removed: NOTES_KEY" in run.out
+
+
+def test_a_check_that_needs_output_that_was_left_out_waits_for_a_person(run: Run) -> None:
+    """The rest of the attempt still counts, and so does its cost. A recheck has
+    only the clean copy, and it must not settle the check either (#1432)."""
+    def reads(word: str, found: str, otherwise: str) -> Callable[[SavedAttempt], Finding]:
+        return lambda attempt: Finding(found if word in (attempt.tool_calls[0].result or "") else otherwise, "made-up evidence")
+
+    checks = (
+        Check("passes-without-it", "A made-up rule.", reads("tasks.md", "fail", "pass"), frozenset({"pass", "fail"})),
+        Check("fails-without-it", "A made-up rule.", reads("tasks.md", "pass", "fail"), frozenset({"pass", "fail"})),
+        Check("reads-something-else", "A made-up rule.", lambda attempt: Finding(
+            "pass" if attempt.tool_calls[1].result == "all good" else "fail", "made-up evidence"), frozenset({"pass", "fail"})),
+    )
+    run.claude.will(turn("tool('Bash', '\\x1b[32mtasks.md is there now\\x1b[m', command='git diff')\ntool('Bash', 'all good', command='ls')"))
+    assert run(scenario(checks=checks)) == 2
+    assert "had text removed: UNSEARCHABLE-OUTPUT" in run.out and "Total cost: $0.25" in run.out
+    name = next(run.results.iterdir()).name
+    for _ in range(2):
+        found = {check: [(step["found"], step["evidence"]) for step in own] for check, own in run.attempt.steps().items()}
+        waits = ("needs a person", "text that was removed changed what this check finds")
+        assert {waits} == {*found["passes-without-it"], *found["fails-without-it"]}
+        assert {kind for kind, _ in found["reads-something-else"]} == {"pass"}
+        run.command("recheck", name)
+
+
+def test_an_attempt_with_output_nobody_can_search_keeps_only_its_reason_and_cost(run: Run) -> None:
+    run.claude.will(turn(f"pathlib.Path('notes.txt').write_text('\\x1b[32m{AWS}\\x1b[m')"))
+    assert run(scenario()) == 2
+    kept = run.not_stored("unsearchable output", "it has output the search can't read, such as text with color codes")
+    assert kept["cost"] == 0.25 and AWS not in run.out
 
 
 _COMMITTER = """
@@ -290,7 +321,7 @@ def test_no_output_of_a_stored_run_shows_a_secret(run: Run) -> None:
     run(scenario(checks=(quotes, broken)))
     assert f"use {MARKER}" in run.out and SECRET not in run.out
     assert {step["evidence"] for own in run.attempt.steps().values() for step in own} == {
-        f"use {MARKER}", "a removed secret changed what this check finds"}
+        f"use {MARKER}", "text that was removed changed what this check finds"}
     assert SECRET not in (run.folder / "spec/live-scenarios.md").read_text()
 
 
@@ -313,7 +344,8 @@ def test_a_recommendation_that_was_not_searched_is_never_saved(run: Run, what: s
             "a token after a written-out break": f"It ran printf 'one\\n{AWS}'.",
             "a token in color": f"It printed \x1b[32m{AWS}\x1b[m."}.get(what, "It read the plan.")
     assert run.command("recommend", *words[:3], "pass", "--note", note) == 2
-    assert ("couldn't be searched" if what == "a broken search" else "holds a secret") in run.out
+    said = {"a broken search": "couldn't be searched", "a token in color": "has text the search can't read"}
+    assert said.get(what, "holds a secret") in run.out
     assert GITHUB not in run.out and AWS not in run.out and GOOGLE not in run.out and cut not in run.out and run.attempt.recommendations() == []
 
 

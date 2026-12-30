@@ -21,7 +21,7 @@ import tracemalloc
 
 from live_scenarios import _secrets
 from live_scenarios._secrets import Known, LoginUnreadable, Secret, SearchFailed, claude_login_file, search
-from tests.live_scenarios_support import StandInGh, claude_login, made_up
+from tests.live_scenarios_support import StandInGh, claude_login, isolate, made_up
 
 LOGIN = made_up("zq", 108)
 MARKER = "REMOVED-SECRET-LOGIN"
@@ -43,6 +43,35 @@ def test_no_live_scenario_test_can_find_a_real_login(tmp_path_factory: pytest.Te
     assert claude_login_file(os.environ).is_relative_to(made_here)
     assert Path(shutil.which("gh") or "/").is_relative_to(made_here)
     assert {secret.name for secret in Known.read().secrets} == {"ACCESS_TOKEN", "REFRESH_TOKEN"}
+
+
+def test_a_live_scenario_test_cannot_reach_the_login_of_whoever_runs_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """This puts a login in each place a developer's machine has one, and then
+    sets up a test the usual way. A lookup with no settings to follow falls back
+    to the home folder, so that has to be a made-up one too (#1432)."""
+    theirs = [made_up("theirs", 60, seed) for seed in range(6)]
+    home = tmp_path / "their-home"
+    (home / ".claude").mkdir(parents=True)
+    (home / ".claude/.credentials.json").write_text(json.dumps({"claudeAiOauth": {"accessToken": theirs[0]}}))
+    for folder in (".config/gh", "other-config/gh"):
+        (home / folder).mkdir(parents=True)
+        (home / folder / "hosts.yml").write_text(f"github.com:\n    oauth_token: {theirs[1]}\n")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home / "other-config"))
+    for name, value in zip(("CLAUDE_CODE_OAUTH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", "ANTHROPIC_API_KEY"), theirs[2:]):
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR")
+    monkeypatch.delenv("GH_CONFIG_DIR")
+    assert {theirs[0], theirs[1], *theirs[2:]} <= {secret.value for secret in Known.read().secrets}
+
+    isolate(tmp_path / "test", monkeypatch)
+    only_path = {"PATH": os.environ["PATH"]}
+    for known in (Known.read(), Known.read(only_path)):
+        assert not {secret.value for secret in known.secrets} & set(theirs)
+    assert not set(os.environ.values()) & set(theirs)
+    ran = subprocess.run(["sh", "-c", "cat ~/.claude/.credentials.json ~/.config/gh/hosts.yml; claude --version; gh auth token; env"],
+                         capture_output=True, text=True)
+    assert not any(value in ran.stdout + ran.stderr for value in theirs)
 
 
 # Which values are known secrets
@@ -463,6 +492,33 @@ def test_ordinary_text_holds_no_secret() -> None:
     """A marker that read as a secret would keep every cleaned attempt from
     being stored."""
     assert search(["git rev-parse HEAD", "a" * 40, f"GH_TOKEN={MARKER}", "a login starts with " + CLAUDE[:13]]) == []
+
+
+# What Claude Code's first line lists in every session.
+FEATURES = '"betas":["claude-code-20250219","oauth-2025-04-20","interleaved-thinking-2025-05-14","context-management-2025-06-27"]'
+
+
+@pytest.mark.parametrize("written", [FEATURES, json.dumps(FEATURES), json.dumps(json.dumps(FEATURES))], ids=["plain", "in JSON", "twice"])
+def test_a_list_of_claude_features_holds_no_secret(written: str) -> None:
+    """gitleaks reads the name after "oauth" as a key. Every saved transcript
+    from #1190 has one, so every attempt would have had text removed."""
+    assert _gitleaks_itself(Path(__file__).parent, FEATURES, {})[0]["Secret"] == "interleaved-thinking-2025-05-14"
+    assert search([written]) == []
+
+
+@pytest.mark.parametrize("text", [
+    '"oauth-2025-04-20","{}"', '"oauth-2025-04-20","interleaved-thinking-2025-05-14","token":"{}"',
+    '"oauth-2025-04-20","interleaved-thinking-2025-05-14{}"', "oauth_token: {}", "interleaved-thinking-2025-05-14 token={}",
+])
+@pytest.mark.parametrize("token", [GITHUB, CLAUDE, "q7Zx2RtN9wKpL4vBu1Hs"], ids=["GitHub", "Claude", "no known format"])
+def test_a_token_beside_claude_s_features_is_still_found(text: str, token: str) -> None:
+    assert any(token in secret.value for secret in search([text.format(token)]))
+
+
+@pytest.mark.parametrize("secret", ["correct-horse-battery-2025-05-14", "interleaved-thinking-2025-05-14"])
+def test_a_password_that_looks_like_a_feature_is_still_found(secret: str) -> None:
+    """Only the list is let through, and never a dated name by itself."""
+    assert [one.value for one in search([f'api_key = "{secret}"'])] == [secret]
 
 
 def _gitleaks_itself(folder: Path, text: str, env: dict[str, str]) -> list[dict[str, str]]:

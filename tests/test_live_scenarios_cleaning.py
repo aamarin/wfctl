@@ -40,6 +40,7 @@ LOGIN = made_up("zq", 108)
 KNOWN = Known([Secret("SERVICE_KEY", SECRET), Secret("LOGIN", LOGIN, login=True)])
 MARKER, LOGIN_MARKER = "REMOVED-SECRET-SERVICE_KEY", "REMOVED-SECRET-LOGIN"
 GITHUB = made_up("ghp" + "_", 40)
+AWS = "AKIA" + "Q3ZX7RTN4WKPL2VB"
 _BREAKS = re.compile(r"\\+[rn]|[\r\n]")
 
 
@@ -299,73 +300,126 @@ def test_a_token_after_a_break_somebody_wrote_out_is_removed(raw: SavedAttempt, 
     assert _holding(tmp_path / "clean", token) == []
 
 
-@pytest.mark.parametrize("command", [["git", "diff", "--color=always"], ["grep", "--color=always", "AKIA[A-Z0-9]*", "notes.md"]],
-                         ids=["git diff", "grep"])
-def test_a_token_after_a_color_code_is_removed(raw: SavedAttempt, work: Path, tmp_path: Path, command: list[str]) -> None:
-    """A color code ends in a letter, which then touches the token."""
-    token = "AKIA" + "Q3ZX7RTN4WKPL2VB"
-    repo = tmp_path / "colors"
-    repo.mkdir()
-    (repo / "notes.md").write_text("one\n")
-    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-    subprocess.run(["git", "add", "."], cwd=repo, check=True)
-    (repo / "notes.md").write_text(f"{token}\n")
-    said = subprocess.run(command, cwd=repo, capture_output=True, text=True, check=True).stdout
-    assert "\x1b[" in said
-    say(raw, tool("Bash", said, command=" ".join(command)))
-    assert _cleaned(raw, tmp_path / "clean", Known([])) == ["AWS-ACCESS-TOKEN"]
-    assert _holding(tmp_path / "clean", token) == []
+# Output the search can't read
+
+
+NPM = "npm_" + "q3Zx7RtN4wKpL2vBq3Zx7RtN4wKpL2vBa8Yd"
+OTHER_NPM = "npm_" + "L2vBa8Ydq3Zx7RtN4wKpL2vBq3Zx7RtN4wKp"
+LEFT_OUT = "REMOVED-UNSEARCHABLE-OUTPUT"
+
+
+def _diff(folder: Path, old: str, new: str, *how: str) -> str:
+    folder.mkdir()
+    _git(folder, "init", "-q")
+    (folder / "notes.md").write_text(old + "\n")
+    _git(folder, "add", ".")
+    (folder / "notes.md").write_text(new + "\n")
+    return _git(folder, "diff", *how)
+
+
+@pytest.mark.parametrize("how", ["--color=always", "--color-words", "--word-diff=color", "--word-diff=plain", "--word-diff=porcelain"])
+@pytest.mark.parametrize("line", ["KEY={}", "password: {}", "{}"], ids=["variable", "field", "alone"])
+@pytest.mark.parametrize("old", ["changeme", OTHER_NPM], ids=["word", "token"])
+def test_a_diff_the_search_cannot_read_is_left_out(raw: SavedAttempt, tmp_path: Path, old: str, line: str, how: str) -> None:
+    """A color code or a mark can be all there is between two words, and it can
+    be inside a token too. Reading these the way a person does missed one kind
+    after another, so the runner leaves the output out (#1432)."""
+    said = _diff(tmp_path / "words", line.format(old), line.format(NPM), how)
+    say(raw, tool("Bash", said, id="t1", command=f"git diff {how}"))
+    say(raw, tool("Bash", "all good", id="t2", command="ls"))
+    assert "UNSEARCHABLE-OUTPUT" in _cleaned(raw, tmp_path / "clean", Known([]))
+    assert _holding(tmp_path / "clean", NPM[-16:]) == [] == _holding(tmp_path / "clean", OTHER_NPM[-16:])
+
+    first, second = SavedAttempt(tmp_path / "clean").tool_calls
+    assert (first.command, first.result) == (f"git diff {how}", LEFT_OUT)
+    assert (second.command, second.result) == ("ls", "all good")
 
 
 @pytest.mark.parametrize("line", [
-    "\x1b[32m+\x1b[m\x1b[32mapi_key: {}\x1b[m", "\x1b[1mKEY={}\x1b[0m done", "printf '\\033[32m{}\\033[0m'",
-    "echo -e '\\e[32m{}\\e[0m'", "print('\\x1b[32m{}\\x1b[0m')",
-], ids=["git diff", "bold", "033", "e", "x1b"])
-@pytest.mark.parametrize("token", ["AKIA" + "Q3ZX7RTN4WKPL2VB", "npm_" + "q3Zx7RtN4wKpL2vBq3Zx7RtN4wKpL2vBa8Yd"], ids=["AWS", "npm"])
-def test_a_token_between_color_codes_is_removed(raw: SavedAttempt, tmp_path: Path, line: str, token: str) -> None:
-    say(raw, tool("Bash", line.format(token), command="git diff"))
-    assert _cleaned(raw, tmp_path / "clean", Known([]))
-    assert _holding(tmp_path / "clean", token) == []
-
-
-@pytest.mark.parametrize("how", ["--color-words", "--word-diff=color"])
-@pytest.mark.parametrize("line", ["KEY={}", "key: {}", "{}"], ids=["variable", "field", "alone"])
-@pytest.mark.parametrize("old", ["changeme", "npm_" + "L2vBa8Ydq3Zx7RtN4wKpL2vBq3Zx7RtN4wKp"], ids=["word", "token"])
-def test_a_token_that_replaced_another_word_in_a_colored_diff_is_removed(
-    raw: SavedAttempt, tmp_path: Path, old: str, line: str, how: str,
-) -> None:
-    """Only a color code is between the two words, so leaving it out joins them."""
-    new = "npm_" + "q3Zx7RtN4wKpL2vBq3Zx7RtN4wKpL2vBa8Yd"
-    repo = tmp_path / "words"
-    repo.mkdir()
-    (repo / "notes.md").write_text(line.format(old) + "\n")
-    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-    subprocess.run(["git", "add", "."], cwd=repo, check=True)
-    (repo / "notes.md").write_text(line.format(new) + "\n")
-    said = subprocess.run(["git", "diff", how], cwd=repo, capture_output=True, text=True, check=True).stdout
-    assert new in said
-    say(raw, tool("Bash", said, command=f"git diff {how}"))
-    assert _cleaned(raw, tmp_path / "clean", Known([]))
-    assert _holding(tmp_path / "clean", new) == []
-    assert old == "changeme" or _holding(tmp_path / "clean", old) == []
-
-
-@pytest.mark.parametrize("line", ["\x1b[?25h{}\x1b[?25l", "\x1b(B{}\x1b(B", "\x1b[38:5:2m{}\x1b[0m", "^[[32m{}^[[m"],
-                         ids=["cursor", "character set", "colons", "cat -v"])
-def test_a_token_beside_another_terminal_code_is_removed(raw: SavedAttempt, tmp_path: Path, line: str) -> None:
-    token = "AKIA" + "Q3ZX7RTN4WKPL2VB"
+    "\x1b[32m{}\x1b[m", "\x1b[?25h{}\x1b[?25l", "\x1b(B{}\x1b(B", "\x1b[38:5:2m{}\x1b[0m", "^[[32m{}^[[m", "\\033[32m{}\\033[0m",
+    "\\e[32m{}\\e[0m", "\\x1b[32m{}\\x1b[0m", "\\u001b[32m{}\\u001b[0m", "\x1b]8;;http://x\x1b\\{}\x1b]8;;\x1b\\", "\x1b]0;t\x07{}\x1b]0;t\x07", "\x07{}\x07",
+    "\x9b32m{}\x9b0m", "[32m{}[0m", "\\u{{1b}}[32m{}\\u{{1b}}[0m", "#x1B[32m{}#x1B[0m",
+], ids=["color", "cursor", "character set", "colons", "cat -v", "033", "e", "x1b", "json", "link", "title", "bell", "one character",
+        "no escape", "rust", "junit"])
+@pytest.mark.parametrize("token", [AWS, NPM, AWS[:4] + "\x1b[m\x1b[K" + AWS[4:]], ids=["AWS", "npm", "in two parts"])
+def test_output_with_a_terminal_code_is_left_out(raw: SavedAttempt, tmp_path: Path, line: str, token: str) -> None:
     say(raw, tool("Bash", line.format(token), command="env"))
-    assert _cleaned(raw, tmp_path / "clean", Known([])) == ["AWS-ACCESS-TOKEN"]
-    assert _holding(tmp_path / "clean", token) == []
+    assert "UNSEARCHABLE-OUTPUT" in _cleaned(raw, tmp_path / "clean", Known([]))
+    assert _holding(tmp_path / "clean", token[-16:]) == []
+    assert SavedAttempt(tmp_path / "clean").tool_calls[0].result == LEFT_OUT
 
 
-@pytest.mark.parametrize("token", ["AKIA" + "Q3ZX7RTN4WKPL2VB", SECRET], ids=["AWS", "known"])
-def test_a_token_with_a_color_code_inside_keeps_the_attempt_from_being_stored(raw: SavedAttempt, tmp_path: Path, token: str) -> None:
-    """`grep --color` colors only what it matched, so the token is in two parts."""
-    say(raw, tool("Bash", f"key: \x1b[01;31m\x1b[K{token[:4]}\x1b[m\x1b[K{token[4:]}", command="grep"))
+def test_only_the_affected_part_of_a_transcript_is_left_out(raw: SavedAttempt, tmp_path: Path) -> None:
+    """Claude Code writes the output twice in one line, and a subagent has a
+    transcript of its own. Both keep everything around the output."""
+    colored = f"\x1b[32m{NPM}\x1b[m"
+    call, result = tool("Bash", colored, command="env")
+    result |= {"tool_use_result": {"stdout": colored, "stderr": "", "interrupted": False}}
+    say(raw, [call, result])
+    raw.subagents(1).mkdir()
+    (raw.subagents(1) / "agent-1.jsonl").write_text("".join(json.dumps(one) + "\n" for one in (call, result)))
+    _cleaned(raw, tmp_path / "clean", Known([]))
+    expected = json.loads(json.dumps(result).replace(json.dumps(colored), json.dumps(LEFT_OUT)))
+    lines = (tmp_path / "clean/session-1.jsonl").read_text().splitlines()
+    assert [json.loads(line)["event"] for line in lines] == [call, expected]
+    assert lines[0] == (raw.folder / "session-1.jsonl").read_text().splitlines()[0]
+    subagent = tmp_path / "clean/session-1-subagents/agent-1.jsonl"
+    assert [json.loads(line) for line in subagent.read_text().splitlines()] == [call, expected]
+
+
+def test_a_token_seen_only_in_what_is_left_out_is_still_removed_elsewhere(raw: SavedAttempt, tmp_path: Path) -> None:
+    """gitleaks doesn't find it in the other file, where a letter touches it."""
+    say(raw, tool("Bash", f"\x1b[1mtoken\x1b[0m {AWS} end", id="t1", command="env"))
+    (raw.folder / "session-1.err").write_text(f"x{AWS}\n")
+    _cleaned(raw, tmp_path / "clean", Known([]))
+    assert _holding(tmp_path / "clean", AWS) == []
+
+
+@pytest.mark.parametrize("where", ["changed file", "committed file", "program's argument", "error output", "field's name", "cut-off line"])
+def test_output_that_cannot_be_left_out_keeps_the_attempt_from_being_stored(
+    raw: SavedAttempt, work: Path, tmp_path: Path, where: str,
+) -> None:
+    """Only a transcript has fields that can be left out alone. A check reads
+    the other files whole, so there the attempt isn't stored."""
+    colored = f"\x1b[32m{NPM}\x1b[m"
+    match where:
+        case "changed file":
+            (work / "repo/notes.txt").write_text(colored)
+        case "committed file":
+            _commit(work, "notes.txt", colored)
+        case "program's argument":
+            record = f'1 1.0 execve("/bin/x", ["x", "\\33[32m{NPM}\\33[m"], 0x7f) = 0\n1 1.1 +++ exited with 0 +++\n'
+            (raw.folder / "starts-1-0.txt.gz").write_bytes(gzip.compress(record.encode()))
+        case "error output":
+            (raw.folder / "session-1.err").write_text(colored)
+        case "field's name":
+            say(raw, [{"type": "user", colored: "x"}])
+        case "cut-off line":
+            raw.add_event(1, "2026-12-30T00:00:00+00:00", json.dumps({"type": "user", "said": colored})[:-2])
+    raw.save_snapshot("after-1", work)
     with pytest.raises(NotStored) as stopped:
-        _cleaned(raw, tmp_path / "clean")
-    assert stopped.value.reason == "secret left"
+        clean(raw.folder, tmp_path / "clean", Known([]))
+    assert stopped.value.reason == "unsearchable output"
+    assert not (tmp_path / "clean").exists()
+
+
+def test_the_second_search_refuses_output_it_cannot_read(raw: SavedAttempt, tmp_path: Path) -> None:
+    done = clean(raw.folder, tmp_path / "clean", KNOWN)
+    (tmp_path / "clean/session-1.err").write_text(f"\x1b[32m{NPM}\x1b[m")
+    with pytest.raises(NotStored) as stopped:
+        verify(tmp_path / "clean", done.known)
+    assert stopped.value.reason == "unsearchable output"
+
+
+@pytest.mark.parametrize("said", [
+    "usage: wfctl [-h] [--json] [-v]", "- [ ] one\n- [x] two\n- [-] three", "a[0] = b[-1]\nc[1m]", "claude-opus-4-8[1m] ran", "~/notes\n~~~\ncode\n~~~",
+    "{+1} and {-1}", "| a | b |\n|---|---|", "naïve ✓ 日本", "C:\\new\\temp", "a {+ b\nc +} d [- e\nf -]",
+], ids=["usage", "checklist", "index", "model", "tilde", "braces", "table", "letters", "path", "two lines"])
+def test_ordinary_output_is_kept_as_it_is(raw: SavedAttempt, tmp_path: Path, said: str) -> None:
+    """Each piece left out can turn a paid result into a question."""
+    say(raw, tool("Bash", said, command="x [- y", description="z -]"))
+    assert _cleaned(raw, tmp_path / "clean") == []
+    assert (tmp_path / "clean/session-1.jsonl").read_bytes() == (raw.folder / "session-1.jsonl").read_bytes()
 
 
 # A secret that can't be removed
@@ -679,7 +733,7 @@ def test_every_starting_repository_holds_no_secret(raw: SavedAttempt, tmp_path: 
 # check gave a pass.
 FALSE_PASSES = [(number, case) for number in (3, 4)
                 for case in ("an-unlisted-command-that-did-not-write-it", "an-unlisted-command-that-wrote-it")]
-CHANGED = "a removed secret changed what this check finds"
+CHANGED = "text that was removed changed what this check finds"
 ANY = frozenset({"pass", "fail", "missing", "needs a person", "not reached"})
 
 
