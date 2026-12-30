@@ -58,9 +58,10 @@ file lists the groups the branch must review, and `review start` checks that
 list before it reads a command. CI can't read the list from a broken file
 either, so a run started anyway would end in a PR that CI refuses.
 
-The review groups and their reviewer counts stay on the branch. A branch that
-adds a group or a reviewer makes its own review stricter, so it doesn't carry
-the same risk. Moving the groups would also change what #709 shipped.
+A branch can still add a review group or a reviewer, since that makes its own
+review stricter. It can't remove a reviewer the trunk asks for or choose
+another rubric (`review-panel-from-trunk`). Moving the groups to the trunk
+would also change what #709 shipped.
 
 ## Owns truth
 
@@ -98,7 +99,7 @@ flowchart TB
   read --> start
   none --> start
   user -- "merges a change that sets review.commands" --> tconf
-  bconf -- "the groups and reviewer counts" --> start
+  bconf -- "added groups and reviewers" --> start
   bconf -- "a changed command" --x wfctl
 ```
 
@@ -151,3 +152,6 @@ an arrow ending in x is a value wfctl doesn't accept from the branch.
 - 2026-11-03  proposed    — #711 level 2, from the issue's proposal after the
   #710 panel ran a branch's own command
 - 2026-11-04  accepted    — Session chat, 2026-11-03
+- 2026-12-30  amended     — #1488: a branch can add groups and reviewers but can't
+  remove a reviewer or change a rubric, which `review-panel-from-trunk` now
+  decides. How the commands are read is unchanged
