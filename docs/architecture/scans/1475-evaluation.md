@@ -22,7 +22,7 @@ This is an `evaluation`, the kind of scan file written when a branch runs no pip
 | 5 | Elapsed time, CPU time, and filesystem activity of the cleanup, for one full and one light run | Resolved (finding 5) |
 | 6 | One and three worktrees, and one and four workers | Resolved (finding 4) |
 | 7 | The possible fixes against the five requirements | Resolved (finding 7), with untested options marked |
-| 8 | Whether pytest's existing settings are enough | Resolved: yes, with one limit on setup and teardown errors (finding 6) |
+| 8 | Whether pytest's existing settings are enough | Resolved: yes, with the five limits in finding 6 |
 | 9 | Whether cleanup changed the timings behind #1402's cutoff | Resolved: no evidence that it did (finding 8) |
 | 10 | A recommendation, and what should happen to #943 | Resolved (finding 9) |
 
@@ -57,7 +57,7 @@ Three factors add up:
 
 1. **The suite leaves far more behind.** #936 measured about 300,000 entries for each full run. One now leaves 1,412,127, or 4.7 times as many. The suite grew from 6,067 to about 16,700 tests.
 2. **Old leftovers have to be read from disk.** Uncached entries took 133 microseconds each to delete in finding 1, against 28 cached. About 10 of the 13 seconds were spent waiting for the disk.
-3. **The disk has a limit.** Deleting three folders at once went no faster in total than deleting one, at about 7,000 - 9,400 entries a second (finding 4). Other suites using the disk leave less of that for the cleanup.
+3. **The disk has a limit.** Deleting three folders at once went at about the same rate in total as deleting one, roughly 7,000 - 9,400 entries a second in finding 4. Other suites using the disk leave less of that for the cleanup.
 
 One full run's folder took 143 s to delete during another full run. Two or three such folders, with other suites using the disk, could reach 13 minutes. That last step is an estimate. The 778 s and 812 s runs weren't traced, and we don't know how many entries they deleted.
 
@@ -135,7 +135,7 @@ The setting has five limits:
 2. It doesn't speed up the deletion of folders that already exist. Runs keep paying for those until they're gone, and so do runs beside a branch that doesn't have the setting yet.
 3. A full run with any failure keeps everything that's left when its tests finish, since pytest deletes the run's own folder only when every test passes. That's about 138,000 entries, mostly from the `bundle` fixture, whose files aren't in the tests' own temp folders. At the rates measured here, a later run would take about 14 - 21 s to delete them.
 4. A run that is killed leaves a locked folder for three days. It holds the `bundle` files made so far and the files of the tests that were running, so a full run killed near its end would leave about as much as a failed one.
-5. Another worktree's runs can still delete a failed run's files, but much later. In a small test with the default setting, they were gone after three later runs. With `failed`, they were still there after eight later passing runs, and gone after three that failed or used the default setting. Each full run counts as one of those, since the test in finding 1 starts a pytest run that keeps the default.
+5. It doesn't stop another worktree's runs from deleting a failed run's files. A full run creates two folders, its own and one for the pytest run that the test in finding 1 starts. As a result, the next full run deletes a failed full run's files, with or without the setting. Our second full run did this to the first one. The setting helps only when the later runs are light, pass, and run one at a time: in a small test, the files were still there after eight of those, against three by default.
 
 #### 7. The options compared
 
@@ -143,7 +143,7 @@ The five requirements are: tests stay isolated (1), files from failed tests are 
 
 | Option | Measured effect | 1 | 2 | 3 | 4 | 5 |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Retention policy `failed`** | 143 s becomes about 19 s for each full run | Yes | Yes, except setup and teardown errors, and longer than today | Yes | Yes | Yes |
+| **Retention policy `failed`** | 143 s becomes about 19 s for each full run | Yes | Yes, except setup and teardown errors. Other worktrees can still delete them, as they can today | Yes | Yes | Yes |
 | No change | 143 s for each full run's folder, more when cleanups overlap | Yes | Yes | Yes | Three runs, plus interrupted ones for three days | No |
 | A folder for each worktree (#943) | The same number of files to delete, at the same cost for each file | Yes | Yes, and other worktrees can't delete them | Yes | Three runs for each worktree, so it grows with worktrees | No |
 | A folder for each run, using `--basetemp` | Untested. pytest never deletes a folder with a unique name | Yes | Yes | Yes | No, unless we write our own cleanup | No, it moves to that cleanup |
@@ -159,7 +159,7 @@ The five requirements are: tests stay isolated (1), files from failed tests are 
 #1402 chose two test files as the point where a light run uses four workers. Its timings came from two benchmarks:
 
 1. **The final benchmark was isolated.** It gave each worktree its own temp folder with `PYTEST_DEBUG_TEMPROOT` and emptied it before each batch. No full run's leftovers could reach it, and each version ran the same selections, so any cleanup of its own files applied to both.
-2. **The first timings used the shared folder, and two of them look like a cleanup.** One selection that normally takes 4 s took 36.6 s on one worker, with 13 s of extra CPU time and 19 s of waiting. Another, with two test files, took 105 s on four workers. Two files is the size of the cutoff, so that run matters more, but 12 repeats of it took 6 - 8 s. #1402 had already reported both as outliers with cleanup as the likely cause, and the medians don't depend on them. In every other one-worker run taken alone, elapsed time was never more than a second above CPU time, so those runs show no sign of waiting for the disk.
+2. **The first timings used the shared folder, and two of them look like a cleanup.** One selection that normally takes 4 s took 36.6 s on one worker, with 13 s of extra CPU time and 19 s of waiting. Another, with two test files, took 105 s on four workers. Two files is the size of the cutoff, so that run matters more, but 12 repeats of it took 6 - 8 s. #1402 had already reported both as outliers with cleanup as the likely cause, and the medians don't depend on them. In 67 of the other 68 one-worker runs taken alone, elapsed time was at most a second above CPU time. The last one was 4 s above, on a run of 133 s, so none of them shows a long wait for the disk.
 
 The benchmarks give no reason to change the cutoff. The past run times in the logs, which #1402 used to estimate total savings, can include cleanup, so that estimate is less certain than the cutoff.
 
@@ -171,16 +171,16 @@ Add this line to `[tool.pytest.ini_options]` in `pyproject.toml`:
 tmp_path_retention_policy = "failed"
 ```
 
-- **Saves:** about two minutes of cleanup for each full run in these measurements, and more when cleanups overlap. The run that waits can be a light run. It also removes most of the unpredictability. A light run inherits a full run's files only when that run failed or was killed, and then about a tenth as many.
+- **Saves:** about two minutes of cleanup for each full run in these measurements, and more when cleanups overlap. The run that waits can be a light run. It also removes most of the unpredictability. Once every branch has the setting, a light run inherits a full run's files only when that run failed or was killed, and then about a tenth as many.
 - **Costs:** one line and a full verification run. There's no custom code to maintain, and removing the line undoes it.
-- **Risk:** low. Losing the files after a setup or teardown error is the only diagnostic loss we found, and a failed test's files last longer than they do now.
+- **Risk:** low. Losing the files after a setup or teardown error is the only diagnostic loss we found.
 
 **#943 should be superseded.** It gives two reasons for separate folders:
 
 1. **One worktree pays for another's cleanup.** The larger cost is that so many files are kept at all, and separate folders keep more of them. The setting removes about 90% of them.
-2. **A worktree can lose its last failed run's files to another worktree's runs.** The setting makes this rarer but doesn't rule it out (limit 5 in finding 6). Only a separate folder does.
+2. **A worktree can lose its last failed run's files to another worktree's runs.** The setting doesn't fix this (limit 5 in finding 6), and a separate folder does.
 
-#943 describes the second problem as possible and names no case of it. If one comes up, a separate folder can be proposed for that reason alone.
+We still recommend superseding it, since stalls are the problem #1475 set out to solve, and #943 names no case of lost files. If keeping those files matters to the maintainer, #943 can be narrowed to that reason instead. With the setting on, separate folders would hold few files, so they'd cost little.
 
 We didn't choose removing git's sample hooks because the hooks are 20% of what a full run leaves, and the setting removes about 90%. It could still be added later. Upgrading pytest once 9.2.1 is out is worth doing on its own, since it stops overlapping runs from waiting for the same deletion.
 
@@ -192,7 +192,7 @@ We didn't choose removing git's sample hooks because the hooks are 20% of what a
 | Measured | One full run leaves 1.41 million entries, and deleting them took 143 s |
 | Measured | `failed` leaves about 90% fewer entries when the tests finish and passes the full suite |
 | Measured | Three separate folders hold three times the files, and deleting them at once takes 2.6 times as long |
-| Measured | A failed run's files outlast eight later passing runs with `failed`, and are gone after three by default |
+| Measured | The next full run deletes a failed full run's files, with or without `failed` |
 | Estimated | The 13-minute stalls were two or three full runs' folders, deleted from a busy disk |
 | Estimated | About two minutes of cleanup saved for each full run. The wait is shorter when a full run's inner test pays for it, since the other workers keep going |
 | Estimated | A failed full run costs a later run about 14 - 21 s with the setting on |
