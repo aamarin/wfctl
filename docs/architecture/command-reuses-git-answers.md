@@ -72,9 +72,32 @@ reads `tasks.md` once for all eight pipeline readers, so that two readers in one
 `status` can't disagree about it.
 
 A stricter reading is possible, where every function that needs a value has to
-ask Git itself. Under that reading, this decision and `build_evidence` would
-both conflict with the record. We found nothing in the record that supports it,
-so no amendment is proposed. Accepting this record confirms the first reading.
+ask Git itself. Two parts of the record support it:
+
+1. "On every read" can mean every lookup.
+2. The record explains that a remembered value can't notice when another session
+   changes the worktree, and that only reading again can. A kept answer has the
+   same weakness until the command ends.
+
+We propose the first reading because the record is about values kept between
+commands, such as the `current.md` file it removed. A kept answer lasts for one
+command, and `wfctl status --json` took 460 ms when we measured it. The stricter
+reading would also rule out `build_evidence`.
+
+Accepting this record confirms the first reading. If the maintainer prefers the
+stricter one, this decision conflicts with `session-state-is-re-derived` and
+shouldn't be accepted as written.
+
+### How this fits `review-step-reads-guard-state`
+
+That record requires `wfctl status` and the worktree guard to give the same
+answer for the same branch, using the same files and the same function. Both
+still call the same function and read the same files. The guard asks Git every
+time, while `status` may reuse an answer from earlier in the same command.
+
+The two can differ only when another session changes the branch while `status`
+runs. That can happen today too, since `status` prints what it read a moment
+earlier.
 
 ## Direct baseline
 

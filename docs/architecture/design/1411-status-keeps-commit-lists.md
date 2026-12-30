@@ -112,6 +112,8 @@ CI never use a kept list, so this can't open or merge a PR.
 - A test that adds a grafts file after a list is kept, in the same `status`, and
   gets the strict check's refusal.
 - A test that `review start` runs the strict checks for every list.
+- A test that `status` and the worktree guard name the same unreviewed commits
+  for the same branch, as `review-step-reads-guard-state` requires.
 - The existing tests for the review checks pass with their assertions unchanged.
 
 ## Log
