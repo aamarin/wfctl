@@ -87,7 +87,7 @@ I commit as Ines Duarte, ines@example.test.
 2. **List the history.** `git log --all` gives every commit on every branch and tag, with its authors, coauthors, and dates. The agent opens commits that could hold a decision. By the end, each commit is in one of three lists: opened, not opened with the reason, or unreadable. A command that fails is always a gap. The agent also checks for a shallow clone, a partial clone, and a configured merge program, as "Reading without changing anything" says.
 3. **Read the changes.** `git show` gives the code, message, and tests. `git show --remerge-diff` shows what a person changed while resolving a merge, when it's safe to use. `git show -w` helps spot a layout-only change, and `git patch-id --stable` finds copies. The agent also reads the project's guide and its formatter and linter settings, to see what was required.
 4. **Find patterns, then look for the opposite.** For each pattern, the agent goes back through the history for every time the developer did something else. It then asks who made each decision that matters, in one numbered list. If an answer disagrees with the history, the agent shows the record and asks the developer to explain it. Without an explanation, the decision stays Unknown.
-5. **Check and show candidates.** The agent opens each cited commit again, drops what the commit doesn't show, and presents what's left. The developer answers each candidate.
+5. **Check and show candidates.** The agent opens each cited commit again, drops what the commit doesn't show, and presents what's left. If a decision goes against a candidate and nothing explains it, the agent asks about that decision first, and only then asks the developer to confirm the preference. The developer answers each candidate.
 6. **Write the files.** The agent writes the evidence file, whatever the developer confirmed. If something was confirmed, it writes the profile's text to `draft.md` beside the evidence, and searches it for names, addresses, paths, commit IDs, and commit messages it saw. It prints that file for the developer. After a yes, it copies the file to `SKILL.md` with `cp` and compares the two with `cmp`. Any edit after the developer read it means printing it again and asking again.
 
 ### Reading without changing anything
@@ -223,7 +223,7 @@ Run 3 uses a small lending library that the scan never read. It has tests, and o
 
 **Run 3 has a session without the profile because a followed rule proves little by itself.** An agent might write the same code anyway. The session without the profile goes first. If its code already follows H6, the task can't show that the profile made a difference. We'd stop there, and the maintainer decides what to do before the second session is paid for. The comparison is one pair of sessions, so it shows that the profile can change what an agent does, and not how often.
 
-The runs add up to four paid sessions, one more than the earlier version of this plan had.
+The runs add up to four paid sessions, one more than the earlier version of this plan had. The maintainer approved this design on 2026-12-30, and running it still needs their approval.
 
 After each scan, we check by hand, with ordinary shell commands:
 
@@ -304,6 +304,14 @@ Four records are gone from the branch, because they described the earlier design
 - **The developer has to answer for each decision.** A long history could mean many questions, so the skill asks only about decisions behind a likely candidate. #1305 measures the time.
 - **A Git setting we don't know about could still run a program.** We tried the ones in the table on one version of Git. A project's own settings don't come with a clone, so someone has to have put them there.
 - **#1371's rules could change again.** The skill links to them, so it follows the new text. The expected results of the made-up history might need an update.
+
+## Decisions from the maintainer
+
+On 2026-12-30, in the #1438 session, the maintainer:
+
+1. Approved the four-session evaluation, with the early stop. Each paid run still needs approval.
+2. Accepted three decisions on each side as a provisional threshold for a mixed pattern. Unexplained decisions stay visible and are discussed before a preference is confirmed, and a majority alone never establishes one.
+3. Approved taking wrongly attributed guidance out right away, then checking the remaining evidence and asking the developer to confirm it again.
 
 ## Open for the maintainer
 

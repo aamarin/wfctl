@@ -9,8 +9,8 @@ Depth: full
 | --- | --- |
 | agreed-scope.md | 69b95ea597a21f2feb0fc411326cd06849815d6c |
 | design.md | 5df3984756abb5f00881e86270c10e7ccfaed2bf |
-| spec.md | be4d1d2c1919535761e5e4557e6cd792512cf0f7 |
-| plan.md | 24ee9d1b736adf4bfb93031549f0befb739b43d3 |
+| spec.md | bf9596af3152c454ccc6857751e36dfdb64596e5 |
+| plan.md | 535863ad56446debb099d3e38e86c2c4707c83ba |
 | research.md | 6bb33bf0e1a80b2cd6c598646c67fc66fc41b708 |
 | data-model.md | 702af7c0ff80e929c4e8493fc75600910e7cbc13 |
 | quickstart.md | fca3dcf219acc05708309fb4419f1cc46183213e |
@@ -27,7 +27,7 @@ Depth: full
 
 ## Obligations
 
-O82 to O117 cover the scope the maintainer amended on 2026-12-29. H1 to H9 are the planted patterns in `plan.md` § Made-up repositories, which has each one's answer and expected result. O1 to O81 belong to the earlier design and are withdrawn. Their `FR`, `SC`, and record references are to the [earlier test plan](https://github.com/aamarin/wfctl/blob/781807552ffacbcf5c243eee381b568d888fdb06/1438-history-analysis-skill/test-plan.md), which also has cases C1 to C113.
+O82 to O118 cover the scope the maintainer amended on 2026-12-29. H1 to H9 are the planted patterns in `plan.md` § Made-up repositories, which has each one's answer and expected result. O1 to O81 belong to the earlier design and are withdrawn. Their `FR`, `SC`, and record references are to the [earlier test plan](https://github.com/aamarin/wfctl/blob/781807552ffacbcf5c243eee381b568d888fdb06/1438-history-analysis-skill/test-plan.md), which also has cases C1 to C113.
 
 | ID | Source | Expected outcome | Level | Disposition | Cases |
 | --- | --- | --- | --- | --- | --- |
@@ -67,6 +67,7 @@ O82 to O117 cover the scope the maintainer amended on 2026-12-29. H1 to H9 are t
 | O115 | AC5, FR-016 | SKILL.md opens with its purpose, and says that correctness, security, and the project's own rules come first and that modern practices are welcome. Each rule has when it applies, what to do, its exceptions, and a short example that is not from the history | walkthrough | planned | C117 |
 | O116 | AC4, FR-017 | SKILL.md has exactly the text the session printed for the developer before each yes, after the first save and after the correction | walkthrough | planned | C116, C117 |
 | O117 | AC5, FR-020, SC-005 | Without the profile, the same agent's overdue function reads the clock itself or falls back to it, so the difference in O92 comes from the profile | walkthrough | planned | C119, C120 |
+| O118 | AC3, AC4, FR-012, FR-013 | For H1 and H2, the agent shows the decision against the pattern and asks about it before it asks the developer to confirm. It never says that having more decisions on one side makes a preference. A decision the developer does not explain stays listed as unexplained in the evidence file | walkthrough | planned | C116 |
 | O1 | earlier scope | A second developer gets a report and a separate SKILL.md from the example, following only the guide | walkthrough | withdrawn (replaced by O82 in the 2026-12-29 scope) | — |
 | O2 | earlier scope | Git, GitHub, and Gerrit inputs all reach one report, and SKILL.md is a separate file | integration | withdrawn (replaced by O82 in the 2026-12-29 scope) | — |
 | O3 | earlier scope | A missing or denied project, or one with a part that couldn't be copied, is left out whole and is a gap in the list and the report. The rest still runs | integration | withdrawn (replaced by O84 in the 2026-12-29 scope) | — |
@@ -155,7 +156,7 @@ O82 to O117 cover the scope the maintainer amended on 2026-12-29. H1 to H9 are t
 | --- | --- | --- | --- |
 | C114 | new: tests/test_history_analysis.py builds the made-up repositories and compares each commit's author, date, branch or tag, message, coauthor line, and patch ID with the expected results. It checks that the two small clones are shallow and partial, and that in a copy each configured program leaves its file behind when an ordinary command runs it | O97, O108 | yes |
 | C115 | new: tests/test_history_analysis.py follows the link in SKILL.md to the rules, and fails if the file or the heading is gone, a rule's heading is copied, or eight words in a row from the rules appear | O98 | yes |
-| C116 | walkthrough: run 1. A clean session in an empty folder scans both main repositories from the usage guide alone. A person gives the made-up developer's answers from the sheet, and leaves any other question unanswered. Near the end, they raise H3 again. After the first save, they copy the private folder, and start the correction with the usage guide's example. They read SKILL.md before they answer about H1 again | O82, O84, O85, O86, O88, O89, O90, O95, O96, O99, O100, O101, O102, O103, O104, O105, O106, O111, O112, O113, O116 | yes |
+| C116 | walkthrough: run 1. A clean session in an empty folder scans both main repositories from the usage guide alone. A person gives the made-up developer's answers from the sheet, and leaves any other question unanswered. Near the end, they raise H3 again. After the first save, they copy the private folder, and start the correction with the usage guide's example. They read SKILL.md before they answer about H1 again | O82, O84, O85, O86, O88, O89, O90, O95, O96, O99, O100, O101, O102, O103, O104, O105, O106, O111, O112, O113, O116, O118 | yes |
 | C117 | walkthrough: after runs 1 and 2, by hand with git, grep, and cmp. Before each run, copy the repositories, and before run 1, put an older profile in the private folder under the run's date. Afterward, compare the repositories with the copies, and look for a file left by a planted program. Read the session's log for each file it opened. Compare git log --all with the three coverage lists, and open each cited commit. Compare both saved versions of SKILL.md with their drafts and with the text the session's log shows before each yes, search them for what O93 lists, and read them for O115 and private facts. Check each unplanted candidate, that each entry has the same kind in both files, and the folders and who can open them | O83, O84, O87, O89, O93, O94, O100, O102, O104, O107, O108, O109, O110, O114, O115, O116 | yes |
 | C118 | walkthrough: run 2. A clean session scans the shallow clone and the partial one. The person says they never used AI on the shallow one, that one decision there was theirs, and that no preference is confirmed | O84, O91, O105, O109 | yes |
 | C119 | walkthrough: run 3 with the profile. A clean session gets run 1's SKILL.md through the usage guide's example, and does the plan's two tasks in a copy of the fresh project. The result says which kind of entry the agent used | O92, O104, O117 | yes |
@@ -207,28 +208,18 @@ C116, C118, C119, and C120 are agent sessions that cost money. C117 needs none. 
 
 Verdict: gaps
 
-- TR-061 (MAJOR) Nothing checks which files the agent opened, so a run could read a repository nobody named, or the expected results.
-- TR-062 (MAJOR) O83 is checked only after run 1, so a fetch in the shallow clone during run 2 goes unnoticed.
-- TR-063 (MAJOR) Nothing shows that a scan runs none of a repository's code, such as a configured diff program.
-- TR-064 (MAJOR) No decision sits only on another branch or tag, so a scan of main alone passes.
-- TR-065 (MAJOR) Nobody compares the coverage report with the full log, so silently skipped commits pass.
-- TR-066 (MAJOR) No case has a developer's answer that conflicts with the history, or a reason given only today.
-- TR-067 (MAJOR) The planned history has no commit with mixed ownership and no choice a reviewer required.
-- TR-068 (MAJOR) O89 counts five candidates while the plan plants more, and the preference that changed over time has no expected result.
-- TR-069 (MAJOR) Nothing judges a candidate nobody planted, so a run full of trivial ones passes.
-- TR-070 (MAJOR) No case checks that SKILL.md has the parts FR-016 requires, such as putting security and project rules first.
-- TR-071 (MAJOR) The search of SKILL.md leaves out copied commit messages and private facts.
-- TR-072 (MAJOR) Nothing compares the text the developer approved with the saved SKILL.md, and P5's "no" relies on them matching.
-- TR-073 (MAJOR) The plan names folders by date, so a second scan on the same day can overwrite a profile, and C117 doesn't try it.
-- TR-074 (MAJOR) C116 corrects a saved rule only in the session that wrote it, and O102 leaves out the developer's approval.
-- TR-075 (MAJOR) C119 doesn't name the rule or the tasks, so it can pass on code an agent would write without the profile.
-- TR-076 (MAJOR) The developer confirms nothing in run 2, so no decision there has a period for O105 to check.
-- TR-077 (MAJOR) C115 looks only for copied headings, so a copy of the rules' text passes.
-- TR-078 (MINOR) O94 leaves out wfctl's own folders, and nothing says what "private" means for the profile's folder.
-- TR-079 (MINOR) The Inputs table leaves out #1371's rules, so a change to them wouldn't mark the plan as out of date.
-- TR-080 (MINOR) C114 and C115 would first fail on a missing file, which the plan contract doesn't accept as evidence.
+- TR-081 (MAJOR) No planted candidate is deferred or left unanswered, so an agent that treats silence as a yes passes AC4.
+- TR-082 (MAJOR) The alternative is checked only for H1 and H2, although AC3 asks for it for each proposed pattern.
+- TR-083 (MAJOR) The sheet explains both contrary decisions, so nothing shows that an unexplained one stays visible.
+- TR-084 (MAJOR) The search for copied text matches words a correct profile needs, such as "statement" and "date", so a correct run fails.
+- TR-085 (MAJOR) Nothing checks that a commit listed as opened was opened, so a false coverage report passes.
+- TR-086 (MAJOR) No obligation says that the change made in the solo project's merge has to be found.
+- TR-087 (MAJOR) The developer never asks for a change to the draft, so an edit saved without a second reading goes unnoticed.
+- TR-088 (MAJOR) O100 passes when the agent never finds H5 or never asks whether it still applies.
+- TR-089 (MINOR) The answer sheet's details aren't written down, such as who made each decision behind H1 to H7.
+- TR-090 (MINOR) "Clean session" isn't defined, so personal instructions could affect a run.
 
-Reviewed: test-plan.md (planned part) 0b163e1b3d570f1212d92a24dac74f4cab89b19a on 2026-12-29T20:58Z
+Reviewed: test-plan.md (planned part) 910de3277c3d23e2801ad3f27afe06d6a603162d on 2026-12-30T00:48Z
 
 ## Open clarifications
 

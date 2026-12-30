@@ -122,7 +122,9 @@ The developer gives a coding agent the profile for new work. The agent applies a
   1. A decision that a condition explains is an exception.
   2. If the later decisions go the other way, the preference may have changed. The skill asks which one applies now, and saves neither until the developer says.
   3. If neither explains it and each side has at least three decisions, the pattern is reported as mixed and isn't proposed.
-  4. With fewer than three against it, it's still a candidate. It shows each of them and asks about it.
+  4. With fewer than three against it, it's still a candidate. The skill shows each decision against it and asks the developer about it before it asks them to confirm the preference. If they don't explain it, it stays listed as unexplained.
+
+  Three is a provisional working number and not a measure of confidence, since nobody has validated it. Having more decisions on one side never establishes a preference by itself. Only the developer's answer does.
 - **FR-014**: The developer MUST be able to confirm, narrow, reject, or defer each candidate. They also say whether it still applies, and whether it came from the tools of the time. No answer means deferred. If a rejected idea comes up again in the session, the skill shows the earlier answer instead of proposing it as new.
 
 ### Writing the profile
