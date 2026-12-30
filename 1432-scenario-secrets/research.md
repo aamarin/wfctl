@@ -23,12 +23,12 @@ Measured on this machine on 2026-12-30 with gitleaks 8.30.1 and made-up tokens, 
 - **Decision**: Each value gitleaks reports becomes a known value for this attempt. It's then removed in every form a known secret has, and looked for in Git objects, branch names, and file names the same way.
 - **Rationale**: gitleaks gives the decoded value of a base64 token, and that text isn't in the file. Replacing only the reported text would leave the encoded copy.
 - **Alternatives considered**: Removing by line and column. The joined text doesn't match the original file's lines, and a decoded finding has no exact place.
-- **Checked**: gitleaks doesn't report the markers, such as `GH_TOKEN=REMOVED-SECRET-GH_TOKEN`. If a later version does, the second search finds something and the attempt isn't stored.
+- **Checked**: gitleaks reports a marker in some places, such as a `curl` header, and an ID beside one, such as a commit ID. The reviews found this on 2026-12-30. The second search reads a neutral word in place of each marker, so neither one keeps an attempt from being stored.
 
 ## R4. Chunks in a long input
 
-- **Decision**: No special handling.
-- **Rationale**: gitleaks reads standard input in pieces. We moved a token across the 100 KB mark in 58 steps, both in one long line and across lines, and it found the token every time.
+- **Decision**: The runner sends the text as pieces of up to 24,000 bytes, with a blank line between them. Each piece repeats at least 8,000 bytes of the one before.
+- **Rationale**: gitleaks reads standard input in blocks and misses a token on the edge of one, about every 28,700 bytes. The security review found this on 2026-12-30. Our first trial moved a token only across the 100 KB mark, so it missed it. With the pieces, gitleaks found all of 8,000 made-up tokens at each of 15 offsets. A long word is cut only at every fourth character from its start, since base64 decodes from nowhere else.
 
 ## R5. Git objects that can't be read
 
@@ -51,10 +51,11 @@ Measured on this machine on 2026-12-30 with gitleaks 8.30.1 and made-up tokens, 
 
 - **Decision**: Three sources, read before and after each session:
   1. Claude Code's login file, `.credentials.json`, in `CLAUDE_CONFIG_DIR` or `~/.claude`. Every text value whose field name has one of FR-005's words is a secret, which covers logins that Claude Code keeps for other services.
-  2. The GitHub login: each `oauth_token` in `hosts.yml`, and what `gh auth token` prints, since `gh` can keep the login in the system's keyring. `gh` runs without `GH_TOKEN` and `GITHUB_TOKEN`, which would hide the saved login.
+  2. The GitHub login: each `oauth_token` in `hosts.yml`, and what `gh auth token` prints, since `gh` can keep the login in the system's keyring. The runner also asks for each host and user whose login isn't in the file. `gh` runs without the four variables that can hold a GitHub login, such as `GH_TOKEN`, since those would hide the saved login.
   3. The maintainer's environment, by FR-005's words.
+- **Left out**: a value that's an address with only a host, such as `https://github.com`. Removing it would change every address on that host.
 - **Rationale**: The login file here has `accessToken` and `refreshToken`, and `hosts.yml` has `oauth_token`. We read only the field names.
-- **When a source can't be read**: a login file that isn't valid JSON, a `hosts.yml` that can't be opened, or a `hosts.yml` that names a user when neither place gives a token.
+- **When a source can't be read**: a login file that isn't valid JSON, a `hosts.yml` that can't be opened, or a `hosts.yml` that names a user when neither place gives that user's token. The runner asks `gh` about a host with only settings, and no answer doesn't stop a run. A line in a layout `gh` doesn't write always does.
 
 ## R9. Temporary files outside the attempt's folder
 
@@ -71,7 +72,7 @@ Measured on this machine on 2026-12-30 with gitleaks 8.30.1 and made-up tokens, 
 ## R11. Push addresses
 
 - **Decision**: `git remote get-url --push --all` for each remote, plus any address written directly in `remote.pushDefault`, `branch.<name>.pushRemote`, or `branch.<name>.remote`. Each one must be a `github.com` address in HTTPS or SSH form, and `gh repo view <owner>/<repo> --json visibility` must answer `PRIVATE` within 30 seconds.
-- **Rationale**: Git applies its rewrite rules in `get-url`, and those three settings can hold an address that no remote has.
+- **Rationale**: Git applies its rewrite rules in `get-url`, and those three settings can hold an address that no remote has. For those, the runner applies the longest matching `pushInsteadOf` rule itself, since no Git command shows it.
 - **Consequence**: An SSH host alias stops the run, since the runner can't tell where it leads.
 
 ## R12. gitleaks in CI and on a developer's machine

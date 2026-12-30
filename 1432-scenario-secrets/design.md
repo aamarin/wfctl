@@ -130,7 +130,7 @@ The check runs once for each run. The push happens later, when a session ends, s
 | Source | Variables |
 | --- | --- |
 | Kept from the maintainer's environment | `PATH`, `LANG`, `LC_ALL`, `LC_CTYPE`, `TZ`, `USER`, `LOGNAME`, `SHELL`, `TERM` |
-| Set by the runner | `HOME`, `XDG_STATE_HOME`, `TMPDIR`, `GH_CONFIG_DIR`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`, `WFCTL_AGENT`, `WFCTL_SESSION_ID`, `WFCTL_RESTART_THRESHOLD` |
+| Set by the runner | `HOME`, `XDG_STATE_HOME`, `TMPDIR`, `CLAUDE_CODE_TMPDIR`, `GH_CONFIG_DIR`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`, `WFCTL_AGENT`, `WFCTL_SESSION_ID`, `WFCTL_RESTART_THRESHOLD` |
 | Set for the session only, and not for build commands | `CLAUDE_CODE_OAUTH_TOKEN` |
 
 ## Finding a secret (AC2)

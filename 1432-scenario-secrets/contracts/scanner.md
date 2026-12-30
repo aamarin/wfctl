@@ -24,11 +24,7 @@ An error from gitleaks is never printed, since it could quote the text.
 
 ## The test before each attempt
 
-The runner builds a made-up GitHub token and searches three texts. The first two must each give the token, and the third must give nothing:
-
-1. The token by itself.
-2. The token beside `gitleaks:allow`.
-3. A sentence with no token.
+The runner builds 1,500 made-up GitHub tokens and searches one text, which has an ordinary line, the tokens, and `gitleaks:allow`. The answer must be exactly those tokens. There are enough of them to fall on the edge of each block gitleaks reads.
 
 Any other answer, or a missing gitleaks, stops the run.
 

@@ -40,7 +40,8 @@ Out of scope:
 1. An agent that prints secrets outside the live scenarios, which #866 covers.
 2. Whether the state folder's remote is private, which #1358 covers.
 3. Exported conversations and logins copied when a worktree is removed, which #1404 covers.
-4. A secret in a form nobody can recognize, such as one the agent has rewritten. The documentation says this can still get through.
+4. Secrets that any other program writes to the state folder, which #1490 covers.
+5. A secret in a form nobody can recognize, such as one the agent has rewritten. The documentation says this can still get through.
 
 Dependencies: this waits for the runner to merge in #1245's next PR. **No live scenario runs until this issue is done,** including #1245's first run of all eleven, its reruns for #1190, and #1181's pilot.
 
@@ -50,7 +51,7 @@ Dependencies: this waits for the runner to merge in #1245's next PR. **No live s
 - Verified: the runner drops variables by prefix and passes the rest (`_DROPPED` in `live_scenarios/fixtures/_repository.py` on #1245's branch at 7b9da665, 2026-12-28).
 - Verified: the trace keeps up to 65,536 characters of each argument, with nothing removed (`RECORDER` in `live_scenarios/_starts.py`, same commit and date).
 - Verified: a Claude Code login token stays in the session's environment if the user has set one, since the session needs it to sign in (same commit and date).
-- Assumed: replacing a secret with a marker doesn't change a check's result. If a check gives a different result on a saved example with a marker in it, this is wrong.
+- Verified: replacing a secret with a marker can change a check's result. It did in 40 of 1,947 comparisons on the saved examples (2026-12-29). A check whose result changes waits for the maintainer.
 
 Constraints:
 
@@ -71,3 +72,8 @@ Constraints:
 - #1245, the runner and the live runs that wait for this.
 - `docs/architecture/scenario-results-kept-with-state.md`, the record that puts results in the state folder.
 - #1424 and #1425, the other work some scenarios wait for.
+
+## Changes since filing
+
+2026-12-30: checking the rest of the state repository moved to #1490, and the premise about markers was corrected (https://github.com/aamarin/wfctl/issues/1432#issuecomment-8234554381).
+

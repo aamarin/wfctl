@@ -15,7 +15,7 @@ Depth: full
 | quickstart.md | eb8c08dc606502a8adb1c6ef07eb03300f49e4f2 |
 | contracts/cli.md | 4b880025a484ea92d41f45db4bde5b85a4d17710 |
 | contracts/scanner.md | 2a6952d1093ba3f6faf8ac12eca7798fcc31b6b6 |
-| agreed-scope.md | 46a9d5ae3f732c6a61482fe9062ca3afacf81e01 |
+| agreed-scope.md | 233f5ee0a3721c09220699c558c92e7ea1a3212a |
 | docs/architecture/scenario-secrets-removed-first.md | 3cb20fd005b1ebcd8834d1daabe8034a6a2b2495 |
 | docs/architecture/scenario-results-kept-with-state.md | 83732571760678a0c170becda2e9be3ad8bcd755 |
 | docs/architecture/design/1432-clean-finished-attempt.md | 3f9f02054179a6e8a5ca035a1295e4a9f8a2197d |
@@ -296,6 +296,127 @@ T017: we broke the search in the three ways TR-028 names, without committing it,
 
 4. **Everything:** `uv run wfctl verify` passed at e5ff6e1b, which includes `main` as of 8e32f550. All 17,013 tests passed in 36 minutes, while other worktrees ran tests too. `uv run wfctl doctor` reported the installed skills as current.
 
+### Added after the first security review
+
+Two reviewers reported 12 findings, 9 of them different. Each fix has a test that failed at 9b51cd38, before the fix.
+
+| What was missed | Test | Passes since |
+| --- | --- | --- |
+| A token on the edge of a block gitleaks reads | `test_a_token_is_found_wherever_it_falls_in_a_long_text` | b1f8742b |
+| Text that starts like a program or a PDF | `test_text_that_starts_like_a_program_is_searched_too` | b1f8742b |
+| Bytes after an archive's end, a Git bundle, a pack with no index, unfinished packs and pushes, SHA-256 repositories, zlib, and old LZMA | `test_a_file_nobody_can_open_keeps_the_attempt_from_being_stored`, 9 new cases | cd28b01b |
+| A comment in an archive's header | `test_a_secret_in_git_or_in_a_name_keeps_the_attempt_from_being_stored`, 1 new case | cd28b01b |
+| A token after an escaped line break in the record of started programs | `test_a_token_after_a_break_in_a_programs_argument_is_removed` | cd28b01b |
+| The file behind a stored link | `test_a_stored_link_stays_a_link` | cd28b01b |
+| A failed Git command, and a login for only another GitHub server | `test_a_destination_that_is_not_private_starts_nothing` | b55729ec |
+| Claude Code's own temporary folder | `test_a_session_gets_the_listed_variables_and_no_others` | 952f1441 |
+
+The code review then reported 17 findings, 12 of them different, and one was a BLOCKER. Both reviewers confirmed PR-041 and PR-039. One confirmed PR-040, and the other didn't, because an address with no path still changed every address of the same host. Each fix to the code has a test that failed at 6b9aed1e.
+
+| What was missed | Test | Passes since |
+| --- | --- | --- |
+| BLOCKER: an encoded login with text in front of each line, such as line numbers or a diff's plus signs | `test_an_encoded_login_is_removed_whatever_starts_each_line`, 72 cases | 8b2a19c2 |
+| PR-040: an address with no path in the login file | `test_a_plain_address_in_the_login_file_leaves_other_addresses_alone`, 2 new cases | 8b2a19c2 |
+| A piece of a GitHub login from a variable | `test_a_piece_of_a_login_from_a_variable_is_removed` | 8b2a19c2 |
+| A second GitHub login that can't be read | `test_one_readable_login_does_not_hide_another_that_cannot_be_read` | 8b2a19c2 |
+| A gzip file's name, and text after a leftover Git object | `test_a_secret_in_git_or_in_a_name_keeps_the_attempt_from_being_stored` and `test_a_file_nobody_can_open_keeps_the_attempt_from_being_stored`, 3 new cases | 8b2a19c2 |
+| A marker that gitleaks reports, which threw away a clean attempt | `test_a_marker_is_not_taken_for_a_secret` | 8b2a19c2 |
+| The new ID of a changed gzip or tar file | `test_a_changed_compressed_file_gets_its_new_id_too` | 8b2a19c2 |
+| A push address that a rule for pushes rewrites | `test_a_destination_that_is_not_private_starts_nothing`, 1 new case | aba1d48c |
+| The token of a session whose login was renewed twice | `test_the_token_a_session_got_is_removed_after_the_login_was_renewed_twice` | 13a08d9b |
+| A cost that was too low after a later message broke | `test_the_cost_is_unknown_when_a_later_message_breaks` | 13a08d9b |
+
+The other two were about the docs. `_destination.py` is a third new module, which `plan.md` doesn't name. It holds the privacy check that the plan puts in `_cli.py`.
+
+The second security review reported 6 findings, 4 of them different, and none was a BLOCKER. We reassessed the three rules they broke before we fixed them. The tests and the fixes are both in 6320f723, and each test failed against 5a8335ec.
+
+| What was missed | Test |
+| --- | --- |
+| A login in the output of `xxd`, `hexdump -C`, or `od -tx1` | `test_a_login_in_a_hex_dump_is_removed`, 36 cases |
+| A token in a line of base64 with more than 24,000 characters | `test_a_token_is_found_anywhere_in_a_long_encoded_line` |
+| A token right after a written-out line break, outside the record of started programs | `test_a_token_after_a_break_somebody_wrote_out_is_removed` |
+| Compressed data that was cut off or damaged | `test_a_file_nobody_can_open_keeps_the_attempt_from_being_stored`, 2 new cases |
+
+The accepted testing policy requires the failing tests in a commit before the fixes, and here they're in the same one. The second code review found this. Splitting the commit then would have changed commits that were already reviewed. The PR body names this exception, and the maintainer decides on it.
+
+The second code review reported 10 findings, 5 of them different, and none was a BLOCKER. Both reviewers confirmed PR-040, so all three findings from the plan review are settled. Each code fix has a test that failed at 174c9d1d and passes since 5495790a.
+
+| What was wrong | Test |
+| --- | --- |
+| An ID beside a marker kept a clean attempt from being stored | `test_a_marker_is_not_taken_for_a_secret`, 10 new cases, and `test_a_login_in_a_hex_dump_leaves_an_attempt_that_can_be_stored` |
+| A recommendation couldn't quote a marker | `test_a_recommendation_can_quote_a_marker` |
+| A GitHub host with a setting and no user stopped every run | `test_a_host_with_only_a_setting_has_no_login_to_look_for` |
+| A 10 MB line of hexadecimal took over a gigabyte of memory | `test_a_long_line_of_hexadecimal_takes_little_memory` |
+
+The third security review approved, with 4 minor findings. We reassessed the reader for GitHub's login file before we changed it a third time. Each code fix has a test that failed at 7185e660 and passes since cf58b5c0.
+
+| What was wrong | Test |
+| --- | --- |
+| A token right after a terminal color code | `test_a_token_after_a_color_code_is_removed` |
+| A GitHub host left out with no error | `test_a_login_of_a_host_with_no_user_is_asked_for` and `test_a_layout_nobody_can_read_stops_the_run_beside_a_readable_login` |
+| A token right after a marker in a recommendation | `test_a_recommendation_that_was_not_searched_is_never_saved`, 1 new case |
+
+The third code review reported 5 findings, one of them a WARNING. We reassessed how the search reads a text, and one function now gives every reading for both an attempt and a note. Each case that wasn't already covered failed at 44d4b496, and all of them pass since 78fac3e1.
+
+| What was wrong | Test |
+| --- | --- |
+| A token right before a color code, or beside one that somebody wrote out | `test_a_token_between_color_codes_is_removed` |
+| A token with a color code in the middle | `test_a_token_with_a_color_code_inside_keeps_the_attempt_from_being_stored` |
+| A note was searched in fewer ways than an attempt | `test_a_recommendation_that_was_not_searched_is_never_saved`, 3 new cases |
+
+The fourth security review reported 6 findings, 3 of them different. The first was a regression from 78fac3e1, so the maintainer approved the next fix and added review rounds. Of the 19 new cases, 17 failed at 51c9bf9d, and all of them pass since 56d03817.
+
+| What was wrong | Test |
+| --- | --- |
+| A token beside the word it replaced in a colored word diff | `test_a_token_that_replaced_another_word_in_a_colored_diff_is_removed` |
+| A token beside another terminal code | `test_a_token_beside_another_terminal_code_is_removed` |
+| A GitHub login under a quoted name, or with no value | `test_a_github_login_under_a_quoted_name_is_read` and `test_a_github_login_with_no_value_cannot_be_read` |
+
+The fifth security review reported 6 findings, all about colored text and word diffs, and one was a regression from 56d03817. The maintainer paused the fixes and asked for a reassessment, so the runner no longer reads that output. Each new case failed at 8ca2286e, and all of them pass since 81ab32f9.
+
+| What changed | Test |
+| --- | --- |
+| A transcript leaves out a whole output with a terminal code or a word diff | `test_a_diff_the_search_cannot_read_is_left_out`, `test_output_with_a_terminal_code_is_left_out`, and `test_only_the_affected_part_of_a_transcript_is_left_out` |
+| Any other file with such output keeps the attempt from being stored, with its own reason and the cost | `test_output_that_cannot_be_left_out_keeps_the_attempt_from_being_stored` and `test_an_attempt_with_output_nobody_can_search_keeps_only_its_reason_and_cost` |
+| A check that needs the missing output waits for the maintainer, and a recheck gives the same result | `test_a_check_that_needs_output_that_was_left_out_waits_for_a_person` |
+| Ordinary output stays byte for byte | `test_ordinary_output_is_kept_as_it_is` |
+| A session gets plain text unless a command asks for color | `test_a_session_gets_plain_text_unless_a_command_asks_for_color` |
+| gitleaks no longer reports a name in Claude Code's list of features | `test_a_list_of_claude_features_holds_no_secret`, `test_a_token_beside_claude_s_features_is_still_found`, and `test_a_password_that_looks_like_a_feature_is_still_found` |
+
+We ran 249 made-up cases through three versions. The first leaked count is the regression, and the two leaks left are a login the agent split into groups of 8 characters, which the threat model accepts.
+
+| Version | Secret stored | Refused | Stored with the secret or output removed | Stored whole |
+| --- | --- | --- | --- | --- |
+| 56d03817, which read colored text | 99 | 13 | 124 | 13 |
+| Refusing every attempt with such output | 2 | 172 | 67 | 8 |
+| 81ab32f9 | 2 | 9 | 230 | 8 |
+
+Turning color off by itself changes none of these cases, since each one forces color or already holds the codes. Claude Code runs commands without a terminal, where `git`, `grep`, `ls`, `pytest`, `ruff`, `jq`, and `wfctl` printed no color even before this. In a terminal, the three settings together turned it off for all of them. `git diff --color=always`, `--color-words`, `git -c color.ui=always`, `grep --color=always`, `pytest --color=yes`, `jq -C`, and `printf` still print it.
+
+In the 32 transcripts from #1190 (25 MB), nothing is left out and gitleaks reports nothing. We then put four kinds of made-up token in each transcript's list of features, in two places, and all 256 were found. The saved examples and the starting repositories of all 12 scenarios are unchanged too.
+
+The sixth security review found one material defect, which 81ab32f9 caused, and 4 minor ones. A file with one byte that isn't text skipped the check for terminal codes, so a log with such a byte could be stored with a key in it. The maintainer approved the fix, on the condition that no file skips the check because of its name, extension, or place. 51 of the new cases failed at f3eb3f4c, and all of them pass since 48b0621c.
+
+| What changed | Test |
+| --- | --- |
+| One odd byte doesn't turn off the check, in a changed file, a commit, or error output | `test_one_odd_byte_does_not_turn_off_the_check_for_codes` and `test_half_a_character_does_not_turn_off_the_check_for_codes` |
+| No name or folder hides a file from the check | `test_no_name_or_place_hides_a_file_from_the_check_for_codes` |
+| Files that Python or Git can make again aren't saved | `test_a_file_a_program_can_rebuild_is_not_saved` |
+| Only bytes that Git wrote are skipped, and those files are still searched for secrets | `test_a_listing_is_trusted_only_for_the_ids_of_objects_it_names`, `test_a_listing_is_still_searched_for_secrets`, and `test_a_changed_pack_index_is_checked_like_any_file` |
+| An emoji in a program's argument doesn't lose the attempt | `test_an_emoji_in_a_programs_argument_is_kept` |
+
+The 249 made-up cases give the same result for each case as 81ab32f9, once the trial packs its repositories the way the runner does. All 12 starting repositories are stored with nothing removed. The cost is that an attempt where the agent makes an image or another binary file is usually lost. We haven't measured how often that happens.
+
+The planning files in `research.md` and `tasks.md` now have the changed rules. `plan.md` § Risks, item 3 still says that an encoded piece of a login can stay. A piece with 20 characters of base64 or 28 of hexadecimal is now removed.
+
+1. The test for the last row of the first table shows only that the variable is set. The first approved live run also has to confirm that nothing from the session stays under `/tmp`, so that check joins C32.
+2. gitleaks ignores a token that ends in "null" or holds "false", in any letter case. We measured this at about one random token in 600,000, and we didn't work around it.
+3. Cleaning and searching 10 MB now takes 24.7 seconds for random text and 10.8 seconds for source code.
+
 ### A real login in a test run
 
 On 2026-12-30, the older runner tests ran with the new runner before they had a made-up login. The runner read the login on the maintainer's machine and gave the short-lived token to the stand-in `claude`, which writes its environment to a file in pytest's temporary folder. That folder was private to the maintainer's account, isn't in the state folder, and was already deleted when we looked. A search of the remaining test folders' stand-in logs and of the session's own files found no login. No real session started. Since 1c140a1e, every live scenario test gets a made-up login by default, and `test_no_live_scenario_test_can_find_a_real_login` checks it.
+
+That fix left a gap, which we found later the same day. A lookup with no settings to follow still went to the real home folder. No test did that, so no login was read a second time. Since 2059acdc, each test also gets a made-up home folder. `test_a_live_scenario_test_cannot_reach_the_login_of_whoever_runs_it` puts a made-up login in each place a machine keeps one, sets up a test the usual way, and finds none of them from the runner or from a program it starts. It failed at 8ca2286e.
+
+The token was short-lived and never left the machine as far as we can tell. We can't prove that nobody read the folder before it was deleted.
