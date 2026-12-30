@@ -220,16 +220,16 @@ This is the only time a saved profile changes. A new scan always writes to a new
 
 ## Read without changing anything
 
-Some Git commands that look harmless run a program that the repository's settings name, or download what a clone left out. Write every command this way:
+Some Git commands that look harmless run a program that the repository's settings name, or download what a clone left out. Settings can also hide a change or print another author, with no error. Write every command this way:
 
 ```bash
-GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 git --no-pager -C <repository> -c core.fsmonitor=false -c core.quotePath=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate log --all --no-show-signature --no-ext-diff --no-textconv --
-GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 git --no-pager -C <repository> -c core.fsmonitor=false -c core.quotePath=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate show --no-show-signature --no-ext-diff --no-textconv <commit> --
+GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 git --no-pager -C <repository> -c core.fsmonitor=false -c core.quotePath=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c log.mailmap=false -c log.showRoot=true log --all --no-color --no-show-signature --no-ext-diff --no-textconv --
+GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 git --no-pager -C <repository> -c core.fsmonitor=false -c core.quotePath=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c log.mailmap=false -c log.showRoot=true show --no-color --no-show-signature --no-ext-diff --no-textconv <commit> --
 ```
 
-Copy the whole line each time, since every part of it stops a program, a download, or a write.
+Copy the whole line each time, since every part of it stops a program, a download, a write, or a wrong answer.
 
-1. **Options** go right after `--no-textconv`, such as `--format` or `-w`. Never add `--show-signature`, `--ext-diff`, `--textconv`, `--submodule`, `--remerge-diff`, or `--output`, and never put a placeholder that starts with `%G` in a format.
+1. **Options** go right after `--no-textconv`. Use only these: `'--format=<format>'`, `-w`, `-m`, `-p`, `--stat`, `--name-only`, `-n <number>`, `--skip=<number>`, and `--max-parents=0`. Others can start a program or write a file. In a format, use `%an` and `%ae` for the author, and never a placeholder that starts with `%G`.
 2. **A path** goes after the last `--`, in single quotes. Before it, Git reads a name that starts with a dash as an option, and that option can write over a file. If a name has a single quote in it, or Git prints it in double quotes, keep it out of your commands, and name it in the coverage.
 3. **A commit** is always its full ID. Never use the name of a branch or a tag.
 
