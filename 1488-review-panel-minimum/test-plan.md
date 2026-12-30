@@ -16,8 +16,8 @@ Depth: full
 | contracts/cli.md | 9adccce054b23332e54e436391aa669b31003418 |
 | agreed-scope.md | 2f74e728975a81c2b279f5948078f334a07ae44b |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
-| docs/architecture/review-panel-from-trunk.md | a37623bb950ce8403fcfe63b6d100f9a3dd7809b |
-| docs/architecture/review-commands-from-trunk.md | b997607b7b3446f90328f1c53e50b8e100c6f12c |
+| docs/architecture/review-panel-from-trunk.md | 597445f8dd1af58216a214ff88ed0e603a9ab49d |
+| docs/architecture/review-commands-from-trunk.md | 943c104e9b83e3870bf595b1ed3d9906331a88d5 |
 | docs/architecture/local-review-overrides.md | 16309318b1c290e733d6abbf33aec7b6af7c99e1 |
 | docs/architecture/design/1488-minimum-before-overrides.md | 43be294647983d4589ac2f6e51482766e295e69a |
 | docs/architecture/design/1488-run-saves-trusted-skills.md | 04c44a218808c86231df1517cc1cb77b9013a726 |
@@ -171,7 +171,20 @@ None.
 
 ## Assessment
 
-Pending: plan review hasn't assessed this plan yet.
+Verdict: gaps
+
+- TR-001 (BLOCKER) No case covers the refusal when a trusted rubric links to a skill with no trusted copy.
+- TR-002 (MAJOR) Only the missing-program refusal is checked for writing no run and using no round.
+- TR-003 (MAJOR) The link check stops at the rubric's own files, and no case covers the forms that must stay unchanged.
+- TR-004 (MAJOR) No case shows the trunk's version of a shipped skill replacing the package's as a whole.
+- TR-005 (MAJOR) The list of existing tests keeps one result that contradicts FR-020, and misses tests that change.
+- TR-006 (MAJOR) No case covers a trunk whose `wfctl.json` doesn't list the group while the branch asks for less.
+- TR-007 (MAJOR) The edit to `threat-model.md` under `wfctl/agents/` isn't under Policy and has no walkthrough.
+- TR-008 (MINOR) C23 and C34 can't fail first as written.
+- TR-009 (MINOR) Six cases leave out part of the outcome their obligations or sources state.
+- TR-010 (MINOR) O9 and O15 don't list C38, and no obligation names SC-001 or SC-002.
+
+Reviewed: test-plan.md (planned part) 61bcbee8a9a82c1d241a213ae7ee22d00c732e32 on 2026-12-30T22:45Z
 
 ## Open clarifications
 
