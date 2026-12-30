@@ -204,7 +204,7 @@ def _findings_in(versions: Sequence[_records.Report]) -> list[str]:
     correction can add one or drop one, so a version is left out only when its
     findings are the same as in the one before it."""
     shown: list[str] = []
-    before: list[str] = []
+    before: list[str] | None = None
     for one in versions:
         lines = [line for line in one.text.splitlines() if re.match(r"### PR-|- (?:Priority|Status):", line)]
         if lines != before:
