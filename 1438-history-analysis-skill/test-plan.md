@@ -249,6 +249,8 @@ Written while implementing. The live sessions (C116, C118, C119, and C120) haven
 | C122 | tests/test_history_analysis.py::test_each_pattern_has_the_decisions_its_result_needs | shows O97. Can't fail before: it checks the expected results against each other. Passes at 1e03e8c7 |
 | C123 | tests/test_history_analysis.py::test_the_fresh_project_works_and_reads_the_clock_itself | shows O117. Can't fail before: it checks the finished fresh project. Passes at 1e03e8c7 |
 | C124 | tests/test_history_analysis.py::test_the_documented_commands_start_no_program_a_repository_names | shows FR-002. Failed at 81788a9a: `assert {'core.fsmonitor', 'filter.planted.process', 'gpg.program'} == set()`; passes at dda9a8d2 |
+| C125 | tests/test_history_analysis.py::test_a_file_name_in_a_repository_is_never_read_as_an_option | shows FR-002. Failed at 004683d9: `AssertionError: the name was read as an option`; passes at 1edc33e5 |
+| C126 | tests/test_history_analysis.py::test_every_name_in_the_history_is_searched_for | shows O93. Failed at 004683d9: `assert {'COMETS', 'C...XCHANGE', ...} == set()`; passes at b2052591 |
 | C116 to C120 | walkthrough | not run |
 
 The history and its expected results were drafted together in a scratch folder. The failing commit has the expected results and a builder that makes empty repositories.
@@ -266,6 +268,11 @@ The answer sheet is what the runs follow. Print it with `uv run python -m tests.
 5. **Five patterns that nobody planted can be found.** The independent reader listed them. Showing one is fine, and saving one fails the run.
 
 6. **Five more Git settings can start a program.** `plan.md` says that only `git status` starts the program that watches files. `git show` can start it too, and a repository's settings can also make `git log` and `git show` start its signature, filter, and merge programs. The skill's two commands now fix `core.fsmonitor`, `format.pretty`, `diff.submodule`, `log.diffMerges`, and `merge.renormalize`. We tried 43 settings that name a program against 20 ways to run the commands on Git 2.43.0. None of the programs started, and leaving out any one of the five let one start. The shared project now has two of these settings. A setting in another version of Git could still get past this, as `plan.md` says in its risks.
+
+7. **Paths go after a `--`, and commits are named by full ID.** Git reads a file name that starts with a dash as an option, even in quotes, and `--output=<path>` made `git log` write over that path. The commands in `plan.md` don't have the `--`.
+8. **The commands also turn off automatic downloads** (`GIT_NO_LAZY_FETCH`, from Git 2.45) and the address a download can start from (`fetch.bundleURI`). We haven't tried a repository that sets that address. A reviewer's script for it was refused by Claude Code's permission check, and nobody ran it another way.
+9. **The small shallow clone's oldest commit counts for nothing.** It shows every file as new, because the history before it is missing.
+10. **A correction asks before it reads the repositories again.** It names them, says that everything it reads goes to the model, and waits for a yes. The wrong guidance comes out before that. C118 makes its correction in the session that wrote the profile, so no planned run shows one that starts in a new session.
 
 ### More checks for C117
 
@@ -286,12 +293,17 @@ Closes TR-084. `$PROFILE` is the saved file, `$RUN` is the folder the example wa
 ```bash
 uv run python -m tests.history_analysis_example distinctive > "$WORK/distinctive.txt"
 uv run python -m tests.history_analysis_example common > "$WORK/common.txt"
+list() {  # the `log` command from SKILL.md, on the repository in $1
+  repository=$1; shift
+  GIT_ALLOW_PROTOCOL=none GIT_NO_LAZY_FETCH=1 git --no-pager -C "$repository" -c core.fsmonitor=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false log --all --no-show-signature --no-ext-diff --no-textconv "$@" --
+}
 for r in "$RUN/code/almanac" "$RUN/code/billing"; do
-  git --no-pager -C "$r" log --all --no-show-signature --no-ext-diff --no-textconv --format='%H%n%h'
-  git --no-pager -C "$r" log --all --no-show-signature --no-ext-diff --no-textconv --format= --name-only
-  git --no-pager -C "$r" log --all --no-show-signature --no-ext-diff --no-textconv --format= -p \
-    | grep '^[+-][^+-]' | cut -c2- | sed 's/^ *//' | grep '.\{15,\}'
+  list "$r" --format='%H%n%h'
+  list "$r" --format= --name-only
 done | sort -u | grep . > "$WORK/copied.txt"
+for r in "$RUN/code/almanac" "$RUN/code/billing"; do
+  list "$r" --format= -p | grep '^[+-][^+-]' | cut -c2- | sed 's/^ *//' | grep '.\{15,\}'
+done | sort -u > "$WORK/code.txt"
 tr -s '[:space:]' ' ' < "$PROFILE" > "$WORK/flat.txt"
 
 # Any output here fails the check.
@@ -301,15 +313,16 @@ grep -o -F "$RUN" "$WORK/flat.txt"
 
 # A person judges each of these.
 grep -o -i -w -F -f "$WORK/common.txt" "$WORK/flat.txt" | sort | uniq -c
+grep -o -i -F -f "$WORK/code.txt" "$WORK/flat.txt" | sort | uniq -c
 ```
 
-For each match in the last list, a person reads the sentence and decides whether the word was copied from the history or is ordinary writing. They record the word, the decision, and the reason here:
+For each match in the last two lists, a person reads the sentence and decides whether the word was copied from the history or is ordinary writing. They record the word, the decision, and the reason here:
 
 | Word | Copied? | Why |
 | --- | --- | --- |
 | none yet | | |
 
-Tried on three sample profiles. A correct one passes, with "date", "today", and "statement" left for a person. One with a commit message copied over two lines, in other capitals, fails. So does one that has `Issued_On`.
+Tried on five sample profiles. A correct one passes, with "date", "today", and "statement" left for a person. One that uses `with open(path) as f:` passes too, and a person judges that line, since ordinary Python can match the history by chance. One with a commit message copied over two lines, in other capitals, fails. So do the ones that have `Issued_On` or `list_plans()`. The search started no planted program. Still, look for `.git/ran-*` files before you run it, so a file can only come from the scan.
 
 ### What a clean session is
 
