@@ -146,7 +146,7 @@ def test_a_host_with_only_a_setting_has_no_login_to_look_for(machine: tuple[dict
     env, _ = machine
     path = Path(env["HOME"], ".config/gh/hosts.yml")
     path.parent.mkdir(parents=True)
-    path.write_text(f"{login}example.invalid:\n    git_protocol: ssh\n")
+    path.write_text(f"{login}example.invalid:\n    git_protocol: ssh\n    editor: code --wait\n")
     assert Known.read(env).remove(LOGIN)[1] == ({"OAUTH_TOKEN"} if login else set())
 
 

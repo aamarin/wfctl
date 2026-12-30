@@ -123,7 +123,7 @@ Sometimes nothing from an attempt is saved. The report then gives the reason and
 1. A secret the agent split, encrypted, or rewrote, such as one it reversed.
 2. A token in a format gitleaks doesn't know, when the run has no value to compare it with.
 3. A piece of a login that's shorter than that, such as in a hex dump with fewer than 14 bytes on each line.
-4. A login in an encoding the run doesn't look for, such as base32 or the output of `od -c`.
+4. A login in an encoding the run doesn't look for, such as base32 or the output of `od -c`, `od -x`, `xxd -i`, or `hexdump` with no option.
 5. Any piece of another secret. Only its whole value is removed, so an encoded one gets through in a hex dump, or when a listing or a diff puts text in front of each of its lines.
 6. A secret with fewer than 8 characters, since removing it would also remove ordinary text.
 

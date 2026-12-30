@@ -114,8 +114,9 @@ _GZIP = b"\x1f\x8b"
 # a file anywhere else, so a compressed one keeps the attempt from being stored.
 _LOOSE = re.compile(r"[0-9a-f]{2}/[0-9a-f]{38}")
 _PACK = re.compile(r"(pack/pack-[0-9a-f]{40})\.pack")
-# A line break or a tab that somebody wrote out, such as in `printf 'one\ntwo'`.
-_WRITTEN_BREAK = re.compile(r"\\+[nrt]([^\s\\]{16,})")
+# A line break or a tab that somebody wrote out, such as in `printf 'one\ntwo'`,
+# or a terminal's color code. The letter at its end touches the next word.
+_WRITTEN_BREAK = re.compile(r"(?:\\+[nrt]|\x1b\[[0-9;]*[A-Za-z])([^\s\\\x1b]{16,})")
 _STRACE = re.compile(r"\\([0-7]{1,3}|.)")
 # Changing one of these would change a branch or a file name with it.
 _GIT_NAMES = ("HEAD", "packed-refs", "index")
@@ -354,7 +355,7 @@ def _encode(text: str) -> bytes:
 def _read_as(text: str) -> Iterator[str]:
     """The text, and what the strings of any JSON in it say. A token pattern can
     miss a value that's written with JSON's escapes, or one that the letter of
-    a written-out line break touches."""
+    a written-out line break or a color code touches."""
     yield text
     inside = list(_strings(text, 3))
     if inside:

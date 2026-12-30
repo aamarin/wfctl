@@ -189,8 +189,10 @@ def marker(name: str) -> str:
 
 def without_any_marker(text: str) -> str:
     """The same as `Known.without_markers`, for a text whose markers can come
-    from any attempt."""
-    return re.sub(marker("[A-Z0-9_-]+"), _NO_SECRET, text)
+    from any attempt. A secret can touch a marker, so what reads as its name
+    is searched too."""
+    any_marker = re.compile(marker("([A-Z0-9_-]*[A-Z0-9])"))
+    return "\n\n".join([any_marker.sub(_NO_SECRET, text), *any_marker.findall(text)])
 
 
 def _marker_name(name: str) -> str:
@@ -284,13 +286,16 @@ def _github_login(env: Mapping[str, str]) -> list[Secret]:
     text = _read(path) or ""
     tokens = [token.strip("'\"") for token in re.findall(r"^\s*oauth_token:\s*(\S+)", text, re.M)]
     tokens += _ask_gh(env)
-    if not tokens and text.strip() not in ("", "{}") and not _has_only_settings(text):
-        raise LoginUnreadable(path)
     # `gh` can keep a login in the system's keyring, and then the file has only
     # its host and user.
-    for host, user in _without_token(text):
-        found = _ask_gh(env, "--hostname", host, "--user", user)
-        if not found:
+    try:
+        missing = list(_without_token(text))
+    except ValueError:
+        raise LoginUnreadable(path) from None
+    for host, user in missing:
+        found = _ask_gh(env, "--hostname", host, *(["--user", user] if user else []))
+        # A host with no user has only settings, such as its Git protocol.
+        if user and not found:
             raise LoginUnreadable(path)
         tokens += found
     return [Secret("OAUTH_TOKEN", token, login=True) for token in tokens]
@@ -308,14 +313,17 @@ def _ask_gh(env: Mapping[str, str], *which: str) -> list[str]:
 
 
 def _without_token(text: str) -> Iterator[tuple[str, str]]:
-    """Each host and user in `hosts.yml` whose login isn't in it."""
+    """Each host and user in `hosts.yml` whose login isn't in it. It knows only
+    the layout `gh` writes, and any other line is an error."""
     above: list[tuple[int, str]] = []
     users: dict[str, dict[str, bool]] = {}
     active: dict[str, str] = {}
     for line in text.splitlines():
-        found = re.match(r"( *)([^\s#:][^:]*):(?: +(\S+))?", line)
-        if found is None:
+        if line.strip() in ("", "{}") or line.lstrip().startswith("#"):
             continue
+        found = re.fullmatch(r"( *)([^\s{\[-]\S*):(?: +([^\s{\[&*|>!].*?))? *", line)
+        if found is None:
+            raise ValueError
         indent, key, value = len(found[1]), found[2].strip("'\""), (found[3] or "").strip("'\"")
         above = [one for one in above if one[0] < indent]
         match [*(name for _, name in above), key]:
@@ -333,19 +341,11 @@ def _without_token(text: str) -> Iterator[tuple[str, str]]:
         above.append((indent, key))
     for host, saved in users.items():
         has_active = saved.pop("", False)
-        if active.get(host):
-            saved.setdefault(active[host], False)
+        if active.get(host) or not saved:
+            saved.setdefault(active.get(host, ""), False)
         for user, has in saved.items():
-            if not has and not (has_active and user == active.get(host)):
+            if not has and not (has_active and user == active.get(host, "")):
                 yield host, user
-
-
-def _has_only_settings(text: str) -> bool:
-    """Whether every host in `hosts.yml` has settings and no user, as
-    `gh config set --host` writes one."""
-    lines = [line for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
-    return all(re.fullmatch(r"\S+:\s*|\s+\w+:.*", line) for line in lines) and not any(
-        re.match(r"\s+(users?|oauth_token):", line) for line in lines)
 
 
 def _read(path: Path) -> str | None:
