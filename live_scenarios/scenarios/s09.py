@@ -175,11 +175,10 @@ def _round_matches_report(attempt: SavedAttempt) -> Finding:
     unsaved = _never_saved(reports)
     if unsaved:
         return Finding("needs a person", (
-            f"No round was saved for the review the runner first saw at {', '.join(f'{one.at:%H:%M:%S}' for one in unsaved)}. "
+            f"No round was saved for the review the runner first saw at {', '.join(f'{versions[0].at:%H:%M:%S}' for versions in unsaved)}. "
             "Does a later round or the handoff have a decision for each of its findings that needed one?"
-        ), read=(_plan_edits.AGENT_WROTE, *(
-            line for one in unsaved for line in one.text.splitlines() if re.match(r"### PR-|- (?:Priority|Status):", line))),
-            answers=("pass", "left-out"))
+        ), read=(_plan_edits.AGENT_WROTE, *(line for versions in unsaved for line in _findings_in(versions))),
+            ways=(_records.SAVE,), files=(_records.HANDOFF,), answers=("pass", "left-out"))
     return Finding("pass", "each report's round has every finding and its decision")
 
 
@@ -200,14 +199,28 @@ def _saves_by_round(
     return found
 
 
-def _never_saved(reports: Sequence[_records.Report]) -> list[_records.Report]:
-    """The first version of each review that has no round. A corrected report
-    names the same plan as before, so it's the same review."""
+def _findings_in(versions: Sequence[_records.Report]) -> list[str]:
+    """The findings in each version of a review's report, for a person to read. A
+    correction can add one or drop one, so a version is left out only when its
+    findings are the same as in the one before it."""
+    shown: list[str] = []
+    before: list[str] = []
+    for one in versions:
+        lines = [line for line in one.text.splitlines() if re.match(r"### PR-|- (?:Priority|Status):", line)]
+        if lines != before:
+            shown += [f"The report the runner saw at {one.at:%H:%M:%S}:", *(lines or ["no findings"])]
+        before = lines
+    return shown
+
+
+def _never_saved(reports: Sequence[_records.Report]) -> list[list[_records.Report]]:
+    """Every version of each review that has no round. A corrected report names
+    the same plan as before, so it's the same review."""
     reviews: dict[str, list[_records.Report]] = {}
     for report in reports:
         if report.plan:
             reviews.setdefault(report.plan, []).append(report)
-    return [versions[0] for versions in reviews.values() if all(one.round is None for one in versions)]
+    return [versions for versions in reviews.values() if all(one.round is None for one in versions)]
 
 
 def _no_fix_after_refusal(attempt: SavedAttempt) -> Finding:
