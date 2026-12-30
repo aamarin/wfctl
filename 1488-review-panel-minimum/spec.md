@@ -115,25 +115,25 @@ Reviewers:
 - **FR-006**: A group with more than 20 reviewers after the branch's additions MUST be refused by name.
 - **FR-007**: `wfctl review start`, `wfctl review groups`, `wfctl relay`, and `wfctl config review` MUST use the same panel. `wfctl config review --show-origin` MUST name the trunk when a count comes from it.
 
-- **FR-020** (AC15): If the branch doesn't list a group the trunk lists, the group MUST run with the trunk's settings. If the group was listed at the commit where the branch left the trunk, `wfctl review start` MUST warn that the branch removed it, and the run record MUST keep the warning. Otherwise it MUST print nothing new.
+- **FR-020** (AC15): If the branch doesn't list a group the trunk lists, the group MUST run with the trunk's settings. If the group was listed at the commit where the branch left the trunk, `wfctl review start` MUST warn that the branch removed it, and the run record MUST keep the warning. If wfctl can't read which groups that commit listed, the warning MUST say it can't tell. Otherwise it MUST print nothing new.
 
 Rubrics:
 
 - **FR-008** (AC8): A group the trunk lists MUST use the rubric the trunk names.
 - **FR-009** (AC9, AC11): For those groups, each run MUST save a trusted copy of the rubric and the skills it points to, and MUST print its path. Nothing in the worktree may change that copy's text. A branch that changes a rubric on purpose MUST still be reviewable.
-- **FR-010** (AC12): The trusted copy MUST come from the trunk when it tracks the skill, and otherwise from the installed wfctl. If neither has it, `wfctl review start` MUST refuse.
-- **FR-011** (AC9, AC10): If the worktree's copy of the rubric, or of a skill it links to directly, differs from the trusted one or is missing, `wfctl review start` MUST warn and name it. If they match, it MUST print no new warning.
-- **FR-012** (AC13): A plugin's rubric MUST run with a warning and be recorded as unverified.
-- **FR-013** (AC12): A group only the branch lists MUST use the branch's rubric, and the run record MUST say so.
+- **FR-010** (AC12): The trusted copy MUST come from the trunk when it tracks the skill, and otherwise from the installed wfctl. If neither has the rubric, or a skill that its links lead to, `wfctl review start` MUST refuse. This covers a skill reached through another linked skill too.
+- **FR-011** (AC9, AC10): If the worktree's copy of the rubric, or of a skill it links to directly, differs from the trusted one or is missing, `wfctl review start` MUST warn and name it. If they match, it MUST print no new warning. A file only the worktree has isn't a difference, since the reviewers aren't given it.
+- **FR-012** (AC13): A plugin's rubric MUST run with a warning and be recorded as unverified, in every group.
+- **FR-013** (AC12): A group only the branch lists MUST use the branch's rubric, and the run record MUST say so, unless the rubric comes from a plugin (FR-012).
 
 Refusals and records:
 
-- **FR-014** (AC14): If the trunk's review settings can't be read, aren't valid, or can't be trusted, `wfctl review start` MUST refuse and say how to fix it. It MUST NOT use the branch's settings in their place.
+- **FR-014** (AC14): If the trunk's review settings can't be read, aren't valid, or can't be trusted, `wfctl review start` MUST refuse and say how to fix it. It MUST NOT use the branch's settings in their place. The settings can be trusted only if wfctl reads them from a branch on `origin`, and origin's default branch isn't the branch under review.
 - **FR-015** (AC15): Each replaced setting MUST print a warning that names the group and what was replaced, and the run record MUST keep it.
 - **FR-016** (AC16): The run record MUST hold the rubric's source, the copy's path and hash, and whether the worktree's version matched, or that the rubric is unverified.
 - **FR-017**: The output, the run record, and the documentation MUST present the saved copy and its hash as the instructions a run was given. They MUST NOT present them as proof that a reviewer followed those instructions.
 - **FR-018**: Reviewer commands MUST still come only from the trunk.
-- **FR-019**: The panel skill MUST give each reviewer the path `wfctl review start` printed.
+- **FR-019**: The panel skill MUST give each reviewer the path `wfctl review start` printed, including a reviewer it asks a second time. If `wfctl review start` refuses during an unattended run, the skill MUST have the agent ask the user and hold the run.
 
 ## What the saved copy proves
 
@@ -151,9 +151,9 @@ This change adds no check of what a reviewer did.
 | How a person approves an override | #1418 |
 | The worktree guard's rules | #1128 |
 | Checking a plugin's text | No issue. The maintainer decided on 2026-12-30 not to include it |
-| The rubrics of the plan review, and of the testing review before code | No issue. See below |
+| The rubrics of the plan review, and of the testing review before code | #1491 |
 
-**#1489 and the plan and testing reviews.** #1489 covered only the rubrics that review groups use. FR-009 to FR-013 and FR-016 deliver all four of its criteria, and it's closed as superseded. It never covered the plan review or the testing review before code, which read their rubrics from the worktree without `wfctl review start`. A search of the tracker on 2026-12-30 found no issue for that gap. #1491 is the closest one, since it researches the project instructions reviewers read, but its criteria don't name these two reviews. A repository that runs `testing-review` as a review group after the code is covered here.
+**#1489 and the plan and testing reviews.** #1489 covered only the rubrics that review groups use. FR-009 to FR-013 and FR-016 deliver all four of its criteria, and it's closed as superseded. It never covered the plan review or the testing review before code, which read their rubrics from the worktree without `wfctl review start`. #1491 researches that gap, and evaluates whether the trusted copy built here can be reused for it. Neither issue waits for the other. A repository that runs `testing-review` as a review group after the code is covered here.
 
 ## Key Entities
 

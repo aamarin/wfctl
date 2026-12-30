@@ -10,9 +10,9 @@ Read at 52e49a56 on 2026-12-30.
 
 ## R2: How wfctl gets the trunk's own groups
 
-- **Decision**: call `required_at(repo_root, trunk_ref, trunk_ref)`, which returns only the trunk's groups.
-- **Rationale**: `_write_review_override` already does this, so there's no new reader.
-- **Alternatives considered**: a flag on `Group` that marks the trunk's groups. Every reader of `Group` would then carry a field one caller needs.
+- **Decision**: a small function in `_review_config.py`, `trunk_groups(repo_root, trunk_ref)`, returns `_parse_at(repo_root, trunk_ref, None, rounds=False)`. `_write_review_override` uses it too.
+- **Rationale**: `_parse_at` is the existing reader, so nothing new parses the file. `review start` refuses an invalid `review.rounds` on its own (R7), and the other three commands have to keep showing the trunk's panel while the user fixes it.
+- **Alternatives considered**: `required_at(repo_root, trunk_ref, trunk_ref)`, which `_write_review_override` calls today. It checks `review.rounds` for its second argument, so an invalid value returns no groups and a problem. A run of the function showed this. The three commands would then either stop or apply no minimum. We also considered a flag on `Group` that marks the trunk's groups. Every reader of `Group` would then carry a field one caller needs.
 
 ## R3: How wfctl reads the trunk's skills
 
@@ -28,7 +28,7 @@ Read at 52e49a56 on 2026-12-30.
 
 ## R5: How the copy stays out of the report counts
 
-- **Decision**: `is_private_report` skips a run's `rubric/` folder. `is_sensitive` doesn't change.
+- **Decision**: `is_private_report` skips the `rubric/` folder directly inside a run's folder, so a review group named `rubric` still has its reports counted. `_folders.py` also builds that folder's path, since `1175-review-folders-value` keeps every path under `reviews/` in one module. `is_sensitive` doesn't change.
 - **Rationale**: `is_private_report` counts files in the private folder. `is_sensitive` decides what may be pushed from the state repository, and widening that list could let a report through.
 
 ## R6: How a refusal avoids using a round
@@ -43,8 +43,19 @@ Read at 52e49a56 on 2026-12-30.
 
 ## R8: A clone with no trusted trunk
 
-- **Decision**: `review_start_cmd` refuses first when `review_trunk` returns no `source`, with the existing `NO_DEFAULT_BRANCH` and `NARROW_FETCH` messages.
-- **Rationale**: `trunk_allows` already refuses this way for the two security settings.
+- **Decision**: one function in `_review.py`, `untrusted_trunk(repo_root, branch)`, returns why the clone's trunk can't be trusted, or None. `review_start_cmd` calls it before anything else reads the trunk, and refuses with its message. It returns a reason in five cases, checked in this order:
+  1. There's no remote named `origin`.
+  2. `origin` doesn't fetch every branch.
+  3. The clone has no `origin/HEAD`.
+  4. The first ref `trunk_refs` returns isn't under `refs/remotes/origin/`.
+  5. Origin's default branch is the branch under review.
+- **Rationale**: `review-commands-from-trunk` refuses when `refs/remotes/origin/<trunk>` is missing. `review_trunk` returns no `source` only in the first three cases, so checking `source` alone misses the last two. In a throwaway repository, each of those two read a local branch with no warning:
+  1. `main` declares `"trunk": "develop"`, and the clone has no `origin/develop`, so wfctl reads the local `develop`.
+  2. `origin/HEAD` names the pushed branch under review, and that branch's `wfctl.json` sets `trunk` to a local branch.
+- **Which branch**: the function compares origin's default branch with the branch Git has checked out and with the one wfctl resolved, since `WFCTL_BRANCH` can change only the second.
+- **A missing `origin`**: it gets its own message, because the commands that fix a narrow fetch or a missing `origin/HEAD` can't work without a remote.
+- **`trunk_allows`**: it keeps its own checks. Its messages are about the setting it reads, and it's off in the trunk's own checkout, where `review start` already refuses for a different reason.
+- **Alternatives considered**: changing `review_trunk` to refuse. `wfctl status`, the sign-off, and the worktree guard read it too, and none of them should stop working in such a clone.
 
 ## R9: Existing repositories
 
@@ -71,4 +82,17 @@ Read at 52e49a56 on 2026-12-30.
 - **Rationale**: a branch cut before `main` added the group doesn't list it at the merge base, so it stays silent. After the branch merges `main`, the merge base moves forward and does list it, so a later removal is caught.
 - **Cost**: one small function that returns the listed names, one `git merge-base`, and one read of a file at a commit, which `_parse_at` already does. The two git calls run only when a group the trunk lists is missing from the branch's file.
 - **No merge base**: `review start` already refuses in a shallow clone, where the merge base can be missing. The other three commands don't print this warning, so they treat the group as inherited.
+- **A merge base file wfctl can't read**: the trunk's group runs, and the warning says wfctl couldn't tell whether the branch removed it. A branch can't change an old commit, so a refusal would have no fix, and printing nothing could hide a removal.
 - **Alternatives considered**: warning whenever a group is missing, which would warn on every branch cut before `main` added a group. Searching the branch's commits for the one that removed it, which misses an uncommitted removal and reads every commit.
+
+## R13: Which text counts as a link to a skill
+
+- **Decision**: the rule under "Which text is a link to a skill" in `data-model.md`. wfctl follows links to the end, and refuses when one leads to a skill with no trusted copy.
+- **Evidence**: a script applied the rule to all 50 shipped skills at 2bd83b7f on 2026-12-30:
+  1. From `code-review`, `reviewing-security`, or `testing-review`, the links reach 21 skills, and the package has all of them. No shipped rubric is refused.
+  2. Four mentions of `../drawings/` or `../../drawings/` land on a name that isn't a skill, and all three rubrics reach one. Treating every `../` path as a skill would refuse every review.
+  3. `reviewing-security` links to the threat model rules only as `../architecture-decisions/references/threat-model.md`. Counting only paths that end in `SKILL.md` would miss an edit to that file, which `review-panel-from-trunk` names as one an agent can change.
+  4. Six other `../` paths land outside the skills folder.
+- **Why follow links to the end**: the record says wfctl looks up each skill the rubric points to the same way. If wfctl checked only the first link, a second one could still lead to a skill only the worktree has, with no warning.
+- **Reading the worktree**: one row of the rule looks at whether the worktree has a folder. That can only add a refusal. If the folder isn't there, there's no text a reviewer could be sent to.
+- **Alternatives considered**: refusing only for the rubric's own links and warning about the rest. The review would still run on text the agent can edit.

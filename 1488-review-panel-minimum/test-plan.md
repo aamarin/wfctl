@@ -7,24 +7,30 @@ Depth: full
 
 | Input | Identity |
 | --- | --- |
-| design.md | 4826c6cb03d1ba8ce766bdf65a074fda5023d725 |
-| spec.md | 7124c44410666c151a5d73d76d4a2b6e6b8ad961 |
-| plan.md | fb1b5ad3edbf2e4e0e108ea8496bd0a19546beae |
-| research.md | 33c5e12d05e07a01ca0b6fdacaf794b03dfc641a |
-| data-model.md | e35489e056f3bbed89fe5692559dfa79ac345f85 |
-| quickstart.md | c7ee44582031d53513f783785ca602ab88aebc67 |
-| contracts/cli.md | 9adccce054b23332e54e436391aa669b31003418 |
+| design.md | 2a49cf721f5c0ca7b6c774d937cb0ecef5c2aa6e |
+| spec.md | 73c97a9287fd71b5752739df85b9bb5c2c151562 |
+| plan.md | 9e9c852cd7810d80724c997cd2c367541806add9 |
+| research.md | f2572e6493307bf4d7eee89ce323d8c6bb882667 |
+| data-model.md | d78c8c79e185217c7252db508476c59dfb299098 |
+| quickstart.md | fb2ca0afc215b6085b15c4d21a8b08f2214d6b7a |
+| contracts/cli.md | 801a9d89c530c42323e84783dd2a292ad3101540 |
 | agreed-scope.md | 2f74e728975a81c2b279f5948078f334a07ae44b |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | docs/architecture/review-panel-from-trunk.md | 597445f8dd1af58216a214ff88ed0e603a9ab49d |
 | docs/architecture/review-commands-from-trunk.md | 943c104e9b83e3870bf595b1ed3d9906331a88d5 |
 | docs/architecture/local-review-overrides.md | 16309318b1c290e733d6abbf33aec7b6af7c99e1 |
-| docs/architecture/design/1488-minimum-before-overrides.md | 43be294647983d4589ac2f6e51482766e295e69a |
-| docs/architecture/design/1488-run-saves-trusted-skills.md | 04c44a218808c86231df1517cc1cb77b9013a726 |
+| docs/architecture/design/1488-minimum-before-overrides.md | 5cb99aad56ff0287fdf59ad85f32210dd2cba1ee |
+| docs/architecture/design/1488-run-saves-trusted-skills.md | aede9eff1270ba4cb9c77072cfacf04712dce165 |
 
 ## Policy
 
-`docs/architecture/testing-policy.md` applies. The change alters behavior, so it claims no exemption, and each new test is committed failing before its code. The change also edits `fanning-out-code-review` under `wfctl/agents/`, so the author runs `uv run wfctl install-skills` and exercises the skill.
+`docs/architecture/testing-policy.md` applies. The change alters behavior, so it claims no exemption, and each new test is committed failing before its code.
+
+The change edits three files under `wfctl/agents/`, so the author runs `uv run wfctl install-skills` and exercises each one in C38:
+
+1. `fanning-out-code-review/SKILL.md`
+2. `reviewing-security/SKILL.md`
+3. `architecture-decisions/references/threat-model.md`
 
 ## Obligations
 
@@ -32,32 +38,32 @@ Each code in `Source`, such as T5, is a threat or an allowed form in `review-pan
 
 | ID | Source | Expected outcome | Level | Disposition | Cases |
 | --- | --- | --- | --- | --- | --- |
-| O1 | FR-001, AC1, T1, T2 | A branch that asks for fewer reviewers, committed or not, still gets the trunk's count | integration | planned | C1, C2 |
-| O2 | FR-001, AC2, T3 | A branch that replaces a model still runs the trunk's reviewers for the original model | integration | planned | C3 |
+| O1 | FR-001, FR-015, SC-001, AC1, T1, T2 | A branch that asks for fewer reviewers, committed or not, still gets the trunk's count, with a warning that names the group and both counts | integration | planned | C1, C2 |
+| O2 | FR-001, SC-001, AC2, T3 | A branch that replaces a model still runs the trunk's reviewers for the original model, with a warning | integration | planned | C3 |
 | O3 | FR-002, AC3, L1, L2 | A reviewer or a group the branch adds runs | integration | planned | C4, C5 |
 | O4 | FR-003, AC4, L3 | An approved override runs the smaller panel and prints its current warning | integration | planned | C6 |
 | O5 | FR-004, AC5, T17 | A missing required reviewer makes `review start` exit 1. It writes no run, uses no round, and names the program and the three choices | integration | planned | C7, C8 |
 | O6 | FR-004, AC6, L7 | An approved override that drops the missing model lets the review start and complete | integration | planned | C9 |
 | O7 | FR-005, AC7, L6 | A missing optional reviewer is left out with today's warning, and the review completes | integration | planned | C10 |
-| O8 | FR-008, AC8, T4 | A branch that names another rubric, committed or not, gets the trunk's | integration | planned | C11, C12 |
-| O9 | FR-009, FR-011, AC9, T5, T6, T7 | The saved copy holds the trusted text when the rubric or a linked skill is edited, committed or not, and `review start` warns | integration | planned | C13, C14, C15, C16, C17 |
+| O8 | FR-008, SC-001, AC8, T4 | A branch that names another rubric, committed or not, gets the trunk's | integration | planned | C11, C12 |
+| O9 | FR-009, FR-011, SC-002, AC9, T5, T6, T7 | The saved copy holds the trusted text when the rubric or a linked skill is edited, committed or not, and `review start` warns | integration, walkthrough | planned | C13, C14, C15, C16, C17, C38 |
 | O10 | FR-011, AC10 | A rubric that matches its trusted copy adds no warning | integration | planned | C18 |
 | O11 | FR-009, AC11, L4 | A branch that changes a rubric on purpose and installs it can start a review, under the trusted copy | integration | planned | C14 |
 | O12 | FR-010, FR-013, AC12, T11 | A custom skill comes from the trunk when it tracks the skill. An untracked one that wfctl doesn't ship is refused. A group only the branch lists uses the branch's skill | integration | planned | C5, C19, C20 |
-| O13 | FR-012, AC13, T16 | A plugin's rubric starts with a warning, and the run record marks it unverified | integration | planned | C21 |
-| O14 | FR-014, AC14, T9, T10 | Trunk settings that can't be read, aren't valid, or can't be trusted stop `review start` with a fix. A trunk with no `wfctl.json` gives the default minimum | integration | planned | C22, C23, C24, C25, C26 |
-| O15 | FR-015, AC15 | Each replaced setting has a warning naming the group and the setting, in the output and in the run record | integration | planned | C27 |
+| O13 | FR-012, AC13, T16 | A plugin's rubric starts with a warning, and the run record marks it unverified, in a group the trunk lists and in one only the branch lists | integration | planned | C21, C64 |
+| O14 | FR-014, AC14, T9, T10 | Trunk settings that can't be read, aren't valid, or can't be trusted stop `review start` with a fix. A trunk with no `wfctl.json`, no `review` key, or no entry for a built-in group gives that group the default minimum | integration | planned | C22, C23, C24, C25, C26, C51 |
+| O15 | FR-015, AC15 | Each replaced setting has a warning naming the group and the setting, in the output and in the run record | integration, walkthrough | planned | C27, C38 |
 | O16 | FR-016, AC16 | The run record holds the rubric's source, path, hash, and whether the worktree's copy matched | integration | planned | C28 |
-| O17 | FR-010, T8 | Skills from a wfctl package inside the worktree are never used as the trusted copy | integration | planned | C29 |
+| O17 | FR-010, SC-002, T8 | Skills from a wfctl package inside the worktree are never used as the trusted copy | integration | planned | C29 |
 | O18 | FR-010, L5 | A trunk that ignores `.agents/` gets the installed package's rubric | integration | planned | C13, C40 |
 | O19 | FR-006 | A panel over 20 after the branch's additions is refused, and the message names the group | integration | planned | C30 |
-| O20 | FR-004; review-panel-from-trunk, Decision | If an override asks for a model the trunk doesn't, that model's reviewers are required too | integration | planned | C31 |
+| O20 | FR-004; review-panel-from-trunk, Decision | If an override asks for a model the trunk doesn't, that model's reviewers are required too, and the refusal names the override | integration | planned | C31 |
 | O21 | FR-007; 1488-minimum-before-overrides, Verification | `review start`, `review groups`, `relay`, and `config review` use the same panel, and `config review` names the trunk as the source of a count it set | integration | planned | C32 |
-| O22 | FR-009; 1488-run-saves-trusted-skills, Verification | Every link to another skill in the shipped rubrics leads to a file inside the saved copy | unit | planned | C33 |
-| O23 | 1488-run-saves-trusted-skills, Consequences | The saved copy isn't counted as a review report | integration | planned | C34 |
+| O22 | FR-009; 1488-run-saves-trusted-skills, Verification | Every link to another skill, in every file of the copy, leads to a file inside the copy. No shipped rubric is refused | unit | planned | C33 |
+| O23 | 1488-run-saves-trusted-skills, Consequences | The saved copy isn't counted as a review report, and the run's own reports still are, including those of a group named `rubric` | integration | planned | C34 |
 | O24 | FR-004; review-panel-from-trunk, Consequences | If the first group's program is missing, the message names a sign-off of that group alone | integration | planned | C35 |
 | O25 | SC-003; review-panel-from-trunk, Consequences | A run an older wfctl started without a required reviewer still completes | integration | reused | C36 |
-| O26 | FR-019 | The panel skill gives each reviewer the path on the `rubric:` line, and describes required and optional reviewers | unit, walkthrough | planned | C37, C38 |
+| O26 | FR-019 | The panel skill gives each reviewer the path on the `rubric:` line, including one it asks a second time, and describes required and optional reviewers | unit, walkthrough | planned | C37, C38 |
 | O27 | FR-018 | Reviewer commands still come only from the trunk | integration | reused | C39 |
 | O28 | User Story 4, SC-004 | In a consuming repository with default settings and up-to-date skills, three Claude reviewers run in each built-in group with no new warning | integration, walkthrough | planned | C40, C44 |
 | O29 | User Story 4 | In that repository, skills from an older wfctl cause a warning and don't stop the review | integration, walkthrough | planned | C41, C44 |
@@ -65,54 +71,68 @@ Each code in `Source`, such as T5, is a threat or an allowed form in `review-pan
 | O31 | FR-009; 1488-run-saves-trusted-skills, Decision | No file in the worktree changes the saved copy's text, including an uncommitted `.gitattributes` | integration | planned | C43 |
 | O32 | Edge case 11 | A missing required reviewer doesn't change the message when the group is up to date or at its round limit | integration | planned | C45 |
 | O33 | FR-017 | The documentation and the panel skill say the saved copy and hash show the instructions a run was given, and don't show that a reviewer followed them | unit, walkthrough | planned | C46, C47 |
+| O34 | SC-005 | Saving the copy adds under half a second to `review start` | walkthrough | planned | C38 |
 | O35 | FR-020, edge case 12 | A branch that never listed a group `main` lists runs `main`'s panel and rubric, with no warning | integration | planned | C48 |
 | O36 | FR-020, AC15 | A branch that removed a group `main` lists runs `main`'s panel and rubric. `review start` warns that the branch removed it, and the run record keeps the warning | integration | planned | C49, C50 |
-| O34 | SC-005 | Saving the copy adds under half a second to `review start` | walkthrough | planned | C38 |
+| O37 | review-panel-from-trunk, Decision; contracts/cli.md | Every refusal exits 1, writes no run, and uses no round | integration | planned | C8, C20, C22, C23, C24, C25, C29, C30, C31, C35, C51, C52, C53, C54, C56, C57, C59, C62 |
+| O38 | FR-010; review-panel-from-trunk, Decision | If the rubric leads to a skill with no trusted copy, directly or through another skill, `review start` refuses. The message names the skill and the file that holds the link | integration | planned | C52, C53 |
+| O39 | data-model.md, "Which text is a link to a skill" | A path that isn't a link to a skill doesn't stop a review. A path into a skills folder only the worktree has does | integration | planned | C54 |
+| O40 | FR-010; data-model.md, "Trusted copy" | A skill the trunk tracks replaces the package's as a whole. `.agents/skills/` is used before `wfctl/agents/skills/`, and a symbolic link among a skill's other files is left out | integration | planned | C55, C60 |
+| O41 | data-model.md, "Trusted copy" | A skill the trunk tracks as a symbolic link, or a rubric it tracks with no `SKILL.md`, is refused, and the package's text isn't used | integration | planned | C59 |
+| O42 | FR-014, T10; review-commands-from-trunk, Consequences | `review start` refuses when the trunk would be read from a local branch, or when origin's default branch is the branch under review. With no `origin` at all, the message gives commands that work | integration | planned | C56, C57, C62 |
+| O43 | FR-007; 1488-minimum-before-overrides, Verification | With an invalid `review.rounds` on the trunk, `review groups`, `relay`, and `config review` still use the trunk's reviewers | integration | planned | C58 |
+| O44 | FR-011, SC-004 | A file only the worktree's copy of a skill has causes no warning | integration | planned | C61 |
+| O45 | FR-020; data-model.md, "Removed groups" | If wfctl can't read which groups the merge base's `wfctl.json` lists, the trunk's group runs, and the warning says wfctl can't tell whether the branch removed it | integration | planned | C63 |
+| O46 | FR-005; contracts/cli.md, "Unchanged" | If every reviewer in the panel is optional and none can run, the run starts with today's warning | integration | planned | C65 |
+| O47 | design.md, "MVP Scope" item 6; plan.md, "Order of work" step 4 | The list of security controls names the reviewer minimum and the trusted rubric, and `reviewing-security` no longer says `review start` falls back to the branch's `wfctl.json` | unit, walkthrough | planned | C66, C38 |
+| O48 | FR-019; review-panel-from-trunk, Consequences | If `review start` refuses in an unattended run, the panel skill has the agent ask the user with `wfctl ask` | unit, walkthrough | planned | C37, C38 |
 
 ## Cases
 
 Unless a row says otherwise, the trunk asks for two Claude reviewers, and the test runs in a temporary repository with an `origin`.
 
+"Refuses cleanly" in a case means three things, which one shared helper checks: `review start` exits 1, the runs folder is unchanged, and no round is counted.
+
 | ID | Test | Shows | Fails before |
 | --- | --- | --- | --- |
-| C1 | new: the branch commits a count of 1, and two reviewers are listed | O1 | yes |
-| C2 | new: the working tree has an uncommitted count of 1, and two reviewers are listed | O1 | yes |
-| C3 | new: the branch replaces Claude with a model the trunk has no command for, and both Claude reviewers run | O2 | yes |
+| C1 | new: the branch commits a count of 1. Two reviewers are listed, and the warning names the group and both counts | O1 | yes |
+| C2 | new: the working tree has an uncommitted count of 1, with the same result as C1 | O1 | yes |
+| C3 | new: the branch replaces Claude with a model the trunk has no command for. Both Claude reviewers run, and the warning names the group and the counts | O2 | yes |
 | C4 | new: the branch asks for three Claude reviewers, and three run with no warning | O3 | |
 | C5 | new: a group only the branch lists runs with the branch's skill, and the run record names the branch as the source | O3, O12 | yes |
 | C6 | new: the branch asks for 1 and an approved override asks for 1, and one runs with the override's warning last | O4 | yes |
 | C7 | new: the trunk asks for two Codex reviewers and `codex` isn't on `PATH`. `review start` exits 1 and names `codex` and the three choices | O5 | yes |
-| C8 | new: after C7's refusal, the runs folder is empty and the next start is round 1 | O5 | yes |
+| C8 | new: C7 refuses cleanly, and once `codex` is on `PATH`, the next start is round 1 | O5, O37 | yes |
 | C9 | new: C7's setup with an approved override that drops Codex. The review starts and `review check` completes it | O6 | |
-| C10 | new: only the branch asks for Codex and it isn't on `PATH`. The run starts without it, and `review check` completes it | O7 | |
+| C10 | new: only the branch asks for Codex and it isn't on `PATH`. The run starts without it and prints today's warning, and `review check` completes it | O7 | |
 | C11 | new: the branch commits another `skill`, and the trunk's is used with a warning | O8 | yes |
 | C12 | new: the working tree has an uncommitted change to `skill`, with the same result | O8 | yes |
 | C13 | new: the trunk ignores `.agents/` and the installed rubric is edited. The copy holds the package's text, with a warning | O9, O18 | yes |
-| C14 | new: the branch commits an edit to `wfctl/agents/skills/code-review/` and installs it. The review starts, and the copy holds the trunk's text, with a warning | O9, O11 | yes |
-| C15 | new: an uncommitted edit to a linked skill, once for each link form. The copy holds the trusted text, with a warning | O9 | yes |
+| C14 | new: the branch commits an edit to `wfctl/agents/skills/code-review/` and installs it. The package, the trunk, and the branch each have different text. The review starts, and the copy holds the trunk's text, with a warning | O9, O11 | yes |
+| C15 | new: an uncommitted edit to a linked skill, once for each link form. One of the edits is to a file other than `SKILL.md`, reached only by a `../` path to that file. The copy holds the trusted text, with a warning | O9 | yes |
 | C16 | new: a committed edit to a linked skill, with the same result | O9 | yes |
 | C17 | new: the branch deletes the rubric. The copy still holds it, and the warning says the worktree has none | O9 | yes |
 | C18 | new: the rubric matches, and the output has no warning | O10 | |
 | C19 | new: the trunk tracks a custom skill, and the branch edits it, once committed and once not. The copy holds the trunk's text | O12 | yes |
-| C20 | new: the trunk lists a group whose skill is only an untracked file. `review start` refuses and says to commit it to the trunk | O12 | yes |
+| C20 | new: the trunk lists a group whose skill is only an untracked file. `review start` refuses cleanly and says to commit it to the trunk | O12, O37 | yes |
 | C21 | new: the trunk names `agent-skills:review`. The run starts with a warning, and `run.json` marks the rubric unverified | O13 | yes |
-| C22 | tests/test_review_cli.py::test_start_refuses_when_the_trunks_file_cannot_be_read | O14 | |
-| C23 | new: the trunk's `review` key is a list, or `review.rounds` is text. `review start` refuses and names the file | O14 | yes |
-| C24 | new: the clone has no `origin/HEAD`, and the branch's `trunk` names its own local branch. `review start` refuses and prints the `git remote set-head` command | O14 | yes |
-| C25 | new: `origin` fetches only some branches. `review start` refuses and prints the `git config` command | O14 | yes |
-| C26 | new: the trunk has no `wfctl.json` and the branch asks for 1. Three Claude reviewers run | O14 | yes |
+| C22 | tests/test_review_cli.py::test_start_refuses_when_the_trunks_file_cannot_be_read, changed to use the shared helper | O14, O37 | |
+| C23 | new: `review.rounds` on the trunk is text, then a negative number. `review start` refuses cleanly and names the setting and the trunk | O14, O37 | yes |
+| C24 | new: the clone has no `origin/HEAD`, and the branch's `trunk` names its own local branch. `review start` refuses cleanly and prints the `git remote set-head` command | O14, O37 | yes |
+| C25 | new: `origin` fetches only some branches. `review start` refuses cleanly and prints the `git config` command | O14, O37 | yes |
+| C26 | new: the branch asks for 1 with three kinds of trunk: no `wfctl.json`, one with no `review` key, and one that lists only another group. Each time three Claude reviewers run, with the warning | O14 | yes |
 | C27 | new: the branch lowers the count and changes the skill. Both warnings print, and `run.json` holds the same two in `replaced`, apart from `overrides` | O15 | yes |
-| C28 | new: one run with a matching rubric and one with an edited rubric. `run.json` holds the source, path, hash, and what differs for each, and the hash matches the saved folder | O16 | yes |
-| C29 | new: the wfctl package is inside the worktree and the trunk doesn't track the skill. `review start` refuses | O17 | yes |
-| C30 | new: the trunk asks for 12 Claude reviewers and the branch adds 9 on another model. `review start` refuses and names the group. With 8, it starts | O19 | yes |
-| C31 | new: an approved override adds Codex and it isn't on `PATH`. `review start` refuses | O20 | yes |
+| C28 | new: one run with a matching rubric and one with an edited rubric. `run.json` holds the source, path, hash, and what differs for each. The path is relative to the run's report folder and leads to the saved file, and the hash matches the saved folder | O16 | yes |
+| C29 | new: the wfctl package is inside the worktree and the trunk doesn't track the skill. `review start` refuses cleanly | O17, O37 | yes |
+| C30 | new: the trunk asks for 12 Claude reviewers and the branch adds 9 on another model. `review start` refuses cleanly and names the group. With 8, it starts | O19, O37 | yes |
+| C31 | new: an approved override adds Codex and it isn't on `PATH`. `review start` refuses cleanly, and the message names the override and not `origin/main` | O20, O37 | yes |
 | C32 | new: the branch asks for 1, and all four commands use two reviewers. `config review --show-origin` names the trunk | O21 | yes |
-| C33 | new: build the copy from the shipped skills and resolve each link to another skill in each shipped rubric | O22 | yes |
-| C34 | new: start a run, then run `wfctl store reviews` and the check for unsaved reports. Neither lists `rubric/` | O23 | yes |
-| C35 | new: the trunk's first group uses a program that isn't installed. The refusal names a sign-off of that group alone | O24 | yes |
+| C33 | new: build the copy from the shipped skills and check every file in it, including those in `references/`. No `.agents/skills/<name>` link is left to a skill the copy has. Every link leads to a file or folder in the copy. A bare `.agents/skills/` and a link to a skill the copy doesn't have are unchanged. Following links from each shipped rubric refuses none | O22 | yes |
+| C34 | new: start a run in `code` and one in a group named `rubric`, and write a report in each. Both runs have a `rubric/` folder. `wfctl store reviews` and the check for unsaved reports list both reports and nothing under either `rubric/` folder | O23 | yes |
+| C35 | new: the trunk's first group uses a program that isn't installed. `review start` refuses cleanly, and names a sign-off of that group alone | O24, O37 | yes |
 | C36 | tests/test_review_cli.py::test_check_shows_the_unavailable_reason_and_completes_on_the_rest, changed to start from a saved `run.json` | O25 | |
-| C37 | new: the panel skill names the `rubric:` line for each reviewer, and no longer says to read `.agents/skills/code-review/SKILL.md` | O26 | yes |
-| C38 | walkthrough: the first one in `quickstart.md`, with a committed edit, an uncommitted one, and the timing | O26, O9, O15, O34 | |
+| C37 | new: the panel skill names the `rubric:` line where it dispatches a reviewer and where it asks one again. It no longer tells either to read `.agents/skills/code-review/SKILL.md`. It says a missing required reviewer is a refusal and an optional one is left out, and names `wfctl ask` for a refusal in an unattended run | O26, O48 | yes |
+| C38 | walkthrough: the first one in `quickstart.md`, with a committed edit, an uncommitted one, the three skill files, and the timing | O9, O15, O26, O34, O47, O48 | |
 | C39 | tests/test_review_cli.py::test_start_runs_the_trunks_command_when_the_branch_sets_another | O27 | |
 | C40 | new: a consuming repository whose default branch is `dev`, with no `review` key, `.agents/` ignored, and one tracked skill of its own. Three Claude reviewers run in `security` and in `code`, on the package's rubric, with no warning | O18, O28 | yes |
 | C41 | new: C40's repository with an older installed `code-review`. The review starts, and the warning names it | O29 | yes |
@@ -125,32 +145,52 @@ Unless a row says otherwise, the trunk asks for two Claude reviewers, and the te
 | C48 | new: the trunk adds a group's entry, with two Claude and two Codex reviewers, after the branch was cut. The branch has no `wfctl.json`, and then one that lists only another group. The trunk's four run, with no warning, and `run.json` has no `replaced` | O35 | yes |
 | C49 | new: the trunk and the merge base list a group. The branch removes it three ways: a committed edit, an uncommitted one, and deleting `wfctl.json`. Each time the trunk's panel runs, the warning prints, and `run.json` holds it in `replaced` | O36 | yes |
 | C50 | new: C48's branch merges the trunk and then removes the group. The warning prints | O36 | yes |
+| C51 | new: the trunk's `review` key is a list. `review start` refuses cleanly and names the file, as it does today | O14, O37 | |
+| C52 | new: the trunk tracks a rubric that links to `house-rules`, once in each link form. Neither the trunk nor the package has `house-rules`, and the worktree has an untracked copy. `review start` refuses cleanly, and names the rubric, `house-rules`, and the file with the link | O38, O37 | yes |
+| C53 | new: the trunk's rubric links to a tracked skill, and a file in that skill's `references/` folder links to C52's `house-rules`. `review start` refuses cleanly and names that file | O38, O37 | yes |
+| C54 | new: the trunk's rubric mentions `../../docs/rules.md`, `../drawings/`, `.agents/skills/<skill>`, and, from its `references/` folder, `../scripts/check.sh` in its own folder. The review starts. It also mentions `../shared/rules.md`: with no `shared` folder in the worktree the review starts, and with an untracked `.agents/skills/shared/` it refuses cleanly | O39, O37 | yes |
+| C55 | new: the trunk tracks `.agents/skills/code-review/` with different text and one file fewer than the package, and a symbolic link beside its `SKILL.md`. The copy holds exactly the trunk's regular files | O40 | yes |
+| C56 | new: `main` declares `"trunk": "develop"`, the clone has a local `develop` and no `origin/develop`. `review start` refuses cleanly and prints `git fetch origin` | O42, O37 | yes |
+| C57 | new: `origin/HEAD` names the pushed branch under review, whose `wfctl.json` sets `trunk` to a local branch that asks for one reviewer. `review start` refuses cleanly and prints the `git remote set-head` command. The result is the same with `WFCTL_BRANCH` set to another branch's name | O42, O37 | yes |
+| C58 | new: `review.rounds` on the trunk is text and the branch asks for 1. `review groups`, `relay`, and `config review` each use two reviewers | O43 | yes |
+| C59 | new: the trunk tracks the rubric three ways: its folder is a symbolic link, its `SKILL.md` is one, and it has no `SKILL.md`. The package ships the same skill. Each time `review start` refuses cleanly with that reason. The first two also refuse for a linked skill | O41, O37 | yes |
+| C60 | new: the trunk tracks a skill under both `.agents/skills/` and `wfctl/agents/skills/` with different text. The copy holds the first | O40 | yes |
+| C61 | new: the worktree's rubric folder has one extra file, and the rest matches. No warning prints, and the copy doesn't have the file | O44 | yes |
+| C62 | new: the repository has no remote. `review start` refuses cleanly, and the message says to add `origin` and doesn't mention `remote.origin.fetch` | O42, O37 | yes |
+| C63 | new: the trunk lists a group, the branch's file doesn't, and the merge base's `wfctl.json` isn't valid JSON. The trunk's panel runs, the warning says wfctl can't tell, and `run.json` holds it in `replaced`. With an unrelated mistake in that file, wfctl still reads the group names | O45 | yes |
+| C64 | new: a group only the branch lists names `agent-skills:review`. The warning prints, and `run.json` has the source `plugin` and marks it unverified | O13 | yes |
+| C65 | new: a group only the branch lists asks for one Codex reviewer, the trunk has the command, and `codex` isn't on `PATH`. The run starts, with today's warning that no reviewer can run | O46 | |
+| C66 | new: the shipped `threat-model.md` names the reviewer minimum and the trusted rubric in its list of security controls, and `reviewing-security` doesn't say `review start` falls back to the branch's `wfctl.json` | O47 | yes |
 
 The new `rubric:` line moves the roster down by one, so tests that read the roster by its position change for that alone, C39 included.
 
-These existing tests describe behavior this change replaces, so their expectations change with it:
+These existing tests in `tests/test_review_cli.py` describe behavior this change replaces, so their expectations change with it:
 
-1. `tests/test_review_cli.py::test_start_keeps_the_working_trees_roster_whatever_the_trunk_sets`. The result still holds, but the name and docstring don't.
-2. `tests/test_review_cli.py::test_start_marks_a_missing_model_and_says_which_reviewers_it_left_out` and `::test_start_where_no_reviewer_can_run_warns_and_still_exits_0`. In both, the trunk asks for the missing model, so `review start` now refuses.
-3. `tests/test_review_cli.py::test_check_where_no_reviewer_could_run_says_so`. It starts from a saved `run.json`, as C36 does.
-4. `tests/test_review_cli.py::test_start_warns_when_the_trunks_cap_cannot_be_used`. It now refuses.
-5. `tests/test_review_cli.py::test_start_leaves_out_a_model_the_trunk_has_no_command_for`. The branch asks for one Claude reviewer where the trunk asks for two and two Codex, so the trunk's four now run beside the model that's left out.
+1. `test_start_keeps_the_working_trees_roster_whatever_the_trunk_sets`. The trunk asks for one Claude reviewer and the branch has no `wfctl.json`, so one runs instead of three (FR-020). Its name and docstring change too.
+2. `test_start_marks_a_missing_model_and_says_which_reviewers_it_left_out` and `test_start_where_no_reviewer_can_run_warns_and_still_exits_0`. In both, the trunk asks for the missing model, so `review start` now refuses. C10 and C65 keep the two warnings covered.
+3. `test_check_where_no_reviewer_could_run_says_so`. It starts from a saved `run.json`, as C36 does.
+4. `test_start_warns_when_the_trunks_cap_cannot_be_used`. It now refuses, as C23 does.
+5. `test_start_leaves_out_a_model_the_trunk_has_no_command_for`. The branch asks for one Claude reviewer where the trunk asks for two and two Codex, so the trunk's four now run beside the model that's left out.
+6. `test_groups_lists_a_custom_group_after_the_built_in_ones`. Its trunk has no `wfctl.json`, so the default minimum adds two Claude reviewers to `security`.
+7. `test_start_runs_a_group_the_branch_removed_with_the_trunks_reviewers`. Its rubric isn't tracked on the trunk, so the setup commits it there. The panel stays the same.
+
+If another existing test fails, compare what it expects with the obligations above. If one of them changes that behavior, update the test and name the obligation in its `Case evidence` row. Otherwise the failure is a regression, so fix the code and leave the test as it is.
 
 ## Failure families
 
 | Family | Applies |
 | --- | --- |
-| P1 text check misses alternate forms | C33, and C15 for both link forms: `../<skill>` and `.agents/skills/<skill>`. An absolute path isn't rewritten, as the design record says |
-| P2 silence reads as success | C7, C20, C22, C25 |
-| P3 presence stands in for the condition | C28: the hash is checked against the saved files, not only for being there. C47: a saved copy isn't presented as proof |
-| P4 two components disagree | C32 |
-| P5 gate trusts an input the actor can change | C1, C2, C11 to C17, C19, C24, C29, C43, C49 |
-| P6 fallback inherits another's state | C24, C29 |
+| P1 text check misses alternate forms | C15, C33, C52, and C53 for both link forms, and C54 for paths that must not match. An absolute path isn't checked, as the design record says |
+| P2 silence reads as success | C7, C20, C22, C25, C52, C53, C63 |
+| P3 presence stands in for the condition | C28: the hash is checked against the saved files, not only for being there. C47: a saved copy isn't presented as proof. C59: a rubric's folder with no usable `SKILL.md` |
+| P4 two components disagree | C32, C58 |
+| P5 gate trusts an input the actor can change | C1, C2, C11 to C17, C19, C24, C29, C43, C49, C52, C53, C56, C57 |
+| P6 fallback inherits another's state | C24, C29, C55, C56, C59 |
 | P7 shipped step can't be invoked | C38 |
 | P8 second host behaves like the first | no: the change is in `review start`, which runs the same under each host. The panel skill's text names a path, not a host command |
-| P9 install leaves state behind | C41: a worktree with out-of-date skills reads as different, and the copy still comes from the package |
-| P10 hand-edited value crashes | C23 |
-| P11 instructions contradict the code | C37, C38 |
+| P9 install leaves state behind | C41: a worktree with out-of-date skills reads as different, and the copy still comes from the package. C61: a file an older install left behind causes no warning |
+| P10 hand-edited value crashes | C23, C51, C63 |
+| P11 instructions contradict the code | C37, C38, C66 |
 
 ## Escalations
 

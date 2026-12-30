@@ -41,7 +41,7 @@ The level-2 records are `docs/architecture/review-panel-from-trunk.md`, which ho
 - `AGENTS.md` and `CLAUDE.md` as review inputs. Branches change them along with the code, so #1491 researches them first.
 - Checking a plugin's files. wfctl has no trusted copy to compare them with.
 - Trust in the local copy of `main` (#715), forged reports (#658), how an override is approved (#1418), and the guard's rules (#1128).
-- The rubrics of the plan review and the testing review before code. They don't run through `wfctl review start`, and no issue covers them yet, as `spec.md` says.
+- The rubrics of the plan review and the testing review before code. They don't run through `wfctl review start`, and #1491 researches them.
 
 ## Effect on existing repositories
 
@@ -50,7 +50,8 @@ The level-2 records are `docs/architecture/review-panel-from-trunk.md`, which ho
 3. **A worktree with out-of-date skills** gets a warning that its rubric differs, until someone runs `wfctl install-skills`. The review uses the installed package's text either way.
 4. **A clone with no `origin`, no default branch, or a partial fetch** can't run reviews until that's fixed.
 5. **An invalid `review.rounds` on `main`** stops reviews. Today wfctl warns and uses 4.
-6. **Every repository** keeps about 1.3 MB more for each review run, and gets the rubric protection only once `wfctl install-skills` updates its panel skill.
+6. **A repository whose own rubric leads to a skill it hasn't committed** can't start that group until the skill is on `main`. This includes a skill reached through another one. Every skill wfctl ships leads only to other shipped skills.
+7. **Every repository** keeps about 1.3 MB more for each review run, and gets the rubric protection only once `wfctl install-skills` updates its panel skill.
 
 ## Software design decisions
 

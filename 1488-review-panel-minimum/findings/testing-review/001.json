@@ -11,13 +11,27 @@
       "id": "testing-review.md/001/TR-001",
       "finding": "TR-001",
       "severity": "blocker",
-      "status": "open"
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e91008db6c399ca77e8df4871be0c468de9ac7ce"
+      },
+      "rule": "refusal-needs-a-case",
+      "material": "yes",
+      "security": true
     },
     {
       "id": "testing-review.md/001/TR-002",
       "finding": "TR-002",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e91008db6c399ca77e8df4871be0c468de9ac7ce"
+      },
+      "rule": "refusal-uses-no-round",
       "material": "yes",
       "material_of": "43749559db5168cee7130aabe7674d27b683a70e"
     },
@@ -26,6 +40,12 @@
       "finding": "TR-003",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e91008db6c399ca77e8df4871be0c468de9ac7ce"
+      },
+      "rule": "copy-links-all-checked",
       "material": "yes",
       "material_of": "a70f26c4fe58ecc644517682cde9064494aa1df5"
     },
@@ -34,6 +54,12 @@
       "finding": "TR-004",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e91008db6c399ca77e8df4871be0c468de9ac7ce"
+      },
+      "rule": "trunk-skill-replaces-package",
       "material": "yes",
       "material_of": "853d6d7d25144c41504582198c94135f6b3c15c8"
     },
@@ -42,6 +68,12 @@
       "finding": "TR-005",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e91008db6c399ca77e8df4871be0c468de9ac7ce"
+      },
+      "rule": "changed-tests-listed",
       "material": "yes",
       "material_of": "bd43226b60a4e6219ff86d5377eb627d1aa0a021"
     },
@@ -50,6 +82,12 @@
       "finding": "TR-006",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e91008db6c399ca77e8df4871be0c468de9ac7ce"
+      },
+      "rule": "default-group-gets-minimum",
       "material": "yes",
       "material_of": "e8074bc10b2d133ce80445a468a3e4c12eeca6bc"
     },
@@ -58,6 +96,12 @@
       "finding": "TR-007",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e91008db6c399ca77e8df4871be0c468de9ac7ce"
+      },
+      "rule": "agent-files-exercised",
       "material": "yes",
       "material_of": "14733e3ca3579d4e3e29edca70e34c951bd7281f"
     },
@@ -66,6 +110,12 @@
       "finding": "TR-008",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e91008db6c399ca77e8df4871be0c468de9ac7ce"
+      },
+      "rule": "case-can-fail-first",
       "material": "no",
       "material_of": "abddcda093b00d5f3f31595af3815cc1965f7247"
     },
@@ -74,6 +124,12 @@
       "finding": "TR-009",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e91008db6c399ca77e8df4871be0c468de9ac7ce"
+      },
+      "rule": "case-states-whole-outcome",
       "material": "yes",
       "material_of": "f940086e4384c1e3c5110e18ed5ab8acd4c129f0"
     },
@@ -82,6 +138,12 @@
       "finding": "TR-010",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e91008db6c399ca77e8df4871be0c468de9ac7ce"
+      },
+      "rule": "obligation-names-its-cases",
       "material": "no",
       "material_of": "ea75456c9b823b9fda7e43892c181d23b34a0309"
     }
