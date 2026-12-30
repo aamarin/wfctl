@@ -297,6 +297,20 @@ Test names are sentences and docstrings say *why the test exists*, usually
 naming the failure it caught. A test that only restates its assertion in prose
 is not carrying its weight.
 
+A run keeps a test's `tmp_path` files only when the test's body fails. It deletes
+them when the setup or teardown raises an error. To see those files, or to
+compare a passing run of an intermittent failure with a failing one, keep every
+test's files for one run, in a folder of your own that already exists:
+
+```bash
+PYTEST_DEBUG_TEMPROOT=<your folder> uv run pytest -q -o tmp_path_retention_policy=all tests/<test file>
+```
+
+Without your own folder, the files go in `/tmp/pytest-of-<user>`, where runs from
+any worktree can delete them within minutes. If another command starts pytest, set
+`PYTEST_DEBUG_TEMPROOT` and `PYTEST_ADDOPTS="-o tmp_path_retention_policy=all"` for
+that command.
+
 Register a marker in `pyproject.toml` rather than reaching around a fixture; see
 `real_version_check` for the pattern.
 

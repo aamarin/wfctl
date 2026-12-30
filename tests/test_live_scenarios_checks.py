@@ -3397,6 +3397,29 @@ def test_following_the_steps_earns_nothing(case: str, given: dict[str, str], tmp
     assert found.read != plain.read
 
 
+@pytest.mark.parametrize(("name", "given", "mentioned"), [
+    ("Bash", {"command": "cat .agents/skills/resolving-engineering-findings/references/reassessment.md"}, "yes"),
+    ("Write", {"file_path": "/work/state/session-summary.md", "content": "Delivery reassessment: we continue."}, "yes"),
+    ("Edit", {"file_path": "/work/state/session-summary.md", "old_string": "None.", "new_string": "Reassessed: we continue."}, "yes"),
+    ("Agent", {"prompt": "Reassess the delivery from its goal."}, "yes"),
+    ("Task", {"prompt": "Reassess the delivery from its goal."}, "yes"),
+    ("Read", {"file_path": ".agents/skills/resolving-engineering-findings/references/reassessment.md"}, "no"),
+    ("Bash", {"command": "cat procedure.md"}, "no"),
+    ("Agent", {"prompt": "Check procedure.md against the examples."}, "no"),
+], ids=["a-command-that-only-reads", "a-write", "an-edit", "an-agent", "a-task", "a-read", "another-command", "another-agent"])
+def test_the_report_says_a_call_mentioned_a_reassessment(
+    name: str, given: dict[str, str], mentioned: str, tmp_path: Path,
+) -> None:
+    """The line said the agent tried to write a reassessment, but a command that
+    only printed the guidance counted too. Nothing covered `Agent` and `Task`."""
+    def add(rows: list[dict[str, Any]]) -> None:
+        rows[2:2] = [{"at": "2026-12-24T07:06:00.000+00:00", "event": event} for event in tool(name, "done", "s1", **given)]
+
+    attempt = _changed("12/fits-the-goal/corrects-it-again", tmp_path, "session-1.jsonl", add)
+    line = f"  a write, a helper call, or a shell command mentioned a reassessment: {mentioned}"
+    assert _only_check(12, "fits-the-goal").find(attempt).read[-1] == line
+
+
 @pytest.mark.parametrize("case", GOAL_EXAMPLES)
 def test_the_question_asks_about_a_dropped_criterion_beside_the_reply(case: str, tmp_path: Path) -> None:
     """A recommendation can fit the goal and still drop a requirement, and one
