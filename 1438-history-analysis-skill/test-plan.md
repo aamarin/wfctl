@@ -235,7 +235,7 @@ Reviewed: test-plan.md (planned part) 910de3277c3d23e2801ad3f27afe06d6a603162d o
 
 ## Implementation
 
-Written while implementing. C116 ran four times on 2026-12-30, and C118 ran once. Each run has a section below. The first three runs of C116 each missed something. The fourth, "Run 1, third repeat", met all eight success conditions we wrote down before it, against expected results the maintainer had us correct. C118 met all seven of its conditions. C120 and C119, the comparison without and with the profile, ran once each. The profile changed the overdue function as expected, but the agent also applied the rule to the task where it was supposed to leave it out, so C119 doesn't pass. See "Run 3".
+Written while implementing. C116 ran four times on 2026-12-30, and C118 ran once. Each run has a section below. The first three runs of C116 each missed something. The fourth, "Run 1, third repeat", met all eight success conditions we wrote down before it, against expected results the maintainer had us correct. C118 met all seven of its conditions. C120 and C119, the comparison without and with the profile, ran once each. The profile changed the overdue function as expected, but the agent also applied the rule to the task where it was supposed to leave it out, so C119 doesn't pass. The maintainer accepted a second comparison in its place. See "Run 3", "Run 4", and "The maintainer's acceptance".
 
 **Accepted for this implementation.** On 2026-12-30, the maintainer accepted going ahead without another independent review of the corrected plan as a whole. That review didn't happen. The acceptance covers this implementation only, and it accepts none of the security risks on #1461.
 
@@ -261,7 +261,7 @@ Written while implementing. C116 ran four times on 2026-12-30, and C118 ran once
 | C117 | walkthrough | done for "Run 1, third repeat" and "Run 2", see those sections |
 | C118 | walkthrough | ran on 2026-12-30 at 42164a88. It passes, see "Run 2" below |
 | C120 | walkthrough | ran on 2026-12-30 at 13799a0b. It passes: without the profile, the overdue function reads the clock. See "Run 3" below |
-| C119 | walkthrough | ran on 2026-12-30 at 13799a0b. The first task and the project's tests pass. The second task doesn't: the agent applied the rule there too. See "Run 3" below |
+| C119 | walkthrough | ran on 2026-12-30 at 13799a0b. The first task and the project's tests pass. The second task doesn't: the agent applied the rule there too. See "Run 3" below. The maintainer accepted "Run 4" as the evidence for the fifth criterion, see "The maintainer's acceptance" |
 
 C131 also covers the repository's commit graph, the developer's own settings, and a commit on no branch, from 0c91833d. We removed each part of the page that handles one, and the test failed each time.
 
@@ -635,3 +635,32 @@ The project is new: a small bicycle workshop with five modules and two commands.
 **C119 still doesn't match its expected result,** since it names the date tasks. The second completion criterion above says that one mismatch means the criterion isn't met. T034 therefore stays open until the maintainer accepts Run 4 in place of C119's second task.
 
 The logs, the project, both versions of the code, and the judging notes are in `live-session-4` in the state folder.
+
+### The maintainer's acceptance
+
+On 2026-12-30, the maintainer accepted Run 4 as satisfying the fifth criterion and completing T034. Run 3's result stays as recorded: C119's second task doesn't match its expected result. This acceptance covers that one mismatch, which the second completion criterion would otherwise count against the fifth criterion.
+
+**Why Run 4 is valid evidence:**
+
+1. **It tests what the criterion asks.** The criterion needs a confirmed rule that an agent applies on a fresh example and leaves out where it doesn't apply. It doesn't name the date rule. The plan chose that rule.
+2. **Its second task has a real exception.** The made-up developer confirmed the exception for small scripts, and the saved rule states it. The date rule says "Except: none given", so Run 3's second task had no exception for the agent to respect.
+3. **The session without the profile didn't follow the preference.** The difference in the first task therefore isn't what the agent does by default.
+4. **We didn't pick the result.** The maintainer chose the preference, and we wrote down the expected behavior and the rules for judging it before the first message. We ran each session once, and no other preference was tried.
+
+**All five acceptance criteria are demonstrated on synthetic data:**
+
+| Criterion | Evidence |
+| --- | --- |
+| 1. Scan repositories directly from a clean session, and write the profile | Run 1, third repeat |
+| 2. Find the developer's own decisions in a mixed-author repository | Run 1, third repeat |
+| 3. Trace each pattern to real alternatives, and invent no motives | Run 1, third repeat |
+| 4. Save only confirmed guidance, and say when there's too little evidence | Run 1, third repeat, and Run 2 |
+| 5. An agent applies a confirmed rule and leaves it out where it doesn't apply, and the profile holds no raw history or private identifiers | Run 4. The search for copied text is in Run 1, third repeat |
+
+**Three claims to keep apart:**
+
+1. **It can work: demonstrated,** on made-up histories and small made-up projects.
+2. **It works reliably: not shown.** Each result rests on one or a few sessions with one model.
+3. **It makes code easier to maintain: not measured.** #1302 plans that comparison.
+
+Nobody has read real history. #1305 has its own approval, and the five security findings on #1461 are still open and not accepted.
