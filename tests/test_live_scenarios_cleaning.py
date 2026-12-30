@@ -434,7 +434,7 @@ def test_one_odd_byte_does_not_turn_off_the_check_for_codes(
 def test_half_a_character_does_not_turn_off_the_check_for_codes(raw: SavedAttempt, tmp_path: Path) -> None:
     """JSON can hold half of an emoji, where a program cut its text."""
     say(raw, tool("Bash", f"{chr(0xDC80)}\x1b[K{AWS}", command="env"))
-    assert _cleaned(raw, tmp_path / "clean", Known([])) == ["AWS-ACCESS-TOKEN", "UNSEARCHABLE-OUTPUT"]
+    assert _cleaned(raw, tmp_path / "clean", Known([])) == ["UNSEARCHABLE-OUTPUT"]
     assert _holding(tmp_path / "clean", AWS) == []
 
 

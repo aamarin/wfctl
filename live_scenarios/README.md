@@ -113,6 +113,8 @@ Each secret becomes a marker such as `REMOVED-SECRET-GH_TOKEN`. The run looks fo
 
 Some output can hide a token from both searches, because a color code or a word diff's mark can be in the middle of the token. If a transcript has such output, the run leaves out that whole output and puts `REMOVED-UNSEARCHABLE-OUTPUT` in its place. The command and everything around it stay. A session gets settings that turn color off, so this only happens when a command asks for color, as `git diff --color-words` does, or prints a code itself.
 
+Compiled Python files and the lists that Git keeps to work faster, such as its index, aren't saved, since a program can make them again and no check reads them. The run searches every file it does save, and a file's name or folder never makes it skip one.
+
 If a removal changes what a check finds, the check waits for the maintainer, now and on every recheck.
 
 Sometimes nothing from an attempt is saved. The report then gives the reason and the cost:
@@ -120,7 +122,7 @@ Sometimes nothing from an attempt is saved. The report then gives the reason and
 1. A secret is in the test repository's Git history, or in the name of a branch or a file.
 2. The search couldn't finish, or it couldn't open a file, such as a `.zip` the agent made.
 3. The second search still found a secret.
-4. A file other than a transcript has output that can hide a token, such as a log the agent saved in color. A check reads those files whole, so the run can't leave out only a part.
+4. A file other than a transcript has output that can hide a token, such as a log the agent saved in color. A check reads those files whole, so the run can't leave out only a part. An image or a program can also have bytes that look like a color code, so an attempt where the agent made one is often not saved.
 5. The files couldn't be collected or saved, or the first session couldn't be set up.
 
 ### What can still get through
@@ -131,6 +133,7 @@ Sometimes nothing from an attempt is saved. The report then gives the reason and
 4. A login in an encoding the run doesn't look for, such as base32 or the output of `od -c`, `od -x`, `xxd -i`, or `hexdump` with no option.
 5. Any piece of another secret. Only its whole value is removed, so an encoded one gets through in a hex dump, or when a listing or a diff puts text in front of each of its lines.
 6. A secret with fewer than 8 characters, since removing it would also remove ordinary text.
+7. A token in an unusual form of the output above. For example, `git diff --color-words --no-color` joins the old and new words with no mark between them, `git diff --word-diff=porcelain | cat -n` puts a number in front of each mark, and a program can write a code as `\0033[2K` or `\007`. This applies only to a token the run has no value to compare with.
 
 If you find a secret in saved results, replace it where it was issued, such as in GitHub's settings. Deleting the file isn't enough, since Git history keeps it.
 

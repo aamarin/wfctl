@@ -17,7 +17,7 @@ import subprocess
 import tarfile
 import tempfile
 import zlib
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence, Set
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -59,6 +59,13 @@ class Text:
 
     text: str
     fixed: bool
+    # What to look for terminal codes in, when Git wrote the rest. All of the
+    # text is still searched for secrets.
+    written: str | None = None
+
+    @property
+    def unsearchable(self) -> bool:
+        return unsearchable(self.text if self.written is None else self.written)
 
 
 @dataclass(frozen=True)
@@ -78,13 +85,13 @@ def clean(raw: Path, to: Path, known: Known) -> Cleaned:
         texts = list(dict.fromkeys(_opened(entries)))
         # This covers what's left out too, since a secret in it can also be somewhere else.
         known = known.also(search(each for text in texts for each in read_as(text.text)))
-        left_out = any(unsearchable(text.text) for text in texts)
+        left_out = any(text.unsearchable for text in texts)
         if left_out:
             entries = [_searchable(entry) for entry in entries]
             texts = list(dict.fromkeys(_opened(entries)))
     except (Unreadable, SearchFailed, OSError):
         raise NotStored(SEARCH_FAILED) from None
-    if left_out and any(unsearchable(text.text) for text in texts):
+    if left_out and any(text.unsearchable for text in texts):
         raise NotStored(UNSEARCHABLE)
     if any(known.remove(text.text)[1] for text in texts if text.fixed):
         raise NotStored(IN_HISTORY)
@@ -98,7 +105,7 @@ def verify(folder: Path, known: Known) -> None:
     that removed the secrets can't check itself."""
     try:
         whole = list(dict.fromkeys(opened(folder)))
-        if any(unsearchable(text.text) for text in whole):
+        if any(text.unsearchable for text in whole):
             raise NotStored(UNSEARCHABLE)
         texts = [each for text in whole for each in read_as(text.text)]
         left = any(known.remove(text)[1] for text in texts) or search(map(known.without_markers, texts))
@@ -139,10 +146,10 @@ _WRITTEN_BREAK = re.compile(r"\\+[nrt]([^\s\\]{16,})")
 # shown by `cat -v`, as `^[[32m`, and a program can drop its first character.
 _WRITTEN_CODE = re.compile(
     r"(?:\\+(?:u001b|x1b|u\{1b\}|0?33|e)|\^\[|#x1b)[\[\]=78()]|\[[0-9][0-9;:]*m(?:[^\]]|$)", re.I)
-_CODE = re.compile(r"[\x07\x1b\x9b]")
-# A byte of a file that isn't text, such as a program. Any byte can be in one, so
-# one that looks like a code there isn't.
-_NOT_TEXT = re.compile("[\udc80-\udcff]")
+# The last one here is a byte that isn't text by itself, as `_decode` reads it.
+_CODE = re.compile(r"[\x07\x1b\x9b\udc9b]")
+# One line of a folder's listing in Git, with a file's name and its raw ID.
+_LISTED = re.compile(rb"[0-7]{5,6} ([^\0]+)\0(.{20})", re.S)
 # Where a word diff's marks start and end.
 _MARKS = (("[-", "-]"), ("{+", "+}"))
 # The only files with parts that can be left out alone.
@@ -219,7 +226,7 @@ def _contents(path: str, data: bytes, fixed: bool = False) -> Iterator[Text]:
         members = _members(path, data)
         yield Text(_around(members, data), fixed=True)
         texts = _opened(entry for _, entry in members)
-        yield from (Text(text.text, True) for text in texts) if fixed else texts
+        yield from (replace(text, fixed=True) for text in texts) if fixed else texts
         return
     text = _decode(data)
     yield Text(text, fixed)
@@ -227,12 +234,15 @@ def _contents(path: str, data: bytes, fixed: bool = False) -> Iterator[Text]:
         whole = "\n".join(joined(text))
         yield Text(whole, fixed)
         # The letter of an escape can touch a token, which gitleaks then misses.
-        yield Text(_STRACE.sub(_unescaped, whole), fixed)
+        # strace writes each byte of a letter such as `é` as an escape of its own.
+        yield Text(_decode(_encode(_STRACE.sub(_unescaped, whole))), fixed)
 
 
 def _unescaped(escape: re.Match[str]) -> str:
     what = escape[1]
-    return chr(int(what, 8)) if what.isdigit() and what[0] < "8" else {"n": "\n", "t": "\t", "v": "\v", "f": "\f", "r": "\r"}.get(what, what)
+    if what.isdigit() and what[0] < "8":
+        return _decode(bytes([int(what, 8) & 255]))
+    return {"n": "\n", "t": "\t", "v": "\v", "f": "\f", "r": "\r"}.get(what, what)
 
 
 def _is_zlib(data: bytes) -> bool:
@@ -338,8 +348,12 @@ def _git_texts(files: Mapping[str, bytes]) -> Iterator[Text]:
     loose = {name for name in files if _LOOSE.fullmatch(name)}
     # Git skips a pack with no index and reports nothing.
     listed = loose | {name for name in files if (pack := _PACK.fullmatch(name)) and f"{pack[1]}.idx" in files}
+    indexes = {}
     for name, data in files.items():
         if name in listed:
+            continue
+        if name.endswith(".idx") and name.removesuffix("idx") + "pack" in listed:
+            indexes[name] = data
             continue
         if name.rpartition("/")[2].startswith("tmp_obj_"):
             data, after = _inflated(name, data)
@@ -362,15 +376,44 @@ def _git_texts(files: Mapping[str, bytes]) -> Iterator[Text]:
         # It reports an object it can't read and still exits 0.
         if ran.returncode != 0 or ran.stderr:
             raise Unreadable("objects")
-        seen = set()
         try:
-            for name, _, data in git_objects(ran.stdout):
-                seen.add(name)
-                yield from _contents(name, data, fixed=True)
+            objects = list(git_objects(ran.stdout))
         except ValueError:
             raise Unreadable("objects") from None
+        seen = {name for name, _, _ in objects}
+        for name, kind, data in objects:
+            if kind == "tree" and (names := _listed_names(data, seen)) is not None:
+                yield Text(_decode(data), fixed=True, written=names)
+            else:
+                yield from _contents(name, data, fixed=True)
+        for name, data in indexes.items():
+            if _index_of(git_dir, name.removesuffix("idx") + "pack") == data:
+                yield Text(_decode(data), fixed=True, written="")
+            else:
+                yield from _contents(name, data, fixed=True)
         if not {name.replace("/", "") for name in loose} <= seen:
             raise Unreadable("objects")
+
+
+def _listed_names(data: bytes, objects: Set[str]) -> str | None:
+    """The file names in a folder's listing, or None unless the rest of it is
+    only the IDs of objects that are searched too."""
+    lines = list(_LISTED.finditer(data))
+    if b"".join(line[0] for line in lines) != data or any(line[2].hex() not in objects for line in lines):
+        return None
+    return "\n".join(_decode(line[1]) for line in lines)
+
+
+def _index_of(git_dir: Path, pack: str) -> bytes | None:
+    """The index Git makes from a pack, or None when it can't make one. An index
+    that's the same holds nothing the agent wrote."""
+    made = git_dir / "made.idx"
+    ran = subprocess.run(["git", "index-pack", "--no-rev-index", "-o", str(made), str(git_dir / "objects" / pack)],
+                         env=git_environment(git_dir), capture_output=True, start_new_session=True)
+    try:
+        return made.read_bytes() if ran.returncode == 0 else None
+    finally:
+        made.unlink(missing_ok=True)
 
 
 def _decode(data: bytes) -> str:
@@ -404,7 +447,7 @@ def unsearchable(text: str) -> bool:
 
 
 def _has_code(text: str) -> bool:
-    return _WRITTEN_CODE.search(text) is not None or _CODE.search(text) is not None and _NOT_TEXT.search(text) is None
+    return _WRITTEN_CODE.search(text) is not None or _CODE.search(text) is not None
 
 
 def _is_word_diff(text: str) -> bool:

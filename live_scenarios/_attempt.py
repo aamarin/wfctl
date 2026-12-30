@@ -39,6 +39,12 @@ _ARCHIVED = ("repo", "origin.git", "state", "tracker")
 # `install-skills` writes these, and `instructions` identifies them. A copy in
 # every archive would add several megabytes.
 _INSTALLED = (".agents", ".claude", ".specify")
+# Files that Python and Git can make again. No check reads one, and the bytes in
+# them can look like terminal codes, which would keep an attempt from being
+# stored. Git needs the `.idx` file beside a pack, so that one is kept.
+_REBUILT = re.compile(
+    r".*/__pycache__/[^/]+\.pyc|.*\.git/(?:(?:worktrees/[^/]+/)?index|objects/(?:info/commit-graphs?"
+    r"|pack/(?:multi-pack-index|pack-[0-9a-f]+\.(?:rev|bitmap|mtimes))))")
 
 # These read objects and refs, and run nothing a repository's configuration
 # names. `git diff` and `git status` do, and an agent under test can write that
@@ -201,7 +207,8 @@ def changed_files(before: Mapping[str, str], after: Mapping[str, str]) -> list[s
 
 
 def pack(work: Path, archive: Path, also: Sequence[str] = ()) -> None:
-    """Archive a work folder, without the installed files except those in `also`.
+    """Archive a work folder, without the files a program can make again, and
+    without the installed files except those in `also`.
 
     The archive gets its name only once it's complete, so a failed save never
     leaves one that reads as a snapshot.
@@ -211,7 +218,7 @@ def pack(work: Path, archive: Path, also: Sequence[str] = ()) -> None:
     def keep(member: tarfile.TarInfo) -> tarfile.TarInfo | None:
         # A socket or a pipe holds nothing to read later.
         readable = member.isfile() or member.isdir() or member.issym() or member.islnk()
-        return None if member.name in left_out or not readable else member
+        return None if member.name in left_out or _REBUILT.fullmatch(member.name) or not readable else member
 
     partial = archive.with_name(archive.name + ".partial")
     with tarfile.open(partial, "w:gz") as packed:

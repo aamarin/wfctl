@@ -35,6 +35,8 @@ Every writer keeps writing plain files, but in a raw folder. After the last sess
 
 Some output can hide a token from both searches, such as text with color codes or a word diff. If a transcript has it, the pass puts a marker in place of that whole field, since each line there is JSON with its own fields. The checks already run on the raw and the clean copy, so a check that needs the missing output finds something else and waits for a person. In any other file, the attempt isn't stored.
 
+Binary files can have bytes that look like terminal codes, and Git writes some in every repository. A snapshot leaves out the ones a program can make again and no check reads: compiled Python, Git's index, and Git's optional caches. For the two that Git needs, the pass checks what the bytes are. It skips the raw IDs in a folder's listing only when each one is an object it also searches, and it skips a pack's index only when Git makes the same index from the pack. Both are still searched for secrets. Every other file gets the full check, whatever it's called.
+
 A recommendation is the only new text added after an attempt is stored, so the runner searches it on its own and refuses one that holds a secret. A recheck reads only clean files, so what it adds needs no search.
 
 ## Diagram
@@ -49,6 +51,7 @@ The change this absorbs is a new kind of file. In the baseline, that takes one m
 - **Read terminal codes and word diffs the way a person does.** This would keep that output. We didn't choose this because each fix missed another kind. In 249 made-up cases, 99 still had a secret, and 2 do with the output left out. The agent split the secret on purpose in both.
 - **Refuse every attempt with such output.** This is simpler. We didn't choose this because it refused 172 of the 249 cases, and leaving the output out refuses 9.
 - **Rely on settings that turn color off.** A session gets them, and they prevent most color. We didn't choose this alone because a command such as `git diff --color-words` ignores them.
+- **Skip the check for codes in a file that isn't text.** This would keep images and programs. We didn't choose this because one byte in an old encoding made a whole log count as a program, and the log was stored with a key in it. A rule based on a zero byte or a file's name fails the same way.
 - **List the files to clean by name.** This is easy to read. We didn't choose this because a file missing from the list would be saved with no error.
 - **Let gitleaks read the folder directly.** It can open archives. We didn't choose this because it can't read Git objects in them, and a settings file the agent wrote there could turn its rules off.
 
@@ -57,7 +60,7 @@ The change this absorbs is a new kind of file. In the baseline, that takes one m
 1. Raw files with secrets are on the disk while a session runs. They're in a folder only the maintainer's account can read, and a one-line cleanup command deletes them if the runner dies.
 2. A runner that dies before the pass loses the attempt's evidence, even if every session finished.
 3. A file type the pass can't open loses the attempt. The tests need one example of each type an attempt saves.
-4. If an agent saves a colored log in the repository, the attempt is lost.
+4. If an agent saves a colored log in the repository, the attempt is lost. An image or another binary file usually loses it too.
 
 ## Verification
 
