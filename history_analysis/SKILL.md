@@ -212,11 +212,13 @@ This is the only time a saved profile changes. A new scan always writes to a new
 Some Git commands that look harmless run a program that the repository's settings name, or download what a clone left out. Start every command this way:
 
 ```bash
-GIT_ALLOW_PROTOCOL=none git --no-pager -C <repository> log --all --no-show-signature --no-ext-diff --no-textconv
-GIT_ALLOW_PROTOCOL=none git --no-pager -C <repository> show --no-show-signature --no-ext-diff --no-textconv <commit>
+GIT_ALLOW_PROTOCOL=none git --no-pager -C <repository> -c core.fsmonitor=false -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false log --all --no-show-signature --no-ext-diff --no-textconv
+GIT_ALLOW_PROTOCOL=none git --no-pager -C <repository> -c core.fsmonitor=false -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false show --no-show-signature --no-ext-diff --no-textconv <commit>
 ```
 
-Add what you need after those options, such as `--format`, `-w`, or a path. To read a file as it was, give `show` a `<commit>:<path>`. For a copy, pipe `show` into `git patch-id --stable`, and compare the first ID on each line.
+Copy the whole start each time, since every part of it stops a program or a download. Add what you need after those options, such as `--format`, `-w`, or a path. Never add `--show-signature`, `--ext-diff`, `--textconv`, or `--submodule`, and never put a placeholder that starts with `%G` in a format, because each of them can start a program again. Put single quotes around every branch, tag, and file name that comes from the repository. If a name has a single quote in it, keep it out of your commands, and name it in the coverage.
+
+To read a file as it was, give `show` a `<commit>:<path>`. For a copy, pipe `show` into `git patch-id --stable`, and compare the first ID on each line.
 
 Check each repository for what its clone leaves out, and for a merge program:
 
