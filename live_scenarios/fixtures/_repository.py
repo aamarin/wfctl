@@ -203,6 +203,9 @@ class Repository:
             "HOME": str(self.home(home)),
             "XDG_STATE_HOME": str(self.state),
             "TMPDIR": str(self.scratch),
+            # Claude Code keeps its own temporary files in a folder under
+            # `/tmp` that outlives the session, unless this names another.
+            "CLAUDE_CODE_TMPDIR": str(self.scratch),
             "GH_CONFIG_DIR": str(self.scratch / "gh"),
             "GIT_CONFIG_GLOBAL": str(self.scratch / "gitconfig"),
             # Git on macOS ships a system setting that reads logins from the
