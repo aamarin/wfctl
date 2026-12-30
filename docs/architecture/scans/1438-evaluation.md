@@ -230,3 +230,136 @@ No agent listed, counted, or read a real repository's commits, authors, pull req
 The maintainer approved the method and this paragraph on 2026-12-28, and #1438 now carries it under "Priority and boundaries":
 
 > **Research first (added by the maintainer on 2026-12-28).** Before any design, compare existing research, tools, and products for finding preferences in old changes, and choose the method for the first version. The result is `docs/architecture/scans/1438-evaluation.md`, with a demonstration on made-up histories. The maintainer's approval of the method authorizes design only. Implementation remains subject to the normal approval process.
+
+## Session 2026-12-30
+
+- Verdict: inconclusive
+- Scope: this branch's research and evaluation results, #1304, #1371, the goals of #1302 and #1305, ten public projects, and six papers. It compares them with `history_analysis/SKILL.md` at `42164a88`.
+- Detail: [the evaluation results](https://github.com/aamarin/wfctl/blob/2bd0b85b/1438-history-analysis-skill/test-plan.md) under "Run 1, third repeat" and "Run 2", and [what changed in the evaluation](https://github.com/aamarin/wfctl/blob/2bd0b85b/1438-history-analysis-skill/evaluation-revision.md).
+
+**We recommend keeping the current skill and changing nothing before its last two sessions.** We found no existing tool that reads one developer's Git history, checks who made each decision, and saves only what the developer confirms. The closest one covers code style and communication, and its authors publish no accuracy result.
+
+The verdict is `inconclusive` because nothing here shows that the profile helps. The evaluation shows that the skill can produce a careful profile from a made-up history. No agent has used that profile yet, and no developer has maintained code written with it.
+
+The maintainer asked for this comparison and named its parts on 2026-12-30, before it started. Rows Q to X come from that request.
+
+### Coverage
+
+| Row | What is checked | Status |
+| --- | --- | --- |
+| Q | What the latest evaluation shows, and what it can't | Resolved: "What the evaluation shows" |
+| R | Which of our own findings the skill adopted, lost, or left out | Resolved: "What happened to our earlier research" |
+| S | MIT Open Learning's `extract-style-profile` | Resolved: keep ours, and import nothing |
+| T | Mainframe's `review-as` | Resolved: its two ideas are already in use |
+| U | Other candidates, including ones no earlier research named | Resolved from their documentation. None was run |
+| V | How well the skill serves #1302's purpose | Resolved for the made-up histories. Row W has the part nobody has tested |
+| W | Whether an agent applies the profile correctly, and whether that helps a developer | Outstanding: T033 and T034 test the first part. #1302 plans the second |
+| X | How much of the developer's time a real scan takes | Deferred to #1305, since made-up histories can't show it |
+
+### What the evaluation shows
+
+Both sessions used Opus 5.6 and the made-up developer. The costs are API-price equivalents for subscription usage.
+
+| Session | History | Result | Decisions shown | Questions asked | Cost |
+| --- | --- | --- | ---: | ---: | ---: |
+| C116, third repeat | 64 commits | All eight conditions met | 44 | 34 | $2.55 |
+| C118 | Six commits, with too little evidence | All seven conditions met, and no profile written | 8 | 17 | $0.67 |
+
+The third repeat found that a later change left old invoices without a field. The three earlier runs missed it. It also saved the condition that makes a filled-in value safe.
+
+**Four limits apply to these results:**
+
+1. We wrote the last skill edit after studying the same ten cases that tested it. The results show that those cases now work, and not that the skill works on a new history.
+2. Each version ran once.
+3. Two of the eight conditions depend partly on expected results that we corrected before the run. Against the original ones, the run would miss two cases.
+4. The scripted developer says that each decision was an independent choice, so the runs can't show whether the skill counts too many. For one pattern, the skill counted six decisions, and a separate reader counted about three.
+
+### What happened to our earlier research
+
+| Finding from the first session, #1304, or #1371 | In the skill now | Why |
+| --- | --- | --- |
+| Count every chance, and not only the matches | Kept | Step 4 goes through the list one commit at a time |
+| Decide who made each decision, and never trust the Git identity alone | Kept | #1371's rules are the skill's rules |
+| Give the strongest other explanation | Lost, and restored at `42164a88` | Step 4 now keeps every reading the evidence supports |
+| Say what would go wrong with the opposite choice | **Lost** | The skill asks for the alternative, and for the cases where the guidance is wrong. It never asks what the alternative would have cost. The plan, the spec, and the test plan don't say why |
+| Code checks every quote | Left out on purpose | The agent opens each cited commit again. `plan.md` adds a script only if a run cites a commit that doesn't show its claim. No recorded run has |
+| Code prepares the changes and withholds confidential files | Left out on purpose | The maintainer narrowed the scope on 2026-12-29, and #1461 holds the rest |
+| Read pull requests and reviews for reasons | Left out on purpose | Git doesn't hold them. See the first gap below |
+| Show at most 15 candidates, in about three hours | Missing from the skill | #1305 sets this limit, and the skill has no limit of its own |
+
+### Existing tools
+
+We read each project's public files at the commit shown. We installed and ran none of them, and copied nothing.
+
+| Project | License | What it does | What it shows about accuracy | Decision |
+| --- | --- | --- | --- | --- |
+| [extract-style-profile](https://github.com/mitodl/agent-kit/blob/534fd7523515c07cb3c624d7701190ad7d3ab2cc/skills/workflow/extract-style-profile/SKILL.md), from MIT Open Learning | BSD-3-Clause | Collects a person's or team's commits, pull requests, reviews, and code from GitHub, and profiles their style over time | Three test cases describe expected behavior, with no scores | Keep ours |
+| [review-as](https://github.com/mainframecomputer/skills/blob/ad6b633e31098ede89423317fe1edb9d9f2193cb/skills/review-as/SKILL.md), from Mainframe | MIT | Turns a year of one person's GitHub reviews into a reviewer profile | None found | Its two filters are already in use |
+| [continuous-learning-v2](https://github.com/affaan-m/ECC/blob/e6e43109fa6c1226ccdfa479bb968d3fa311b21e/skills/continuous-learning-v2/SKILL.md), from ECC | MIT | Learns habits from agent sessions, and raises its confidence when a pattern repeats or the user doesn't correct it | None found | Reject, as #1304 did |
+| [Neuron](https://github.com/shahidcodes/neuron/tree/639c4f7c443c88d6404fd9eb793f81e77094664f) | None stated | Turns one author's diffs into style rules with a small local model | None found | Reject. Without a license, we can't reuse it |
+| [cc-habits](https://github.com/shreyan1/cc-habits/tree/3ba805b7e3b79e8260d7e4ca4360fd5cd2797c2e) | MIT | Learns coding habits from live edits | None found | Reject. It learns from new edits, and not from history |
+| [Rules from History](https://www.agensi.io/skills/rules-from-history) | Not checked | Finds reverts and repeated corrections, and asks before it saves a rule | None found | Not opened beyond its product page. A revert is a useful lead, and our reader already lists every commit |
+| [Metatron](https://github.com/kerbelp/metatron/tree/9af89782911dca3105b658ba673199eda8842395) | MIT | Keeps a codebase's decisions, with their reasons, as files that a person approves | Its study measured finding the right code. On a broad sample, it found no gain in solved tasks | Reject for this use. It describes a project, and not a person |
+| [Shadowclone](https://github.com/theonly1me/shadowclone/blob/c603f210873b4854fad5e6b7e254a31a0693a3e1/evals.md) | MIT | Learns preferences from corrections in sessions | 24 made-up tasks, described below | Use its comparison design for #1306 and #1308 |
+| [Learning to Commit](https://github.com/LearningToCommit/LearningToCommit/blob/7e5a1d770eb9eb58e614db45f40b1b911529c6e7/README.md) | PolyForm Noncommercial 1.0.0 | Learns a repository's habits from its past commits | 48% to 56% of 50 tasks solved with Opus 4.6 | Reject. It fits a repository, and the license rules out commercial use |
+| [ToM-SWE](https://github.com/OpenHands/ToM-SWE/tree/535f45f1639c9a355714140d3243208f177fd5b9), from OpenHands | None found | A second agent models what the user wants from past sessions | [59.7% against 18.1%](https://proceedings.mlr.press/v306/zhou26f.html) of tasks solved, with a simulated user | Reject. It needs session records and a second agent, and has no license we could find |
+
+The first session didn't name MIT Open Learning's skill, so nothing records why it wasn't considered. It was published on 2026-09-22.
+
+**Why we aren't adapting MIT Open Learning's skill:**
+
+1. **Its purpose is different.** It profiles how someone writes commits, pull requests, reviews, and code. Parts of its code checklist overlap with ours, such as error handling, data modeling, and when something is extracted. It has no step that asks the developer whether a pattern was their decision or why they made it.
+2. **It decides attribution by date.** Work after the AI cutoff is only for comparison. #1371 judges each decision instead, and a date never leaves out a project.
+3. **The parts we'd borrow are already here.** The skill names competing explanations, separates a change over time from an exception, checks for templates and tools, and opens each cited commit again.
+4. **It costs more to run and maintain.** Its own estimate is 150,000 to 250,000 tokens for each of up to six passes, plus seven scripts that collect from GitHub. We'd also have to keep its copyright notice, conditions, and disclaimer with anything we adapt, and couldn't imply that its authors endorse ours.
+
+It does two things that ours doesn't. It reads pull requests and reviews, and it lists habits that shouldn't be copied, with a reason for each. The first matters more, as the next section explains.
+
+We estimate that adapting its analysis text would take one skill edit, one security and code review, and another repeat of C116 at about $2.50. Nothing we measured shows a problem that this would fix.
+
+### How well it serves the purpose
+
+#1302's purpose is to help an agent write software that the developer can understand, maintain, debug, and extend without AI. This table uses the profile that C116 saved.
+
+| What the profile should hold | What the evaluation showed |
+| --- | --- |
+| The principle behind a rule | Partly. The developer approved one description of how they split a problem, and it covers two rules |
+| Reasons and trade-offs | Partly. Two of four rules have the developer's reason. No rule says what the alternative would cost |
+| Other explanations and alternatives | Shown to the developer during the scan. The profile doesn't hold them |
+| Conditions | Yes for two rules, including the one the skill worked out about old records |
+| Changes over time | Yes. A preference that seemed to change stayed open, and wasn't saved |
+| Contrary evidence and exceptions | Partly. The evidence file lists an unexplained decision against the naming rule. The profile says "Except: none given", so an agent can't see it |
+| A repeated pattern, or independent decisions | Not shown, for the reason in the fourth limit above |
+| Using a principle on an unfamiliar problem | Not tested. T033 and T034 have a task that no rule covers |
+
+**Three gaps matter most:**
+
+1. **Git holds few reasons.** [A study of 63 commits](https://arxiv.org/pdf/2604.10345) in five Java projects found that commit messages mostly record the goal, and that needs and alternatives are more often in issues and pull requests. The skill therefore depends on the developer's memory for reasons and trade-offs. #1305 can show how much that costs.
+2. **The profile hides known exceptions.** The agent found that renaming a saved field breaks old records, and that warning is only in the evidence file.
+3. **The questions may not fit #1305's limit.** The thin history needed 17 questions for six commits, and the larger one needed 34 for 64. The number follows the doubts in the history and not its size, so neither predicts a real one.
+
+### What we recommend
+
+1. **Change nothing in the skill now.** T034 uses the profile that C116 already saved. A change to the skill first would mean repeating C116 without knowing whether the profile works.
+2. **Run T033 first, without the profile.** If the agent already takes today's date as a required argument, T034 waits for the maintainer, as the task list says. That outcome is possible, since the made-up developer's rules are widely accepted practice. In Shadowclone's study, some preferences scored 100% with no guidance.
+3. **Give #1305's session its limits in the request:** one repository, at most 15 candidates, and the questions that could change the guidance first. This needs no change to the skill, and nobody has tested it.
+4. **Hold two small corrections until T034 shows a need.** One puts a known hazard and an unexplained contrary decision in the rule's own `Except` line. The other asks what the alternative would have cost.
+5. **Leave the comparison with generic and handwritten guidance to #1306 and #1308.** Without it, a good result in T034 shows that an agent can follow the profile, and not that reading the history was worth it.
+
+**What would change this recommendation:**
+
+| Result | What we'd do |
+| --- | --- |
+| T034 applies a rule where it doesn't belong, or misses a hazard the scan found | Make the first correction, and repeat C116 |
+| T033 and T034 give the same code | Stop improving extraction until #1308 shows that stated preferences help at all |
+| #1305's developer confirms rules and can't give reasons for most of them | Consider reading the developer's own pull requests, with its own approval |
+| #1305 goes past three hours before 15 candidates | Add a limit to the skill |
+| Handwritten guidance does as well as the profile in #1302's later comparison | Prefer an interview, since it's simpler |
+
+### What was read, and what wasn't
+
+1. Each number about an outside source was checked against the paper, its abstract, or the project's own file. We reproduced none of them.
+2. The maintainer supplied a separate review of outside tools. It was written against `cd9cc464`, before the last skill edit. We used it to find sources, and checked each claim we kept.
+3. "Time drift in source code authorship" couldn't be opened, so nothing here rests on it. "From Commits to Cognition" couldn't be matched to a published paper.
+4. "7 Dimensions of software change patterns", which the first session listed as unread, is now in the research index.
+5. No real history was read.
