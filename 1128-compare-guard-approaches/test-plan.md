@@ -10,6 +10,8 @@ Depth: exemption claim
 | agreed-scope.md | fafd581ae25ae0b0dae4f9fd2604a94d19b1233e |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | maintainer's directive of 2026-12-30, kept in the branch's private state folder | eb6e99ab2b7698ec3066c0e41aabd2f4ec2dc587 |
+| maintainer's second directive of 2026-12-30, kept in the same folder | 4d7b5af9cd2b3193344f5e3875bb8fb635d24466 |
+| maintainer's conditions of 2026-12-30 for the review round, kept in the same folder | cd5058e78d2c0b6b0fe5824a16033e97bcb27023 |
 
 ## Policy
 
@@ -22,6 +24,8 @@ These checks still run:
 3. `wfctl arch check` on the research file.
 
 This plan was written before any comparison ran. O1 to O7 and O10 to O12 list what the research has to show, so a reviewer can tell a skipped experiment from one that wasn't needed. O10 to O13 and the wider O2, O5, and O6 were added after the comparisons ran, when the testing review found that the plan left out parts of the directive.
+
+O14 to O18 were added later still. O14 to O17 cover the maintainer's second directive, and were added after the launch check was scored and the live session ran. O18 covers the conditions the maintainer set for the review round. The assessment below was made before O14 to O18 existed, so it doesn't cover them.
 
 ## Obligations
 
@@ -40,6 +44,11 @@ This plan was written before any comparison ran. O1 to O7 and O10 to O12 list wh
 | O11 | maintainer's directive of 2026-12-30, section 9 | The brief answers the directive's nine questions. It gives a recommendation, the strongest alternative, what would change the recommendation, and the follow-up work, and keeps measured results, estimates, and proposals apart | — | exemption claimed | none: a research file and a chat brief |
 | O12 | maintainer's directive of 2026-12-30, section 5 | Each case set the directive lists has a result or a stated gap, including broken and very large input, and a parser that fails, times out, or is missing | — | exemption claimed | none: a research file |
 | O13 | AC4 | The comparison of the parsers is recorded | — | exemption claimed | none: delivered by PR #1474, and extended by this file |
+| O14 | maintainer's second directive of 2026-12-30, section 1 | One live session covers approval, rejection, delay, cancellation, concurrent requests, subagents, auto mode, a command the user types, and a crash. The file keeps what is documented, observed, and assumed apart, and says that the launch check was replayed on the session's records and didn't run live | — | exemption claimed | none: a research file, checked against the session's private log |
+| O15 | maintainer's second directive of 2026-12-30, sections 2 and 6 | The recommended design keeps no approval state. It is scored as one design on both sets of commands, beside today's guard and the cut-down guard. The file says that both sets informed the choice of design, so neither one validates it | — | exemption claimed | none: a throwaway prototype outside the repository |
+| O16 | maintainer's second directive of 2026-12-30, sections 3 and 4 | Past guard defects are sorted by cause. The file says what each agent host, Git, and GitHub already enforce, and gives a result for each alternative or a written reason it was dropped | — | exemption claimed | none: a research file |
+| O17 | maintainer's second directive of 2026-12-30, section 5 | Each list of program names the recommendation keeps has its reason, its limits, and its size beside today's list | — | exemption claimed | none: a research file |
+| O18 | maintainer's conditions of 2026-12-30 for the review round | The file names PR #1474, says how its direction differs, and says the architecture decision is pending. It says the launch check shows how a command was launched and not that a person approved it. It keeps prototype results apart from expected production outcomes, and records the undocumented launch dependency, the macOS gap, and the prerequisites for building anything | — | exemption claimed | none: a research file |
 
 ## Cases
 
@@ -63,7 +72,7 @@ None.
 
 ## Escalations
 
-- E1  This branch is research only, so the criteria in O9 stay unmet. Decides: maintainer, on whether this PR may leave them open. Held: the PR says "Part of #1128" and doesn't close the issue.
+- E1  This branch is research only, so the criteria in O9 stay unmet. Decides: maintainer, on whether this PR may leave them open. Held: the PR says "Part of #1128" and doesn't close the issue. Answered on 2026-12-30: yes, the PR opens as part of #1128, and the issue stays open with every outstanding criterion.
 - E2  The maintainer reopened the direction on 2026-12-30 and needs this research to choose one. Decides: maintainer. Held: any guard change. This PR doesn't wait for it.
 
 ## Assumptions
@@ -73,7 +82,7 @@ None.
 ## Completion criteria
 
 - The five `wfctl verify` commands and the six required checks pass.
-- The research file covers O1 to O7 and O10 to O12.
+- The research file covers O1 to O7, O10 to O12, and O14 to O18.
 - The code review group confirms the change has no runtime or agent-facing effect, and the maintainer confirms it at the PR.
 - The PR body's section for validation states the claim.
 - The maintainer answers E1.
