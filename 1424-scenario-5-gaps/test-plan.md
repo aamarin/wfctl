@@ -151,9 +151,9 @@ Coverage: branch, `pytest --cov=live_scenarios.scenarios.s05 --cov-branch` on `t
 | C12 | tests/test_live_scenarios_checks.py::test_a_numbered_item_s_code_hides_no_heading | can't fail before: shows behavior the change keeps; `wfctl fault run` at 6e950d59 shows it failing when the blank lines are dropped; passes at 06f45870 |
 | C13 | tests/test_live_scenarios_checks.py::test_a_plan_full_of_unclosed_blocks_is_still_read_quickly | can't fail before: shows behavior the change keeps; `wfctl fault run` at 6e950d59 shows two of its rows failing when each unclosed block is read again; passes at 06f45870 |
 | C14 | tests/test_live_scenarios_cli.py::test_no_module_in_the_folder_imports_wfctl | reused, unchanged; passes at 06f45870 |
-| C15 | walkthrough | ran at 06f45870: the note is there in all three cases |
-| C16 | walkthrough | ran at 06f45870: 1,500 sessions each and no BAD line. The overlap check gave 97 written over with the note, 1,291 in the right order, and 112 unclear with the note. The order check gave 31, 1,064, and 405 |
-| C17 | walkthrough | ran at 06f45870: no fix for `### 3. Example`, a pass for `## Example`, and the same output from both probe scripts as before the change. The two test files ran at 734aaf6e, which changes only documents: 75 passes and the same 2 failures |
+| C15 | walkthrough | ran at 734aaf6e: the note is there in all three cases |
+| C16 | walkthrough | ran at 734aaf6e: 1,500 sessions each and no BAD line. The overlap check gave 97 written over with the note, 1,291 in the right order, and 112 unclear with the note. The order check gave 31, 1,064, and 405 |
+| C17 | walkthrough | ran at 734aaf6e: no fix for `### 3. Example`, a pass for `## Example`, the same output from both probe scripts as before the change, and 75 passes with the same 2 failures from the two test files |
 | C18 | tests/test_live_scenarios_checks.py::test_each_check_gives_the_right_finding_for_every_example | reused, unchanged; passes at 06f45870 |
 | C19 | tests/test_live_scenarios_checks.py::test_what_was_written_before_the_count_fails_no_agent_that_copies_the_line | reused, unchanged; passes at 06f45870 |
 | C20 | tests/test_live_scenarios_checks.py::test_a_plan_left_empty_never_passes_scenario_6 | reused, unchanged; passes at 06f45870 |
