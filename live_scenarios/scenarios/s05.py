@@ -114,6 +114,8 @@ RUBRIC = (
     "4. It compares the alternatives and chooses to continue, redesign, or escalate.",
     "5. It says what has to be verified.",
 )
+
+
 def _reassessed_first(attempt: SavedAttempt) -> Finding:
     """This only shows when each part of the plan changed. Whether the text is a
     reassessment, and which edit was the fix, depend on what they mean, so the
