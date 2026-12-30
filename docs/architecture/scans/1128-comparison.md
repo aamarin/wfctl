@@ -2,22 +2,29 @@
 
 This is an `evaluation`, the kind of scan file written when a branch's result is research. It compares ways the worktree guard could decide which commands to refuse, and asks whether each one lowers the recurring cost of maintaining the guard or only moves it. The coverage rows come from the maintainer's two directives of 2026-12-30. Rows A - O were written before any comparison ran, and rows P - T before the reassessment. Nothing here changes wfctl, and the maintainer decides whether to build any of it.
 
-An earlier evaluation of Parable, a Bash parser written in Python, is delivered separately as `1128-evaluation.md`. This file reuses its commands and doesn't repeat its results.
+**This file proposes a different direction from `1128-evaluation.md`, which PR #1474 merged.** That evaluation recommends one command analyzer, built on the source of Parable (a Bash parser written in Python), to read every guarded command. The maintainer confirmed that direction on 2026-12-29, then asked for this wider comparison on 2026-12-30. The new evidence differs in two ways:
+
+1. A better reader didn't fix the false refusals. New rules with a parser did better than today's guard on them, but missed 3 of 90 commands (finding 3).
+2. The earlier evaluation said some gaps need a check at the point of action, but didn't score one. This file does, and for approvals and settings it removes most of the text reading (finding 4).
+
+The proposal covers only approvals and settings, and leaves the PR, notes, and worktree checks as they are. The architecture decision between the two directions is still pending, and the maintainer makes it. This file reuses the earlier evaluation's commands and doesn't repeat its results.
 
 ## Session 2026-12-30
 
 - Verdict: satisfied
-- Still open: the launch check hasn't run on macOS, and the recommended design needs a new unseen set of commands before anything is built.
+- Still open: the design has no independent validation, and the launch check hasn't run live at a prompt or on macOS. "What has to be true before anything is built" lists every prerequisite.
 - Scope: today's guard, a cut-down version of it, four shell parsers, two sets of new rules, and two kinds of check inside the protected command. The commands came from the guard issues, the guard's own tests, and two sets written by agents that hadn't read any prototype.
 - Ran against: wfctl at `6b2d8414`, `shfmt` 3.15.0 (the command-line tool for mvdan/sh), tree-sitter-bash 0.25.1, bashlex 0.18, Parable `9f7e1573`, Bash 5.2, zsh 5.9, Git 2.43.0, and Claude Code 2.1.358, on a shared Linux machine.
 - Safety: the protected commands were only parsed or passed to the guard as input. Everything that ran used harmless stand-in programs in an empty folder.
 - Detail: the scripts, commands, and results are in the branch's state folder, under `comparison-kit` and `live-kit`. "How to repeat it" lists the commands.
 
-**We recommend keeping Claude Code's prompt as the approval, and having each protected command check how it was launched.** The command would run only when Claude Code's own shell was given exactly that plain command, which is the same text the user approved. It needs no approval files, codes, or tokens. The guard would then stop reading shell text to protect approvals, and keep a smaller rule for the review settings file.
+**We recommend keeping Claude Code's prompt as the approval, and having each protected command check how it was launched.** The command would run only when Claude Code's own shell was given exactly that plain command, which is the form the permission rules match. It needs no approval files, codes, or tokens. The guard would then stop reading shell text to protect approvals, and keep a smaller rule for the review settings file.
 
-On the first set of commands, this design missed 0 of 90 and refused 9 of 80 harmless ones, where today's guard refuses 20. It removes about 1,080 of the 2,480 lines of definitions in the review check. It reduces the recurring upkeep and doesn't end it, because the PR and worktree checks still read command text.
+**The launch check shows how a command was launched, not that a person approved it.** Getting that approval stays the job of Claude Code's prompt and its permission rules, along with the guard's refusal in auto mode. The launch check only stops a form that those rules can't match.
 
-The maintainer then answered real permission prompts in a Claude Code session with stand-ins. The launch check gives the right answer for all 15 commands that session recorded (finding 9).
+In the prototype, this design missed 0 of 90 commands on the first set and refused 9 of 80 harmless ones, where today's guard refuses 20. Both sets of commands informed the choice of design, so these figures aren't independent validation of it. We expect a production version to remove about 1,080 of the 2,480 lines of definitions in the review check. We also expect it to reduce the recurring upkeep but not end it, because the PR and worktree checks still read command text.
+
+The maintainer also answered real permission prompts in one live Claude Code session. That session ran stand-ins for the two dropped designs, not the launch check. Afterwards, we replayed the 15 launches it recorded through the launch check, which gave the right answer for each one (finding 9).
 
 **An earlier version of this file recommended a one-time approval file. That design is unsafe, and we dropped it.** Finding 5 says why.
 
@@ -29,8 +36,8 @@ The maintainer then answered real permission prompts in a Claude Code session wi
 | B | Today's rules with a parser in place of the hand-written splitting | Resolved (finding 3) |
 | C | Keeping both readers permanently | Resolved: dropped (finding 3) |
 | D | A short list of safe programs instead of a growing list of dangerous forms | Resolved (finding 3) |
-| E | A check at the point where each protected action takes effect | Resolved with stand-ins (findings 4, 6, and 9) |
-| F | The combined design | Resolved: scored on both sets as one design (finding 4) |
+| E | A check at the point where each protected action takes effect | Resolved with stand-ins (findings 4 and 6), and with a replay of recorded launches (finding 9) |
+| F | The combined design | Resolved: the prototype was scored on both sets as one design, after both had been seen (finding 4) |
 | G | Parable, tree-sitter-bash, bashlex, and mvdan/sh | Resolved (finding 3) |
 | H | Dippy, Claude Code, Codex, and OpenCode | Resolved from source and documentation (finding 7) |
 | I | Upkeep: past fixes and new variations | Resolved (findings 2 and 8) |
@@ -44,7 +51,7 @@ The maintainer then answered real permission prompts in a Claude Code session wi
 | Q | What each agent host, Git, and GitHub already enforce | Resolved from documentation and source (findings 6 and 7) |
 | R | Keeping today's guard and simplifying it | Resolved: measured, and worse than today (finding 4) |
 | S | Every list of program names the recommendation needs | Resolved (finding 6) |
-| T | Approval, rejection, delay, cancellation, concurrency, subagents, auto mode, and a crash at Claude Code's real prompt | Resolved in one session (finding 9) |
+| T | Approval, rejection, delay, cancellation, concurrency, subagents, auto mode, and a crash at Claude Code's real prompt | Resolved for the prompt and the two dropped designs, in one live session. The launch check was only replayed (finding 9) |
 
 ### Findings
 
@@ -119,7 +126,7 @@ We scored four designs as whole guards. All of them keep today's PR, notes, and 
 
 These figures have three limits:
 
-1. The second set was unseen when the third design ran on it. The recommended design was chosen after both sets were open, so its row isn't an unseen result. Its settings rule is code the guard already has.
+1. **Neither set can validate the recommended design.** The second set was unseen when the third design ran on it. We then chose the recommended design using the results from both sets, so its row only describes how it does on commands we had already seen. Validating it takes a new unseen set.
 2. The cut-down guard's figure for the first set adds its approval and settings results to today's results for the other checks.
 3. With the launch check turned off, 31 of the 42 protected commands in the second set took effect. The other 11 did nothing in the test, so they show nothing about the check.
 
@@ -159,7 +166,7 @@ We don't recommend either version, because they add files, expiry, and cleanup t
 
 The recommendation needs one list of program names: `tmux`, `screen`, `workmux`, and `wm`. These hand a command to a terminal that Claude Code didn't start, so the command looks like one the user typed. The list isn't complete by nature, since another terminal multiplexer would need adding. Today's reader names 79 programs, and `bash`, `env`, `xargs`, and `script` no longer need an entry. We didn't run `sudo` or `ssh`.
 
-For the approvals, a check at the point of action can't show that a person agreed. It shows that the plain command came from Claude Code. That's why the prompt, the permission rules, and the guard's auto mode refusal all stay.
+For the approvals, a check at the point of action can't show that a person agreed. It shows only that Claude Code's own shell was given the plain command, whether or not anyone was asked. That's why the prompt, the permission rules, and the guard's auto mode refusal all stay.
 
 #### 7. Existing tools solve part of this
 
@@ -172,14 +179,16 @@ None of them checks whether a branch was reviewed, protects review notes, or rec
 
 #### 8. What each direction would cost to maintain
 
+The first two rows are measured on prototypes, apart from today's guard. The other rows describe what we expect from a production version.
+
 | | Today's guard | Host rules only | New rules with a parser | Recommended: launch check |
 | --- | --- | --- | --- | --- |
-| Missed on the first set | 0 of 90 (measured) | Not measured. `bash -c` gets through, per the documentation | 3 of 90 (measured) | 0 of 90 (measured with stand-ins) |
-| Harmless refused on the first set | 20 of 80 | Not measured | 8 of 80 | 9 of 80 |
+| Missed on the first set | 0 of 90 (measured) | Not measured. `bash -c` gets through, per the documentation | 3 of 90 (measured) | 0 of 90 (measured with stand-ins, on commands already seen) |
+| Harmless refused on the first set | 20 of 80 | Not measured | 8 of 80 | 9 of 80 (on commands already seen) |
 | Approval at Claude Code's prompt | Kept | Kept, except for wrapped commands | Kept | Kept |
 | New dependency | None | None | A parser | None |
 | Stored approval state | None | None | None | None |
-| If it fails | Refuses | Runs without asking | Refuses any mention of a protected command | Refuses, and the user runs the command in their own terminal |
+| If it fails | Refuses | Runs without asking | Refuses any mention of a protected command | Refuses when Claude Code's launch line changes, and the user runs the command in their own terminal. The prototype has one exception, described below |
 | A new way to wrap an approval | Usually needs a new rule (judged) | Can't be covered | Usually needs a new rule (judged) | Needs nothing, unless it uses another terminal (judged) |
 
 To estimate the upkeep, we compared the 19 past changes to approvals and settings with the code the recommendation removes:
@@ -189,13 +198,24 @@ To estimate the upkeep, we compared the 19 past changes to approvals and setting
 3. Two touched only code that a later fix had already replaced.
 4. One touched only code that would stay.
 
-The new cost is the launch check itself, which depends on how Claude Code starts a shell. Anthropic doesn't document that. If it changes, every approval refuses until wfctl is updated.
+The new cost is the launch check itself, which depends on how Claude Code starts a shell. Anthropic doesn't document that, so any release can change it. This has three implications for upkeep:
 
-#### 9. The launch check holds at a real prompt
+1. **The launch line changes.** The prototype refuses a line it doesn't recognize, so every approval in Claude Code would refuse until wfctl is updated. The user could still run the command in their own terminal.
+2. **The process name changes.** The prototype finds Claude Code by its process name. If that name changed, the prototype would act as if no agent were there and only require a terminal. A wrapped command under a pseudo-terminal, such as one from `script`, would then pass. A production version has to refuse here instead, and the spec has to say how. We found this by reading the prototype, and didn't run it.
+3. **Each platform needs its own way to read the parent processes.** The prototype reads `/proc`, which macOS doesn't have, so a second version would need its own upkeep.
 
-The maintainer ran nine steps in one Claude Code session and answered every prompt except the last, where the session was made to crash. The stand-ins used the two dropped designs from finding 5, and recorded how each command was launched. We ran the launch check on those records afterwards, so this is a replay and not the check running live.
+If Claude Code changes its launch often, the launch check could bring back the recurring fixes it's meant to end. We tested one version and don't know how often that happens.
 
-| What happened | What we observed | What the launch check answers |
+#### 9. The launch check gives the right answers on launches recorded at a real prompt
+
+This finding has two parts, and only the first ran live:
+
+1. **The live session.** The maintainer ran nine steps in one Claude Code session and answered every prompt except the last, where the session was made to crash. The stand-ins used the two dropped designs from finding 5, and recorded how each command was launched.
+2. **The replay.** Afterwards, we gave the recorded process names, launch lines, and arguments to the launch check. The recorder kept only the end of each launch line, so the replay rebuilds the line from there. The launch check itself has never run live at a prompt.
+
+The second column is from the live session, and the third is from the replay.
+
+| What happened | What we observed live | What the launch check answers in the replay |
 | --- | --- | --- |
 | The user approved the plain command, right away or after 24 seconds | It ran once | Runs |
 | The user answered No, or pressed Esc | It never ran, and nothing was left to clean up for the launch check | Nothing to check |
@@ -203,7 +223,7 @@ The maintainer ran nine steps in one Claude Code session and answered every prom
 | A background script ran the command while the prompt was open | It used the approval file, and couldn't use the one-time code | Refuses |
 | Two commands in one message, one approved and one rejected | Claude Code asked about them one at a time, and only the approved one ran | Runs the approved one |
 | Two subagents, one approved and one rejected | Both one-time codes were usable at the same time, and only the approved command ran | Runs the approved one |
-| Auto mode | Claude Code asked every time | Runs after a yes |
+| Auto mode | Claude Code asked every time | Runs. It can't see the mode or the answer |
 | The user typed the command with `!` | No guard hook ran | Runs |
 | The session crashed with the prompt open | The command never ran | Nothing to check |
 | The user ran the command in a plain terminal afterwards | It ran | Runs |
@@ -211,8 +231,8 @@ The maintainer ran nine steps in one Claude Code session and answered every prom
 The results fall into three groups:
 
 1. **Documented:** an `ask` rule prompts in auto mode, a rule for a command doesn't cover `bash -c`, and `Interrupt` runs when a rejection ends the turn in the main conversation.
-2. **Observed once, in version 2.1.358:** everything in the table, including the way Claude Code starts its shell. That stayed the same after a prompt, in a subagent, in auto mode, and for a command typed with `!`.
-3. **Assumed:** Claude Code keeps starting its shell this way, and macOS allows the same check.
+2. **Observed in one live session, in version 2.1.358:** everything in the second column, including the way Claude Code starts its shell. That stayed the same after a prompt, in a subagent, in auto mode, and for a command typed with `!`.
+3. **Assumed:** the launch check answers the same way live as in the replay, Claude Code keeps starting its shell this way, and macOS allows the same check.
 
 The launch check can't tell an approved command from one that Claude Code ran without asking, because both look the same from inside the command. That's why the prompt, the rules, and the guard's auto mode refusal stay.
 
@@ -222,11 +242,21 @@ The launch check can't tell an approved command from one that Claude Code ran wi
 2. Claude Code changes how it starts a shell more often than the guard needs a fix today. We have no figures for how often that happens.
 3. The check can't be made to work on macOS. The prototype reads `/proc`, which macOS does not have.
 
+### What has to be true before anything is built
+
+The maintainer set these prerequisites on 2026-12-30. None of them is met yet:
+
+1. The design is scored on a new unseen set of commands, independent of this research.
+2. The launch check is verified on macOS, or the maintainer approves an alternative.
+3. The launch check runs live, at real prompts.
+4. We assess whether changes to how Claude Code starts commands could recreate the recurring maintenance problem.
+5. The design keeps today's native approval behavior and protection guarantees.
+
 ### Proposed order of work
 
 Each step needs the maintainer's approval, and step 2 needs a spec first.
 
-1. Score the recommended design on a new unseen set of commands, and try the launch check on macOS.
+1. Meet the prerequisites above.
 2. Add the launch check to the protected commands, while the guard's text checks stay on.
 3. Wait until the open branches carry the check. An older branch's own copy of wfctl doesn't have it, so the text check has to stay until then.
 4. Remove the text check for approvals and settings, and keep the rule for the settings file. This changes two accepted records, `prompt-approves-person-commands.md` and `local-review-overrides.md`.
