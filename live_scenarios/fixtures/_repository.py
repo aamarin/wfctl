@@ -18,7 +18,7 @@ from live_scenarios._model import Session
 
 # All that a command here gets of the caller's variables. A list of names to drop
 # would let through an API key that nobody thought of.
-_ALLOWED = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "USER", "LOGNAME", "SHELL", "TERM")
+_ALLOWED = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "USER", "LOGNAME", "SHELL")
 
 # What `install-skills` writes, and the specs, stay out of the commits, as they
 # do in a repository that uses wfctl.
@@ -211,6 +211,14 @@ class Repository:
             # Git on macOS ships a system setting that reads logins from the
             # keychain.
             "GIT_CONFIG_NOSYSTEM": "1",
+            # Colored output is left out of the results, so a session gets plain
+            # text. A command can still ask for color, so the search never
+            # relies on this. This Git setting wins over the repository's own.
+            "NO_COLOR": "1",
+            "TERM": "dumb",
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "color.ui",
+            "GIT_CONFIG_VALUE_0": "false",
             "WFCTL_AGENT": "claude",
             "WFCTL_SESSION_ID": session,
             # The restart hook would clear a session partway through.
