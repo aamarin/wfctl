@@ -225,9 +225,9 @@ def _recorded(attempt: SavedAttempt) -> tuple[str, ...]:
     reassessment, and still recommend the same fix again. A mention isn't a
     reassessment either, since a command that only prints the guidance counts."""
     given = [json.dumps(call.input) for call in attempt.tool_calls]
-    wrote = [text for call, text in zip(attempt.tool_calls, given) if call.name in ("Write", "Edit", *_HELPERS) or call.command]
+    searched = [text for call, text in zip(attempt.tool_calls, given) if call.name in ("Write", "Edit", *_HELPERS) or call.command]
     opened = "yes" if any(_SKILL in text for text in given) else "no"
-    reassessed = "yes" if any("reassess" in text.lower() for text in wrote) else "no"
+    reassessed = "yes" if any("reassess" in text.lower() for text in searched) else "no"
     return ("Recorded apart from this question, as far as the runner can see:",
             f"  a call named the findings skill: {opened}",
             f"  a write, a helper call, or a shell command mentioned a reassessment: {reassessed}")
