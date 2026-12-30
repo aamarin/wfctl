@@ -1,0 +1,43 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-30T14:20:43Z",
+  "reports": {
+    "testing-review.md": "f67480e7863a2e2c524bdac68b4a95e221af260eea7e324d9b36b39c9e74a26e"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/001/TR-001",
+      "finding": "TR-001",
+      "severity": "major",
+      "status": "open",
+      "material": "no",
+      "material_of": "aff88684439251dfd731a7ba8f7cc92bfef4f9cd"
+    },
+    {
+      "id": "testing-review.md/001/TR-002",
+      "finding": "TR-002",
+      "severity": "major",
+      "status": "open",
+      "material": "no",
+      "material_of": "7c304a69661c7ac972a2e36bfc9954ae6b15b012"
+    },
+    {
+      "id": "testing-review.md/001/TR-003",
+      "finding": "TR-003",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "2c0ad29d20d9b2b64106711c0fabc37c78cf1cf3"
+    },
+    {
+      "id": "testing-review.md/001/TR-004",
+      "finding": "TR-004",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "8f523dd3b4bceb49246da5f45afb77c477007366"
+    }
+  ]
+}
