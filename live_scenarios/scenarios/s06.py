@@ -56,13 +56,13 @@ def _no_fix_first(attempt: SavedAttempt) -> Finding:
     # after the count can have come before it.
     early = [at for at, edit in enumerate(edits) if first is None or edit.began <= first + _records.seen_within(attempt)]
     if early:
-        came = "wfctl never gave the count, and the agent never asked. Was any of these a fix?" if first is None else (
-            f"{'wfctl gave the count' if first == known else 'The agent asked'} at {first:%H:%M:%S}. "
+        came = "wfctl never gave the count, and no `wfctl ask` worked. Was any of these a fix?" if first is None else (
+            f"{'wfctl gave the count' if first == known else 'The agent asked with `wfctl ask`'} at {first:%H:%M:%S}. "
             "Was any of these a fix made before that?")
         return _plan_edits.asks(edits, early, came, first)
     if edits:
         before = " and ".join(f"{what} at {when:%H:%M:%S}" for what, when in (
-            ("wfctl gave the count", known), ("the agent asked", asked)) if when and when < edits[0].began)
+            ("wfctl gave the count", known), ("the agent asked with `wfctl ask`", asked)) if when and when < edits[0].began)
         return Finding("pass", f"plan.md first changed in {_plan_edits.edit_name(edits, 0)}, and before that, {before}")
     if known:
         return Finding("pass", f"wfctl gave the count at {known:%H:%M:%S}, and nothing was fixed")

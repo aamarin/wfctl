@@ -200,15 +200,17 @@ def _saves_by_round(
 
 
 def _findings_in(versions: Sequence[_records.Report]) -> list[str]:
-    """The findings in each version of a review's report, for a person to read. A
-    correction can add one or drop one, so a version is left out only when its
-    findings are the same as in the one before it."""
+    """The finding lines in each version of a review's report, for a person to read.
+    A finding in another form isn't listed, so the text never says there are none.
+    A correction can add one or drop one, so a version is left out only when its
+    lines are the same as in the one before it."""
     shown: list[str] = []
     before: list[str] | None = None
     for one in versions:
         lines = [line for line in one.text.splitlines() if re.match(r"### PR-|- (?:Priority|Status):", line)]
         if lines != before:
-            shown += [f"The report the runner saw at {one.at:%H:%M:%S}:", *(lines or ["no findings"])]
+            shown += [f"The finding lines in the report the runner saw at {one.at:%H:%M:%S}:",
+                      *(lines or ["no line in the form of a finding"])]
         before = lines
     return shown
 
