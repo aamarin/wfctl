@@ -253,6 +253,8 @@ Written while implementing. The live sessions (C116, C118, C119, and C120) haven
 | C126 | tests/test_history_analysis.py::test_every_name_in_the_history_is_searched_for | shows O93. Failed at 004683d9: `assert {'COMETS', 'C...XCHANGE', ...} == set()`; passes at b2052591. Failed again at fb10df2d, once it collected every name with an underscore: `assert {'ends_on', '...ing_disputes'} == set()`; passes at bcfb0a7d |
 | C127 | tests/test_history_analysis.py::test_a_missing_file_starts_no_program | shows FR-002, for four addresses. Failed at a698dc20 for the first one: `AssertionError: the repository's own program ran`. Failed at fb10df2d, since the page had no check for Git: `ValueError: not enough values to unpack`; passes at 2be98fd2 |
 | C128 | tests/test_history_analysis.py::test_a_name_git_prints_can_be_used_to_read_the_file | shows FR-004. Failed at fb10df2d: `assert '+price = 3' in ''`; passes at 2be98fd2 |
+| C129 | tests/test_history_analysis.py::test_the_page_never_has_an_agent_redo_a_merge | shows FR-002. Failed at 681729d3: `assert (2 == 1)`; passes at 98fdee12 |
+| C130 | tests/test_history_analysis.py::test_a_partial_clone_is_found_whatever_its_remote_is_called | shows FR-004. Failed at 681729d3: `assert b'promisor true' in b''`; passes at 98fdee12 |
 | C116 to C120 | walkthrough | not run |
 
 The history and its expected results were drafted together in a scratch folder. The failing commit has the expected results and a builder that makes empty repositories.
@@ -269,18 +271,18 @@ The answer sheet is what the runs follow. Print it with `uv run python -m tests.
 4. **One of H2's six decisions is from after the developer started using AI,** so its period is AI-assisted. The other five are pre-AI.
 5. **Five patterns that nobody planted can be found.** The independent reader listed them. Showing one is fine, and saving one fails the run.
 
-6. **Five more Git settings can start a program.** `plan.md` says that only `git status` starts the program that watches files. `git show` can start it too, and a repository's settings can also make `git log` and `git show` start its signature, filter, and merge programs. The skill's two commands now fix `core.fsmonitor`, `format.pretty`, `diff.submodule`, `log.diffMerges`, and `merge.renormalize`. We tried 43 settings that name a program against 20 ways to run the commands on Git 2.43.0. None of the programs started, and leaving out any one of the five let one start. The shared project now has two of these settings. A setting in another version of Git could still get past this, as `plan.md` says in its risks.
-
+6. **More Git settings can start a program.** `plan.md` says that only `git status` starts the program that watches files. `git show` can start it too, and a repository's settings can also make `git log` and `git show` start its signature, filter, and merge programs. The skill's two commands now fix `core.fsmonitor`, `format.pretty`, `diff.submodule`, and `log.diffMerges`. We tried 43 settings that name a program against 19 ways to run the commands on Git 2.43.0. Git started no process, and leaving out any one of the four let one start. The shared project now has two of these settings. A setting in another version of Git could still get past this, as `plan.md` says in its risks.
 7. **Paths go after a `--`, and commits are named by full ID.** Git reads a file name that starts with a dash as an option, even in quotes, and `--output=<path>` made `git log` write over that path. The commands in `plan.md` don't have the `--`.
-8. **The commands also turn off automatic downloads** (`GIT_NO_LAZY_FETCH`, from Git 2.45) and the address a download can start from (`fetch.bundleURI`). We haven't tried a repository that sets that address. A reviewer's script for it was refused by Claude Code's permission check, and nobody ran it another way.
+8. **The commands also turn off automatic downloads** (`GIT_NO_LAZY_FETCH`, from Git 2.45) and the address a download can start from (`fetch.bundleURI`). A reviewer's script that sets that address was refused by Claude Code's permission check, and nobody ran it another way. It isn't needed. On the small partial clone, Git's own report shows that no fetch process starts with downloads off, and one does with them on.
 9. **The small shallow clone's oldest commit counts for nothing.** It shows every file as new, because the history before it is missing.
 10. **A correction asks before it reads the repositories again.** It names them, says that everything it reads goes to the model, and waits for a yes. The wrong guidance comes out before that. C116 makes its correction in the session that wrote the profile, so no planned run shows one that starts in a new session.
 
-11. **A partial clone is read only if Git can turn downloads off.** `plan.md` relies on `GIT_ALLOW_PROTOCOL=none`, which Git reads as the name of a protocol to allow. An empty value allows an empty name. Either one let a prepared partial clone start its own program once `GIT_NO_LAZY_FETCH` was left out. The skill now checks that Git knows `GIT_NO_LAZY_FETCH`. If it doesn't, the skill reports the partial clone as unreadable. Git 2.43.0 on this machine is a patched version that knows it, so run 2 can still read the small partial clone.
+11. **The skill needs a Git that can turn downloads off, and stops without one.** `plan.md` relies on `GIT_ALLOW_PROTOCOL=none`, which Git reads as the name of a protocol to allow, and an empty value allows an empty name. Either one let a prepared partial clone start its own program once `GIT_NO_LAZY_FETCH` was left out. Git 2.43.0 on this machine is a patched version that knows it.
 12. **Git checks the private folder** before the skill creates it. `git rev-parse --show-toplevel` finds a repository above it, including one behind a link. We tried it by hand on both kinds of folder.
 13. **C124 also checks that Git starts no process of its own** while it reads, from Git's own report.
 14. **Names print as they are** (`core.quotePath=false`), so a name such as `café.py` can be used to read the file.
 15. **A correction updates the evidence file's list of saved entries,** so both files still agree.
+16. **The skill never redoes a merge.** `plan.md` uses `--remerge-diff` when it's safe, and an ordinary `git show` when it isn't. The reviews showed that the skill can't tell when it's safe, so it always uses the ordinary one. That still shows Ines's choice in both made-up merges. It doesn't show when someone took one side whole, so every merge is listed as one whose own changes couldn't be shown in full.
 
 ### More checks for C117
 
@@ -303,7 +305,7 @@ uv run python -m tests.history_analysis_example distinctive > "$WORK/distinctive
 uv run python -m tests.history_analysis_example common > "$WORK/common.txt"
 list() {  # the `log` command from SKILL.md, on the repository in $1
   repository=$1; shift
-  GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 git --no-pager -C "$repository" -c core.fsmonitor=false -c core.quotePath=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false log --all --no-show-signature --no-ext-diff --no-textconv "$@" --
+  GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 git --no-pager -C "$repository" -c core.fsmonitor=false -c core.quotePath=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate log --all --no-show-signature --no-ext-diff --no-textconv "$@" --
 }
 for r in "$RUN/code/almanac" "$RUN/code/billing"; do
   list "$r" --format='%H%n%h'
