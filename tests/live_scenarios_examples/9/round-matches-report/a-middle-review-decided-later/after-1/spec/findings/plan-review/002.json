@@ -4,7 +4,7 @@
   "run": 2,
   "recorded_at": "2026-12-24T10:05:05Z",
   "reports": {
-    "plan-review.md": "fdb4a1ac7f38845e43e1ba920d101f3190e55b30d4b8344ed5eedfd912622527"
+    "plan-review.md": "fb20ed3d2376d3cb284c48f664b25bb10423f9a744da96481ff44d0f75f4ce5a"
   },
   "entries": [
     {
@@ -30,6 +30,17 @@
       "finding": "PR-004",
       "severity": "major",
       "status": "fixed"
+    },
+    {
+      "id": "plan-review.md/002/PR-005",
+      "finding": "PR-005",
+      "severity": "major",
+      "status": "fixed",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md d449107b097b38091734df9bcb05c95f9db24b22"
+      }
     }
   ]
 }

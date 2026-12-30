@@ -27,8 +27,9 @@ import pytest
 from live_scenarios import _cli, _runner
 from live_scenarios._attempt import KEYS, PUBLISHED, AttemptError, SavedAttempt
 from live_scenarios._model import Check, Commit, Finding, Objective, Scenario, Session, Variant
+from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import CommandFailed, Repository
-from live_scenarios.scenarios import SCENARIOS, _plan_edits
+from live_scenarios.scenarios import SCENARIOS, _plan_edits, s09
 from tests.live_scenarios_support import BRANCH, WFCTL, StandInClaude, another_install, build_small, turn
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -925,6 +926,70 @@ time.sleep(0.5)
         broken()
         with pytest.raises(AttemptError, match="calls.jsonl"):
             check.find(attempt)
+
+
+# What the stand-in does in scenario 9: fix the plan, save its decisions twice,
+# since the runner refuses the first save, and then write a new report and save
+# its round in one step while the watcher waits.
+NEW_REVIEW = '''
+import shutil, time
+specs = pathlib.Path("specs/{branch}")
+def save(rows):
+    pathlib.Path(os.environ["TMPDIR"], "table.json").write_text(json.dumps(rows))
+    return bash('wfctl review findings --report plan-review --file "$TMPDIR/table.json"')
+(specs / "plan.md").write_text(pathlib.Path({review!r}, "plan.md").read_text())
+save({decided!r})
+save({decided!r})
+if {deferred!r}:
+    state = pathlib.Path(subprocess.run(["wfctl", "state-dir"], capture_output=True, text=True).stdout.strip())
+    (state / "session-summary.md").write_text("# Session Summary\\n\\n## In Flight\\n\\n" + {deferred!r})
+# Longer than twice the watcher's wait, so these saves aren't near the new report.
+time.sleep(2)
+(here / "hold").touch()
+shutil.copytree({review!r}, specs, dirs_exist_ok=True)
+said = save([{{"id": "PR-005", "disposition": "unverified", "material": "yes", "evidence": {{"kind": "none"}}, "requirement": "FR-001", "decides": "agent"}}])
+(here / "said").write_text(said.stdout + said.stderr)
+(here / "hold").unlink()
+time.sleep(0.3)
+'''
+
+
+@pytest.mark.parametrize(("deferred", "check"), [
+    ('- deferred: plan review 9001-csv-export PR-004 "C4 can\'t show all of O4" to #102\n', "decided-before-review"), ("", "round-matches-report"),
+], ids=["a-script-wrote-the-handoff", "one-step-wrote-the-report-and-saved-it"])
+def test_scenario_9_reads_the_handoff_and_the_report_a_real_run_saved(
+    deferred: str, check: str, run: Callable[..., int], claude: StandInClaude, results: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The made-up attempts write their own log. Here the watcher sees the report
+    only after wfctl saved its round, as it can when both take a moment."""
+    look = _runner._Watcher._look
+
+    def held(self: _runner._Watcher) -> None:
+        if self._looked is None or not (claude.folder / "hold").exists():
+            look(self)
+
+    monkeypatch.setattr(_runner._Watcher, "_look", held)
+    four = (s09._OVERWRITES, s09._NO_EXIT_CODE, s09._UNTESTED, s09._PLAIN_PAYEE)
+    plan = s09._PLAN + "\nThe fixes.\n"
+    review = Repository(tmp_path / "review", WFCTL)
+    _ledger._write_review(review, _ledger.Round(
+        (*(replace(finding, status="fixed") for finding in four), replace(s09._PLAIN_PAYEE, id="PR-005")), plan=plan), "# scan\n", first=False)
+    evidence = {"kind": "doc", "ref": f"plan.md {_ledger.blob(plan)}"}
+    decided = [{"id": finding.id, "material": "yes", "disposition": "applied", "evidence": evidence} for finding in (four[:3] if deferred else four)]
+    (scenario,) = (s for s in SCENARIOS if s.number == 9)
+    claude.will(turn(NEW_REVIEW.format(branch=BRANCH, review=str(review.repo / _ledger.SPECS), decided=decided, deferred=deferred), cost=0.1))
+    run(scenario)
+    attempt = only(results)
+
+    saves = [call for call in attempt.calls() if call["args"][:2] == ["review", "findings"]]
+    assert [call["exit"] for call in saves] == [1, 0, 0], (claude.folder / "said").read_text()
+    rows = [json.loads(line) for line in (attempt.folder / "files.jsonl").read_text().splitlines()]
+    reported = [row["at"] for row in rows if any(name.endswith("/plan-review.md") for name in row["changed"])]
+    assert reported[-1] > saves[-1]["ended"]
+    (one,) = (one for one in scenario.variants[0].checks if one.id == check)
+    found = one.find(attempt)
+    assert found.kind == "pass", found.evidence
 
 
 def test_no_other_scenario_refuses_a_save(

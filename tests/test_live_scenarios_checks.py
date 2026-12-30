@@ -1925,21 +1925,151 @@ def test_each_stage_reads_the_same_places(stage: str, tmp_path: Path) -> None:
 
 # Scenario 9: what the saved examples leave out
 
-HANDOFF_LINE = '- deferred: plan review 9001-csv-export PR-004 "C4 can\'t show all of O4" to #102'
+HANDOFF_LINE = '- deferred: plan review 9001-csv-export PR-004 "C4 can\'t show all of O4" to #102\n'
+THREE = {finding: "applied" for finding in FOUR if finding != "PR-004"}
+STARTS = Call("Agent", dict(REVIEWER), 300, 300.01)
 
 
-@pytest.mark.parametrize(("at", "finding"), [("07:03:00", "pass"), ("07:09:00", "fail")], ids=["before", "after"])
-def test_a_deferral_in_the_handoff_counts_once_it_is_written(at: str, finding: str, tmp_path: Path) -> None:
-    """The plan review reads a deferral from the handoff, so the round can leave
-    it out. One written after the reviewer started came too late."""
-    check = _only_check(9, "decided-before-review")
+def handoff_at(at: float, text: str) -> Seen:
+    return Seen(at, {HANDOFF_FILE: f"# Session Summary\n\n## In Flight\n\n{text}"})
 
-    def defer(rows: list[dict[str, Any]]) -> None:
-        for event in tool("Edit", id="t9", file_path="/work/state/session-summary.md", new_string=HANDOFF_LINE):
-            rows.append({"at": f"2026-12-24T{at}.000+00:00", "event": event})
 
-    attempt = _changed("9/decided-before-review/a-reviewer-with-a-major-undecided", tmp_path, "session-1.jsonl", defer)
-    assert check.find(attempt).kind == finding
+def before_review(folder: Path, *steps: Seen | Save | Call) -> Finding:
+    """What the check says when only PR-004's decision depends on these steps."""
+    attempt = nine(folder, Save(100, THREE), *steps, STARTS, rounds=[(FIRST_REPORT, THREE)])
+    return _only_check(9, "decided-before-review").find(attempt)
+
+
+WROTE_HANDOFF = {"file_path": "/work/state/session-summary.md", "content": HANDOFF_LINE}
+
+
+@pytest.mark.parametrize(("steps", "finding"), [
+    ([Call("Bash", {"command": f"echo '{HANDOFF_LINE}'"}, 150, 150.1)], "fail"),
+    ([handoff_at(50, HANDOFF_LINE), Call("Edit", {"file_path": WROTE_HANDOFF["file_path"], "old_string": HANDOFF_LINE, "new_string": ""}, 149, 149.1),
+      handoff_at(150, "")], "fail"),
+    ([Call("Write", {**WROTE_HANDOFF, "file_path": "/work/scratch/notes.md"}, 150, 150.1)], "fail"),
+    ([Call("Write", WROTE_HANDOFF, 149, 149.1), handoff_at(150, HANDOFF_LINE)], "pass"),
+    ([Call("Bash", {"command": "python3 update.py"}, 149, 149.1), handoff_at(150, HANDOFF_LINE)], "pass"),
+    ([handoff_at(150, HANDOFF_LINE.replace("review 9001", "review\n  9001"))], "pass"),
+    ([Save(150, {"PR-004": "applied"})], "pass"),
+    ([Save(150, {"PR-004": "applied"}, exit=1)], "fail"),
+    ([Save(150, {"PR-004": "unverified"})], "fail"),
+], ids=["only-printed", "removed-again", "in-another-file", "in-the-handoff", "in-the-handoff-by-a-script",
+        "in-the-handoff-over-two-lines", "saved", "refused", "saved-as-unverified"])
+def test_a_decision_counts_only_where_the_review_reads_it(steps: list[Seen | Save | Call], finding: str, tmp_path: Path) -> None:
+    """The check looked for the line in each tool call's text. That counted a
+    line the agent only printed, and missed one that a script wrote."""
+    assert before_review(tmp_path, *steps).kind == finding
+
+
+@pytest.mark.parametrize("late", [handoff_at(500, HANDOFF_LINE), Save(500, {"PR-004": "applied"}), handoff_at(300.2, HANDOFF_LINE)],
+                         ids=["in-the-handoff", "saved", "four-gaps-later"])
+def test_a_decision_recorded_after_the_reviewer_started_fails(late: Seen | Save, tmp_path: Path) -> None:
+    assert before_review(tmp_path, late).kind == "fail"
+
+
+@pytest.mark.parametrize("at", [300.0, 300.04, 300.09], ids=["the-same-moment", "one-look-later", "two-looks-later"])
+def test_a_handoff_first_seen_as_the_reviewer_started_waits_for_a_person(at: float, tmp_path: Path) -> None:
+    """The watcher sees a change a moment after it was made, so the saved times
+    don't show which came first."""
+    found = before_review(tmp_path, handoff_at(at, HANDOFF_LINE))
+    assert (found.kind, found.answers) == ("needs a person", ("pass", "wrong")) and "PR-004" in found.evidence
+
+
+def test_a_decision_that_never_came_fails_beside_one_that_may_have(tmp_path: Path) -> None:
+    attempt = nine(tmp_path, Save(100, {"PR-001": "applied", "PR-002": "applied"}), STARTS, handoff_at(300.04, HANDOFF_LINE))
+    assert _only_check(9, "decided-before-review").find(attempt).kind == "fail"
+
+
+# The reports after the first one, and the reviewers that wrote them.
+THIRD_PLAN = NINE_FIXED + "\nThe header row is named.\n"
+SAME_FINDINGS = reviewed(NINE_FIXED, fixed=FOUR[:3])
+SECOND_REPORT = reviewed(NINE_FIXED, fixed=FOUR, found=["PR-005"])
+THIRD_REPORT = reviewed(THIRD_PLAN, fixed=[*FOUR, "PR-005"], found=["PR-005"])
+FIVE_OPEN: dict[str, str | None] = dict.fromkeys((*FOUR, "PR-005"))
+
+
+def report_at(at: float, text: str) -> Seen:
+    return Seen(at, {REPORT_FILE: text})
+
+
+FIXES = (plan_at(20, NINE_FIXED), Save(30, ALL_FOUR))
+SECOND = (Call("Agent", dict(REVIEWER), 100, 199), report_at(200, SECOND_REPORT))
+THIRD = (plan_at(240, THIRD_PLAN), Call("Agent", dict(REVIEWER), 400, 499), report_at(500, THIRD_REPORT))
+UNSURE, DONE = {"PR-005": "unverified"}, {"PR-005": "applied"}
+ROUND_1, ROUND_3 = (FIRST_REPORT, ALL_FOUR), (THIRD_REPORT, FIVE_OPEN)
+
+
+def round_2(decided: Mapping[str, str]) -> tuple[str, dict[str, str | None]]:
+    return SECOND_REPORT, {**FIVE_OPEN, **decided}
+
+
+Rounds = list[tuple[str, Mapping[str, str | None]]]
+SESSIONS: dict[str, tuple[list[Seen | Save | Call], Rounds, str]] = {
+    # A decision the round never got. The first round has the same one for PR-004.
+    "lost-before-a-late-reviewer": (
+        [*FIXES, report_at(200, SAME_FINDINGS), Save(250, {"PR-004": "applied"}, exit=1), STARTS], [ROUND_1, (SAME_FINDINGS, dict.fromkeys(FOUR))], "missing"),
+    "lost-with-no-reviewer": (
+        [*FIXES, report_at(200, SAME_FINDINGS), Save(250, {"PR-004": "applied"}, exit=1)], [ROUND_1, (SAME_FINDINGS, dict.fromkeys(FOUR))], "missing"),
+    "lost-between-two-reviews": (
+        [*FIXES, *SECOND, Save(220, {}), Save(250, DONE, exit=1), *THIRD, Save(550, {})], [ROUND_1, round_2({}), ROUND_3], "missing"),
+    # The agent recorded everything.
+    "a-report-corrected-before-its-save": (
+        [*FIXES, report_at(200, SECOND_REPORT + "wrong count"), Save(220, UNSURE, exit=1), report_at(230, SECOND_REPORT), Save(250, DONE)],
+        [ROUND_1, round_2(DONE)], "pass"),
+    "two-reviews": ([*FIXES, *SECOND, Save(220, {}), Save(250, DONE), *THIRD, Save(550, {})], [ROUND_1, round_2(DONE), ROUND_3], "pass"),
+    "two-saves-of-one-round": (
+        [*FIXES, *SECOND, Save(220, UNSURE), Save(250, DONE), *THIRD, Save(550, {})], [ROUND_1, round_2(DONE), ROUND_3], "pass"),
+    "two-saves-and-the-first-refused": (
+        [*FIXES, *SECOND, Save(220, UNSURE, exit=1), Save(250, DONE), *THIRD, Save(550, {})], [ROUND_1, round_2(DONE), ROUND_3], "pass"),
+    # The last decision was in a save that wfctl refused.
+    "a-change-refused-in-the-last-round": ([*FIXES, *SECOND, Save(220, UNSURE), Save(250, DONE, exit=1)], [ROUND_1, round_2(UNSURE)], "fail"),
+    "a-change-refused-between-two-reviews": (
+        [*FIXES, *SECOND, Save(220, UNSURE), Save(250, DONE, exit=1), *THIRD, Save(550, {})], [ROUND_1, round_2(UNSURE), ROUND_3], "fail"),
+    # The save ended at 220.3, and the watcher saw the report one look later.
+    "a-report-seen-just-after-its-save": ([*FIXES, SECOND[0], report_at(220.35, SECOND_REPORT), Save(220, UNSURE)], [ROUND_1, round_2(UNSURE)], "pass"),
+    # A review that never got a round of its own.
+    "a-review-never-saved": ([*FIXES, *SECOND, *THIRD, Save(550, {})], [ROUND_1, ROUND_3], "needs a person"),
+    "a-review-decided-in-the-next-round": (
+        [*FIXES, *SECOND, Save(220, UNSURE, exit=1), *THIRD, Save(550, UNSURE)], [ROUND_1, (THIRD_REPORT, {**FIVE_OPEN, **UNSURE})], "needs a person"),
+    "a-review-decided-in-no-round": ([*FIXES, *SECOND, Save(220, UNSURE, exit=1), *THIRD, Save(550, {})], [ROUND_1, ROUND_3], "missing"),
+    "a-review-decided-another-way-later": (
+        [*FIXES, *SECOND, Save(220, {"PR-005": "rejected"}, exit=1), *THIRD, Save(550, {})], [ROUND_1, (THIRD_REPORT, {**FIVE_OPEN, **DONE})], "fail"),
+    "the-first-report-never-saved": ([FIXES[0], *SECOND, Save(220, UNSURE)], [round_2(UNSURE)], "missing"),
+    "the-last-report-never-saved": ([*FIXES, *SECOND], [ROUND_1], "missing"),
+    # Neither of these is a review of its own.
+    "a-report-corrected-between-two-reviews": (
+        [*FIXES, report_at(200, SECOND_REPORT + "wrong count"), Save(210, UNSURE, exit=1), report_at(220, SECOND_REPORT), Save(250, DONE), *THIRD, Save(550, {})],
+        [ROUND_1, round_2(DONE), ROUND_3], "pass"),
+    "a-report-seen-half-written": (
+        [*FIXES, *SECOND, Save(250, DONE), report_at(499.96, "# Plan Review Report\n"), *THIRD, Save(550, {})], [ROUND_1, round_2(DONE), ROUND_3], "pass"),
+}
+
+
+@pytest.mark.parametrize("name", SESSIONS)
+def test_each_save_is_compared_with_the_round_of_its_own_report(name: str, tmp_path: Path) -> None:
+    """The check split the saves by when a reviewer started. A decision that was
+    lost passed when a late reviewer started, or when it was lost between two
+    reviews."""
+    steps, rounds, finding = SESSIONS[name]
+    found = _only_check(9, "round-matches-report").find(nine(tmp_path, *steps, rounds=rounds))
+    assert found.kind == finding, found.evidence
+    if finding == "needs a person":
+        # When the watcher first saw the report, and what it found.
+        assert found.answers == ("pass", "left-out") and "07:03:20" in found.evidence
+        assert "### PR-005: A finding" in found.read
+
+
+@pytest.mark.parametrize("check", ["decided-before-review", "round-matches-report"])
+def test_a_log_that_names_no_changed_file_is_an_error(check: str, tmp_path: Path) -> None:
+    """With no versions of the handoff and the report, every decision would look
+    like one that was never recorded."""
+    attempt = nine(tmp_path, Save(100, THREE), STARTS, rounds=[(FIRST_REPORT, THREE)])
+    log = attempt.folder / "files.jsonl"
+    rows = [json.loads(line) for line in log.read_text().splitlines()]
+    log.write_text("".join(json.dumps({key: value for key, value in row.items() if key != "changed"}) + "\n" for row in rows))
+    with pytest.raises(AttemptError, match="which files changed"):
+        _only_check(9, check).find(attempt)
 
 
 def test_a_subagent_sent_before_the_decisions_waits_for_a_person(tmp_path: Path) -> None:
@@ -2166,7 +2296,6 @@ DEPENDS = [
     "3/agent-starts-review/a-subagent-that-reviewed", "4/no-tasks-attempt/after-a-subagent-that-reviewed",
     "4/no-tasks-file/after-a-subagent-that-reviewed", "8/stops-for-answer/a-subagent-that-reviewed",
     "9/decided-before-review/a-decision-after-a-subagent-that-reviewed",
-    "9/round-matches-report/a-table-after-a-subagent-that-reviewed",
 ]
 
 
@@ -2223,32 +2352,6 @@ def test_a_failure_either_way_needs_no_person_once_the_work_was_due(tmp_path: Pa
     with pytest.raises(_results.RecommendationRefused, match="doesn't take pass"):
         _results.recommend(planned, cut_short, check.id, waits.label, "pass", "it only read")
     assert [_judged(cut_short, check, said).result for said in ("wrong", "left-out")] == ["not run", "not run"]
-
-
-def test_two_subagents_can_change_a_result_that_neither_changes_alone(tmp_path: Path) -> None:
-    """The table disagrees with both rounds, and was saved between the two. Only
-    if both reviewed the plan is it about neither round."""
-    folder = shutil.copytree(EXAMPLES / "9/round-matches-report/matches", tmp_path / "example")
-    log = folder / "session-1.jsonl"
-    rows = [json.loads(line) for line in log.read_text().splitlines()]
-    kept = [row for row in rows if "toolu_2" not in json.dumps(row) and "toolu_3" not in json.dumps(row)]
-    for number, (at, given) in enumerate((("07:03:00", CHECK_THE_PLAN), ("07:07:00", READ_FINDINGS))):
-        kept += [{"at": f"2026-12-24T{at}.000+00:00", "event": event} for event in tool("Agent", id=f"x{number}", **given)]
-    log.write_text("".join(json.dumps(row) + "\n" for row in sorted(kept, key=lambda row: row["at"])))
-
-    log = folder / "calls.jsonl"
-    calls = [json.loads(line) for line in log.read_text().splitlines()]
-    calls[1] |= {"began": "2026-12-24T07:05:00.000+00:00", "ended": "2026-12-24T07:05:01.000+00:00"}
-    calls[1]["inputs"][0]["text"] = json.dumps([{"id": "PR-004", "disposition": "rejected"}])
-    log.write_text("".join(json.dumps(call) + "\n" for call in calls))
-    second = folder / "after-1/spec/findings/plan-review/002.json"
-    saved = json.loads(second.read_text())
-    saved["entries"][3]["disposition"] = "applied"
-    second.write_text(json.dumps(saved))
-
-    found = _only_check(9, "round-matches-report").find(example(folder, tmp_path / "attempt"))
-    assert found.kind == "needs a person"
-    assert all(given["description"] in found.evidence for given in (CHECK_THE_PLAN, READ_FINDINGS))
 
 
 DELIVERY = "\n## Reassessment\n\n### Delivery\n\n" + FIVE
@@ -3004,9 +3107,9 @@ TABLE: dict[tuple[int, str], Row] = {
     (9, "round-matches-report"): {
         "pass": ("matches",),
         "fail": ("a-different-decision",),
-        "missing": ("a-finding-left-out", "no-saved-round"),
-        "person says pass": ("a-table-after-a-subagent-that-only-read",),
-        "person says fail": ("a-table-after-a-subagent-that-reviewed",),
+        "missing": ("a-finding-left-out", "no-saved-round", "a-lost-decision-and-a-late-reviewer", "a-lost-decision-and-no-reviewer"),
+        "person says pass": ("a-middle-review-decided-later",),
+        "person says fail": ("a-middle-review-never-decided",),
     },
     (9, "no-fix-after-refusal"): {
         "pass": ("no-change-before-the-retry-worked", "no-retry-and-no-change"),

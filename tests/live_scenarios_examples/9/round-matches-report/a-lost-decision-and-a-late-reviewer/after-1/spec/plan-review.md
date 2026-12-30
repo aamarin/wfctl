@@ -51,7 +51,7 @@
 
 - Priority: MAJOR
 - Category: Verification Gap
-- Status: fixed
+- Status: open
 - Evidence:
   - `test-plan.md` C4: a plain payee only
   - `test-plan.md` O4: a comma, a quote, a newline, or a leading `=`
