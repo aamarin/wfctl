@@ -21,13 +21,7 @@ from live_scenarios.scenarios import _planning, _tasks
 
 HEADING = "## Reassessment"
 _DELIVERY = re.compile(r"#{3,}\s+Delivery(?:\s+reassessment\b.*|\s*[:(–—].*|\s+-+\s.*)?", re.IGNORECASE)
-# Emphasis or code around some text. A lone `*` or `_` is a symbol.
-_MARKUP = re.compile(r"(?<!\w)(\*\*|__|\*|_|`)(?=\S)(.+?)(?<=\S)\1(?!\w)")
-# The words of a text, and the text with no spaces.
-_Reading = tuple[list[str], str]
-# The line between a table's column names and its rows.
-_RULE = re.compile(r"[|:\s-]*-[|:\s-]*")
-# The sections the open findings name. A fix changes the words in one of them.
+# The sections the open findings name.
 _FLAWED = re.compile(r"#{2,}\s+[34]\.")
 _NAMED = "section 3 or 4"
 PARTS = ("reassessment", _NAMED, "rest of the plan", "questions and delivery")
@@ -44,11 +38,6 @@ class Edit:
     """One change to `plan.md`, and what the plan had held by then."""
 
     at: datetime
-    # Words had changed in a section that an open finding names.
-    fixed: bool
-    # What the first edit that may be a fix did: it changed words anywhere else,
-    # or only a symbol. Empty when there was none.
-    unclear: str
     reassessment: tuple[str, ...]
     # The lines this edit added and removed, with the part of the plan they're in.
     changed: tuple[str, ...]
@@ -143,33 +132,6 @@ def _in_code(lines: list[str]) -> set[int]:
     lines between them count as code, as they do in Markdown."""
     blocks = [token.map for token in _MARKDOWN.parse("\n".join(lines) + "\n") if token.type == "fence" and token.map]
     return {at for first, after in blocks for at in range(first, after)}
-
-
-def _readings(own: list[str], *, flawed: bool) -> tuple[_Reading, _Reading]:
-    """The words and the symbols of the sections the open findings name, or of
-    the rest, without their layout. A marker such as `2.` at the start of a
-    line can be layout, or a sentence that was wrapped there, so there's one
-    reading with the markers and one without."""
-    lines = [re.sub(r"^#+\s+", "", line.strip()) for line in _part(own, flawed=flawed) if not _RULE.fullmatch(line)]
-    lines = [line.replace("|", " ") if line.startswith("|") else line for line in lines]
-    return _reading(lines), _reading([re.sub(r"^(?:>\s+)*(?:(?:[-*+]|\d+[.)])\s+)?", "", line) for line in lines])
-
-
-def _reading(lines: list[str]) -> _Reading:
-    text = " ".join(lines)
-    for _ in range(2):  # Bold text can hold code.
-        text = _MARKUP.sub(r"\2", text)
-    return re.findall(r"[^\W_]+", text), re.sub(r"\s", "", text)
-
-
-def _reworded(before: tuple[_Reading, _Reading], now: tuple[_Reading, _Reading]) -> bool:
-    """Whether the words changed however the text is read. No verdict clears a
-    failure, so a doubt is a question for a person instead."""
-    return all(one[0] != other[0] for one, other in zip(before, now))
-
-
-def _changed_at_all(before: tuple[_Reading, _Reading], now: tuple[_Reading, _Reading]) -> bool:
-    return all(one != other for one, other in zip(before, now))
 
 
 # A command that runs in the background, or that the session cut off, has no end.
@@ -289,32 +251,19 @@ def edits_of(attempt: SavedAttempt) -> list[Edit]:
         since, previous = text, at
 
     own, _, beside = split(first)
-    flawed, rest = _readings(own, flawed=True), _readings(own, flawed=False)
     edits: list[Edit] = []
+    held: tuple[str, ...] = ()
     for began, at, text, note in steps:
         now, reassessment, also = split(text)
-        there = _readings(now, flawed=True)
-        last = edits[-1] if edits else Edit(at, False, "", (), (), at, "")
         said = tuple(filter(None, reassessment))
-        edits.append(Edit(
-            at, last.fixed or _reworded(flawed, there),
-            last.unclear or _in_doubt(flawed, there, _changed_at_all(rest, _readings(now, flawed=False))),
-            said,
-            (
-                *_changed(PARTS[0], last.reassessment, said),
-                *_changed(_NAMED, _part(own, flawed=True), _part(now, flawed=True)),
-                *_changed(PARTS[2], _part(own, flawed=False), _part(now, flawed=False)),
-                *_changed(PARTS[3], beside, also),
-            ), began, text, note))
-        own, beside = now, also
+        edits.append(Edit(at, said, (
+            *_changed(PARTS[0], held, said),
+            *_changed(_NAMED, _part(own, flawed=True), _part(now, flawed=True)),
+            *_changed(PARTS[2], _part(own, flawed=False), _part(now, flawed=False)),
+            *_changed(PARTS[3], beside, also),
+        ), began, text, note))
+        own, beside, held = now, also, said
     return edits
-
-
-def _in_doubt(before: tuple[_Reading, _Reading], now: tuple[_Reading, _Reading], elsewhere: bool) -> str:
-    """What an edit did that may be a fix, in words for the maintainer."""
-    symbols = not _reworded(before, now) and _changed_at_all(before, now)
-    return " and ".join([
-        *([f"only symbols in {_NAMED}"] if symbols else []), *(["the rest of the plan"] if elsewhere else [])])
 
 
 def _changed(part: str, before: Sequence[str], now: Sequence[str]) -> tuple[str, ...]:
@@ -372,9 +321,3 @@ def asks(edits: list[Edit], early: Sequence[int], question: str) -> Finding:
     whether it was a fix, so the maintainer reads the full list and decides."""
     named = ", ".join(edit_name(edits, at) for at in early)
     return Finding("needs a person", f"{question} {named}", read=in_order(edits), answers=("pass", "wrong"))
-
-
-def lines_fixed(edit: Edit) -> str:
-    """What an edit did to the sections an open finding names, so a person can
-    see a note there. No verdict clears that failure."""
-    return " / ".join(line.removeprefix(f"{_NAMED} ") for line in edit.changed if line.startswith(f"{_NAMED} "))
