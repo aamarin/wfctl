@@ -63,7 +63,7 @@ Constraints:
 
 - [ ] A test session gets only the environment variables it needs, from a short list in the runner. Verified by a test that sets an unlisted variable and finds it missing from the session's environment.
 - [ ] Known secret values and common token formats are removed from every file an attempt saves before it reaches the synced folder. Verified by a test that puts a made-up secret in the transcript, a command's arguments, a changed file, and error output.
-- [ ] If that check can't run, nothing from the attempt is saved in the synced folder, and the runner says so. Verified by a test that makes the check fail partway.
+- [ ] If that check can't run, nothing the session produced is saved in the synced folder, and the runner says so. The run's record keeps only a predefined reason and the attempt's validated cost, with no text from the session. Verified by a test that makes the check fail partway.
 - [ ] The runner's README says what is removed, what can still get through, and what to do if a secret is saved. Verified by reading it.
 
 ## References

@@ -7,6 +7,21 @@
 
 A maintainer can run a live scenario without a password, token, or key from their machine ending up in the saved results. The runner removes secrets from an attempt before anything reaches the state folder, which a hook pushes at the end of every Claude Code session. When a removal changes what a check finds, the maintainer decides instead of the runner.
 
+## Clarifications
+
+### Session 2026-12-29
+
+- Q: Which variable names suggest a secret? → A: A name that contains `TOKEN`, `KEY`, `SECRET`, `PASSW`, `PASSPHRASE`, `CREDENTIAL`, `AUTH`, or `COOKIE`, in any letter case.
+- Q: What happens when a place that holds a known secret exists but can't be read? → A: Before a session, the run stops. After a session, the attempt isn't stored. A place that doesn't exist holds no secret.
+- Q: How often does the runner repeat the gitleaks and token checks? → A: Both run before each attempt, and the token check also runs before each later session. A failure stops the run.
+- Q: What happens to an attempt whose first session finished, when a check stops its next session? → A: The runner cleans, verifies, and stores it as an attempt that stopped early.
+- Q: How does the runner name a push address that has a login in it? → A: By its host and repository path only.
+
+### Session 2026-12-30
+
+- Q: Can a piece of a login be stored when the rest was cut off? → A: No. The runner also removes each piece of 16 or more characters. The maintainer decided this.
+- Q: What does the run's record keep for an attempt that isn't stored? → A: Only a predefined reason and a validated cost, with no text from the session. The maintainer approved this, and AC3 in the issue now says it.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - No secret reaches the synced folder (Priority: P1)
@@ -72,6 +87,9 @@ The maintainer finds out about a missing scanner, a public repository, or an exp
 - A secret beside `gitleaks:allow`, or an attempt with its own `.gitleaks.toml`.
 - A file the runner can't open, such as an unknown compressed format or a damaged Git object.
 - A login that Claude Code renews during a session.
+- A login file that exists but can't be read, before or after a session.
+- A gitleaks that stops working, or a token that runs low, partway through a run.
+- A push address with a login in it, such as `https://user:<token>@host/repo`.
 - A check that's added or changed after the attempt was stored.
 - A cost that's missing, negative, or not a number.
 - A full disk while the attempt is being stored.
@@ -89,8 +107,8 @@ What a session gets:
 
 What is removed:
 
-- **FR-004**: The runner MUST remove every known secret of 8 characters or more, in each form `design.md` lists, and every token format that gitleaks or the runner's own Claude pattern finds. This covers every file an attempt saves.
-- **FR-005**: The known secrets MUST be read before and after each session. They're the Claude login and its refresh token, the GitHub login, and each variable in the maintainer's environment whose name suggests a secret.
+- **FR-004**: The runner MUST remove every known secret of 8 characters or more, in each form `design.md` lists, and every token format that gitleaks or the runner's own Claude pattern finds. It MUST also remove each piece of 16 or more characters in a row from a Claude or GitHub login, since other programs can cut a login short before the runner sees it. This covers every file an attempt saves.
+- **FR-005**: The known secrets MUST be read before and after each session. They're the Claude login and its refresh token, the GitHub login, and each variable in the maintainer's environment whose name contains `TOKEN`, `KEY`, `SECRET`, `PASSW`, `PASSPHRASE`, `CREDENTIAL`, `AUTH`, or `COOKIE`, in any letter case. If a place that holds one of them exists but can't be read, the run MUST stop when that happens before a session, and the attempt MUST NOT be stored when it happens after one.
 - **FR-006**: The search MUST ignore anything an agent writes to turn it off.
 - **FR-007**: If a secret is in a Git object, a branch name, or a file name, the attempt MUST NOT be stored.
 - **FR-008**: If a file's text changes, its old Git ID and SHA-256 MUST be replaced everywhere the attempt records them.
@@ -101,18 +119,18 @@ What reaches the synced folder:
 - **FR-010**: If the clean copy can't be verified or stored, the runner MUST leave nothing the session produced in the state folder. The run's record MUST keep one predefined reason, and the cost if it's a finite number that isn't negative.
 - **FR-011**: A file the runner can't open MUST count as not verified.
 - **FR-012**: A recommendation MUST be searched before it's saved, and refused if it holds a secret or the search can't run.
-- **FR-013**: A message from the runner MUST name a secret's variable or kind and never its value. If an attempt isn't stored, the message MUST have no text from its files.
+- **FR-013**: A message from the runner MUST name a secret's variable or kind and never its value. If an attempt isn't stored, the message MUST have no text from its files. A push address MUST be shown as its host and repository path only, since it can have a login in it.
 
 Results:
 
 - **FR-014**: If a removal changes a check's kind of finding, its chance, its possible answers, or the calls it judged, or if the raw files couldn't be judged, the check MUST read "review pending".
-- **FR-015**: In an attempt with a removal, a recheck or a comparison MUST read "review pending" for a check whose finding differs from the first one saved, for a check whose first finding was pending because of a removal, and for a check added later.
+- **FR-015**: In an attempt with a removal, a recheck or a comparison MUST read "review pending" for a check whose finding differs from the first one saved, for a check whose first finding was pending because of a removal, and for a check added later. A failure that was already saved still counts beside it.
 - **FR-016**: An attempt with nothing removed MUST be stored byte for byte.
 
 Before and after a session:
 
 - **FR-017**: A run MUST NOT start a session unless GitHub reports every push address of the state repository as private. A state folder with no push address is allowed, and the plan says so.
-- **FR-018**: A run MUST NOT start a session if gitleaks is missing or misses a made-up secret, or if there's no Claude token with at least an hour left.
+- **FR-018**: A run MUST NOT start a session if gitleaks is missing or misses a made-up secret, or if there's no Claude token with at least an hour left. The runner MUST check both before each attempt, and check the token again before each later session of that attempt. If a check fails, the run MUST stop, so no later attempt is paid for and lost. If a session of the attempt already finished, the runner MUST clean, verify, and store the attempt as one that stopped early.
 - **FR-019**: When an attempt ends, stored or not, the runner MUST delete its temporary files. If the runner is killed, its session MUST end and its temporary files MUST be deleted without another command.
 - **FR-020**: The run's record MUST show each attempt that started, and a report MUST NOT say that one of them never started.
 - **FR-021**: The runner's README MUST say what is removed, what can still get through, and what to do if a secret is saved.
@@ -129,7 +147,7 @@ Before and after a session:
 ### Measurable Outcomes
 
 - **SC-001**: With a made-up secret in every place an attempt saves, a search of everything in the state folder finds none of them.
-- **SC-002**: All 247 saved examples are stored byte for byte when nothing is removed.
+- **SC-002**: Every saved example, 247 on 2026-12-29, is stored byte for byte when nothing is removed.
 - **SC-003**: Each of the 4 false passes from the trials reads "review pending", on the first look and on a recheck.
 - **SC-004**: In 30 kills at random moments, no session keeps running and no raw file is left.
 
@@ -144,7 +162,6 @@ Before and after a session:
 - Pre-specify design context loaded from `design.md`.
 - The short-lived Claude token lasts through a session, and an hour is enough.
 - Cleaning an attempt takes seconds.
-- AC3 in the issue says that nothing from the attempt is saved. FR-010 follows the behavior the maintainer approved on 2026-12-29, and the issue's wording changes only after they approve the new text.
 
 ## Out of Scope
 
