@@ -12,11 +12,12 @@ governs: evidence-and-derivation, design-method, install-and-drift, consumer-rep
 ## Verified
 
 1. wfctl ships 50 skills, 1.3 MB in all (`wfctl/agents/skills/`, 9d778827).
-2. `code-review` and `reviewing-security` link to three and two other skills. Following every link from either one reaches 21 skills, 840 KB.
-3. `code-review` links to `clean-code` and `resolving-engineering-findings` only as `.agents/skills/<skill>`.
+2. `code-review` and `reviewing-security` link to three and two other skills. Following every link from either one, or from `testing-review`, reaches 21 skills, 840 KB. wfctl ships all of them (a script over the shipped skills, 2bd83b7f).
+3. `code-review` links to `clean-code` and `resolving-engineering-findings` only as `.agents/skills/<skill>`. `reviewing-security` links to `architecture-decisions` only as `../architecture-decisions/references/threat-model.md`.
 4. `git checkout-index` applies the worktree's `.gitattributes`. In a test repository on 2026-12-30, an uncommitted `*.md text eol=crlf` changed the text it wrote for a file from `main`. `git cat-file` returned the file as committed.
 5. The import check lets no `evidence` module import `install`, and lets `cli.py` import both.
 6. `is_private_report` in `evidence/_folders.py` counts any file it doesn't know in a run's folder as a report.
+7. Four places in the shipped skills mention `../drawings/` or `../../drawings/`, which would land in the skills folder but isn't a skill. All three rubrics reach one of them.
 
 ## Assumed
 
@@ -31,12 +32,16 @@ Save only the rubric's own folder. The reviewer follows the rubric's links from 
 `review start` builds one folder, `rubric/`, beside the run's reports:
 
 1. It copies the installed wfctl package's skills. It skips this step if the package is inside the worktree.
-2. It replaces each skill the trunk tracks with the trunk's copy, from `.agents/skills/` or, in wfctl's own repository, `wfctl/agents/skills/`. It reads the files with `git cat-file`, so nothing in the worktree can change their text.
+2. It replaces each skill the trunk tracks with the trunk's copy, from `.agents/skills/`. If the trunk doesn't have the skill there, wfctl looks in `wfctl/agents/skills/`, where wfctl's own repository keeps its skills. It reads the files with `git cat-file`, so nothing in the worktree can change their text.
 3. In the copy, it rewrites each `.agents/skills/<skill>` link as the matching `../` link, so no link leads back to the worktree. The rewrite depends only on the file's place in the folder, so two runs with the same skills save the same bytes.
 
-It then reads the links in the rubric's own folder once. If the rubric or a skill it links to isn't in the copy, `review start` refuses. If the worktree's version of any of them differs from the trusted text before the rewrite, it warns.
+wfctl then follows the links from the rubric to each skill they reach, until it finds no new one. If the rubric or any skill it reaches isn't in the copy, `review start` refuses. It also refuses if the trunk tracks one of them as a symbolic link, so the package's text never stands in for a skill the trunk tracks.
 
-The run record holds the rubric's source, its path in the copy, the copy's hash, and whether the worktree's version matched. `cli.py` passes the package's folder in, so `evidence` still doesn't import `install`.
+A link is `.agents/skills/<skill>`, or a `../` path that lands in another skill's folder. A `../` path can also land on a name that isn't a skill, such as `../../drawings/`. If the copy has no folder with that name, wfctl treats the path as a link only when it ends in `<name>/SKILL.md` or the worktree has a skills folder with that name. Otherwise, it ignores the path.
+
+The warning covers the rubric and the skills it links to directly. wfctl compares the files in the trusted copy with the worktree's, before the rewrite. A file only the worktree has isn't a difference.
+
+The run record holds the rubric's source, its path relative to the run's report folder, the copy's hash, and whether the worktree's version matched. `cli.py` passes the package's folder in, so `evidence` still doesn't import `install`.
 
 A plugin's rubric and the rubric of a group only the branch lists aren't copied. The record names their source instead.
 
@@ -64,6 +69,9 @@ The decision removes the arrow from the reviewer to the worktree's skills. When 
 - **Copy only the skills the rubric links to.** We didn't choose it because following every link still copies 840 KB of 1.3 MB, and a skill named without a path would be left out with no error.
 - **Save one copy per distinct content and share it between runs.** It uses less disk. We didn't choose it because one edit to the shared copy would affect every later run, so each run would have to check it again.
 - **Tell reviewers to read `.agents/skills/` paths from the copy.** It needs no rewrite. We didn't choose it because a reviewer that misses the instruction reads the branch's text, and nothing would show it.
+- **Check only the rubric's own links.** It reads fewer files. We didn't choose it because a second link could still lead to a skill only the worktree has, with no warning.
+- **Treat every `../` path into the skills folder as a skill.** It's a simpler rule. We didn't choose it because the mentions of `../../drawings/` would make wfctl refuse every review.
+- **Count only `../` paths that end in `SKILL.md`.** We didn't choose it because the security rubric's link to the threat model rules would never be checked.
 
 ## Consequences
 
@@ -75,16 +83,21 @@ The copy holds no review findings, so the code that finds reports has to skip `r
 
 The saved text isn't byte for byte the trusted text, because its links are rewritten. That's why the comparison with the worktree happens before the rewrite.
 
-A link written a third way, such as an absolute path, isn't rewritten.
+If a project's own rubric leads to a skill the project hasn't committed to the trunk, that review can't start until it does. The message names the file that holds the link.
+
+A link written a third way, such as an absolute path, isn't checked or rewritten.
 
 ## Verification
 
 1. A test edits a linked skill in the worktree and checks that the copy holds the trusted text.
-2. A test checks that every link in the shipped rubrics leads to a file inside the copy.
-3. A test runs `wfctl store reviews` after a run, and checks that `rubric/` isn't counted as a report.
-4. A live scenario shows a reviewer reading the copy. It uses the maintainer's subscription, so it waits for their approval.
+2. A test builds the copy from the shipped skills, and checks every link in every file. Each one leads to a file inside the copy, and no shipped rubric is refused.
+3. A test links a rubric to a skill, and that skill to one only the worktree has. `review start` refuses.
+4. A test uses a rubric with `../` paths that aren't links to skills. The review starts.
+5. A test runs `wfctl store reviews` after a run, and checks that `rubric/` isn't counted as a report.
+6. A live scenario shows a reviewer reading the copy. It uses the maintainer's subscription, so it waits for their approval.
 
 ## Log
 
 - 2026-12-30  proposed  — #1488 level 3
 - 2026-12-30  proposed  — revised while planning. The trunk's files are read with `git cat-file`, and the disk use is measured
+- 2026-12-30  proposed  — revised after plan review round 1. wfctl follows links to the end, and the record says which text is a link, how the worktree is compared, and what happens with a symbolic link. The run record's path is relative

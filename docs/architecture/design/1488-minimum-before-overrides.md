@@ -27,9 +27,11 @@ None.
 
 ## Decision
 
-One function in `_review_config.py`, `with_minimum`, takes the trunk's groups and the branch's. It returns the groups to run, the source of each count, and a warning for each setting it replaced. `_declared_groups_or_exit` calls it, so all four commands get the same panel, and `apply_overrides` then runs on the result.
+One function in `_review_config.py`, `with_minimum`, takes the trunk's groups and the branch's. It returns the groups to run, the source of each count, and a warning for each setting it replaced. `_declared_groups_or_exit` calls it, so all four commands get the same panel. `apply_overrides` then runs on the result, and takes each count's source from it as an argument.
 
-If the branch doesn't list a group the trunk lists, the trunk's group runs as it is. `with_minimum` adds a warning only when the branch removed the group, which means `wfctl.json` listed it at the commit where the branch left the trunk. The caller reads that commit's file, and only when a group is missing.
+The trunk's groups come from a read that doesn't check `review.rounds`. `review start` refuses an invalid value on its own, and the other three commands still show the trunk's panel while the user fixes it. The minimum also covers `security` and `code` when the trunk's file doesn't list them, with wfctl's default reviewers.
+
+If the branch doesn't list a group the trunk lists, the trunk's group runs as it is. `with_minimum` adds a warning only when the branch removed the group, which means `wfctl.json` listed it at the commit where the branch left the trunk. The caller reads that commit's file, and only when a group is missing. If wfctl can't read which groups the file lists, the warning says it can't tell whether the branch removed the group.
 
 It adds missing reviewers to the end of the branch's list. When nothing is missing, the order and the reviewer IDs stay as they are today.
 
@@ -72,9 +74,10 @@ If a later change calls `apply_overrides` without `with_minimum`, the branch's c
 
 ## Verification
 
-A test lowers the count on a branch and checks that `review start`, `review groups`, `relay`, and `config review` all use the trunk's reviewers. A second test adds an approved override and checks that the smaller panel runs. A third removes a group on the branch and checks for the warning, and a fourth adds the group to the trunk after the branch was cut and checks that nothing prints.
+A test lowers the count on a branch and checks that `review start`, `review groups`, `relay`, and `config review` all use the trunk's reviewers. A second test adds an approved override and checks that the smaller panel runs. A third removes a group on the branch and checks for the warning, and a fourth adds the group to the trunk after the branch was cut and checks that nothing prints. A fifth puts an invalid `review.rounds` on the trunk, and checks that `review groups`, `relay`, and `config review` still use the trunk's reviewers.
 
 ## Log
 
 - 2026-12-30  proposed  — #1488 level 3
 - 2026-12-30  proposed  — the maintainer asked for a warning when a branch removes a group the trunk lists, and none when it inherits one
+- 2026-12-30  proposed  — revised after plan review round 1. The record says how the trunk's groups are read when `review.rounds` is invalid, where a count's source comes from, and what happens when an old `wfctl.json` can't be read
