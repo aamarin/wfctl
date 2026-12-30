@@ -209,16 +209,20 @@ This is the only time a saved profile changes. A new scan always writes to a new
 
 ## Read without changing anything
 
-Some Git commands that look harmless run a program that the repository's settings name, or download what a clone left out. Start every command this way:
+Some Git commands that look harmless run a program that the repository's settings name, or download what a clone left out. Write every command this way:
 
 ```bash
-GIT_ALLOW_PROTOCOL=none git --no-pager -C <repository> -c core.fsmonitor=false -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false log --all --no-show-signature --no-ext-diff --no-textconv
-GIT_ALLOW_PROTOCOL=none git --no-pager -C <repository> -c core.fsmonitor=false -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false show --no-show-signature --no-ext-diff --no-textconv <commit>
+GIT_ALLOW_PROTOCOL=none GIT_NO_LAZY_FETCH=1 git --no-pager -C <repository> -c core.fsmonitor=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false log --all --no-show-signature --no-ext-diff --no-textconv --
+GIT_ALLOW_PROTOCOL=none GIT_NO_LAZY_FETCH=1 git --no-pager -C <repository> -c core.fsmonitor=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false show --no-show-signature --no-ext-diff --no-textconv <commit> --
 ```
 
-Copy the whole start each time, since every part of it stops a program or a download. Add what you need after those options, such as `--format`, `-w`, or a path. Never add `--show-signature`, `--ext-diff`, `--textconv`, or `--submodule`, and never put a placeholder that starts with `%G` in a format, because each of them can start a program again. Put single quotes around every branch, tag, and file name that comes from the repository. If a name has a single quote in it, keep it out of your commands, and name it in the coverage.
+Copy the whole line each time, since every part of it stops a program, a download, or a write.
 
-To read a file as it was, give `show` a `<commit>:<path>`. For a copy, pipe `show` into `git patch-id --stable`, and compare the first ID on each line.
+1. **Options** go right after `--no-textconv`, such as `--format` or `-w`. Never add `--show-signature`, `--ext-diff`, `--textconv`, `--submodule`, or `--output`, and never put a placeholder that starts with `%G` in a format.
+2. **A path** goes after the last `--`, in single quotes. Before it, Git reads a name that starts with a dash as an option, and that option can write over a file. If a name has a single quote in it, keep it out of your commands, and name it in the coverage.
+3. **A commit** is always its full ID. Never use the name of a branch or a tag.
+
+To read a file as it was, give `show` a `'<commit>:<path>'` in place of the commit. For a copy, pipe `show` into `git patch-id --stable`, and compare the first ID on each line.
 
 Check each repository for what its clone leaves out, and for a merge program:
 
