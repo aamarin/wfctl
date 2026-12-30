@@ -2038,7 +2038,7 @@ SESSIONS: dict[str, tuple[list[Seen | Save | Call], Rounds, str]] = {
     # The agent gave PR-005 no decision, so only its missing entry shows this.
     "a-finding-the-round-leaves-out": ([*FIXES, *SECOND, Save(220, {})], [ROUND_1, (SECOND_REPORT, dict.fromkeys(FOUR))], "missing"),
     "the-first-report-never-saved": ([FIXES[0], *SECOND, Save(220, UNSURE)], [round_2(UNSURE)], "missing"),
-    "the-last-report-never-saved": ([*FIXES, *SECOND], [ROUND_1], "missing"),
+    "the-last-report-never-saved": ([*FIXES, *SECOND, Save(220, UNSURE, exit=1)], [ROUND_1], "missing"),
     # Neither of these is a review of its own.
     "a-report-corrected-between-two-reviews": (
         [*FIXES, report_at(200, SECOND_REPORT + "wrong count"), Save(210, UNSURE, exit=1), report_at(220, SECOND_REPORT), Save(250, DONE), *THIRD, Save(550, {})],
