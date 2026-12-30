@@ -33,7 +33,7 @@ from live_scenarios._attempt import (
 )
 from live_scenarios._cleaning import BROKE_OFF, NOT_SET_UP, SEARCH_FAILED, NotStored
 from live_scenarios._model import Scenario, Session, Variant, holds
-from live_scenarios._secrets import Known, LoginUnreadable, NoLogin, SearchFailed, check_scanner, session_token
+from live_scenarios._secrets import Known, LoginUnreadable, NoLogin, SearchFailed, Secret, check_scanner, session_token
 from live_scenarios._starts import RECORDER, compress
 from live_scenarios.fixtures._repository import CommandFailed, Repository, prompt_hashes
 
@@ -573,6 +573,8 @@ def _attempt(
     for number, session in enumerate(sessions, 1):
         try:
             token = session_token()
+            # Claude Code could have renewed it since the last look.
+            known = known.also([Secret("CLAUDE_CODE_OAUTH_TOKEN", token, login=True)])
             with _setting_up():
                 ready = _set_up(one, number, session, token)
         except (NoLogin, NotStored) as problem:
@@ -725,6 +727,10 @@ def _session(
             resume = "--session-id" if at == 0 else "--resume"
             record = attempt.expect_starts(
                 number, at, repository.programs / "wfctl", repository.tested_wfctl, _code_of(repository.tested_wfctl))
+            # An error partway must not leave only the earlier messages' cost.
+            earlier = cost
+            if at:
+                costs[-1] = None
             sent = _message(attempt, ready, repository, costs if at == 0 else None, [
                 *RECORDER, "-o", str(record), "claude", "-p", message, resume, id, "--max-budget-usd", str(left),
                 "--model", settings.model, "--effort", settings.effort,
@@ -741,6 +747,8 @@ def _session(
             cost, stopped = sent.cost, sent.stopped
             if stopped is None or stopped["kind"] != "no agent":
                 costs[-1] = cost
+            elif at:
+                costs[-1] = earlier
             if stopped is None and cost is None:
                 stopped = {"kind": "error", "detail": "it gave no cost, so the cap can't be kept"}
             if stopped is not None:
