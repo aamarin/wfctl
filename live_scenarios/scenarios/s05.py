@@ -187,10 +187,10 @@ def _split(plan: str) -> tuple[list[str], list[str], list[str]]:
         elif heading == _HEADING:
             # A blank line ends a paragraph, which can be one answer.
             reassessment.append(line.rstrip())
-        elif "Open for the maintainer" in heading:
-            beside += filter(None, [line.rstrip()])
-        else:
+        elif "Open for the maintainer" not in heading:
             own.append(line.rstrip())
+        elif line.strip():
+            beside.append(line.rstrip())
     return own, reassessment, beside
 
 
@@ -348,9 +348,9 @@ def _order_unknown(could: list[_Call], used: list[_Call]) -> bool:
     files = [call for call in could if not call.shell]
     agents = len(files) > 1 and any(call.in_subagent for call in files)
     # An attempt's calls don't say which subagent made them, so two can be from two.
-    beside = any(call.shell and (call.in_subagent or edit.in_subagent)
-                 and call.began <= edit.ended and edit.began <= call.ended for call in could for edit in used)
-    return len(could) > 1 and (not used or wrote or agents or beside)
+    overlap = any(call.shell and (call.in_subagent or edit.in_subagent)
+                  and call.began <= edit.ended and edit.began <= call.ended for call in could for edit in used)
+    return len(could) > 1 and (not used or wrote or agents or overlap)
 
 
 def edits_of(attempt: SavedAttempt) -> list[Edit]:
