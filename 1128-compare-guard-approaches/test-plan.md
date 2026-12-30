@@ -39,13 +39,13 @@ O14 to O18 were added later still. O14 to O17 cover the maintainer's second dire
 | O6 | maintainer's directive of 2026-12-30, section 3 | Parable, tree-sitter-bash, bashlex, mvdan/sh, Dippy, Claude Code, Codex, and OpenCode each have a result, or a written reason they were dropped | — | exemption claimed | none: a research file |
 | O7 | maintainer's directive of 2026-12-30, section 5 | Every count has its denominator, and the commands used to adapt a prototype are counted apart from the unseen ones | — | exemption claimed | none: a research file |
 | O8 | AC1 | The issue records the direction the maintainer chose | — | escalated | none: see E2 |
-| O9 | AC2, AC3, AC5, AC6, AC7, AC8, AC9, AC10 | Each criterion is met by the guard change or by its follow-up issues | — | escalated | none: see E1 |
+| O9 | AC2, AC3, and issue #1128, additional criteria 2 - 7 | Each criterion is met by the guard change or by its follow-up issues | — | escalated | none: see E1 |
 | O10 | maintainer's directive of 2026-12-30, section 7 | Each viable approach, today's guard included, has its misses, false refusals, run-time limits, Bash and zsh behavior, speed, memory, failure behavior, distribution, license, upstream health, owned code, migration risk, and effect on interruptions | — | exemption claimed | none: a research file |
 | O11 | maintainer's directive of 2026-12-30, section 9 | The brief answers the directive's nine questions. It gives a recommendation, the strongest alternative, what would change the recommendation, and the follow-up work, and keeps measured results, estimates, and proposals apart | — | exemption claimed | none: a research file and a chat brief |
 | O12 | maintainer's directive of 2026-12-30, section 5 | Each case set the directive lists has a result or a stated gap, including broken and very large input, and a parser that fails, times out, or is missing | — | exemption claimed | none: a research file |
-| O13 | AC4 | The comparison of the parsers is recorded | — | exemption claimed | none: delivered by PR #1474, and extended by this file |
+| O13 | issue #1128, additional criterion 1 | The comparison of the parsers is recorded | — | exemption claimed | none: delivered by PR #1474, and extended by this file |
 | O14 | maintainer's second directive of 2026-12-30, section 1 | One live session covers approval, rejection, delay, cancellation, concurrent requests, subagents, auto mode, a command the user types, and a crash. The file keeps what is documented, observed, and assumed apart, and says that the launch check was replayed on the session's records and didn't run live | — | exemption claimed | none: a research file, checked against the session's private log |
-| O15 | maintainer's second directive of 2026-12-30, sections 2 and 6 | The recommended design keeps no approval state. It is scored as one design on both sets of commands, beside today's guard and the cut-down guard. The file says that both sets informed the choice of design, so neither one validates it | — | exemption claimed | none: a throwaway prototype outside the repository |
+| O15 | maintainer's second directive of 2026-12-30, sections 2 and 6 | The leading design keeps no approval state. It is scored as one design on both sets of commands, beside today's guard and the cut-down guard. The file says that both sets informed the choice of design, so neither one validates it, and names the protections the scores leave out | — | exemption claimed | none: a throwaway prototype outside the repository |
 | O16 | maintainer's second directive of 2026-12-30, sections 3 and 4 | Past guard defects are sorted by cause. The file says what each agent host, Git, and GitHub already enforce, and gives a result for each alternative or a written reason it was dropped | — | exemption claimed | none: a research file |
 | O17 | maintainer's second directive of 2026-12-30, section 5 | Each list of program names the recommendation keeps has its reason, its limits, and its size beside today's list | — | exemption claimed | none: a research file |
 | O18 | maintainer's conditions of 2026-12-30 for the review round | The file names PR #1474, says how its direction differs, and says the architecture decision is pending. It says the launch check shows how a command was launched and not that a person approved it. It keeps prototype results apart from expected production outcomes, and records the undocumented launch dependency, the macOS gap, and the prerequisites for building anything | — | exemption claimed | none: a research file |
@@ -72,7 +72,7 @@ None.
 
 ## Escalations
 
-- E1  This branch is research only, so the criteria in O9 stay unmet. Decides: maintainer, on whether this PR may leave them open. Held: the PR says "Part of #1128" and doesn't close the issue. Answered on 2026-12-30: yes, the PR opens as part of #1128, and the issue stays open with every outstanding criterion.
+- E1  This branch is research only, so the criteria in O9 stay unmet. Decides: maintainer, on whether this PR may leave them open. Held: the PR says "Part of #1128" and doesn't close the issue.
 - E2  The maintainer reopened the direction on 2026-12-30 and needs this research to choose one. Decides: maintainer. Held: any guard change. This PR doesn't wait for it.
 
 ## Assumptions
@@ -97,7 +97,7 @@ The first assessment found 5 gaps, TR-001 to TR-005, after the comparisons had r
 
 ## Open clarifications
 
-None.
+- E1 answered: maintainer: open the PR as "Part of #1128", and keep #1128 open with all outstanding acceptance criteria preserved (reply in the #1128 session, 2026-12-30)
 
 ## Implementation
 
