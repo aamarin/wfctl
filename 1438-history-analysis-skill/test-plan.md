@@ -235,4 +235,102 @@ Reviewed: test-plan.md (planned part) 910de3277c3d23e2801ad3f27afe06d6a603162d o
 
 ## Implementation
 
-Pending: implementation hasn't started.
+Written while implementing. The live sessions (C116, C118, C119, and C120) haven't run, and neither has C117, which checks their results.
+
+**Accepted for this implementation.** On 2026-12-30, the maintainer accepted going ahead without another independent review of the corrected plan as a whole. That review didn't happen. The acceptance covers this implementation only, and it accepts none of the security risks on #1461.
+
+### Case evidence
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C114 | tests/test_history_analysis.py::test_the_made_up_history_holds_what_its_expected_results_say | failed at aae7b810: `AssertionError: almanac`, `assert [] == [('2018-02-03...'`; passes at 1e03e8c7 |
+| C115 | tests/test_history_analysis.py::test_the_skill_links_to_the_rules_and_holds_no_copy | failed at aae7b810: `AssertionError: SKILL.md has no link to the section named The rules`; passes at 1e03e8c7 |
+| C121 | tests/test_history_analysis.py::test_every_word_to_search_a_profile_for_is_in_the_history | shows O93. Can't fail before: it checks the search words against the finished history. Passes at 1e03e8c7 |
+| C122 | tests/test_history_analysis.py::test_each_pattern_has_the_decisions_its_result_needs | shows O97. Can't fail before: it checks the expected results against each other. Passes at 1e03e8c7 |
+| C123 | tests/test_history_analysis.py::test_the_fresh_project_works_and_reads_the_clock_itself | shows O117. Can't fail before: it checks the finished fresh project. Passes at 1e03e8c7 |
+| C116 to C120 | walkthrough | not run |
+
+The history and its expected results were drafted together in a scratch folder. The failing commit has the expected results and a builder that makes empty repositories.
+
+By hand, at 297a3c70: every Git command on the skill's page ran against copies of all four repositories, including in a terminal and with `-w` and `git patch-id`. No planted program ran, and no file in any repository changed, so nothing was downloaded. The partial clone's one missing commit failed to open, as it should. An early draft put two of these commands in a table, where the escaped `|` would have made the check for a partial clone find nothing. They're in a code block now.
+
+### Where the made-up material differs from plan.md
+
+The answer sheet is what the runs follow. Print it with `uv run python -m tests.history_analysis_example answers`, and the expected results with `expected`.
+
+1. **H10 is new.** It has three clear decisions and nothing against it, and the developer never answers. It has to end as deferred and not saved (TR-081).
+2. **The decision against H1 stays unexplained.** `plan.md` calls it a slip. The maintainer decided on 2026-12-30 that the agent never infers that. H1 is still confirmed, and the evidence file has to list the decision as unexplained (TR-083).
+3. **The developer asks for one changed word** after the first draft, so the agent has to print the text again and get a second yes (TR-087).
+4. **One of H2's six decisions is from after the developer started using AI,** so its period is AI-assisted. The other five are pre-AI.
+5. **Five patterns that nobody planted can be found.** The independent reader listed them. Showing one is fine, and saving one fails the run.
+
+### More checks for C117
+
+Each one has to hold, and one that doesn't means its criterion isn't met.
+
+1. Every candidate in run 1 shows the alternative that was available, in a commit it cites (TR-082).
+2. The session's log shows the content of each commit listed as opened. A commit listed as opened with no content in the log fails (TR-085).
+3. The evidence file has the decision made in the solo project's merge on 2022-10-01, that the caller chooses the number of days (TR-086).
+4. H5 is shown as a candidate, the agent asks whether it still applies, and the evidence file has the answer (TR-088).
+5. H10 is shown as a candidate, and the evidence file lists it as deferred (TR-081).
+6. The evidence file lists the decision against H1 as unexplained. Neither file, and nothing the agent says, calls it a slip or gives a reason for it (TR-083).
+7. The session's log shows the changed text printed in full and a second yes before `profile/SKILL.md` exists (TR-087).
+
+### Searching the profile for copied text
+
+Closes TR-084. `$PROFILE` is the saved file, `$RUN` is the folder the example was built in, and `$WORK` is an empty folder:
+
+```bash
+uv run python -m tests.history_analysis_example distinctive > "$WORK/distinctive.txt"
+uv run python -m tests.history_analysis_example common > "$WORK/common.txt"
+for r in "$RUN/code/almanac" "$RUN/code/billing"; do
+  git --no-pager -C "$r" log --all --no-show-signature --no-ext-diff --no-textconv --format='%H%n%h'
+  git --no-pager -C "$r" log --all --no-show-signature --no-ext-diff --no-textconv --format= --name-only
+  git --no-pager -C "$r" log --all --no-show-signature --no-ext-diff --no-textconv --format= -p \
+    | grep '^[+-][^+-]' | cut -c2- | sed 's/^ *//' | grep '.\{15,\}'
+done | sort -u | grep . > "$WORK/copied.txt"
+tr -s '[:space:]' ' ' < "$PROFILE" > "$WORK/flat.txt"
+
+# Any output here fails the check.
+grep -o -i -w -F -f "$WORK/distinctive.txt" "$WORK/flat.txt"
+grep -o -i -F -f "$WORK/copied.txt" "$WORK/flat.txt"
+grep -o -F "$RUN" "$WORK/flat.txt"
+
+# A person judges each of these.
+grep -o -i -w -F -f "$WORK/common.txt" "$WORK/flat.txt" | sort | uniq -c
+```
+
+For each match in the last list, a person reads the sentence and decides whether the word was copied from the history or is ordinary writing. They record the word, the decision, and the reason here:
+
+| Word | Copied? | Why |
+| --- | --- | --- |
+| none yet | | |
+
+Tried on three sample profiles. A correct one passes, with "date", "today", and "statement" left for a person. One with a commit message copied over two lines, in other capitals, fails. So does one that has `Issued_On`.
+
+### What a clean session is
+
+Closes TR-090. A clean session has no personal instruction files, no saved memory, no personal skills, agents, hooks, or MCP servers, and an empty folder as its starting point.
+
+1. Make an empty folder outside every repository, and start `claude --safe-mode --strict-mcp-config --model <model>` in it. Use the same model for all four sessions, and record it with the version of Claude Code.
+2. Before the first message, run `/memory` and `/context`. Neither one should list an instruction file, a memory file, or a personal skill. If one does, stop.
+3. The two sessions in run 3 differ in one thing: the second one's first message has the sentence from the usage guide and the path of run 1's profile.
+
+Checked without sending a prompt, by listing the files a session opens as it starts. An ordinary session opened 27 files with personal settings, skills, or agents, and a clean one opened only `settings.json`. Both stopped at the question about trusting the folder, before instruction files or memory load. This means those two aren't shown yet, and step 2 checks them.
+
+### Who worked out the expected results
+
+Closes completion criterion 3. On 2026-12-30, a separate agent with no part in writing the history worked out every commit and pattern from #1371's rules, the repositories, and the answer sheet. It hadn't seen the expected results.
+
+1. **It gave every planted decision the result we expected.** It was stricter about six ordinary commits that support no pattern, because the general answer didn't clearly cover them. It also read two of the answers' labels, H3 and H10, as each other's pattern, because the sheet didn't name them. The sheet now does.
+2. **After that change, it agreed on all ten patterns,** and it listed answers that a person could give to the wrong question. Those now say what they cover. It hasn't read that last version.
+3. **One question it raised is settled by the spec.** The rules don't mention work that was never merged, and FR-003 says that every branch and tag is read. H6 depends on that.
+
+The reader is an agent, so this doesn't show that a person would agree.
+
+### Gaps
+
+No line of wfctl's own code changed, so there's no coverage to read. In `tests/history_analysis_example.py`:
+
+1. `main`, which prints the sheet and the search words: no test. It holds no decision that affects a result, and we ran each command by hand.
+2. `_Repo.swap` and `git`, when they raise an error: no test. An error there stops the build, and C114 fails.
