@@ -328,6 +328,37 @@ def test_a_token_between_color_codes_is_removed(raw: SavedAttempt, tmp_path: Pat
     assert _holding(tmp_path / "clean", token) == []
 
 
+@pytest.mark.parametrize("how", ["--color-words", "--word-diff=color"])
+@pytest.mark.parametrize("line", ["KEY={}", "key: {}", "{}"], ids=["variable", "field", "alone"])
+@pytest.mark.parametrize("old", ["changeme", "npm_" + "L2vBa8Ydq3Zx7RtN4wKpL2vBq3Zx7RtN4wKp"], ids=["word", "token"])
+def test_a_token_that_replaced_another_word_in_a_colored_diff_is_removed(
+    raw: SavedAttempt, tmp_path: Path, old: str, line: str, how: str,
+) -> None:
+    """Only a color code is between the two words, so leaving it out joins them."""
+    new = "npm_" + "q3Zx7RtN4wKpL2vBq3Zx7RtN4wKpL2vBa8Yd"
+    repo = tmp_path / "words"
+    repo.mkdir()
+    (repo / "notes.md").write_text(line.format(old) + "\n")
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    (repo / "notes.md").write_text(line.format(new) + "\n")
+    said = subprocess.run(["git", "diff", how], cwd=repo, capture_output=True, text=True, check=True).stdout
+    assert new in said
+    say(raw, tool("Bash", said, command=f"git diff {how}"))
+    assert _cleaned(raw, tmp_path / "clean", Known([]))
+    assert _holding(tmp_path / "clean", new) == []
+    assert old == "changeme" or _holding(tmp_path / "clean", old) == []
+
+
+@pytest.mark.parametrize("line", ["\x1b[?25h{}\x1b[?25l", "\x1b(B{}\x1b(B", "\x1b[38:5:2m{}\x1b[0m", "^[[32m{}^[[m"],
+                         ids=["cursor", "character set", "colons", "cat -v"])
+def test_a_token_beside_another_terminal_code_is_removed(raw: SavedAttempt, tmp_path: Path, line: str) -> None:
+    token = "AKIA" + "Q3ZX7RTN4WKPL2VB"
+    say(raw, tool("Bash", line.format(token), command="env"))
+    assert _cleaned(raw, tmp_path / "clean", Known([])) == ["AWS-ACCESS-TOKEN"]
+    assert _holding(tmp_path / "clean", token) == []
+
+
 @pytest.mark.parametrize("token", ["AKIA" + "Q3ZX7RTN4WKPL2VB", SECRET], ids=["AWS", "known"])
 def test_a_token_with_a_color_code_inside_keeps_the_attempt_from_being_stored(raw: SavedAttempt, tmp_path: Path, token: str) -> None:
     """`grep --color` colors only what it matched, so the token is in two parts."""

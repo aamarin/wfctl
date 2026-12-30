@@ -170,6 +170,24 @@ def test_a_layout_nobody_can_read_stops_the_run_beside_a_readable_login(machine:
         Known.read(env)
 
 
+@pytest.mark.parametrize("key", ['"oauth_token"', "'oauth_token'"])
+def test_a_github_login_under_a_quoted_name_is_read(machine: tuple[dict[str, str], StandInGh], key: str) -> None:
+    env, _ = machine
+    path = Path(env["HOME"], ".config/gh/hosts.yml")
+    path.parent.mkdir(parents=True)
+    path.write_text(f"github.com:\n    user: someone\n    {key}: {LOGIN}\n")
+    assert Known.read(env).remove(LOGIN)[1] == {"OAUTH_TOKEN"}
+
+
+def test_a_github_login_with_no_value_cannot_be_read(machine: tuple[dict[str, str], StandInGh]) -> None:
+    env, _ = machine
+    path = Path(env["HOME"], ".config/gh/hosts.yml")
+    path.parent.mkdir(parents=True)
+    path.write_text("github.com:\n    user: someone\n    oauth_token:\n")
+    with pytest.raises(LoginUnreadable):
+        Known.read(env)
+
+
 def test_one_readable_login_does_not_hide_another_that_cannot_be_read(machine: tuple[dict[str, str], StandInGh]) -> None:
     env, _ = machine
     path = Path(env["HOME"], ".config/gh/hosts.yml")
