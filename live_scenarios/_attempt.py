@@ -64,6 +64,8 @@ class ToolCall:
     is_error: bool
     # Whether only a subagent's own transcript has it.
     in_subagent: bool = False
+    # When its answer came back, or None when none did.
+    ended: str | None = None
 
     @property
     def command(self) -> str:
@@ -763,6 +765,8 @@ def _add_calls(
             found[call.id] = ToolCall(
                 call.session, call.at, call.id, call.name, call.input,
                 _text(block.get("content")), bool(block.get("is_error")), call.in_subagent,
+                # A subagent's copy of the answer can come later, with no time.
+                call.ended or at or None,
             )
 
 
