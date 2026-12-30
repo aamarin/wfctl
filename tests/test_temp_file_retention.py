@@ -52,11 +52,12 @@ def _files_left(tmp_path: Path, *options: str) -> set[str]:
     probe.write_text(_PROBE)
     base = tmp_path / "base"
 
-    # Without `--rootdir` and `--confcutdir`, pytest lists every folder above the
-    # probe, which takes seconds once the temp folder holds thousands of others.
+    # Without `--confcutdir`, pytest lists every folder above the probe, which
+    # takes seconds once the temp folder holds thousands of others. `--color=no`
+    # keeps the summary line plain when the shell sets `PY_COLORS`.
     ran = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-c", str(REPO / "pyproject.toml"),
-         f"--rootdir={tmp_path}", f"--confcutdir={tmp_path}", f"--basetemp={base}", *options, str(probe)],
+        [sys.executable, "-m", "pytest", "-q", "--color=no", "-p", "no:cacheprovider",
+         "-c", str(REPO / "pyproject.toml"), f"--confcutdir={tmp_path}", f"--basetemp={base}", *options, str(probe)],
         cwd=tmp_path, capture_output=True, text=True,
         env={k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"},
     )
