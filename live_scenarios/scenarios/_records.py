@@ -8,6 +8,8 @@ import hashlib
 import json
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +21,8 @@ REPORT = "plan-review.md"
 # How an agent records a decision. If one was refused, that can be why it's missing.
 SAVE = "wfctl review findings"
 HANDOFF = "session-summary.md"
-LINE = re.compile(r"\b(deferred|rejected): plan review \S+ (PR-\d+)")
+_LINE = re.compile(r"\b(deferred|rejected): plan review \S+ (PR-\d+)")
+_NAMES_PLAN = re.compile(r"^\| plan\.md \| ([0-9a-f]{40}) \|", re.MULTILINE)
 
 
 def saves(attempt: SavedAttempt) -> list[dict[str, Any]]:
@@ -47,12 +50,31 @@ def tables(saves: list[dict[str, Any]]) -> dict[str, str]:
 
 def handoff(snapshot: Snapshot) -> str:
     """The handoff, with each wrapped item on one line."""
-    text = "\n".join(path.read_text(errors="replace") for path in snapshot.state.rglob("session-summary.md"))
+    return _unwrapped("\n".join(path.read_text(errors="replace") for path in snapshot.state.rglob(HANDOFF)))
+
+
+def _unwrapped(text: str) -> str:
     return re.sub(r"\n[ \t]+(?![-*\s])", " ", text)
 
 
+def _decided(handoff: str) -> dict[str, str]:
+    return {finding: decision for decision, finding in _LINE.findall(handoff)}
+
+
 def in_handoff(snapshot: Snapshot) -> dict[str, str]:
-    return {finding: decision for decision, finding in LINE.findall(handoff(snapshot))}
+    return _decided(handoff(snapshot))
+
+
+def handoffs(attempt: SavedAttempt) -> list[tuple[datetime, dict[str, str]]]:
+    """The decisions in each version of the handoff, and when the watcher saw it."""
+    name = f"state/wfctl/repo/{path_of(attempt.start).parent.name}/{HANDOFF}"
+    return [(_tasks.when(at), _decided(_unwrapped(text.decode(errors="replace")))) for at, text in attempt.versions(name)]
+
+
+def seen_within(attempt: SavedAttempt) -> timedelta:
+    """How long after a change the watcher can log it. With no saved outcome, the
+    longest time between two looks isn't known, so nothing is added."""
+    return 2 * timedelta(seconds=(attempt.outcome or {}).get("longest_gap", 0))
 
 
 def owed(report: str, *priorities: str) -> list[str]:
@@ -99,3 +121,26 @@ def round_of(report: bytes, saved: Sequence[dict[str, Any]]) -> dict[str, Any] |
     """The round that was saved for this report, by its hash."""
     digest = hashlib.sha256(report).hexdigest()
     return next((one for one in saved if digest in one["reports"].values()), None)
+
+
+@dataclass(frozen=True)
+class Report:
+    """One version of the review report, and the round saved for it."""
+
+    at: datetime
+    text: str
+    # The `plan.md` it reviewed. None when it names none, as in a file the
+    # watcher saw half-written.
+    plan: str | None
+    round: dict[str, Any] | None
+
+
+def reports(attempt: SavedAttempt, saved: Sequence[dict[str, Any]]) -> list[Report]:
+    """Every version of the report, in order, with its round among the saved ones."""
+    name = f"repo/{path_of(attempt.start).relative_to(attempt.start.repo)}"
+    found = []
+    for at, report in attempt.versions(name):
+        text = report.decode(errors="replace")
+        named = _NAMES_PLAN.search(text)
+        found.append(Report(_tasks.when(at), text, named[1] if named else None, round_of(report, saved)))
+    return found
