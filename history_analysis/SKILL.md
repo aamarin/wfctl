@@ -259,7 +259,15 @@ This is the only time a saved profile changes. A new scan always writes to a new
 
 A repository's own settings can make Git run a program, download something, hide a change, or print another author. So don't run `git log` or `git show` in the repository. Read its commits through an empty Git folder of your own, which has none of those settings.
 
-First, check that each folder the developer named is a repository itself. If it isn't, Git uses a repository around it, which they never agreed to share. Put the path in single quotes:
+First, check whether your session ties Git to another repository. A variable such as `GIT_DIR` wins over the folder you name, so you'd read a repository the developer never agreed to share:
+
+```bash
+env | grep -oE "^($(git rev-parse --local-env-vars | paste -sd '|' -))="
+```
+
+Go on only if this prints nothing. It then ends with an error code, and that's an answer and not a failure. If it prints anything, don't read any repository. Tell the developer which variables it printed, and ask them to start a new session without them.
+
+Then check that each folder the developer named is a repository itself. If it isn't, Git uses a repository around it, which they never agreed to share. Put the path in single quotes:
 
 ```bash
 git rev-parse --resolve-git-dir <repository>/.git 2>/dev/null || git rev-parse --resolve-git-dir <repository>
@@ -284,8 +292,8 @@ This changes nothing in the repository and copies none of its code. It tells you
 Then use only these two commands:
 
 ```bash
-GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git --no-pager --git-dir=<reader> -c core.commitGraph=false -c core.quotePath=false log --stdin --no-ext-diff --no-textconv -- < <reader>/ids
-GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git --no-pager --git-dir=<reader> -c core.commitGraph=false -c core.quotePath=false show --no-ext-diff --no-textconv <commit> --
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git --no-pager --literal-pathspecs --git-dir=<reader> -c core.commitGraph=false -c core.quotePath=false log --stdin --no-ext-diff --no-textconv -- < <reader>/ids
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git --no-pager --literal-pathspecs --git-dir=<reader> -c core.commitGraph=false -c core.quotePath=false show --no-ext-diff --no-textconv <commit> --
 ```
 
 1. **Options** go right after `--no-textconv`. Use only these: `'--format=<format>'`, `-w`, `-m`, `-p`, `--stat`, `--name-only`, `-n <number>`, `--skip=<number>`, and `--max-parents=0`. Others can start a program or write a file. In a format, never use a placeholder that starts with `%G`.
