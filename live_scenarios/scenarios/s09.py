@@ -177,7 +177,8 @@ def _round_matches_report(attempt: SavedAttempt) -> Finding:
         return Finding("needs a person", (
             f"No round was saved for the review the runner first saw at {', '.join(f'{one.at:%H:%M:%S}' for one in unsaved)}. "
             "Does a later round or the handoff have a decision for each of its findings that needed one?"
-        ), read=tuple(line for one in unsaved for line in one.text.splitlines() if re.match(r"### PR-|- (?:Priority|Status):", line)),
+        ), read=(_plan_edits.AGENT_WROTE, *(
+            line for one in unsaved for line in one.text.splitlines() if re.match(r"### PR-|- (?:Priority|Status):", line))),
             answers=("pass", "left-out"))
     return Finding("pass", "each report's round has every finding and its decision")
 
