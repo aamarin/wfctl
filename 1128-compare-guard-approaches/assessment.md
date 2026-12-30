@@ -4,6 +4,23 @@
 
 It's separate from PR #1482 and changes none of its commits. The raw results, session recordings, and commands that get past today's checks are in private storage, so this file gives counts and leaves those out.
 
+## Update, later on 2026-12-30
+
+The maintainer has read this assessment, as stored in commit `9514ac13`, and decided the following:
+
+1. Parable is no longer the preferred direction. The parser evaluations stay as evidence.
+2. wfctl should enforce a protected action where it takes effect whenever that's practical, and stay CLI-first. Each responsibility is decided separately.
+3. Today's worktree protection stays. The smaller guard described below isn't approved, since it missed 5 of 22 worktree writes against today's 2.
+4. The checks on PRs, review notes, records, spec storage, and approvals stay as they are. #1418 owns the design for approvals.
+
+Everything else below is still a recommendation.
+
+`review-settings.md` in this folder corrects two claims made here about review settings. The minimum shouldn't apply to an override the maintainer approved, and the settings step doesn't retire any guard rules yet. Where the two files disagree, `review-settings.md` is right.
+
+This file also left out one finding. **A branch's own `wfctl.json` can lower its reviewer count or name another rubric, and wfctl prints no warning.** `review-settings.md` explains the gap and the proposed fix.
+
+---
+
 Each result is marked **measured**, **observed** (seen in a live session), **documented**, **read in code**, or **judged**.
 
 ## Recommendation
