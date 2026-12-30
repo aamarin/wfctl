@@ -314,28 +314,54 @@ def test_the_page_never_has_an_agent_redo_a_merge() -> None:
     assert [option for option in allowed if "merge" in option] == []
 
 
-@pytest.mark.parametrize("hides", ["log.showRoot", "color.ui", "mailmap", "replace"])
-def test_the_documented_commands_show_a_commit_as_it_was_made(tmp_path: Path, hides: str) -> None:
-    """Git can leave out a first commit's change, color the text that a patch ID
-    is made from, or print another author or commit, and it reports no error. A
-    scan would list the commit as read and be wrong about it."""
-    who = {f"GIT_{role}_{part}": value for role in ("AUTHOR", "COMMITTER") for part, value in (("NAME", "Olu"), ("EMAIL", "olu@example.test"))}
-    git(tmp_path, "init", "-q", "-b", "main")
-    (tmp_path / "prices.py").write_text("price = 3\n", encoding="utf-8")
-    git(tmp_path, "add", "-A")
-    git(tmp_path, "commit", "-q", "-m", "Add a price", env=who)
-    commit = git(tmp_path, "rev-parse", "HEAD").strip()
-    if hides == "mailmap":
-        (tmp_path / ".mailmap").write_text("Ines <ines@example.test> <olu@example.test>\n", encoding="utf-8")
-    elif hides == "replace":
-        other = git(tmp_path, "commit-tree", "-m", "Something else", f"{commit}^{{tree}}", env=who).strip()
-        git(tmp_path, "replace", commit, other)
-    else:
-        git(tmp_path, "config", hides, {"log.showRoot": "false", "color.ui": "always"}[hides])
+# Every setting we found that changes the commit, author, date, or change that
+# Git prints, out of 287 tried on Git 2.43.0. The first four aren't settings.
+CHANGES_WHAT_GIT_PRINTS = {
+    "grafts": "", "mailmap": "", "notes": "", "replace": "", "color.ui": "always", "diff.context": "0", "diff.noprefix": "true",
+    "diff.relative": "true", "diff.renames": "false", "i18n.logOutputEncoding": "ISO-8859-1", "log.date": "format:2019-01-01",
+    "log.showRoot": "false",
+}
 
-    for shown in (_read(tmp_path, "show", commit), _read(tmp_path, "log", "-p")):
-        lines = shown.splitlines()
-        assert {"Author: Olu <olu@example.test>", "    Add a price", "+price = 3"} <= set(lines)
+
+@pytest.mark.parametrize("changes", CHANGES_WHAT_GIT_PRINTS)
+def test_the_documented_commands_show_a_commit_as_it_was_made(tmp_path: Path, changes: str) -> None:
+    """Git can leave out a commit or its change, print another author or date, or
+    give a copy another patch ID, and it reports no error. A scan would list the
+    commit as read and be wrong about it."""
+    folder = tmp_path / "part"
+    folder.mkdir()
+    prices = "".join(f"price_{number} = {number}\n" for number in range(9))
+
+    def commit(name: str, message: str) -> str:
+        git(tmp_path, "add", "-A")
+        git(tmp_path, "commit", "-q", "-m", message, env={
+            f"GIT_{role}_{part}": value for role in ("AUTHOR", "COMMITTER")
+            for part, value in (("NAME", name), ("EMAIL", f"{name.lower()}@example.test"), ("DATE", "2024-01-01T10:00:00Z"))})
+        return git(tmp_path, "rev-parse", "HEAD").strip()
+
+    def shown() -> list[str]:
+        return [_read(folder, "log", "-p"), *(_read(folder, "show", made) for made in commits)]
+
+    git(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / "prices.py").write_text(prices, encoding="utf-8")
+    commits = [commit("Olu", "Add the café prices")]
+    (tmp_path / "prices.py").rename(tmp_path / "costs.py")
+    (tmp_path / "costs.py").write_text(prices.replace("price_4 = 4", "price_4 = 5"), encoding="utf-8")
+    commits.append(commit("Ines", "Raise a price"))
+    before = shown()
+    assert "Author: Olu <olu@example.test>" in before[0] and "+price_8 = 8" in before[1] and "+price_4 = 5" in before[2]
+
+    if changes == "grafts":
+        (tmp_path / ".git" / "info" / "grafts").write_text(f"{commits[1]}\n", encoding="utf-8")
+    elif changes == "mailmap":
+        (tmp_path / ".mailmap").write_text("Ines <ines@example.test> <olu@example.test>\n", encoding="utf-8")
+    elif changes == "notes":
+        git(tmp_path, "-c", "user.name=Olu", "-c", "user.email=olu@example.test", "notes", "add", "-m", "Not in the commit", commits[1])
+    elif changes == "replace":
+        git(tmp_path, "replace", commits[1], commits[0])
+    else:
+        git(tmp_path, "config", changes, CHANGES_WHAT_GIT_PRINTS[changes])
+    assert shown() == before
 
 
 def test_a_partial_clone_is_found_whatever_its_remote_is_called(tmp_path: Path) -> None:
