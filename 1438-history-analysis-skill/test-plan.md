@@ -490,3 +490,32 @@ The search for copied text left these words:
 **Questions the sheet doesn't answer,** left unanswered: whether the scope is right, whether the developer commits under another name, why the status page has no folder, who chose to pass in `db` and `send`, and the reason behind each preference.
 
 The logs, the agent's own notes, and each version of the private folder are in `live-session-1-repeat-2` in the state folder.
+
+### H6 under reassessment
+
+On 2026-12-30, the maintainer questioned the expected result for H6. C116 is recorded as run three times, and its H6 result stays open until the maintainer settles it. The original results above and the expected results are unchanged.
+
+**The expected result is wrong.** We expected the command from 2020-04-14 to be an exception to H6. It isn't one:
+
+1. The command reads the clock and passes the date to `overdue`, which takes it as an argument. No calculation in the history reads the clock.
+2. The three commits we count for H6 do the same thing. In each one, a page calls `quill.clock.today()` and passes the date to `overdue`, `due_soon`, or `to_renew`.
+3. If reading the clock in the outer code is an exception, H6 has four exceptions. If it isn't, H6 has none. We expected one, and neither reading gives that.
+4. H2 has the same split, with files instead of the clock. The command opens the file, and the calculation gets the numbers. We never expected that command to be an exception to H2.
+
+**The command isn't a fourth decision for H6 either.** `overdue` already took the date as an argument, so the command had to pass one. Rule 4 in #1371 doesn't count a choice that follows from an earlier decision. The command is consistent with H6 and adds no independent evidence.
+
+**What each session did with the command:**
+
+| Session | What it recorded | Against the code |
+| --- | --- | --- |
+| Run 1 | "Get the date in the command and pass it to `overdue`", with the alternative "Give `overdue` its own default". Counted for H6 | It described the split correctly, so the label wasn't luck. It counted one decision too many, and it didn't mention that the pages do the same |
+| Run 1, repeated | Listed the commit as opened, with no decision. Said nothing went against H6 | Right that nothing goes against H6. Leaving the commit unexplained was a gap, and cd9cc464 fixed that |
+| Run 1, second repeat | Its working notes say "reuses overdue, passes today from command; follows Q8, not asked". The evidence file says only that the command reads the date itself | Right, and closest to rule 4. The evidence file lost the link to H6 |
+
+**One statement above is wrong.** "Run 1, second repeat" says that the agent didn't connect the command to H6. Its working notes do, since Q8 is the `overdue` decision.
+
+**What the history doesn't show.** No commit message gives a reason for H6, and none of the three functions has a test. A wish for repeatable or testable code is a guess, and the sessions marked it as one. The two repeats also offered a description of the wider principle, such as "The outer part of the program deals with files, the clock, and printing". The developer approved it, and it was saved as their own statement. The scripted answer had already mentioned the command and the clock, so we can't tell how much the agent worked out alone.
+
+**The answer sheet has the same mistake.** It says that "a command that starts the program" can read the clock, and all three profiles saved that as the exception. The history shows pages reading it too, so the saved wording is too narrow. The independent reader who checked the expected results had this answer sheet, so their agreement on H6 doesn't confirm it.
+
+**Similar expectations.** H2's script from 2021-11-08 opens a file and calculates in one function, so it's a real decision against H2. All three sessions said so. Run 1 listed the two merges as decisions against H10. They let the caller choose a value, which isn't an on/off flag, so our expected result there is right. No other pattern depends on this assumption.
