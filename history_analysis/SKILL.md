@@ -38,7 +38,7 @@ Use only the commands in "Read without changing anything".
 2. List every commit on every branch and tag, with its author, date, and full message. Include colleagues' commits, recent ones, and work with an agent. No person, date, or tool leaves out a project. Stashes and Git's own notes aren't on a branch or a tag, so they aren't listed. Say in the coverage that you didn't read them.
 3. Decide which commits to open. Open each one that could hold a choice about something in "What to look for". If you can't tell from the message, open it.
 
-Keep three lists as you go, with full commit IDs: opened, not opened with the reason, and unreadable. Each commit goes in exactly one of them. Put a commit under opened only after you've seen its content. When a command fails on a commit, that commit is unreadable.
+Keep three lists as you go, with full commit IDs: opened, not opened with the reason, and unreadable. Each commit goes in exactly one of them. Write them to a file in one of your temporary folders, so that you don't depend on remembering them. Put a commit under opened only after you've seen its content. When a command fails on a commit, that commit is unreadable.
 
 ## Step 3. Read the changes
 
@@ -47,6 +47,7 @@ Keep three lists as you go, with full commit IDs: opened, not opened with the re
 3. Compare patch IDs to find copies.
 4. Compare a change with and without `-w` to spot one that only moves spaces.
 5. Read the project's contributing guide, its formatter and linter settings, and any notes about its framework, including versions that were deleted later. They show what was required. For each choice that something required, write down what it was: a tool, a project rule, a framework, or a reviewer.
+6. **Write down what you found in every commit you opened,** next to its ID in the list. Name each choice it holds and who seems to have made it, or write "no choice" and why. One commit can hold several choices, and the message may mention only one of them. Don't go on to step 4 while an opened commit has nothing next to it.
 
 ### What to look for
 
@@ -61,14 +62,14 @@ A choice that changes only how the code looks isn't a candidate.
 
 ## Step 4. Look for the opposite, then ask who decided
 
-1. For each pattern, go through the history again and find every time the same situation came up and the developer did something else. Look as hard for these as for the ones that fit.
+1. For each pattern, go through the history again and find every time the same situation came up and the developer did something else. Look as hard for these as for the ones that fit. Go through your list one commit at a time, so that you check each choice against each pattern.
 2. Find the alternative that was available in each decision. It can be the code that was removed, or something the message or the code beside it shows.
 3. Ask the developer who made each decision, in one numbered list. Name the decision and its commit on each line, and give each decision its own line when a commit holds several. Ask about:
    1. every decision for or against a pattern
    2. every other real choice where the history itself raises a doubt, such as a coauthor, or a message that credits an agent or a colleague
 4. For each decision, also ask whether something required it, if the history doesn't show that.
 
-If that list is long, put the decisions closest to a pattern first. A line the developer skips stays Unknown.
+If that list is long, put the decisions closest to a pattern first. A line the developer skips stays Unknown. So does a choice under their name that you don't ask about, and you list it that way in the evidence file.
 
 **If an answer disagrees with the history, show the developer the record and ask them to explain it.** The decision is Unknown until they explain that record. Giving the same answer again doesn't settle it.
 
@@ -88,6 +89,8 @@ Then sort what's left. Count only decisions the rules let you count:
 | The later decisions go the other way | Say that the preference may have changed, and ask which one applies now. Save neither until they say |
 | At least three on each side, and nothing explains it | Report it as mixed, and don't propose it |
 | One or two decisions | Ask it as a question, and say that the history doesn't show it often enough |
+
+**Tell the developer about every pattern you found, including the ones you don't propose.** Name each one you left out, and say why in a few words. Then go through "What to look for" once more, and name each kind of choice where you found no pattern.
 
 Three is a working number that nobody has tested. Never tell the developer that they prefer something because most of their decisions go one way.
 
@@ -153,10 +156,12 @@ If the second command fails because the folder exists, try `2027-01-15-2`, then 
 Write it in every scan, even if nothing was confirmed. It has these sections:
 
 1. **Scope:** the repositories, the names and addresses, and the answers about AI.
-2. **Coverage:** the three lists from step 2. Then what Git couldn't show: a shallow clone, a partial clone, each merge whose own changes you couldn't see in full, and reviews or discussion, which Git doesn't hold. Say that a branch nobody fetched can't be detected.
-3. **Decisions:** each one with its commit ID, who made it, its period, whether it counts, and why not when it doesn't.
-4. **Candidates:** each one as you showed it, the developer's answer in their words, and every decision against it. Mark the unexplained ones. Include the mixed, rejected, deferred, and outdated ones. Then list each description you offered or they gave, with the guidance it explains and their answer. If you offered none, say why.
+2. **Coverage:** the three lists from step 2. Next to each opened commit, put the numbers of its decisions, or "no choice" and why. Then what Git couldn't show: a shallow clone, a partial clone, each merge whose own changes you couldn't see in full, and reviews or discussion, which Git doesn't hold. Say that a branch nobody fetched can't be detected.
+3. **Decisions:** every choice from your list, with its commit ID, who made it, its period, whether it counts, and why not when it doesn't. Include the ones you didn't ask about.
+4. **Candidates:** each one as you showed it, the developer's answer in their words, and every decision against it. Mark the unexplained ones. Include the mixed, rejected, deferred, and outdated ones. Name each pattern you left out, with its decisions and the reason, and each kind of choice where you found none. Then list each description you offered or they gave, with the guidance it explains and their answer. If you offered none, say why.
 5. **Saved entries:** each entry in the profile, its kind, and the commit IDs of all the decisions behind it. A correction depends on this list.
+
+Before you go on, compare the file with your list. Every opened commit has a decision or a reason, and every decision in the coverage is in the decisions table. Fix what's missing. If it changes a candidate, or a pattern was never shown, tell the developer and ask about it before you write the profile.
 
 ### The profile
 

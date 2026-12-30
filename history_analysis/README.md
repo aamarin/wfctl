@@ -39,7 +39,7 @@ Each scan has its own folder, such as `~/.local/share/coding-profile/2027-01-15/
 | File | What it's for |
 | --- | --- |
 | `profile/SKILL.md` | What you confirmed, for coding agents to follow. If you confirm nothing, there's no file |
-| `evidence/evidence.md` | The decisions behind each entry, your answers, and what the scan couldn't read. Keep it, since a correction needs it |
+| `evidence/evidence.md` | The decisions behind each entry, your answers, what the agent found in each commit it opened, the patterns it left out and why, and what the scan couldn't read. Keep it, since a correction needs it |
 | `evidence/draft.md` | The text you approved |
 
 The profile says which entries your history showed and which are only your own statement. The evidence file has names and commit IDs from your projects, so keep it private. If a tool backs up or syncs your home folder, pick another place for these files when you start the scan.
