@@ -71,7 +71,7 @@ Pending: the testing review hasn't assessed this plan yet.
 
 ## Open clarifications
 
-None.
+- E1 answered: maintainer: keep #1128 open and preserve all unmet acceptance criteria, with the PR as "Part of #1128" (reply in the #1128 session, 2026-12-30)
 
 ## Implementation
 
