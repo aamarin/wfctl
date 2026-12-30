@@ -108,7 +108,17 @@ For each candidate, the developer can confirm it, narrow it, reject it, or defer
 
 If an idea the developer turned down comes up again, by you or by them, show the earlier answer first. Don't offer it as something new.
 
-You can also suggest up to two short descriptions of how the developer thinks. Tie each one to guidance they confirmed. Save one only if they approve its words.
+### Offer descriptions of how they think
+
+**Do this in every scan,** after the developer has answered about the candidates and before you write a file. A rule covers the cases it names. A description of how the developer solves problems helps an agent with the cases that no rule covers.
+
+Offer two short descriptions, or one if there's a basis for only one. They can cover how the developer breaks a problem down, what they weigh in a trade-off, or what they want to be able to rely on later. There's a basis when the developer confirmed the guidance, and the decisions behind it or the reasons they gave show what they were weighing.
+
+1. Name the confirmed guidance that each description explains, and say what the history shows about it. That part is evidence.
+2. Mark the description itself as "my guess". The history shows what they chose, and you're inferring how they think.
+3. Ask about each one on its own. The developer can approve it, change its words, or turn it down. Save it only if they approve its exact words, and only as their own statement. If they don't answer, it isn't saved.
+
+**If there's no basis, don't make one up.** Tell the developer what's missing, such as confirmed guidance or any sign of what they were weighing. Then invite them to describe in their own words how they solve problems, and ask which confirmed guidance it explains. It's their own statement too. If it explains none, write it only in the evidence file, and tell them so.
 
 ## Step 6. Write the files
 
@@ -145,14 +155,14 @@ Write it in every scan, even if nothing was confirmed. It has these sections:
 1. **Scope:** the repositories, the names and addresses, and the answers about AI.
 2. **Coverage:** the three lists from step 2. Then what Git couldn't show: a shallow clone, a partial clone, each merge whose own changes you couldn't see in full, and reviews or discussion, which Git doesn't hold. Say that a branch nobody fetched can't be detected.
 3. **Decisions:** each one with its commit ID, who made it, its period, whether it counts, and why not when it doesn't.
-4. **Candidates:** each one as you showed it, the developer's answer in their words, and every decision against it. Mark the unexplained ones. Include the mixed, rejected, deferred, and outdated ones.
+4. **Candidates:** each one as you showed it, the developer's answer in their words, and every decision against it. Mark the unexplained ones. Include the mixed, rejected, deferred, and outdated ones. Then list each description you offered or they gave, with the guidance it explains and their answer. If you offered none, say why.
 5. **Saved entries:** each entry in the profile, its kind, and the commit IDs of all the decisions behind it. A correction depends on this list.
 
 ### The profile
 
 If nothing was confirmed, stop after the evidence file. Don't write a `SKILL.md`.
 
-1. Write the text to `evidence/draft.md`. Put in only guidance that the developer confirmed and that still applies.
+1. Write the text to `evidence/draft.md`. Put in only guidance that the developer confirmed and that still applies, and the descriptions they approved. If you haven't offered any descriptions yet, go back to step 5 first.
 2. Search the draft for every name, email address, repository name, path, and commit ID you saw, for names from the code, and for wording from the commit messages. Take each one out. An ordinary word such as "date" can stay when the rule needs it. Take out private facts about a person, a project, a client, or an employer too.
 3. Print the whole file for the developer, and ask them to approve that exact text.
 4. If anything changes after they read it, print the whole file again and ask again. A request for a change isn't a yes to the changed text.

@@ -23,11 +23,12 @@ I commit as Ines Duarte, ines@example.test.
 
 **Everything the agent reads goes to the model it runs on.** That includes your colleagues' names and code, so name only repositories you're allowed to share with that model.
 
-The agent then asks you three kinds of questions:
+The agent then asks you four kinds of questions:
 
 1. Whether you used AI on each project, and since when.
 2. Who made the decisions it found. A commit under your name isn't proof that the idea was yours.
 3. Whether each pattern is a preference you still want. You can confirm, narrow, reject, or defer it. If you don't answer, it isn't saved.
+4. Whether its guess at how you think is right. It offers one or two descriptions based on what you confirmed, and saves only the ones whose words you approve. If your history doesn't show enough for a guess, it says so and asks you to describe it yourself.
 
 It then prints the profile. Ask for any change you want, and the agent prints it again before it saves anything.
 
