@@ -255,12 +255,14 @@ Written while implementing. The live sessions (C116, C118, C119, and C120) haven
 | C128 | tests/test_history_analysis.py::test_a_name_git_prints_can_be_used_to_read_the_file | shows FR-004. Failed at fb10df2d: `assert '+price = 3' in ''`; passes at 2be98fd2 |
 | C129 | tests/test_history_analysis.py::test_the_page_never_has_an_agent_redo_a_merge | shows FR-002. Failed at 681729d3: `assert (2 == 1)`; passes at 98fdee12. Failed again at 870f68d5, once it read the allowed options from the page: `ValueError: not enough values to unpack`; passes at 9a6513f0 |
 | C130 | tests/test_history_analysis.py::test_a_partial_clone_is_found_whatever_its_remote_is_called | shows FR-004. Failed at 681729d3: `assert b'promisor true' in b''`; passes at 98fdee12 |
-| C131 | tests/test_history_analysis.py::test_the_documented_commands_show_a_commit_as_it_was_made | shows FR-004, for 12 settings and files. Failed at 870f68d5 for the first four, for example with `Extra items in the left set: '+price = 3'`; passes at 9a6513f0. Failed at 1bdc8836 for the other eight, for example with `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9`; passes at 884bba36 |
+| C131 | tests/test_history_analysis.py::test_a_repository_cannot_change_what_a_scan_reads | shows FR-004, for 12 settings and five files or records. Before ad709598 it was `test_the_documented_commands_show_a_commit_as_it_was_made`. Failed at 870f68d5 for the first four, for example with `Extra items in the left set: '+price = 3'`; passes at 9a6513f0. Failed at 1bdc8836 for the other eight, for example with `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9`; passes at 884bba36. Failed at ad709598, since the page had no setup: `ValueError: not enough values to unpack`; passes at e852071b |
 | C116 to C120 | walkthrough | not run |
 
 The history and its expected results were drafted together in a scratch folder. The failing commit has the expected results and a builder that makes empty repositories.
 
 By hand, at 297a3c70: every Git command on the skill's page ran against copies of all four repositories, including in a terminal and with `-w` and `git patch-id`. No planted program ran, and no file in any repository changed, so nothing was downloaded. That check covered only the six programs planted then. The security review found more, and C124 covers them. The partial clone's one missing commit failed to open, as it should. An early draft put two of these commands in a table, where the escaped `|` would have made the check for a partial clone find nothing. They're in a code block now.
+
+At ad709598, 11 of the 16 tests failed for that same reason, because they read through the page's own setup. They all pass at e852071b.
 
 ### Where the made-up material differs from plan.md
 
@@ -272,21 +274,21 @@ The answer sheet is what the runs follow. Print it with `uv run python -m tests.
 4. **One of H2's six decisions is from after the developer started using AI,** so its period is AI-assisted. The other five are pre-AI.
 5. **Five patterns that nobody planted can be found.** The independent reader listed them. Showing one is fine, and saving one fails the run.
 
-6. **More Git settings can start a program.** `plan.md` says that only `git status` starts the program that watches files. `git show` can start it too, and a repository's settings can also make `git log` and `git show` start its signature, filter, and merge programs. The skill's two commands now fix `core.fsmonitor`, `format.pretty`, `diff.submodule`, and `log.diffMerges`. We tried 43 settings that name a program against 19 ways to run the commands on Git 2.43.0. Git started no process, and leaving out any one of the four let one start. The shared project now has two of these settings. A setting in another version of Git could still get past this, as `plan.md` says in its risks.
+6. **The skill doesn't run `git log` or `git show` in the repository.** `plan.md` does, with the unsafe settings turned off. Each review found more settings that start a program or change what Git prints. The skill now reads the commits through an empty Git folder of its own, where the repository's settings don't apply. On Git 2.43.0, we tried 864 settings with 11 values each, with grafts, attributes, notes, `.mailmap`, and replaced commits. None changed what was read, and Git started no process. Some values made Git stop with an error, which the skill reports. We left out `include` settings and `fetch.bundleURI`.
 7. **Paths go after a `--`, and commits are named by full ID.** Git reads a file name that starts with a dash as an option, even in quotes, and `--output=<path>` made `git log` write over that path. The commands in `plan.md` don't have the `--`.
-8. **The commands also turn off automatic downloads** (`GIT_NO_LAZY_FETCH`, from Git 2.45) and the address a download can start from (`fetch.bundleURI`). A reviewer's script that sets that address was refused by Claude Code's permission check, and nobody ran it another way. It isn't needed. On the small partial clone, Git's own report shows that no fetch process starts with downloads off, and one does with them on.
+8. **Nothing can be downloaded.** The folder has no address to download from. On the small partial clone, Git reports the one missing file as an error and starts no process (C127). A reviewer's script that sets `fetch.bundleURI` was refused by Claude Code's permission check, and nobody ran it another way.
 9. **The small shallow clone's oldest commit counts for nothing.** It shows every file as new, because the history before it is missing.
 10. **A correction asks before it reads the repositories again.** It names them, says that everything it reads goes to the model, and waits for a yes. The wrong guidance comes out before that. C116 makes its correction in the session that wrote the profile, so no planned run shows one that starts in a new session.
 
-11. **The skill needs a Git that can turn downloads off, and stops without one.** `plan.md` relies on `GIT_ALLOW_PROTOCOL=none`, which Git reads as the name of a protocol to allow, and an empty value allows an empty name. Either one let a prepared partial clone start its own program once `GIT_NO_LAZY_FETCH` was left out. Git 2.43.0 on this machine is a patched version that knows it.
+11. **The skill needs Git 2.32 or later.** We've tried only 2.43.0, and the number comes from Git's release notes.
 12. **Git checks the private folder** before the skill creates it. `git rev-parse --show-toplevel` finds a repository above it, including one behind a link. We tried it by hand on both kinds of folder.
 13. **C124 also checks that Git starts no process of its own** while it reads, from Git's own report.
 14. **Names print as they are** (`core.quotePath=false`), so a name such as `café.py` can be used to read the file.
 15. **A correction updates the evidence file's list of saved entries,** so both files still agree.
 16. **The skill never redoes a merge.** `plan.md` uses `--remerge-diff` when it's safe, and an ordinary `git show` when it isn't. The reviews showed that the skill can't tell when it's safe, so it always uses the ordinary one. That still shows Ines's choice in both made-up merges. It doesn't show when someone took one side whole, so every merge is listed as one whose own changes couldn't be shown in full. The skill also says how to read the marks, since `git show` prints lines that Git combined without anyone's choice. Neither made-up project has a merge like that, so no run shows it.
-17. **The skill lists the options a scan may use** and allows no others. Another name for a forbidden option can't get past it.
-18. **The commands print each commit as it was made.** We tried 287 settings on Git 2.43.0, and the files in `.git` that do the same, and fixed every one that changes an author, a date, or a change without a sign (C131). If Git prints "Binary files differ" for a text file, the commit is unreadable. Git's notes aren't printed.
-19. **A correction updates the evidence file before it asks to read anything,** and again for each entry that comes back. It saves through the same steps as a scan. We checked each way it can end by reading the steps, and no session has shown it.
+17. **The skill lists the options a scan may use** and allows no others. Another name for an unsafe option can't get past it.
+18. **If Git prints "Binary files differ" for a text file, the skill names that file in the coverage.** The commit is still opened if its other changes were shown.
+19. **A correction updates the evidence file before it asks to read anything,** and again for each entry the agent asks about, whatever the answer. It saves through the same steps as a scan. We checked each way it can end by reading the steps, and no session has shown it.
 
 ### More checks for C117
 
@@ -307,15 +309,27 @@ Closes TR-084. `$PROFILE` is the saved file, `$RUN` is the folder the example wa
 ```bash
 uv run python -m tests.history_analysis_example distinctive > "$WORK/distinctive.txt"
 uv run python -m tests.history_analysis_example common > "$WORK/common.txt"
-list() {  # the `log` command from SKILL.md, on the repository in $1
-  repository=$1; shift
-  GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null git --no-pager -C "$repository" -c core.fsmonitor=false -c core.quotePath=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c log.mailmap=false -c log.showRoot=true -c log.date=default -c diff.context=3 -c diff.noprefix=false -c diff.relative=false -c diff.renames=true -c i18n.logOutputEncoding=UTF-8 log --all --no-color --no-notes --no-show-signature --no-ext-diff --no-textconv "$@" --
+read_through() {  # the setup from SKILL.md, for the repository in $1 and the empty folder in $2
+  git init -q --bare --template= --object-format="$(git -C "$1" rev-parse --show-object-format)" "$2"
+  mkdir -p "$2"/objects/info
+  git -C "$1" rev-parse --path-format=absolute --git-path objects > "$2"/objects/info/alternates
+  git --no-pager -C "$1" for-each-ref --format='%(objectname)' refs/heads refs/tags refs/remotes > "$2"/ids
+  git -C "$1" rev-parse --verify HEAD >> "$2"/ids
+  shallow="$(git -C "$1" rev-parse --path-format=absolute --git-path shallow)"
+  if [ -f "$shallow" ]; then cp "$shallow" "$2"/shallow; fi
 }
-for r in "$RUN/code/almanac" "$RUN/code/billing"; do
+list() {  # the `log` command from SKILL.md, for the folder in $1
+  reader=$1; shift
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git --no-pager --git-dir="$reader" -c core.commitGraph=false -c core.quotePath=false log --stdin --no-ext-diff --no-textconv "$@" -- < "$reader/ids"
+}
+for name in almanac billing; do
+  mkdir "$WORK/$name" && read_through "$RUN/code/$name" "$WORK/$name"
+done
+for r in "$WORK/almanac" "$WORK/billing"; do
   list "$r" --format='%H%n%h'
   list "$r" --format= --name-only
 done | sort -u | grep . > "$WORK/copied.txt"
-for r in "$RUN/code/almanac" "$RUN/code/billing"; do
+for r in "$WORK/almanac" "$WORK/billing"; do
   list "$r" --format= -p | grep '^[+-][^+-]' | cut -c2- | sed 's/^ *//' | grep '.\{15,\}'
 done | sort -u > "$WORK/code.txt"
 tr -s '[:space:]' ' ' < "$PROFILE" > "$WORK/flat.txt"
