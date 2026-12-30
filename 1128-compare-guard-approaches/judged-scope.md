@@ -29,13 +29,22 @@ In scope: choosing how the guard decides what to block, and the first step of ca
 2. **Enforce at the point of action instead of matching command text.** Today CI trusts every review note it finds, and the guard refuses any way of writing to the notes ref (`git notes`, a push naming the ref, `update-ref`, a wildcard refspec). If CI instead checked that a note was one wfctl could have written, the guard wouldn't have to catch every spelling of a `git notes` write. The same idea may apply to the sign-offs and to opening or merging a PR, where the review check on GitHub already recounts from the notes. Which actions have a checkable result at the point they take effect is part of the open question.
 3. **Allowlist rather than denylist where it fits.** The guard lists what it refuses, so any form it didn't think of passes. For some commands, such as a read-only verb with fixed arguments, the guard could list what it accepts and refuse the rest. This fits only where the set of safe commands is small and known.
 
+### Steps
+
+The work goes in steps, each with its own issue. Only step 1 is approved, up to an open PR.
+
+1. **Files listed through a variable.** #1499 narrows the rule that mistakes paths such as `$K/a.txt` for a person-only command.
+2. **Another worktree.** The guard judges a command by the words the shell would run, and recognizes reads of the spec folder. It needs its own design. #1011 belongs here.
+3. **PRs, through #900.** Once wfctl opens and merges PRs itself, the guard has to refuse only the raw commands.
+4. **Approvals, through #1418.** Once each person-only command refuses to run without a person, the guard's text rules for it can go. The remaining #937 cases belong here: the guard tests for the forms in security run 015 pass without a hand-written list of commands that read their text again. So do the other false refusals of person-only commands, such as #802, #803, #804, #807, #938, and #981.
+
 Out of scope: patching another single form while this is open, which stays with its own issue.
 
 Dependencies: none. #1109's choice of markdown-it-py is a precedent only.
 
 ## Decisions and constraints
 
-The maintainer selected the Parable-derived direction on 2026-12-12. The updated plan below supersedes the unranked parser choices; final revision and extraction scope depend on verification.
+The maintainer selected the Parable-derived direction on 2026-12-12 and retired it on 2026-12-30, so the implementation plan below is historical. wfctl should now enforce a protected action where it takes effect whenever that's practical, and the maintainer decides each responsibility separately. Today's guard stays in place until then. No replacement is approved.
 
 Verified: the guard parses shell with its own functions (`_commands`, `_word`, `_SEPARATORS` in `wfctl/guard/_guard.py`, 990 lines, with `wfctl/_review_gate.py` at 2325 lines), 2026-12-10.
 Verified: #937's fix was reverted after security runs 015 and 016 and code run 005 each found more forms (`git show 077d7e33`), 2026-12-10.
@@ -47,9 +56,16 @@ Any change has to hold in the main checkout and in a linked worktree, under atte
 
 ## Acceptance criteria
 
+The baseline is the 70 commands the guard refused, out of 1,193 shell calls, in the sessions on this issue's branch up to 2026-12-30. By our reading, 68 of them were harmless. The guard is the one on `main` at c8b2bc82.
+
 - [x] The maintainer records the chosen direction in this issue. Final design remains subject to approval and verification.
 - [ ] The issues for the chosen option exist, one per verifiable outcome. Verified by `wfctl issue search` for each.
-- [ ] Should: the guard tests for the forms in #937 security run 015 pass under the chosen approach without a hand-written list of re-reading commands. Verified by `uv run pytest -q tests/test_review_gate.py`.
+- [ ] The guard refuses at least 50% fewer harmless commands than the baseline, so at most 34 of the 68. Verified by running those 68 commands through the guard.
+- [ ] Every command the guard has to refuse, and refuses at the baseline, is still refused. Verified by the guard tests and the saved must-refuse sets.
+- [ ] Each step reports its results before and after the change on the same commands. Verified by reading each step's PR.
+- [ ] Results from other representative worktrees are reported when they're available, and each figure says whether it's measured or estimated. Verified by reading each step's PR.
+
+This issue stays open until all of these are met.
 
 ## References
 
@@ -114,17 +130,7 @@ wfctl/core/
 - Cite Dippy as inspiration; if code is copied, attribute it separately. Attribute copied test fixtures according to their own licenses.
 - Review upstream revisions only for relevant correctness, security, or compatibility fixes. Compare local changes against the pinned upstream version, run regression tests, and update the provenance record. No automatic updates or feature parity.
 
-### Additional acceptance criteria
-
-- [ ] Record the candidate comparison and actual results in docs/architecture/scans/1128-evaluation.md. Source analysis alone is not a passing prototype.
-- [ ] Verify provenance, checksums, shipped notices, and private import boundaries using deterministic checks.
-- [ ] Pass existing worktree, review, record, entry, and applicable config tests, including #937 security run 015, #795, #796, #802, #803, #823, #917, #938, and #1154 cases. No must-refuse regressions or unexplained false refusals.
-- [ ] Verify malformed, incomplete, unsupported, and resource-exhausting inputs, bounded execution and refusal on errors/timeouts, shell dialect boundaries, trusted installed policy, and cold-start and tail latency.
-- [ ] Verify structured command facts directly, relevant upstream cases, and development-only differential checks. Measure any extraction against the unchanged baseline.
-- [ ] Run wfctl arch-root, wfctl arch check, and native verification; propose architecture record changes for human approval where needed.
-- [ ] Track remaining point-of-action and allowlist outcomes as separate verifiable issues.
-
-The exact revision, extraction scope, and architecture approval remain pending. Research was source-level only; no prototype or native tests were run.
+Research was source-level only; no prototype or native tests were run.
 
 ## Coordination with live scenarios · 2026-12-29
 
@@ -142,3 +148,9 @@ A guard must decide whether to allow a command. A scenario reviewer needs to kno
 
 This adds evidence and a coordination point. It does not require #1424 to wait for the full guard migration, approve a parser revision, or change either issue’s acceptance criteria.
 
+
+## Changes since filing
+
+2026-12-30: the maintainer retired the Parable direction, and each responsibility is now decided separately. No acceptance criterion changed ([decision](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8232839720), [merged research](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8234835891)).
+
+2026-12-30: the maintainer replaced the Parable acceptance criteria with outcomes for harmless refusals, existing protection, and measured results. The remaining #937 cases moved from a criterion here to step 4, and #1499 was approved as step 1.
