@@ -466,6 +466,63 @@ def test_a_file_name_in_a_repository_is_never_read_as_an_option(tmp_path: Path) 
     assert all("+theirs" in text for text in shown), "the file can still be read by its name"
 
 
+def test_a_scan_reads_only_the_repository_the_developer_named(tmp_path: Path) -> None:
+    """With `GIT_DIR` set, `git -C` reads that repository and not the one it's
+    given, and reports no error. A shell can have it set for a dotfiles
+    repository, so a scan sent the model a history nobody agreed to share."""
+    named, private = tmp_path / "named", tmp_path / "private"
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    for repo in (named, private):
+        repo.mkdir()
+        git(repo, "init", "-q", "-b", "main")
+        (repo / f"{repo.name}.txt").write_text(f"from {repo.name}\n", encoding="utf-8")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", f"Start {repo.name}", env=who)
+
+    def stops_for(settings: dict[str, str]) -> str:
+        env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+        return subprocess.run(["bash", "-c", _page_block("env |")], capture_output=True, text=True, env=env | settings).stdout
+
+    ordinary = {"GIT_EDITOR": "true", "GIT_TERMINAL_PROMPT": "0"}
+    assert stops_for(ordinary) == "", "settings that don't move Git let a scan go on"
+    read = Reader(named, ordinary).log("-p")
+    assert "+from named" in read and "private" not in read
+
+    elsewhere = {"GIT_DIR": str(private / ".git")}
+    read = Reader(named, elsewhere).log("-p")
+    assert "+from private" in read and "named" not in read, "the setup alone can't tell, so the check has to stop it"
+
+    # Git's own list of what ties it to one repository. The value can hold a
+    # password, and what the check prints goes to the model.
+    ties = git(named, "rev-parse", "--local-env-vars").split()
+    assert {"GIT_DIR", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_CONFIG_COUNT"} <= set(ties)
+    for name in ties:
+        assert stops_for(ordinary | {name: str(private / ".git")}) == f"{name}=\n", name
+
+
+def test_a_file_name_selects_only_that_file(tmp_path: Path) -> None:
+    """Git reads `a[1].txt` as a pattern that also matches `a1.txt`, and
+    `:(exclude)*` as one that matches nothing. It reports no error, so a scan
+    would have counted a change to one file as a change to another."""
+    git(tmp_path, "init", "-q", "-b", "main")
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    names = ("a1.txt", "a[1].txt", "a?.txt", "*", ":(exclude)*", ":!a1.txt", "folder/b.txt")
+    (tmp_path / "folder").mkdir()
+    for text in ("first", "second"):
+        for name in names:
+            (tmp_path / name).write_text(f"{text} {name}\n", encoding="utf-8")
+            if text == "first":
+                git(tmp_path, "add", "-A")
+                git(tmp_path, "commit", "-q", "-m", f"Add {name}", env=who)
+    git(tmp_path, "commit", "-q", "-a", "-m", "Change them all", env=who)
+    everything = git(tmp_path, "rev-parse", "HEAD").strip()
+
+    reader = Reader(tmp_path)
+    for path, name in [*((name, name) for name in names), ("folder", "folder/b.txt")]:
+        assert reader.log("--format=%s", path=path).splitlines() == ["Change them all", f"Add {name}"], path
+        assert reader.show(everything, "--format=", "--name-only", path=path).splitlines() == [name], path
+
+
 def test_every_name_in_the_history_is_searched_for(tmp_path: Path) -> None:
     """The lists were written by hand and left out 34 names, so a profile that
     copied `list_plans()` would have passed. A single word is searched for only if
