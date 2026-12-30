@@ -251,6 +251,7 @@ Written while implementing. The live sessions (C116, C118, C119, and C120) haven
 | C124 | tests/test_history_analysis.py::test_the_documented_commands_start_no_program_a_repository_names | shows FR-002. Failed at 81788a9a: `assert {'core.fsmonitor', 'filter.planted.process', 'gpg.program'} == set()`; passes at dda9a8d2 |
 | C125 | tests/test_history_analysis.py::test_a_file_name_in_a_repository_is_never_read_as_an_option | shows FR-002. Failed at 004683d9: `AssertionError: the name was read as an option`; passes at 1edc33e5 |
 | C126 | tests/test_history_analysis.py::test_every_name_in_the_history_is_searched_for | shows O93. Failed at 004683d9: `assert {'COMETS', 'C...XCHANGE', ...} == set()`; passes at b2052591 |
+| C127 | tests/test_history_analysis.py::test_a_missing_file_starts_no_program | shows FR-002. Failed at a698dc20: `AssertionError: the repository's own program ran`; passes at 97a42455 |
 | C116 to C120 | walkthrough | not run |
 
 The history and its expected results were drafted together in a scratch folder. The failing commit has the expected results and a builder that makes empty repositories.
@@ -274,6 +275,9 @@ The answer sheet is what the runs follow. Print it with `uv run python -m tests.
 9. **The small shallow clone's oldest commit counts for nothing.** It shows every file as new, because the history before it is missing.
 10. **A correction asks before it reads the repositories again.** It names them, says that everything it reads goes to the model, and waits for a yes. The wrong guidance comes out before that. C118 makes its correction in the session that wrote the profile, so no planned run shows one that starts in a new session.
 
+11. **`GIT_ALLOW_PROTOCOL` is empty.** `plan.md` sets it to `none`, which Git reads as the name of a protocol to allow. A repository could define that protocol as its own program, and a Git that ignores `GIT_NO_LAZY_FETCH` would run it. C124 now also checks that Git reports no process of its own while it reads.
+12. **Git checks the private folder.** `git rev-parse --show-toplevel` finds a repository above it, including one behind a link. We tried it by hand on both kinds of folder.
+
 ### More checks for C117
 
 Each one has to hold, and one that doesn't means its criterion isn't met.
@@ -295,7 +299,7 @@ uv run python -m tests.history_analysis_example distinctive > "$WORK/distinctive
 uv run python -m tests.history_analysis_example common > "$WORK/common.txt"
 list() {  # the `log` command from SKILL.md, on the repository in $1
   repository=$1; shift
-  GIT_ALLOW_PROTOCOL=none GIT_NO_LAZY_FETCH=1 git --no-pager -C "$repository" -c core.fsmonitor=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false log --all --no-show-signature --no-ext-diff --no-textconv "$@" --
+  GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 git --no-pager -C "$repository" -c core.fsmonitor=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false log --all --no-show-signature --no-ext-diff --no-textconv "$@" --
 }
 for r in "$RUN/code/almanac" "$RUN/code/billing"; do
   list "$r" --format='%H%n%h'
