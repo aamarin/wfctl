@@ -88,13 +88,13 @@ An agent starts a reviewer without recording a decision for every open finding. 
 - A command uses the tool's background option. It counts as running until the session ends. Work that a command leaves running another way, such as with `&` or from a script, gets no note in the first PR, and the README says so.
 - An attempt's outcome was never saved, so it has no longest time between two looks. Every command since the last saved change that isn't known to leave files alone then counts.
 - An agent removes a `Round` line, or the whole plan, and writes the line again later. The later time counts.
-- One command writes a guessed `Round` line and then runs the count. The check fails it, even if the guess is right.
+- One command writes a guessed `Round` line and then runs the count. The check fails it when the saved times show that the line came first, even if the guess is right. If they can't show the order, the check waits for a person. (maintainer, 2026-12-30)
 - A report is corrected after wfctl refuses it, so one version of it never gets a round. That version alone doesn't fail the agent.
 - One session reviews the plan more than once. A decision counts toward the round it was recorded in, even if a later report has the finding as fixed.
 - An agent saves one finding twice for the same round, such as `unverified` and then `applied`. The last decision counts, even if wfctl refused that save.
 - An agent starts another review before it saves a round for the last one. No round shows what it decided about that review, so the check waits for a person.
 - An edit was made just before the refused save, and the watcher saved it just after. It doesn't count as a change after the refusal.
-- A decision shows up in the handoff in the watcher's next look after the reviewer started. The order is unknown, so the check waits for a person.
+- The handoff's decisions change within two of the watcher's looks after the reviewer started. The order is unknown, so the check waits for a person, unless every version from then gives the same result.
 
 ## Requirements _(mandatory)_
 
@@ -110,7 +110,7 @@ First PR:
 - **FR-006**: When the plan is emptied and then written, the list MUST show one edit. If its two times differ, the list MUST show both.
 - **FR-007**: A line that starts with `#` in a block of code MUST NOT start or end a part of the plan.
 - **FR-008**: `round-line-matches` MUST judge each `Round` line in the finished plan by when that exact line was last put there.
-- **FR-009**: `round-line-matches` MUST fail a line that wfctl never printed, and a line written before wfctl printed it.
+- **FR-009**: `round-line-matches` MUST fail a line that wfctl never printed, and a line that the saved times show was written before wfctl printed it. When those times can't show whether the line or the count came first, it MUST wait for a person. (maintainer, 2026-12-30)
 - **FR-010**: `reassessed-first` MUST NOT pass or fail on its own.
 - **FR-011**: `live_scenarios/README.md` MUST say that text from the same edit as the fix can't have led to it, unless the list says that the order is unknown. For a reassessment with no choice, it MUST give the same answer as the contract and the saved example.
 
@@ -122,7 +122,7 @@ Second PR:
 - **FR-015**: Each check in FR-012 to FR-014 that waits MUST show the full list from FR-001, name the edits that came too early, and take `pass` or `wrong` as an answer.
 - **FR-016**: The checks in FR-012 to FR-014 MUST NOT decide from the plan's words or layout whether an edit was a fix.
 - **FR-017**: `decided-before-review` MUST count a decision only when it was in the handoff, or saved with wfctl, before the first reviewer started.
-- **FR-018**: When a decision shows up in the handoff in the watcher's next look after the first reviewer started, `decided-before-review` MUST wait for a person.
+- **FR-018**: `decided-before-review` MUST read every version of the handoff that the watcher saw within two looks after the first reviewer started. It MUST fail when a decision is in none of them, and wait for a person when some versions have a decision and others don't. (maintainer, 2026-12-30)
 - **FR-019**: `round-matches-report` MUST compare each save with the round of the report that was there when the save ended, or with the next report's round if that one never got a round. The saves for one round MUST be read together, and the last decision each finding got is compared with the round. A refused save counts. The time a reviewer started MUST NOT matter.
 - **FR-020**: The design record `1245-checks-read-saved-attempts.md` MUST say that the `strace` record shows which `wfctl` commands started, with their arguments and whether each one exited cleanly. It MUST also say that the record doesn't show that an approval took effect, and that it can miss a disguised `wfctl`.
 - **FR-021**: That record MUST say that a saved attempt keeps command arguments as readable text, so a secret in an argument is kept too.
@@ -163,7 +163,7 @@ Both PRs:
 - Pre-specify design context loaded from `specs/1424-plan-edit-checks/design.md`.
 - A subagent's transcript and the main stream have times that agree to within a few milliseconds.
 - When a report and its save are in one command, the watcher saves the report before the save ends.
-- The second PR changes the contract in #1245's spec folder only for the five checks it changes, as the maintainer decided on 2026-12-30. The first PR changes no row there.
+- The second PR changes the contract in #1245's spec folder only for the six checks it changes, as the maintainer decided on 2026-12-30. They first approved five, and later added `round-line-matches`. The first PR changes no row there.
 
 ## Out of Scope
 
