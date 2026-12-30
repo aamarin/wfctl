@@ -59,7 +59,18 @@ def _addresses(state: Path) -> Iterator[str]:
     for row in _git(state, "config", "--get-regexp", set_directly):
         address = row.partition(" ")[2]
         if address and address != "." and address not in names:
-            yield from _git(state, "ls-remote", "--get-url", address)
+            yield from _rewritten(state, address)
+
+
+def _rewritten(state: Path, address: str) -> list[str]:
+    """Where Git pushes for an address that no remote has. No command says, since
+    `ls-remote --get-url` leaves out the rules that are only for a push."""
+    rules = [row.partition(".pushinsteadof ") for row in _git(state, "config", "--get-regexp", r"^url\..*\.pushinsteadof$")]
+    matching = [(start, base.removeprefix("url.")) for base, _, start in rules if address.startswith(start)]
+    if not matching:
+        return _git(state, "ls-remote", "--get-url", address)
+    start, base = max(matching, key=lambda rule: len(rule[0]))
+    return [base + address.removeprefix(start)]
 
 
 def _git(state: Path, *args: str) -> list[str]:
