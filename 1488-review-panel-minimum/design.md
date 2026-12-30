@@ -4,7 +4,7 @@ Contexts: evidence-and-derivation, design-method, install-and-drift, consumer-re
 
 ## Problem Statement
 
-A branch can make its own review stricter, but not weaker. The maintainer can trust that each review ran at least the reviewers `main` asks for, and that they followed a rubric the branch couldn't change.
+A branch can make its own review stricter, but not weaker. The maintainer can trust that each review ran at least the reviewers `main` asks for, and that they were given a rubric the branch couldn't change. The saved copy shows which instructions a review was given, not that a reviewer followed them.
 
 ## Recommended Direction
 
@@ -20,12 +20,12 @@ Reviewers read a trusted copy of the rubric, saved with the run. It comes from `
 - **Which text is the trusted copy:** wfctl decides, from `main` or its own package. The agent running the review shouldn't choose how its own work is judged.
 - **Whether a smaller panel is acceptable:** the maintainer decides, through an approved override or a sign-off.
 
-The level-2 records are `docs/architecture/review-panel-from-trunk.md`, which holds the threat model, and the amended `docs/architecture/review-commands-from-trunk.md`. Both wait for the maintainer to accept them.
+The level-2 records are `docs/architecture/review-panel-from-trunk.md`, which holds the threat model, and the amended `docs/architecture/review-commands-from-trunk.md`. The maintainer accepted both in chat on 2026-12-30.
 
 ## Key Assumptions to Validate
 
 - [ ] A reviewer follows `../` links inside the saved copy and doesn't open the worktree's skills. A live scenario shows this, once the maintainer approves the run.
-- [ ] Copying the skills folder adds no noticeable delay to `review start`. Measure it on this repository before opening the PR.
+- [x] Copying the skills folder adds no noticeable delay to `review start`. Reading and writing the copy took under 0.05 seconds on this repository.
 
 ## MVP Scope
 
@@ -41,7 +41,7 @@ The level-2 records are `docs/architecture/review-panel-from-trunk.md`, which ho
 - `AGENTS.md` and `CLAUDE.md` as review inputs. Branches change them along with the code, so #1491 researches them first.
 - Checking a plugin's files. wfctl has no trusted copy to compare them with.
 - Trust in the local copy of `main` (#715), forged reports (#658), how an override is approved (#1418), and the guard's rules (#1128).
-- The rubrics of the plan review and the testing review before code. They don't run through `wfctl review start`.
+- The rubrics of the plan review and the testing review before code. They don't run through `wfctl review start`, and no issue covers them yet, as `spec.md` says.
 
 ## Effect on existing repositories
 
@@ -50,6 +50,7 @@ The level-2 records are `docs/architecture/review-panel-from-trunk.md`, which ho
 3. **A worktree with out-of-date skills** gets a warning that its rubric differs, until someone runs `wfctl install-skills`. The review uses the installed package's text either way.
 4. **A clone with no `origin`, no default branch, or a partial fetch** can't run reviews until that's fixed.
 5. **An invalid `review.rounds` on `main`** stops reviews. Today wfctl warns and uses 4.
+6. **Every repository** keeps about 1.3 MB more for each review run, and gets the rubric protection only once `wfctl install-skills` updates its panel skill.
 
 ## Software design decisions
 
@@ -58,4 +59,4 @@ The level-2 records are `docs/architecture/review-panel-from-trunk.md`, which ho
 
 ## Open Questions
 
-None block the design. The maintainer accepts the two level-2 records before the spec is written.
+None block the design.
