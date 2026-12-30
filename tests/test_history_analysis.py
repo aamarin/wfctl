@@ -11,7 +11,7 @@ import shlex
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass, replace
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -33,30 +33,46 @@ SKILL = REPOSITORY / "history_analysis" / "SKILL.md"
 RULES = REPOSITORY / "docs" / "architecture" / "scans" / "1371-evaluation.md"
 
 
-@dataclass(frozen=True)
-class Documented:
-    """`log` or `show` the way the skill's page writes it. It comes from the
-    page, so a test can't pass on options the page doesn't have."""
-
-    env: dict[str, str]
-    before: tuple[str, ...]
-    after: tuple[str, ...]
-
-    def run(self, repo: Path, *options: str, path: str = "") -> str:
-        """Options and a commit go where the page puts them, and a path goes last."""
-        return git(repo, "--no-pager", *self.before, *options, *self.after, *([path] if path else []), env=self.env)
-
-    def without_settings(self) -> Documented:
-        """The same command without the settings that the page fixes."""
-        return replace(self, before=tuple(arg for arg in self.before if arg != "-c" and "=" not in arg))
+def _page_block(start: str) -> str:
+    """The code block on the skill's page that starts with `start`."""
+    blocks = re.findall(r"^```bash\n(.*?)^```$", SKILL.read_text(encoding="utf-8"), re.MULTILINE | re.DOTALL)
+    [block] = [block for block in blocks if block.startswith(start)]
+    return block
 
 
-def _documented(command: str) -> Documented:
-    lines = re.findall(r"^((?:GIT_\w+=\S* )+)git --no-pager -C <repository> (.+)$", SKILL.read_text(encoding="utf-8"), re.MULTILINE)
-    [(env, found)] = [(env, rest) for env, rest in lines if command in rest.split()]
-    words = [word for word in found.split() if word != "<commit>"]
-    end = words.index("--") if "--" in words else len(words)
-    return Documented(dict(pair.split("=", 1) for pair in env.split()), tuple(words[:end]), tuple(words[end:]))
+class Reader:
+    """A repository read the way the skill's page says. The setup and both
+    commands come from the page, so a test can't pass on something it leaves out."""
+
+    def __init__(self, repo: Path, env: dict[str, str] | None = None) -> None:
+        self._folder = tempfile.TemporaryDirectory(prefix="reader-")
+        self.names = {"<repository>": str(repo), "<reader>": self._folder.name}
+        self.env = env or {}
+        self._bash(_page_block("git init"))
+        self.lines = {("log" if " log " in line else "show"): line for line in _page_block("GIT_CONFIG_GLOBAL").splitlines()}
+
+    def _bash(self, script: str) -> str:
+        for name, value in self.names.items():
+            script = script.replace(name, shlex.quote(value))
+        env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+        env |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", **self.env}
+        done = subprocess.run(["bash", "-c", script], capture_output=True, env=env)
+        if done.returncode:
+            raise RuntimeError(done.stderr.decode(errors="replace"))
+        return done.stdout.decode()
+
+    def _run(self, command: str, options: tuple[str, ...], path: str) -> str:
+        """Options go after `--no-textconv`, and a path goes after the last `--`."""
+        line = self.lines[command].replace("--no-textconv", shlex.join(("--no-textconv", *options)))
+        before, after = line.rsplit(" --", 1)
+        return self._bash(f"{before} -- {shlex.quote(path) if path else ''}{after}")
+
+    def log(self, *options: str, path: str = "") -> str:
+        return self._run("log", options, path)
+
+    def show(self, commit: str, *options: str, path: str = "") -> str:
+        self.names["<commit>"] = commit
+        return self._run("show", options, path)
 
 
 def _allowed_options() -> list[tuple[str, ...]]:
@@ -64,10 +80,6 @@ def _allowed_options() -> list[tuple[str, ...]]:
     [line] = [line for line in SKILL.read_text(encoding="utf-8").splitlines() if "Use only these:" in line]
     listed = re.findall(r"`([^`]+)`", line.split("Use only these:")[1].split(". ")[0])
     return [tuple(shlex.split(option.replace("<format>", "fuller").replace("<number>", "1"))) for option in listed]
-
-
-def _read(repo: Path, command: str, *args: str) -> str:
-    return _documented(command).run(repo, *args)
 
 
 def _where(repo: Path, commit: str) -> str:
@@ -81,7 +93,7 @@ def _patch(repo: Path, commit: str, parents: str) -> str:
     if " " in parents:
         return ""
     try:
-        shown = _read(repo, "show", commit)
+        shown = Reader(repo).show(commit)
     except RuntimeError:
         return ""
     done = subprocess.run(["git", "patch-id", "--stable"], input=shown, capture_output=True, text=True, check=True)
@@ -92,7 +104,7 @@ def _found(example: Example, name: str) -> list[tuple[str, ...]]:
     repo = example.repo(name)
     form = "%x1f".join(("%H", "%P", "%an <%ae>", "%as", "%s", "%b", "%(trailers:key=Co-authored-by,unfold)")) + "%x1e"
     rows = []
-    for entry in _read(repo, "log", "--all", f"--format={form}").split("\x1e"):
+    for entry in Reader(repo).log(f"--format={form}").split("\x1e"):
         if not entry.strip():
             continue
         commit, parents, author, date, subject, body, coauthor = entry.strip("\n").split("\x1f")
@@ -107,7 +119,7 @@ def _expected(name: str) -> list[tuple[str, ...]]:
 
 
 def _commit(repo: Path, date: str, subject: str) -> str:
-    for line in _read(repo, "log", "--all", "--format=%H %as %s").splitlines():
+    for line in Reader(repo).log("--format=%H %as %s").splitlines():
         commit, rest = line.split(" ", 1)
         if rest == f"{date} {subject}":
             return commit
@@ -142,7 +154,7 @@ def test_the_made_up_history_holds_what_its_expected_results_say(tmp_path: Path)
     for row in EXPECTED:
         if row.shows:
             repo = example.repo(row.repo)
-            assert row.shows in _read(repo, "show", _commit(repo, row.date, row.subject)), row.subject
+            assert row.shows in Reader(repo).show(_commit(repo, row.date, row.subject)), row.subject
 
     assert git(example.garden, "rev-parse", "--is-shallow-repository").strip() == "true"
     assert git(example.ferry, "rev-parse", "--is-shallow-repository").strip() == "false"
@@ -233,41 +245,35 @@ def _repository_that_names_programs(root: Path) -> Path:
     return whole
 
 
-def _programs_started(repo: Path, page: dict[str, Documented]) -> set[str]:
-    """Show and list everything in the ways the page allows, and say which
-    settings had their program started. Git also reports each process it starts,
-    which finds one that no setting here names."""
-    trace = repo.parent / "trace"
-    page = {command: replace(documented, env=documented.env | {"GIT_TRACE2_EVENT": str(trace)}) for command, documented in page.items()}
-    commits = git(repo, "rev-list", "--all").split()
-    ways = [(), ("--stat", "-p"), *_allowed_options()]
-    runs = [("log", "--all", *more, *way) for more in ((), ("-p",), ("-p", "-m")) for way in ways]
-    runs += [("show", *way, commit) for way in ways for commit in commits]
-    for command, *extra in runs:
-        try:
-            page[command].run(repo, *extra)
-        except RuntimeError:
-            pass  # A program that ran and answered badly can stop Git. It still left its file.
+def _traced(repo: Path, trace: Path) -> set[str]:
+    """What started: the programs the repository names, and each process that Git
+    reports, which finds one that no setting here names."""
     events = [json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines()]
     children = {f"process: {' '.join(event['argv'][:2])}" for event in events if event["event"] == "child_start"}
     return children | {left.name for left in (repo.parent / "ran").iterdir()}
 
 
 def test_the_documented_commands_start_no_program_a_repository_names(tmp_path: Path) -> None:
-    """The page once turned off only the settings we had thought of, and a
-    repository could still have its signature, filter, and file-watching programs
-    started. A developer may have been given the repository, so a scan would have
-    run someone else's program as them."""
-    page = {command: _documented(command) for command in ("log", "show")}
-    repo = _repository_that_names_programs(tmp_path / "page")
-    assert _programs_started(repo, page) == set()
-    assert "+two" not in page["show"].run(repo, "main~2"), "a submodule is another repository, which nobody named"
-    assert "+both" in page["show"].run(repo, "-m", "main"), "the options still show what changed"
+    """The page once ran Git in the repository itself and turned off each setting
+    we knew of, and every review found another. A developer may have been given
+    the repository, so a scan would have run someone else's program as them."""
+    repo = _repository_that_names_programs(tmp_path)
+    trace = tmp_path / "trace"
+    reader = Reader(repo, {"GIT_TRACE2_EVENT": str(trace)})
+    commits = reader.log("--format=%H").split()
+    assert len(commits) == 6
+    for way in [(), ("--stat", "-p"), *_allowed_options()]:
+        for more in ((), ("-p",), ("-p", "-m")):
+            reader.log(*more, *way)
+        for commit in commits:
+            reader.show(commit, *way)
+    assert _traced(repo, trace) == set()
+    assert "+both" in reader.show(git(repo, "rev-parse", "main").strip(), "-m"), "the options still show what changed"
 
-    # Without the settings the page fixes, the same commands do start programs.
-    bare = {command: documented.without_settings() for command, documented in page.items()}
-    repo = _repository_that_names_programs(tmp_path / "bare")
-    assert {"core.fsmonitor", "filter.planted.process", "gpg.program"} <= _programs_started(repo, bare)
+    # The same reads in the repository itself do start programs.
+    for command in (["log", "--all", "-p"], ["show", "-m", "main"]):
+        subprocess.run(["git", "-C", str(repo), *command], capture_output=True, env=os.environ | {"GIT_TRACE2_EVENT": str(trace)})
+    assert {"core.fsmonitor", "filter.planted.process", "gpg.program"} <= _traced(repo, trace)
 
 
 @pytest.mark.parametrize(("setting", "value"), [
@@ -276,8 +282,8 @@ def test_the_documented_commands_start_no_program_a_repository_names(tmp_path: P
 def test_a_missing_file_starts_no_program(tmp_path: Path, setting: str, value: str) -> None:
     """Git fetches a file that a partial clone left out, and the address it uses
     can name a program. The page twice blocked that with `GIT_ALLOW_PROTOCOL`
-    alone, and each value it gave still allowed one name. Only a Git that knows
-    `GIT_NO_LAZY_FETCH` turns the fetch off, so the page says how to tell."""
+    alone, and each value it gave still allowed one name. The folder the page
+    reads through has no address, so there's nothing to fetch from."""
     who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
     origin, clone, ran = tmp_path / "origin", tmp_path / "clone", tmp_path / "ran"
     origin.mkdir()
@@ -291,13 +297,12 @@ def test_a_missing_file_starts_no_program(tmp_path: Path, setting: str, value: s
     for name in ("remote-none", "remote-"):
         git(clone, "config", f"alias.{name}", f"!: > '{ran}'; false")
 
-    [check] = re.findall(r"^grep -c GIT_NO_LAZY_FETCH .+$", SKILL.read_text(encoding="utf-8"), re.MULTILINE)
-    answer = subprocess.run(["bash", "-c", check], capture_output=True, text=True).stdout.strip()
-    if answer == "0":
-        pytest.skip("this Git can't turn the fetch off, so the page stops before it reads anything")
-    with pytest.raises(RuntimeError):
-        _documented("show").run(clone, "HEAD")
+    trace = tmp_path / "trace"
+    reader = Reader(clone, {"GIT_TRACE2_EVENT": str(trace)})
+    with pytest.raises(RuntimeError, match="unable to read"):
+        reader.show(git(clone, "rev-parse", "HEAD").strip())
     assert not ran.exists(), "the repository's own program ran"
+    assert "child_start" not in trace.read_text(encoding="utf-8"), "Git tried to fetch the file"
 
     if value == "none::x":
         with pytest.raises(RuntimeError):
@@ -314,23 +319,21 @@ def test_the_page_never_has_an_agent_redo_a_merge() -> None:
     assert [option for option in allowed if "merge" in option] == []
 
 
-# Every setting we found that changes the commit, author, date, or change that
-# Git prints, out of 287 tried on Git 2.43.0. The first four aren't settings.
+# Settings that change what `git log` or `git show` prints in the repository
+# itself, with files in `.git` that do the same. Three reviews in a row found
+# more of them, so this list is a sample and the page doesn't depend on it.
 CHANGES_WHAT_GIT_PRINTS = {
-    "grafts": "", "mailmap": "", "notes": "", "replace": "", "color.ui": "always", "diff.context": "0", "diff.noprefix": "true",
-    "diff.relative": "true", "diff.renames": "false", "i18n.logOutputEncoding": "ISO-8859-1", "log.date": "format:2019-01-01",
-    "log.showRoot": "false",
+    "color.ui": "always", "core.bigFileThreshold": "1", "diff.algorithm": "patience", "diff.context": "0", "diff.ignoreSubmodules": "all",
+    "diff.interHunkContext": "10", "diff.noprefix": "true", "diff.renames": "false", "format.pretty": "%h", "log.abbrevCommit": "true",
+    "log.date": "format:2019-01-01", "log.showRoot": "false",
 }
 
 
-@pytest.mark.parametrize("changes", CHANGES_WHAT_GIT_PRINTS)
-def test_the_documented_commands_show_a_commit_as_it_was_made(tmp_path: Path, changes: str) -> None:
+def test_a_repository_cannot_change_what_a_scan_reads(tmp_path: Path) -> None:
     """Git can leave out a commit or its change, print another author or date, or
     give a copy another patch ID, and it reports no error. A scan would list the
     commit as read and be wrong about it."""
-    folder = tmp_path / "part"
-    folder.mkdir()
-    prices = "".join(f"price_{number} = {number}\n" for number in range(9))
+    lines = [f"price_{number} = {number}\n" for number in range(20)]
 
     def commit(name: str, message: str) -> str:
         git(tmp_path, "add", "-A")
@@ -340,30 +343,27 @@ def test_the_documented_commands_show_a_commit_as_it_was_made(tmp_path: Path, ch
         return git(tmp_path, "rev-parse", "HEAD").strip()
 
     def shown() -> list[str]:
-        # `--all` also lists a note's own commit, which a scan doesn't open.
-        listed = re.split(r"^(?=commit )", _read(folder, "log", "-p"), flags=re.MULTILINE)
-        listed = [entry.strip() for entry in listed if entry[7:47] in commits]
-        return ["\n".join(listed), *(_read(folder, "show", made) for made in commits)]
+        reader = Reader(tmp_path)
+        return [reader.log("-p"), *(reader.show(made) for made in commits)]
 
     git(tmp_path, "init", "-q", "-b", "main")
-    (tmp_path / "prices.py").write_text(prices, encoding="utf-8")
+    (tmp_path / "prices.py").write_text("".join(lines), encoding="utf-8")
     commits = [commit("Olu", "Add the café prices")]
     (tmp_path / "prices.py").rename(tmp_path / "costs.py")
-    (tmp_path / "costs.py").write_text(prices.replace("price_4 = 4", "price_4 = 5"), encoding="utf-8")
-    commits.append(commit("Ines", "Raise a price"))
+    lines[4], lines[12] = "price_4 = 5\n", "price_12 = 13\n"
+    (tmp_path / "costs.py").write_text("".join(lines), encoding="utf-8")
+    commits.append(commit("Ines", "Raise two prices"))
     before = shown()
     assert "Author: Olu <olu@example.test>" in before[0] and "+price_8 = 8" in before[1] and "+price_4 = 5" in before[2]
 
-    if changes == "grafts":
-        (tmp_path / ".git" / "info" / "grafts").write_text(f"{commits[1]}\n", encoding="utf-8")
-    elif changes == "mailmap":
-        (tmp_path / ".mailmap").write_text("Ines <ines@example.test> <olu@example.test>\n", encoding="utf-8")
-    elif changes == "notes":
-        git(tmp_path, "-c", "user.name=Olu", "-c", "user.email=olu@example.test", "notes", "add", "-m", "Not in the commit", commits[1])
-    elif changes == "replace":
-        git(tmp_path, "replace", commits[1], commits[0])
-    else:
-        git(tmp_path, "config", changes, CHANGES_WHAT_GIT_PRINTS[changes])
+    for setting, value in CHANGES_WHAT_GIT_PRINTS.items():
+        git(tmp_path, "config", setting, value)
+    (tmp_path / ".mailmap").write_text("Ines <ines@example.test> <olu@example.test>\n", encoding="utf-8")
+    (tmp_path / ".git" / "info" / "attributes").write_text("*.py -diff\n", encoding="utf-8")
+    git(tmp_path, "-c", "user.name=Olu", "-c", "user.email=olu@example.test", "notes", "add", "-m", "Not in the commit", commits[1])
+    git(tmp_path, "replace", commits[1], commits[0])
+    assert shown() == before
+    (tmp_path / ".git" / "info" / "grafts").write_text(f"{commits[1]}\n", encoding="utf-8")
     assert shown() == before
 
 
@@ -387,8 +387,9 @@ def test_a_name_git_prints_can_be_used_to_read_the_file(tmp_path: Path) -> None:
     (tmp_path / "café.py").write_text("price = 3\n", encoding="utf-8")
     git(tmp_path, "add", "-A")
     git(tmp_path, "commit", "-q", "-m", "Add a price", env=who)
-    printed = _read(tmp_path, "log", "--format=", "--name-only").strip()
-    assert "+price = 3" in _documented("show").run(tmp_path, "HEAD", path=printed)
+    reader = Reader(tmp_path)
+    printed = reader.log("--format=", "--name-only").strip()
+    assert "+price = 3" in reader.show(git(tmp_path, "rev-parse", "HEAD").strip(), path=printed)
 
 
 def test_a_file_name_in_a_repository_is_never_read_as_an_option(tmp_path: Path) -> None:
@@ -407,7 +408,8 @@ def test_a_file_name_in_a_repository_is_never_read_as_an_option(tmp_path: Path) 
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "Add a file", env=who)
 
-    shown = [_documented(command).run(repo, *extra, path=name) for command, extra in (("log", ["-p"]), ("show", ["HEAD"]))]
+    reader = Reader(repo)
+    shown = [reader.log("-p", path=name), reader.show(git(repo, "rev-parse", "HEAD").strip(), path=name)]
     assert mine.read_text(encoding="utf-8") == "mine\n", "the name was read as an option"
     assert all("+theirs" in text for text in shown), "the file can still be read by its name"
 
@@ -420,10 +422,10 @@ def test_every_name_in_the_history_is_searched_for(tmp_path: Path) -> None:
     example = build(tmp_path)
     names = set()
     for repo in (example.almanac, example.billing):
-        changes = _read(repo, "log", "-p", "--format=")
+        changes = Reader(repo).log("-p", "--format=")
         for form in (r"^[+-] *(?:def|class) (\w+)", r"^[+-]([A-Z][A-Z_]+) =", r"^[+-] +self\.(\w+) ="):
             names |= set(re.findall(form, changes, re.MULTILINE))
-        paths = set(re.findall(r"\w+", _read(repo, "log", "--format=", "--name-only")))
+        paths = set(re.findall(r"\w+", Reader(repo).log("--format=", "--name-only")))
         for line in re.findall(r"^[+-](?![+-]).*$", changes, re.MULTILINE):
             names |= set(re.findall(r"[A-Za-z]+(?:_[A-Za-z]+)+", line)) - paths
     listed = {word.lower() for word in (*DISTINCTIVE, *COMMON)}
@@ -437,7 +439,7 @@ def test_every_word_to_search_a_profile_for_is_in_the_history(tmp_path: Path) ->
     history = ""
     for name in ("almanac", "billing"):
         repo = example.repo(name)
-        history += name + _read(repo, "log", "--all", "-p", "--format=%an %ae%n%B")
+        history += name + Reader(repo).log("-p", "--format=%an %ae%n%B")
     history = " ".join(history.lower().split())
     small = " ".join(e.subject + " " + e.says for e in EXPECTED if e.repo in ("garden", "ferry")).lower()
 
