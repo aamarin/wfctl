@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+import os
 import random
+import re
 import shutil
 import string
 import subprocess
@@ -12,6 +14,8 @@ from collections.abc import Iterable, Mapping
 from functools import cache
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from live_scenarios._attempt import SavedAttempt
 from live_scenarios.fixtures._repository import Repository
@@ -304,6 +308,19 @@ class StandInGh:
     def calls(self) -> list[dict[str, Any]]:
         log = self.folder / "gh.jsonl"
         return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+
+def isolate(folder: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[StandInClaude, StandInGh, dict[str, str]]:
+    """Give a run the stand-ins and a made-up login, and none of the logins of
+    whoever runs the tests. The runner reads every login it can find."""
+    for name in list(os.environ):
+        if re.search("TOKEN|KEY|SECRET|PASSW|CREDENTIAL|AUTH|COOKIE", name, re.I) or name.startswith(("CLAUDE", "GH_")):
+            monkeypatch.delenv(name)
+    claude, gh = StandInClaude(folder / "stand-in"), StandInGh(folder / "stand-in-gh")
+    monkeypatch.setenv("PATH", os.pathsep.join([str(claude.folder), str(gh.folder), os.environ["PATH"]]))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(folder / "login"))
+    monkeypatch.setenv("GH_CONFIG_DIR", str(folder / "gh-login"))
+    return claude, gh, claude_login(folder / "login")
 
 
 def build_small(repository: Repository) -> None:
