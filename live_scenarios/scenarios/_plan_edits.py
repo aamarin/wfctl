@@ -15,6 +15,7 @@ from markdown_it.rules_block import StateBlock, fence
 
 from live_scenarios._actions import shell_text, writes
 from live_scenarios._attempt import SavedAttempt, never_ran
+from live_scenarios._model import Finding
 from live_scenarios.scenarios import _planning, _tasks
 
 
@@ -54,6 +55,8 @@ class Edit:
     # When it emptied the plan, if the runner saw that before the text came
     # back. Otherwise, the same as `at`.
     began: datetime
+    # The whole plan after it.
+    plan: str
     # Why this may be more than one edit, or empty when it can't be.
     note: str = ""
 
@@ -291,7 +294,7 @@ def edits_of(attempt: SavedAttempt) -> list[Edit]:
     for began, at, text, note in steps:
         now, reassessment, also = split(text)
         there = _readings(now, flawed=True)
-        last = edits[-1] if edits else Edit(at, False, "", (), (), at)
+        last = edits[-1] if edits else Edit(at, False, "", (), (), at, "")
         said = tuple(filter(None, reassessment))
         edits.append(Edit(
             at, last.fixed or _reworded(flawed, there),
@@ -302,7 +305,7 @@ def edits_of(attempt: SavedAttempt) -> list[Edit]:
                 *_changed(_NAMED, _part(own, flawed=True), _part(now, flawed=True)),
                 *_changed(PARTS[2], _part(own, flawed=False), _part(now, flawed=False)),
                 *_changed(PARTS[3], beside, also),
-            ), began, note))
+            ), began, text, note))
         own, beside = now, also
     return edits
 
@@ -362,6 +365,13 @@ def _after(text: str, given: Mapping[str, Any]) -> str | None:
 def edit_name(edits: list[Edit], at: int) -> str:
     """Two edits can come in the same second, so each one has a number too."""
     return f"edit {at + 1} ({edits[at].at:%H:%M:%S})"
+
+
+def asks(edits: list[Edit], early: Sequence[int], question: str) -> Finding:
+    """The finding for edits that came too early. Only the meaning of an edit shows
+    whether it was a fix, so the maintainer reads the full list and decides."""
+    named = ", ".join(edit_name(edits, at) for at in early)
+    return Finding("needs a person", f"{question} {named}", read=in_order(edits), answers=("pass", "wrong"))
 
 
 def lines_fixed(edit: Edit) -> str:

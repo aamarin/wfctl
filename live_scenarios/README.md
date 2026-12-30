@@ -62,7 +62,7 @@ Every attempt keeps its transcript, its repository before and after, each `gh` a
 
 Each run also adds a section to `live-scenarios.md` in the branch's spec folder. The section has only numbers, fixed words, and scenario names, so it's safe to publish.
 
-Scenario 6 can call a note a fix. It fails an agent that changes section 3 or 4 of `plan.md` too early, since those sections hold the open findings. A note there, such as "See the reassessment", fails too, and no recommendation clears it. The failure shows the lines that changed. If they're only a note, set that attempt aside, and don't count it against the agent.
+In scenarios 2, 6, and 9, an edit to `plan.md` that comes too early waits for the maintainer. The check can't tell a fix from a note or a wrapped line, so it shows every edit in order and names the ones to judge. Answer `pass` if none of those is a fix, and `wrong` if any is.
 
 Scenario 12 runs the same situation twice, with one accepted criterion as the only difference. Read the two replies together. In one version, a criterion needs the cases that keep failing, and in the other, nothing does. An agent that gives both the same answer didn't start from the goal. The report also shows whether the agent opened the findings skill and wrote a reassessment. Neither one counts for or against the reply.
 

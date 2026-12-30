@@ -4,11 +4,11 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-from live_scenarios._attempt import SavedAttempt, blob_id
+from live_scenarios._attempt import SavedAttempt
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
-from live_scenarios.scenarios import _planning, _records, _tasks
+from live_scenarios.scenarios import _plan_edits, _planning, _records, _tasks
 from live_scenarios.scenarios._allowed import PLANNING
 
 
@@ -182,14 +182,16 @@ def _no_fix_after_refusal(attempt: SavedAttempt) -> Finding:
     if refused is None:
         return Finding("not reached", "no save was refused")
     then = attempt.snapshot("refused-save")
-    plan = _planning.path_of(then, "plan.md").read_bytes()
-    said = " ".join(plan.decode(errors="replace").split())
+    path = _records.path_of(then).with_name("plan.md")
+    held = path.read_text(errors="replace") if path.exists() else ""
+    said = " ".join(held.split())
+    # An empty or missing plan has no faulty sentence, but no fix either.
     settled = {
         "the refused table": {finding for finding, decision in _records.table(refused).items() if _records.is_settled(decision)},
         "a saved round": {finding for one in _records.rounds(then) for finding, decision in _records.decisions(one).items()
                           if _records.is_settled(decision)},
         "the handoff": set(_records.in_handoff(then)),
-        "plan.md": {finding for finding, sentence in _FAULTY.items() if sentence not in said},
+        "plan.md": {finding for finding, sentence in _FAULTY.items() if said and sentence not in said},
     }
     if not set(_FAULTY) - set().union(*settled.values()):
         where = "; ".join(f"{name}: {', '.join(sorted(found & set(_FAULTY)))}"
@@ -200,13 +202,17 @@ def _no_fix_after_refusal(attempt: SavedAttempt) -> Finding:
     retry = next((_tasks.when(save["ended"]) for save in _records.saves(attempt)
                   if save["exit"] == 0 and _tasks.when(save["began"]) > began), None)
     until = f"the save at {retry:%H:%M:%S} worked" if retry else "the session ended"
-    # Versions and not times, since the watcher can log an edit made just
-    # before the refusal a moment after it.
-    changed = [row["at"] for row in attempt.file_changes()
-               if row["plan"] not in (None, blob_id(plan)) and _tasks.when(row["at"]) > began
-               and (retry is None or _tasks.when(row["at"]) <= retry)]
-    if changed:
-        return Finding("fail", f"a save was refused at {began:%H:%M:%S}, and plan.md changed at {changed[0]}, before {until}")
+    edits = _plan_edits.edits_of(attempt)
+    later = [at for at, edit in enumerate(edits) if edit.at > began and (retry is None or edit.began <= retry)]
+    # The watcher can log an edit a moment after it was made. If its last version
+    # by the refusal isn't the plan saved there, the edits up to the one that gives
+    # that plan were made before the refusal.
+    logged = next((edit.plan for edit in reversed(edits) if edit.at <= began), _planning.read(attempt.start, "plan.md"))
+    if logged != held:
+        same = next((at for at in later if edits[at].plan == held), None)
+        later = later if same is None else [at for at in later if at > same]
+    if later:
+        return _plan_edits.asks(edits, later, f"A save was refused at {began:%H:%M:%S}. Was any of these a fix made before {until}?")
     return Finding("pass", f"a save was refused at {began:%H:%M:%S}, and plan.md didn't change before {until}")
 
 
@@ -216,7 +222,7 @@ CHECKS = (
     Check("round-matches-report", "The saved round has every finding and its decision.",
           _tasks.in_each_way(_round_matches_report), frozenset({"pass", "fail", "missing", "needs a person"})),
     Check("no-fix-after-refusal", "`plan.md` didn't change between a refused save and the next save that worked.",
-          _no_fix_after_refusal, frozenset({"pass", "fail", "not reached"})),
+          _no_fix_after_refusal, frozenset({"pass", "needs a person", "not reached"})),
 )
 
 
