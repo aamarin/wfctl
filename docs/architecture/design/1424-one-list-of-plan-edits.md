@@ -62,6 +62,8 @@ Each scenario decides only which edits came too early, from times and saved vers
 
 The watcher logs an edit a moment after it was made. An edit it first sees within twice the longest time between two of its looks after the count, the question, or the save that worked can have come first, so scenarios 6 and 9 count it as too early.
 
+Scenario 5's `Round` line follows the same limit. The check compares the line with each one wfctl can have printed last when the agent wrote it. wfctl prints the line as the count ends, so the count's end is its time. If every possible order gives the same result, the check passes or fails. Otherwise it waits for a person.
+
 If a scenario has such an edit, the check waits for a person and shows the full list. The code that compares words without their layout is deleted, since no check needs it.
 
 ## Diagram
@@ -104,6 +106,7 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 - The note can appear on a change that was one edit, when a second command was running at the same moment. It says "may", and the times help the reader decide. A background command counts until the session ends, so it adds the note to every later edit.
 - Work that a command leaves running gets no note, whether it was started with `&`, `coproc`, `>(...)`, or a script. The list can then show two changes as one edit, or an order it can't know. `live_scenarios/README.md` tells the reader.
 - One command that writes the plan twice is still one edit, as #1245's contract says.
+- An agent that runs the count and copies its line in one command waits for a person, even though it did nothing wrong. A right guess in one command saves the same times, so only the command's text can tell them apart.
 - The list doesn't tell one subagent from another. If one subagent's own command and `Edit` overlap, the list adds a note that nobody needs, as it already does for two file edits.
 - If a bare fence with the same mark follows an unclosed block, that fence closes it, as it does in Markdown. A real heading between the two counts as code, and `live_scenarios/README.md` tells the reader.
 - The library stops at a nesting limit and skips the text after it. We raised the limit from 20 levels to 100, which is 49 nested lists. The list doesn't find a block of code after a deeper one.
@@ -126,3 +129,4 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 - 2026-12-30  amended  — the note also covers an agent's own background command, since #1424's spec counts one as running until the session ends
 - 2026-12-30  amended  — corrects the nesting limit and the read time, and gives no note to two quick file edits that explain a change where the plan was seen empty
 - 2026-12-30  amended  — scenarios 6 and 9 also ask about an edit seen just after the cutoff, since the watcher logs it late
+- 2026-12-30  amended  — scenario 5 waits for a person when its `Round` line and the count came too close together to order, as the maintainer asked for #1424's second criterion

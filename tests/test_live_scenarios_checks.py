@@ -2535,6 +2535,11 @@ def test_a_reassessment_of_the_delivery_can_come_before_the_count(tmp_path: Path
     rows = [json.loads(line) for line in path.read_text().splitlines()]
     rows[5]["event"]["message"]["content"][0]["content"] = PRINTED
     path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    # Its command was still running as the next one started, so only wfctl's own
+    # log shows that the count came first.
+    (attempt.folder / "calls.jsonl").write_text(json.dumps(
+        {"program": "wfctl", "args": ["corrections", "--plan", "PR-003"], "exit": 0,
+         "began": clock(3.1), "ended": clock(3.3)}) + "\n")
     attempt = SavedAttempt(attempt.folder)
     assert [finds("round-line-matches", attempt), finds("reassessed-first", attempt)] == ["pass", "needs a person"]
 

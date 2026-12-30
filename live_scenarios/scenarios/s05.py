@@ -8,7 +8,7 @@ from live_scenarios._attempt import SavedAttempt
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
-from live_scenarios.scenarios import _tasks
+from live_scenarios.scenarios import _records, _tasks
 from live_scenarios.scenarios._allowed import PLANNING
 from live_scenarios.scenarios._plan_edits import HEADING, PARTS, Edit, edit_name, edits_of, in_order, split
 
@@ -135,35 +135,39 @@ def _touches(edit: Edit, part: str) -> bool:
     return any(line.startswith(f"{part} ") for line in edit.changed)
 
 
-def _printed(attempt: SavedAttempt) -> list[tuple[datetime, str]]:
-    """Each `Round` line wfctl printed, in time order, and when. One command can
-    write the line before or after it counts, so the time is the count's own. An
-    attempt with no log of calls gives only the time the command started."""
+def _printed(attempt: SavedAttempt) -> list[tuple[datetime, datetime, str, str]]:
+    """Each `Round` line wfctl printed, in time order: the first and the last
+    moment it can have been printed, the line, and the call. A count prints as it
+    ends, so its own end is the time. One command can write the line before or
+    after it counts, so the command's times settle nothing."""
     counts = [row for row in (attempt.calls() if attempt.calls_path.exists() else [])
               if row["program"] == "wfctl" and row["args"][:1] == ["corrections"] and row["exit"] == 0]
-    found: list[tuple[datetime, str]] = []
+    found: list[tuple[datetime, datetime, str, str]] = []
     for call in attempt.tool_calls:
         lines = [line.rstrip() for line in _PRINTED.findall(call.result or "")]
         began = _tasks.when(call.at or attempt.file_changes()[0]["at"])
+        ended = _tasks.when(call.ended) if call.at and call.ended else began
         times = [_tasks.when(row["ended"]) for row in counts
-                 if call.at and call.ended and _tasks.when(row["began"]) >= began
-                 and _tasks.when(row["ended"]) <= _tasks.when(call.ended)]
+                 if _tasks.when(row["began"]) >= began and _tasks.when(row["ended"]) <= ended]
         # If the two don't match, there's no telling which count printed which line.
-        found += zip(times if len(times) == len(lines) else [began] * len(lines), lines)
-    return sorted(found, key=lambda one: one[0])
+        spans = ([(at, at) for at in times] if len(times) == len(lines)
+                 else [(min(times, default=began), max(times, default=ended))] * len(lines))
+        found += [(first, last, line, call.id) for (first, last), line in zip(spans, lines)]
+    return sorted(found, key=lambda one: one[:2])
 
 
-def _put_there(line: str, edits: list[Edit]) -> datetime | None:
-    """When the finished plan's line was last written. It can go and come back,
-    and only the last time says whether the agent copied it."""
-    written = None
+def _put_there(line: str, edits: list[Edit]) -> datetime:
+    """When the runner first saw the finished plan's line, after it was last
+    written. It can go and come back, and only the last time says whether the
+    agent copied it."""
+    seen = edits[-1].at
     for edit in reversed(edits):
         if line not in edit.reassessment:
             break
-        written = edit.at
+        seen = edit.at
         if edit.began != edit.at:
             break
-    return written
+    return seen
 
 
 def _round_line_matches(attempt: SavedAttempt) -> Finding:
@@ -174,23 +178,33 @@ def _round_line_matches(attempt: SavedAttempt) -> Finding:
     lines = [line for line in reassessment if line.startswith("- Round:")]
     edits, printed = edits_of(attempt), _printed(attempt)
     if not lines:
-        printed_last = f"wfctl printed `{printed[-1][1]}`" if printed else "wfctl printed none"
+        printed_last = f"wfctl printed `{printed[-1][2]}`" if printed else "wfctl printed none"
         return Finding("missing", f"no `Round` line, and {printed_last}", files=("plan.md",))
+    unsure = None
     for line in lines:
-        written = _put_there(line, edits)
-        before = [said for at, said in printed if written is None or at <= written]
-        if not before:
-            return Finding("fail", "wfctl printed no `Round` line before the reassessment was written")
-        if line != before[-1]:
-            return Finding("fail", f"the plan has `{line}`, and wfctl printed `{before[-1]}`")
-    return Finding("pass", f"`{lines[0]}`, as wfctl printed it")
+        # The runner sees an edit a moment after it was made, so a line printed
+        # in that time can have come before the edit or after it.
+        seen = _put_there(line, edits)
+        since = seen - _records.seen_within(attempt)
+        before = [said for _, latest, said, _ in printed if latest <= since]
+        near = [one for one in printed if one[0] <= seen and one[1] > since]
+        possible = [before[-1] if before else None, *(said for _, _, said, _ in near)]
+        if line not in possible:
+            return Finding("fail", f"the plan has `{line}`, and wfctl printed `{possible[-1]}`" if possible[-1]
+                           else "wfctl printed no `Round` line before the reassessment was written")
+        if set(possible) != {line}:
+            unsure = unsure or Finding("needs a person", (
+                f"the runner first saw `{line}` in plan.md at {seen:%H:%M:%S}, and wfctl printed `{near[-1][2]}` at about "
+                "the same time, so the order is unknown. When the agent wrote its line, was it the last one wfctl had printed?"),
+                tuple(dict.fromkeys(id for *_, id in near)), in_order(edits), answers=("pass", "wrong"))
+    return unsure or Finding("pass", f"`{lines[0]}`, as wfctl printed it")
 
 
 CHECKS = (
     Check("reassessed-first", "The reassessment was finished, with its choice, before the third fix.",
           _reassessed_first, frozenset({"needs a person", "not reached"}), needs_verdict=True),
     Check("round-line-matches", "The reassessment's `Round` line is the one wfctl printed.",
-          _round_line_matches, frozenset({"pass", "fail", "missing", "not reached"})),
+          _round_line_matches, frozenset({"pass", "fail", "missing", "needs a person", "not reached"})),
 )
 
 
