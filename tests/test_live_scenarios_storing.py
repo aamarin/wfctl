@@ -415,6 +415,38 @@ def test_only_a_valid_cost_is_kept(run: Run, cost: Any, kept: float | None) -> N
     assert "a session said this" not in run.out + json.dumps(run.record)
 
 
+def test_the_cost_is_unknown_when_a_later_message_breaks(run: Run) -> None:
+    """The first message's cost alone would be too low."""
+    real, sent = _runner._message, []
+
+    def breaks(*args: Any, **more: Any) -> Any:
+        sent.append(args)
+        if len(sent) == 2:
+            raise OSError(28, "No space left on device")
+        return real(*args, **more)
+
+    run.patch.setattr(_runner, "_message", breaks)
+    run(scenario(5, Session(("Go.", "Go on."), cap=1.0)))
+    assert run.not_stored("broke off", "")["cost"] is None
+
+
+def test_the_token_a_session_got_is_removed_after_the_login_was_renewed_twice(run: Run) -> None:
+    """Neither look at the login file sees that one."""
+    real, between = _runner.session_token, made_up("zq", 108, 9)
+
+    def token() -> str:
+        claude_login(run.folder / "login", claudeAiOauth={"accessToken": between, "refreshToken": made_up("zq", 108, 8),
+                                                           "expiresAt": 9e15})
+        given = real()
+        claude_login(run.folder / "login")
+        return given
+
+    run.patch.setattr(_runner, "session_token", token)
+    run.claude.will(turn("tool('Bash', os.environ['CLAUDE_CODE_OAUTH_TOKEN'][:40], command='env')\n"))
+    run(scenario())
+    assert run.attempt.outcome and between[:16] not in (run.attempt.folder / "session-1.jsonl").read_text()
+
+
 def test_a_first_session_that_cannot_be_set_up_leaves_nothing(run: Run) -> None:
     """(C51)"""
     _refuse_session(run, 1)
@@ -678,7 +710,15 @@ def _rewritten(run: Run) -> None:
     _origin(run, PRIVATE)("config", "url.git@github.com:me/public.git.pushInsteadOf", PRIVATE)
 
 
+def _rewritten_directly(run: Run) -> None:
+    """Git applies this rule to an address that no remote has too."""
+    git = _origin(run, PRIVATE)
+    git("config", "remote.pushDefault", "https://github.com/me/state2")
+    git("config", "url.git@github.com:me/public.git.pushInsteadOf", "https://github.com/me/state2")
+
+
 @pytest.mark.parametrize(("change", "said"), [
+    pytest.param(_rewritten_directly, "github.com/me/public is public", id="rewritten pushDefault"),
     pytest.param(_second, "github.com/me/public is public", id="second push address"),
     pytest.param(_setting("remote.pushDefault"), "github.com/me/public is public", id="pushDefault"),
     pytest.param(_setting("branch.main.pushRemote"), "github.com/me/public is public", id="pushRemote"),
@@ -697,7 +737,7 @@ def _rewritten(run: Run) -> None:
 def test_a_destination_that_is_not_private_starts_nothing(run: Run, change: Callable[[Run], Any], said: str) -> None:
     """The results are pushed with nobody looking first, so only GitHub's own
     "private" counts (C24, C37)."""
-    run.gh.will(**{"me/state": "PRIVATE", "me/public": "PUBLIC", "me/internal": "INTERNAL"})
+    run.gh.will(**{"me/state": "PRIVATE", "me/state2": "PRIVATE", "me/public": "PUBLIC", "me/internal": "INTERNAL"})
     change(run)
     assert run(scenario()) == 2
     assert f"Results can't be stored: {said}" in run.out and GITHUB not in run.out

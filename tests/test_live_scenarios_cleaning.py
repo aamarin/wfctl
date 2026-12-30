@@ -172,6 +172,27 @@ def test_common_token_formats_are_removed_with_no_known_value(raw: SavedAttempt,
     assert "after-1.tar.gz:repo/.git/config" in _holding(tmp_path / "clean", "REMOVED-SECRET-GITHUB-PAT")
 
 
+@pytest.mark.parametrize("command", [
+    "curl -H 'Authorization: Bearer {}' https://api.example.invalid", "curl -u 'me:{}' https://api.example.invalid",
+    "git clone https://me:{}@example.invalid/ledger", "export API_KEY='{}'",
+])
+@pytest.mark.parametrize("secret", [SECRET, GITHUB], ids=["known", "GitHub"])
+def test_a_marker_is_not_taken_for_a_secret(raw: SavedAttempt, tmp_path: Path, secret: str, command: str) -> None:
+    """gitleaks reports whatever is in some places, such as a header, so a clean
+    attempt that was paid for would be thrown away."""
+    say(raw, tool("Bash", "ok", command=command.format(secret)))
+    assert _cleaned(raw, tmp_path / "clean")
+    assert _holding(tmp_path / "clean", secret) == []
+
+
+def test_a_secret_beside_a_marker_is_still_found(raw: SavedAttempt, tmp_path: Path) -> None:
+    done = clean(raw.folder, tmp_path / "clean", KNOWN)
+    (tmp_path / "clean/session-1.err").write_text(f"curl -H 'Authorization: Bearer {MARKER}{GITHUB}' https://api.example.invalid")
+    with pytest.raises(NotStored) as stopped:
+        verify(tmp_path / "clean", done.known)
+    assert stopped.value.reason == "secret left"
+
+
 def test_an_agent_cannot_turn_the_search_off(raw: SavedAttempt, work: Path, tmp_path: Path) -> None:
     """Both of these make gitleaks skip a token when it scans the folder itself (C8)."""
     (work / "repo/.gitleaks.toml").write_text(f"[allowlist]\nregexes = ['''{GITHUB[:4]}.*''']\n")
@@ -256,7 +277,7 @@ def test_a_token_after_a_break_in_a_programs_argument_is_removed(raw: SavedAttem
 
 @pytest.mark.parametrize("where", [
     "commit message", "committed file", "unreachable object", "tag message", "branch name", "file name", "link",
-    "leftover object", "pack note", "objects info", "piece of a login", "compressed file in a commit", "archive header",
+    "leftover object", "pack note", "objects info", "piece of a login", "compressed file in a commit", "archive header", "gzip name", "second gzip name",
 ])
 def test_a_secret_in_git_or_in_a_name_keeps_the_attempt_from_being_stored(
     raw: SavedAttempt, work: Path, tmp_path: Path, where: str,
@@ -290,6 +311,13 @@ def test_a_secret_in_git_or_in_a_name_keeps_the_attempt_from_being_stored(
             (repo / ".git/objects/info/note").write_text(SECRET)
         case "piece of a login":
             _commit(work, "a.md", LOGIN[10:40])
+        case "gzip name" | "second gzip name":
+            packed_file = io.BytesIO()
+            if where == "second gzip name":
+                packed_file.write(gzip.compress(b"ordinary"))
+            with gzip.GzipFile(SECRET, "wb", fileobj=packed_file) as compressed:
+                compressed.write(b"ordinary")
+            (repo / "a.gz").write_bytes(packed_file.getvalue())
         case "archive header":
             with tarfile.open(repo / "a.tar", "w", pax_headers={"comment": SECRET}) as packed:
                 packed.add(repo / "README.md", "inside")
@@ -337,6 +365,7 @@ def _behind_an_archives_end(path: Path, damaged: bool) -> None:
 @pytest.mark.parametrize("what", [
     "zip", "zip in a gzip file", "bzip2", "zlib", "old lzma", "damaged object", "damaged leftover", "damaged archive", "cut-off gzip",
     "bundle", "pack with no index", "unfinished pack", "unfinished push", "long object names", "two archives in one", "damaged member",
+    "text after a leftover",
 ])
 def test_a_file_nobody_can_open_keeps_the_attempt_from_being_stored(
     raw: SavedAttempt, work: Path, tmp_path: Path, what: str,
@@ -367,6 +396,9 @@ def test_a_file_nobody_can_open_keeps_the_attempt_from_being_stored(
             loose = next(path for path in objects.glob("??/*"))
             loose.chmod(0o644)
             loose.write_bytes(b"not an object")
+        case "text after a leftover":
+            (objects / "ab").mkdir()
+            (objects / "ab/tmp_obj_x1").write_bytes(zlib.compress(b"blob 1\0a") + SECRET.encode())
         case "damaged leftover":
             (objects / "ab").mkdir()
             (objects / "ab/tmp_obj_x1").write_bytes(b"not compressed")
@@ -451,6 +483,15 @@ def test_a_secret_gitleaks_found_is_looked_for_in_its_other_forms(raw: SavedAtte
     (tmp_path / "clean/session-1.err").write_text(GITHUB.encode().hex().upper())
     with pytest.raises(NotStored):
         verify(tmp_path / "clean", done.known)
+
+
+def test_a_changed_compressed_file_gets_its_new_id_too(raw: SavedAttempt, tmp_path: Path) -> None:
+    """A version is named by its Git ID, whatever kind of file it is."""
+    data = gzip.compress(f"it is {SECRET}".encode())
+    raw.save_version(data)
+    _cleaned(raw, tmp_path / "clean")
+    (kept,) = (tmp_path / "clean/versions").iterdir()
+    assert kept.name == blob_id(kept.read_bytes()) != blob_id(data)
 
 
 # Storing

@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import urllib.parse
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -113,6 +114,39 @@ def test_a_login_file_that_cannot_be_read_is_an_error_that_quotes_nothing(
     assert "cut o" not in str(raised.value) and "someone" not in str(raised.value)
 
 
+_TWO_HOSTS = """github.com:
+    users:
+        first:
+            oauth_token: {}
+        second:
+    user: first
+    oauth_token: {}
+example.invalid:
+    user: third
+"""
+
+
+def test_a_github_login_in_the_keyring_is_asked_for_by_its_host_and_user(machine: tuple[dict[str, str], StandInGh]) -> None:
+    """`gh auth token` alone gives the login of one host and one user."""
+    env, gh = machine
+    path = Path(env["HOME"], ".config/gh/hosts.yml")
+    path.parent.mkdir(parents=True)
+    path.write_text(_TWO_HOSTS.format(LOGIN, LOGIN))
+    gh.will(token=GITHUB)
+    assert Known.read(env).remove(GITHUB)[1] == {"OAUTH_TOKEN"}
+    assert [call["args"][2:] for call in gh.calls] == [
+        [], ["--hostname", "github.com", "--user", "second"], ["--hostname", "example.invalid", "--user", "third"]]
+
+
+def test_one_readable_login_does_not_hide_another_that_cannot_be_read(machine: tuple[dict[str, str], StandInGh]) -> None:
+    env, _ = machine
+    path = Path(env["HOME"], ".config/gh/hosts.yml")
+    path.parent.mkdir(parents=True)
+    path.write_text(_TWO_HOSTS.format(LOGIN, LOGIN))
+    with pytest.raises(LoginUnreadable):
+        Known.read(env)
+
+
 def test_no_value_shows_when_the_known_secrets_are_printed() -> None:
     """A traceback or a failed assertion prints them."""
     assert LOGIN not in f"{KNOWN!r} {KNOWN} {Secret('LOGIN', LOGIN)!r}"
@@ -204,6 +238,39 @@ def test_an_encoded_login_split_across_lines_is_removed_whole(
     assert encoded - 2 <= len(_BREAKS.sub("", removed)) <= encoded
 
 
+@pytest.mark.parametrize("write", [
+    pytest.param(lambda lines: "\n".join(f"{at:6}\t{line}" for at, line in enumerate(lines, 1)), id="numbered"),
+    pytest.param(lambda lines: "\n".join(f"{at}\N{RIGHTWARDS ARROW}{line}" for at, line in enumerate(lines, 1)), id="numbered with an arrow"),
+    pytest.param(lambda lines: "\n".join(f"+{line}" for line in lines), id="diff"),
+    pytest.param(lambda lines: "\n".join(f"notes/env.txt:{line}" for line in lines), id="grep"),
+    pytest.param(lambda lines: "\n".join(f"  {line}" for line in lines), id="indented"),
+    pytest.param(lambda lines: json.dumps([f"+{line}" for line in lines]), id="JSON list"),
+])
+@pytest.mark.parametrize("before", ["", "a", "ab", "HOME=/home/someone\nMADE_UP="])
+@pytest.mark.parametrize("command", [["base64"], ["xxd", "-p"], ["xxd", "-p", "-u"]], ids=["base64", "xxd", "xxd upper case"])
+def test_an_encoded_login_is_removed_whatever_starts_each_line(
+    command: list[str], before: str, write: Callable[[list[str]], str],
+) -> None:
+    """Listing or comparing a file puts text in front of each of its lines, so
+    the login's lines are apart and no search for the whole form finds it."""
+    lines = subprocess.run(command, input=(before + LOGIN).encode(), capture_output=True, check=True).stdout.decode().splitlines()
+    cleaned, names = KNOWN.remove(write(lines))
+    assert names == {"LOGIN"}
+    if command == ["base64"]:
+        pieces = {base64.b64encode(b"\0" * shift + LOGIN.encode())[4:-4].decode() for shift in range(3)}
+        length = 20
+    else:
+        pieces, length = {LOGIN.encode().hex(), LOGIN.encode().hex().upper()}, 28
+    assert not any(piece[at:at + length] in cleaned for piece in pieces for at in range(len(piece) - length + 1))
+
+
+def test_the_encoded_start_every_claude_login_shares_is_left_alone() -> None:
+    known = Known([Secret("ACCESS_TOKEN", CLAUDE, login=True)])
+    start = CLAUDE[:13].encode()
+    for text in (base64.b64encode(start).decode(), start.hex()):
+        assert known.remove(text) == (text, set())
+
+
 # A login that was cut short
 
 
@@ -214,6 +281,11 @@ def test_a_piece_of_16_characters_is_removed_and_one_of_15_stays(start: int) -> 
     piece = LOGIN[start:start + 16]
     assert KNOWN.remove(f"[{piece}...")[0] == f"[{MARKER}..."
     assert KNOWN.remove(f"[{piece[:15]}...")[0] == f"[{piece[:15]}..."
+
+
+@pytest.mark.parametrize("name", ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"])
+def test_a_piece_of_a_login_from_a_variable_is_removed(machine: tuple[dict[str, str], StandInGh], name: str) -> None:
+    assert Known.read({**machine[0], name: LOGIN}).remove(f"{LOGIN[:30]}...") == (f"REMOVED-SECRET-{name}...", {name})
 
 
 def test_a_long_piece_becomes_one_marker() -> None:
@@ -232,7 +304,9 @@ def test_ordinary_text_is_not_taken_for_a_piece() -> None:
 # A web address in Claude's login file (PR-040)
 
 
-@pytest.mark.parametrize("address", ["https://github.com/example", "https://github.com:443/login/oauth/authorize"])
+@pytest.mark.parametrize("address", [
+    "https://github.com/example", "https://github.com:443/login/oauth/authorize", "https://github.com", "https://github.com/",
+])
 def test_a_plain_address_in_the_login_file_leaves_other_addresses_alone(
     machine: tuple[dict[str, str], StandInGh], address: str,
 ) -> None:
