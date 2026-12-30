@@ -313,25 +313,31 @@ def test_a_missing_file_starts_no_program(tmp_path: Path, setting: str, value: s
 def test_a_folder_inside_a_repository_is_not_read_as_one(tmp_path: Path) -> None:
     """Git looks in the folders above when a folder has no repository of its own.
     A developer who names an unpacked copy inside a private repository would
-    have that repository's history sent to the model, and nothing would fail."""
-    def printed(folder: Path) -> str | None:
-        block = _page_block("git -C <repository> rev-parse --show-prefix").replace("<repository>", shlex.quote(str(folder)))
+    have that repository's history sent to the model, and nothing would fail.
+    The page first asked Git for the folder's place in the repository, which is
+    also empty for a folder inside a bare repository."""
+    def accepted(folder: Path) -> bool:
+        block = _page_block("git rev-parse --resolve-git-dir").replace("<repository>", shlex.quote(str(folder)))
         env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
-        done = subprocess.run(["bash", "-c", block], capture_output=True, text=True, env=env | {"LC_ALL": "C"})
-        return None if done.returncode else done.stdout.strip()
+        return subprocess.run(["bash", "-c", block], capture_output=True, env=env, cwd=tmp_path).returncode == 0
 
     who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
-    outer, bare, worktree = tmp_path / "outer", tmp_path / "bare.git", tmp_path / "worktree"
-    (outer / "unpacked").mkdir(parents=True)
+    outer, bare, hub, moved = (tmp_path / name for name in ("outer", "bare.git", "hub", "moved"))
+    outer.mkdir()
     git(outer, "init", "-q", "-b", "main")
     git(outer, "commit", "-q", "--allow-empty", "-m", "Start", env=who)
-    git(outer, "worktree", "add", "-q", "--detach", str(worktree))
     git(tmp_path, "clone", "-q", "--bare", str(outer), str(bare))
+    git(tmp_path, "clone", "-q", "--bare", str(outer), str(hub / ".git"))
+    git(hub, "worktree", "add", "-q", "--detach", str(hub / "worktree"))
+    git(tmp_path, "clone", "-q", str(outer), str(moved))
+    git(moved, "config", "core.worktree", str(tmp_path / "elsewhere"))
 
-    assert printed(outer / "unpacked") == "unpacked/"
-    assert printed(tmp_path) is None, "a folder with no repository around it is an error"
-    for repo in (outer, bare, worktree):
-        assert printed(repo) == "", "a repository the developer named can still be read"
+    for repo in (outer, bare, hub, moved):
+        (repo / "unpacked").mkdir()
+        assert not accepted(repo / "unpacked"), f"{repo.name} would be read, and nobody named it"
+    assert not accepted(tmp_path), "there's no repository here"
+    for repo in (outer, bare, hub, hub / "worktree"):
+        assert accepted(repo), "a repository the developer named can still be read"
 
 
 def test_the_page_never_has_an_agent_redo_a_merge() -> None:
