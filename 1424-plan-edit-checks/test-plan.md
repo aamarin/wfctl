@@ -244,6 +244,23 @@ R6 in `research.md` counted only the edits that were repeated to get the saved t
 
 No plan reviewer has read that sentence or C41, which tests it.
 
+### Exception: cases for the second PR added after the last plan review
+
+The seventh plan review found no wrong rule. It found forms of the second PR's rules that no case covers (PR-047 to PR-052, which the testing review calls TR-029 to TR-033). On 2026-12-30, the maintainer had us add the tests during implementation. Their words: "Approved. Add the missing regression tests during implementation without another plan review. Record this as a narrowly scoped exception. The existing design, behavior, and acceptance criteria remain unchanged." (conversation with the implementing agent, 2026-12-30)
+
+The exception covers only these cases, which no plan reviewer has read. The code reviews still read the tests.
+
+| ID | Test | Shows | Finding |
+| --- | --- | --- | --- |
+| C49 | in scenarios 2 and 6, a note and then a fix, both too early, wait for a person, and the question names both edits. C18's question names both of its early edits too, when there are two | O15, O17, O19 | PR-047 |
+| C50 | in scenario 9, a refused save, a second save that also fails, a fix, and then a save that works. The fix waits for a person | O16, O18 | PR-048 |
+| C51 | in scenario 2, an edit and then one that puts the old text back wait for a person | O15 | PR-049 |
+| C52 | review: what `live_scenarios/README.md` says about scenario 6, and the five rows in #1245's `contracts/checks.md`, match what the finished checks return | O19, O22, O24, O29 | PR-050 |
+
+Two findings change a planned test and add no case. In C30, the timely edit falls between the count and the question (PR-051). `test_a_question_for_the_maintainer_is_not_a_fix` also adds its edit to `files.jsonl` (PR-052).
+
+The maintainer also asked us to avoid "speculative edge cases beyond the agreed acceptance criteria". That's why we left out five other drafted tests, which no finding asked for: a count that runs twice, a count that fails, decisions split across two saves, a decision lost in the first of two saves, and two middle reviews that both have no round.
+
 ### Case evidence
 
 Coverage: branch, `pytest --cov=live_scenarios --cov-branch` on the three test files the change touches, read against the changed lines

@@ -208,7 +208,16 @@
       "finding": "TR-029",
       "severity": "major",
       "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1424"
+      },
       "material": "yes",
+      "requirement": "FR-015: each check that waits names the edits that came too early",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives another plan review for these test cases only. The maintainer approved this on 2026-12-30, after the seventh review. The cases are written during the implementation of the second PR, and the finding stays open until they pass there. No requirement is waived and no risk is accepted.",
       "material_of": "133a0dc8255fbaf2012cba8ffdbeedcfd207d617"
     },
     {
@@ -216,7 +225,16 @@
       "finding": "TR-030",
       "severity": "major",
       "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1424"
+      },
       "material": "yes",
+      "requirement": "FR-014: the check covers every edit up to the next save that worked, or the end of the session",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives another plan review for these test cases only. The maintainer approved this on 2026-12-30, after the seventh review. The cases are written during the implementation of the second PR, and the finding stays open until they pass there. No requirement is waived and no risk is accepted.",
       "material_of": "418f093a4e60de3ad69977e2430bcb085719e651"
     },
     {
@@ -224,7 +242,16 @@
       "finding": "TR-031",
       "severity": "minor",
       "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1424"
+      },
       "material": "yes",
+      "requirement": "FR-012: the check waits for a person when the plan changed at all",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives another plan review for these test cases only. The maintainer approved this on 2026-12-30, after the seventh review. The cases are written during the implementation of the second PR, and the finding stays open until they pass there. No requirement is waived and no risk is accepted.",
       "material_of": "f5281cbfe291458b3140e6f0a138a77011275dce"
     },
     {
