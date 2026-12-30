@@ -321,11 +321,15 @@ def _order_unknown(could: list[_Call], used: list[_Call]) -> bool:
     change when they give its text. A `Write` gives all of it, so it can hide
     what a command did just before, and two agents' calls overlap, so their times
     don't give the order. One of those can write over the other, so an edit that
-    the text doesn't show counts too."""
+    the text doesn't show counts too, and so does another agent's command that ran
+    at the same time as an edit. One agent's own calls run in turn."""
     wrote = any("content" in call.given for call in used) and any(call.shell for call in could)
     files = [call for call in could if not call.shell]
     agents = len(files) > 1 and any(call.in_subagent for call in files)
-    return len(could) > 1 and (not used or wrote or agents)
+    # An attempt's calls don't say which subagent made them, so two can be from two.
+    beside = any(call.shell and (call.in_subagent or edit.in_subagent)
+                 and call.began <= edit.ended and edit.began <= call.ended for call in could for edit in used)
+    return len(could) > 1 and (not used or wrote or agents or beside)
 
 
 def edits_of(attempt: SavedAttempt) -> list[Edit]:
