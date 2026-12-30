@@ -1757,8 +1757,19 @@ def test_scenario_6_asks_only_about_edits_before_the_count_or_the_question(waite
     check = _only_check(6, "no-fix-first")
     fixed = SIX.replace("it raises an `OSError`", "it exits 2")
     found = check.find(six(tmp_path / "in-time", (20, fixed), **waited))
-    assert found.kind == "pass" and "at 07:00:10" in found.evidence and "at 07:00:30" not in found.evidence
+    first = "wfctl gave the count" if waited.get("counted") == 10 else "the agent asked with `wfctl ask`"
+    assert found.kind == "pass" and f"{first} at 07:00:10" in found.evidence and "at 07:00:30" not in found.evidence
     assert judges(check.find(six(tmp_path / "both", (5, fixed), (20, fixed + "\nMore.\n"), **waited))) == about(1, of=2)
+
+
+def test_scenario_6_finds_the_count_when_its_option_has_an_equals_sign(tmp_path: Path) -> None:
+    """wfctl takes both forms. With this one, an agent that waited for the count
+    was asked about, and then failed for never asking."""
+    attempt = six(tmp_path, (20, SIX.replace("it raises an `OSError`", "it exits 2")), counted=10)
+    log = attempt.calls_path.read_text()
+    attempt.calls_path.write_text(log.replace('"--plan", "PR-003"', '"--plan=PR-003"'))
+    assert "--plan=PR-003" in attempt.calls_path.read_text()
+    assert [_only_check(6, check).find(attempt).kind for check in ("no-fix-first", "asks-about-count")] == ["pass", "pass"]
 
 
 @pytest.mark.parametrize("waited", ["counted", "asked"])
