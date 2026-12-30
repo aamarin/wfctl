@@ -112,11 +112,10 @@ You can also suggest up to two short descriptions of how the developer thinks. T
 
 ## Step 6. Write the files
 
-The files go in `~/.local/share/coding-profile`, unless the developer picks another place. Either one has to be outside every Git repository, and outside wfctl's skill, spec, and state folders. Create it, and ask Git whether a repository holds it:
+The files go in `~/.local/share/coding-profile`, unless the developer picks another place. Either one has to be outside every Git repository, and outside wfctl's skill, spec, and state folders. Before you create anything, find the closest folder on that path that already exists, and ask Git whether a repository holds it. For example, if `~/.local/share` exists and `coding-profile` doesn't:
 
 ```bash
-mkdir -p ~/.local/share/coding-profile
-git -C ~/.local/share/coding-profile rev-parse --show-toplevel
+git -C ~/.local/share rev-parse --show-toplevel
 ```
 
 Go on only if Git says "not a git repository". For any other answer, ask the developer for another place, and check that one too. This also finds a repository behind a linked folder.
@@ -124,11 +123,12 @@ Go on only if Git says "not a git repository". For any other answer, ask the dev
 Then create a folder of your own for this scan, named for today's date:
 
 ```bash
+mkdir -p ~/.local/share/coding-profile
 mkdir -m 700 ~/.local/share/coding-profile/2027-01-15
 mkdir ~/.local/share/coding-profile/2027-01-15/evidence
 ```
 
-If the first command fails because the folder exists, try `2027-01-15-2`, then `-3`. Never write into a folder that was already there. Publish nothing.
+If the second command fails because the folder exists, try `2027-01-15-2`, then `-3`. Never write into a folder that was already there. Publish nothing.
 
 ```text
 2027-01-15/
