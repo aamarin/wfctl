@@ -203,3 +203,9 @@ Each open one stands because nothing has been changed since the review. The evid
 - **PR-055 to PR-093, fixed in this plan only.** The paragraph under `From fixes` says what that means for each group, and `deferred-work.md` lists each one.
 
 Each open one stands because nothing has been changed since the review. The evidence for each is in the report.
+
+## Sign-off 2026-12-30T03:28Z
+
+- Signed off: plan.md 535863ad56446debb099d3e38e86c2c4707c83ba
+- Reason: Reviewed the consolidated corrections; no scope or architecture change
+- Reviewed copy: compared
