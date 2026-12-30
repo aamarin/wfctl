@@ -214,7 +214,7 @@ The developer gives you both files and tells you that a decision behind the prof
 4. Before you open a repository, repeat the ones in the evidence file's scope, and say that everything you read goes to the model that's running this session. Wait for a yes, even if you scanned them earlier. After a yes, follow "Read without changing anything" from its start. If there's no yes, or you can't read them, an entry can come back only as the developer's own statement.
 5. Check the decisions that are left. With at least three, propose the entry again as in step 5 of a scan. With fewer, it can come back only as the developer's own statement.
 6. If they want an entry or a description back, start `draft.md` over. Copy the current `SKILL.md` into it, or write the opening again if you deleted the file. The old draft still has everything you took out. Add only what's coming back, and then follow items 2 to 5 of "The profile" in the folder that holds their two files.
-7. For each entry that came back, update the candidates and the saved entries again, with its kind and the developer's answer in their words. The next correction starts from this list.
+7. For each entry you asked about again, update the decisions, the candidates, and the saved entries, whatever the answer was. Write the developer's answer in their words, the commit IDs still behind it, and its kind if it came back. The next correction starts from this list.
 
 This is the only time a saved profile changes. A new scan always writes to a new folder.
 
