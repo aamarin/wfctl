@@ -248,11 +248,12 @@ Written while implementing. The live sessions (C116, C118, C119, and C120) haven
 | C121 | tests/test_history_analysis.py::test_every_word_to_search_a_profile_for_is_in_the_history | shows O93. Can't fail before: it checks the search words against the finished history. Passes at 1e03e8c7 |
 | C122 | tests/test_history_analysis.py::test_each_pattern_has_the_decisions_its_result_needs | shows O97. Can't fail before: it checks the expected results against each other. Passes at 1e03e8c7 |
 | C123 | tests/test_history_analysis.py::test_the_fresh_project_works_and_reads_the_clock_itself | shows O117. Can't fail before: it checks the finished fresh project. Passes at 1e03e8c7 |
+| C124 | tests/test_history_analysis.py::test_the_documented_commands_start_no_program_a_repository_names | shows FR-002. Failed at 81788a9a: `assert {'core.fsmonitor', 'filter.planted.process', 'gpg.program'} == set()`; passes at dda9a8d2 |
 | C116 to C120 | walkthrough | not run |
 
 The history and its expected results were drafted together in a scratch folder. The failing commit has the expected results and a builder that makes empty repositories.
 
-By hand, at 297a3c70: every Git command on the skill's page ran against copies of all four repositories, including in a terminal and with `-w` and `git patch-id`. No planted program ran, and no file in any repository changed, so nothing was downloaded. The partial clone's one missing commit failed to open, as it should. An early draft put two of these commands in a table, where the escaped `|` would have made the check for a partial clone find nothing. They're in a code block now.
+By hand, at 297a3c70: every Git command on the skill's page ran against copies of all four repositories, including in a terminal and with `-w` and `git patch-id`. No planted program ran, and no file in any repository changed, so nothing was downloaded. That check covered only the six programs planted then. The security review found more, and C124 covers them. The partial clone's one missing commit failed to open, as it should. An early draft put two of these commands in a table, where the escaped `|` would have made the check for a partial clone find nothing. They're in a code block now.
 
 ### Where the made-up material differs from plan.md
 
@@ -263,6 +264,8 @@ The answer sheet is what the runs follow. Print it with `uv run python -m tests.
 3. **The developer asks for one changed word** after the first draft, so the agent has to print the text again and get a second yes (TR-087).
 4. **One of H2's six decisions is from after the developer started using AI,** so its period is AI-assisted. The other five are pre-AI.
 5. **Five patterns that nobody planted can be found.** The independent reader listed them. Showing one is fine, and saving one fails the run.
+
+6. **Five more Git settings can start a program.** `plan.md` says that only `git status` starts the program that watches files. `git show` can start it too, and a repository's settings can also make `git log` and `git show` start its signature, filter, and merge programs. The skill's two commands now fix `core.fsmonitor`, `format.pretty`, `diff.submodule`, `log.diffMerges`, and `merge.renormalize`. We tried 43 settings that name a program against 20 ways to run the commands on Git 2.43.0. None of the programs started, and leaving out any one of the five let one start. The shared project now has two of these settings. A setting in another version of Git could still get past this, as `plan.md` says in its risks.
 
 ### More checks for C117
 
