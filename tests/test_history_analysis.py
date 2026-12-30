@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
@@ -30,17 +31,34 @@ SKILL = REPOSITORY / "history_analysis" / "SKILL.md"
 RULES = REPOSITORY / "docs" / "architecture" / "scans" / "1371-evaluation.md"
 
 
-def _documented(command: str) -> list[str]:
-    """The arguments the skill's page gives `log` or `show`. They come from the
+@dataclass(frozen=True)
+class Documented:
+    """`log` or `show` the way the skill's page writes it. It comes from the
     page, so a test can't pass on options the page doesn't have."""
-    start = "GIT_ALLOW_PROTOCOL=none git --no-pager -C <repository> "
-    lines = [line.removeprefix(start) for line in SKILL.read_text(encoding="utf-8").splitlines() if line.startswith(start)]
-    [found] = [line for line in lines if command in line.split()]
-    return ["--no-pager", *found.removesuffix(" <commit>").split()]
+
+    env: dict[str, str]
+    before: tuple[str, ...]
+    after: tuple[str, ...]
+
+    def run(self, repo: Path, *options: str, path: str = "") -> str:
+        """Options and a commit go where the page puts them, and a path goes last."""
+        return git(repo, "--no-pager", *self.before, *options, *self.after, *([path] if path else []), env=self.env)
+
+    def without_settings(self) -> Documented:
+        """The same command without the settings that the page fixes."""
+        return replace(self, before=tuple(arg for arg in self.before if arg != "-c" and "=" not in arg))
+
+
+def _documented(command: str) -> Documented:
+    lines = re.findall(r"^((?:GIT_\w+=\S+ )+)git --no-pager -C <repository> (.+)$", SKILL.read_text(encoding="utf-8"), re.MULTILINE)
+    [(env, found)] = [(env, rest) for env, rest in lines if command in rest.split()]
+    words = [word for word in found.split() if word != "<commit>"]
+    end = words.index("--") if "--" in words else len(words)
+    return Documented(dict(pair.split("=", 1) for pair in env.split()), tuple(words[:end]), tuple(words[end:]))
 
 
 def _read(repo: Path, command: str, *args: str) -> str:
-    return git(repo, *_documented(command), *args, env={"GIT_ALLOW_PROTOCOL": "none"})
+    return _documented(command).run(repo, *args)
 
 
 def _where(repo: Path, commit: str) -> str:
@@ -208,7 +226,7 @@ def _repository_that_names_programs(root: Path, merge_program: bool) -> Path:
     return whole
 
 
-def _programs_started(repo: Path, options: dict[str, list[str]], merge_program: bool) -> set[str]:
+def _programs_started(repo: Path, page: dict[str, Documented], merge_program: bool) -> set[str]:
     """Show and list everything in the ways the page allows, and say which
     settings had their program started."""
     commits = git(repo, "rev-list", "--all").split()
@@ -219,7 +237,7 @@ def _programs_started(repo: Path, options: dict[str, list[str]], merge_program: 
     runs += [("show", *way, commit) for way in ways for commit in commits]
     for command, *extra in runs:
         try:
-            git(repo, *options[command], *extra, env={"GIT_ALLOW_PROTOCOL": "none"})
+            page[command].run(repo, *extra)
         except RuntimeError:
             pass  # A program that ran and answered badly can stop Git. It still left its file.
     return {left.name for left in (repo.parent / "ran").iterdir()}
@@ -234,13 +252,48 @@ def test_the_documented_commands_start_no_program_a_repository_names(tmp_path: P
     page = {command: _documented(command) for command in ("log", "show")}
     repo = _repository_that_names_programs(tmp_path / "page", merge_program)
     assert _programs_started(repo, page, merge_program) == set()
-    assert "+two" not in git(repo, *page["show"], "main~2"), "a submodule is another repository, which nobody named"
-    assert "+both" in git(repo, *page["show"], "-m", "main"), "the options still show what changed"
+    assert "+two" not in page["show"].run(repo, "main~2"), "a submodule is another repository, which nobody named"
+    assert "+both" in page["show"].run(repo, "-m", "main"), "the options still show what changed"
 
     # Without the settings the page fixes, the same commands do start programs.
-    bare = {command: [arg for arg in args if arg != "-c" and "=" not in arg] for command, args in page.items()}
+    bare = {command: documented.without_settings() for command, documented in page.items()}
     repo = _repository_that_names_programs(tmp_path / "bare", merge_program)
     assert {"core.fsmonitor", "filter.planted.process", "gpg.program"} <= _programs_started(repo, bare, merge_program)
+
+
+def test_a_file_name_in_a_repository_is_never_read_as_an_option(tmp_path: Path) -> None:
+    """Quotes stop the shell, and Git still reads a name that starts with a dash
+    as an option. A file named `--output=<path>` once made `log` overwrite that
+    path, and an ordinary clone carries such a name."""
+    mine = tmp_path / "mine.txt"
+    mine.write_text("mine\n", encoding="utf-8")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    name = f"--output={mine}"
+    (repo / name).parent.mkdir(parents=True)
+    (repo / name).write_text("theirs\n", encoding="utf-8")
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "Add a file", env=who)
+
+    shown = [_documented(command).run(repo, *extra, path=name) for command, extra in (("log", ["-p"]), ("show", ["HEAD"]))]
+    assert mine.read_text(encoding="utf-8") == "mine\n", "the name was read as an option"
+    assert all("+theirs" in text for text in shown), "the file can still be read by its name"
+
+
+def test_every_name_in_the_history_is_searched_for(tmp_path: Path) -> None:
+    """The lists were written by hand and left out 31 names, so a profile that
+    copied `list_plans()` would have passed. Argument names are left out, since
+    each one is an ordinary word."""
+    example = build(tmp_path)
+    names = set()
+    for repo in (example.almanac, example.billing):
+        changes = _read(repo, "log", "-p", "--format=")
+        for form in (r"^[+-] *(?:def|class) (\w+)", r"^[+-]([A-Z][A-Z_]+) =", r"^[+-] +self\.(\w+) ="):
+            names |= set(re.findall(form, changes, re.MULTILINE))
+    listed = {word.lower() for word in (*DISTINCTIVE, *COMMON)}
+    assert {name for name in names if name.lower() not in listed and not name.startswith("__")} == set()
 
 
 def test_every_word_to_search_a_profile_for_is_in_the_history(tmp_path: Path) -> None:
