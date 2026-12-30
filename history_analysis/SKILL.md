@@ -199,7 +199,7 @@ At the end, tell the developer where both files are, and that they need to keep 
 
 The developer gives you both files and tells you that a decision behind the profile wasn't theirs.
 
-1. Use the evidence file to find every entry that rests on that decision.
+1. Use the evidence file to find every entry that rests on that decision. That includes a description of how they think, if all the guidance it explains is coming out.
 2. Take those entries out of `SKILL.md` right away, and say which ones you took out. Don't ask first. Guidance that rests on someone else's decision is no longer active, and taking it out adds nothing new. Change nothing else.
 3. Update the evidence file: who made the decision, and that it no longer counts.
 4. Check the decisions that are left. With at least three, propose the entry again as in step 5. With fewer, it can come back only as the developer's own statement.
