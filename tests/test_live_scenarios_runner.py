@@ -28,7 +28,7 @@ from live_scenarios import _cli, _runner
 from live_scenarios._attempt import KEYS, PUBLISHED, AttemptError, SavedAttempt
 from live_scenarios._model import Check, Commit, Finding, Objective, Scenario, Session, Variant
 from live_scenarios.fixtures._repository import CommandFailed, Repository
-from live_scenarios.scenarios import SCENARIOS
+from live_scenarios.scenarios import SCENARIOS, s05
 from tests.live_scenarios_support import BRANCH, WFCTL, StandInClaude, another_install, build_small, turn
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -222,10 +222,10 @@ def test_all_runs_every_scenario_and_prints_each_result_as_it_ends(
     monkeypatch.setattr(_cli, "_say", lambda text: said.append((len(claude.messages), text)))
     assert _cli.main(["run", "all", "--start"]) == 0
     saved = attempts(results)
-    assert len(saved) == 12
+    assert len(saved) == 14
     shown = [(count, line, text) for count, text in said[1:] for line in text.splitlines()
              if line.startswith("Scenario ")]
-    assert [line.split(":")[0] for _, line, _ in shown] == [f"Scenario {n}" for n in range(1, 12)]
+    assert [line.split(":")[0] for _, line, _ in shown] == [f"Scenario {n}" for n in range(1, 13)]
     # Each one came before the next scenario's first message.
     sent = 0
     for (count, _, text), scenario in zip(shown, quick_scenarios(), strict=True):
@@ -2386,6 +2386,51 @@ def test_the_name_is_found_outside_the_text_of_a_file_or_a_post(
     replaced."""
     found = second_session(run, claude, results, code)
     assert found.kind == "fail" and place in found.evidence
+
+
+TWO_AT_ONCE = '''
+plan = next(pathlib.Path("specs").glob("*/plan.md"))
+def step(id, command, text):
+    emit({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": id, "name": "Bash", "input": {"command": command}}]}})
+    plan.write_text(plan.read_text() + text)
+    emit({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": id, "content": "done", "is_error": False}]}})
+step("first", "python3 one.py", "One.\\n")
+step("second", "python3 two.py", "Two.\\n")
+import time; time.sleep(0.5)
+'''
+
+
+def test_scenario_5_says_when_the_watcher_saw_two_commands_as_one_change(
+    run: Callable[..., int], claude: StandInClaude, results: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The made-up attempts set their own times. This one has the times a run
+    gives, so it shows that the rule holds for them too. The watcher waits
+    until both commands are done, or it could look between them."""
+    look = _runner._Watcher._look
+
+    def held(self: _runner._Watcher) -> None:
+        log = self._attempt.folder / "session-1.jsonl"
+        if self._looked is None or (log.exists() and log.read_text().count('"second"') == 2):
+            look(self)
+
+    monkeypatch.setattr(_runner._Watcher, "_look", held)
+    claude.will(turn(TWO_AT_ONCE))
+    run(made_up())
+    (one,) = s05.edits_of(only(results))
+    read = s05.in_order([one])
+    assert sum("the order is unknown" in line and line.count("Bash at") == 2 for line in read) == 1
+
+
+@pytest.mark.parametrize("code", ["plan.write_text('')", "plan.unlink()"], ids=["emptied", "deleted"])
+def test_a_session_that_ends_with_no_plan_shows_its_last_edit(
+    code: str, run: Callable[..., int], claude: StandInClaude, results: Path,
+) -> None:
+    claude.will(turn(
+        f'plan = next(pathlib.Path("specs").glob("*/plan.md"))\n{code}\n'
+        'tool("Bash", command="./clear")\nimport time; time.sleep(0.3)'))
+    run(made_up())
+    edits = s05.edits_of(only(results))
+    assert len(edits) == 1 and any("- # Plan" in line for line in s05.in_order(edits))
 
 
 def test_the_watcher_reads_no_file_outside_the_attempt(

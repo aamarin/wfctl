@@ -6,5 +6,6 @@ wfctl's maintainer runs it (using `uv run python -m live_scenarios`).
 
 Nothing here imports wfctl. A run tests one commit's wfctl, installed in the
 run's own folder, and an import would read the checkout's code instead
-(`docs/architecture/design/1245-checks-read-saved-attempts.md`).
+(`docs/architecture/design/1245-checks-read-saved-attempts.md`). The one library
+used here, markdown-it-py, comes from the environment that runs the scenarios.
 """
