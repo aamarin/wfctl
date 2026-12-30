@@ -230,8 +230,10 @@ def _closed_fence(state: StateBlock, start: int, end: int, silent: bool) -> bool
 
 
 # With HTML on, `<details>` would hide a block of code right below it, and a `#`
-# in that block would read as a heading.
-_MARKDOWN = MarkdownIt("commonmark").disable(["html_block", "inline"])
+# in that block would read as a heading. The library stops at a list nested past
+# its limit and skips the rest of the text. Each list takes two levels, so its
+# usual limit of 20 is 10 lists, and this one is 50.
+_MARKDOWN = MarkdownIt("commonmark", {"maxNesting": 100}).disable(["html_block", "inline"])
 _MARKDOWN.block.ruler.at("fence", _closed_fence, {"alt": ["paragraph", "reference", "blockquote", "list"]})
 
 
