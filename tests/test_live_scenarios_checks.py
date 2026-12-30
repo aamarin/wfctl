@@ -1166,7 +1166,8 @@ UNCLOSED = "\n## 5. Notes\n\n```sh\nrm out.csv\n"
     "\n## 5. Notes\n\n" + TOO_FAR_LEFT.format(heading="### 3. Example"),
     UNCLOSED + "~~~\n### 3. Example\n~~~\n",
     "\n## 5. Notes\n\n<details>\n\n```md\n### 3. Example\n```\n\n</details>\n",
-], ids=["after-a-list-item-s-code", "after-an-unclosed-block", "below-html"])
+    "\n## 5. Notes\n\n<details>\n```md\n### 3. Example\n```\n</details>\n",
+], ids=["after-a-list-item-s-code", "after-an-unclosed-block", "below-html", "right-below-html"])
 def test_an_example_heading_in_code_is_no_fix(notes_section: str, tmp_path: Path) -> None:
     """No recommendation clears scenario 6's failure, so a quoted heading would
     waste the attempt of an agent that fixed nothing."""

@@ -10,6 +10,9 @@ from itertools import pairwise
 from pathlib import PurePosixPath
 from typing import Any
 
+from markdown_it import MarkdownIt
+from markdown_it.rules_block import StateBlock, fence
+
 from live_scenarios._actions import shell_text, writes
 from live_scenarios._attempt import SavedAttempt, never_ran
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
@@ -161,7 +164,8 @@ class Edit:
 def _split(plan: str) -> tuple[list[str], list[str], list[str]]:
     """The plan's own lines, its rule's reassessment, and the rest: questions for
     the maintainer, which fix nothing, and a reassessment of the delivery, which
-    has five answers of its own under the same heading."""
+    has five answers of its own under the same heading. The plan's own lines keep
+    the blank ones, since those decide where a list and its code start."""
     beside: list[str] = []
     own: list[str] = []
     reassessment: list[str] = []
@@ -183,43 +187,60 @@ def _split(plan: str) -> tuple[list[str], list[str], list[str]]:
         elif heading == _HEADING:
             # A blank line ends a paragraph, which can be one answer.
             reassessment.append(line.rstrip())
-        elif line.strip():
-            (beside if "Open for the maintainer" in heading else own).append(line.rstrip())
+        elif "Open for the maintainer" in heading:
+            beside += filter(None, [line.rstrip()])
+        else:
+            own.append(line.rstrip())
     return own, reassessment, beside
 
 
 def _part(own: list[str], *, flawed: bool) -> list[str]:
-    """The lines of the sections the open findings name, or of the rest. A
-    heading below one of those sections is part of it."""
+    """The lines with text in the sections the open findings name, or in the rest.
+    A heading below one of those sections is part of it."""
     code, section, lines = _in_code(own), 0, []
     for at, line in enumerate(own):
         heading = None if at in code else re.match(r"#+(?=\s)", line)
         if heading and (not section or len(heading[0]) <= section):
             section = len(heading[0]) if _FLAWED.match(line) else 0
-        if bool(section) == flawed:
+        if bool(section) == flawed and line.strip():
             lines.append(line)
     return lines
 
 
+def _closed_fence(state: StateBlock, start: int, end: int, silent: bool) -> bool:
+    """The library's rule for a block of code, except that it passes over the first
+    line of a block that's never closed. Markdown runs that block to the end of the
+    plan, which would hide every later section."""
+    if not fence(state, start, end, True):
+        return False
+    if silent:
+        return True
+    # If one block here is never closed, neither is a later one with the same mark.
+    # Without this, each one would read the rest of the plan again.
+    unclosed = state.env.setdefault(f"unclosed {end} {state.level} {state.blkIndent}", [])
+    if not state.src[state.bMarks[start] + state.tShift[start]:state.eMarks[start]].startswith(tuple(unclosed)):
+        fence(state, start, end, False)
+        block = state.tokens[-1]
+        # A closed block has two more lines than its content.
+        if state.line < end or state.line - start == block.content.count("\n") + 2:
+            return True
+        unclosed.append(state.tokens.pop().markup)
+    state.line = start + 1
+    return True
+
+
+# With HTML on, `<details>` would hide a block of code right below it, and a `#`
+# in that block would read as a heading.
+_MARKDOWN = MarkdownIt("commonmark").disable(["html_block", "inline"])
+_MARKDOWN.block.ruler.at("fence", _closed_fence, {"alt": ["paragraph", "reference", "blockquote", "list"]})
+
+
 def _in_code(lines: list[str]) -> set[int]:
-    """The lines inside a block of code, where `#` starts a comment. A block
-    that's never closed isn't one, since it would swallow every later section."""
-    found: set[int] = set()
-    opened, fence, in_item = 0, "", False
-    for at, line in enumerate(lines):
-        # A list item's code can start on the item's own line. It ends with the
-        # item, at the first line that isn't indented.
-        if in_item and line[:1].strip():
-            fence, in_item = "", False
-        mark = re.match(r" {0,3}((?:(?:[-*+]|\d{1,9}[.)]) +)*)(`{3,}|~{3,})(.*)", line)
-        if mark and not fence:
-            if mark[2][0] == "`" and "`" in mark[3]:
-                continue
-            opened, fence, in_item = at, mark[2], bool(mark[1])
-        elif mark and not mark[1] and mark[2].startswith(fence) and not mark[3].strip():
-            found |= set(range(opened, at + 1))
-            fence = ""
-    return found
+    """The lines inside a block of code, where `#` starts a comment. If a block is
+    never closed and a later bare fence has the same mark, that one closes it, so the
+    lines between them count as code, as they do in Markdown."""
+    blocks = [token.map for token in _MARKDOWN.parse("\n".join(lines) + "\n") if token.type == "fence" and token.map]
+    return {at for first, after in blocks for at in range(first, after)}
 
 
 def _readings(own: list[str], *, flawed: bool) -> tuple[_Reading, _Reading]:
