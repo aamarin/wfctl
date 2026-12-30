@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: evidence-and-derivation, design-method, install-and-drift, consumer-repo
 ---
@@ -148,3 +148,4 @@ The user decides when a smaller panel is acceptable, through an approved overrid
 
 - 2026-12-30  proposed    — #1488 level 2. The maintainer approved the reviewer minimum, then added the refusal when the trunk can't be read, and asked for the rubric's text to be covered too
 - 2026-12-30  proposed    — revised after the maintainer approved the direction. A missing required reviewer stops the review, and a plugin's rubric runs as unverified. T17, L6, and L7 are new
+- 2026-12-30  accepted    — approved at the permission prompt · drawing drawings/review-panel-from-trunk-data-flow.svg sha256:e5e6ea044cb8

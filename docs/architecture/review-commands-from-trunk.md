@@ -161,3 +161,4 @@ an arrow ending in x is a value wfctl doesn't accept from the branch.
   can't remove a reviewer or change a rubric, a missing required reviewer stops
   the review, and a clone with no trusted trunk is refused. Commands still come
   only from the trunk
+- 2026-12-30  accepted    — approved at the permission prompt
