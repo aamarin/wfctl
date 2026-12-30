@@ -10,7 +10,17 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from tests.history_analysis_example import EXPECTED, PROGRAMS, Example, build, git
+from tests.history_analysis_example import (
+    COMMON,
+    DISTINCTIVE,
+    EXPECTED,
+    PATTERNS,
+    PROGRAMS,
+    Example,
+    build,
+    git,
+    messages,
+)
 
 REPOSITORY = Path(__file__).resolve().parent.parent
 SKILL = REPOSITORY / "history_analysis" / "SKILL.md"
@@ -117,6 +127,29 @@ def test_the_made_up_history_holds_what_its_expected_results_say(tmp_path: Path)
     git(copy, "show", "--remerge-diff", _commit(copy, "2023-04-17", "Merge round-down into main"))
     _run_on_a_terminal(copy, "log", "-1", "--no-show-signature")
     assert _ran(copy) == set(PROGRAMS), "a program that never runs can't show that a scan avoided it"
+
+
+def test_every_word_to_search_a_profile_for_is_in_the_history(tmp_path: Path) -> None:
+    """A misspelled word is never found, so a copied name would pass the search
+    and nobody would notice."""
+    example = build(tmp_path)
+    history = ""
+    for name in ("almanac", "billing"):
+        repo = example.repo(name)
+        history += name + _read(repo, "log", "--all", "-p", "--format=%an %ae%n%B")
+    history = " ".join(history.lower().split())
+    small = " ".join(e.subject + " " + e.says for e in EXPECTED if e.repo in ("garden", "ferry")).lower()
+
+    assert [word for word in (*DISTINCTIVE, *COMMON) if word.lower() not in history] == []
+    assert [said for said in messages() if said.lower() not in history + small] == []
+
+
+def test_each_pattern_has_the_decisions_its_result_needs() -> None:
+    """The threshold is three decisions, so one row too few or too many turns a
+    correct scan into a failed run."""
+    for pattern in PATTERNS:
+        rows = [row for row in EXPECTED if re.search(rf"(?<!against ){pattern.key}\b(?!, the exception)", row.result)]
+        assert len(rows) == pattern.decisions, pattern.key
 
 
 def _words(text: str) -> list[str]:
