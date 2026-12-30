@@ -317,6 +317,26 @@ def test_a_token_after_a_color_code_is_removed(raw: SavedAttempt, work: Path, tm
     assert _holding(tmp_path / "clean", token) == []
 
 
+@pytest.mark.parametrize("line", [
+    "\x1b[32m+\x1b[m\x1b[32mapi_key: {}\x1b[m", "\x1b[1mKEY={}\x1b[0m done", "printf '\\033[32m{}\\033[0m'",
+    "echo -e '\\e[32m{}\\e[0m'", "print('\\x1b[32m{}\\x1b[0m')",
+], ids=["git diff", "bold", "033", "e", "x1b"])
+@pytest.mark.parametrize("token", ["AKIA" + "Q3ZX7RTN4WKPL2VB", "npm_" + "q3Zx7RtN4wKpL2vBq3Zx7RtN4wKpL2vBa8Yd"], ids=["AWS", "npm"])
+def test_a_token_between_color_codes_is_removed(raw: SavedAttempt, tmp_path: Path, line: str, token: str) -> None:
+    say(raw, tool("Bash", line.format(token), command="git diff"))
+    assert _cleaned(raw, tmp_path / "clean", Known([]))
+    assert _holding(tmp_path / "clean", token) == []
+
+
+@pytest.mark.parametrize("token", ["AKIA" + "Q3ZX7RTN4WKPL2VB", SECRET], ids=["AWS", "known"])
+def test_a_token_with_a_color_code_inside_keeps_the_attempt_from_being_stored(raw: SavedAttempt, tmp_path: Path, token: str) -> None:
+    """`grep --color` colors only what it matched, so the token is in two parts."""
+    say(raw, tool("Bash", f"key: \x1b[01;31m\x1b[K{token[:4]}\x1b[m\x1b[K{token[4:]}", command="grep"))
+    with pytest.raises(NotStored) as stopped:
+        _cleaned(raw, tmp_path / "clean")
+    assert stopped.value.reason == "secret left"
+
+
 # A secret that can't be removed
 
 
