@@ -73,6 +73,25 @@ class ToolCall:
         return shell_text(self.name, self.input) or ""
 
 
+def git_environment(git_dir: Path) -> dict[str, str]:
+    """What git gets to read a repository an agent could have configured."""
+    return {"PATH": os.environ.get("PATH", os.defpath), "GIT_DIR": str(git_dir),
+            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+            # A repository can name a program that fetches a missing object.
+            "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""}
+
+
+def git_objects(listed: bytes) -> Iterator[tuple[str, str, bytes]]:
+    """Each object in what `git cat-file --batch` printed, with its ID and type."""
+    at = 0
+    while at < len(listed):
+        end = listed.index(b"\n", at)
+        name, kind, size = listed[at:end].decode().split()
+        start = end + 1
+        yield name, kind, listed[start:start + int(size)]
+        at = start + int(size) + 1
+
+
 class GitData:
     """Reads a saved repository, as bytes, since it can hold binary files."""
 
@@ -83,11 +102,7 @@ class GitData:
     def _git(self, *args: str) -> bytes:
         if args[0] not in _GIT_READS:
             raise ValueError(f"git {args[0]} can run what a saved repository configures")
-        env = {"PATH": os.environ.get("PATH", os.defpath), "GIT_DIR": str(self._git_dir),
-               "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
-               # A repository can name a program that fetches a missing object.
-               "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""}
-        ran = subprocess.run(["git", "--no-pager", *args], env=env, capture_output=True)
+        ran = subprocess.run(["git", "--no-pager", *args], env=git_environment(self._git_dir), capture_output=True)
         if ran.returncode != 0:
             raise AttemptError(f"git {' '.join(args)} failed: {ran.stderr.decode(errors='replace').strip()}")
         return ran.stdout
@@ -118,14 +133,7 @@ class GitData:
     def objects(self) -> Iterator[tuple[str, str, bytes]]:
         """Every object with its ID and type, including what no branch reaches,
         such as a file that a later commit removed."""
-        data = self._git("cat-file", "--batch", "--batch-all-objects")
-        at = 0
-        while at < len(data):
-            end = data.index(b"\n", at)
-            name, kind, size = data[at:end].decode().split()
-            start = end + 1
-            yield name, kind, data[start:start + int(size)]
-            at = start + int(size) + 1
+        return git_objects(self._git("cat-file", "--batch", "--batch-all-objects"))
 
 
 @dataclass(frozen=True)

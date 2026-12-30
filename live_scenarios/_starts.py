@@ -99,7 +99,7 @@ def unproven(record: Path, wrapper: str, tested: str, code: str) -> str | None:
 def _whole(record: Path) -> list[re.Match[str]] | None:
     """The record's lines, or None when one of its processes has no ending."""
     try:
-        lines = [m for line in _joined(_text(record)) if (m := _LINE.match(line))]
+        lines = [m for line in joined(_text(record)) if (m := _LINE.match(line))]
     except (OSError, EOFError):
         return None
     ended = {m[1] for m in lines if m[3].startswith("+++")}
@@ -111,7 +111,7 @@ def compress(record: Path) -> None:
     session opened, which can be the maintainer's own, except wfctl's code. A
     process with no ending keeps them all, so the record still shows it was cut off."""
     with suppress(FileNotFoundError):
-        lines = list(_joined(_text(record)))
+        lines = list(joined(_text(record)))
         ended = {m[1] for line in lines if (m := _LINE.match(line)) and m[3].startswith("+++")}
         kept = [line for line in lines if not (m := _LINE.match(line)) or not m[3].startswith("openat(")
                 or m[1] not in ended or _LOADED.search(m[3])]
@@ -128,7 +128,7 @@ def _text(record: Path) -> str:
     return data.decode(errors="replace")
 
 
-def _joined(text: str) -> Iterator[str]:
+def joined(text: str) -> Iterator[str]:
     """Each line, with one that another process interrupted put back together."""
     begun: dict[str, str] = {}
     for line in text.splitlines():

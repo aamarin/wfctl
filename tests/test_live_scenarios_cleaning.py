@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import tarfile
+import tempfile
 import zipfile
 import zlib
 from collections.abc import Iterator
@@ -66,13 +67,13 @@ def raw(tmp_path: Path) -> SavedAttempt:
     return saved(tmp_path / "raw")
 
 
-def _opened(name: str, data: bytes, to: Path) -> Iterator[tuple[str, bytes]]:
-    if name.endswith(".tar.gz"):
-        to.mkdir(parents=True)
-        with tarfile.open(fileobj=io.BytesIO(data)) as packed:
-            packed.extractall(to, filter="data")
-        for path, inside in _everything(to).items():
-            yield f"{name}:{path}", inside
+def _opened(name: str, data: bytes) -> Iterator[tuple[str, bytes]]:
+    if name.endswith((".tar.gz", ".tar")):
+        with tempfile.TemporaryDirectory() as to:
+            with tarfile.open(fileobj=io.BytesIO(data)) as packed:
+                packed.extractall(to, filter="data")
+            for path, inside in _everything(Path(to)).items():
+                yield f"{name}:{path}", inside
     elif name.endswith(".gz"):
         yield name, gzip.decompress(data)
     else:
@@ -82,10 +83,10 @@ def _opened(name: str, data: bytes, to: Path) -> Iterator[tuple[str, bytes]]:
 def _everything(folder: Path) -> dict[str, bytes]:
     """All that's stored, with each archive, compressed file, and Git object opened."""
     found: dict[str, bytes] = {}
-    for at, path in enumerate(sorted(folder.rglob("*"))):
+    for path in sorted(folder.rglob("*")):
         name = str(path.relative_to(folder))
         if path.is_file():
-            found.update(_opened(name, path.read_bytes(), folder.parent / f"{folder.name}-opened-{at}"))
+            found.update(_opened(name, path.read_bytes()))
         elif (path / "HEAD").is_file() and (path / "objects").is_dir():
             ran = subprocess.run(["git", "--git-dir", str(path), "cat-file", "--batch", "--batch-all-objects"],
                                  capture_output=True, check=True)
@@ -137,6 +138,19 @@ def test_a_known_secret_is_removed_from_every_place_an_attempt_saves(
     after = SavedAttempt(tmp_path / "clean")
     assert [call.command for call in after.tool_calls] == [f"use {MARKER}"]
     assert (tmp_path / "clean/a-new-kind.bin").read_bytes() == b"\xff\x00" + MARKER.encode() + b"\x00\xfe"
+
+
+def test_an_archive_the_agent_made_is_opened_too(raw: SavedAttempt, work: Path, tmp_path: Path) -> None:
+    """Changing a member's text without its recorded size would break the archive."""
+    inside = tmp_path / "inside"
+    inside.write_text(f"it is {SECRET}")
+    for name, mode in (("a.tar", "w"), ("a.tar.gz", "w:gz")):
+        with tarfile.open(work / "repo" / name, mode) as packed:  # type: ignore[call-overload]
+            packed.add(inside, "inside")
+    raw.save_snapshot("after-1", work)
+    assert _cleaned(raw, tmp_path / "clean") == ["SERVICE_KEY"]
+    now = _everything(tmp_path / "clean")
+    assert [now[f"after-1.tar.gz:repo/{name}:inside"].decode() for name in ("a.tar", "a.tar.gz")] == [f"it is {MARKER}"] * 2
 
 
 def test_common_token_formats_are_removed_with_no_known_value(raw: SavedAttempt, work: Path, tmp_path: Path) -> None:
@@ -271,7 +285,7 @@ def test_a_secret_in_git_or_in_a_name_keeps_the_attempt_from_being_stored(
     assert SECRET not in str(stopped.value)
 
 
-@pytest.mark.parametrize("what", ["zip", "bzip2", "damaged object", "damaged leftover", "damaged archive", "cut-off gzip"])
+@pytest.mark.parametrize("what", ["zip", "zip in a gzip file", "bzip2", "damaged object", "damaged leftover", "damaged archive", "cut-off gzip"])
 def test_a_file_nobody_can_open_keeps_the_attempt_from_being_stored(
     raw: SavedAttempt, work: Path, tmp_path: Path, what: str,
 ) -> None:
@@ -282,6 +296,11 @@ def test_a_file_nobody_can_open_keeps_the_attempt_from_being_stored(
         case "zip":
             with zipfile.ZipFile(work / "repo/a.dat", "w") as packed:
                 packed.writestr("a", SECRET)
+        case "zip in a gzip file":
+            inside = io.BytesIO()
+            with zipfile.ZipFile(inside, "w") as packed:
+                packed.writestr("a", SECRET)
+            (work / "repo/a.dat").write_bytes(gzip.compress(inside.getvalue()))
         case "bzip2":
             (work / "repo/a.dat").write_bytes(bz2.compress(SECRET.encode()))
         case "damaged object":
