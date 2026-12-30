@@ -12,9 +12,9 @@ An earlier evaluation of Parable, a Bash parser written in Python, is delivered 
 - Safety: the protected commands were only parsed or passed to the guard as input. Checks in a real shell used a harmless stand-in program in an empty folder.
 - Detail: the scripts, commands, and results are in the branch's state folder, under `comparison-kit`. "How to repeat it" lists the commands.
 
-**We recommend moving the approval check into the protected commands, and no longer reading shell text to protect them.** When the user approves a command at Claude Code's prompt, the guard would leave a one-time approval for those exact arguments. The command would refuse to run for an agent that has no matching approval. In a prototype, this stopped every wrapped form that ran, without reading any command text.
+**We recommend moving the approval check into the protected commands, and no longer reading shell text to protect them.** When the user approves a command at Claude Code's prompt, the guard would leave a one-time approval for those exact arguments. The command would refuse to run for an agent that has no matching approval. In a prototype, this stopped all 15 wrapped forms we tried in Bash and zsh, without reading any command text. It didn't stop a command sent to a tmux session that was already running, so the guard would keep a short text check for tools that start a command outside the agent's own shell.
 
-Reading text would remain for two jobs: opening or merging a PR, and writing to another worktree. We don't recommend adopting a parser for those yet.
+Beyond that short check, reading text would remain for two jobs: opening or merging a PR, and writing to another worktree. We don't recommend adopting a parser for those yet.
 
 Before anything is built, one short session in Claude Code has to confirm how its prompt behaves. Finding 5 lists what to check.
 
@@ -26,8 +26,8 @@ Before anything is built, one short session in Claude Code has to confirm how it
 | B | Today's rules with a parser in place of the hand-written splitting | Resolved (finding 2) |
 | C | Keeping both readers permanently | Resolved: dropped (finding 3) |
 | D | A short list of safe programs instead of a growing list of dangerous forms | Resolved (finding 3) |
-| E | A check at the point where each protected action takes effect | Resolved on paper for every operation, and with prototypes for approvals and review notes (findings 4 and 5) |
-| F | The combined design | Resolved: it's the recommendation. Its parts were tested separately, not together |
+| E | A check at the point where each protected action takes effect | Resolved on paper for every operation (finding 4). Prototypes covered approvals and review notes (finding 5). Deferred: a run inside Claude Code |
+| F | The combined design | Deferred: it's the recommendation, but its parts were tested separately, so it has no score on the shared commands |
 | G | Parable, tree-sitter-bash, bashlex, and mvdan/sh | Resolved (finding 6) |
 | H | Dippy, Claude Code, Codex, and OpenCode | Resolved from source and documentation (finding 7) |
 | I | Upkeep: past fixes and new variations | Resolved, with the measured and estimated figures kept apart (finding 8) |
@@ -48,7 +48,7 @@ It also refused four of this session's own commands as approvals, and none of th
 
 #### 2. A parser alone doesn't reduce false refusals
 
-We kept today's rules and replaced only the code that splits a command into words, using `shfmt`.
+We kept today's rules and replaced only the code that splits a command into words. The table uses `shfmt`.
 
 | Commands | Today: missed | Swapped: missed | Today: harmless refused | Swapped: harmless refused |
 | --- | --- | --- | --- | --- |
@@ -61,6 +61,8 @@ The existing rules carry over well. Of the 1,345 different calls that the guard'
 
 1. About 16 come from the reading. Half of those are zsh forms, and most of the rest are nested commands that our throwaway adapter didn't pass on.
 2. About 8 come from rules that depend on how today's code splits text, or from tests that expect a harmless dry run to be refused.
+
+These counts come from the second version of the adapter that feeds the parser's facts to today's rules. The first version failed on 84 calls because the rules read some words twice, and it missed 48. With the second version, Parable changed 63 answers and tree-sitter-bash changed 55. We didn't sort those.
 
 The false refusals stay because the rules cause them, not the splitting. This means that replacing only the parser would cost a migration and leave the daily problem in place.
 
@@ -77,7 +79,9 @@ We then wrote new rules around one idea. If a command mentions a protected opera
 | New rules with `shfmt`, Parable, or tree-sitter-bash | 3 of 90 | 8 of 80 |
 | Refuse when either today's guard or the new rules do | 0 of 90 | 20 of 80 |
 
-Each row ran once on the unseen commands. The rules were frozen by hash before that run. The swapped version ran after it, with its code unchanged.
+Each row ran once on the unseen commands. The new rules were frozen by hash before that run, and the run is logged. The run with only the parser replaced came later and wasn't logged or hashed.
+
+Four of the harmless commands had labels we'd marked as open to question before any run. Without them, today's guard refuses 17 of 76, and the new rules refuse 8 of 76.
 
 All three parsers gave the same answer on every unseen command. The 3 misses each wrote to a protected place through a relative folder or a variable. Of the 8 false refusals, 3 were commands that copy or read from another worktree, and 2 were Python snippets that only print.
 
@@ -99,7 +103,7 @@ The new rules are a real improvement, but they're still rules about text. They t
 
 GitHub can't close the gap for notes. Its documented rules cover branches and tags, not notes refs, and the agent uses the maintainer's own token, so GitHub can't tell them apart.
 
-#### 5. A one-time approval stopped every wrapped form that ran
+#### 5. A one-time approval stopped the wrapped forms we tried, except through tmux
 
 We tested this with a stand-in program, because the real commands are only for a person to run. The stand-in refuses when Claude Code's marker is in its environment and no approval matches its exact arguments.
 
@@ -111,7 +115,15 @@ We tested this with a stand-in program, because the real commands are only for a
 | The plain command with a matching approval | Ran | Ran |
 | Different arguments with the same approval | Stopped | Stopped |
 
-Removing the marker on purpose gets past the check. The accepted record already leaves out an agent that hides what it runs, and today's `CLAUDECODE` check has the same limit.
+The check depends on Claude Code's marker, `CLAUDECODE`, and some tools start a command without it. wfctl already requires a terminal when the marker is missing, so we tested the stand-in with that rule added:
+
+| How the marker was lost | Result with the terminal rule |
+| --- | --- |
+| The environment was cleared, as `sudo` and `ssh` usually do | Stopped |
+| The environment was cleared, and `script` supplied a terminal | Ran |
+| The command was sent to a tmux session started without the marker | Ran |
+
+We didn't run `sudo` or `ssh` themselves. An agent could use tmux without meaning to hide anything, so the guard should keep refusing a protected command that is passed to tmux, workmux, `script`, `sudo`, or `ssh`. That list would need upkeep, but it's much shorter than today's. Removing the marker on purpose also gets past the check. The accepted record already leaves out an agent that hides what it runs.
 
 This also changes one statement in that record, `prompt-approves-person-commands.md`. It says wfctl can't determine whether the user approved a run. With the one-time approval, wfctl would know that the plain command went to the prompt.
 
@@ -132,9 +144,9 @@ We compared each parser with Bash on whether 753 commands are valid.
 
 | Parser | Disagreed with Bash | Middle time per decision | License | Distribution |
 | --- | --- | --- | --- | --- |
-| mvdan/sh, through `shfmt` | 6 | 4.3 ms, reading as Bash and as zsh | BSD-3-Clause | A separate program. A PyPI package wraps it, with no build for musl Linux |
+| mvdan/sh, through `shfmt` | 6 | 4.3 ms, reading as Bash and as zsh | BSD-3-Clause | A separate program. Last change in December 2026, with 22 open issues. A PyPI package wraps it, with no build for musl Linux |
 | Parable | 5 | 0.8 ms | MIT | One Python file to copy in. Last change in March 2026 |
-| tree-sitter-bash | 8 | 0.3 ms | MIT | Compiled packages for macOS, Windows, and most Linux. We found no `tree-sitter` build for musl Linux on ARM |
+| tree-sitter-bash | 8 | 0.3 ms | MIT | Compiled packages for macOS, Windows, and most Linux. Last change in September 2026, with 110 open issues. We found no `tree-sitter` build for musl Linux on ARM |
 | bashlex | 78 | Not measured | GPLv3+ | Dropped, since its license rules it out and it rejects valid commands |
 
 Today's guard has a middle time of 1.7 ms on the same commands. Each process used about 30 MB. A 100 KB commit message took today's guard 1.3 seconds and the prototypes 0.2 to 0.6 seconds. The machine's load was 4 during these timings.
@@ -156,11 +168,12 @@ None of them checks whether a branch was reviewed, protects review notes, or rec
 
 These figures were measured:
 
-1. Since 2026-09-01, 41 commits have changed the two guard files. They added 4,476 lines and removed 591.
-2. About 84% of the commands in the review check's tests, 890 of 1,058, are about approvals, settings, or review notes.
-3. Of the 37 commits that added guard tests still in use, the new rules give the right answer for every command in 26. The rules were tuned on many of these commands, so this count favors them.
+1. Since 2026-09-01, 41 commits have changed the two guard files. They added 4,476 lines and removed 596.
+2. About 84% of the commands in the review check's tests, 890 of 1,058, are about approvals, settings, or review notes. A text pattern sorted them.
+3. Of the 37 commits that added guard tests still in use, the new rules give the same answer as today's guard for every command in 26, apart from 8 commands where we think today's answer is wrong. The rules were tuned on many of these commands, so this count favors them. Of the other 11 commits, 2 differ only because we scored the rules as if Claude Code were in auto mode. The other 9 would need rule changes for 27 commands, mostly ones that run text a commit message had just stored.
 4. For run 015 of #937, the new rules refuse 28 of 34. The other 6 pass a value to `cp` or `ls`, which never runs it, so letting them through is correct.
-5. We wrote 10 variations of the forms in #965, #980, and #985. Today's guard refuses 7, and the new rules refuse 4.
+5. On #1154's 11 commands, today's guard misses all 11 and the new rules miss none. On the 29 harmless commands shared with #1245 and #1424, both refuse none. The rules were tuned on both groups.
+6. We wrote 10 variations of the forms in #965, #980, and #985. Today's guard refuses 7, and the new rules refuse 4.
 
 These are estimates:
 
@@ -177,16 +190,19 @@ We can't say how many review rounds or tokens this would save, because no approa
 
 | | Today's guard | New rules with a parser | One-time approval, with today's PR and worktree checks |
 | --- | --- | --- | --- |
-| Commands built at run time | Mostly missed when the name is built | Mostly missed when the name is built | Stopped for approvals. Missed for PRs and worktrees |
+| Missed, on the unseen commands | 0 of 90 | 3 of 90 | Not measured |
+| Commands built at run time | Some refused, some missed | Some refused, some missed | Stopped for approvals. The same as today for PRs and worktrees |
 | Bash and zsh | Rules for each zsh form | Both only with `shfmt` | The same in both for approvals |
 | If it fails | Refuses, and says to stop and ask | Refuses any mention of a protected command | The command refuses to run |
 | New dependency | None | A parser | None. Git 2.28 or later for the hook |
 | Risk in the change | None | Every rule is rewritten at once, or two readers run side by side | The new check is added before any text check is removed |
 | Interruptions | 20 of 80 harmless unseen commands refused | 8 of 80 | 8 of 80 if the text checks for approvals, settings, and notes are removed. This is an estimate |
 
+If we designed this today, we wouldn't build a general shell reader. We'd check each action where it takes effect, use the agent host's prompt as the evidence that a person agreed, and read command text only where neither can help.
+
 ### What each approach still gets wrong
 
-1. **The recommendation** doesn't stop an agent that hides the marker, writes its own approval, or turns off Git's hooks. It leaves today's false refusals for PR and worktree commands in place, which were 8 of 28 on the unseen commands. It doesn't cover the review settings file until `review start` checks who wrote it. In the unseen commands, 9 of the 13 that change the settings write that file directly.
+1. **The recommendation** needs a short list of tools that start a command elsewhere, such as tmux. It doesn't stop an agent that hides the marker, writes its own approval, or turns off Git's hooks. It leaves today's false refusals for PR and worktree commands in place, which were 8 of 28 on the unseen commands. It doesn't cover the review settings file until `review start` checks who wrote it. In the unseen commands, 9 of the 13 that change the settings write that file directly.
 2. **New rules with a parser**, the strongest alternative, missed 3 of 90 and still need upkeep. They'd be the better choice if the session in finding 5 shows that an approval can't be tied to Claude Code's prompt.
 3. **Today's guard** has the fewest misses and the most false refusals, and it's the most expensive to keep.
 
@@ -205,6 +221,6 @@ The kit is in the state folder that `wfctl state-dir --branch 1128-compare-guard
 2. `replay.py <recorded calls> shfmt` replays the guard's tests with the splitting replaced, and `replay_control.py <recorded calls> none` replays them with nothing replaced.
 3. `score.py shfmt <case files>` scores the new rules on the known commands.
 4. `holdout_score.py` and `swap_holdout.py` score the unseen commands. `holdout-runs.log` records the main run.
-5. `point.py <zsh>` tests the one-time approval and the Git hook with stand-ins.
+5. `point.py <zsh>` tests the one-time approval and the Git hook with stand-ins, and `point2.py` tests what happens when the marker is lost.
 6. `shells.py <zsh>` shows what Bash and zsh do with the unusual forms.
-7. `history.py`, `reach.py`, and `cost.py` produce the upkeep, code size, and timing figures.
+7. `history.py`, `reach.py`, `by_issue.py`, and `cost.py` produce the upkeep, code size, per-issue, and timing figures.
