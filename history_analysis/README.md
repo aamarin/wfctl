@@ -9,7 +9,7 @@ There's nothing to install. The skill is a page of instructions, [`SKILL.md`](SK
 You need:
 
 - a clone of this repository, since the skill reads [the rules for what counts](../docs/architecture/scans/1371-evaluation.md#the-rules) from it
-- Git 2.35 or later. An older version works, but it can't show what someone changed while resolving a merge
+- Git 2.35 or later. An older version works, but it can't show what someone changed while resolving a merge. To read a partial clone, you need 2.45 or later, or an older one with that fix
 - a coding agent that can run `git`
 - the repositories on your machine, with the branches you care about already fetched
 

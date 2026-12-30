@@ -34,7 +34,7 @@ Wait for the answers before you go on.
 
 Use only the commands in "Read without changing anything".
 
-1. Check each repository for a shallow clone, a partial clone, and a merge program.
+1. Check your Git, and check each repository for a shallow clone, a partial clone, and a merge program.
 2. List every commit on every branch and tag, with its author, date, and full message. Include colleagues' commits, recent ones, and work with an agent. No person, date, or tool leaves out a project. Git also lists stashes and its own notes, which aren't on a branch or a tag. Put those under not opened, and give that as the reason.
 3. Decide which commits to open. Open each one that could hold a choice about something in "What to look for". If you can't tell from the message, open it.
 
@@ -222,19 +222,27 @@ This is the only time a saved profile changes. A new scan always writes to a new
 Some Git commands that look harmless run a program that the repository's settings name, or download what a clone left out. Write every command this way:
 
 ```bash
-GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 git --no-pager -C <repository> -c core.fsmonitor=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false log --all --no-show-signature --no-ext-diff --no-textconv --
-GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 git --no-pager -C <repository> -c core.fsmonitor=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false show --no-show-signature --no-ext-diff --no-textconv <commit> --
+GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 git --no-pager -C <repository> -c core.fsmonitor=false -c core.quotePath=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false log --all --no-show-signature --no-ext-diff --no-textconv --
+GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 git --no-pager -C <repository> -c core.fsmonitor=false -c core.quotePath=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false show --no-show-signature --no-ext-diff --no-textconv <commit> --
 ```
 
-Copy the whole line each time, since every part of it stops a program, a download, or a write. `GIT_ALLOW_PROTOCOL=` is empty on purpose, and `none` would allow a protocol with that name.
+Copy the whole line each time, since every part of it stops a program, a download, or a write.
 
 1. **Options** go right after `--no-textconv`, such as `--format` or `-w`. Never add `--show-signature`, `--ext-diff`, `--textconv`, `--submodule`, or `--output`, and never put a placeholder that starts with `%G` in a format.
-2. **A path** goes after the last `--`, in single quotes. Before it, Git reads a name that starts with a dash as an option, and that option can write over a file. If a name has a single quote in it, keep it out of your commands, and name it in the coverage.
+2. **A path** goes after the last `--`, in single quotes. Before it, Git reads a name that starts with a dash as an option, and that option can write over a file. If a name has a single quote in it, or Git prints it in double quotes, keep it out of your commands, and name it in the coverage.
 3. **A commit** is always its full ID. Never use the name of a branch or a tag.
 
 To read a file as it was, give `show` a `'<commit>:<path>'` in place of the commit. For a copy, pipe `show` into `git patch-id --stable`, and compare the first ID on each line.
 
-Check each repository for what its clone leaves out, and for a merge program:
+Check your Git once, before you read any repository:
+
+```bash
+grep -c GIT_NO_LAZY_FETCH "$(git --exec-path)/git"
+```
+
+If this prints 0 or an error, your Git can't turn off the downloads in a partial clone, and such a download can start a program. Then don't use `log` or `show` in a partial clone, and name the whole repository in the coverage as unreadable. Git can do it from version 2.45, and so can some patched older ones.
+
+Then check each repository for what its clone leaves out, and for a merge program:
 
 ```bash
 GIT_ALLOW_PROTOCOL= git --no-pager -C <repository> rev-parse --is-shallow-repository
