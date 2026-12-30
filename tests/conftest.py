@@ -393,6 +393,23 @@ def _tool_version_is_not_under_test(
 
 
 @pytest.fixture(autouse=True)
+def _live_scenarios_find_no_real_login(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Give each live scenario test a made-up login and stand-ins for `claude`
+    and `gh`.
+
+    The runner reads every login on the machine and gives one to the session. A
+    test that forgot to replace them handed the developer's own login to the
+    stand-in, which writes its environment to a file (#1432)."""
+    if not request.module.__name__.rpartition(".")[2].startswith("test_live_scenarios"):
+        return
+    from tests.live_scenarios_support import isolate
+
+    isolate(tmp_path_factory.mktemp("no-login"), monkeypatch)
+
+
+@pytest.fixture(autouse=True)
 def _removal_hook_measures_nothing(request: pytest.FixtureRequest,
                                    monkeypatch: pytest.MonkeyPatch) -> None:
     """Stop the removal hook from measuring the branch it removes.

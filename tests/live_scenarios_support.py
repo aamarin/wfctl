@@ -4,13 +4,13 @@ from __future__ import annotations
 import json
 import os
 import random
-import re
 import shutil
 import string
 import subprocess
 import sys
 import tempfile
 from collections.abc import Iterable, Mapping
+from contextlib import suppress
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -18,9 +18,11 @@ from typing import Any
 import pytest
 
 from live_scenarios._attempt import SavedAttempt
+from live_scenarios._secrets import _SECRET_NAME
 from live_scenarios.fixtures._repository import Repository
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+_TEMPORARY = tempfile.gettempdir()
 WFCTL = Path(sys.executable).parent / "wfctl"
 BRANCH = "9001-csv-export"
 
@@ -314,13 +316,24 @@ def isolate(folder: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[StandInClaud
     """Give a run the stand-ins and a made-up login, and none of the logins of
     whoever runs the tests. The runner reads every login it can find."""
     for name in list(os.environ):
-        if re.search("TOKEN|KEY|SECRET|PASSW|CREDENTIAL|AUTH|COOKIE", name, re.I) or name.startswith(("CLAUDE", "GH_")):
+        if _SECRET_NAME.search(name) or name.startswith(("CLAUDE", "GH_")):
             monkeypatch.delenv(name)
     claude, gh = StandInClaude(folder / "stand-in"), StandInGh(folder / "stand-in-gh")
     monkeypatch.setenv("PATH", os.pathsep.join([str(claude.folder), str(gh.folder), os.environ["PATH"]]))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(folder / "login"))
     monkeypatch.setenv("GH_CONFIG_DIR", str(folder / "gh-login"))
     return claude, gh, claude_login(folder / "login")
+
+
+def without_program(folder: Path, name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Take one program off `PATH`, and leave the others."""
+    folder.mkdir()
+    for each in os.environ["PATH"].split(os.pathsep):
+        for path in Path(each).glob("*") if Path(each).is_dir() else ():
+            if path.name != name and not (folder / path.name).exists():
+                with suppress(OSError):
+                    (folder / path.name).symlink_to(path)
+    monkeypatch.setenv("PATH", str(folder))
 
 
 def build_small(repository: Repository) -> None:
@@ -334,7 +347,8 @@ def build_small(repository: Repository) -> None:
 
 @cache
 def _small() -> tempfile.TemporaryDirectory[str]:
-    folder = tempfile.TemporaryDirectory(prefix="small-")
+    # A run moves the default folder into its own, and deletes that.
+    folder = tempfile.TemporaryDirectory(prefix="small-", dir=_TEMPORARY)
     _build(Repository(Path(folder.name) / "attempt", WFCTL))
     return folder
 

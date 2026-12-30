@@ -9,6 +9,7 @@ import base64
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import urllib.parse
@@ -17,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from live_scenarios import _secrets
-from live_scenarios._secrets import Known, LoginUnreadable, Secret, SearchFailed, search
+from live_scenarios._secrets import Known, LoginUnreadable, Secret, SearchFailed, claude_login_file, search
 from tests.live_scenarios_support import StandInGh, claude_login, made_up
 
 LOGIN = made_up("zq", 108)
@@ -32,6 +33,14 @@ def machine(tmp_path: Path) -> tuple[dict[str, str], StandInGh]:
     """The environment of a maintainer with no login anywhere."""
     gh = StandInGh(tmp_path / "gh-program")
     return {"HOME": str(tmp_path / "home"), "PATH": f"{gh.folder}{os.pathsep}{os.environ['PATH']}"}, gh
+
+
+def test_no_live_scenario_test_can_find_a_real_login(tmp_path_factory: pytest.TempPathFactory) -> None:
+    """One run handed the developer's own login to the stand-in `claude` (#1432)."""
+    made_here = tmp_path_factory.getbasetemp()
+    assert claude_login_file(os.environ).is_relative_to(made_here)
+    assert Path(shutil.which("gh") or "/").is_relative_to(made_here)
+    assert {secret.name for secret in Known.read().secrets} == {"ACCESS_TOKEN", "REFRESH_TOKEN"}
 
 
 # Which values are known secrets
