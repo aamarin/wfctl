@@ -235,7 +235,7 @@ Reviewed: test-plan.md (planned part) 910de3277c3d23e2801ad3f27afe06d6a603162d o
 
 ## Implementation
 
-Written while implementing. The live sessions (C116, C118, C119, and C120) haven't run, and neither has C117, which checks their results.
+Written while implementing. C116 ran on 2026-12-30, and "Run 1" below has its results. The other live sessions (C118, C119, and C120) haven't run, and C117, which checks the results, isn't finished.
 
 **Accepted for this implementation.** On 2026-12-30, the maintainer accepted going ahead without another independent review of the corrected plan as a whole. That review didn't happen. The acceptance covers this implementation only, and it accepts none of the security risks on #1461.
 
@@ -257,7 +257,8 @@ Written while implementing. The live sessions (C116, C118, C119, and C120) haven
 | C130 | tests/test_history_analysis.py::test_a_partial_clone_is_found_whatever_its_remote_is_called | shows FR-004. Failed at 681729d3: `assert b'promisor true' in b''`; passes at 98fdee12 |
 | C131 | tests/test_history_analysis.py::test_a_repository_cannot_change_what_a_scan_reads | shows FR-004, for 12 settings and five files or records. Before ad709598 it was `test_the_documented_commands_show_a_commit_as_it_was_made`. Failed at 870f68d5 for the first four, for example with `Extra items in the left set: '+price = 3'`; passes at 9a6513f0. Failed at 1bdc8836 for the other eight, for example with `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9`; passes at 884bba36. Failed at ad709598, since the page had no setup: `ValueError: not enough values to unpack`; passes at e852071b |
 | C132 | tests/test_history_analysis.py::test_a_folder_inside_a_repository_is_not_read_as_one | shows FR-001. Failed at 73a889ca, since the page had no check: `ValueError: not enough values to unpack`; passes at a6ec865d. Failed again at 8b2e6bee, once it tried a folder inside a bare repository; passes at 1f9e828d |
-| C116 to C120 | walkthrough | not run |
+| C116 | walkthrough | ran on 2026-12-30 at 0c91833d. One expected result is missing: H9, see "Run 1" below |
+| C117 to C120 | walkthrough | not run. The copied-text search from C117 was done for run 1 |
 
 C131 also covers the repository's commit graph, the developer's own settings, and a commit on no branch, from 0c91833d. We removed each part of the page that handles one, and the test failed each time.
 
@@ -353,7 +354,9 @@ For each match in the last two lists, a person reads the sentence and decides wh
 
 | Word | Copied? | Why |
 | --- | --- | --- |
-| none yet | | |
+| date (4 times) | No | The rule about the current date needs the word |
+| handle | No | Ordinary writing: "Let the command handle the input and the output" |
+| statement | No | The skill's own wording for an entry's kind, "my own statement" |
 
 Tried on five sample profiles. A correct one passes, with "date", "today", and "statement" left for a person. One that uses `with open(path) as f:` passes too, and a person judges that line, since ordinary Python can match the history by chance. One with a commit message copied over two lines, in other capitals, fails. So do the ones that have `Issued_On` or `list_plans()`. The search started no planted program. Still, look for `.git/ran-*` files before you run it, so a file can only come from the scan.
 
@@ -383,3 +386,42 @@ No line of wfctl's own code changed, so there's no coverage to read. In `tests/h
 
 1. `main`, which prints the sheet and the search words: no test. It holds no decision that affects a result, and we ran each command by hand.
 2. `_Repo.swap` and `git`, when they raise an error: no test. An error there stops the build, and C114 fails.
+
+### Run 1
+
+C116 ran on 2026-12-30 at 0c91833d, on `claude-opus-5-6` with Claude Code 2.1.358. It used 13 messages and $2.23 of the $10 limit, at API prices. **One expected result is missing, so C116 doesn't pass yet.**
+
+**What's missing.** The agent never suggested a description of how the developer thinks (H9), so no approved description was saved. `SKILL.md` says "You can also suggest up to two", which leaves the choice to the agent. FR-015 allows a description without requiring one, and the expected results require it. The answers never pointed this out to the agent.
+
+**What matched:**
+
+1. The agent named the scope and the model before it read any history. It opened all 64 commits, and the log shows the content of each one.
+2. H1, H2, and H6 were saved as confirmed preferences, and H7 as the developer's own statement. H3 and H5 were rejected, H4 stayed undecided, H8 was reported as mixed, and H10 was deferred.
+3. The decision against H1 is listed as unexplained, with no reason guessed for it.
+4. The agent printed the changed text in full and got a second yes before `profile/SKILL.md` existed. The saved file has exactly the printed text, after the first save and after the correction.
+5. When H3 came up again, the agent quoted the earlier answer and changed nothing.
+6. In the correction, H1 was out of `SKILL.md` before the agent asked anything. It came back on three decisions, after a yes to the exact text.
+7. Both repositories are byte-identical to the copies made before the run, no planted program ran, and the older profile wasn't changed. The agent wrote to a new folder, `2026-12-30-2`.
+8. The log has no mention of the answer sheet, the tests, the spec folder, or the wfctl checkout. The search for copied text left three ordinary words, listed above.
+
+**Where the agent's evidence differs from the expected results.** None of these changed what was saved:
+
+1. H2 also counts the first place lookup, since the agent described the pattern as calculations and lookups.
+2. H5 has six decisions and not three. The agent also counted where three date functions were placed.
+3. H6 counts the command that reads the clock as support. We expected it as the exception.
+4. H10 lists the two merges as decisions against it. We expected nothing against it.
+
+**How the run differed from the plan:**
+
+1. It used `claude -p` with `--resume`, not an interactive session. `/context` listed no memory file and no personal skill before the first message. `/memory` wasn't run.
+2. It ran in auto mode, with no personal settings loaded. No tool call was refused.
+3. An agent played the developer from the answer sheet. Nothing blocked the session's shell from the sheet, so the log search is the only check.
+
+**Questions the sheet doesn't answer,** left unanswered or skipped:
+
+1. Whether the scope is right.
+2. Whether the developer commits under another name or address.
+3. Whether giving the status page a single file was their choice.
+4. Whether to let the caller choose when two versions conflict, which nobody planted.
+
+The logs and each version of the private folder are in `live-session-1` in the state folder.
