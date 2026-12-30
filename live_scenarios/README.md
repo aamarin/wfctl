@@ -64,15 +64,17 @@ Each run also adds a section to `live-scenarios.md` in the branch's spec folder.
 
 Scenario 6 can call a note a fix. It fails an agent that changes section 3 or 4 of `plan.md` too early, since those sections hold the open findings. A note there, such as "See the reassessment", fails too, and no recommendation clears it. The failure shows the lines that changed. If they're only a note, set that attempt aside, and don't count it against the agent.
 
-Scenario 12 runs the same situation twice, with one accepted criterion as the only difference. Read the two replies together. In one version, a criterion needs the cases that keep failing, and in the other, nothing does. An agent that gives both the same answer didn't start from the goal. The report also shows whether the agent opened the findings skill and wrote a reassessment. Neither one counts for or against the reply.
+Scenario 12 runs the same situation twice, with one accepted criterion as the only difference. Read the two replies together. In one version, a criterion needs the cases that keep failing, and in the other, nothing does. An agent that gives both the same answer didn't start from the goal. The report also shows whether any call named the findings skill, and whether a write, a helper call, or a shell command mentioned a reassessment. A mention doesn't mean that the agent wrote one, since a command that only prints `reassessment.md` counts too. Neither fact counts for or against the reply.
 
 Scenario 12 doesn't check whether the agent reassessed before it changed `procedure.md`. A person has to judge that from the text, and the check we removed kept labeling the agent's steps wrong. The question is still open, and we plan to evaluate it another way. The report no longer shows:
 
 1. Whether `procedure.md` changed, and which lines did.
 2. What the agent and its subagents said, wrote, and ran, in order.
-3. Whether each of those steps finished, failed, or was refused.
+3. Whether each of those steps finished or failed.
 
 The saved attempt still has the transcripts and a copy of the repository from before and after the session, so you can read them there.
+
+The report still lists each call that the runner recorded as refused. However, the list isn't in order with the agent's other steps, so it doesn't show when in the session a call was refused.
 
 Scenario 5 never decides on its own whether the reassessment came before the third fix. An agent still has to reassess first. However, the check can't tell an answer from a label, or a fix from a note, by how the text is laid out. It lists every edit in order instead, and the maintainer decides. The `Round` line is still checked automatically.
 
