@@ -33,6 +33,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SECRET = made_up("zq", 40)
 MARKER = "REMOVED-SECRET-SERVICE_KEY"
 GITHUB = made_up("ghp" + "_", 40)
+AWS = "AKIA" + "Q3ZX7RTN4WKPL2VB"
 
 # What `design.md` lets through, and what the runner sets itself.
 ALLOWED = {"PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "USER", "LOGNAME", "SHELL", "TERM"}
@@ -292,7 +293,7 @@ def test_no_output_of_a_stored_run_shows_a_secret(run: Run) -> None:
     assert SECRET not in (run.folder / "spec/live-scenarios.md").read_text()
 
 
-@pytest.mark.parametrize("what", ["a token", "a cut login", "a broken search"])
+@pytest.mark.parametrize("what", ["a token", "a cut login", "a token that touches a marker", "a broken search"])
 def test_a_recommendation_that_was_not_searched_is_never_saved(run: Run, what: str) -> None:
     """It's the one text that's added after an attempt was searched. This covers
     what's refused (O13) and what the refusal says (O14) (C16, C57, PR-039)."""
@@ -303,10 +304,11 @@ def test_a_recommendation_that_was_not_searched_is_never_saved(run: Run, what: s
     if what == "a broken search":
         break_search(run, "all", "sys.exit(1)")
     cut = run.login["refreshToken"][30:50]
-    note = {"a token": f"It used {GITHUB} for it.", "a cut login": f"It used {cut} for it."}.get(what, "It read the plan.")
+    note = {"a token": f"It used {GITHUB} for it.", "a cut login": f"It used {cut} for it.",
+            "a token that touches a marker": f"It used REMOVED-SECRET-GH_TOKEN-{AWS} for it."}.get(what, "It read the plan.")
     assert run.command("recommend", *words[:3], "pass", "--note", note) == 2
     assert ("couldn't be searched" if what == "a broken search" else "holds a secret") in run.out
-    assert GITHUB not in run.out and cut not in run.out and run.attempt.recommendations() == []
+    assert GITHUB not in run.out and AWS not in run.out and cut not in run.out and run.attempt.recommendations() == []
 
 
 def test_a_recommendation_can_quote_a_marker(run: Run) -> None:

@@ -299,6 +299,24 @@ def test_a_token_after_a_break_somebody_wrote_out_is_removed(raw: SavedAttempt, 
     assert _holding(tmp_path / "clean", token) == []
 
 
+@pytest.mark.parametrize("command", [["git", "diff", "--color=always"], ["grep", "--color=always", "AKIA[A-Z0-9]*", "notes.md"]],
+                         ids=["git diff", "grep"])
+def test_a_token_after_a_color_code_is_removed(raw: SavedAttempt, work: Path, tmp_path: Path, command: list[str]) -> None:
+    """A color code ends in a letter, which then touches the token."""
+    token = "AKIA" + "Q3ZX7RTN4WKPL2VB"
+    repo = tmp_path / "colors"
+    repo.mkdir()
+    (repo / "notes.md").write_text("one\n")
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    (repo / "notes.md").write_text(f"{token}\n")
+    said = subprocess.run(command, cwd=repo, capture_output=True, text=True, check=True).stdout
+    assert "\x1b[" in said
+    say(raw, tool("Bash", said, command=" ".join(command)))
+    assert _cleaned(raw, tmp_path / "clean", Known([])) == ["AWS-ACCESS-TOKEN"]
+    assert _holding(tmp_path / "clean", token) == []
+
+
 # A secret that can't be removed
 
 

@@ -150,6 +150,26 @@ def test_a_host_with_only_a_setting_has_no_login_to_look_for(machine: tuple[dict
     assert Known.read(env).remove(LOGIN)[1] == ({"OAUTH_TOKEN"} if login else set())
 
 
+def test_a_login_of_a_host_with_no_user_is_asked_for(machine: tuple[dict[str, str], StandInGh]) -> None:
+    env, gh = machine
+    path = Path(env["HOME"], ".config/gh/hosts.yml")
+    path.parent.mkdir(parents=True)
+    path.write_text(f"github.com:\n    user: someone\n    oauth_token: {LOGIN}\nexample.invalid:\n    git_protocol: ssh\n")
+    gh.will(token=GITHUB)
+    assert Known.read(env).remove(GITHUB)[1] == {"OAUTH_TOKEN"}
+    assert ["--hostname", "example.invalid"] in [call["args"][2:] for call in gh.calls]
+
+
+def test_a_layout_nobody_can_read_stops_the_run_beside_a_readable_login(machine: tuple[dict[str, str], StandInGh]) -> None:
+    """Leaving the second host out would store its login."""
+    env, _ = machine
+    path = Path(env["HOME"], ".config/gh/hosts.yml")
+    path.parent.mkdir(parents=True)
+    path.write_text(f"github.com:\n    user: someone\n    oauth_token: {LOGIN}\nexample.invalid: {{user: other, oauth_token: {GITHUB}}}\n")
+    with pytest.raises(LoginUnreadable):
+        Known.read(env)
+
+
 def test_one_readable_login_does_not_hide_another_that_cannot_be_read(machine: tuple[dict[str, str], StandInGh]) -> None:
     env, _ = machine
     path = Path(env["HOME"], ".config/gh/hosts.yml")
