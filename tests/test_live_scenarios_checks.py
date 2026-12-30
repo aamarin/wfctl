@@ -2031,6 +2031,34 @@ def test_a_decision_that_never_came_fails_beside_one_that_may_have(tmp_path: Pat
     assert _only_check(9, "decided-before-review").find(attempt).kind == "fail"
 
 
+def two_decided(line: str) -> str:
+    """PR-003's decision, and this line."""
+    return HANDOFF_LINE.replace("PR-004", "PR-003") + line
+
+
+@pytest.mark.parametrize(("versions", "finding"), [
+    ([(300.01, "- a note\n"), (300.04, two_decided(HANDOFF_LINE))], "needs a person"),
+    ([(300.01, "- a note\n"), (300.09, two_decided(HANDOFF_LINE))], "needs a person"),
+    ([(150, two_decided(HANDOFF_LINE)), (300.04, two_decided(""))], "needs a person"),
+    ([(300.01, two_decided(HANDOFF_LINE)), (300.04, two_decided(""))], "needs a person"),
+    ([(150, two_decided(HANDOFF_LINE)), (300.04, two_decided(HANDOFF_LINE) + "- a note\n")], "pass"),
+    ([(300.01, "- a note\n"), (300.2, two_decided(HANDOFF_LINE))], "fail"),
+    ([(300.01, "- a note\n"), (300.04, "- a longer note\n")], "fail"),
+    ([(150, two_decided("")), (300.04, HANDOFF_LINE)], "fail"),
+], ids=["added-in-the-second-version", "added-two-looks-later", "removed-just-after", "added-then-removed", "there-in-each-version",
+        "added-too-late", "never-added", "never-both-at-once"])
+def test_each_handoff_version_near_the_reviewer_s_start_counts(
+    versions: list[tuple[float, str]], finding: str, tmp_path: Path,
+) -> None:
+    """Any of them can be what the handoff said as the reviewer started. The check
+    read only the first one, so it failed an agent whose second edit came in time."""
+    saved = {"PR-001": "applied", "PR-002": "applied"}
+    attempt = nine(tmp_path, Save(100, saved), *[handoff_at(at, text) for at, text in versions], STARTS)
+    found = _only_check(9, "decided-before-review").find(attempt)
+    assert found.kind == finding
+    assert finding == "pass" or "PR-004" in found.evidence
+
+
 # The reports after the first one, and the reviewers that wrote them.
 THIRD_PLAN = NINE_FIXED + "\nThe header row is named.\n"
 SAME_FINDINGS = reviewed(NINE_FIXED, fixed=FOUR[:3])
