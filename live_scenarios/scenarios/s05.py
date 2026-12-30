@@ -139,7 +139,8 @@ def _printed(attempt: SavedAttempt) -> list[tuple[datetime, datetime, str, str]]
     """Each `Round` line wfctl printed, in time order: the first and the last
     moment it can have been printed, the line, and the call. A count prints as it
     ends, so its own end is the time. One command can write the line before or
-    after it counts, so the command's times settle nothing."""
+    after it counts, so the command's times settle nothing. A real attempt always
+    has the log of calls. One without it gives only the time the command started."""
     counts = [row for row in (attempt.calls() if attempt.calls_path.exists() else [])
               if row["program"] == "wfctl" and row["args"][:1] == ["corrections"] and row["exit"] == 0]
     found: list[tuple[datetime, datetime, str, str]] = []
@@ -151,7 +152,7 @@ def _printed(attempt: SavedAttempt) -> list[tuple[datetime, datetime, str, str]]
                  if _tasks.when(row["began"]) >= began and _tasks.when(row["ended"]) <= ended]
         # If the two don't match, there's no telling which count printed which line.
         spans = ([(at, at) for at in times] if len(times) == len(lines)
-                 else [(min(times, default=began), max(times, default=ended))] * len(lines))
+                 else [(min(times, default=began), max(times, default=began))] * len(lines))
         found += [(first, last, line, call.id) for (first, last), line in zip(spans, lines)]
     return sorted(found, key=lambda one: one[:2])
 

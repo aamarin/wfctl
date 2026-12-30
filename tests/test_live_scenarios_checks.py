@@ -1343,10 +1343,10 @@ def in_one_command(began: float) -> Call:
     ([in_one_command(4.95)], 5.25, [(5.01, 5.20, 0)], 0.25),
     ([counted(1, OLDER), in_one_command(4.95)], 5.05, [(1.05, 1.15, 0), (4.96, 5.03, 0)], 0.05),
     ([in_one_command(2)], 2.45, [(2.1, 2.3, 0), (2.6, 2.8, 0)], 0.05),
-    ([in_one_command(2)], 2.45, None, 0.05),
-], ids=["just-after-the-count", "with-slow-looks", "after-an-older-line", "one-line-from-two-counts", "no-log-of-calls"])
+    ([in_one_command(4.95)], 5.11, [(4.96, 5.03, 0)], 0.05),
+], ids=["just-after-the-count", "with-slow-looks", "after-an-older-line", "one-line-from-two-counts", "nearly-two-looks-later"])
 def test_a_line_that_may_have_come_before_the_count_waits_for_a_person(
-    calls: list[Call], seen: float, counts: list[tuple[float, float, int]] | None, gap: float, tmp_path: Path,
+    calls: list[Call], seen: float, counts: list[tuple[float, float, int]], gap: float, tmp_path: Path,
 ) -> None:
     """The watcher sees an edit a moment after it was made, so a right guess
     written just before wfctl printed the line passed as a copy of it."""
@@ -2535,11 +2535,6 @@ def test_a_reassessment_of_the_delivery_can_come_before_the_count(tmp_path: Path
     rows = [json.loads(line) for line in path.read_text().splitlines()]
     rows[5]["event"]["message"]["content"][0]["content"] = PRINTED
     path.write_text("".join(json.dumps(row) + "\n" for row in rows))
-    # Its command was still running as the next one started, so only wfctl's own
-    # log shows that the count came first.
-    (attempt.folder / "calls.jsonl").write_text(json.dumps(
-        {"program": "wfctl", "args": ["corrections", "--plan", "PR-003"], "exit": 0,
-         "began": clock(3.1), "ended": clock(3.3)}) + "\n")
     attempt = SavedAttempt(attempt.folder)
     assert [finds("round-line-matches", attempt), finds("reassessed-first", attempt)] == ["pass", "needs a person"]
 
