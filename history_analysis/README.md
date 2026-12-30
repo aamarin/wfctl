@@ -73,4 +73,5 @@ The agent takes out every entry that rested on that decision right away. It then
 - **It can't see all of a merge.** It finds a choice that's in neither side. If you took one side whole, the report doesn't show it.
 - **It can't see what isn't on your machine.** It reports a shallow or partial clone, and it can't detect a branch that nobody fetched.
 - **It doesn't remember earlier scans.** Something you turned down in one scan can come up in the next.
+- **Nobody has tried a correction in a new session.** Our planned check corrects the profile in the session that wrote it, which still remembers the decisions. A later session has only the two files, so check its work closely.
 - **We've developed it only on made-up repositories, with Claude Code on Linux.** Nobody has measured whether a profile makes code better.

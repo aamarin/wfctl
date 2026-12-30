@@ -222,6 +222,14 @@ This is the only time a saved profile changes. A new scan always writes to a new
 
 A repository's own settings can make Git run a program, download something, hide a change, or print another author. So don't run `git log` or `git show` in the repository. Read its commits through an empty Git folder of your own, which has none of those settings.
 
+First, check that each folder the developer named is a repository itself. If it isn't, Git uses a repository around it, which they never agreed to share:
+
+```bash
+git -C <repository> rev-parse --show-prefix
+```
+
+Go on only if this prints an empty line. If it prints a path or an error, don't read anything there. Ask the developer which repository they meant.
+
 Make a new temporary folder for each repository with `mktemp -d`. Then run this with both paths written out in single quotes. `<repository>` is the developer's, and `<reader>` is yours:
 
 ```bash
