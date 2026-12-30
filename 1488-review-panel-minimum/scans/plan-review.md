@@ -29,3 +29,33 @@
 - **PR-013, MAJOR, open.** Only the rubric's direct links are checked. Stands because a link from a linked skill can still lead to the worktree with no warning.
 - **PR-014, MAJOR, open.** No document defines which text counts as a link to a skill. Stands because a wrong match refuses the whole review.
 - **PR-008 to PR-010 and PR-015 to PR-022, MINOR, open.** `plan-review.md` gives the evidence for each. They stand because no document has changed since the review.
+
+## Review 2026-12-30T23:32Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 9e9c852cd7810d80724c997cd2c367541806add9, spec.md 73c97a9287fd71b5752739df85b9bb5c2c151562, .specify/memory/constitution.md absent, design.md 2a49cf721f5c0ca7b6c774d937cb0ecef5c2aa6e, docs/architecture/design/1488-minimum-before-overrides.md 5cb99aad56ff0287fdf59ad85f32210dd2cba1ee, docs/architecture/design/1488-run-saves-trusted-skills.md aede9eff1270ba4cb9c77072cfacf04712dce165, docs/architecture/review-panel-from-trunk.md 597445f8dd1af58216a214ff88ed0e603a9ab49d, docs/architecture/review-commands-from-trunk.md 943c104e9b83e3870bf595b1ed3d9906331a88d5, docs/architecture/local-review-overrides.md 16309318b1c290e733d6abbf33aec7b6af7c99e1, docs/architecture/testing-policy.md bca40e56c003a79802cd74d70cfe1add7656ed4b, docs/architecture/design/1154-override-applied-once.md 3c7b02108202c4f40661e01de2f2687f7b2fecdb, docs/architecture/design/1175-review-folders-value.md 13441f8a7da21535a355cefefaee3d9080a18e0e, research.md f2572e6493307bf4d7eee89ce323d8c6bb882667, data-model.md d78c8c79e185217c7252db508476c59dfb299098, contracts/cli.md 801a9d89c530c42323e84783dd2a292ad3101540, quickstart.md fb2ca0afc215b6085b15c4d21a8b08f2214d6b7a, agreed-scope.md 2f74e728975a81c2b279f5948078f334a07ae44b, test-plan.md (planned part) e91008db6c399ca77e8df4871be0c468de9ac7ce, testing-review.md 136a5ae3c0fdd14a440cc6888e5cbfce05787b57, plan-review.plan.md fb1b5ad3edbf2e4e0e108ea8496bd0a19546beae (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 5 · MINOR 16 · Fixed since the earlier review: 22
+- Detail: /home/pfms/wfctl-specs/1488-review-panel-minimum/plan-review.md
+- Reason: correction
+- From fixes: 0
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Outstanding (PR-039, PR-040, PR-042) |
+| Architecture and boundaries | Resolved (PR-011, PR-015, PR-021 fixed) |
+| Adversarial implementation and verification | Outstanding (PR-037, PR-038, PR-041, PR-043) |
+| Testing adequacy | Outstanding (PR-023 to PR-036, carried from TR-011 to TR-024) |
+| Security and reliability | Outstanding (PR-023, PR-041) |
+
+### Findings
+
+- **PR-023 to PR-027, MAJOR, open.** No case checks the path on the printed `rubric:` line, C34 relies on a command that doesn't list reports, no case runs the other panel commands in a clone whose trunk can't be trusted, nothing covers a start that stops while it saves the copy, and C48 to C50 never check the rubric. Each stands because no case fills it.
+- **PR-037, MINOR, open.** `research.md` R8 checks the trunk ref before origin's default branch, so the clone in C57 gets the wrong message. Stands because C57 expects the other one. The fix for PR-011 caused it.
+- **PR-036, MINOR, open.** The link rule in `data-model.md` matches an absolute path that `1488-run-saves-trusted-skills` says to ignore. The fix for PR-014 caused it.
+- **PR-035, PR-038, and PR-043, MINOR, open.** A refusal has no message, the wrong message, or a suggested command that wfctl refuses. They stand because `contracts/cli.md` has one message for several causes.
+- **PR-028 to PR-034 and PR-039 to PR-042, MINOR, open.** `plan-review.md` gives the evidence for each. They stand because no document has changed since the review.
+- **PR-001 to PR-022, fixed.** `plan-review.md` says what fixed each one.

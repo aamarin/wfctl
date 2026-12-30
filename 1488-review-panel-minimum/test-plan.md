@@ -213,18 +213,22 @@ None.
 
 Verdict: gaps
 
-- TR-001 (BLOCKER) No case covers the refusal when a trusted rubric links to a skill with no trusted copy.
-- TR-002 (MAJOR) Only the missing-program refusal is checked for writing no run and using no round.
-- TR-003 (MAJOR) The link check stops at the rubric's own files, and no case covers the forms that must stay unchanged.
-- TR-004 (MAJOR) No case shows the trunk's version of a shipped skill replacing the package's as a whole.
-- TR-005 (MAJOR) The list of existing tests keeps one result that contradicts FR-020, and misses tests that change.
-- TR-006 (MAJOR) No case covers a trunk whose `wfctl.json` doesn't list the group while the branch asks for less.
-- TR-007 (MAJOR) The edit to `threat-model.md` under `wfctl/agents/` isn't under Policy and has no walkthrough.
-- TR-008 (MINOR) C23 and C34 can't fail first as written.
-- TR-009 (MINOR) Six cases leave out part of the outcome their obligations or sources state.
-- TR-010 (MINOR) O9 and O15 don't list C38, and no obligation names SC-001 or SC-002.
+- TR-011 (MAJOR) No automated case checks the path on the `rubric:` line, which is the path each reviewer is given.
+- TR-012 (MAJOR) C34 relies on `wfctl store reviews` to list reports, and that command only sends review notes.
+- TR-013 (MAJOR) No case shows that `review groups` and `config review` still work in a clone whose trunk can't be trusted.
+- TR-014 (MAJOR) No obligation or case covers a start that stops while writing `rubric/`.
+- TR-015 (MAJOR) C48 to C50 never check that a group the branch doesn't list uses the trunk's rubric.
+- TR-016 (MINOR) Two combinations of who asks for a missing model have no case.
+- TR-017 (MINOR) C6 already passes as written, and no case checks the override's "as committed" line.
+- TR-018 (MINOR) C30 can be built so that today's check refuses it, and no case covers the other three commands.
+- TR-019 (MINOR) C28 doesn't say that `run.json` tells a rubric from the trunk apart from one from the package.
+- TR-020 (MINOR) The list of existing tests leaves out two panel skill tests that C37 contradicts.
+- TR-021 (MINOR) The completion criteria name one of the five commands `testing-policy` requires.
+- TR-022 (MINOR) C15 and C16 don't check which skill the warning names, and no case edits a skill further away.
+- TR-023 (MINOR) C29 doesn't check the message, and `contracts/cli.md` has none for a package inside the worktree.
+- TR-024 (MINOR) No case has an absolute path that contains `.agents/skills/<name>`.
 
-Reviewed: test-plan.md (planned part) 61bcbee8a9a82c1d241a213ae7ee22d00c732e32 on 2026-12-30T22:45Z
+Reviewed: test-plan.md (planned part) e91008db6c399ca77e8df4871be0c468de9ac7ce on 2026-12-30T23:23Z
 
 ## Open clarifications
 
