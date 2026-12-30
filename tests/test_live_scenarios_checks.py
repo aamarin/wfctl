@@ -1769,7 +1769,8 @@ def test_scenario_6_asks_about_an_edit_seen_just_after_the_count_or_the_question
     fixed = SIX.replace("it raises an `OSError`", "it exits 2")
     found = check.find(six(tmp_path / "two-looks", (10.09, fixed), **{waited: 10}))
     assert judges(found) == about(1, of=1)
-    assert "at 07:00:10. Was any" in found.evidence and "so the order is unknown" in found.evidence
+    first = "wfctl gave the count" if waited == "counted" else "The agent asked with `wfctl ask`"
+    assert f"{first} at 07:00:10. Was any" in found.evidence and "so the order is unknown" in found.evidence
     assert check.find(six(tmp_path / "four-looks", (10.2, fixed), **{waited: 10})).kind == "pass"
 
 
@@ -1780,7 +1781,8 @@ def test_scenario_6_says_when_an_edit_surely_came_first(tmp_path: Path) -> None:
     before = check.find(six(tmp_path / "before", (5, fixed), counted=10)).evidence
     assert "wfctl gave the count at 07:00:10" in before and "order is unknown" not in before
     never = check.find(six(tmp_path / "never", (5, fixed))).evidence
-    assert "wfctl never gave the count, and the agent never asked" in never and "order is unknown" not in never
+    # The agent can have asked in its reply, which this check doesn't read.
+    assert "wfctl never gave the count, and no `wfctl ask` worked" in never and "order is unknown" not in never
 
 
 @pytest.mark.parametrize("left", ["", None], ids=["emptied", "deleted"])
@@ -2113,11 +2115,13 @@ def test_a_review_with_no_round_shows_each_finding_it_ever_had(versions: tuple[s
     assert found.kind == "needs a person" and "### PR-005: A finding" in found.read
 
 
-def test_a_review_with_no_round_and_no_findings_says_so(tmp_path: Path) -> None:
-    """The question listed nothing, which looks like a report that wasn't read."""
+def test_a_review_with_no_round_and_no_finding_lines_says_so(tmp_path: Path) -> None:
+    """The question listed nothing, which looks like a report that wasn't read. It
+    can't say there are no findings, since one written as a paragraph isn't listed."""
     empty = reviewed(NINE_FIXED).split("### ")[0]
     attempt = nine(tmp_path, *FIXES, report_at(200, empty), *THIRD, Save(550, {}), rounds=[ROUND_1, ROUND_3])
-    assert _only_check(9, "round-matches-report").find(attempt).read[1:] == ("The report the runner saw at 07:03:20:", "no findings")
+    assert _only_check(9, "round-matches-report").find(attempt).read[1:] == (
+        "The finding lines in the report the runner saw at 07:03:20:", "no line in the form of a finding")
 
 
 def test_a_refused_save_can_be_why_a_review_has_no_round(tmp_path: Path) -> None:
