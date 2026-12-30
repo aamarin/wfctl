@@ -76,7 +76,7 @@ def test_a_session_gets_the_attempt_s_own_folders(tmp_path: Path) -> None:
     env = one.environment("an-id", CALLER)
     wanted = {
         "XDG_STATE_HOME": str(one.state), "WFCTL_AGENT": "claude", "WFCTL_SESSION_ID": "an-id",
-        "WFCTL_RESTART_THRESHOLD": "0", "TMPDIR": str(one.scratch),
+        "WFCTL_RESTART_THRESHOLD": "0", "TMPDIR": str(one.scratch), "CLAUDE_CODE_TMPDIR": str(one.scratch),
         "PATH": f"{one.programs}:{WFCTL.parent}:/caller/bin:/usr/bin:/bin",
     }
     assert {name: env.get(name) for name in wanted} == wanted

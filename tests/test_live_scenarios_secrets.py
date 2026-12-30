@@ -271,6 +271,22 @@ def test_a_token_nobody_told_the_runner_about_is_found_and_removed(token: str, w
     assert re.fullmatch(r"the login is REMOVED-SECRET-[A-Z-]+=* here", Known(found).remove(text)[0])
 
 
+def test_a_token_is_found_wherever_it_falls_in_a_long_text() -> None:
+    """gitleaks reads its input in blocks, and missed a token on the edge of
+    one, about every 28,700 characters. It still called the search finished."""
+    tokens = [made_up("ghp" + "_", 40, seed) for seed in range(5000)]
+    for between in (" ", "\n", " and then "):
+        assert set(tokens) - {secret.value for secret in search([between.join(tokens)])} == set()
+
+
+@pytest.mark.parametrize("start", ["MZ ", "%PDF-1.7 ", "BZh "])
+def test_text_that_starts_like_a_program_is_searched_too(start: str) -> None:
+    """gitleaks skips all its input when the first bytes look like a file
+    that isn't text, and a recommendation's note is searched by itself."""
+    token = made_up("ghp" + "_", 40)
+    assert [secret.value for secret in search([f"{start}it used {token}"])] == [token]
+
+
 def test_ordinary_text_holds_no_secret() -> None:
     """A marker that read as a secret would keep every cleaned attempt from
     being stored."""

@@ -11,6 +11,7 @@ import gzip
 import hashlib
 import io
 import json
+import lzma
 import os
 import re
 import shutil
@@ -239,12 +240,23 @@ def test_a_secret_the_recorder_split_is_removed(raw: SavedAttempt, tmp_path: Pat
     assert MARKER in after and SECRET[:20] not in after and SECRET[20:] not in after
 
 
+@pytest.mark.parametrize("before", ["\\n", "\\t"])
+def test_a_token_after_a_break_in_a_programs_argument_is_removed(raw: SavedAttempt, tmp_path: Path, before: str) -> None:
+    """`strace` writes a line break as `\\n`, and its letter then touches the
+    token. gitleaks reports this kind only where a word starts."""
+    token = "AKIA" + "Q3ZX7RTN4WKPL2VB"
+    record = f'1 1.0 execve("/bin/x", ["x", "one{before}{token} two"], 0x7f) = 0\n1 1.1 +++ exited with 0 +++\n'
+    (raw.folder / "starts-1-0.txt.gz").write_bytes(gzip.compress(record.encode()))
+    assert _cleaned(raw, tmp_path / "clean", Known([])) == ["AWS-ACCESS-TOKEN"]
+    assert _holding(tmp_path / "clean", token) == []
+
+
 # A secret that can't be removed
 
 
 @pytest.mark.parametrize("where", [
     "commit message", "committed file", "unreachable object", "tag message", "branch name", "file name", "link",
-    "leftover object", "pack note", "objects info", "piece of a login", "compressed file in a commit",
+    "leftover object", "pack note", "objects info", "piece of a login", "compressed file in a commit", "archive header",
 ])
 def test_a_secret_in_git_or_in_a_name_keeps_the_attempt_from_being_stored(
     raw: SavedAttempt, work: Path, tmp_path: Path, where: str,
@@ -278,6 +290,9 @@ def test_a_secret_in_git_or_in_a_name_keeps_the_attempt_from_being_stored(
             (repo / ".git/objects/info/note").write_text(SECRET)
         case "piece of a login":
             _commit(work, "a.md", LOGIN[10:40])
+        case "archive header":
+            with tarfile.open(repo / "a.tar", "w", pax_headers={"comment": SECRET}) as packed:
+                packed.add(repo / "README.md", "inside")
         case _:
             _commit(work, "a.gz", gzip.compress(SECRET.encode()))
     raw.save_snapshot("after-1", work)
@@ -287,7 +302,42 @@ def test_a_secret_in_git_or_in_a_name_keeps_the_attempt_from_being_stored(
     assert SECRET not in str(stopped.value)
 
 
-@pytest.mark.parametrize("what", ["zip", "zip in a gzip file", "bzip2", "damaged object", "damaged leftover", "damaged archive", "cut-off gzip"])
+def _hidden_in_git(other: Path, how: str, objects: Path) -> None:
+    """Put a commit with a secret where Git doesn't list it and gives no error."""
+    other.mkdir()
+    _git(other, "init", "-q", "-b", "main", *(["--object-format=sha256"] if how == "long object names" else []))
+    (other / "a.md").write_text(SECRET)
+    _git(other, "add", "a.md")
+    _git(other, "commit", "-q", "-m", "Add a file")
+    if how == "bundle":
+        _git(other, "bundle", "create", "-q", str(objects.parent.parent / "backup"), "--all")
+    elif how == "long object names":
+        shutil.copytree(other / ".git", objects.parent.parent / "copy")
+    elif how == "unfinished push":
+        shutil.copytree(other / ".git/objects", objects / "tmp_objdir-incoming-x1")
+    else:
+        _git(other, "gc", "-q")
+        pack_file = next((other / ".git/objects/pack").glob("*.pack"))
+        shutil.copy(pack_file, objects / "pack" / (pack_file.name if how == "pack with no index" else "tmp_pack_x1"))
+
+
+def _behind_an_archives_end(path: Path, damaged: bool) -> None:
+    """Python stops at the first end or the first damaged member, with no error."""
+    parts = []
+    for text in ("ordinary", SECRET):
+        packed = io.BytesIO()
+        with tarfile.open(fileobj=packed, mode="w") as archive:
+            member = tarfile.TarInfo("inside")
+            member.size = len(text)
+            archive.addfile(member, io.BytesIO(text.encode()))
+        parts.append(packed.getvalue())
+    path.write_bytes(parts[0][:1024] + b"damaged" + parts[1][7:] if damaged else b"".join(parts))
+
+
+@pytest.mark.parametrize("what", [
+    "zip", "zip in a gzip file", "bzip2", "zlib", "old lzma", "damaged object", "damaged leftover", "damaged archive", "cut-off gzip",
+    "bundle", "pack with no index", "unfinished pack", "unfinished push", "long object names", "two archives in one", "damaged member",
+])
 def test_a_file_nobody_can_open_keeps_the_attempt_from_being_stored(
     raw: SavedAttempt, work: Path, tmp_path: Path, what: str,
 ) -> None:
@@ -305,6 +355,14 @@ def test_a_file_nobody_can_open_keeps_the_attempt_from_being_stored(
             (work / "repo/a.dat").write_bytes(gzip.compress(inside.getvalue()))
         case "bzip2":
             (work / "repo/a.dat").write_bytes(bz2.compress(SECRET.encode()))
+        case "zlib":
+            (work / "repo/a.dat").write_bytes(zlib.compress(SECRET.encode()))
+        case "old lzma":
+            (work / "repo/a.dat").write_bytes(lzma.compress(SECRET.encode(), format=lzma.FORMAT_ALONE))
+        case "bundle" | "pack with no index" | "unfinished pack" | "unfinished push" | "long object names":
+            _hidden_in_git(tmp_path / "other", what, objects)
+        case "two archives in one" | "damaged member":
+            _behind_an_archives_end(work / "repo/a.tar", damaged=what == "damaged member")
         case "damaged object":
             loose = next(path for path in objects.glob("??/*"))
             loose.chmod(0o644)
@@ -420,6 +478,24 @@ def test_a_verified_copy_gets_its_name_only_once_it_is_complete(
     assert SavedAttempt(to).record == raw.record and not partial.exists()
     with pytest.raises(NotStored):
         store(raw.folder, to, partial)
+
+
+def test_a_stored_link_stays_a_link(raw: SavedAttempt, tmp_path: Path) -> None:
+    """The search reads where a link points and not the file behind it, so
+    storing that file would store text nobody searched."""
+    (tmp_path / "elsewhere").write_text(SECRET)
+    (raw.folder / "link").symlink_to(tmp_path / "elsewhere")
+    assert _cleaned(raw, tmp_path / "clean") == []
+    store(tmp_path / "clean", tmp_path / "stored", tmp_path / ".partial")
+    assert (tmp_path / "stored/link").is_symlink()
+
+
+def test_a_formula_is_not_taken_for_compressed_data(raw: SavedAttempt, work: Path, tmp_path: Path) -> None:
+    """Compressed data can start with the same two characters as this text."""
+    for name, text in (("a.md", "x^2 + y^2 = z^2\n"), ("b.md", "x^"), ("c.md", "PACKAGE\n")):
+        (work / "repo" / name).write_text(text)
+    raw.save_snapshot("after-1", work)
+    assert _cleaned(raw, tmp_path / "clean") == []
 
 
 # An attempt with nothing to remove

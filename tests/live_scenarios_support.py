@@ -284,8 +284,8 @@ with (here / "gh.jsonl").open("a") as out:
     out.write(json.dumps({{"args": args, "env": dict(os.environ)}}) + "\\n")
 if args[:2] == ["auth", "token"] and will["token"]:
     print(will["token"])
-elif args[:2] == ["repo", "view"] and args[2] in will["repositories"]:
-    print(json.dumps({{"visibility": will["repositories"][args[2]]}}))
+elif args[:2] == ["repo", "view"] and args[2].removeprefix("github.com/") in will["repositories"]:
+    print(json.dumps({{"visibility": will["repositories"][args[2].removeprefix("github.com/")]}}))
 else:
     sys.exit("gh: no answer")
 '''

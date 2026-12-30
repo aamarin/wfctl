@@ -36,7 +36,7 @@ GITHUB = made_up("ghp" + "_", 40)
 
 # What `design.md` lets through, and what the runner sets itself.
 ALLOWED = {"PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "USER", "LOGNAME", "SHELL", "TERM"}
-SET = {"HOME", "XDG_STATE_HOME", "TMPDIR", "GH_CONFIG_DIR", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM",
+SET = {"HOME", "XDG_STATE_HOME", "TMPDIR", "CLAUDE_CODE_TMPDIR", "GH_CONFIG_DIR", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM",
        "WFCTL_AGENT", "WFCTL_SESSION_ID", "WFCTL_RESTART_THRESHOLD"}
 
 
@@ -691,6 +691,8 @@ def _rewritten(run: Run) -> None:
     pytest.param(lambda run: _origin(run, "https://github.com/me/unknown"), "github.com/me/unknown can't be checked", id="no answer"),
     pytest.param(lambda run: (_origin(run, PRIVATE), (run.gh.folder / "gh").write_text("#!/bin/sh\nexit 127\n")),
                  "github.com/me/state can't be checked", id="broken gh"),
+    pytest.param(lambda run: (_origin(run, PUBLIC), (run.folder / "state/.git/config").open("a").write("[broken\n")),
+                 "Git can't say where the state folder can be pushed", id="broken Git settings"),
 ])
 def test_a_destination_that_is_not_private_starts_nothing(run: Run, change: Callable[[Run], Any], said: str) -> None:
     """The results are pushed with nobody looking first, so only GitHub's own
@@ -699,6 +701,7 @@ def test_a_destination_that_is_not_private_starts_nothing(run: Run, change: Call
     change(run)
     assert run(scenario()) == 2
     assert f"Results can't be stored: {said}" in run.out and GITHUB not in run.out
+    assert all(call["args"][2].startswith("github.com/") for call in run.gh.calls if call["args"][:1] == ["repo"])
     assert run.claude.messages == [] and not run.results.exists()
     assert run(scenario(), options=()) == 0 and said in run.out
 
