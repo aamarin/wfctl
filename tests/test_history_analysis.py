@@ -59,6 +59,13 @@ def _documented(command: str) -> Documented:
     return Documented(dict(pair.split("=", 1) for pair in env.split()), tuple(words[:end]), tuple(words[end:]))
 
 
+def _allowed_options() -> list[tuple[str, ...]]:
+    """The options the page lets an agent add, with a value where one goes."""
+    [line] = [line for line in SKILL.read_text(encoding="utf-8").splitlines() if "Use only these:" in line]
+    listed = re.findall(r"`([^`]+)`", line.split("Use only these:")[1].split(". ")[0])
+    return [tuple(shlex.split(option.replace("<format>", "fuller").replace("<number>", "1"))) for option in listed]
+
+
 def _read(repo: Path, command: str, *args: str) -> str:
     return _documented(command).run(repo, *args)
 
@@ -233,8 +240,8 @@ def _programs_started(repo: Path, page: dict[str, Documented]) -> set[str]:
     trace = repo.parent / "trace"
     page = {command: replace(documented, env=documented.env | {"GIT_TRACE2_EVENT": str(trace)}) for command, documented in page.items()}
     commits = git(repo, "rev-list", "--all").split()
-    runs = [("log", *extra) for extra in (("--all",), ("--all", "-p"), ("--all", "-p", "-m"), ("--all", "--name-only", "--format=%H"))]
-    ways: list[tuple[str, ...]] = [(), ("-w",), ("-m",), ("--stat", "-p"), ("--format=fuller",)]
+    ways = [(), ("--stat", "-p"), *_allowed_options()]
+    runs = [("log", "--all", *more, *way) for more in ((), ("-p",), ("-p", "-m")) for way in ways]
     runs += [("show", *way, commit) for way in ways for commit in commits]
     for command, *extra in runs:
         try:
@@ -299,11 +306,36 @@ def test_a_missing_file_starts_no_program(tmp_path: Path, setting: str, value: s
 
 
 def test_the_page_never_has_an_agent_redo_a_merge() -> None:
-    """`--remerge-diff` does the merge again, and with it Git can start a merge
-    program, a filter, or a submodule's download. The page once looked for those
-    first, and a setting with a broken character in its name hid from the look."""
-    lines = [line for line in SKILL.read_text(encoding="utf-8").splitlines() if "--remerge-diff" in line]
-    assert len(lines) == 1 and "Never add" in lines[0]
+    """Redoing a merge can start a merge program, a filter, or a submodule's
+    download. The page once named the options to avoid and missed
+    `--diff-merges=remerge`, so it now names the ones to use."""
+    allowed = {option for option, *_ in _allowed_options()}
+    assert {"-w", "-m", "--format=fuller"} <= allowed
+    assert [option for option in allowed if "merge" in option] == []
+
+
+@pytest.mark.parametrize("hides", ["log.showRoot", "color.ui", "mailmap", "replace"])
+def test_the_documented_commands_show_a_commit_as_it_was_made(tmp_path: Path, hides: str) -> None:
+    """Git can leave out a first commit's change, color the text that a patch ID
+    is made from, or print another author or commit, and it reports no error. A
+    scan would list the commit as read and be wrong about it."""
+    who = {f"GIT_{role}_{part}": value for role in ("AUTHOR", "COMMITTER") for part, value in (("NAME", "Olu"), ("EMAIL", "olu@example.test"))}
+    git(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / "prices.py").write_text("price = 3\n", encoding="utf-8")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "Add a price", env=who)
+    commit = git(tmp_path, "rev-parse", "HEAD").strip()
+    if hides == "mailmap":
+        (tmp_path / ".mailmap").write_text("Ines <ines@example.test> <olu@example.test>\n", encoding="utf-8")
+    elif hides == "replace":
+        other = git(tmp_path, "commit-tree", "-m", "Something else", f"{commit}^{{tree}}", env=who).strip()
+        git(tmp_path, "replace", commit, other)
+    else:
+        git(tmp_path, "config", hides, {"log.showRoot": "false", "color.ui": "always"}[hides])
+
+    for shown in (_read(tmp_path, "show", commit), _read(tmp_path, "log", "-p")):
+        lines = shown.splitlines()
+        assert {"Author: Olu <olu@example.test>", "    Add a price", "+price = 3"} <= set(lines)
 
 
 def test_a_partial_clone_is_found_whatever_its_remote_is_called(tmp_path: Path) -> None:
