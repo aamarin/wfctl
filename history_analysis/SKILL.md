@@ -222,13 +222,13 @@ This is the only time a saved profile changes. A new scan always writes to a new
 
 A repository's own settings can make Git run a program, download something, hide a change, or print another author. So don't run `git log` or `git show` in the repository. Read its commits through an empty Git folder of your own, which has none of those settings.
 
-First, check that each folder the developer named is a repository itself. If it isn't, Git uses a repository around it, which they never agreed to share:
+First, check that each folder the developer named is a repository itself. If it isn't, Git uses a repository around it, which they never agreed to share. Put the path in single quotes:
 
 ```bash
-git -C <repository> rev-parse --show-prefix
+git rev-parse --resolve-git-dir <repository>/.git 2>/dev/null || git rev-parse --resolve-git-dir <repository>
 ```
 
-Go on only if this prints an empty line. If it prints a path or an error, don't read anything there. Ask the developer which repository they meant.
+Go on only if this prints a path. If it prints an error, don't read anything there. Ask the developer which repository they meant.
 
 Make a new temporary folder for each repository with `mktemp -d`. Then run this with both paths written out in single quotes. `<repository>` is the developer's, and `<reader>` is yours:
 
@@ -242,7 +242,7 @@ shallow="$(git -C <repository> rev-parse --path-format=absolute --git-path shall
 if [ -f "$shallow" ]; then cp "$shallow" <reader>/shallow; fi
 ```
 
-This changes nothing in the repository and copies none of its code. It tells your folder where the commits are stored, and lists where each branch and tag ends. If Git prints an error for `HEAD`, the repository has no commit checked out, and the rest still works. After any other error, don't read the repository, and name it in the coverage.
+This changes nothing in the repository and copies none of its code. It tells your folder where the commits are stored, and lists where each branch and tag ends. One more file reaches your folder that way, the repository's commit graph, which can hide commits. The commands below turn it off. If Git prints an error for `HEAD`, the repository has no commit checked out, and the rest still works. After any other error, don't read the repository, and name it in the coverage.
 
 Then use only these two commands:
 
