@@ -9,7 +9,7 @@ There's nothing to install. The skill is a page of instructions, [`SKILL.md`](SK
 You need:
 
 - a clone of this repository, since the skill reads [the rules for what counts](../docs/architecture/scans/1371-evaluation.md#the-rules) from it
-- Git 2.35 or later. An older version works, but it can't show what someone changed while resolving a merge. To read a partial clone, you need 2.45 or later, or an older one with that fix
+- Git 2.45 or later, or an older one that can turn off automatic downloads, such as Ubuntu 24.04's. The agent checks this first, and stops if your Git can't
 - a coding agent that can run `git`
 - the repositories on your machine, with the branches you care about already fetched
 
@@ -70,6 +70,7 @@ The agent takes out every entry that rested on that decision right away. It then
 
 - **It works by instruction.** Nothing stops an agent that ignores the page, so look at what it does.
 - **It reads only Git.** Reviews and discussion on GitHub or Gerrit aren't in Git, and the evidence file says so.
+- **It can't see all of a merge.** It finds a choice that's in neither side. If you took one side whole, the report doesn't show it.
 - **It can't see what isn't on your machine.** It reports a shallow or partial clone, and it can't detect a branch that nobody fetched.
 - **It doesn't remember earlier scans.** Something you turned down in one scan can come up in the next.
 - **We've developed it only on made-up repositories, with Claude Code on Linux.** Nobody has measured whether a profile makes code better.

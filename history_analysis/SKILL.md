@@ -34,7 +34,7 @@ Wait for the answers before you go on.
 
 Use only the commands in "Read without changing anything".
 
-1. Check your Git, and check each repository for a shallow clone, a partial clone, and a merge program.
+1. Check your Git, and check each repository for a shallow or partial clone.
 2. List every commit on every branch and tag, with its author, date, and full message. Include colleagues' commits, recent ones, and work with an agent. No person, date, or tool leaves out a project. Git also lists stashes and its own notes, which aren't on a branch or a tag. Put those under not opened, and give that as the reason.
 3. Decide which commits to open. Open each one that could hold a choice about something in "What to look for". If you can't tell from the message, open it.
 
@@ -43,7 +43,7 @@ Keep three lists as you go, with full commit IDs: opened, not opened with the re
 ## Step 3. Read the changes
 
 1. Read the code, the message, and the tests of each commit you open.
-2. For a merge, look at what the person changed while resolving it. An ordinary log doesn't show that. "Read without changing anything" says when it's safe to look.
+2. For a merge, look at what the person changed while resolving it. An ordinary log doesn't show that. "Read without changing anything" says how to look.
 3. Compare patch IDs to find copies.
 4. Compare a change with and without `-w` to spot one that only moves spaces.
 5. Read the project's contributing guide, its formatter and linter settings, and any notes about its framework, including versions that were deleted later. They show what was required. For each choice that something required, write down what it was: a tool, a project rule, a framework, or a reviewer.
@@ -211,7 +211,7 @@ The developer gives you both files and tells you that a decision behind the prof
 1. Use the evidence file to find every entry that rests on that decision. Add each description of how they think that names one of those entries.
 2. Take all of them out of `SKILL.md` right away, and say which ones you took out. Don't ask first. Guidance that rests on someone else's decision is no longer active, and taking it out adds nothing new. Change nothing else. If no entry is left, delete `SKILL.md`.
 3. Update the evidence file: who made the decision, and that it no longer counts.
-4. Before you open a repository, repeat the ones in the evidence file's scope, and say that everything you read goes to the model that's running this session. Wait for a yes, even if you scanned them earlier. Without one, open nothing. An entry can then come back only as the developer's own statement.
+4. Before you open a repository, repeat the ones in the evidence file's scope, and say that everything you read goes to the model that's running this session. Wait for a yes, even if you scanned them earlier. Without one, open nothing. An entry can then come back only as the developer's own statement. After a yes, use only the commands in "Read without changing anything", and run its checks first.
 5. Check the decisions that are left. With at least three, propose the entry again as in step 5 of a scan. With fewer, it can come back only as the developer's own statement.
 6. If they want an entry or a description back, write the new text to `draft.md`, print the whole file, and wait for a yes. Then copy and compare it as in step 6 of a scan.
 7. Update the candidates and the saved entries in the evidence file, whether or not anything came back. For each entry that changed, write its kind, the commit IDs still behind it, and the developer's answer in their words. The next correction starts from this list.
@@ -223,13 +223,13 @@ This is the only time a saved profile changes. A new scan always writes to a new
 Some Git commands that look harmless run a program that the repository's settings name, or download what a clone left out. Write every command this way:
 
 ```bash
-GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 git --no-pager -C <repository> -c core.fsmonitor=false -c core.quotePath=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false log --all --no-show-signature --no-ext-diff --no-textconv --
-GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 git --no-pager -C <repository> -c core.fsmonitor=false -c core.quotePath=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c merge.renormalize=false show --no-show-signature --no-ext-diff --no-textconv <commit> --
+GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 git --no-pager -C <repository> -c core.fsmonitor=false -c core.quotePath=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate log --all --no-show-signature --no-ext-diff --no-textconv --
+GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 git --no-pager -C <repository> -c core.fsmonitor=false -c core.quotePath=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate show --no-show-signature --no-ext-diff --no-textconv <commit> --
 ```
 
 Copy the whole line each time, since every part of it stops a program, a download, or a write.
 
-1. **Options** go right after `--no-textconv`, such as `--format` or `-w`. Never add `--show-signature`, `--ext-diff`, `--textconv`, `--submodule`, or `--output`, and never put a placeholder that starts with `%G` in a format.
+1. **Options** go right after `--no-textconv`, such as `--format` or `-w`. Never add `--show-signature`, `--ext-diff`, `--textconv`, `--submodule`, `--remerge-diff`, or `--output`, and never put a placeholder that starts with `%G` in a format.
 2. **A path** goes after the last `--`, in single quotes. Before it, Git reads a name that starts with a dash as an option, and that option can write over a file. If a name has a single quote in it, or Git prints it in double quotes, keep it out of your commands, and name it in the coverage.
 3. **A commit** is always its full ID. Never use the name of a branch or a tag.
 
@@ -241,23 +241,19 @@ Check your Git once, before you read any repository:
 grep -c GIT_NO_LAZY_FETCH "$(git --exec-path)/git"
 ```
 
-If this prints 0 or an error, your Git can't turn off the downloads in a partial clone, and such a download can start a program. Then don't use `log` or `show` in a partial clone, and name the whole repository in the coverage as unreadable. Git can do it from version 2.45, and so can some patched older ones.
+If this prints 0 or an error, stop. That Git can't turn off the downloads in a partial clone, and such a download can start a program. Tell the developer that they need Git 2.45 or later, or an older one with that fix.
 
-Then check each repository for what its clone leaves out, and for a merge program:
+Then check each repository for what its clone leaves out:
 
 ```bash
-GIT_ALLOW_PROTOCOL= git --no-pager -C <repository> rev-parse --is-shallow-repository
-GIT_ALLOW_PROTOCOL= git --no-pager -C <repository> config --get-regexp '^(remote\..*\.(promisor|partialclonefilter)|extensions\.partialclone)$'
-GIT_ALLOW_PROTOCOL= git --no-pager -C <repository> config --get-regexp '^merge\..*\.driver$'
+LC_ALL=C GIT_ALLOW_PROTOCOL= git --no-pager -C <repository> rev-parse --is-shallow-repository
+LC_ALL=C GIT_ALLOW_PROTOCOL= git --no-pager -C <repository> config --get-regexp '^(remote\..*\.(promisor|partialclonefilter)|extensions\.partialclone)$'
 ```
 
 1. If the first one prints "true", the clone is shallow, and older history is missing. The commits where it's cut off show every file as new, including code that someone else wrote earlier. Find them by adding `--max-parents=0` to `log`. Don't use their code for or against a pattern, and name them in the coverage.
-2. If the second one prints anything, the clone is partial, and some content may be missing.
-3. If the third one prints anything, `--remerge-diff` would run that program.
+2. If the second one prints anything, the clone is partial, and some content may be missing. If it prints nothing and ends with an error code, the clone isn't partial. That's an answer and not a failure.
 
-The last two print nothing and end with an error code when there's nothing to find. That's an answer and not a failure.
-
-**To see what a person changed in a merge,** add `--remerge-diff` to `show`. Don't use it if the repository has a merge program, or if Git is older than 2.35. Use plain `show` there, and list each merge in the coverage as one whose own changes you couldn't see in full.
+**To see what a person changed in a merge,** use `show`. It prints each place where the result differs from both sides, so a choice they made there is visible. It leaves out a place where they took one side whole. Adding `-m` compares the merge with each side. List each merge in the coverage as one whose own changes you couldn't see in full.
 
 Don't use any other Git command in a repository. `git status` and `git diff` can run a program, `git fetch` and `git checkout` change the repository, and a failed read isn't a reason to download anything. Don't run the project's code or its tests.
 
