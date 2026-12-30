@@ -28,6 +28,8 @@ STOPS = {
     "interrupted": "it was interrupted",
     "error": "Claude Code ended with an error",
     "no result": "Claude Code gave no result",
+    "no setup": "its next session couldn't be set up",
+    "no login": "Claude's login wouldn't have lasted for the next session",
 }
 # Something installed in the test repository refused these, so the agent got an
 # answer.
@@ -94,13 +96,13 @@ def chance_at(attempt: SavedAttempt, found: Finding) -> tuple[str, str]:
     if tried:
         sure = {may[one["call"]] for one in tried} == {"yes"}
         if sure and not any(_did(call, found) for call in worked):
-            return LOST, f"Claude Code refused `{tried[-1]['text']}`, which would have done it"
-        listed = ", ".join(f"`{one['text']}`" for one in tried)
+            return LOST, f"Claude Code refused `{shown(tried[-1])}`, which would have done it"
+        listed = ", ".join(f"`{shown(one)}`" for one in tried)
         return UNCLEAR, f"Claude Code refused {listed}, and {'it' if len(tried) == 1 else 'one of them'} may have been this work"
     last = [one for one in refused if not one["later_success"]]
     if not last or any(not found.since or _when(call.at) >= _when(found.since) for call in worked):
         return HAD, ""
-    return UNCLEAR, f"Claude Code refused `{last[-1]['text']}`, and nothing else shows whether the agent could go on"
+    return UNCLEAR, f"Claude Code refused `{shown(last[-1])}`, and nothing else shows whether the agent could go on"
 
 
 def _was_to_do(refused: Mapping[str, Any], call: ToolCall | None, found: Finding) -> Answer:
@@ -128,8 +130,17 @@ def _did(call: ToolCall, found: Finding) -> bool:
         writes(call.name, call.input, name) == "yes" for name in found.files)
 
 
+def shown(refused: Mapping[str, Any]) -> str:
+    """A refused call as a report shows it. The saved text is whole, since a cut
+    before the search could leave a piece of a secret."""
+    text, tool = str(refused["text"]), f"{refused['tool']}("
+    return f"{tool}{text[len(tool):-1][:200]})" if text.startswith(tool) else text
+
+
 def because(words: Mapping[str, str], why: Mapping[str, str]) -> str:
     detail = why.get("detail")
+    if detail and why["kind"] == "error":
+        detail = detail[:200]
     return words[why["kind"]] + (f": {detail}" if detail else "")
 
 

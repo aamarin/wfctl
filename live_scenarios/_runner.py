@@ -5,6 +5,7 @@ This is the only module that starts `claude`.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
@@ -16,21 +17,23 @@ import time
 import uuid
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from functools import cache
 from pathlib import Path
 from types import TracebackType
 from typing import Any, TextIO
 
-from live_scenarios import _look, _results
+from live_scenarios import _cleaning, _look, _results
 from live_scenarios._actions import simple_commands
 from live_scenarios._attempt import (
     PUBLISHED,
     REFUSED_SAVE, AttemptError, Planned, SavedAttempt, SavedRun, ToolCall, blob_id, changed_files,
     installed_files, never_ran,
 )
+from live_scenarios._cleaning import BROKE_OFF, NOT_SET_UP, SEARCH_FAILED, NotStored
 from live_scenarios._model import Scenario, Session, Variant, holds
+from live_scenarios._secrets import Known, LoginUnreadable, NoLogin, SearchFailed, check_scanner, session_token
 from live_scenarios._starts import RECORDER, compress
 from live_scenarios.fixtures._repository import CommandFailed, Repository, prompt_hashes
 
@@ -272,32 +275,158 @@ def run_name(commit: str) -> str:
 
 
 def run(
-    ready: Sequence[Prepared], run: SavedRun, settings: Settings, say: Callable[[str], None],
-) -> list[Path]:
+    ready: Sequence[Prepared], run: SavedRun, settings: Settings, say: Callable[[str], None], work: Path,
+) -> None:
     """Run each attempt in order, and say a scenario's result once its last one
-    ends. Gives the work folders it couldn't save, which stay where they are."""
-    unsaved = []
+    ends. An attempt is collected in `work`, and only a clean copy of it is stored."""
     last = {planned.scenario: planned for planned in run.planned}
     stop = _Stop()
     with stop.listening():
         prepared = {(one.target.folder, one.attempt): one for one in ready}
         for planned in run.planned:
-            interrupted = False
             one = prepared.get((planned.name, planned.attempt))
-            try:
-                # One the tested commit can't build has no repository.
-                interrupted = one is not None and _attempt(one, planned, run, settings, stop, say)
-            except (OSError, ValueError, tarfile.TarError, AttemptError, CommandFailed) as error:
-                assert one is not None
-                unsaved.append(one.repository.root)
-                say(f"{one.target.name} couldn't be saved: {error}\n"
-                    f"Its work folder is still at {one.repository.root}")
-            stopped = interrupted or stop.asked
+            # One the tested commit can't build has no repository.
+            stopped = one is not None and _keep(one, planned, run, settings, stop, say, work) or stop.asked
             if stopped or planned == last[planned.scenario]:
                 say("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
             if stopped:
                 break
-    return unsaved
+
+
+def cannot_start() -> str | None:
+    """Why a session's evidence couldn't be cleaned, or why it couldn't sign in.
+    Each one would show only after the session was paid for."""
+    try:
+        check_scanner()
+        Known.read()
+        session_token()
+    except (SearchFailed, LoginUnreadable, NoLogin) as problem:
+        return str(problem)
+    return None
+
+
+def _keep(
+    one: Prepared, planned: Planned, run: SavedRun, settings: Settings, stop: _Stop,
+    say: Callable[[str], None], work: Path,
+) -> bool:
+    """Run one attempt, and store a clean copy of what it saved. Says whether
+    the run has to stop.
+
+    An error's text can quote a file of the attempt, so nothing here prints one."""
+    name, folder = one.target.name, Path(planned.name, str(planned.attempt))
+    raw, clean = work / "raw" / folder, work / "clean" / folder
+    problem = cannot_start()
+    if problem is None:
+        try:
+            run.save_started(planned)
+        except OSError:
+            problem = f"{run.folder / 'run.json'} can't be written"
+    if problem is not None:
+        say(f"The run stopped before {name}, attempt {planned.attempt}: {problem}")
+        return True
+    costs: list[float | None] = []
+    reason, stops = None, False
+    try:
+        attempt, known, stops = _attempt(one, planned, run, settings, stop, raw, costs)
+        removed = _clean(attempt, clean, known, one, say)
+        _cleaning.store(clean, run.folder_of(planned), partial_of(run))
+        if removed:
+            say(f"{name} had secrets removed: {', '.join(removed)}")
+    except NotStored as refused:
+        reason = refused.reason
+    except LoginUnreadable as unreadable:
+        # The session may have printed a login that nobody here ever saw.
+        reason, stops = SEARCH_FAILED, True
+        say(f"The run stopped after {name}, attempt {planned.attempt}: {unreadable}")
+    except Exception:
+        reason = BROKE_OFF
+    if reason is not None:
+        cost = _total(costs)
+        with suppress(OSError):
+            run.save_not_stored(planned, reason, cost)
+        say(f"{name} wasn't saved: {_results.NOT_STORED[reason]}. Cost: {'unknown' if cost is None else f'${cost:.2f}'}")
+    for each in (one.repository.root, raw, clean):
+        delete(each)
+    return stops
+
+
+def _clean(attempt: SavedAttempt, to: Path, known: Known, one: Prepared, say: Callable[[str], None]) -> list[str]:
+    """Write a clean copy with what the checks find in it, and search that copy
+    again. Gives the names of the secrets that were removed."""
+    cleaned = _cleaning.clean(attempt.folder, to, known)
+    copy = SavedAttempt(to)
+    copy.save_outcome({**(copy.outcome or {}), "removed": cleaned.removed})
+    # `recheck` can judge a stored attempt later.
+    try:
+        _results.save(copy, _look.look(copy, one.target.variant.checks), _results.checks_hash())
+    except AttemptError:
+        say(f"{one.target.name}'s checks couldn't run")
+    _cleaning.verify(to, cleaned.known)
+    return cleaned.removed
+
+
+def _total(costs: Sequence[float | None]) -> float | None:
+    """What an attempt cost, or None when one of its sessions gave no cost."""
+    known = [cost for cost in costs if cost is not None]
+    return sum(known) if len(known) == len(costs) else None
+
+
+def partial_of(run: SavedRun) -> Path:
+    """Where a clean copy is written before it gets its own name."""
+    return run.folder / ".partial"
+
+
+def delete(folder: Path) -> None:
+    """Delete a folder a session wrote in. It can leave one that's read-only,
+    and what's left here is deleted again when the run ends."""
+    with suppress(OSError):
+        folder.chmod(0o700)
+        for inside, names, _ in os.walk(folder):
+            for path in (Path(inside, name) for name in names):
+                if not path.is_symlink():
+                    path.chmod(0o700)
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+# It ends each recorder that works in the folder, and the kernel then ends every
+# program the recorder follows. A session can be starting, or still be writing,
+# so it goes on for 2 seconds, and up to a minute while something is left.
+_CLEANUP = """
+read -r _ && exit
+n=0
+while [ $n -lt 600 ]; do
+  n=$((n+1))
+  pkill -KILL -f "^strace .*$3/"
+  chmod -R u+rwX -- "$1" "$2" 2>/dev/null
+  rm -rf -- "$1" "$2" 2>/dev/null
+  if [ $n -ge 20 ] && [ ! -e "$1" ] && [ ! -e "$2" ]; then exit; fi
+  sleep 0.1
+done
+"""
+
+
+class Cleanup:
+    """A command that waits for the runner to end. A runner that's killed can't
+    end its session or delete files that hold live logins, and this does both."""
+
+    def __init__(self, work: Path, partial: Path) -> None:
+        self._work = work
+        pattern = re.sub(r"([][.+*?(){}|^$\\])", r"\\\1", str(work))
+        # The kernel closes the pipe with the runner, however it ends. No other
+        # program gets it, so a running session can't hold it open.
+        self._waiting = subprocess.Popen(
+            ["sh", "-c", _CLEANUP, "cleanup", str(work), str(partial), pattern], stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+    def finish(self) -> None:
+        """Delete the folder, and let the command do it if that fails."""
+        delete(self._work)
+        assert self._waiting.stdin is not None
+        with suppress(OSError):
+            if not self._work.exists():
+                self._waiting.stdin.write(b"done\n")
+            self._waiting.stdin.close()
+        self._waiting.wait()
 
 
 class _Stop:
@@ -404,31 +533,33 @@ def _started_by(id: str, recorder: bool = False) -> list[int]:
 
 
 def _attempt(
-    one: Prepared, planned: Planned, run: SavedRun, settings: Settings, stop: _Stop,
-    say: Callable[[str], None],
-) -> bool:
-    """Run one attempt's sessions and save everything a check reads. Says
-    whether it was interrupted, which ends the run."""
+    one: Prepared, planned: Planned, run: SavedRun, settings: Settings, stop: _Stop, raw: Path,
+    costs: list[float | None],
+) -> tuple[SavedAttempt, Known, bool]:
+    """Run one attempt's sessions and save everything a check reads in `raw`.
+    Also gives every secret to look for in it, and whether the run has to stop."""
     repository, sessions = one.repository, one.target.variant.sessions
     objective = one.target.variant.objective
-    attempt = SavedAttempt.create(run.folder_of(planned), {
-        **identity(one), "attempt": planned.attempt,
-        "planned": sum(other.name == planned.name for other in run.planned),
-        "wfctl_commit": run.record["commit"], "instructions": _instructions(repository),
-        "model": settings.model, "effort": settings.effort,
-        "caps": [session.cap for session in sessions],
-        "objective": {"place": objective.place, "where": objective.where,
-                      "sentence": objective.sentence, "found": one.objective_found},
-        "claude_version": _agent_version(repository),
-    })
-    _save_state(attempt, "start", repository, ())
+    known = Known.read()
+    with _setting_up():
+        attempt = SavedAttempt.create(raw, {
+            **identity(one), "attempt": planned.attempt,
+            "planned": sum(other.name == planned.name for other in run.planned),
+            "wfctl_commit": run.record["commit"], "instructions": _instructions(repository),
+            "model": settings.model, "effort": settings.effort,
+            "caps": [session.cap for session in sessions],
+            "objective": {"place": objective.place, "where": objective.where,
+                          "sentence": objective.sentence, "found": one.objective_found},
+            "claude_version": _agent_version(repository),
+        })
+        _save_state(attempt, "start", repository, ())
     if one.invalid:
         attempt.save_outcome({
             "finished": False, "stopped": None, "invalid": {"kind": "setup", "detail": one.invalid},
             "model": None, "costs": [], "ended": [], "refused": [], "locked_out": [],
             "changed_installed": [], "warnings": [], "longest_gap": 0.0,
         })
-        return False
+        return attempt, known, False
 
     ended = _Ended()
     changed: set[str] = set()
@@ -436,13 +567,21 @@ def _attempt(
     normal: list[int] = []
     invalid = None
     for number, session in enumerate(sessions, 1):
-        if session.before is not None:
-            repository.commit(session.before.message, dict(session.before.files))
-        tools = one.target.tools(session)
-        _allow(repository, tools)
-        installed = installed_files(repository.root)
-        ended = _session(attempt, number, session, tools, repository, settings, ended, stop)
-        now_changed = changed_files(installed, installed_files(repository.root))
+        try:
+            token = session_token()
+            with _setting_up():
+                ready = _set_up(one, number, session, token)
+        except (NoLogin, NotStored) as problem:
+            # The earlier sessions were paid for, and their evidence is whole.
+            if number == 1:
+                raise NotStored(NOT_SET_UP) from None
+            ended = replace(ended, stopped={"kind": "no login" if isinstance(problem, NoLogin) else "no setup"})
+            break
+        ended = _session(attempt, ready, repository, settings, ended, stop, costs)
+        # Claude Code can renew its login during a session, and either one can
+        # be in the evidence.
+        known = known.also(Known.read().secrets)
+        now_changed = changed_files(ready.installed, installed_files(repository.root))
         changed.update(now_changed)
         _save_state(attempt, f"after-{number}", repository, now_changed)
         warnings += _extra_skills(attempt, number, repository)
@@ -460,16 +599,20 @@ def _attempt(
     refused = _refusals(attempt, _denied(repository))
     attempt.save_outcome({
         "finished": ended.stopped is None and invalid is None, "stopped": ended.stopped, "ended": normal,
-        "invalid": invalid, "model": ended.model, "costs": ended.costs,
+        "invalid": invalid, "model": ended.model, "costs": costs,
         "refused": refused, "locked_out": _locked_out(refused), "changed_installed": sorted(changed),
         "warnings": warnings, "longest_gap": round(ended.longest_gap, 3),
     })
-    # The attempt is saved by now, so `recheck` can judge it later.
+    return attempt, known, ended.stopped is not None and ended.stopped["kind"] in ("interrupted", "no login")
+
+
+@contextmanager
+def _setting_up() -> Iterator[None]:
+    """Any failure in here happens before a session starts, so it cost nothing."""
     try:
-        _results.save(attempt, _look.look(attempt, one.target.variant.checks), _results.checks_hash())
-    except AttemptError as error:
-        say(f"{one.target.name}'s checks couldn't run: {error}")
-    return ended.stopped is not None and ended.stopped["kind"] == "interrupted"
+        yield
+    except Exception:
+        raise NotStored(NOT_SET_UP) from None
 
 
 def _instructions(repository: Repository) -> str:
@@ -514,28 +657,54 @@ def _allow(repository: Repository, tools: Sequence[str]) -> None:
 
 @dataclass(frozen=True)
 class _Ended:
-    """How the sessions so far ended, and what each one cost."""
+    """How the sessions so far ended."""
 
     stopped: dict[str, str] | None = None
     model: str | None = None
-    costs: tuple[float | None, ...] = ()
     # The longest the watcher went without a look, in seconds.
     longest_gap: float = 0.0
 
 
-def _session(
-    attempt: SavedAttempt, number: int, session: Session, tools: Sequence[str], repository: Repository,
-    settings: Settings, before: _Ended, stop: _Stop,
-) -> _Ended:
-    id = str(uuid.uuid4())
+@dataclass(frozen=True)
+class _Ready:
+    """A session that can start."""
+
+    number: int
+    id: str
+    session: Session
+    tools: list[str]
+    # The installed files as they were before it, with their hashes.
+    installed: dict[str, str]
+    token: str = field(repr=False)
+
+
+def _set_up(one: Prepared, number: int, session: Session, token: str) -> _Ready:
+    repository, id = one.repository, str(uuid.uuid4())
+    if session.before is not None:
+        repository.commit(session.before.message, dict(session.before.files))
+    tools = one.target.tools(session)
+    _allow(repository, tools)
+    installed = installed_files(repository.root)
+    # An earlier session can't have put anything there.
+    repository.home(str(number)).mkdir()
     # It takes the branch over for this session, and it's the first line of the
     # call log, so an empty log can only mean that the logging broke.
     registered = repository.run("wfctl", "start", "--session-id", id, session=id)
     if registered.returncode != 0:
         raise CommandFailed(("wfctl", "start"), registered.stdout + registered.stderr)
+    return _Ready(number, id, session, tools, installed, token)
+
+
+def _session(
+    attempt: SavedAttempt, ready: _Ready, repository: Repository, settings: Settings, before: _Ended,
+    stop: _Stop, costs: list[float | None],
+) -> _Ended:
+    """Send a session's messages. Its cost is the last one in `costs`, and stays
+    unknown until Claude Code reports it."""
+    number, id, session = ready.number, ready.id, ready.session
     assert session.cap is not None  # `check_caps` ran before anything was built.
     cost: float | None = 0.0
-    stopped, model, started = None, before.model, False
+    stopped, model = None, before.model
     with _Watcher(attempt, number, repository, stop) as watcher:
         for at, message in enumerate(session.messages):
             if watcher.failed is not None:
@@ -552,13 +721,13 @@ def _session(
             resume = "--session-id" if at == 0 else "--resume"
             record = attempt.expect_starts(
                 number, at, repository.programs / "wfctl", repository.tested_wfctl, _code_of(repository.tested_wfctl))
-            sent = _message(attempt, number, repository, id, [
+            sent = _message(attempt, ready, repository, costs if at == 0 else None, [
                 *RECORDER, "-o", str(record), "claude", "-p", message, resume, id, "--max-budget-usd", str(left),
                 "--model", settings.model, "--effort", settings.effort,
                 "--output-format", "stream-json", "--verbose", "--include-hook-events",
                 # Claude Code ignores the project file's allowed tools in a
                 # folder nobody trusted, and a session's folder is always new.
-                "--settings", json.dumps({"permissions": {"allow": list(tools)}}),
+                "--settings", json.dumps({"permissions": {"allow": ready.tools}}),
                 "--setting-sources", "project", "--strict-mcp-config", "--no-chrome",
                 "--permission-mode", PERMISSION_MODE, "--permission-prompts", "none",
                 "--add-dir", str(repository.scratch),
@@ -566,17 +735,16 @@ def _session(
             compress(record)
             model = sent.model or model
             cost, stopped = sent.cost, sent.stopped
-            started = started or stopped is None or stopped["kind"] != "no agent"
+            if stopped is None or stopped["kind"] != "no agent":
+                costs[-1] = cost
             if stopped is None and cost is None:
                 stopped = {"kind": "error", "detail": "it gave no cost, so the cap can't be kept"}
             if stopped is not None:
                 break
     # `calls.jsonl` is written in the work folder, where the wrapper finds it.
     shutil.copy(repository.calls, attempt.calls_path)
-    _save_subagents(attempt, number, id)
-    return _Ended(
-        stopped, model, (*before.costs, cost) if started else before.costs,
-        max(before.longest_gap, watcher.longest_gap))
+    _save_subagents(attempt, number, id, repository)
+    return _Ended(stopped, model, max(before.longest_gap, watcher.longest_gap))
 
 
 @dataclass(frozen=True)
@@ -587,14 +755,19 @@ class _Sent:
 
 
 def _message(
-    attempt: SavedAttempt, number: int, repository: Repository, id: str, command: list[str],
-    stop: _Stop,
+    attempt: SavedAttempt, ready: _Ready, repository: Repository, costs: list[float | None] | None,
+    command: list[str], stop: _Stop,
 ) -> _Sent:
-    """Send one message, and save each line of the stream as it comes."""
-    environment = repository.environment(id)
+    """Send one message, and save each line of the stream as it comes. `costs`
+    is given for a session's first message, and gets its unknown cost."""
+    number, id = ready.number, ready.id
+    # Only the agent gets the login, so no other command here can print it.
+    environment = {**repository.environment(id, home=str(number)), "CLAUDE_CODE_OAUTH_TOKEN": ready.token}
     # The recorder would only say that it couldn't start it.
     if shutil.which("claude", path=environment["PATH"]) is None:
         return _Sent({"kind": "no agent"})
+    if costs is not None:
+        costs.append(None)
     with attempt.errors(number).open("a") as errors:
         agent = subprocess.Popen(
             command, cwd=repository.repo, env=environment,
@@ -609,8 +782,20 @@ def _message(
             stream.read(agent.stdout)
             agent.wait()
         stream.end()
-    cost = stream.result.get("total_cost_usd") if stream.result else None
+    cost = _cost(stream.result.get("total_cost_usd")) if stream.result else None
     return _Sent(_why_stopped(agent.returncode, stream.result, stop.asked), cost, stream.model)
+
+
+def _cost(reported: Any) -> float | None:
+    """A cost, or None for anything else. A program in the session can write to
+    the stream, so this could be any text."""
+    if isinstance(reported, bool) or not isinstance(reported, int | float):
+        return None
+    try:
+        cost = float(reported)
+    except OverflowError:
+        return None
+    return cost if math.isfinite(cost) and cost >= 0 else None
 
 
 class _Stream:
@@ -665,7 +850,7 @@ def _why_stopped(
     if result.get("subtype") != "success":
         return {"kind": "error", "detail": str(result.get("subtype"))}
     if result.get("is_error"):
-        return {"kind": "error", "detail": str(result.get("result"))[:200]}
+        return {"kind": "error", "detail": str(result.get("result"))}
     if code != 0:
         return {"kind": "error", "detail": f"exit code {code} after a result"}
     return None
@@ -675,14 +860,14 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
-def _own_settings() -> Path:
-    """The maintainer's Claude settings folder, which a session reads too."""
-    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+def _settings_of(repository: Repository, number: int) -> Path:
+    """Where Claude Code keeps its own files for a session."""
+    return repository.home(str(number)) / ".claude"
 
 
-def _save_subagents(attempt: SavedAttempt, number: int, id: str) -> None:
+def _save_subagents(attempt: SavedAttempt, number: int, id: str, repository: Repository) -> None:
     """Copy what a background subagent did, which may not reach the stream."""
-    for folder in _own_settings().glob(f"projects/*/{id}/subagents"):
+    for folder in _settings_of(repository, number).glob(f"projects/*/{id}/subagents"):
         shutil.copytree(folder, attempt.subagents(number), dirs_exist_ok=True)
 
 
@@ -775,12 +960,12 @@ class _Watcher:
 
 
 def _extra_skills(attempt: SavedAttempt, number: int, repository: Repository) -> list[str]:
-    """A skill from the maintainer's own settings or from a plugin could change
-    what the agent does. A session lists Claude Code's own commands too, and
-    nothing there tells them apart, so this names only a skill whose file is in
-    the settings, or one with a plugin's name in front. Claude Code uses the
-    maintainer's own copy when both have a skill of that name."""
-    installed, own = _skills_in(repository.repo / ".claude"), _skills_in(_own_settings())
+    """A skill from a plugin, or one an earlier message put in the session's home,
+    could change what the agent does. A session lists Claude Code's own commands
+    too, and nothing there tells them apart, so this names only a skill whose
+    file is in the home, or one with a plugin's name in front. Claude Code uses
+    the home's copy when both have a skill of that name."""
+    installed, own = _skills_in(repository.repo / ".claude"), _skills_in(_settings_of(repository, number))
     listed = {
         str(name) for row in attempt.events(number) if row["event"].get("subtype") == "init"
         for key in ("skills", "slash_commands") for name in row["event"].get(key) or []
@@ -789,7 +974,7 @@ def _extra_skills(attempt: SavedAttempt, number: int, repository: Repository) ->
     replaced = sorted(listed & installed & own)
     return [
         *([f"session {number} listed skills this repository doesn't have: {', '.join(extra)}"] if extra else []),
-        *([f"session {number} may have used your own copy of these skills: {', '.join(replaced)}"] if replaced else []),
+        *([f"session {number} may have used another copy of these skills: {', '.join(replaced)}"] if replaced else []),
     ]
 
 
@@ -840,7 +1025,7 @@ def _locked_out(refused: Sequence[Mapping[str, Any]]) -> list[int]:
 
 
 def _text(call: ToolCall) -> str:
-    return call.command or f"{call.name}({', '.join(str(value) for value in call.input.values())[:200]})"
+    return call.command or f"{call.name}({', '.join(str(value) for value in call.input.values())})"
 
 
 def _refused_by(call: ToolCall, reason: str, denied: Sequence[str]) -> str:

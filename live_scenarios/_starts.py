@@ -15,7 +15,9 @@ from pathlib import Path, PurePosixPath
 # of its own. The session's end shows at once, and stopping it cuts no record off.
 # A program killed by a signal shows no ending unless signals are recorded. The
 # one left out says only that a child ended, which its own line shows.
-RECORDER = ("strace", "-DD", "-f", "-q", "--seccomp-bpf", "-ttt", "-e", "trace=execve,execveat,openat", "-e", "signal=!SIGCHLD", "-s", "65536")
+# With `--kill-on-exit`, ending the recorder ends every program it follows. Linux
+# takes no argument over 131,072 characters, so none is cut in the middle of a secret.
+RECORDER = ("strace", "-DD", "--kill-on-exit", "-f", "-q", "--seccomp-bpf", "-ttt", "-e", "trace=execve,execveat,openat", "-e", "signal=!SIGCHLD", "-s", "131072")
 _LINE = re.compile(r"(\d+) +(\d+\.\d+) (.*)")
 _TEXT = re.compile(r'"((?:[^"\\]|\\.)*)"')
 # wfctl can run inside another program, which shows no arguments of its own.

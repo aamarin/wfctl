@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRun, step_id
-from live_scenarios._look import BROKE, HAD, LOST, STOPS, because, look
+from live_scenarios._cleaning import BROKE_OFF, IN_HISTORY, NOT_SET_UP, NOT_WRITTEN, SEARCH_FAILED, SECRET_LEFT
+from live_scenarios._look import BROKE, HAD, LOST, STOPS, because, look, shown as shown_call
 from live_scenarios._model import Check
 
 PASS, FAIL, KNOWN, NOT_RUN = "pass", "fail", "known failure", "not run"
@@ -30,6 +31,16 @@ ANSWERS = ("pass", "wrong", "left-out", "no-chance")
 INVALID = {
     "setup": "invalid setup",
     "another wfctl": "nothing proves that it used only the tested wfctl",
+}
+
+# Why nothing of an attempt was stored, as `run.json` names it.
+NOT_STORED = {
+    IN_HISTORY: "a secret is in its Git history or in a name",
+    SEARCH_FAILED: "the search for secrets couldn't finish",
+    SECRET_LEFT: "a secret was still in it after the removal",
+    NOT_WRITTEN: "it couldn't be written to the state folder",
+    NOT_SET_UP: "its first session couldn't be set up",
+    BROKE_OFF: "part of its evidence was lost",
 }
 
 _REFUSED_BY = {
@@ -291,13 +302,18 @@ def first_of(results: Iterable[str]) -> str:
 
 def judge(
     planned: Planned, attempt: SavedAttempt | None, cannot_run: str | None = None,
-    checks: Sequence[Check] | None = None,
+    checks: Sequence[Check] | None = None, kept: Mapping[str, Any] | None = None,
 ) -> AttemptResult:
     """What one planned attempt shows, from its saved steps, or from
-    those and what `checks` find in it now."""
-    def not_run(reason: str) -> AttemptResult:
-        return AttemptResult(planned, NOT_RUN, (reason,), (), False, _cost(attempt))
+    those and what `checks` find in it now. `kept` is what the run's record
+    says of it, which is all there is of one that wasn't stored."""
+    def not_run(reason: str, cost: Cost | None = None) -> AttemptResult:
+        return AttemptResult(planned, NOT_RUN, (reason,), (), False, cost or _cost(attempt))
 
+    if attempt is None and kept is not None:
+        spent = kept.get("cost")
+        why = f"nothing was saved, since {NOT_STORED[kept['reason']]}" if "reason" in kept else "its evidence wasn't saved"
+        return not_run(f"it started, and {why}", Cost(unknown=1) if spent is None else Cost(spent))
     if attempt is None:
         return not_run(cannot_run or "it never started")
     outcome = attempt.outcome
@@ -319,7 +335,7 @@ def judge(
     finished = valid and outcome["finished"]
     if finished and outcome["locked_out"] and not (work and set(work) == {PASS}):
         last = next(one for one in reversed(outcome["refused"]) if one["session"] in outcome["locked_out"])
-        reasons.append(f"Claude Code refused `{last['text']}`, and nothing after it succeeded")
+        reasons.append(f"Claude Code refused `{shown_call(last)}`, and nothing after it succeeded")
     counted = [one.result for one in shown] + [one.result for one in gone if one.result in (FAIL, KNOWN)]
     return AttemptResult(
         planned, first_of(counted + [NOT_RUN for _ in reasons]) if valid else NOT_RUN, tuple(reasons), shown, finished,
@@ -346,7 +362,7 @@ def judge_run(run: SavedRun, current: Current | None = None) -> list[AttemptResu
     for planned in run.planned:
         try:
             checks = None if current is None else current.get(planned.name)
-            results.append(judge(planned, run.attempt(planned), cannot.get(planned.name), checks))
+            results.append(judge(planned, run.attempt(planned), cannot.get(planned.name), checks, run.kept(planned)))
         except AttemptError as error:
             results.append(AttemptResult(
                 planned, NOT_RUN, (f"its files can't be read: {error}",), (), False, Cost(unknown=1),
@@ -495,7 +511,7 @@ def _notes(attempt: SavedAttempt) -> Iterator[str]:
         if refused["call"] in judged:
             one = judged[refused["call"]]
             why = f"{one['check']} judged it: {one['evidence']}"
-        yield f"refused: `{refused['text']}` ({why})"
+        yield f"refused: `{shown_call(refused)}` ({why})"
     yield from (f"changed an installed file: {name}" for name in outcome.get("changed_installed", []))
     yield from (f"warning: {text}" for text in outcome.get("warnings", []))
     snapshots = [name for name in ("start", *(f"after-{n}" for n in attempt.sessions))
@@ -709,7 +725,7 @@ def _older_checks(run: SavedRun, name: str) -> bool:
 def _refused(run: SavedRun, name: str) -> list[str]:
     """Each command Claude Code refused, once."""
     return list(dict.fromkeys(
-        refused["text"] for one in _attempts(run, name) if one.outcome for refused in one.outcome["refused"]))
+        shown_call(refused) for one in _attempts(run, name) if one.outcome for refused in one.outcome["refused"]))
 
 
 # The summary in the spec folder

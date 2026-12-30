@@ -14,7 +14,7 @@ import tempfile
 import zlib
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from itertools import takewhile
 from pathlib import Path
 from typing import Any
@@ -730,6 +730,25 @@ class SavedRun:
     @property
     def planned(self) -> list[Planned]:
         return [Planned(**row) for row in self.record["planned"]]
+
+    def kept(self, planned: Planned) -> Mapping[str, Any] | None:
+        """What the record says of an attempt that started. A run saved before
+        #1432 says nothing."""
+        found: Mapping[str, Any] | None = self.record.get("attempts", {}).get(f"{planned.name}/{planned.attempt}")
+        return found
+
+    def save_started(self, planned: Planned) -> None:
+        """Written before the first session, so a run that's killed can't read
+        as one that cost nothing."""
+        self._keep(planned, {"started": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+
+    def save_not_stored(self, planned: Planned, reason: str, cost: float | None) -> None:
+        self._keep(planned, {**(self.kept(planned) or {}), "reason": reason, "cost": cost})
+
+    def _keep(self, planned: Planned, kept: Mapping[str, Any]) -> None:
+        every = {**self.record.get("attempts", {}), f"{planned.name}/{planned.attempt}": kept}
+        self.record["attempts"] = every
+        _write_json(self.folder / "run.json", self.record)
 
     def folder_of(self, planned: Planned) -> Path:
         return self.folder / planned.name / str(planned.attempt)

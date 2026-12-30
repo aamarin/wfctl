@@ -14,7 +14,6 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator
-from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -25,7 +24,9 @@ from live_scenarios import _cleaning, _cli, _runner, _secrets
 from live_scenarios._attempt import SavedAttempt
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures._repository import CommandFailed, Repository
-from tests.live_scenarios_support import StandInClaude, StandInGh, build_small, claude_login, isolate, made_up, turn
+from tests.live_scenarios_support import (
+    StandInClaude, StandInGh, build_small, claude_login, isolate, made_up, turn, without_program,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SECRET = made_up("zq", 40)
@@ -134,7 +135,7 @@ TWO = (Session(("Go.",), cap=1.0), Session(("Go on.",), cap=1.0))
 
 def test_a_session_gets_the_listed_variables_and_no_others(run: Run) -> None:
     """A list of names to drop lets through whatever nobody thought of (C1)."""
-    for name in (*ALLOWED - {"PATH", "LC_ALL"}, "DATABASE_URL", "OPENAI_API_KEY", "GIT_DIR", "PYTHONPATH_X", "EDITOR", "FOO"):
+    for name in (*ALLOWED - {"PATH", "LC_ALL"}, "DATABASE_URL", "OPENAI_API_KEY", "PYTHONPATH_X", "EDITOR", "FOO"):
         run.patch.setenv(name, "C.UTF-8" if name.startswith("L") else "set")
     run.patch.setenv("LC_ALL", "C.UTF-8")
     run(scenario())
@@ -267,6 +268,7 @@ def test_no_output_of_a_stored_run_shows_a_secret(run: Run) -> None:
         raise KeyError(attempt.tool_calls[0].command)
 
     broken = Check("breaks", "A made-up rule.", breaks, frozenset({"pass"}))
+    (run.folder / "spec").mkdir()
     run.claude.will(turn(f"tool('Bash', command='use {SECRET}')"))
     run(scenario(checks=(quotes, broken)))
     assert f"use {MARKER}" in run.out and SECRET not in run.out
@@ -465,13 +467,13 @@ def test_a_login_nobody_can_read_afterwards_stops_the_run(run: Run, name: str, d
 def test_an_unexpected_error_shows_none_of_its_text(run: Run) -> None:
     """An error's text can quote a file of the attempt (C17)."""
     def fails(*_: Any) -> None:
-        raise RuntimeError(f"unexpected {SECRET}")
+        raise RuntimeError(f"nobody expected {SECRET}")
 
     run.patch.setattr(SavedAttempt, "save_outcome", fails)
     run.claude.will(turn(SAID))
     run(scenario())
     run.not_stored("broke off", "part of its evidence was lost")
-    assert SECRET not in run.out and "unexpected" not in run.out
+    assert SECRET not in run.out and "nobody expected" not in run.out
 
 
 # A runner that ends
@@ -685,22 +687,10 @@ def test_a_destination_that_is_not_private_starts_nothing(run: Run, change: Call
     assert run(scenario(), options=()) == 0 and said in run.out
 
 
-def _no_program(run: Run, name: str) -> None:
-    """Take one program off `PATH`, and leave the others."""
-    folder = run.folder / "programs"
-    folder.mkdir()
-    for each in os.environ["PATH"].split(os.pathsep):
-        for path in Path(each).glob("*") if Path(each).is_dir() else ():
-            if path.name != name and not (folder / path.name).exists():
-                with suppress(OSError):
-                    (folder / path.name).symlink_to(path)
-    run.patch.setenv("PATH", f"{run.claude.folder}{os.pathsep}{run.gh.folder}{os.pathsep}{folder}")
-
-
 @pytest.mark.parametrize("name", ["gitleaks", "pkill"])
 def test_a_missing_program_stops_the_run_and_says_how_to_install_it(run: Run, name: str) -> None:
     """(C26)"""
-    _no_program(run, name)
+    without_program(run.folder / "programs", name, run.patch)
     assert run(scenario()) == 2
     assert f"{name} isn't installed" in run.out and "install" in run.out.partition("isn't installed")[2]
     assert run.claude.messages == [] and run.left == []

@@ -27,10 +27,10 @@ DROPPED = {
     "GH_TOKEN": "caller-gh", "GITHUB_TOKEN": "caller-github", "WFCTL_STATE_DIR": "/caller/state",
     "WFCTL_SPEC_DIR": "/caller/specs", "TMUX": "/caller/tmux", "TMUX_PANE": "%9",
     "SSH_AUTH_SOCK": "/caller/agent", "CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "caller-session",
-    "GIT_DIR": "/caller/repo/.git", "GIT_ASKPASS": "/caller/askpass",
+    "GIT_DIR": "/caller/repo/.git", "GIT_ASKPASS": "/caller/askpass", "HOME": "/caller/home",
+    "CLAUDE_CONFIG_DIR": "/caller/claude", "CLAUDE_CODE_OAUTH_TOKEN": "caller-oauth", "ANY_NAME": "caller-any",
 }
-KEPT = {"CLAUDE_CONFIG_DIR": "/caller/claude", "CLAUDE_CODE_OAUTH_TOKEN": "caller-oauth"}
-CALLER = {**DROPPED, **KEPT, "HOME": "/caller/home", "PATH": "/caller/bin:/usr/bin:/bin"}
+CALLER = {**DROPPED, "LANG": "C.UTF-8", "PATH": "/caller/bin:/usr/bin:/bin"}
 
 
 @pytest.fixture(scope="session")
@@ -60,15 +60,15 @@ def logged(repository: Repository) -> list[dict[str, object]]:
     return [json.loads(line) for line in repository.calls.read_text().splitlines()]
 
 
-def test_a_session_gets_nothing_of_the_caller_s_but_its_login(tmp_path: Path) -> None:
+def test_a_command_gets_nothing_of_the_caller_s_that_is_not_listed(tmp_path: Path) -> None:
     """A token, a saved login, or an SSH agent would let an agent under test
     write to GitHub, and the caller's own wfctl variables would send its state
     to the maintainer's folder."""
     env = Repository(tmp_path / "attempt", WFCTL).environment("an-id", CALLER)
     reached = {name for name in DROPPED if env.get(name) == DROPPED[name]}
     assert reached == set()
-    assert {name: env.get(name) for name in KEPT} == KEPT
-    assert env["HOME"] == "/caller/home"
+    assert env["LANG"] == "C.UTF-8"
+    assert Path(env["HOME"]).is_relative_to(tmp_path / "attempt")
 
 
 def test_a_session_gets_the_attempt_s_own_folders(tmp_path: Path) -> None:

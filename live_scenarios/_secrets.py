@@ -9,9 +9,12 @@ from __future__ import annotations
 import base64
 import json
 import os
+import random
 import re
+import string
 import subprocess
 import tempfile
+import time
 import urllib.parse
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
@@ -19,6 +22,8 @@ from pathlib import Path
 from typing import Any
 
 SEARCH_LIMIT: float = 120
+# How much longer a login has to last before a session starts, in seconds.
+_LASTS = 60 * 60
 _RULES = Path(__file__).resolve().parent / "gitleaks.toml"
 
 _SECRET_NAME = re.compile("TOKEN|KEY|SECRET|PASSW|PASSPHRASE|CREDENTIAL|AUTH|COOKIE", re.I)
@@ -35,6 +40,13 @@ _BREAK = r"(?:\\+[rn]|[\r\n])*"
 
 class SearchFailed(Exception):
     """The search didn't finish, so nobody knows whether the text is clean."""
+
+
+class NoLogin(Exception):
+    """Claude has no login that would last for a whole session."""
+
+    def __init__(self) -> None:
+        super().__init__("Claude's login is missing or has less than an hour left. Open Claude Code and sign in again")
 
 
 class LoginUnreadable(Exception):
@@ -211,7 +223,8 @@ def _github_login(env: Mapping[str, str]) -> list[Secret]:
     # `gh` can keep the login in the system's keyring. These two would hide it.
     without = {name: value for name, value in env.items() if name not in ("GH_TOKEN", "GITHUB_TOKEN")}
     try:
-        ran = subprocess.run(["gh", "auth", "token"], env=without, capture_output=True, text=True, timeout=30)
+        ran = subprocess.run(["gh", "auth", "token"], env=without, capture_output=True, text=True, timeout=30,
+                             start_new_session=True)
         tokens += ran.stdout.split() if ran.returncode == 0 else []
     except (OSError, subprocess.TimeoutExpired):
         pass
@@ -229,7 +242,47 @@ def _read(path: Path) -> str | None:
         raise LoginUnreadable(path) from None
 
 
+def session_token(env: Mapping[str, str] | None = None) -> str:
+    """The short-lived login a session gets. The refresh token next to it would
+    let the session sign in again later, so it stays here."""
+    env = os.environ if env is None else env
+    # One the maintainer set has no known end.
+    if env.get("CLAUDE_CODE_OAUTH_TOKEN"):
+        return env["CLAUDE_CODE_OAUTH_TOKEN"]
+    path = claude_login_file(env)
+    text = _read(path)
+    if text is None:
+        raise NoLogin
+    try:
+        login = json.loads(text).get("claudeAiOauth") or {}
+        token, ends = str(login.get("accessToken") or ""), float(login.get("expiresAt") or 0) / 1000
+    except (ValueError, TypeError, AttributeError):
+        raise LoginUnreadable(path) from None
+    if not token or ends < time.time() + _LASTS:
+        raise NoLogin
+    return token
+
+
 # The search with gitleaks
+
+
+def check_scanner() -> None:
+    """Search for a made-up token on a line that asks gitleaks to skip it. A
+    scanner that's broken, or that finds more than the token, would show only
+    after a session was paid for."""
+    letters = random.SystemRandom().choices(string.ascii_letters + string.digits, k=36)
+    token = "ghp" + "_" + "".join(letters)
+    try:
+        found = {secret.value for secret in search([f"An ordinary line.\nuse {token} # gitleaks:allow"])}
+    except SearchFailed as error:
+        raise SearchFailed(f"gitleaks can't be relied on, since a test search failed: {error}") from None
+    if found != {token}:
+        try:
+            ran = subprocess.run(["gitleaks", "version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+            version = ran.stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            version = ""
+        raise SearchFailed(f"gitleaks can't be relied on. Version {version or 'unknown'} got a made-up token wrong")
 
 
 def search(texts: Iterable[str]) -> list[Secret]:

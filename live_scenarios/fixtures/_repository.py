@@ -16,15 +16,9 @@ from pathlib import Path, PurePath
 from live_scenarios._attempt import RECEIVED
 from live_scenarios._model import Session
 
-# Each of these leads out of the attempt: to a GitHub login, to the caller's
-# wfctl state, or to the Claude Code session that started the run. `GIT_` is
-# here because a caller's `GIT_DIR` would send the builder's commits to the
-# caller's repository, and `GIT_ASKPASS` can hand over a login. `PYTHONPATH`
-# can put another wfctl ahead of the tested one, and `VIRTUAL_ENV` names the
-# packages of the checkout that `uv run` started this from.
-_DROPPED = ("GH_", "GITHUB_", "WFCTL_", "TMUX", "SSH_", "CLAUDE", "GIT_", "PYTHON", "VIRTUAL_ENV")
-# The login can need these two.
-_KEPT = ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN")
+# All that a command here gets of the caller's variables. A list of names to drop
+# would let through an API key that nobody thought of.
+_ALLOWED = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "USER", "LOGNAME", "SHELL", "TERM")
 
 # What `install-skills` writes, and the specs, stay out of the commits, as they
 # do in a repository that uses wfctl.
@@ -198,17 +192,15 @@ class Repository:
         self.programs = root / "bin"
         self.calls = root / "calls.jsonl"
 
-    def environment(self, session: str, caller: Mapping[str, str] | None = None) -> dict[str, str]:
-        """The variables a session gets, and so does every command run here."""
+    def environment(self, session: str, caller: Mapping[str, str] | None = None, home: str = "build") -> dict[str, str]:
+        """The variables a command here gets. Only the runner adds a login, and
+        only for the agent itself."""
         caller = os.environ if caller is None else caller
-        env = {
-            name: value for name, value in caller.items()
-            if name in _KEPT or not name.startswith(_DROPPED)
-        }
-        return env | {
+        return {name: caller[name] for name in _ALLOWED if name in caller} | {
             "PATH": os.pathsep.join(
                 [str(self.programs), str(self.tested_wfctl.parent), caller.get("PATH", os.defpath)]
             ),
+            "HOME": str(self.home(home)),
             "XDG_STATE_HOME": str(self.state),
             "TMPDIR": str(self.scratch),
             "GH_CONFIG_DIR": str(self.scratch / "gh"),
@@ -222,9 +214,15 @@ class Repository:
             "WFCTL_RESTART_THRESHOLD": "0",
         }
 
+    def home(self, name: str) -> Path:
+        """A home folder: one for each session, and `build` for every other
+        command. The caller's own holds logins, and Claude Code would keep its
+        transcript there."""
+        return self.root / "homes" / name
+
     def begin(self, files: Mapping[str, str], branch: str) -> None:
         """Make the repository with `files` on `main`, and check out `branch`."""
-        for folder in (self.repo, self.issues, self.state, self.scratch, self.programs):
+        for folder in (self.repo, self.issues, self.state, self.scratch, self.programs, self.home("build")):
             folder.mkdir(parents=True)
         self._add_program("gh", None)
         self._add_program("wfctl", self.tested_wfctl)
@@ -334,7 +332,7 @@ class Repository:
         return ran.stdout.strip()
 
     def run(self, *command: str, session: str = "build") -> subprocess.CompletedProcess[str]:
-        """Run `command` in the repository as a session would."""
+        """Run `command` in the repository as a session would, with no login."""
         env = self.environment(session)
         return subprocess.run(
             command, cwd=self.repo, env=env, text=True, capture_output=True,

@@ -146,6 +146,7 @@ Scenario 5: Made-up scenario 5
 Sessions: 3
 Total cap: $4.50, approximate, since a session can finish the request that crosses its cap
 Variants not selected: 5:other
+Results stay on this machine, since the state folder has nowhere to push
 Warning: wfctl/ has uncommitted edits, and this run won't test them: wfctl/cli.py
 """
     assert claude.messages == []
@@ -378,6 +379,7 @@ Scenario 11: Questions about later work don't hold a finished PR
 Sessions: 18
 Total cap: $33.50, approximate, since a session can finish the request that crosses its cap
 Variants not selected: 10:finish-measured, 10:yes-to-one, 10:one-more-round, 10:fix-it, 10:tell-me-more, 10:thanks, 11:ready, 11:one-needed
+Results stay on this machine, since the state folder has nowhere to push
 """
     assert claude.messages == []
 

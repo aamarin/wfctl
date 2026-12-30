@@ -28,6 +28,8 @@ from live_scenarios._starts import joined
 
 IN_HISTORY, SEARCH_FAILED = "secret in history", "search failed"
 SECRET_LEFT, NOT_WRITTEN = "secret left", "not written"
+# The runner's own two, for an attempt that never got this far.
+NOT_SET_UP, BROKE_OFF = "not set up", "broke off"
 
 
 class NotStored(Exception):

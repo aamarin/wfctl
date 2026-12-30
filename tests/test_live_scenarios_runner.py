@@ -29,7 +29,9 @@ from live_scenarios._attempt import KEYS, PUBLISHED, AttemptError, SavedAttempt
 from live_scenarios._model import Check, Commit, Finding, Objective, Scenario, Session, Variant
 from live_scenarios.fixtures._repository import CommandFailed, Repository
 from live_scenarios.scenarios import SCENARIOS, s05
-from tests.live_scenarios_support import BRANCH, WFCTL, StandInClaude, another_install, build_small, turn
+from tests.live_scenarios_support import (
+    BRANCH, WFCTL, StandInClaude, another_install, build_small, turn, without_program,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 # For a stand-in's own code. The recorder isn't between the two.
@@ -596,42 +598,37 @@ BUILT_IN = [
 ]
 
 
-def test_a_skill_from_the_maintainer_s_own_settings_prints_a_warning(
+def test_a_skill_the_repository_does_not_have_prints_a_warning(
     run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The warning named all of Claude Code's own commands on every run, so
     nobody would have seen the one skill that came from outside (#1396)."""
-    settings = tmp_path / "config"
-    (settings / "skills/a-personal-skill").mkdir(parents=True)
-    (settings / "commands/team").mkdir(parents=True)
-    for name in ("a-command", "team/another"):
-        (settings / f"commands/{name}.md").write_text("Do it.\n")
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(settings))
-    claude.will(turn(skills=[*BUILT_IN, "a-personal-skill", "a-command", "team:another", "a-plugin:its-skill"]))
+    claude.will(turn("""
+settings = pathlib.Path(os.environ["HOME"], ".claude")
+(settings / "skills/a-personal-skill").mkdir(parents=True)
+(settings / "commands/team").mkdir(parents=True)
+for name in ("a-command", "team/another"):
+    (settings / f"commands/{name}.md").write_text("Do it.")
+""", skills=[*BUILT_IN, "a-personal-skill", "a-command", "team:another", "a-plugin:its-skill"]))
     run(made_up())
     assert ("warning: session 1 listed skills this repository doesn't have: "
             "a-command, a-personal-skill, a-plugin:its-skill, team:another\n") in capsys.readouterr().out
 
 
-def test_a_personal_copy_of_an_installed_skill_prints_a_warning(
+def test_another_copy_of_an_installed_skill_prints_a_warning(
     run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Claude Code uses the personal copy, so the session can follow other text
-    than the commit being tested has."""
-    (tmp_path / "config/skills/start-session").mkdir(parents=True)
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "config"))
-    claude.will(turn(skills=["start-session", "plan-review"]))
+    """Claude Code uses the copy in the home folder, so the session can follow
+    other text than the commit being tested has."""
+    claude.will(turn("pathlib.Path(os.environ['HOME'], '.claude/skills/start-session').mkdir(parents=True)",
+                     skills=["start-session", "plan-review"]))
     run(made_up())
-    assert "warning: session 1 may have used your own copy of these skills: start-session\n" in capsys.readouterr().out
+    assert "warning: session 1 may have used another copy of these skills: start-session\n" in capsys.readouterr().out
 
 
 def test_claude_code_s_own_commands_print_no_warning(
     run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "config"))
     claude.will(turn(skills=BUILT_IN))
     run(made_up())
     assert claude.messages and "listed skills" not in capsys.readouterr().out
@@ -684,8 +681,8 @@ def test_a_name_removed_at_the_next_stage_fails_only_the_first(
 def test_a_saved_attempt_says_what_ran(
     run: Callable[..., int], claude: StandInClaude, results: Path,
 ) -> None:
-    claude.will(turn(f"""
-names = [str(p.relative_to(p.parents[1])) for p in pathlib.Path({str(results)!r}).glob("*/*/*/*")]
+    claude.will(turn("""
+names = [str(p.relative_to(p.parents[1])) for p in pathlib.Path.cwd().parents[2].glob("raw/*/*/*")]
 (here / "already.json").write_text(json.dumps(names))
 reply = "I read the plan."
 """))
@@ -737,14 +734,12 @@ bash("echo more >> README.md && git commit -qam 'The agent changed the README'")
 
 
 def test_a_subagent_s_own_transcript_is_saved(
-    run: Callable[..., int], claude: StandInClaude, results: Path, tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    run: Callable[..., int], claude: StandInClaude, results: Path,
 ) -> None:
     """A background subagent's calls may not reach the stream, and a check has
     to see a blocked write there too."""
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "config"))
     claude.will(turn("""
-folder = pathlib.Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects/x" / flag("--session-id") / "subagents"
+folder = pathlib.Path(os.environ["HOME"], ".claude/projects/x") / flag("--session-id") / "subagents"
 folder.mkdir(parents=True)
 (folder / "agent-1.jsonl").write_text(json.dumps({"type": "assistant", "message": {"content": [
     {"type": "tool_use", "id": "s1", "name": "Bash", "input": {"command": "rm tasks.md"}}]}}) + "\\n")
@@ -973,11 +968,12 @@ def temporary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.mark.parametrize("fails", ["archive", "outcome"])
-def test_an_attempt_that_can_t_be_saved_keeps_its_work_folder(
+def test_an_attempt_that_can_t_be_saved_leaves_nothing(
     fails: str, run: Callable[..., int], claude: StandInClaude, results: Path, temporary: Path,
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The session was paid for, and the work folder is all that's left of it."""
+    """The work folder used to stay for somebody to look at. It can hold a live
+    login, so nothing does now (#1432)."""
     def full(self: SavedAttempt, name: Any, *rest: Any) -> None:
         if fails == "outcome" or name == "after-1":
             raise OSError("No space left on device")
@@ -988,10 +984,8 @@ def test_an_attempt_that_can_t_be_saved_keeps_its_work_folder(
     monkeypatch.setattr(SavedAttempt, method, full)
     run(made_up(checks=(keeps(),)))
     out = capsys.readouterr().out
-    work = Path(claude.messages[0]["cwd"]).parent
-    assert (work / "repo/README.md").exists() and str(work) in out
-    assert only(results).transcript(1).exists()
-    assert "No space left on device" in out and "Scenario 5: not run" in out
+    assert len(claude.messages) == 1 and "5:main wasn't saved: part of its evidence was lost. Cost: $0.25" in out
+    assert list(temporary.iterdir()) == [] and "Scenario 5: not run" in out
 
 
 def test_a_check_that_breaks_never_stops_the_run(
@@ -1063,10 +1057,10 @@ def test_a_session_can_t_hide_what_its_script_started(
 
 
 def test_with_no_claude_every_scenario_reads_as_not_run(
-    run: Callable[..., int], results: Path, monkeypatch: pytest.MonkeyPatch,
+    run: Callable[..., int], results: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    without_program(tmp_path / "programs", "claude", monkeypatch)
     assert shutil.which("claude") is None and shutil.which("git") is not None
     run(made_up(5, checks=(keeps(),)), made_up(6, checks=(keeps(),)))
     out = capsys.readouterr().out
@@ -1224,7 +1218,7 @@ time.sleep(20)
     finally:
         with suppress(ProcessLookupError):
             os.kill(session, signal.SIGKILL)
-    assert "No space left on device" in capsys.readouterr().out
+    assert "part of its evidence was lost" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("name", ["plan.md", "scans/plan-review.md"])
@@ -1254,7 +1248,7 @@ time.sleep(5)
 """), turn())
     run(made_up(5, checks=(keeps(),)), made_up(6, checks=(keeps(),)))
     out = capsys.readouterr().out
-    assert failed and "No space left on device" in out and "Scenario 5: not run" in out
+    assert failed and "part of its evidence was lost" in out and "Scenario 5: not run" in out
     assert not (claude.folder / "went-on").exists()
     # The next scenario still starts.
     assert len(claude.messages) == 2
@@ -1296,7 +1290,7 @@ if {ends!r} != "normally":
         # waited for the whole minute.
         assert _is_gone(child) and time.monotonic() - began < 40
         # Ending it is the runner's own doing, so the record still counts.
-        assert only(results).starts() is not None
+        assert ends == "a-failed-save" or only(results).starts() is not None
     finally:
         with suppress(ProcessLookupError):
             os.kill(child, signal.SIGKILL)

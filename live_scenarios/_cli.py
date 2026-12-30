@@ -10,16 +10,24 @@ import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from live_scenarios import _results, _runner
+from live_scenarios import _destination, _results, _runner
 from live_scenarios._attempt import AttemptError, SavedRun
 from live_scenarios._model import Check, validate
 from live_scenarios._runner import Prepared, RunStopped, Target
+from live_scenarios._secrets import Known, LoginUnreadable, SearchFailed, search
 from live_scenarios._starts import RECORDER
 from live_scenarios.scenarios import SCENARIOS
 
 DEFAULT_MODEL = "claude-sonnet-5-6"
 DEFAULT_EFFORT = "high"
 WFCTL = Path(sys.executable).parent / "wfctl"
+# Each program a run needs, with what it's for and how to install it.
+_PROGRAMS = {
+    RECORDER[0]: "A run uses it to record each wfctl command a session starts, and it's for Linux only. "
+                 "On Debian or Ubuntu, install it with: sudo apt install strace",
+    "pkill": "It ends the session if the runner is killed. On Debian or Ubuntu, install it with: sudo apt install procps",
+    "gitleaks": "It searches the results for secrets before they're saved. live_scenarios/README.md says how to install it",
+}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -129,7 +137,22 @@ def _compare(names: Sequence[str]) -> int:
     return code
 
 
+def _unsafe(note: str) -> str | None:
+    """Why a note can't be saved. It's the one text added to an attempt after
+    the attempt was searched."""
+    try:
+        if Known.read().remove(note)[1] or search([note]):
+            return "the note holds a secret, so nothing was saved"
+    except (SearchFailed, LoginUnreadable):
+        return "the note couldn't be searched for secrets, so nothing was saved"
+    return None
+
+
 def _recommend(args: argparse.Namespace) -> int:
+    unsafe = _unsafe(args.note)
+    if unsafe is not None:
+        print(unsafe, file=sys.stderr)
+        return 2
     root = results_root()
     every = {f"{path.parent.name}/{planned.name}/{planned.attempt}": (run, planned)
              for path in sorted(root.glob("*/run.json"))
@@ -186,33 +209,47 @@ def _run(args: argparse.Namespace) -> int:
     selected, others = _targets(args.targets)
     validate(SCENARIOS)
     _runner.check_caps(selected)
-    if shutil.which(RECORDER[0]) is None:
-        raise RunStopped(f"{RECORDER[0]} isn't installed. A run uses it to record each wfctl command a session starts, "
-                         "and it's for Linux only. On Debian or Ubuntu, install it with: sudo apt install strace")
+    for program, why in _PROGRAMS.items():
+        if shutil.which(program) is None:
+            raise RunStopped(f"{program} isn't installed. {why}")
+    place = _destination.check(results_root().parent)
+    problems = [problem for problem in (place.problem, _runner.cannot_start()) if problem]
+    if args.start and problems:
+        raise RunStopped("\n".join(problems))
     commit = _runner.resolve(args.rev)
-    work = Path(tempfile.mkdtemp(prefix="live-scenarios-"))
+    work, before = Path(tempfile.mkdtemp(prefix="live-scenarios-")), tempfile.tempdir
+    cleanup = None
     try:
+        # A check unpacks archives into temporary folders, and nothing would
+        # delete one that's anywhere else after a kill.
+        (work / "tmp").mkdir()
+        tempfile.tempdir = str(work / "tmp")
         tested = _runner.install(commit, work / "wfctl")
         # A plan needs one of each, and only a started run needs the others.
         ready, cannot = _runner.prepare(selected, tested, work / "attempts", args.repeat if args.start else 1)
-        _say(_plan(selected, others, ready, cannot, commit, args))
+        _say(_plan(selected, others, ready, cannot, commit, args, [place.line, *_cannot_start(problems, place)]))
         if not args.start:
-            shutil.rmtree(work)
             return 0
         _runner.grant(ready, tested)
         run = _start(selected, others, cannot, commit, args)
-        unsaved = _runner.run(ready, run, _runner.Settings(args.model, args.effort), _say)
-    except RunStopped:
-        shutil.rmtree(work)
-        raise
-    # What couldn't be saved exists only there.
-    if not unsaved:
-        shutil.rmtree(work)
+        cleanup = _runner.Cleanup(work, _runner.partial_of(run))
+        _runner.run(ready, run, _runner.Settings(args.model, args.effort), _say, work)
+    finally:
+        tempfile.tempdir = before
+        if cleanup is None:
+            _runner.delete(work)
+        else:
+            cleanup.finish()
     results = _results.judge_run(run)
     _summarize(run, new=True)
     _say("\n".join(_results.report_end(run, results)))
     _say(f"Results: {run.folder}")
     return _results.exit_code(results)
+
+
+def _cannot_start(problems: Sequence[str], place: _destination.Destination) -> list[str]:
+    """What the plan says of a problem that its own line doesn't."""
+    return [f"This run can't start: {problem}" for problem in problems if problem != place.problem]
 
 
 def _say(text: str) -> None:
@@ -243,7 +280,7 @@ def _start(
 
 def _plan(
     selected: Sequence[Target], others: Sequence[Target], ready: Sequence[Prepared],
-    cannot: Mapping[str, str], commit: str, args: argparse.Namespace,
+    cannot: Mapping[str, str], commit: str, args: argparse.Namespace, notes: Sequence[str],
 ) -> str:
     """What the maintainer says yes to, so it names everything a run costs."""
     lines = [
@@ -279,6 +316,7 @@ def _plan(
         "", f"Sessions: {sessions}",
         f"Total cap: ${cap:.2f}, approximate, since a session can finish the request that crosses its cap",
         f"Variants not selected: {', '.join(target.name for target in others) or 'none'}",
+        *notes,
     ]
     edited = _runner.uncommitted_edits()
     if edited:
