@@ -134,7 +134,7 @@
 
 - [X] T035 [P] Add the release note with `uv run towncrier create 1438.addition.md`; verify with `uv run wfctl verify --light`
 - [X] T036 Check that nothing private is in `history_analysis/`, `tests/history_analysis_example.py`, or this spec folder, and that no planning document changed; verify with the planned part's id and a read of the diff
-- [ ] T037 Validate the whole change with `uv run wfctl verify` and `uv run wfctl doctor` — merge gate
+- [X] T037 Validate the whole change with `uv run wfctl verify` and `uv run wfctl doctor` — merge gate
 
 ---
 
