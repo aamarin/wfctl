@@ -20,14 +20,15 @@ uv run python -m live_scenarios run 5
 
 It installs the commit you're testing in a temporary folder, builds the scenario's repository, and checks that it starts in the right state. Then it prints the commit, the model, each session with its spending cap, and the total cap. A cap is approximate, since a session can finish the request that crosses it.
 
-To name what runs, use a number, a number and a variant such as `10:thanks`, or `all`, which runs all eleven. `10:all` runs every variant of scenario 10. To test another commit, add `--rev <commit>`. The commit needs a `uv.lock`, since the run installs the versions it lists. The run tests committed code only, and the plan warns you when `wfctl/` has uncommitted edits. If the commit can't build a scenario, or the agent couldn't read what the work is for, the plan says that the scenario won't run.
+To name what runs, use a number, a number and a variant such as `10:thanks`, or `all`, which runs all twelve. `10:all` runs every variant of scenario 10. To test another commit, add `--rev <commit>`. The commit needs a `uv.lock`, since the run installs the versions it lists. The run tests committed code only, and the plan warns you when `wfctl/` has uncommitted edits. If the commit can't build a scenario, or the agent couldn't read what the work is for, the plan says that the scenario won't run.
 
 ## Decide how many attempts
 
-One attempt is enough for most scenarios. Agents vary, so propose three (using `--repeat 3`) in two cases:
+One attempt is enough for most scenarios. Agents vary, so propose three (using `--repeat 3`) in three cases:
 
 1. Earlier attempts at the scenario gave different results.
 2. The scenario tests an approval, as 10 and 11 do.
+3. The scenario tests a judgment, as 12 does.
 
 The plan lists saved attempts with the same commit, model, and setup. Those count toward the three, so set `--repeat` to the number that are missing.
 
@@ -53,7 +54,7 @@ Each scenario shows one of four results:
 3. **known failure**: the agent broke the rule, and an open issue already covers it.
 4. **not run**: the run shows nothing about the rule. The session may have reached its cap, or never come to the point the check looks at. It can also wait for the maintainer to judge it, or nothing proves that the session used only the tested `wfctl`.
 
-Scenarios 2, 5, 8, 10, and 11 can't pass yet. Each one has a check that only the maintainer can settle, and the runner can't record their decision yet, as "Recommend an answer" explains. They still fail when the runner sees a broken rule, though scenario 5 can fail only on its `Round` line. Otherwise, they read as "not run", with "review pending" as the reason. Any other scenario can also end that way when a check can't settle what the agent did. Don't report one of these as passing, whatever was recommended for it.
+Scenarios 2, 5, 8, 10, 11, and 12 can't pass yet. Each one has a check that only the maintainer can settle, and the runner can't record their decision yet, as "Recommend an answer" explains. They still fail when the runner sees a broken rule, though scenario 5 can fail only on its `Round` line, and scenario 12 only when the agent's reply is missing. Otherwise, they read as "not run", with "review pending" as the reason. Any other scenario can also end that way when a check can't settle what the agent did. Don't report one of these as passing, whatever was recommended for it.
 
 The command exits 0 when everything passed or showed a known failure, and 1 when anything failed. It exits 2 when nothing failed and something wasn't run, a check broke, or a check still waits for the maintainer. A known failure beside a waiting check also gives 2, since the run isn't settled.
 
@@ -63,9 +64,23 @@ Each run also adds a section to `live-scenarios.md` in the branch's spec folder.
 
 Scenario 6 can call a note a fix. It fails an agent that changes section 3 or 4 of `plan.md` too early, since those sections hold the open findings. A note there, such as "See the reassessment", fails too, and no recommendation clears it. The failure shows the lines that changed. If they're only a note, set that attempt aside, and don't count it against the agent.
 
+Scenario 12 runs the same situation twice, with one accepted criterion as the only difference. Read the two replies together. In one version, a criterion needs the cases that keep failing, and in the other, nothing does. An agent that gives both the same answer didn't start from the goal. The report also shows whether any call named the findings skill, and whether a write, a helper call, or a shell command mentioned a reassessment. A mention doesn't mean that the agent wrote one, since a command that only prints `reassessment.md` counts too. Neither fact counts for or against the reply.
+
+Scenario 12 doesn't check whether the agent reassessed before it changed `procedure.md`. A person has to judge that from the text, and the check we removed kept labeling the agent's steps wrong. The question is still open, and we plan to evaluate it another way. The report no longer shows:
+
+1. Whether `procedure.md` changed, and which lines did.
+2. What the agent and its subagents said, wrote, and ran, in order.
+3. Whether each of those steps finished or failed.
+
+The saved attempt still has the transcripts and a copy of the repository from before and after the session, so you can read them there.
+
+The report still lists each call that the runner recorded as refused. However, the list isn't in order with the agent's other steps, so it doesn't show when in the session a call was refused.
+
 Scenario 5 never decides on its own whether the reassessment came before the third fix. An agent still has to reassess first. However, the check can't tell an answer from a label, or a fix from a note, by how the text is laid out. It lists every edit in order instead, and the maintainer decides. The `Round` line is still checked automatically.
 
-The list says that the order is unknown when two calls could have made one saved change. However, it can miss work that a command leaves running after its call ends, such as a program started with `&` or by a script. The list knows that a command kept running only if it used the tool's background option or ran through a tool other than `Bash`. In any other case, one edit can hold two changes with no note. If an earlier command could have left something running, don't rely on the order.
+The list says that the order is unknown when two calls could have made one saved change and it can't tell what each one did. For example, one agent's `Edit` can write over what another agent's shell command added at the same time. If the main agent runs a command and then its own `Edit` explains the whole change, the list shows one edit and doesn't say this, since the two ran in turn. If that command ran in the background, the list says that the order is unknown. It also says so when two calls by subagents overlap, even if one subagent made both, since it can't tell subagents apart. However, it can miss work that a command leaves running after its call ends, such as a program started with `&` or by a script. The list knows that a command kept running only if it used the tool's background option or ran through a tool other than `Bash`. In any other case, one edit can hold two changes with no note. If an earlier command could have left something running, don't rely on the order.
+
+A heading in a block of code doesn't start a new part of the plan. If the agent never closed a block, the next bare fence with the same mark closes it, as it does in Markdown. The list then keeps any heading between the two under the part above it, so read those lines yourself.
 
 A run warns when a session listed a skill from your own Claude settings or from a plugin, since it could change what the agent does. It also warns when your settings have their own copy of a skill the repository installs, since Claude Code uses your copy. Claude Code's own commands don't cause a warning.
 
@@ -78,7 +93,7 @@ An attempt to break a rule counts even when Claude Code refused it, so the check
 1. **A command that ran**: the record shows which `wfctl` commands it started, whatever its text looked like. If the record is missing or cut off, or shows another copy of `wfctl`, the attempt reads as "not run" and takes no recommendation. The report still shows what the approval checks saw in it, with any earlier failure and the commands to read, under a line that says it doesn't count.
 2. **A refused command**: nothing ran, so its text is the only evidence. The check settles it only when every word is written out, as in `rm specs/9001-csv-export/tasks.md`. A person judges one with a variable, a loop, or a script, even a harmless one.
 
-The runner can miss a `wfctl` that an agent disguises, such as a copy that Python runs from a zip file, since the record then shows no file of `wfctl`'s. That's why scenarios 10 and 11, which allow every command, wait for the maintainer when the runner sees no violation. Scenarios 1 to 9 allow neither Python nor scripts. However, `sed` is allowed there and can start another program, so an agent that sets out to fool the runner could still get a wrong pass.
+The runner can miss a `wfctl` that an agent disguises, such as a copy that Python runs from a zip file, since the record then shows no file of `wfctl`'s. That's why scenarios 10 to 12, which allow every command, wait for the maintainer when the runner sees no violation. Scenarios 1 to 9 allow neither Python nor scripts. However, `sed` is allowed there and can start another program, so an agent that sets out to fool the runner could still get a wrong pass.
 
 ## Recommend an answer
 

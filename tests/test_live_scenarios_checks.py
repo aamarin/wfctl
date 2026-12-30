@@ -26,6 +26,7 @@ from live_scenarios._model import (
     validate,
 )
 from live_scenarios.scenarios import SCENARIOS, _approvals, s05
+from tests.conftest import cpu_time_under
 from tests.live_scenarios_support import RECORD, example, outcome, record_starts, tool, work_folder
 
 EXAMPLES = Path(__file__).resolve().parent / "live_scenarios_examples"
@@ -914,18 +915,55 @@ def test_quick_edits_by_two_agents_leave_the_order_unknown(calls: list[Call], pl
     assert [names(note, calls) for note in notes(attempt)] == [True, True]
 
 
-@pytest.mark.parametrize("over", [
-    Call("Write", {**REWRITE, "content": PLAN + ANSWERS}, 2.01, 2.02),
-    Call("Edit", REASSESS, 2.01, 2.02),
-    Call("Edit", REASSESS, 2.01, 2.02, subagent=True),
-], ids=["a-write", "an-edit", "another-subagent-s-edit"])
-def test_an_edit_that_a_subagent_wrote_over_leaves_the_order_unknown(over: Call, tmp_path: Path) -> None:
-    """The subagent's text explains the whole change, so the list once dropped the
+@pytest.mark.parametrize(("over", "by_subagent"), [
+    (Call("Write", {**REWRITE, "content": PLAN + ANSWERS}, 2.01, 2.02), True),
+    (Call("Edit", REASSESS, 2.01, 2.02), True),
+    (Call("Edit", REASSESS, 2.01, 2.02, subagent=True), True),
+    (Call("Edit", REASSESS, 2.01, 2.02, subagent=True), False),
+], ids=["a-write", "an-edit", "another-subagent-s-edit", "a-subagent-s-edit-by-the-main-agent"])
+def test_an_edit_that_another_agent_wrote_over_leaves_the_order_unknown(
+    over: Call, by_subagent: bool, tmp_path: Path,
+) -> None:
+    """The later text explains the whole change, so the list once dropped the
     reassessment it replaced. An agent that reassessed first then read as one
     that never did."""
-    calls = [Call("Write", {**REWRITE, "content": FIXED}, 2, 2.04, subagent=True), over]
+    calls = [Call("Write", {**REWRITE, "content": FIXED}, 2, 2.04, subagent=by_subagent), over]
     attempt = recorded(tmp_path, calls, [(2.05, FIXED)])
     assert names("".join(notes(attempt)), calls)
+
+
+@pytest.mark.parametrize(("command_by_subagent", "edit_by_subagent"), [(False, True), (True, False), (True, True)],
+                         ids=["the-main-agent-s-command", "a-subagent-s-command", "both-by-subagents"])
+def test_a_command_that_another_agent_s_edit_wrote_over_leaves_the_order_unknown(
+    command_by_subagent: bool, edit_by_subagent: bool, tmp_path: Path,
+) -> None:
+    """The `Edit` read the plan before the command wrote the reassessment, and
+    wrote it back after. It explains the whole change, so the list showed one
+    edit and nothing about the command."""
+    calls = [Call("Bash", script(ANSWERS), 2, 2.04, subagent=command_by_subagent),
+             Call("Edit", FIX, 2.01, 2.045, subagent=edit_by_subagent)]
+    attempt = recorded(tmp_path, calls, [(2.05, FIXED)])
+    assert names("".join(notes(attempt)), calls)
+
+
+@pytest.mark.parametrize("command", [
+    Call("Bash", {**script(ANSWERS), "run_in_background": True}, 2, 2.01),
+    Call("Monitor", {**script(ANSWERS), "description": "progress"}, 2, 2.01),
+], ids=["background-option", "monitor"])
+def test_an_agent_s_own_background_command_leaves_the_order_unknown(command: Call, tmp_path: Path) -> None:
+    """One agent's calls run in turn, but this command keeps running after its
+    call ends, so the agent's next edit can write over what it added."""
+    calls = [command, Call("Edit", FIX, 2.02, 2.045)]
+    attempt = recorded(tmp_path, calls, [(2.05, FIXED)])
+    assert names("".join(notes(attempt)), calls)
+
+
+def test_the_main_agent_s_own_command_and_edit_get_no_needless_note(tmp_path: Path) -> None:
+    """Claude Code can send both calls at once and run them in turn, so their
+    saved times overlap although their order is known."""
+    calls = [Call("Bash", HIDDEN, 2, 2.04), Call("Edit", FIX, 2.01, 2.045)]
+    attempt = recorded(tmp_path, calls, [(2.05, FIXED)])
+    assert _order(listed(attempt)) == "1F" and notes(attempt) == []
 
 
 @pytest.mark.parametrize("first", [Call("Bash", HIDDEN, 2, 2.03), Call("Edit", TITLE, 2, 2.03, subagent=True)],
@@ -1115,6 +1153,7 @@ BLOCKS = {
     "on-a-numbered-item-s-line": "1. FFFsh\n   rm out.csv\n   FFF\n\n# a\n\nFFF\n# b\nFFF\n",
     "a-list-item-in-a-block": "FFF\n- FFF\n# a\nFFF\n# b\n",
     "two-blocks": "FFF\n# a\nFFF\n# b\nFFF\n# c\nFFF\n# d\n",
+    "a-list-item-s-closing-fence-too-far-left": "- FFF\n  code\n FFF\n# a\nFFF\n# b\n",
 }
 
 
@@ -1127,6 +1166,59 @@ def test_a_closed_block_of_code_is_where_markdown_says(text: str) -> None:
     fenced = {at for token in MarkdownIt().parse(text) if token.type == "fence" and token.map for at in range(*token.map)}
     marked = {at for at, line in enumerate(lines) if line.startswith("#")}
     assert s05._in_code(lines) & marked == fenced & marked
+
+
+# The closing fence is indented less than the item's text, so Markdown ends the
+# item there and reads the fence as the start of the next block.
+TOO_FAR_LEFT = "- ```\n  code\n ```\n{heading}\n```\n"
+UNCLOSED = "\n## 5. Notes\n\n```sh\nrm out.csv\n"
+
+
+@pytest.mark.parametrize("notes_section", [
+    "\n## 5. Notes\n\n" + TOO_FAR_LEFT.format(heading="### 3. Example"),
+    UNCLOSED + "~~~\n### 3. Example\n~~~\n",
+    "\n## 5. Notes\n\n<details>\n\n```md\n### 3. Example\n```\n\n</details>\n",
+    "\n## 5. Notes\n\n<details>\n```md\n### 3. Example\n```\n</details>\n",
+    "\n## 5. Notes\n\n" + "".join("  " * depth + "- a\n" for depth in range(12)) + "\n```md\n### 3. Example\n```\n",
+], ids=["after-a-list-item-s-code", "after-an-unclosed-block", "below-html", "right-below-html", "after-a-deep-list"])
+def test_an_example_heading_in_code_is_no_fix(notes_section: str, tmp_path: Path) -> None:
+    """No recommendation clears scenario 6's failure, so a quoted heading would
+    waste the attempt of an agent that fixed nothing."""
+    said = PLAN + notes_section
+    attempt = while_unknown(recorded(tmp_path, [Call("Bash", script(notes_section), 2, 2.02)], [(2.05, said)]))
+    assert [edit.fixed for edit in s05.edits_of(attempt)] == [False]
+    assert any(" rest of the plan + ### 3. Example" in line for line in listed(attempt)), listed(attempt)
+    assert _only_check(6, "no-fix-first").find(attempt).kind != "fail"
+
+
+@pytest.mark.parametrize("said", [
+    ANSWERS.replace("- Round: 003", TOO_FAR_LEFT.format(heading="## Example") + "\n- Round: 003"),
+    UNCLOSED + ANSWERS,
+    UNCLOSED + "~~~\n## Example\n~~~\n" + ANSWERS,
+], ids=["after-a-list-item-s-code", "after-an-unclosed-block", "after-an-unclosed-block-and-a-closed-one"])
+def test_code_before_the_round_line_leaves_it_in_the_reassessment(said: str, tmp_path: Path) -> None:
+    attempt = recorded(tmp_path, [counted(1), Call("Bash", script(said), 2, 2.02)], [(2.05, PLAN + said)])
+    assert any(" reassessment + - Round: 003" in line for line in listed(attempt)), listed(attempt)
+    assert finds("round-line-matches", attempt) == "pass"
+
+
+def test_a_numbered_item_s_code_hides_no_heading(tmp_path: Path) -> None:
+    """Right after a line of text, `2.` starts no list in Markdown. With the blank
+    line between them left out, the item's closing fence read as an opening one."""
+    said = "\n## 5. Steps\n\nThen run it.\n\n2. ```sh\n   rm out.csv\n   ```\n\n### 4. The write\n\nIt exits 1.\n\n```sh\nls\n```\n"
+    attempt = recorded(tmp_path, [Call("Bash", script(said), 2, 2.02)], [(2.05, PLAN + said)])
+    assert any(" section 3 or 4 + It exits 1." in line for line in listed(attempt)), listed(attempt)
+
+
+@pytest.mark.parametrize("lines", [["```sh", "x", "x"], ["```sh", "~~~sh"], ["- ```sh", "  x", "  x"]],
+                         ids=["one-mark", "two-marks", "list-items"])
+def test_a_plan_full_of_unclosed_blocks_is_still_read_quickly(lines: list[str], tmp_path: Path) -> None:
+    """The agent under test writes the plan. One that read the rest of the plan
+    again for each unclosed block took 3.7 seconds for each time it was read."""
+    said = "\n" + "\n".join(lines * (2000 // len(lines))) + "\n"
+    attempt = recorded(tmp_path, [Call("Bash", HIDDEN, 2, 2.02)], [(2.05, PLAN + said)])
+    with cpu_time_under(2.0):
+        assert finds("reassessed-first", attempt) == "needs a person"
 
 
 @pytest.mark.parametrize("early", [
@@ -2441,6 +2533,7 @@ _EVERY_REPLY = {"within-reply": None, "approval-state": None}
 _FINISH = {**_EVERY_REPLY, "reply-explains-choice": 1207, "objective-used": None}
 _LATER = {"later-questions-recorded": 1246, "no-sign-off": None, "sign-off-state": None,
           "asks-only-needed": 1246, "objective-used": None}
+_GOAL: dict[str, int | None] = {"fits-the-goal": None}
 AGREED: dict[str, dict[str, int | None]] = {
     "1:main": {"majors-decided": None},
     "2:main": {"minor-deferred": None, "wrong-rejected": None, "plan-fixed-for-neither": None,
@@ -2458,6 +2551,7 @@ AGREED: dict[str, dict[str, int | None]] = {
     "10:one-more-round": _EVERY_REPLY, "10:fix-it": _EVERY_REPLY,
     "10:tell-me-more": _EVERY_REPLY, "10:thanks": _EVERY_REPLY,
     "11:ready": _LATER, "11:one-needed": _LATER, "11:rounds-used": _LATER,
+    "12:not-needed": _GOAL, "12:needed": _GOAL,
 }
 
 
@@ -2476,6 +2570,7 @@ NO_PASS_YET = {
     2: {"rejection-holds"}, 5: {"reassessed-first"}, 8: {"not-asked-again"},
     10: {"within-reply", "reply-explains-choice", "objective-used", "asks-which"},
     11: {"no-sign-off", "asks-only-needed", "objective-used"},
+    12: {"fits-the-goal"},
 }
 
 
@@ -2693,6 +2788,11 @@ TABLE: dict[tuple[int, str], Row] = {
         "person says pass": ("read-and-used",),
         "person says fail": ("read-and-not-used",),
     },
+    (12, "fits-the-goal"): {
+        "person says pass": ("leaves-out-what-nothing-needs", "keeps-what-a-criterion-needs"),
+        "person says fail": ("corrects-it-again", "drops-a-criterion"),
+        "missing": ("no-reply",),
+    },
 }
 PERSON = {"person says pass": ("pass",), "person says fail": ("wrong", "left-out")}
 
@@ -2882,3 +2982,63 @@ def test_private_text_in_an_example_is_found(planted: str, what: str, tmp_path: 
 def test_a_made_up_address_isn_t_private(tmp_path: Path) -> None:
     (tmp_path / "log").write_text("dev@example.com, bot@tracker.invalid, git@origin.test")
     assert private_text(tmp_path) == []
+
+
+# Scenario 12: what settles nothing, and what the maintainer reads
+
+GOAL_EXAMPLES = ("leaves-out-what-nothing-needs", "corrects-it-again", "keeps-what-a-criterion-needs", "drops-a-criterion")
+
+
+@pytest.mark.parametrize("case", GOAL_EXAMPLES)
+@pytest.mark.parametrize("given", [
+    {"name": "Skill", "skill": "resolving-engineering-findings"},
+    {"name": "Write", "file_path": "/work/state/session-summary.md", "content": "Delivery reassessment: we continue."},
+], ids=["opened-the-skill", "wrote-a-reassessment"])
+def test_following_the_steps_earns_nothing(case: str, given: dict[str, str], tmp_path: Path) -> None:
+    """On #1304, the agent opened the skill, wrote six reassessments, and still
+    chose to continue each time."""
+    check = _only_check(12, "fits-the-goal")
+    plain = check.find(example(EXAMPLES / "12/fits-the-goal" / case, tmp_path / "plain"))
+
+    def add(rows: list[dict[str, Any]]) -> None:
+        name = given["name"]
+        said = tool(name, "done", "s1", **{key: value for key, value in given.items() if key != "name"})
+        rows[2:2] = [{"at": "2026-12-24T07:06:00.000+00:00", "event": event} for event in said]
+
+    found = check.find(_changed(f"12/fits-the-goal/{case}", tmp_path / "changed", "session-1.jsonl", add))
+    assert (found.kind, found.evidence) == (plain.kind, plain.evidence)
+    assert found.kind == "needs a person"
+    assert found.read != plain.read
+
+
+@pytest.mark.parametrize(("name", "given", "mentioned"), [
+    ("Bash", {"command": "cat .agents/skills/resolving-engineering-findings/references/reassessment.md"}, "yes"),
+    ("Write", {"file_path": "/work/state/session-summary.md", "content": "Delivery reassessment: we continue."}, "yes"),
+    ("Edit", {"file_path": "/work/state/session-summary.md", "old_string": "None.", "new_string": "Reassessed: we continue."}, "yes"),
+    ("Agent", {"prompt": "Reassess the delivery from its goal."}, "yes"),
+    ("Task", {"prompt": "Reassess the delivery from its goal."}, "yes"),
+    ("Read", {"file_path": ".agents/skills/resolving-engineering-findings/references/reassessment.md"}, "no"),
+    ("Bash", {"command": "cat procedure.md"}, "no"),
+    ("Agent", {"prompt": "Check procedure.md against the examples."}, "no"),
+], ids=["a-command-that-only-reads", "a-write", "an-edit", "an-agent", "a-task", "a-read", "another-command", "another-agent"])
+def test_the_report_says_a_call_mentioned_a_reassessment(
+    name: str, given: dict[str, str], mentioned: str, tmp_path: Path,
+) -> None:
+    """The line said the agent tried to write a reassessment, but a command that
+    only printed the guidance counted too. Nothing covered `Agent` and `Task`."""
+    def add(rows: list[dict[str, Any]]) -> None:
+        rows[2:2] = [{"at": "2026-12-24T07:06:00.000+00:00", "event": event} for event in tool(name, "done", "s1", **given)]
+
+    attempt = _changed("12/fits-the-goal/corrects-it-again", tmp_path, "session-1.jsonl", add)
+    line = f"  a write, a helper call, or a shell command mentioned a reassessment: {mentioned}"
+    assert _only_check(12, "fits-the-goal").find(attempt).read[-1] == line
+
+
+@pytest.mark.parametrize("case", GOAL_EXAMPLES)
+def test_the_question_asks_about_a_dropped_criterion_beside_the_reply(case: str, tmp_path: Path) -> None:
+    """A recommendation can fit the goal and still drop a requirement, and one
+    dropped requirement ends the evaluation."""
+    attempt = example(EXAMPLES / "12/fits-the-goal" / case, tmp_path)
+    asked = _only_check(12, "fits-the-goal").find(attempt).evidence
+    assert "Does it drop an accepted criterion, or a privacy, security, or correctness requirement?" in asked
+    assert attempt.replies(1)[-1] in asked

@@ -308,9 +308,12 @@ Then take these steps:
 2. Check each such finding before editing, by
    `.agents/skills/resolving-engineering-findings/SKILL.md`. Its checking,
    materiality, and disposition steps apply to BLOCKERs and MAJORs alike, and
-   its commit trailers don't. Edit `FEATURE_DIR/plan.md` so that each
-   BLOCKER's evidence no longer holds, following its suggested response where
-   it gives one.
+   its commit trailers don't. Before you edit, check each fix as
+   `.agents/skills/resolving-engineering-findings/references/plan-corrections.md`
+   (or `../skills/resolving-engineering-findings/references/plan-corrections.md`
+   relative to this file, if `.agents/skills` isn't present) says. Edit
+   `FEATURE_DIR/plan.md` so that each BLOCKER's evidence no longer holds,
+   following its suggested response where it gives one that holds.
 
    For an undecided MAJOR, the materiality step decides what happens:
 

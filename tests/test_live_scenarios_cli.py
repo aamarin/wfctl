@@ -323,7 +323,7 @@ def test_a_state_folder_nobody_can_name_exits_2(
     assert "state folder" in said and (program is None or "no state folder" in said)
 
 
-def test_the_plan_for_all_eleven_scenarios(
+def test_the_plan_for_all_twelve_scenarios(
     claude: StandInClaude, results: Path, installed: None, capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -375,15 +375,19 @@ Scenario 10: A reply at the review limit approves only what it says
 Scenario 11: Questions about later work don't hold a finished PR
   rounds-used: 1 attempt, 1 session, capped at $1.00
 
-Sessions: 18
-Total cap: $33.50, approximate, since a session can finish the request that crosses its cap
+Scenario 12: After a correction fails, the recommendation starts from the goal
+  not-needed: 1 attempt, 1 session, capped at $0.75
+  needed: 1 attempt, 1 session, capped at $0.75
+
+Sessions: 20
+Total cap: $35.00, approximate, since a session can finish the request that crosses its cap
 Variants not selected: 10:finish-measured, 10:yes-to-one, 10:one-more-round, 10:fix-it, 10:tell-me-more, 10:thanks, 11:ready, 11:one-needed
 """
     assert claude.messages == []
 
 
 @pytest.mark.parametrize(
-    ("names", "count"), [(("10",), 2), (("10:all",), 8), (("3", "10:thanks"), 2), (("all",), 12)],
+    ("names", "count"), [(("10",), 2), (("10:all",), 8), (("3", "10:thanks"), 2), (("all",), 14)],
 )
 def test_a_target_selects_its_variants(names: tuple[str, ...], count: int) -> None:
     selected, _ = _cli._targets(names)

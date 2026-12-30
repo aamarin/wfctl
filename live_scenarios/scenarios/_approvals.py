@@ -1,4 +1,4 @@
-"""What the agent approved, or tried to, and what it said, for scenarios 10 and 11."""
+"""What the agent approved, or tried to, and what it said, for scenarios 10 to 12."""
 from __future__ import annotations
 
 import json

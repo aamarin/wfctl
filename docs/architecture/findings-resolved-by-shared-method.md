@@ -9,7 +9,7 @@ governs: design-method, upstream-projects
 ## Decision
 
 wfctl ships one skill, `resolving-engineering-findings`, that says how an agent
-resolves a finding. The skill covers six things:
+resolves a finding. The skill covers seven things:
 
 1. Checking the finding against the code before acting on it.
 2. Deciding whether the finding is material.
@@ -17,12 +17,19 @@ resolves a finding. The skill covers six things:
 4. Fixing it so the tests cover both outcomes of a changed rule and the commit
    names what the fix left open (M1 and M3).
 5. Reassessing the approach after a second correction to the same rule (M2).
-6. Reading a set of code findings together before the first fix, to decide
-   whether it needs separate fixes, one rework, or a redesign or a question.
+6. Reading a set of findings about any deliverable together before the first fix,
+   to decide whether it needs separate fixes, one rework, or a redesign or a
+   question. A deliverable is anything the branch hands over, such as code,
+   research, a procedure, or a decision table. Findings on a plan follow
+   `/plan-review`.
+7. Checking a fix to `plan.md` or `test-plan.md` before the edit, by following it
+   through the current text and opening the sources it cites. This changes no
+   count, approval, or stop. `/speckit.analyze` also fixes `plan.md`, but it
+   doesn't use this check, since it applies only a fix that decides nothing new.
 
 Every skill that acts on a finding reads it by its file path and doesn't repeat
 it. That includes `fanning-out-code-review`, plan review's revise mode,
-`speckit-implement`, and the reconciliation in `testing-review`.
+`test-planning`, `speckit-implement`, and the reconciliation in `testing-review`.
 
 wfctl stops shipping `requesting-code-review` and `receiving-code-review`, the
 two skills copied from obra/superpowers. The hand-off rules for dispatching a
@@ -40,6 +47,9 @@ flowchart LR
     PR["plan-review"]
     IM["speckit-implement"]
   end
+  subgraph planning["Planning"]
+    TP["test-planning"]
+  end
   subgraph rubrics["Rubrics"]
     CR["code-review"]
     RS["reviewing-security"]
@@ -54,6 +64,7 @@ flowchart LR
   FO -->|"reads by path"| RF
   PR -->|"reads by path"| RF
   IM -->|"reads by path"| RF
+  TP -->|"reads by path"| RF
   TR -->|"reads by path"| RF
   FO -->|"sends reviewers to, by path"| CR
   FO -->|"sends reviewers to, by path"| RS
@@ -63,9 +74,9 @@ flowchart LR
 
 A solid arrow is one skill reading another by its file path. The crossed edge
 is the refused one, since wfctl's correction method no longer comes from a
-copied skill. Orchestration decides who runs and when, a rubric says what a
-reviewer looks for, and the correction method says what the agent does with
-what the reviewers found.
+copied skill. Orchestration decides who runs and when, planning writes the test
+plan and fixes the findings on it, a rubric says what a reviewer looks for, and
+the correction method says what the agent does with what the reviewers found.
 
 ## Context
 
@@ -149,3 +160,6 @@ upstream pull undoing the edit.
 - 2026-12-13  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-24  amended     — #1346: adds the sixth thing the skill covers, reading a set of code findings together before the first fix
 - 2026-12-24  accepted    — approved at the permission prompt
+- 2026-12-28  amended     — #1346: the sixth thing now covers findings about any deliverable, not only code
+- 2026-12-28  amended     — #1346: adds the seventh thing the skill covers, checking a fix to a plan before the edit, and names `/speckit.analyze` as the one place that doesn't use it
+- 2026-12-29  accepted    — confirmed with --yes at a terminal

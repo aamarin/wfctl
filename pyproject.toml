@@ -68,6 +68,10 @@ include = ["wfctl*"]
 # `norecursedirs`, which is a replacement and not an addition — excluding `wt`
 # that way would also drop pytest's own defaults and start collecting `.venv`.
 testpaths = ["tests"]
+# pytest's default keeps every test's files, about 1.4 million for a full run,
+# and a later run stalls while it deletes them (#1475). Not `none` or a retention
+# count of 0, since either one lets a run delete the files of a run still going.
+tmp_path_retention_policy = "failed"
 markers = [
     "real_version_check: exercises `_check_wfctl_version` itself, so conftest's autouse stub steps aside",
     "real_removal_measure: exercises the removal hook's measurement, so conftest's stub of `_measure_at_removal` steps aside",
