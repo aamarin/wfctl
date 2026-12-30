@@ -256,7 +256,10 @@ Written while implementing. The live sessions (C116, C118, C119, and C120) haven
 | C129 | tests/test_history_analysis.py::test_the_page_never_has_an_agent_redo_a_merge | shows FR-002. Failed at 681729d3: `assert (2 == 1)`; passes at 98fdee12. Failed again at 870f68d5, once it read the allowed options from the page: `ValueError: not enough values to unpack`; passes at 9a6513f0 |
 | C130 | tests/test_history_analysis.py::test_a_partial_clone_is_found_whatever_its_remote_is_called | shows FR-004. Failed at 681729d3: `assert b'promisor true' in b''`; passes at 98fdee12 |
 | C131 | tests/test_history_analysis.py::test_a_repository_cannot_change_what_a_scan_reads | shows FR-004, for 12 settings and five files or records. Before ad709598 it was `test_the_documented_commands_show_a_commit_as_it_was_made`. Failed at 870f68d5 for the first four, for example with `Extra items in the left set: '+price = 3'`; passes at 9a6513f0. Failed at 1bdc8836 for the other eight, for example with `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9`; passes at 884bba36. Failed at ad709598, since the page had no setup: `ValueError: not enough values to unpack`; passes at e852071b |
+| C132 | tests/test_history_analysis.py::test_a_folder_inside_a_repository_is_not_read_as_one | shows FR-001. Failed at 73a889ca, since the page had no check: `ValueError: not enough values to unpack`; passes at a6ec865d. Failed again at 8b2e6bee, once it tried a folder inside a bare repository; passes at 1f9e828d |
 | C116 to C120 | walkthrough | not run |
+
+C131 also covers the repository's commit graph, the developer's own settings, and a commit on no branch, from 0c91833d. We removed each part of the page that handles one, and the test failed each time.
 
 The history and its expected results were drafted together in a scratch folder. The failing commit has the expected results and a builder that makes empty repositories.
 
@@ -289,6 +292,8 @@ The answer sheet is what the runs follow. Print it with `uv run python -m tests.
 17. **The skill lists the options a scan may use** and allows no others. Another name for an unsafe option can't get past it.
 18. **If Git prints "Binary files differ" for a text file, the skill names that file in the coverage.** The commit is still opened if its other changes were shown.
 19. **A correction updates the evidence file before it asks to read anything,** and again for each entry the agent asks about, whatever the answer. It saves through the same steps as a scan. We checked each way it can end by reading the steps, and no session has shown it.
+20. **The skill checks that each named folder is a repository itself.** Git searches the folders above when it isn't, so a scan could read a repository the developer never named. The check looks only at the folder it's given.
+21. **A correction in a new session stays unshown.** This is an open limitation for #1305, and the usage guide says so.
 
 ### More checks for C117
 
