@@ -273,7 +273,8 @@ def _read_as(text: str) -> Iterator[str]:
 def _strings(text: str, depth: int) -> Iterator[str]:
     whole = [text] if text.count("\n") else []
     for line in [*whole, *text.split("\n")]:
-        if line.lstrip()[:1] not in ("{", "[") or not depth:
+        # With no escape in it, every string is in the text as it is.
+        if "\\" not in line or line.lstrip()[:1] not in ("{", "[") or not depth:
             continue
         try:
             read = json.loads(line)

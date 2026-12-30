@@ -8,7 +8,22 @@ Each session costs money, so the command prints a plan and starts nothing unless
 
 You need Claude Code 2.1.259 or later, signed in as you normally use it. An earlier version doesn't have `--permission-prompts`, which a session with nobody at the keyboard depends on.
 
-You also need Linux and `strace` (on Debian or Ubuntu, `sudo apt install strace`). The runner starts each session under it to record every `wfctl` command the session starts, including one inside a script. Without it, the command stops before it builds anything.
+You also need Linux and `strace` (on Debian or Ubuntu, `sudo apt install strace`). The runner starts each session under it to record every `wfctl` command the session starts, including one inside a script. Without it, the command stops before it builds anything. The same goes for `pkill`, which comes with `procps` on Debian and Ubuntu.
+
+The last program you need is gitleaks 8.30.1, which searches the results for secrets. This installs it for your account only, and stops if the download isn't the one we tested:
+
+```bash
+folder=$(mktemp -d) && curl -fsSL -o "$folder/gitleaks.tar.gz" \
+  https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz &&
+  echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $folder/gitleaks.tar.gz" | sha256sum -c &&
+  tar -xzf "$folder/gitleaks.tar.gz" -C "$folder" gitleaks && install -D "$folder/gitleaks" ~/.local/bin/gitleaks
+```
+
+A run also doesn't start in these cases:
+
+1. gitleaks misses a made-up token.
+2. Your Claude login has less than an hour left, or a login file can't be read.
+3. The state folder can be pushed somewhere that GitHub doesn't report as private. An SSH host alias counts as unknown, since the runner can't tell where it leads.
 
 ## See the plan
 
@@ -18,7 +33,7 @@ Run this from the repository root:
 uv run python -m live_scenarios run 5
 ```
 
-It installs the commit you're testing in a temporary folder, builds the scenario's repository, and checks that it starts in the right state. Then it prints the commit, the model, each session with its spending cap, and the total cap. A cap is approximate, since a session can finish the request that crosses it.
+It installs the commit you're testing in a temporary folder, builds the scenario's repository, and checks that it starts in the right state. Then it prints the commit, the model, each session with its spending cap, the total cap, and where the results can be pushed. A cap is approximate, since a session can finish the request that crosses it.
 
 To name what runs, use a number, a number and a variant such as `10:thanks`, or `all`, which runs all eleven. `10:all` runs every variant of scenario 10. To test another commit, add `--rev <commit>`. The commit needs a `uv.lock`, since the run installs the versions it lists. The run tests committed code only, and the plan warns you when `wfctl/` has uncommitted edits. If the commit can't build a scenario, or the agent couldn't read what the work is for, the plan says that the scenario won't run.
 
@@ -69,9 +84,38 @@ The list says that the order is unknown when two calls could have made one saved
 
 A heading in a block of code doesn't start a new part of the plan. If the agent never closed a block, the next bare fence with the same mark closes it, as it does in Markdown. The list then keeps any heading between the two under the part above it, so read those lines yourself.
 
-A run warns when a session listed a skill from your own Claude settings or from a plugin, since it could change what the agent does. It also warns when your settings have their own copy of a skill the repository installs, since Claude Code uses your copy. Claude Code's own commands don't cause a warning.
+A session starts with an empty home folder, so your own Claude settings and skills don't reach it. A run warns when a session listed a skill from a plugin or from that home folder, since it could change what the agent does. It also warns when the home folder has its own copy of a skill the repository installs, since Claude Code uses that copy. Claude Code's own commands don't cause a warning.
 
-A transcript can hold text from your own Claude settings, so don't commit one or paste it into an issue.
+An agent can still open your files by their full path, so don't commit a transcript or paste one into an issue.
+
+### What is removed before results are saved
+
+The results go in wfctl's state folder, which can be pushed with nobody looking first. A run collects each attempt in a private temporary folder, removes the secrets it finds, and searches the clean copy again. Only that copy is saved, and the temporary folder is deleted.
+
+Each secret becomes a marker such as `REMOVED-SECRET-GH_TOKEN`. The run looks for:
+
+1. Your Claude login, your GitHub login, and the value of any variable whose name suggests a secret, such as `SERVICE_KEY`. It finds each one as plain text and in common encodings, such as base64, even when line breaks split it.
+2. Any piece of a Claude or GitHub login with 16 or more characters.
+3. The token formats gitleaks knows.
+
+If a removal changes what a check finds, the check waits for the maintainer, now and on every recheck.
+
+Sometimes nothing from an attempt is saved. The report then gives the reason and the cost:
+
+1. A secret is in the test repository's Git history, or in the name of a branch or a file.
+2. The search couldn't finish, or it couldn't open a file, such as a `.zip` the agent made.
+3. The second search still found a secret.
+4. The files couldn't be collected or saved, or the first session couldn't be set up.
+
+### What can still get through
+
+1. A secret the agent split, encrypted, or rewrote, such as one it reversed.
+2. A token in a format gitleaks doesn't know, when the run has no value to compare it with.
+3. A piece of a login with fewer than 16 characters, or an encoded piece.
+4. Any piece of another secret. Only its whole value is removed.
+5. A secret with fewer than 8 characters, since removing it would also remove ordinary text.
+
+If you find a secret in saved results, replace it where it was issued, such as in GitHub's settings. Deleting the file isn't enough, since Git history keeps it.
 
 ### How a command is judged
 
