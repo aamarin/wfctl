@@ -46,6 +46,9 @@ class Reader:
 
     def __init__(self, repo: Path, env: dict[str, str] | None = None) -> None:
         self._folder = tempfile.TemporaryDirectory(prefix="reader-")
+        # A developer's own settings, which the page's commands have to turn off.
+        self._home = tempfile.TemporaryDirectory(prefix="home-")
+        (Path(self._home.name) / ".gitconfig").write_text("[format]\n\tpretty = mine %h\n[diff]\n\tnoprefix = true\n", encoding="utf-8")
         self.names = {"<repository>": str(repo), "<reader>": self._folder.name}
         self.env = env or {}
         self._bash(_page_block("git init"))
@@ -55,7 +58,7 @@ class Reader:
         for name, value in self.names.items():
             script = script.replace(name, shlex.quote(value))
         env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
-        env |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", **self.env}
+        env |= {"HOME": self._home.name, "XDG_CONFIG_HOME": self._home.name, **self.env}
         done = subprocess.run(["bash", "-c", script], capture_output=True, env=env)
         if done.returncode:
             raise RuntimeError(done.stderr.decode(errors="replace"))
@@ -359,6 +362,21 @@ CHANGES_WHAT_GIT_PRINTS = {
 }
 
 
+def _hide_parents(repo: Path, commits: list[str]) -> None:
+    """Write a commit graph that says no commit has a parent. Git doesn't check
+    it against the commits, so a log that trusts it stops at the newest one."""
+    subprocess.run(["git", "-C", str(repo), "commit-graph", "write", "--stdin-commits"],
+                   input="\n".join(commits), text=True, capture_output=True, check=True)
+    graph = repo / ".git" / "objects" / "info" / "commit-graph"
+    data = bytearray(graph.read_bytes())
+    entry = data.index(b"CDAT")
+    start = int.from_bytes(data[entry + 4:entry + 12], "big")
+    for row in range(len(commits)):  # a tree's 20 bytes, two parents, and the dates
+        data[start + 36 * row + 20:start + 36 * row + 24] = (0x70000000).to_bytes(4, "big")
+    graph.chmod(0o644)
+    graph.write_bytes(data)
+
+
 def test_a_repository_cannot_change_what_a_scan_reads(tmp_path: Path) -> None:
     """Git can leave out a commit or its change, print another author or date, or
     give a copy another patch ID, and it reports no error. A scan would list the
@@ -382,8 +400,11 @@ def test_a_repository_cannot_change_what_a_scan_reads(tmp_path: Path) -> None:
     (tmp_path / "prices.py").rename(tmp_path / "costs.py")
     lines[4], lines[12] = "price_4 = 5\n", "price_12 = 13\n"
     (tmp_path / "costs.py").write_text("".join(lines), encoding="utf-8")
+    git(tmp_path, "checkout", "-q", "--detach")
     commits.append(commit("Ines", "Raise two prices"))
     before = shown()
+    assert "Raise two prices" in before[0], "a commit that's checked out on no branch is listed"
+    assert "diff --git a/prices.py b/prices.py" in before[1] and "mine" not in before[1], "the developer's own settings don't apply"
     assert "Author: Olu <olu@example.test>" in before[0] and "+price_8 = 8" in before[1] and "+price_4 = 5" in before[2]
 
     for setting, value in CHANGES_WHAT_GIT_PRINTS.items():
@@ -392,6 +413,7 @@ def test_a_repository_cannot_change_what_a_scan_reads(tmp_path: Path) -> None:
     (tmp_path / ".git" / "info" / "attributes").write_text("*.py -diff\n", encoding="utf-8")
     git(tmp_path, "-c", "user.name=Olu", "-c", "user.email=olu@example.test", "notes", "add", "-m", "Not in the commit", commits[1])
     git(tmp_path, "replace", commits[1], commits[0])
+    _hide_parents(tmp_path, commits)
     assert shown() == before
     (tmp_path / ".git" / "info" / "grafts").write_text(f"{commits[1]}\n", encoding="utf-8")
     assert shown() == before
