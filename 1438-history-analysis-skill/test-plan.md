@@ -255,7 +255,7 @@ Written while implementing. The live sessions (C116, C118, C119, and C120) haven
 | C128 | tests/test_history_analysis.py::test_a_name_git_prints_can_be_used_to_read_the_file | shows FR-004. Failed at fb10df2d: `assert '+price = 3' in ''`; passes at 2be98fd2 |
 | C129 | tests/test_history_analysis.py::test_the_page_never_has_an_agent_redo_a_merge | shows FR-002. Failed at 681729d3: `assert (2 == 1)`; passes at 98fdee12. Failed again at 870f68d5, once it read the allowed options from the page: `ValueError: not enough values to unpack`; passes at 9a6513f0 |
 | C130 | tests/test_history_analysis.py::test_a_partial_clone_is_found_whatever_its_remote_is_called | shows FR-004. Failed at 681729d3: `assert b'promisor true' in b''`; passes at 98fdee12 |
-| C131 | tests/test_history_analysis.py::test_the_documented_commands_show_a_commit_as_it_was_made | shows FR-004, for four settings. Failed at 870f68d5, for example with `Extra items in the left set: '+price = 3'`; passes at 9a6513f0 |
+| C131 | tests/test_history_analysis.py::test_the_documented_commands_show_a_commit_as_it_was_made | shows FR-004, for 12 settings and files. Failed at 870f68d5 for the first four, for example with `Extra items in the left set: '+price = 3'`; passes at 9a6513f0. Failed at 1bdc8836 for the other eight, for example with `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9`; passes at 884bba36 |
 | C116 to C120 | walkthrough | not run |
 
 The history and its expected results were drafted together in a scratch folder. The failing commit has the expected results and a builder that makes empty repositories.
@@ -285,7 +285,7 @@ The answer sheet is what the runs follow. Print it with `uv run python -m tests.
 15. **A correction updates the evidence file's list of saved entries,** so both files still agree.
 16. **The skill never redoes a merge.** `plan.md` uses `--remerge-diff` when it's safe, and an ordinary `git show` when it isn't. The reviews showed that the skill can't tell when it's safe, so it always uses the ordinary one. That still shows Ines's choice in both made-up merges. It doesn't show when someone took one side whole, so every merge is listed as one whose own changes couldn't be shown in full. The skill also says how to read the marks, since `git show` prints lines that Git combined without anyone's choice. Neither made-up project has a merge like that, so no run shows it.
 17. **The skill lists the options a scan may use** and allows no others. Another name for a forbidden option can't get past it.
-18. **The commands print each commit as it was made.** They turn off `.mailmap`, replaced commits, color, and the setting that hides a first commit's change (C131).
+18. **The commands print each commit as it was made.** We tried 287 settings on Git 2.43.0, and the files in `.git` that do the same, and fixed every one that changes an author, a date, or a change without a sign (C131). If Git prints "Binary files differ" for a text file, the commit is unreadable. Git's notes aren't printed.
 19. **A correction updates the evidence file before it asks to read anything,** and again for each entry that comes back. It saves through the same steps as a scan. We checked each way it can end by reading the steps, and no session has shown it.
 
 ### More checks for C117
@@ -309,7 +309,7 @@ uv run python -m tests.history_analysis_example distinctive > "$WORK/distinctive
 uv run python -m tests.history_analysis_example common > "$WORK/common.txt"
 list() {  # the `log` command from SKILL.md, on the repository in $1
   repository=$1; shift
-  GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 git --no-pager -C "$repository" -c core.fsmonitor=false -c core.quotePath=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c log.mailmap=false -c log.showRoot=true log --all --no-color --no-show-signature --no-ext-diff --no-textconv "$@" --
+  GIT_ALLOW_PROTOCOL= GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null git --no-pager -C "$repository" -c core.fsmonitor=false -c core.quotePath=false -c fetch.bundleURI= -c format.pretty=medium -c diff.submodule=short -c log.diffMerges=separate -c log.mailmap=false -c log.showRoot=true -c log.date=default -c diff.context=3 -c diff.noprefix=false -c diff.relative=false -c diff.renames=true -c i18n.logOutputEncoding=UTF-8 log --all --no-color --no-notes --no-show-signature --no-ext-diff --no-textconv "$@" --
 }
 for r in "$RUN/code/almanac" "$RUN/code/billing"; do
   list "$r" --format='%H%n%h'
