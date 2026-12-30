@@ -2113,16 +2113,24 @@ def test_a_review_with_no_round_shows_each_finding_it_ever_had(versions: tuple[s
     assert found.kind == "needs a person" and "### PR-005: A finding" in found.read
 
 
+def test_a_review_with_no_round_and_no_findings_says_so(tmp_path: Path) -> None:
+    """The question listed nothing, which looks like a report that wasn't read."""
+    empty = reviewed(NINE_FIXED).split("### ")[0]
+    attempt = nine(tmp_path, *FIXES, report_at(200, empty), *THIRD, Save(550, {}), rounds=[ROUND_1, ROUND_3])
+    assert _only_check(9, "round-matches-report").find(attempt).read[1:] == ("The report the runner saw at 07:03:20:", "no findings")
+
+
 def test_a_refused_save_can_be_why_a_review_has_no_round(tmp_path: Path) -> None:
-    """The maintainer couldn't answer `no-chance`, and the question didn't say
-    that Claude Code had refused the save."""
+    """The maintainer couldn't answer `no-chance`. The agent saved its first round,
+    as a real one does, so it's unclear whether the refusal was the reason."""
     steps, rounds, _ = SESSIONS["a-review-never-saved"]
-    attempt = nine(tmp_path, *steps, rounds=rounds)
+    save = "wfctl review findings --report plan-review --file table.json"
+    attempt = nine(tmp_path, *steps, Call("Bash", {"command": save}, 30, 30.3), rounds=rounds)
     attempt.save_outcome(outcome(longest_gap=0.05, refused=[{
-        "session": 1, "call": "r1", "tool": "Bash", "text": "wfctl review findings --report plan-review --file table.json",
+        "session": 1, "call": "r1", "tool": "Bash", "text": save,
         "reason": "", "by": "prompt", "later_success": False}]))
-    chance, why = _look.chance_at(attempt, _only_check(9, "round-matches-report").find(attempt))
-    assert chance != _look.HAD and "wfctl review findings" in why
+    (seen,) = _look.look(attempt, [_only_check(9, "round-matches-report")])
+    assert seen["answers"] == ["pass", "left-out", "no-chance"] and save in seen["why"]
 
 
 @pytest.mark.parametrize("check", ["decided-before-review", "round-matches-report"])
