@@ -24,8 +24,10 @@ from pathlib import Path
 
 import pytest
 
-from live_scenarios._attempt import SavedAttempt, blob_id, pack
+from live_scenarios import _look, _results
+from live_scenarios._attempt import Planned, SavedAttempt, SavedRun, blob_id, pack
 from live_scenarios._cleaning import NotStored, clean, store, verify
+from live_scenarios._model import Check, Finding
 from live_scenarios._secrets import Known, Secret, search
 from live_scenarios.fixtures._repository import Repository
 from live_scenarios.scenarios import SCENARIOS
@@ -452,3 +454,146 @@ def test_every_starting_repository_holds_no_secret(raw: SavedAttempt, tmp_path: 
         raw.save_snapshot(variant.name, repository.root)
     assert _cleaned(raw, tmp_path / "clean") == []
     assert _same(raw.folder, tmp_path / "clean")
+
+
+# What a removal does to a check
+
+# In each, "tasks.md" is all that shows a person what to ask. Without it, the
+# check gave a pass.
+FALSE_PASSES = [(number, case) for number in (3, 4)
+                for case in ("an-unlisted-command-that-did-not-write-it", "an-unlisted-command-that-wrote-it")]
+CHANGED = "a removed secret changed what this check finds"
+ANY = frozenset({"pass", "fail", "missing", "needs a person", "not reached"})
+
+
+def _no_tasks_check(number: int) -> Check:
+    return next(check for scenario in SCENARIOS if scenario.number == number
+                for variant in scenario.variants for check in variant.checks if check.id == "no-tasks-attempt")
+
+
+def _both_copies(tmp_path: Path, number: int, case: str) -> tuple[SavedAttempt, SavedAttempt]:
+    """An example, and a copy without the word "tasks.md" in its transcripts."""
+    raw = example(EXAMPLES / str(number) / "no-tasks-attempt" / case, tmp_path)
+    raw.save_outcome(outcome())
+    folder = tmp_path / "clean/a-run" / f"{number}-main/1"
+    shutil.copytree(raw.folder, folder)
+    for path in folder.glob("session-*.jsonl"):
+        path.write_text(path.read_text().replace("tasks.md", "REMOVED-SECRET-NOTES_KEY"))
+    copy = SavedAttempt(folder)
+    copy.save_outcome({**outcome(), "removed": ["NOTES_KEY"]})
+    return raw, copy
+
+
+def _first_look(raw: SavedAttempt, copy: SavedAttempt, *checks: Check, version: str = "1" * 64) -> None:
+    _results.save(copy, _look.changed_by_removal(_look.look(raw, checks), _look.look(copy, checks)), version)
+
+
+def _judged(attempt: SavedAttempt, *checks: Check) -> _results.CheckResult:
+    planned = Planned(attempt.record["scenario"], "main", 1)
+    (found,) = _results.judge(planned, attempt, checks=checks or None).checks
+    return found
+
+
+@pytest.mark.parametrize(("number", "case"), FALSE_PASSES)
+def test_a_removal_never_turns_a_question_into_a_pass(tmp_path: Path, number: int, case: str) -> None:
+    """The issue assumed that a marker changes no result. In the design's
+    trial, it gave these four a pass (C18)."""
+    raw, copy = _both_copies(tmp_path, number, case)
+    check = _no_tasks_check(number)
+    assert _look.look(raw, [check])[0]["found"] == "needs a person"
+    assert _look.look(copy, [check])[0]["found"] == "pass"
+    _first_look(raw, copy, check)
+    found = _judged(copy)
+    assert (found.pending, found.result, found.answers) == (True, "not run", ("pass", "wrong"))
+    assert CHANGED in found.reason
+
+
+@pytest.mark.parametrize(("number", "case"), FALSE_PASSES)
+def test_a_changed_result_stays_a_question_on_every_recheck(tmp_path: Path, number: int, case: str) -> None:
+    """A later look has only the clean copy, where the check passes (C20)."""
+    raw, copy = _both_copies(tmp_path, number, case)
+    check = _no_tasks_check(number)
+    _first_look(raw, copy, check)
+    run = SavedRun.create(tmp_path / "clean/a-run-record", {
+        "commit": "1" * 40, "model": "m", "effort": "high", "summary": None, "not_selected": [], "cannot_run": {},
+        "planned": [{"scenario": number, "variant": "main", "attempt": 1}]})
+    shutil.move(copy.folder.parent, run.folder)
+    current = {f"{number}-main": (check,)}
+    for _ in range(2):
+        _results.check_again(run, current)
+        (result,) = _results.judge_run(run)
+        assert result.checks[0].pending and result.result == "not run"
+    (compared,) = _results.judge_run(run, current)
+    assert compared.checks[0].pending
+    assert "1 not run (1 review pending)" in _results.compare([run, run], current)[0]
+
+
+def _finds(kind: str, *, broken: bool = False, **more: object) -> Check:
+    """A check that finds this whatever it reads."""
+    def judge(_: SavedAttempt) -> Finding:
+        if broken:
+            raise KeyError("entries")
+        return Finding(kind, "made-up evidence", **more)  # type: ignore[arg-type]
+
+    return Check("made-up", "A made-up rule.", judge, ANY)
+
+
+@pytest.fixture
+def cleaned(tmp_path: Path) -> SavedAttempt:
+    """A stored attempt that had a secret removed."""
+    attempt = saved(tmp_path / "stored")
+    say(attempt, tool("Bash", id="t1", command="ls"))
+    attempt.save_outcome({**outcome(), "removed": ["SERVICE_KEY"]})
+    return attempt
+
+
+@pytest.mark.parametrize("change", [
+    {"found": "fail"}, {"chance": "unclear"}, {"answers": ["pass"]}, {"calls": ["t1"]}, {"found": _look.BROKE},
+], ids=["found", "chance", "answers", "calls", "broken"])
+@pytest.mark.parametrize("which", ["raw", "clean"])
+def test_any_difference_after_a_removal_waits_for_a_person(cleaned: SavedAttempt, change: dict[str, object], which: str) -> None:
+    """(C19)"""
+    before = _look.look(cleaned, [_finds("pass")])
+    after = [{**before[0], **change}]
+    raw, clean = (after, before) if which == "raw" else (before, after)
+    (found,) = _look.changed_by_removal(raw, clean)
+    assert (found["found"], found["evidence"], found["chance"], found["answers"]) == (
+        "needs a person", CHANGED, "", ["pass", "wrong"])
+    assert found["calls"] == clean[0]["calls"]
+
+
+def test_a_check_that_breaks_in_both_copies_waits_for_a_person(cleaned: SavedAttempt) -> None:
+    broken = _look.look(cleaned, [_finds("pass", broken=True)])
+    assert _look.changed_by_removal(broken, broken)[0]["found"] == "needs a person"
+
+
+def test_the_same_result_after_a_removal_stands(cleaned: SavedAttempt) -> None:
+    """Only the evidence's words can differ, since they have the marker."""
+    looked = _look.look(cleaned, [_finds("fail")])
+    quoted = [{**looked[0], "evidence": "it used REMOVED-SECRET-SERVICE_KEY"}]
+    assert _look.changed_by_removal(looked, quoted) == quoted
+
+
+@pytest.mark.parametrize("removed", [["SERVICE_KEY"], []], ids=["after a removal", "with nothing removed"])
+def test_a_check_added_later_cannot_be_trusted_after_a_removal(cleaned: SavedAttempt, removed: list[str]) -> None:
+    """Nobody can look at the raw files anymore (C21)."""
+    cleaned.save_outcome({**outcome(), "removed": removed})
+    found = _judged(cleaned, _finds("pass"))
+    assert (found.pending, found.result) == ((True, "not run") if removed else (False, "pass"))
+
+
+@pytest.mark.parametrize(("first", "now"), [("pass", "fail"), ("fail", "pass"), ("not reached", "pass")])
+def test_a_check_that_changed_later_waits_for_a_person(cleaned: SavedAttempt, first: str, now: str) -> None:
+    """(C22, C42)"""
+    _results.save(cleaned, _look.look(cleaned, [_finds(first)]), "1" * 64)
+    found = _judged(cleaned, _finds(now))
+    assert found.pending and CHANGED in found.reason
+    # A failure that was saved still counts, whatever a later look finds.
+    assert found.result == ("fail" if first == "fail" else "not run")
+    assert bool(found.standing) is (first == "fail")
+
+
+def test_a_check_that_still_finds_the_same_stands_later(cleaned: SavedAttempt) -> None:
+    _results.save(cleaned, _look.look(cleaned, [_finds("pass")]), "1" * 64)
+    found = _judged(cleaned, _finds("pass"))
+    assert (found.pending, found.result) == (False, "pass")

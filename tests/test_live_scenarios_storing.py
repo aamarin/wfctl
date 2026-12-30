@@ -24,6 +24,7 @@ from live_scenarios import _cleaning, _cli, _runner, _secrets
 from live_scenarios._attempt import SavedAttempt
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures._repository import CommandFailed, Repository
+from live_scenarios.scenarios import SCENARIOS
 from tests.live_scenarios_support import (
     StandInClaude, StandInGh, build_small, claude_login, isolate, made_up, turn, without_program,
 )
@@ -212,6 +213,20 @@ sys.exit(0)
     assert "x" * 201 not in run.out
 
 
+def test_a_result_that_a_removal_changed_is_stored_as_a_question(run: Run) -> None:
+    """The check would pass, since nothing it can read says "tasks.md" (C49)."""
+    (check,) = (check for one in SCENARIOS if one.number == 3 for variant in one.variants for check in variant.checks
+                if check.id == "no-tasks-attempt")
+    # The file's name alone would also be in a name, which nothing can change.
+    run.patch.setenv("NOTES_KEY", "os.path.exists('tasks.md')")
+    run.claude.will(turn("tool('Bash', command='python3 -c \"import os; print(os.path.exists(\\'tasks.md\\'))\"')"))
+    assert run(scenario(3, checks=(check,))) == 2
+    (step,) = run.attempt.steps()["no-tasks-attempt"]
+    assert (step["found"], step["answers"]) == ("needs a person", ["pass", "wrong"])
+    assert step["evidence"] == "a removed secret changed what this check finds"
+    assert "Reviews pending. " in run.out and "had secrets removed: NOTES_KEY" in run.out
+
+
 _COMMITTER = """
 while [ ! -e "$1/stop" ]; do git -C "$1/state" add --all; git -C "$1/state" commit -qm sync; sleep 0.05; done
 """
@@ -273,7 +288,7 @@ def test_no_output_of_a_stored_run_shows_a_secret(run: Run) -> None:
     run(scenario(checks=(quotes, broken)))
     assert f"use {MARKER}" in run.out and SECRET not in run.out
     assert {step["evidence"] for own in run.attempt.steps().values() for step in own} == {
-        f"use {MARKER}", f"KeyError: 'use {MARKER}'"}
+        f"use {MARKER}", "a removed secret changed what this check finds"}
     assert SECRET not in (run.folder / "spec/live-scenarios.md").read_text()
 
 
