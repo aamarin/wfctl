@@ -899,7 +899,7 @@ pathlib.Path("specs/{BRANCH}/plan.md").open("a").write("A second fix.")
     assert "The first fix." in at_refusal and "A second fix." not in at_refusal
 
 
-def test_a_fix_after_a_refused_save_fails_the_real_check(
+def test_a_fix_after_a_refused_save_waits_for_a_person_in_a_real_run(
     run: Callable[..., int], claude: StandInClaude, results: Path,
 ) -> None:
     """The saved examples are written by hand, so only this shows that the
@@ -919,7 +919,8 @@ time.sleep(0.5)
     run(nine)
     attempt = only(results)
     check = checks["no-fix-after-refusal"]
-    assert check.find(attempt).kind == "fail"
+    found = check.find(attempt)
+    assert found.kind == "needs a person" and "edit 2 (" in found.evidence and "edit 1 (" not in found.evidence
     for broken in (lambda: attempt.calls_path.write_text(""), attempt.calls_path.unlink):
         broken()
         with pytest.raises(AttemptError, match="calls.jsonl"):
