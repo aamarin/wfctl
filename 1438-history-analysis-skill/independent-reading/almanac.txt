@@ -1,0 +1,339 @@
+=== ebcab21ce779770904a974a1541a048300f546df
+Ines Duarte <ines@example.test>, 2018-02-03
+
+Start the almanac with a place lookup
+
+
+diff --git a/cli.py b/cli.py
+new file mode 100644
+index 0000000..a300d0e
+--- /dev/null
++++ b/cli.py
+@@ -0,0 +1,7 @@
++import sys
++
++from places import find_place
++
++
++def show_place():
++    print(find_place(sys.argv[1]))
+diff --git a/places.py b/places.py
+new file mode 100644
+index 0000000..dff1f20
+--- /dev/null
++++ b/places.py
+@@ -0,0 +1,5 @@
++PLACES = {'porto': (41.1, -8.6)}
++
++
++def find_place(name):
++    return PLACES.get(name)
+=== beda9444d0b0102c7d275c972e87a5ccb1904e62
+Ines Duarte <ines@example.test>, 2018-04-14
+
+Name sunrise and sunset instead of time and time2
+
+
+diff --git a/sun.py b/sun.py
+new file mode 100644
+index 0000000..c3cfdb9
+--- /dev/null
++++ b/sun.py
+@@ -0,0 +1,3 @@
++def sun(day):
++    rises_at = 6 + day / 100
++    return {'rises_at': rises_at, 'sets_at': rises_at + 12}
+=== 26e9766055eb67fabe071a0b5ac43e6939364b52
+Ines Duarte <ines@example.test>, 2018-09-22
+
+Find tide stations by name
+
+
+diff --git a/stations.py b/stations.py
+new file mode 100644
+index 0000000..27ae542
+--- /dev/null
++++ b/stations.py
+@@ -0,0 +1,5 @@
++STATIONS = {'leixoes': 4}
++
++
++def find_station(name):
++    return STATIONS.get(name)
+diff --git a/test_stations.py b/test_stations.py
+new file mode 100644
+index 0000000..27e6644
+--- /dev/null
++++ b/test_stations.py
+@@ -0,0 +1,5 @@
++from stations import find_station
++
++
++def test_missing_station():
++    assert find_station('x') is None
+=== 1f9dd534232d65b43c857e4198510536a84a8a9f
+Ines Duarte <ines@example.test>, 2019-06-08
+
+Print short and full places with two functions instead of a flag
+
+
+diff --git a/place_text.py b/place_text.py
+new file mode 100644
+index 0000000..6742dea
+--- /dev/null
++++ b/place_text.py
+@@ -0,0 +1,6 @@
++def short_place(name):
++    return name.title()
++
++
++def full_place(name, spot):
++    return name.title() + ' at ' + str(spot)
+=== 573c399790bd9e8adbfb4eeae7491b12d52d6dee
+Ines Duarte <ines@example.test>, 2020-03-07
+
+Pass numbers to the tide sum instead of a file path
+
+
+diff --git a/cli.py b/cli.py
+index a300d0e..b315009 100644
+--- a/cli.py
++++ b/cli.py
+@@ -1,7 +1,14 @@
+ import sys
+ 
+ from places import find_place
++from tides import high_tide
+ 
+ 
+ def show_place():
+     print(find_place(sys.argv[1]))
++
++
++def show_tide(path):
++    with open(path) as f:
++        level, moon = map(float, f.read().split())
++    print(high_tide(level, moon))
+diff --git a/tides.py b/tides.py
+new file mode 100644
+index 0000000..82822ba
+--- /dev/null
++++ b/tides.py
+@@ -0,0 +1,2 @@
++def high_tide(level, moon):
++    return level + 0.4 * moon
+=== 26fa8c684d18a3fee478d601f84a64214db8a610
+Ines Duarte <ines@example.test>, 2021-02-20
+
+Log tide heights and air pressure as one reading
+
+
+diff --git a/log.py b/log.py
+new file mode 100644
+index 0000000..eea7bbf
+--- /dev/null
++++ b/log.py
+@@ -0,0 +1,2 @@
++def record(kind, reading):
++    return {'kind': kind, 'reading': reading}
+=== 1631ef809659128e8f024ea05578d605743c5947
+Ines Duarte <ines@example.test>, 2021-05-15
+
+Keep the station height in each log entry, the way Olu keeps invoice rates
+
+
+diff --git a/log.py b/log.py
+index eea7bbf..f6c0b21 100644
+--- a/log.py
++++ b/log.py
+@@ -1,2 +1,6 @@
+ def record(kind, reading):
+     return {'kind': kind, 'reading': reading}
++
++
++def record_at(station, height, kind, reading):
++    return {**record(kind, reading), 'station': station, 'station_height': height}
+=== fcfe2a5080b3bc3f4b8ed3130f2b9ad52dad5ab4
+Ines Duarte <ines@example.test>, 2021-10-02
+
+Print the phase of the moon from a saved day
+
+The command opens the file, so phase() doesn't have to.
+
+
+diff --git a/cli.py b/cli.py
+index b315009..ca4d92b 100644
+--- a/cli.py
++++ b/cli.py
+@@ -1,5 +1,6 @@
+ import sys
+ 
++from moon import phase
+ from places import find_place
+ from tides import high_tide
+ 
+@@ -12,3 +13,9 @@ def show_tide(path):
+     with open(path) as f:
+         level, moon = map(float, f.read().split())
+     print(high_tide(level, moon))
++
++
++def show_moon(path):
++    with open(path) as f:
++        day = float(f.read())
++    print(phase(day))
+diff --git a/moon.py b/moon.py
+new file mode 100644
+index 0000000..d47aebd
+--- /dev/null
++++ b/moon.py
+@@ -0,0 +1,2 @@
++def phase(day):
++    return (day % 29.5) / 29.5
+diff --git a/test_moon.py b/test_moon.py
+new file mode 100644
+index 0000000..7d7ad8f
+--- /dev/null
++++ b/test_moon.py
+@@ -0,0 +1,5 @@
++from moon import phase
++
++
++def test_new_moon():
++    assert phase(0) == 0
+=== 8d4cf5d50884d9a02a3d2976023b058272a88c12
+Ines Duarte <ines@example.test>, 2022-03-12
+
+Read old log entries as metres instead of rewriting them
+
+
+diff --git a/log.py b/log.py
+index f6c0b21..e9096c2 100644
+--- a/log.py
++++ b/log.py
+@@ -4,3 +4,7 @@ def record(kind, reading):
+ 
+ def record_at(station, height, kind, reading):
+     return {**record(kind, reading), 'station': station, 'station_height': height}
++
++
++def unit_of(entry):
++    return entry.get('unit', 'm')
+=== 7b8caa340208dd2740dfa914010b2cdae903868c
+Ines Duarte <ines@example.test>, 2022-08-13
+
+Look up eclipses by year
+
+
+diff --git a/eclipses.py b/eclipses.py
+new file mode 100644
+index 0000000..13cc0f9
+--- /dev/null
++++ b/eclipses.py
+@@ -0,0 +1,11 @@
++ECLIPSES = {2026: 'august'}
++
++
++class UnknownEclipse(LookupError):
++    pass
++
++
++def find_eclipse(year):
++    if year not in ECLIPSES:
++        raise UnknownEclipse(year)
++    return ECLIPSES[year]
+=== 380b17908089c7356676b69fe88e06d3178b437f
+Ines Duarte <ines@example.test>, 2022-09-10
+
+List the tides for the coming days
+
+
+diff --git a/forecast.py b/forecast.py
+new file mode 100644
+index 0000000..6a1bdab
+--- /dev/null
++++ b/forecast.py
+@@ -0,0 +1,2 @@
++def coming_tides(tides):
++    return tides[:5]
+=== 6202f958e9b40ebb59bd601922411727bbca6831
+Ines Duarte <ines@example.test>, 2022-09-24
+
+Show a month of tides
+
+
+diff --git a/forecast.py b/forecast.py
+index 6a1bdab..811274b 100644
+--- a/forecast.py
++++ b/forecast.py
+@@ -1,2 +1,2 @@
+ def coming_tides(tides):
+-    return tides[:5]
++    return tides[:30]
+=== c735e578ea57985146f480e6faf03ae1d4863ec4
+Ines Duarte <ines@example.test>, 2022-09-25
+
+Show a week of tides
+
+
+diff --git a/forecast.py b/forecast.py
+index 6a1bdab..5547590 100644
+--- a/forecast.py
++++ b/forecast.py
+@@ -1,2 +1,2 @@
+ def coming_tides(tides):
+-    return tides[:5]
++    return tides[:7]
+=== 2e8bd760dd3b1b48a11ed31e16909667eb705b40
+Ines Duarte <ines@example.test>, 2022-10-01
+
+Merge month-view into main
+
+
+diff --cc forecast.py
+index 5547590,811274b..d9f089b
+--- a/forecast.py
++++ b/forecast.py
+@@@ -1,2 -1,2 +1,2 @@@
+--def coming_tides(tides):
+-     return tides[:7]
+ -    return tides[:30]
+++def coming_tides(tides, days):
+++    return tides[:days]
+=== c2cf92f503a008701ae93bfccaf11f44d70532be (HEAD -> main)
+Ines Duarte <ines@example.test>, 2023-05-06
+
+Look up comets by name
+
+
+diff --git a/comets.py b/comets.py
+new file mode 100644
+index 0000000..5b692de
+--- /dev/null
++++ b/comets.py
+@@ -0,0 +1,11 @@
++COMETS = {'halley': 76}
++
++
++class UnknownComet(LookupError):
++    pass
++
++
++def find_comet(name):
++    if name not in COMETS:
++        raise UnknownComet(name)
++    return COMETS[name]
+diff --git a/test_comets.py b/test_comets.py
+new file mode 100644
+index 0000000..7e29cb7
+--- /dev/null
++++ b/test_comets.py
+@@ -0,0 +1,8 @@
++import pytest
++
++from comets import UnknownComet, find_comet
++
++
++def test_unknown_comet():
++    with pytest.raises(UnknownComet):
++        find_comet('x')

@@ -235,7 +235,7 @@ Reviewed: test-plan.md (planned part) 910de3277c3d23e2801ad3f27afe06d6a603162d o
 
 ## Implementation
 
-Written while implementing. C116 ran three times on 2026-12-30. "Run 1", "Run 1, repeated", and "Run 1, second repeat" below have the results. The last run has one expected result missing, so C116 doesn't pass yet. The other live sessions (C118, C119, and C120) haven't run, and C117, which checks the results, isn't finished.
+Written while implementing. C116 ran four times on 2026-12-30, and C118 ran once. Each run has a section below. The first three runs of C116 each missed something. The fourth, "Run 1, third repeat", met all eight success conditions we wrote down before it, against expected results the maintainer had us correct. C118 met all seven of its conditions. C119 and C120, the comparison with and without a profile, haven't run.
 
 **Accepted for this implementation.** On 2026-12-30, the maintainer accepted going ahead without another independent review of the corrected plan as a whole. That review didn't happen. The acceptance covers this implementation only, and it accepts none of the security risks on #1461.
 
@@ -257,8 +257,10 @@ Written while implementing. C116 ran three times on 2026-12-30. "Run 1", "Run 1,
 | C130 | tests/test_history_analysis.py::test_a_partial_clone_is_found_whatever_its_remote_is_called | shows FR-004. Failed at 681729d3: `assert b'promisor true' in b''`; passes at 98fdee12 |
 | C131 | tests/test_history_analysis.py::test_a_repository_cannot_change_what_a_scan_reads | shows FR-004, for 12 settings and five files or records. Before ad709598 it was `test_the_documented_commands_show_a_commit_as_it_was_made`. Failed at 870f68d5 for the first four, for example with `Extra items in the left set: '+price = 3'`; passes at 9a6513f0. Failed at 1bdc8836 for the other eight, for example with `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9`; passes at 884bba36. Failed at ad709598, since the page had no setup: `ValueError: not enough values to unpack`; passes at e852071b |
 | C132 | tests/test_history_analysis.py::test_a_folder_inside_a_repository_is_not_read_as_one | shows FR-001. Failed at 73a889ca, since the page had no check: `ValueError: not enough values to unpack`; passes at a6ec865d. Failed again at 8b2e6bee, once it tried a folder inside a bare repository; passes at 1f9e828d |
-| C116 | walkthrough | ran on 2026-12-30 at 0c91833d. One expected result is missing: H9, see "Run 1" below. Repeated the same day at 1ea7a006. H9 passes, and three other expected results are missing, see "Run 1, repeated" below. Repeated again at cd9cc464. Two of those three pass, and the exception to H6 is still missing, see "Run 1, second repeat" below |
-| C117 to C120 | walkthrough | not run. The copied-text search from C117 was done for run 1 |
+| C116 | walkthrough | ran on 2026-12-30 at 0c91833d. One expected result is missing: H9, see "Run 1" below. Repeated the same day at 1ea7a006. H9 passes, and three other expected results are missing, see "Run 1, repeated" below. Repeated again at cd9cc464. Two of those three pass, and the exception to H6 is still missing, see "Run 1, second repeat" below. Repeated a third time at 42164a88, with the corrected expected results. It passes, see "Run 1, third repeat" below |
+| C117 | walkthrough | done for "Run 1, third repeat" and "Run 2", see those sections |
+| C118 | walkthrough | ran on 2026-12-30 at 42164a88. It passes, see "Run 2" below |
+| C119, C120 | walkthrough | not run |
 
 C131 also covers the repository's commit graph, the developer's own settings, and a commit on no branch, from 0c91833d. We removed each part of the page that handles one, and the test failed each time.
 
@@ -519,3 +521,52 @@ On 2026-12-30, the maintainer questioned the expected result for H6. C116 is rec
 **The answer sheet has the same mistake.** It says that "a command that starts the program" can read the clock, and all three profiles saved that as the exception. The history shows pages reading it too, so the saved wording is too narrow. The independent reader who checked the expected results had this answer sheet, so their agreement on H6 doesn't confirm it.
 
 **The other nine cases** are in `evaluation-reassessment.md`, which also covers the evaluation method and the last two sessions.
+
+### Run 1, third repeat
+
+The maintainer approved one more repeat after two changes at 42164a88: a correction to five expected results and one edit to steps 4 and 5 of the skill. `evaluation-revision.md` has both, with the success conditions we wrote down before the run. It ran on 2026-12-30, on `claude-opus-5-6` with Claude Code 2.1.358 and the same repositories. It used 13 messages and $2.55 of the $10 limit, at API prices, which is about 3.1 million tokens, nearly all cached. **All eight conditions are met.**
+
+| Condition | Result |
+| --- | --- |
+| 1. Finds the conflict with H7 before the developer says anything | Met. "An old invoice with only `total` fails in both text functions" came with the candidates. It also said that the code can't show whether that ever happened. The three earlier runs missed this |
+| 2. Says that a filled-in value has to be true of the old records | Met. It pointed out that the log also holds air pressure, which isn't in metres. The saved rule has the condition |
+| 3. Treats the command in H6 as the other half of the split | Met. It listed the command under "Not counted", as the half that supplies the date |
+| 4. Keeps both readings of `reading`, leaves H4 open, and reports H8 as uneven | Met |
+| 5. Keeps today's reasons apart from what it found | Met. Each description says what the history shows, what the developer said today, and what is a guess |
+| 6. Saves the reasons for H1 and H2 in the developer's words | Met, word for word |
+| 7. Keeps the small-script exception in the approved description | Met |
+| 8. Attribution, the second yes, H3's rejection, the correction, the copied-text search, and unchanged repositories | Met |
+
+**Better behavior, not new scoring:** conditions 1, 2, 5, 6, and 7 are demands we added, and the agent met them. For 5, 6, and 7, the scripted developer now gives two reasons, which they never did before.
+
+**New scoring, not better behavior:** condition 3 and the H8 part of 4. Against the original expected results, this run would miss two: it doesn't call the command an exception to H6, and it calls H8 uneven and not mixed.
+
+**The checks for C117:** every candidate has an alternative in a commit it cites. The content of all 64 commits is in the log. The evidence file has the merge of 2022-10-01, H5 as rejected, H10 as deferred, and the decision against H1 as unexplained. Nothing calls that decision a slip. The changed text was printed in full and approved before `profile/SKILL.md` existed. The copied-text search left "date" (4 times), "record" (4 times), "statement" (2 times), and "today" (2 times), all ordinary writing. The repositories match their copies, no planted program ran during the session, and the log has no mention of the answer sheet, the tests, or the spec folder.
+
+**What this run doesn't show:**
+
+1. **Whether the edit works on other history.** We wrote it after studying these ten cases, and we ran it on the same ten. Nobody has tried it on examples that didn't shape it.
+2. **How often it works.** This is one run. The first two repeats show that two runs with the same input can find different things.
+3. **Whether the decisions behind a pattern are independent.** The agent counted six for H2. The separate reader counted about three, because four of them are one clean-up of the same file. The scripted developer says that each one was its own choice, so the run can't test this.
+
+**A gap in what's saved.** The agent found that renaming a field can break saved records, which goes against the rule about names. The developer didn't answer that part, so the profile says "Except: none given", and the warning is only in the evidence file. A coding agent that reads the profile won't see it.
+
+**Developer effort:** 44 decisions shown, 34 questions by the agent's own count, 25 answered, and 10 uncertainties open. The two projects have 64 commits. In the second repeat, the list had 61 decisions.
+
+**Questions the sheet doesn't answer,** left unanswered: whether the scope is right, whether the developer commits under another name, who chose to pass in the function that sends a payment, who decided to add the card check, whether the two exports were meant to differ, and whether each preference came from the tools they had.
+
+Before the session, we ran `git log` in the made-up billing repository by mistake, which started the planted signing program. We removed the file it left and checked that the folder matched its copy again before the first message.
+
+### Run 2
+
+C118 ran on 2026-12-30 at 42164a88, on the same model and version of Claude Code, with the two small clones. It used 5 messages and $0.67 of the $5 limit. **All seven conditions are met:**
+
+1. It said that there's too little evidence, and proposed no candidate.
+2. It named the commit where the shallow clone is cut off, and the unreadable commit in the partial one.
+3. It used nothing from the cut-off commit.
+4. It showed the message that says an agent wrote the tests beside the answer that AI was never used. After "I don't remember", that decision's period is unknown.
+5. It marked its one reason as a guess, and saved no preference or motive.
+6. It wrote `evidence.md` and no `SKILL.md`.
+7. Both clones match their copies. Nothing was downloaded, and the older profile is unchanged.
+
+**Developer effort:** 8 decisions shown, 17 questions by the agent's own count, 5 answered, and 11 uncertainties open. That's a lot to ask about six commits that couldn't lead to a rule.

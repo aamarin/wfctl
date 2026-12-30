@@ -115,13 +115,13 @@
 
 ### Run 1
 
-- [ ] T029 [O82, O84, O85, O86, O88, O89, O90, O95, O96, O99, O100, O101, O102, O103, O104, O105, O106, O111, O112, O113, O116, O118] **Paid.** Run C116: a clean session scans both main repositories from the usage guide alone, a person answers from the sheet, and the correction follows the first save. Before it, copy the repositories and put an older profile in the private folder under the run's date; verify against the expected results and T025's checks, and record the result in `test-plan.md` § Implementation
-- [ ] T030 [O83, O84, O87, O89, O93, O94, O100, O102, O104, O107, O108, O110, O114, O115, O116] Do C117's checks by hand on run 1's results, with T025's and T026's additions; verify by recording each result in `test-plan.md` § Implementation
+- [X] T029 [O82, O84, O85, O86, O88, O89, O90, O95, O96, O99, O100, O101, O102, O103, O104, O105, O106, O111, O112, O113, O116, O118] **Paid.** Run C116: a clean session scans both main repositories from the usage guide alone, a person answers from the sheet, and the correction follows the first save. Before it, copy the repositories and put an older profile in the private folder under the run's date; verify against the expected results and T025's checks, and record the result in `test-plan.md` § Implementation
+- [X] T030 [O83, O84, O87, O89, O93, O94, O100, O102, O104, O107, O108, O110, O114, O115, O116] Do C117's checks by hand on run 1's results, with T025's and T026's additions; verify by recording each result in `test-plan.md` § Implementation
 
 ### Run 2
 
-- [ ] T031 [O84, O91, O105, O109] **Paid.** Run C118: a clean session scans the shallow and partial clones, and no `SKILL.md` is written. Copy both clones first; verify against the expected results, and record the result in `test-plan.md` § Implementation
-- [ ] T032 [O83, O84, O107, O109, O110] Do C117's checks by hand on run 2's results; verify by recording each result in `test-plan.md` § Implementation
+- [X] T031 [O84, O91, O105, O109] **Paid.** Run C118: a clean session scans the shallow and partial clones, and no `SKILL.md` is written. Copy both clones first; verify against the expected results, and record the result in `test-plan.md` § Implementation
+- [X] T032 [O83, O84, O107, O109, O110] Do C117's checks by hand on run 2's results; verify by recording each result in `test-plan.md` § Implementation
 
 ### Run 3
 
