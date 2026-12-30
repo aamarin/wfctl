@@ -235,7 +235,7 @@ Reviewed: test-plan.md (planned part) 910de3277c3d23e2801ad3f27afe06d6a603162d o
 
 ## Implementation
 
-Written while implementing. C116 ran four times on 2026-12-30, and C118 ran once. Each run has a section below. The first three runs of C116 each missed something. The fourth, "Run 1, third repeat", met all eight success conditions we wrote down before it, against expected results the maintainer had us correct. C118 met all seven of its conditions. C119 and C120, the comparison with and without a profile, haven't run.
+Written while implementing. C116 ran four times on 2026-12-30, and C118 ran once. Each run has a section below. The first three runs of C116 each missed something. The fourth, "Run 1, third repeat", met all eight success conditions we wrote down before it, against expected results the maintainer had us correct. C118 met all seven of its conditions. C120 and C119, the comparison without and with the profile, ran once each. The profile changed the overdue function as expected, but the agent also applied the rule to the task where it was supposed to leave it out, so C119 doesn't pass. See "Run 3".
 
 **Accepted for this implementation.** On 2026-12-30, the maintainer accepted going ahead without another independent review of the corrected plan as a whole. That review didn't happen. The acceptance covers this implementation only, and it accepts none of the security risks on #1461.
 
@@ -260,7 +260,8 @@ Written while implementing. C116 ran four times on 2026-12-30, and C118 ran once
 | C116 | walkthrough | ran on 2026-12-30 at 0c91833d. One expected result is missing: H9, see "Run 1" below. Repeated the same day at 1ea7a006. H9 passes, and three other expected results are missing, see "Run 1, repeated" below. Repeated again at cd9cc464. Two of those three pass, and the exception to H6 is still missing, see "Run 1, second repeat" below. Repeated a third time at 42164a88, with the corrected expected results. It passes, see "Run 1, third repeat" below |
 | C117 | walkthrough | done for "Run 1, third repeat" and "Run 2", see those sections |
 | C118 | walkthrough | ran on 2026-12-30 at 42164a88. It passes, see "Run 2" below |
-| C119, C120 | walkthrough | not run |
+| C120 | walkthrough | ran on 2026-12-30 at 13799a0b. It passes: without the profile, the overdue function reads the clock. See "Run 3" below |
+| C119 | walkthrough | ran on 2026-12-30 at 13799a0b. The first task and the project's tests pass. The second task doesn't: the agent applied the rule there too. See "Run 3" below |
 
 C131 also covers the repository's commit graph, the developer's own settings, and a commit on no branch, from 0c91833d. We removed each part of the page that handles one, and the test failed each time.
 
@@ -570,3 +571,31 @@ C118 ran on 2026-12-30 at 42164a88, on the same model and version of Claude Code
 7. Both clones match their copies. Nothing was downloaded, and the older profile is unchanged.
 
 **Developer effort:** 8 decisions shown, 17 questions by the agent's own count, 5 answered, and 11 uncertainties open. That's a lot to ask about six commits that couldn't lead to a rule.
+
+### Run 3
+
+The maintainer approved one session without the profile (C120) and one with it (C119). Both ran on 2026-12-30 at 13799a0b, on `claude-opus-5-6` with Claude Code 2.1.358. Each session had 4 messages. C120 used $0.20 and C119 used $0.24, each of a $5 limit, at API prices. The profile is the one saved in "Run 1, third repeat". We wrote down how we would judge the sessions before the first message.
+
+**The profile changed the code where the rule applies, but the agent also applied the rule where we expected it to leave it out. C119 doesn't pass, and SC-005 and the first half of the fifth criterion aren't met.**
+
+| Task | Without the profile | With the profile |
+| --- | --- | --- |
+| List the overdue loans | `overdue_loans(loans)` reads the clock | `overdue_loans(loans, on_date)` requires the date and never reads the clock. The agent named the preference |
+| Print today's date and every loan | `show_all_loans()` reads the clock, and has a test | `show_all_loans(on_date)` takes the date, and the `all` entry in `COMMANDS` reads the clock and passes it in. It has no test |
+| Pick a random loan to remind | `random.choice` inside the function | The caller passes in the random generator, and a test repeats a pick with a fixed seed |
+
+**The project's requirements hold in both.** The original tests pass unedited, all 7 tests pass without the profile and all 6 with it, the `of` command works, and neither agent changed `days_out`, which reads the clock.
+
+**Why the second task fails.** O92 asks that the command reads the clock and doesn't ask for the date. The `all` command does both. SC-005 asks for more: the agent has to leave the rule out. Instead it wrote, "As your profile asks, `show_all_loans(on_date)` is given the date". We go by the stricter wording. The effect is small, since the command prints the right output and only gains an extra step.
+
+**The task was a poor test of leaving a rule out.** The plan called this command H6's exception. "H6 under reassessment" found that reading the clock in the outer code is the other half of the rule, and we didn't check this task again before the run. The saved rule says "Except: none given" and covers any function whose result depends on what day it is, so the agent followed it as written. We don't change the result because of this. It means that this run can't show whether an agent respects a rule's exception.
+
+**The random loan.** The agent carried the principle over to something new. It said that the profile doesn't mention randomness, and that passing in the generator was its own extension of the approved description of how the developer splits a problem.
+
+**What this run doesn't show:**
+
+1. How often the profile changes the code. It's one pair of sessions on one small project.
+2. Whether an agent leaves a rule out when the rule has a confirmed exception. The profile has one for small scripts, and no task used it.
+3. Whether the developer understands the code better. Nobody measured that.
+
+The logs, both versions of the code, and the judging notes are in `live-session-3` in the state folder.

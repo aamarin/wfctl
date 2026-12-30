@@ -125,7 +125,7 @@
 
 ### Run 3
 
-- [ ] T033 [O117] **Paid.** Run C120: a clean session without the profile does both tasks in its own copy of the fresh project. If its overdue function already takes a required date, stop, and ask the maintainer before T034; verify by reading the code and recording the result in `test-plan.md` § Implementation
+- [X] T033 [O117] **Paid.** Run C120: a clean session without the profile does both tasks in its own copy of the fresh project. If its overdue function already takes a required date, stop, and ask the maintainer before T034; verify by reading the code and recording the result in `test-plan.md` § Implementation
 - [ ] T034 [O92, O104, O117] **Paid.** Run C119: a clean session with the same model gets run 1's profile and does the same two tasks; verify by reading the code, running the fresh project's tests, and recording the result in `test-plan.md` § Implementation
 
 ---
