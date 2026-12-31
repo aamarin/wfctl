@@ -9,12 +9,14 @@ It builds on `1128-comparison.md` and repeats a measurement only where that file
 - Verdict: satisfied
 - Scope: four ways to use a parser, each with `shfmt`, Parable, and tree-sitter-bash, and the planned changes with no parser.
 - Commands: the 68 harmless commands the guard refused on this branch, three sets written by agents that hadn't seen the guard, and the older saved sets. They were only parsed or passed to the guard as input, and none was run.
-- Ran against: the guard at `238b04d7`, whose code matches the baseline at `c8b2bc82`, `shfmt` 3.15.0, Parable `9f7e1573`, and tree-sitter-bash 0.25.1. #1499's rules are trial copies, since that branch has no code yet.
+- Ran against: the guard at `238b04d7`, whose code matches the baseline at `c8b2bc82`, `shfmt` 3.15.0, Parable `9f7e1573`, and tree-sitter-bash 0.25.1. #1499's rules are trial copies. The maintainer stopped that issue on 2026-12-31, before any code was written.
 - Detail: the scripts and results are in the branch's state folder, under `parser-kit`.
 
 **We recommend not adopting a parser now.** A parser fixes how the guard reads a command, but the guard's rules cause most of the false refusals. With any of the three parsers and today's rules, the guard still refuses 64 of the 68 harmless commands. The maintainer agreed on 2026-12-31 to [adopt no parser for now](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8259729325).
 
-**Moving approvals to where they take effect helps more, and needs no parser.** If approvals and review settings enforced themselves, the guard would refuse 20 of the 68. The target is 34 or fewer. About 1,388 lines of the guard's code could go, and too little hand-written parsing would be left to justify a parser.
+**Moving approvals to where they take effect helps more, and needs no parser.** If approvals and review settings enforced themselves, the guard would refuse 20 of the 68, or 22 if only approvals did. The target is 34 or fewer. Up to 1,388 lines of the guard's code could go, and too little hand-written parsing would be left to justify a parser. These are projections of the best case, since #1418 is still a design issue. It has to cover every way of starting an approval, including a branch's own copy of wfctl.
+
+**The guard's approval rules have to stay until that replacement works.** The three unseen sets hold 188 commands that must be refused. Today's guard misses 6 of them. Without its approval and settings checks, it would miss 107.
 
 **If approvals can't move, we recommend `shfmt` with new rules.** That design refuses 30 of the 68. It also lets through 15 saved commands that today's guard refuses, so it isn't ready to build.
 
@@ -42,14 +44,16 @@ It builds on `1128-comparison.md` and repeats a measurement only where that file
 | Responsibility | Where it belongs | What has to happen first | What the guard still reads | Only its own code |
 | --- | --- | --- | --- | --- |
 | Approvals, such as accepting a record or signing off | Where the action takes effect | #1418: each command refuses to run without a person | Any form that runs a branch's own copy of wfctl, unless #1418 covers that too | 467 lines |
-| Review settings | Where the action takes effect | #1418 decides how a person approves an override. The review also has to check that approval, since a script can write the file directly | The same | 450 lines |
+| Review settings | Where the action takes effect | #1418, whose scope the maintainer extended to this on 2026-12-31, decides how a person approves an override. The review also has to check that approval, since a script can write the file directly | The same | 450 lines |
 | Opening a PR | Where the action takes effect | #900: wfctl opens PRs and checks the reviews itself | Raw `gh` calls, which it always refuses | 433 lines, shared with merging |
 | Merging a PR | Where the action takes effect. GitHub's required `review` check already does this | #900, for the earlier refusal | The same raw `gh` calls | Shared with opening |
 | Review notes | wfctl's own rules, until CI can tell a note wfctl wrote from a forged one (#658) | Nothing | Git commands that write notes. This check caused none of the 68 refusals | 72 lines |
 | Another worktree | Partly the operating system. In the earlier trial, a write limit stopped 12 of 12 file writes and 0 of 2 changes through the shared `.git` folder | No issue plans this | The paths a command names, and whether it writes to them | 287 lines |
 | Git commands in the spec folder | wfctl's own rules | Nothing | One plain git command | 182 lines |
 
-This means the worktree check is the main job that keeps reading shell commands. None of these moves is approved. #1418 is still a design issue, and it leaves the guard's rules out of its scope.
+This means the worktree check is the main job that keeps reading shell commands. None of these moves is approved. #1418 is still a design issue. It names the guard rules that could go, and removing them is left to #1128.
+
+Today's guard isn't complete either. It misses 6 of the 56 must-refuse commands in the third unseen set: 2 that write to another worktree, 2 that write review notes, 1 that opens a PR, and 1 approval. It misses none in the first two sets. The other findings count only what a design newly misses, on top of these.
 
 #### 2. The rules cause most false refusals, not the parsing
 
@@ -59,12 +63,14 @@ We replaced only the code that splits a command into words, and kept today's rul
 | --- | --- |
 | Today's guard | 68 |
 | Today's rules with `shfmt`, Parable, or tree-sitter-bash | 64 |
-| Today's guard with #1499's first rule | 42 |
-| #1499's first rule and any of the three parsers | 38 |
-| Today's guard with #1499's stricter rule | 47 |
-| #1499's stricter rule and any of the three parsers | 43 |
+| Today's guard with #1499's first rule (stopped) | 42 |
+| #1499's first rule and any of the three parsers (stopped) | 38 |
+| Today's guard with #1499's stricter rule (stopped) | 47 |
+| #1499's stricter rule and any of the three parsers (stopped) | 43 |
 
-#1499 has two rules because its plan review found commands that got past the first one. The stricter rule refuses those, and it's the one that branch now proposes, so the rest of this file uses it. That review isn't finished, so the rule can still change. We scored it with the fix proposed for the review's open blocker.
+**The #1499 rows are trial results that nobody will ship.** #1499 tried to narrow the rule that mistakes a file path for a command. Its first plan review found approval commands that got past the first rule. The stricter rule refuses those, but the second review found others that get past it, so the maintainer stopped the issue. [Its closeout](https://github.com/aamarin/wfctl/blob/1a9a5c0d3e99498aa121fca2a7c2d05c510b314f/1499-variable-file-paths/closeout.md) has the details. We scored the stricter rule with a fix for one of the second review's findings.
+
+The saved commands didn't show this. Neither rule newly misses any command in the three unseen sets, yet both let through approvals that today's guard refuses.
 
 A parser clears 4 commands, with either rule or neither. The other 64 are refused because of what a rule concludes from words the guard already splits correctly. For example, the guard treats a file path in a variable as a possible command, and it treats the shared spec folder as another agent's worktree.
 
@@ -79,7 +85,7 @@ The trial rules come from the earlier comparison, unchanged. They were written b
 | Trial rules | 22 | 21 | 36 | 59 |
 | Mixed design | 30 | 15 | 31 | 54 |
 
-"Newly missed" counts commands in the saved must-refuse sets that today's guard refuses and the design allows. #1128 requires that number to be 0.
+"Newly missed" counts commands in the saved must-refuse sets that today's guard refuses and the design allows. #1128 requires that number to be 0. As #1499 showed, a design can still miss commands that no set holds, so these counts are a minimum.
 
 Three things explain most of the misses:
 
@@ -96,13 +102,13 @@ Not every miss is dangerous. At least 5 of the 15 with `shfmt` are searches, a c
 | Disagreed with Bash, of 753 commands | 6 | 8 | 5 |
 | Reads zsh | Yes | No | No |
 | Newly missed in the mixed design | 15 | 31 | 54 |
-| Time to start and read one command, on top of Python | 2 ms | 29 ms | 9 ms |
+| Time to start and read one command as Bash, on top of Python | 2 ms | 29 ms | 9 ms |
 | Latest release or change | 3.15.0, December 2026 | 0.25.1, December 2025, with changes since | March 2026 |
 | License | BSD-3-Clause | MIT | MIT |
 | How wfctl would ship it | A separate program. A PyPI package wraps it, with no build for musl Linux | Two compiled packages | One file of about 11,000 lines, copied in |
 | Code to connect it | 128 lines | 164 lines | 207 lines |
 
-Startup matters because the guard starts a new process for every shell command it checks. The machine was busy when we timed this, so compare the parsers with each other rather than relying on the exact figures. The row on Bash comes from the earlier comparison.
+Startup matters because the guard starts a new process for every shell command it checks. The machine was busy when we timed this, so compare the parsers with each other rather than relying on the exact figures. The design with `shfmt` starts it twice for a harmless command, once as Bash and once as zsh. The earlier comparison measured 4.3 ms for both. The row on disagreements with Bash also comes from that comparison.
 
 `shfmt` has one real cost. It's a program outside Python, so the guard has to refuse when it's missing. In the earlier test, a missing parser made the rules refuse 112 of 211 harmless commands.
 
@@ -110,23 +116,29 @@ Startup matters because the guard starts a new process for every shell command i
 
 The two guard modules hold 3,153 lines of definitions. These counts are upper limits, since we traced which code each design uses and didn't build any of them.
 
-| Option | Removes at most | Adds | Harmless refused, of 68 |
-| --- | --- | --- | --- |
-| Replace only the word splitting | 201 lines | 79 lines of shared code and 128 - 207 to connect the parser | 64, or 43 with #1499 |
-| Mixed design with `shfmt` | 1,619 lines | 556 lines and a dependency | 30 |
-| Approvals and settings enforce themselves | 1,388 lines | Nothing in the guard. #1418's own cost isn't known | 20 |
-| The same, and the guard recognizes reads of the spec folder | 1,388 lines | Not designed | 9, estimated |
+| Option | Removes at most | Adds | Harmless refused, of 68 | Newly missed by the guard, of the 188 unseen |
+| --- | --- | --- | --- | --- |
+| Replace only the word splitting with `shfmt` | 201 lines | 79 lines of shared code and 128 to connect it | 64 | 0 |
+| Mixed design with `shfmt` | 1,619 lines | 556 lines and a dependency | 30 | 1 |
+| Approvals and settings enforce themselves | 1,388 lines | Nothing in the guard. #1418's own cost isn't known | 20 | 101, which the commands themselves have to refuse |
+| The same, and the guard recognizes reads of the spec folder | 1,388 lines | Not designed | 9, estimated | 101, the same way |
 
-The last two rows assume that #1418 replaces the protection the guard gives up. They also assume the guard no longer refuses the two commands it was right to refuse on this branch, since the commands themselves would.
+The last two rows are the best case. They depend on three things:
+
+1. #1418 replaces the protection for all 101 commands. Until it does, removing those checks isn't safe.
+2. #1418 also covers a branch's own copy of wfctl. If it doesn't, the guard keeps that check, and fewer than 1,388 lines can go.
+3. The guard no longer has to refuse the two commands it was right to refuse on this branch, since the commands themselves would.
+
+If only approvals move, the guard would refuse 22 of the 68. If it keeps a small rule that refuses any command naming an approval, it would refuse 25, or 23 if the settings move too. All of these meet the target of 34.
 
 After approvals and settings move, 149 lines of hand-written splitting are left for the worktree and spec folder checks. Connecting `shfmt` takes 207 lines, so a parser would add code at that point instead of removing it. #900 could cut up to 433 more lines.
 
 #### 6. What we recommend for the parsing that's left
 
-1. **Settle #1499's rule.** The stricter one takes the 68 down to 47 and needs no parser.
-2. **Design the spec folder step next.** It needs no parser. An estimate puts it at 58 on its own and at 36 with #1499, which is 2 over the target of 34. With #1499's first rule, the two would have reached 31. The trial also breaks 12 existing tests, so the design has to settle those first.
-3. **Move approvals through #1418.** This could remove the most custom parsing, but no design shows yet that it can. When that design is written, it should say whether the guard's text rules can go, and what refuses a branch's own copy of wfctl.
-4. **Add no custom parsing in the meantime.** We keep the parsing the guard has today only because each check still depends on it. The justification ends for each responsibility once its action enforces itself.
+1. **Design #1418 first.** Approvals are the only responsibility whose move can reach the target. If every other check were removed, the guard would still refuse 48 of the 68. The maintainer approved this order on 2026-12-31. The design has to say how each action refuses without an approval, which text rules can go, and what refuses a branch's own copy of wfctl.
+2. **Change nothing else in the guard until that design is accepted.** That includes the spec folder step, which an estimate puts at 58 on its own. Its trial also breaks 12 existing tests.
+3. **Don't build either #1499 rule.** Each attempt to read the command's text more precisely let approvals through.
+4. **Add no custom parsing in the meantime.** We keep the parsing the guard has today only because each check still depends on it. The justification ends for each responsibility once its action enforces itself and that's shown to work.
 5. **Come back to `shfmt` in two cases.** The first is that #1418 is rejected, or keeps the text rules. The second is that the worktree check starts needing parsing fixes again. In both cases, the design needs new rules, no newly missed commands, and a new unseen set.
 
 We didn't choose Parable because it can't read zsh or report quoting, and it would add about 11,000 lines for wfctl to carry. We didn't choose tree-sitter-bash because it can't read zsh and takes the longest to start.
@@ -136,7 +148,8 @@ We didn't choose Parable because it can't read zsh or report quoting, and it wou
 1. The 68 commands come from one branch that works on the guard itself, and the labels are our own reading. Other worktrees could look different.
 2. We chose the mixed design after seeing its results, so no set validates it.
 3. We didn't run anything on macOS.
-4. The figures for #1499 and the spec folder step come from trials, not from finished code.
+4. Only the figures for today's guard are measured on code that ships. Every other design's figures come from a trial or a projection.
+5. The missed counts cover only the commands in the saved sets, so 0 doesn't show that a design is safe.
 
 ### What would change this recommendation
 
@@ -146,9 +159,17 @@ We didn't choose Parable because it can't read zsh or report quoting, and it wou
 
 ### How to repeat it
 
-The kit is in the state folder that `wfctl state-dir --branch 1128-compare-guard-approaches` prints, under `parser-kit`. `1128-comparison.md` says which parsers to download. Run these from the repository:
+The kit is in the state folder that `wfctl state-dir --branch 1128-compare-guard-approaches` prints, under `parser-kit`. Set it up first:
 
-1. `run_options.sh` scores each design with each parser, and `run_steps.sh` scores the planned changes with no parser. Both use #1499's first rule, and `run_strict.sh` repeats them with the stricter one.
+1. Download `shfmt` and `parable.py`, and check their hashes, as `1128-comparison.md` describes. Set `SHFMT` and `PARABLE` to their paths.
+2. Create a Python 3.11 environment with this repository, tree-sitter 0.27.0, and tree-sitter-bash 0.25.1. Set `KIT_PYTHON` to its `python`.
+3. For `run_guard_tests.sh` only, install the same two packages under Python 3.13, and set `KIT_SITE` to that environment's `site-packages` folder.
+
+Two more inputs come from this machine. `mixed.py` reads four of its seven sets from the state folder of `1128-shell-analyzer-evaluation`. The scripts also list this repository's worktrees, so a figure can change when a worktree is added or removed.
+
+Run these from the repository:
+
+1. `run_options.sh` scores each design with each parser, and `run_steps.sh` scores the planned changes with no parser. Both use #1499's first rule, and `run_strict.sh` repeats them with the stricter one. `sequencing-1418/independent.py`, beside the kit, scores each check removed on its own, and `backstop.py` scores the small rule in finding 5.
 2. `mixed.py <reader>` scores the mixed design and counts newly missed commands. `new_misses.py <reader>` lists the older ones.
 3. `run_guard_tests.sh` runs the guard's tests with each parser.
 4. `lines.py` counts the code each design removes and adds.
