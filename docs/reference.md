@@ -456,10 +456,11 @@ branch. Without both, `review start` refuses and prints the command that fixes t
 clone. Every other command uses the `trunk` in the working tree's `wfctl.json`,
 which the branch controls. With no `trunk` there, it uses a bare layout's own
 HEAD, or else the first of `main`, `master`, and `dev` that exists. When
-`origin/HEAD` is set but `origin` fetches only some branches, `review start`,
-the worktree guard, and `wfctl check reviews` without `--base` all refuse
-until you set `trunk`. Once `implement` is done, `wfctl status` shows the
-same error on its review row.
+`origin/HEAD` is set but `origin` fetches only some branches, the worktree
+guard and `wfctl check reviews` without `--base` refuse until you set `trunk`.
+Once `implement` is done, `wfctl status` shows the same error on its review row.
+Setting `trunk` doesn't help `review start`, which refuses until `origin`
+fetches every branch.
 
 `review.rounds` caps how many runs each group gets in a delivery, and the
 default is 4. A delivery is a piece of work on an issue that you authorized. An
