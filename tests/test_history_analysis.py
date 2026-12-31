@@ -616,6 +616,27 @@ def test_a_partial_clone_still_lists_every_name(tmp_path: Path) -> None:
     assert listed == {"ruff.toml", "prices.py", "costs.py"}
 
 
+def test_an_empty_answer_is_only_about_the_commits_a_clone_holds(tmp_path: Path) -> None:
+    """A shallow clone gives an empty answer for a file that an older commit had,
+    and reports no error. The page once said that an empty answer means the
+    file never existed, so it has to name this case beside that claim."""
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    origin, clone = tmp_path / "origin", tmp_path / "clone"
+    origin.mkdir()
+    git(origin, "init", "-q", "-b", "main")
+    (origin / "ruff.toml").write_text("line-length = 90\n", encoding="utf-8")
+    git(origin, "add", "-A")
+    git(origin, "commit", "-q", "-m", "Start", env=who)
+    git(origin, "mv", "ruff.toml", "notes.txt")
+    git(origin, "commit", "-q", "-m", "Drop the settings", env=who)
+    git(tmp_path, "clone", "-q", "--depth=1", origin.as_uri(), str(clone))
+    assert Reader(origin).log("-m", path="ruff.toml") != ""
+    assert Reader(clone).log("-m", path="ruff.toml") == ""
+
+    [claim] = [line for line in SKILL.read_text(encoding="utf-8").splitlines() if "an empty answer means" in line]
+    assert [word for word in ("shallow", "error") if word not in claim] == []
+
+
 def test_the_check_for_git_variables_comes_before_any_question() -> None:
     """The check once ran in step 2. A developer whose shell had `GIT_DIR` set
     answered every question in step 1, and then had to start over."""
