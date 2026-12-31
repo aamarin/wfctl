@@ -35,7 +35,8 @@ approve.
 
 One guard rule about approvals stays. The guard keeps refusing a command that
 names a protected action and runs another copy of wfctl, such as `uv run wfctl
-arch accept`, because an older copy doesn't have the new check.
+arch accept`, because an older copy doesn't have the new check. The guard allows
+text that only mentions one, such as a commit message or a search.
 
 ## Boundary
 
@@ -329,16 +330,26 @@ built and the evidence in its row exists.
 | Checking the permission mode and the `ask` rule for those four | The hook in front of the approval tool | A live test in each mode, with the hook installed and with it missing |
 | Reading a command for a `wfctl config review` change | The command refuses in an agent's shell | The same as the first row, for this command |
 | Refusing a shell write to the review settings file | `wfctl review start` stops at a change with no receipt | A test that writes the file from a script and from the agent's file tool |
-| Refusing another copy of wfctl | Nothing yet. This rule stays, and covers `config review` and `auto-approve on` too | Every open worktree's copy has the new check |
+| Refusing another copy of wfctl | Nothing yet. This rule stays, and covers `config review` and `auto-approve on` too | To narrow it to other copies: a score on both harmless sets, with nothing newly refused. To remove it: every open worktree's copy has the new check |
 
 The eight `ask` rules for these commands go with the first two rows. The guard's
 rules for review notes, opening and merging PRs, other worktrees, and git in the
 spec folder all stay.
 
-Today's guard refuses all 68 harmless commands (measured). With the first four
-rows gone, #1128 projects 20. Keeping a rule for any command that literally names
-an approval brings the projection to 23. The rule we keep is narrower, so it
-should refuse 20 to 23. #1128's target is 34.
+#1128 scored two sets of harmless commands. Today's guard already refuses all of
+the first set, so only the second can show new refusals:
+
+| Guard | Refused, of the 68 | Refused, of the other 236 |
+| --- | --- | --- |
+| Today (measured) | 68 | 65 |
+| The first four rows gone (projected) | 20 | 27 |
+| The same, with a rule against any command that names an approval (projected) | 23 | 74 |
+
+#1128's target is 34 of the 68. We didn't choose the rule in the last row, because
+it newly refuses 13 commands that today's guard allows, such as commit messages
+and searches. The rule we keep refuses only a command that runs another copy of
+wfctl, so it should stay close to the middle row. Nobody has built or scored it
+yet.
 
 ### Accepted records this changes
 
