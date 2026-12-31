@@ -430,8 +430,10 @@ def test_start_without_an_override_prints_and_records_neither(
     ],
 )
 def test_start_says_each_kind_of_override(
-    repo: Path, tmp_path: Path, clone, branches, line: str,
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clone, branches, line: str,
 ) -> None:
+    # `main` or the override asks for codex, and a start refuses without its program.
+    monkeypatch.setattr("shutil.which", lambda name: f"/bin/{name}")
     declare(tmp_path, repo, MIXED)
     store(repo, clone, branches)
     group = line.split(":")[0]

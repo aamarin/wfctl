@@ -82,8 +82,10 @@ def _outside(skills: set[str], pattern: re.Pattern[str], text: str) -> list[str]
 
 def test_words_that_cant_be_paths_cost_almost_nothing() -> None:
     """C109. Each word of each file was read as a path, which made a review start
-    0.7 seconds slower. The skills hold 1.3 MB, and nearly all of it is prose."""
-    text = "Read the rubric and follow it. " * 100_000
+    0.7 seconds slower. The skills hold 1.3 MB, and nearly all of it is prose. One
+    long word is there because a pattern that tries each of its letters as a start
+    takes 9 seconds."""
+    text = "Read the rubric and follow it. " * 100_000 + "a" * 40_000
 
     with cpu_time_under(1):
         assert list(_rubric._paths("a", "a/SKILL.md", text)) == []
