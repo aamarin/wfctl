@@ -191,8 +191,8 @@ class _Tracked:
     root: str
     files: dict[str, bytes]
     is_link: bool = False
-    links: set[str] = field(default_factory=set)
-    """The paths of its symbolic links, which the copy leaves out."""
+    left_out: dict[str, str] = field(default_factory=dict)
+    """What the copy has no text for, by path, and what it is."""
 
 
 # The order the causes are reported in when a rubric's links have more than one.
@@ -413,9 +413,15 @@ class _Sources:
         if not link.path or link.path in files:
             return None
         tracked = self.tracked.get(link.skill)
-        if tracked and any(f"{link.path}/".startswith(f"{each}/") for each in tracked.links):
+        for path, what in tracked.left_out.items() if tracked else ():
+            if f"{link.path}/".startswith(f"{path}/"):
+                how = f"as {what}"
+            elif path.startswith(f"{link.path}/"):
+                how = f"with {_shown(path.removeprefix(f'{link.path}/'))} in it as {what}"
+            else:
+                continue
             return _Refused(
-                _FILE_MISSING, f"{self.ref} tracks as a symbolic link that wfctl doesn't follow",
+                _FILE_MISSING, f"{self.ref} tracks {how}",
                 f"Commit the file itself to {self.ref} in its place, or ask the user to sign off.",
             )
         if any(name.startswith(f"{link.path}/") for name in files):
@@ -485,11 +491,13 @@ def _tracked_skills(repo_root: Path, trunk: str) -> dict[str, _Tracked]:
             if skill in found:
                 continue
             here = mine.setdefault(skill, _Tracked(root, {}))
-            if mode == b"120000":
-                here.is_link = here.is_link or path in ("", _MAIN_FILE)
-                here.links.add(path)
-            elif mode.startswith(b"100"):
+            if mode.startswith(b"100"):
                 blobs.append((skill, path, sha))
+            elif mode == b"120000":
+                here.is_link = here.is_link or path in ("", _MAIN_FILE)
+                here.left_out[path] = "a symbolic link that wfctl doesn't follow"
+            else:
+                here.left_out[path] = "a submodule that wfctl doesn't read"
         found |= mine
     texts = _blobs(repo_root, [sha for _, _, sha in blobs])
     for (skill, path, _), data in zip(blobs, texts, strict=True):
@@ -524,16 +532,20 @@ def _git(repo_root: Path, *args: str, given: bytes = b"") -> bytes:
 # --- which text is a link to a skill ------------------------------------------------------
 
 # A path that starts at the worktree's skills folder, or that climbs from the
-# file. Nothing but `./` comes before either as part of the same path, so
-# `/home/me/app/.agents/skills/x` is neither.
-_LINK = re.compile(r"(?<![\w./~-])(?:\./)*(?P<start>\.agents/+skills/+|\.\./)[\w./@+-]*(?P<next>[<*{$]?)")
+# file. In `/home/me/app/.agents/skills/x`, neither is where the path starts.
+_LINK = re.compile(
+    r"(?<![^\W_])(?<![./])(?:\./)*(?P<start>\.agents/+skills/+|\.\./)[\w./@+-]*"
+    r"(?P<next>(?:[*{$]|<(?!/))?)"
+)
 # Any other path or file name, which could be in the skill's own folder.
-_OWN = re.compile(r"(?<![\w./~@+-])(?:\./)*(?=[\w@+-]*(?:/|\.\w))[\w@+-][\w./@+-]*")
+_OWN = re.compile(r"(?<![\w./@+-])(?:\./)*(?=[\w@+-]*(?:\.?/|\.\w))[\w@+-][\w./@+-]*")
 # How wfctl names a skill. `.agents/skills/<name>` names one even when nobody has
 # it. A project can use any other name, so there a file or a folder has to exist.
-_NAME = re.compile(r"[a-z0-9-]+")
-# The period that ends a sentence, and not one in `..`.
-_FULL_STOP = re.compile(r"(?<=[^./])\.+$")
+_NAME = re.compile(r"[a-z0-9]+(?:-+[a-z0-9]+)*")
+# The period or the dots that end a sentence, and not `..`.
+_FULL_STOP = re.compile(r"(?<=[^./])\.+$|(?<=/)\.{3,}$")
+# What a name can hold that can also be markup around it, as in `_name_`.
+_MARKUP = ("_", "@", "+", "-")
 
 
 class _Link(NamedTuple):
@@ -564,36 +576,53 @@ def _where(skill: str, path: str) -> str:
     return f"{skill}/{path}" if path else skill
 
 
-def _link_at(where: str, found: re.Match[str]) -> tuple[_Link, str] | None:
-    """The link `found` is in the file at `where`, and its text without a full
-    stop. None when it doesn't land in the skills folder."""
-    written = _FULL_STOP.sub("", found.group().removesuffix(found["next"]))
+def _readings(written: str) -> list[str]:
+    """What a path's text can name, the longest first. `_limits.md_` can be a
+    name, or `limits.md` in italics, and only the files show which."""
+    found = [_FULL_STOP.sub("", written)]
+    while found[-1].endswith(_MARKUP):
+        found.append(_FULL_STOP.sub("", found[-1][:-1]))
+    return found
+
+
+def _links_at(where: str, found: re.Match[str]) -> Iterator[tuple[_Link, str]]:
+    """Each link `found` can be in the file at `where`, with the text that names
+    it. A path that lands outside the skills folder is none."""
     from_worktree = found["start"] != "../"
     base = "" if from_worktree else posixpath.dirname(f"{SKILLS}/{where}")
-    landed = posixpath.normpath(posixpath.join(base, written))
-    if not landed.startswith(f"{SKILLS}/"):
-        return None
-    name, _, rest = landed.removeprefix(f"{SKILLS}/").partition("/")
-    # `.agents/skills/my-<skill>` names a placeholder, not a skill called `my-`.
-    if found["next"] and not rest and not written.endswith("/"):
-        return None
-    return _Link(name, rest, from_worktree), written
+    # `*` closes the emphasis that opened before the path. Otherwise it stands
+    # for any name.
+    unfinished = found["next"] and not (
+        found["next"] == "*" and found.string[:found.start()].endswith("*"))
+    for written in _readings(found.group().removesuffix(found["next"])):
+        landed = posixpath.normpath(posixpath.join(base, written))
+        if not landed.startswith(f"{SKILLS}/"):
+            continue
+        name, _, rest = landed.removeprefix(f"{SKILLS}/").partition("/")
+        # `.agents/skills/my-<skill>` names a placeholder, not a skill called `my-`.
+        if unfinished and not rest and not written.endswith("/"):
+            continue
+        yield _Link(name, rest, from_worktree), written
 
 
 def _links(skill: str, where: str, text: str) -> Iterator[_Link]:
     """Each path in `text` that could lead to a file in the skills folder. A
     plain one, such as `references/limits.md`, is read from the file's folder
-    and from the skill's, since skills write it both ways."""
+    and from the skill's, since skills write it both ways. For a file beside the
+    skills, both are the skills folder."""
     for found in _LINK.finditer(text):
-        at = _link_at(where, found)
-        if at is not None:
-            yield at[0]
-    for written in dict.fromkeys(_OWN.findall(text)):
-        for base in dict.fromkeys((posixpath.dirname(where), skill)):
-            landed = posixpath.normpath(posixpath.join(base, _FULL_STOP.sub("", written)))
-            name, _, rest = landed.partition("/")
-            if rest and name != "..":
-                yield _Link(name, rest, False)
+        for link, _ in _links_at(where, found):
+            yield link
+    bases = dict.fromkeys((posixpath.dirname(where), skill if "/" in where else ""))
+    for run in dict.fromkeys(_OWN.findall(text)):
+        starts = [run]
+        while starts[-1].startswith(_MARKUP):
+            starts.append(starts[-1][1:])
+        for written in dict.fromkeys(each for start in starts for each in _readings(start)):
+            for base in bases:
+                name, _, rest = posixpath.normpath(posixpath.join(base, written)).partition("/")
+                if name not in (".", ".."):
+                    yield _Link(name, rest, False)
 
 
 def _text(data: bytes) -> str | None:
@@ -634,8 +663,8 @@ def _rewritten(where: str, data: bytes, copy: Container[str]) -> bytes:
     up = "../" * where.count("/")
 
     def inside(found: re.Match[str]) -> str:
-        at = _link_at(where, found)
-        if at is None or at[0].skill not in copy:
+        at = next((each for each in _links_at(where, found) if each[0].skill in copy), None)
+        if at is None:
             return found.group()
         link, written = at
         if not link.from_worktree and posixpath.normpath(
