@@ -1724,12 +1724,18 @@ class RequiredReviewerMissing(ReviewError):
         else:
             why, fix, change = mine[0]["reason"], "Install it", "drops or replaces"
         override = f"    wfctl config review {group.name} -a"
+        ask = f"approve an override that {change} {model}, or to sign off"
         steps = [f"{override} {model} -c 0 -b"]
-        # wfctl refuses an override that leaves a group with no reviewers.
+        # wfctl refuses an override that leaves a group with no reviewers, so
+        # the replacement joins first. Until the second command runs, the group
+        # holds both models, and the two have to fit its limit.
         if not any(r["state"] == "expected" for r in reviewers):
-            steps.insert(0, f"{override} {_review_config.CLAUDE} -c {len(mine)} -b")
+            room = _review_config.MAX_COUNT - len(reviewers)
+            steps.insert(0, f"{override} {_review_config.CLAUDE} -c {min(len(mine), room)} -b")
+            if not room:
+                ask, steps = "sign off", []
         self.remedy = "\n".join([
-            f"{fix}, or ask the user to approve an override that {change} {model}, or to sign off:",
+            f"{fix}, or ask the user to {ask}:",
             *steps,
             f"  {first_sign_off_hint(group.name)}" if group.first else "    wfctl review sign-off",
         ])
