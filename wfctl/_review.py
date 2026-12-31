@@ -726,16 +726,12 @@ class TrunkRounds:
     """The cap read from the trunk, the short name of the ref it was read from,
     and why the trunk's value couldn't be used.
 
-    `review start` refuses on a problem. Every other reader uses the default cap
-    and shows `warning`, since it still has to count the rounds already run."""
+    `review start` refuses on a problem. Every other reader uses the default cap,
+    since it still has to count the rounds already run."""
 
     cap: int
     ref: str
     problem: str | None = None
-
-    @property
-    def warning(self) -> str | None:
-        return f"{self.problem}; wfctl uses the default of {self.cap}" if self.problem else None
 
 
 def trunk_rounds(

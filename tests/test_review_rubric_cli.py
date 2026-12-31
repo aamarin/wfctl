@@ -390,6 +390,17 @@ def test_a_path_that_isnt_a_link_to_a_skill_is_left_alone(tmp_path: Path, repo: 
     assert copied(start(), SKILL) == text
 
 
+def test_a_path_with_a_placeholder_or_a_file_name_isnt_a_link(tmp_path: Path, repo: Path) -> None:
+    """C83. A skill can tell its reader to write to `.agents/skills/my-<name>/`.
+    Read as a link, it names a skill called `my-` that nobody ships, and the
+    review stops."""
+    text = "Write to .agents/skills/my-<name>/, and list it in .agents/skills/README.md.\n"
+    track(tmp_path, repo, {SKILL: text})
+    commit(repo, "a")
+
+    assert copied(start(), SKILL) == text
+
+
 def test_a_path_into_a_folder_only_the_worktree_has_is_refused(
     tmp_path: Path, repo: Path,
 ) -> None:
