@@ -166,13 +166,14 @@ def _recommend(args: argparse.Namespace) -> int:
         print(f"no attempt is called {args.attempt}. The saved attempts are: {', '.join(every) or 'none'}",
               file=sys.stderr)
         return 2
-    try:
-        result = next(one for one in _results.judge_run(run) if one.planned == planned)
-        _results.recommend(result, attempt, args.check, args.step, args.answer, args.note)
-    except _results.RecommendationRefused as refused:
-        print(refused, file=sys.stderr)
-        return 2
-    print("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
+    with _storage.scratch():
+        try:
+            result = next(one for one in _results.judge_run(run) if one.planned == planned)
+            _results.recommend(result, attempt, args.check, args.step, args.answer, args.note)
+        except _results.RecommendationRefused as refused:
+            print(refused, file=sys.stderr)
+            return 2
+        print("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
     _summarize(run)
     return 0
 

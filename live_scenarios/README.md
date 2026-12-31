@@ -122,7 +122,7 @@ If you name a private repository (using `wfctl measurement-repo`), each run and 
 
 If you lose the machine, you lose the evidence of every run on it. You also lose each record that wasn't sent.
 
-If you kill a report, a recheck, or a comparison, it can leave an unpacked copy of the evidence in a folder named `.reading-` and some random characters, beside the runs. Delete that folder too.
+If you kill a report, a recheck, a comparison, or a recommendation, it can leave an unpacked copy of the evidence in a folder named `.reading-` and some random characters, beside the runs. Delete that folder too.
 
 ### How a command is judged
 
