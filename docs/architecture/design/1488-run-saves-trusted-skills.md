@@ -91,7 +91,7 @@ If a project's own rubric leads to a skill the project hasn't committed to the t
 
 wfctl refuses for a path it can read, and it can miss a few. It misses a path with no space around it in a language that uses none, a wildcard, and, outside a Markdown link, a name with a space or a file with no extension. It also misses the bare name of a skill nobody has when markup such as `*` follows it, since that could be a wildcard. If such a path leads to a skill or file with no trusted copy, the review starts and the reviewer finds nothing there. The panel skill tells the reviewer to report that.
 
-The replacement also changes an absolute path or a web link that goes through `.agents/skills/`, so it no longer leads to the skills folder. A path held in a variable, or the folder's name with no skill after it, isn't changed. For these, the panel skill tells each reviewer to open skills only from the saved copy, and nothing checks that they did.
+The replacement also changes an absolute path or a web link that goes through `.agents/skills/`, so it no longer leads to the skills folder. A path held in a variable, the folder's name with no skill after it, or a path through another folder of skills, such as `.claude/skills/` or wfctl's own `wfctl/agents/skills/`, isn't changed. The copy can lack a skill that only such a folder has. For these, the panel skill tells each reviewer to open skills only from the saved copy, and nothing checks that they did.
 
 An example path in the copy, such as `.agents/skills/<skill>`, reads as `../<skill>`.
 

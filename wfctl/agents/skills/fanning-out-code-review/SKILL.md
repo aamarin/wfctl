@@ -230,8 +230,9 @@ Every dispatch instruction carries these seven:
 
 - **Read the rubric at the path on the `rubric:` line and follow it,** along
   with the files it links to. Open every skill the rubric names from the folder
-  that holds the rubric's own, and never from the worktree's `.agents/skills`,
-  since the branch can edit that copy. If a skill or file isn't there, say so in
+  that holds the rubric's own, and never from the worktree's `.agents/skills`
+  or another folder of skills there, such as `.claude/skills`, since the branch
+  can edit those copies. If a skill or file isn't there, say so in
   the report. If the `rubric:` line is itself a path in `.agents/skills`, only
   the branch lists that group, so read the skills it names there too. If the line
   gives `<plugin>:<skill>` instead of a path, load that skill from the plugin by
