@@ -29,6 +29,7 @@ def git(cwd: Path, *args: str) -> str:
 def commit(repo: Path, name: str, text: str | None = None) -> str:
     """Commit the file `name`, holding `text` or its own name, and return the
     commit's full sha."""
+    (repo / name).parent.mkdir(parents=True, exist_ok=True)
     (repo / name).write_text(text if text is not None else f"{name}\n")
     git(repo, "add", name)
     git(repo, "commit", "-q", "-m", name)
