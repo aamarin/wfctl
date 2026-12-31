@@ -12,8 +12,8 @@ files by name (`docs/architecture/design/935-light-list-matches-test-names.md`):
 3. A module `wfctl/<path>/_<name>.py` or `wfctl/<name>.py`, or a script
    `.github/scripts/<name>.py`, runs
    `tests/test_<name>.py` and `tests/test_<name>_*.py`.
-4. A change to `tests/conftest.py`, `pyproject.toml`, or `uv.lock` runs the
-   whole suite, since it can change any test.
+4. A change to `tests/__init__.py`, `tests/conftest.py`, `pyproject.toml`, or
+   `uv.lock` runs the whole suite, since it can change any test.
 5. Anything under `live_scenarios/`, a saved example under
    `tests/live_scenarios_examples/`, or the helper those tests share runs
    `tests/test_live_scenarios_*.py`. Each check is tested on its examples, and
@@ -44,7 +44,7 @@ from pathlib import Path
 
 WHOLE_SUITE = "whole suite"
 NOTHING = "no tests match the change"
-_WHOLE_SUITE_FILES = {"tests/conftest.py", "pyproject.toml", "uv.lock"}
+_WHOLE_SUITE_FILES = {"tests/__init__.py", "tests/conftest.py", "pyproject.toml", "uv.lock"}
 _AGENTS = "wfctl/agents/"
 _SKILLS = "wfctl/agents/skills/"
 _CROSS_REFERENCES = "tests/test_skill_cross_references.py"
