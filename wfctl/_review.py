@@ -666,14 +666,73 @@ def trunk_config(
     return _trunk_config(repo_root, timeout, branch)
 
 
+class UntrustedTrunk(ReviewError):
+    """This clone can't tell which branch is the trunk. `remedy` is the step
+    that fixes it, or empty when the message holds it."""
+
+    def __init__(self, message: str, remedy: str = "") -> None:
+        self.remedy = remedy
+        super().__init__(message)
+
+
+def refuse_untrusted_trunk(repo_root: Path, branch: str) -> None:
+    """Raise `UntrustedTrunk` when the trunk's settings would come from a local
+    branch, or from the branch under review.
+
+    The agent can edit both, so a minimum read from either is one the branch
+    chose (`review-panel-from-trunk`). Only `review start` asks. The commands
+    that show the panel or save a report start nothing, and a user fixing the
+    clone still needs them.
+
+    `branch` is the name wfctl records the review under, which `WFCTL_BRANCH` can
+    change, so the branch checked out counts as under review too.
+    """
+    if "origin" not in _git(repo_root, "remote", timeout=None).stdout.split():
+        raise UntrustedTrunk(
+            "this clone has no remote named origin, so wfctl can't tell which branch is the trunk",
+            "Add it with git remote add origin <url>, then run git fetch origin and "
+            "git remote set-head origin --auto.",
+        )
+    if not _origin_fetches_every_branch(repo_root, None)[0]:
+        raise UntrustedTrunk(NARROW_FETCH)
+    default = _git(
+        repo_root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD",
+        timeout=None, answers=(0, 1),
+    ).stdout.strip()
+    if not default:
+        raise UntrustedTrunk(NO_DEFAULT_BRANCH)
+    checked_out = _git(repo_root, "branch", "--show-current", timeout=None).stdout.strip()
+    if default.removeprefix("origin/") in (branch, checked_out):
+        raise UntrustedTrunk(
+            f"this clone says origin's default branch is {default.removeprefix('origin/')}, "
+            "the branch under review",
+            "Run git remote set-head origin --auto. If origin's default branch really is this "
+            "one, review from another branch.",
+        )
+    found = review_trunk(repo_root, branch=branch).name
+    if not found.startswith("origin/"):
+        raise UntrustedTrunk(
+            f"wfctl.json on {default} sets trunk to {found}, but this clone has no origin/{found}",
+            f"Run git fetch origin. If origin has no {found} branch, fix trunk in wfctl.json on "
+            f"{default}.",
+        )
+
+
 @dataclass(frozen=True)
 class TrunkRounds:
     """The cap read from the trunk, the short name of the ref it was read from,
-    and a warning when the trunk's value couldn't be used."""
+    and why the trunk's value couldn't be used.
+
+    `review start` refuses on a problem. Every other reader uses the default cap
+    and shows `warning`, since it still has to count the rounds already run."""
 
     cap: int
     ref: str
-    warning: str | None
+    problem: str | None = None
+
+    @property
+    def warning(self) -> str | None:
+        return f"{self.problem}; wfctl uses the default of {self.cap}" if self.problem else None
 
 
 def trunk_rounds(
@@ -688,32 +747,24 @@ def trunk_rounds(
     That is the ref `commit_range` measures from, so the cap and the commit
     range come from the same trunk. A trunk with no file, no `review` key, or no
     `rounds` key gets the default without a warning, since the repository never
-    set one. A value that can't be used gets the default and a warning, since a
-    refusal would stop every review in the repository until the trunk was fixed.
+    set one. A value that can't be used gets the default and a problem, and the
+    caller decides whether to refuse.
     """
     short, _, data, reason = _trunk_config(repo_root, timeout, branch, trunk)
     fallback = _review_config.DEFAULT_ROUNDS
     if reason is not None:
-        return TrunkRounds(
-            fallback, short,
-            f"can't read wfctl.json on {short} ({reason}); wfctl uses the default of {fallback}",
-        )
+        return TrunkRounds(fallback, short, f"can't read wfctl.json on {short} ({reason})")
     if data is None or "review" not in data:
-        return TrunkRounds(fallback, short, None)
+        return TrunkRounds(fallback, short)
     review = data["review"]
     if not isinstance(review, dict):
-        return TrunkRounds(
-            fallback, short,
-            f"review on {short} isn't an object; wfctl uses the default of {fallback}",
-        )
+        return TrunkRounds(fallback, short, f"review on {short} isn't an object")
     cap, problem = _review_config.parse_rounds(review)
     if problem is not None:
         return TrunkRounds(
-            fallback, short,
-            f"review.rounds on {short} isn't a whole number of 0 or more; "
-            f"wfctl uses the default of {fallback}",
+            fallback, short, f"review.rounds on {short} isn't a whole number of 0 or more",
         )
-    return TrunkRounds(fallback if cap is None else cap, short, None)
+    return TrunkRounds(fallback if cap is None else cap, short)
 
 
 @dataclass(frozen=True)
@@ -1654,6 +1705,38 @@ def _availability(
     return entries, unavailable
 
 
+class RequiredReviewerMissing(ReviewError):
+    """A model the panel has to have can't run, so no review starts.
+
+    A complete run with part of the panel missing would read like any other
+    complete run (`review-panel-from-trunk`). `remedy` offers each way on: fix
+    the machine or the trunk, approve an override, or sign off.
+    """
+
+    def __init__(
+        self, group: Group, model: str, asks: str, ref: str | None,
+        reviewers: Sequence[Mapping[str, str]],
+    ) -> None:
+        mine = [r for r in reviewers if r["model"] == model]
+        command = mine[0].get("command")
+        if command is None:
+            why = f"review.commands on {ref} has no command for it"
+            fix, change = f"Add the command on {ref}", "drops"
+        else:
+            why, fix, change = mine[0]["reason"], "Install it", "drops or replaces"
+        override = f"    wfctl config review {group.name} -a"
+        steps = [f"{override} {model} -c 0 -b"]
+        # wfctl refuses an override that leaves a group with no reviewers.
+        if not any(r["state"] == "expected" for r in reviewers):
+            steps.insert(0, f"{override} {_review_config.CLAUDE} -c {len(mine)} -b")
+        self.remedy = "\n".join([
+            f"{fix}, or ask the user to approve an override that {change} {model}, or to sign off:",
+            *steps,
+            f"  {first_sign_off_hint(group.name)}" if group.first else "    wfctl review sign-off",
+        ])
+        super().__init__(f"{model}: {why}, and {asks} in {group.name}")
+
+
 @contextmanager
 def _start_lock(agent_dir: Path, group: str) -> Iterator[None]:
     """Hold `start.lock` in the group's folder while a start counts its runs
@@ -1723,6 +1806,7 @@ def start(
     notes: dict[str, object] | None = None,
     overrides: Sequence[str] = (),
     replaced: Sequence[str] = (),
+    required: Mapping[str, str] | None = None,
     findings: FindingReader | None = None,
 ) -> Started:
     """Write the next run record for `group`, or nothing when it's up to date.
@@ -1767,6 +1851,10 @@ def start(
     `replaced` is the warning lines for the branch's settings that the trunk's
     replaced. The record keeps them apart from `overrides`, since an entry
     there means a person approved the change.
+
+    `required` gives, for each model that has to run, who asks for it, such as
+    `origin/main asks for 2 codex reviewers`. One that can't run raises
+    `RequiredReviewerMissing`. Any other model that can't run is left out.
     """
     agent_dir = folders.state
     head = head_commit(repo_root, timeout)
@@ -1829,6 +1917,15 @@ def start(
                 group.name, found.base, head, (), None, tuple(reviewers), unavailable,
                 rounds, limit, number_open, covering, since,
             )
+
+        # After the checks above, since a missing program isn't what stops a
+        # group with nothing to review or no rounds left. Before the tally, so
+        # the refusal costs no round.
+        for model in unavailable:
+            if required and model in required:
+                raise RequiredReviewerMissing(
+                    group, model, required[model], commands_ref, reviewers,
+                )
 
         # Before the run folder, so a start that fails partway still costs the
         # round it would have used. The tally numbers every round on the issue,

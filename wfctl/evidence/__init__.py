@@ -29,6 +29,7 @@ if TYPE_CHECKING:
         apply_overrides,
         load_overrides,
         override_path,
+        required_models,
         locking_overrides,
         save_overrides,
     )
@@ -217,6 +218,7 @@ _LAZY = {
     "apply_overrides": "._overrides",
     "load_overrides": "._overrides",
     "override_path": "._overrides",
+    "required_models": "._overrides",
     "locking_overrides": "._overrides",
     "save_overrides": "._overrides",
     "run_probe": "._faults",
@@ -283,6 +285,7 @@ __all__ = [
     "apply_overrides",
     "load_overrides",
     "override_path",
+    "required_models",
     "locking_overrides",
     "save_overrides",
     "WAITING",

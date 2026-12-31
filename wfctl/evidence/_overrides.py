@@ -13,6 +13,7 @@ import copy
 import json
 import os
 import subprocess
+from collections import Counter
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -289,6 +290,31 @@ def _apply_group(
         Reviewer(f"{group.name[0]}{i}", agent, command, model)
         for i, (agent, command, model) in enumerate(roster, start=1)
     ))
+
+
+def required_models(group: Group, trunk: Group | None, panel: Panel, ref: str) -> dict[str, str]:
+    """Who asks for each model `group` can't run without, such as `origin/main asks
+    for 2 codex reviewers`.
+
+    `group` is the final one, and `trunk` is the trunk's copy, or None for a
+    group only the branch lists, where every model is optional. An override
+    that sets a count is the maintainer's choice, so its model is required even
+    when the trunk doesn't ask for it.
+    """
+    if trunk is None:
+        return {}
+    has = Counter(r.model for r in group.reviewers)
+    asked = Counter(r.model for r in trunk.reviewers)
+    required = {}
+    for model, count in has.items():
+        if panel.sources[(group.name, model)]["count"] in (BRANCH, CLONE):
+            who = "an override"
+        elif asked[model]:
+            who, count = ref, asked[model]
+        else:
+            continue
+        required[model] = f"{who} asks for {count} {model} reviewer{'' if count == 1 else 's'}"
+    return required
 
 
 def _count_line(group: str, agent: str, had: int, total: int, scope: str) -> str:

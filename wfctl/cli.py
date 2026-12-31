@@ -9802,16 +9802,22 @@ def _required_groups_or_exit(
 
 class _LocalGroups(NamedTuple):
     """The groups `review start`, `review groups`, and `relay` accept.
-    `counts_from` gives the trunk's ref for each count the trunk supplied.
+    `ref` is the trunk's ref as a message names it, such as `origin/main`, and
+    `counts_from` gives it for each count the trunk supplied.
     `replaced` holds each group's warnings for the branch's settings that the
-    trunk's replaced, and `override_lines` its warnings for local overrides."""
+    trunk's replaced, and `override_lines` its warnings for local overrides.
+    `trunk_groups` is the trunk's own copy of each group it has, and
+    `required_models` says who asks for each model a group can't run without."""
 
     groups: list[_ReviewGroup]
     trunk: str
+    ref: str
     required: set[str]
     counts_from: dict[tuple[str, str], str] = {}
     replaced: dict[str, list[str]] = {}
+    trunk_groups: dict[str, _ReviewGroup] = {}
     override_lines: dict[str, list[str]] = {}
+    required_models: dict[str, dict[str, str]] = {}
 
 
 def _review_groups_or_exit(repo_root: Path, branch: str) -> _LocalGroups:
@@ -9821,7 +9827,7 @@ def _review_groups_or_exit(repo_root: Path, branch: str) -> _LocalGroups:
     run, since falling back to the declared one would run reviewers the user
     replaced.
     """
-    from wfctl.evidence import apply_overrides
+    from wfctl.evidence import apply_overrides, required_models
 
     local = _declared_groups_or_exit(repo_root, branch)
     data = _overrides_or_exit(repo_root)
@@ -9832,7 +9838,14 @@ def _review_groups_or_exit(repo_root: Path, branch: str) -> _LocalGroups:
         for problem in panel.problems:
             _say(f"✗ {problem}")
         raise typer.Exit(1)
-    return local._replace(groups=panel.groups, override_lines=panel.lines)
+    return local._replace(
+        groups=panel.groups,
+        override_lines=panel.lines,
+        required_models={
+            g.name: required_models(g, local.trunk_groups.get(g.name), panel, local.ref)
+            for g in panel.groups
+        },
+    )
 
 
 def _overrides_or_exit(repo_root: Path) -> dict:
@@ -9875,9 +9888,9 @@ def _declared_groups_or_exit(repo_root: Path, branch: str | None) -> _LocalGroup
     branch_groups = list(({g.name: g for g in required} | here).values())
     listed = _review_config.listed_here(repo_root)
     trunk_listed = _review_config.listed_at(repo_root, trunk_ref) or set()
+    ref = _review_config.ref_label(trunk_ref)
     minimum = _review_config.with_minimum(
-        branch_groups, trunk_groups, listed=listed, trunk_listed=trunk_listed,
-        ref=_review_config.ref_label(trunk_ref),
+        branch_groups, trunk_groups, listed=listed, trunk_listed=trunk_listed, ref=ref,
     )
     if minimum.problems:
         for problem in minimum.problems:
@@ -9886,9 +9899,11 @@ def _declared_groups_or_exit(repo_root: Path, branch: str | None) -> _LocalGroup
     removed = _review_config.removed_groups(repo_root, trunk_ref, listed, trunk_listed)
     return _LocalGroups(
         minimum.groups,
-        trunk_ref.removeprefix("refs/remotes/origin/").removeprefix("refs/heads/"),
+        ref.removeprefix("origin/"),
+        ref,
         {g.name for g in required},
         counts_from=minimum.sources,
+        trunk_groups={g.name: g for g in trunk_groups},
         replaced=minimum.replaced | {name: [line] for name, line in removed.items()},
     )
 
@@ -10109,6 +10124,19 @@ def review_start_cmd(
             _say("  Rename the branch to start with its issue key:")
             _say(f"    git branch -m <key>-{branch}")
         raise typer.Exit(1)
+    try:
+        _review.refuse_untrusted_trunk(repo_root, branch)
+        trunk_cap = _review.trunk_rounds(repo_root, None, branch=branch)
+    except _review.ReviewError as e:
+        _say_review_error(e)
+        raise typer.Exit(1)
+    if trunk_cap.problem:
+        # The other problems the file can have are reported here instead, since
+        # a file that isn't valid JSON has no cap to fix.
+        _required_groups_or_exit(repo_root, branch)
+        _say(f"✗ {trunk_cap.problem}")
+        _say(f"  Fix it in {_review_config.CONFIG_PATH} on {trunk_cap.ref}.")
+        raise typer.Exit(1)
     local = _review_groups_or_exit(repo_root, branch)
     groups = local.groups
     chosen = next((g for g in groups if g.name == group), None)
@@ -10128,13 +10156,10 @@ def review_start_cmd(
     try:
         for warning in _review.review_trunk(repo_root, None, branch=branch).warnings:
             _say(f"⚠ {warning}")
-        trunk_cap = _review.trunk_rounds(repo_root, None, branch=branch)
         trunk_commands = _review.trunk_commands(repo_root, None, branch=branch)
     except _review.ReviewError as e:
         _say(f"✗ {e}")
         raise typer.Exit(1)
-    if trunk_cap.warning:
-        _say(f"⚠ {trunk_cap.warning}")
     cap = trunk_cap.cap
     mine = _review_config.load_rounds(repo_root)
     if mine is not None and mine != cap:
@@ -10162,7 +10187,7 @@ def review_start_cmd(
             findings=finding_reader(folders),
             rounds_dir=resolve_round_dir(repo_root, branch),
             commands_ref=trunk_commands.ref, groups=groups, overrides=override_lines,
-            replaced=replaced,
+            replaced=replaced, required=local.required_models[group],
             notes={"reason": reason, "from_fixes": from_fixes,
                    "method": _review.method(repo_root, trunk_commands.ref)},
         )

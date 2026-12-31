@@ -422,7 +422,7 @@ def test_start_does_not_warn_when_the_branch_sets_the_trunks_cap(
     assert "⚠" not in run("review", "start", "security").output
 
 
-def test_start_warns_when_the_trunks_cap_cannot_be_used(
+def test_start_refuses_when_the_trunks_cap_cannot_be_used(
     tmp_path: Path, repo: Path,
 ) -> None:
     declare_on_main(tmp_path, repo, json.dumps({"review": {"rounds": -1}}))
@@ -430,12 +430,11 @@ def test_start_warns_when_the_trunks_cap_cannot_be_used(
 
     result = run("review", "start", "security")
 
-    assert result.exit_code == 0, result.output
-    assert result.output.splitlines()[0] == (
-        "⚠ review.rounds on origin/main isn't a whole number of 0 or more; "
-        "wfctl uses the default of 4"
-    )
-    assert " round 1 of 4 · " in result.output.splitlines()[1]
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        "✗ review.rounds on origin/main isn't a whole number of 0 or more",
+        "  Fix it in wfctl.json on origin/main.",
+    ]
 
 
 def test_start_refuses_when_the_trunks_file_cannot_be_read(tmp_path: Path, repo: Path) -> None:
@@ -1016,46 +1015,23 @@ _MIXED = {"review": {
 }}
 
 
-def test_start_marks_a_missing_model_and_says_which_reviewers_it_left_out(
+def test_start_refuses_when_a_reviewer_the_trunk_asks_for_is_missing(
     tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The ⚠ line is how a person learns the run is smaller than the
-    repository declared."""
+    """`tests/test_review_required_reviewers.py` checks each way on that this
+    message offers. This one checks that the branch's agreeing copy of the panel
+    doesn't turn the trunk's reviewer into an optional one."""
     _declare_both(tmp_path, repo, json.dumps(_MIXED))
     monkeypatch.setattr("shutil.which", lambda name: None)
     commit(repo, "a")
 
     result = run("review", "start", "security")
 
-    assert result.exit_code == 0, result.output
-    assert result.output.splitlines()[3:] == [
-        "s1 claude",
-        "s2 claude",
-        "s3 codex  ✗ unavailable",
-        "s4 codex  ✗ unavailable",
-        "⚠ codex: `codex` not found on PATH; s3 and s4 left out of this run",
-    ]
-
-
-def test_start_where_no_reviewer_can_run_warns_and_still_exits_0(
-    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The run is written so the roster can show why it never completes, and
-    start itself did what it was asked."""
-    _declare_both(tmp_path, repo, json.dumps({"review": {
-        "commands": {"codex": "codex exec"},
-        "groups": [{"group": "security", "reviewers": [{"name": "codex", "count": 1}]}],
-    }}))
-    monkeypatch.setattr("shutil.which", lambda name: None)
-    commit(repo, "a")
-
-    result = run("review", "start", "security")
-
-    assert result.exit_code == 0, result.output
-    assert result.output.splitlines()[-1] == (
-        "⚠ no reviewer in security can run; the run can't complete until one can, "
-        "or a person signs off"
+    assert result.exit_code == 1
+    assert result.output.splitlines()[0] == (
+        "✗ codex: `codex` not found on PATH, and origin/main asks for 2 codex reviewers in security"
     )
+    assert not runs(tmp_path).exists()
 
 
 def _older_run_without_codex(
