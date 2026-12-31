@@ -304,7 +304,7 @@ GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_GLOB_PATHSPECS=0 GIT_ICASE
 
    A path is the exact name of a file or a folder, from the top of the repository. A pattern such as `'*.toml'` finds nothing, even when files match it, and Git gives no error. To list the names, including those of deleted files, run `log` with `'--format='`, `-m`, `--no-renames`, and `--name-only`, and no path, and pipe it into `sort -u`.
 
-   When you give `log` a path, add `-m` too, since `log` otherwise skips a file that a merge dropped. With an exact name and `-m`, an empty answer means that the file was never in the commits this clone holds. If the clone is shallow, or Git prints an error for the list or the path, the file may still have existed, so say in the coverage that you can't tell.
+   When you give `log` a path, add `-m` too, since `log` otherwise skips a file that a merge dropped. With an exact name and `-m`, an empty answer means that none of the commits you listed has the file. If the clone is shallow, or Git prints an error for the list or the path, the file may still have existed, so say in the coverage that you can't tell.
 3. **A commit** is always its full ID. Never use the name of a branch or a tag.
 
 To read a file as it was, give `show` a `'<commit>:<path>'` in place of the commit. For a copy, pipe `show` into `git patch-id --stable`, and compare the first ID on each line.
