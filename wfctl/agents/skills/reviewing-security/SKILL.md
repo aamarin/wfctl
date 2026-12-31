@@ -36,7 +36,7 @@ start` began:
 3. The reports folder, such as `<private>/reviews/security/runs/003/`. It's a
    different folder from the run record's.
 4. The rubric from the `rubric:` line, which is the path of this file. Read the
-   files it links to from the same folder, not from the worktree.
+   files it links to from that same folder.
 
 Your report goes in the reports folder as `<id>.md`, such as
 `<private>/reviews/security/runs/003/s1.md`.

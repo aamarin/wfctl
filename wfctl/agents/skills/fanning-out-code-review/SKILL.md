@@ -232,8 +232,10 @@ Every dispatch instruction carries these seven:
   with the files it links to. Open every skill the rubric names from the folder
   that holds the rubric's own, and never from the worktree's `.agents/skills`,
   since the branch can edit that copy. If a skill or file isn't there, say so in
-  the report. If the line gives `<plugin>:<skill>` instead of a path, load that
-  skill from the plugin by its full name. Don't invoke a Skill named `code-review`, or a Skill with any
+  the report. If the `rubric:` line is itself a path in `.agents/skills`, only
+  the branch lists that group, so read the skills it names there too. If the line
+  gives `<plugin>:<skill>` instead of a path, load that skill from the plugin by
+  its full name. Don't invoke a Skill named `code-review`, or a Skill with any
   group's skill name.
   The path matters because a host can ship its own command under the same
   name, and a reviewer that uses the Skill tool gets the host's command
@@ -273,8 +275,8 @@ Every dispatch instruction carries these seven:
   decision. The change calling itself a bug fix doesn't. When the branch
   recorded that it needs no spec, `wfctl status --json` carries the reason in
   its `no_spec` field. That reason answers the three spec questions from step
-  1 of `.agents/skills/design-passes`, so report any part of the diff that
-  contradicts one of its answers. No check confirms the
+  1 of the `design-passes` skill, in the folder that holds the rubric's own, so
+  report any part of the diff that contradicts one of its answers. No check confirms the
   author asked before writing code, and an agent that skipped the question can
   still record "no" afterwards.
   A reviewer that reads only the diff is the first reader who didn't write it,
