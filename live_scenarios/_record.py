@@ -13,7 +13,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from live_scenarios._attempt import AttemptError, Planned, replace_text
+from live_scenarios._attempt import AttemptError, Planned, SavedRun, replace_text
 
 FORMAT = 1
 
@@ -297,6 +297,27 @@ def new(plan: Mapping[str, Any], runner_commit: str, claude_version: str | None)
             for (scenario, variant), count in counts.items()
         ],
     })
+
+
+class RecordedRun(SavedRun):
+    """A run that this machine has only the record of."""
+
+    def __init__(self, folder: Path) -> None:
+        record = load(folder)
+        if record is None:
+            raise AttemptError(f"{folder} has no record.json")
+        self.folder = folder
+        known = [row for row in record["variants"] if row["variant"] in VARIANTS]
+        self.record = {
+            "commit": record["wfctl_commit"], "model": record["model"], "effort": record["effort"], "summary": None,
+            "planned": [{"scenario": row["scenario"], "variant": row["variant"], "attempt": number}
+                        for row in known for number in range(1, row["planned"] + 1)],
+            # A record doesn't say.
+            "not_selected": None,
+            "cannot_run": {f"{row['scenario']}-{row['variant']}": "the tested commit couldn't build its repository"
+                           for row in known if row["cannot_run"]},
+            "unknown": len(record["variants"]) - len(known),
+        }
 
 
 def attempt_of(record: Mapping[str, Any], planned: Planned) -> Record | None:

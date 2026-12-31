@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import fcntl
 import os
+import tempfile
 import time
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -90,7 +91,47 @@ def held(folder: Path) -> Iterator[None]:
         yield
 
 
+def is_going(folder: Path) -> bool:
+    """Whether a program holds the run's lock now."""
+    try:
+        with (folder / ".lock").open() as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
+@contextmanager
+def scratch() -> Iterator[None]:
+    """Unpack evidence inside the private folder while saved runs are read, since
+    it can hold a login. Nothing is left afterwards."""
+    before = tempfile.tempdir
+    with tempfile.TemporaryDirectory(prefix=".reading-", dir=open_root()) as folder:
+        tempfile.tempdir = folder
+        try:
+            yield
+        finally:
+            tempfile.tempdir = before
+
+
 # The private repository
+
+
+def _repository() -> Path | None:
+    return private_repo(CHECKOUT, state_repos(CHECKOUT, resolve_branch(CHECKOUT)))
+
+
+def synced(name: str) -> Path | None:
+    """The folder of a run's record in the private repository's clone, which can
+    come from another machine. It reads what the clone has and never fetches."""
+    try:
+        repository = _repository()
+    except (MeasurementRepoRefused, OSError, SystemExit):
+        return None
+    folder = repository / _SENT_TO / project_name(CHECKOUT) / name if repository else None
+    return folder if folder and (folder / "record.json").exists() else None
 
 
 def destinations() -> list[str]:
@@ -99,7 +140,7 @@ def destinations() -> list[str]:
     lines = [f"Evidence stays on this machine, in {results_root()}"]
     stay = "Results and costs stay on this machine"
     try:
-        repository = private_repo(CHECKOUT, state_repos(CHECKOUT, resolve_branch(CHECKOUT)))
+        repository = _repository()
     except (MeasurementRepoRefused, OSError, SystemExit) as refused:
         lines.append(f"{stay}: {refused}")
     else:

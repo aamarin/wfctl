@@ -82,12 +82,35 @@ def _summarize(run: SavedRun, *, new: bool = False) -> None:
         _say(said)
 
 
-def _saved_run(name: str) -> SavedRun:
-    root = results_root()
-    if not (root / name / "run.json").exists():
-        saved = sorted(path.parent.name for path in root.glob("*/run.json"))
-        raise RunStopped(f"no run is called {name}. The saved runs are: {', '.join(saved) or 'none'}")
-    return SavedRun(root / name)
+def _local_run(name: str) -> SavedRun | None:
+    folder = results_root() / name
+    if Path(name).name != name or not folder.is_dir():
+        return None
+    # The maintainer can delete the evidence and keep the record.
+    keeps = [kind for file, kind in (("run.json", SavedRun), ("record.json", _record.RecordedRun)) if (folder / file).exists()]
+    return keeps[0](folder) if keeps else None
+
+
+def _saved_run(name: str, *, here: bool = False) -> SavedRun:
+    """A run on this machine, or one whose record is in the private repository's
+    clone. Only a run that's `here` can be checked again."""
+    run = _local_run(name)
+    if run is not None:
+        return run
+    synced = _storage.synced(name) if Path(name).name == name else None
+    if synced and here:
+        raise RunStopped(f"the evidence of {name} isn't on this machine, so it can't be checked again here")
+    if synced:
+        return _record.RecordedRun(synced)
+    saved = sorted({path.parent.name for file in ("run.json", "record.json") for path in results_root().glob(f"*/{file}")})
+    raise RunStopped(f"no run is called {name}. The saved runs are: {', '.join(saved) or 'none'}")
+
+
+def _is_going(run: SavedRun) -> bool:
+    going = _storage.is_going(run.folder)
+    if going:
+        _say(f"{run.folder.name} is still going, so some of its results are missing.")
+    return going
 
 
 def _current() -> dict[str, tuple[Check, ...]]:
@@ -97,31 +120,37 @@ def _current() -> dict[str, tuple[Check, ...]]:
 
 def _report(name: str) -> int:
     run = _saved_run(name)
-    print(_results.report(run))
-    return _results.exit_code(_results.judge_run(run))
+    going = _is_going(run)
+    with _storage.scratch():
+        results = _results.judge_run(run, _current(), going=going)
+        print(_results.report(run, results))
+    return _results.exit_code(results, unknown=run.record.get("unknown", 0))
 
 
 def _recheck(name: str) -> int:
-    folder = _saved_run(name).folder
-    with _storage.held(folder):
-        # Read again, since a run can have ended after the first time.
-        run = SavedRun(folder)
-        changed, unread = _results.check_again(run, _current(), _runner.resolve("HEAD"))
-    print("\n".join([*unread, *(changed or ([] if unread else ["No result changed."])), ""]))
-    print(_results.report(run))
+    run = _saved_run(name, here=True)
+    with _storage.scratch():
+        with _storage.held(run.folder):
+            changed, unread = _results.check_again(run, _current(), _runner.resolve("HEAD"))
+        print("\n".join([*unread, *(changed or ([] if unread else ["No result changed."])), ""]))
+        results = _results.judge_run(run, _current())
+        print(_results.report(run, results))
     _summarize(run)
     _send()
     # An earlier pass isn't one that the current checks gave.
-    return _results.exit_code(_results.judge_run(run)) or (2 if unread else 0)
+    return _results.exit_code(results, unknown=run.record.get("unknown", 0)) or (2 if unread else 0)
 
 
 def _compare(names: Sequence[str]) -> int:
     runs = [_saved_run(name) for name in names]
     differ = _results.differences(runs)
     if differ:
-        print("\n".join(["These runs can't be compared:", *(f"  {one}" for one in differ)]), file=sys.stderr)
+        print("\n".join(["These runs can't be compared, since these differ:", *(f"  {one}" for one in differ)]), file=sys.stderr)
         return 2
-    said, code = _results.compare(runs, _current())
+    for run in runs:
+        _is_going(run)
+    with _storage.scratch():
+        said, code = _results.compare(runs, _current())
     print(said)
     return code
 
@@ -138,7 +167,8 @@ def _recommend(args: argparse.Namespace) -> int:
               file=sys.stderr)
         return 2
     try:
-        _results.recommend(planned, attempt, args.check, args.step, args.answer, args.note)
+        result = next(one for one in _results.judge_run(run) if one.planned == planned)
+        _results.recommend(result, attempt, args.check, args.step, args.answer, args.note)
     except _results.RecommendationRefused as refused:
         print(refused, file=sys.stderr)
         return 2

@@ -267,7 +267,9 @@ class Attempt:
         key = (self.setting, check.id, check.findings, tuple(seen.items()))
         if key not in self.memo:
             self.memo[key] = _look.look(self, [check])  # type: ignore[arg-type]
-        self._steps.update(_results._with_new(self, self.memo[key], version))  # type: ignore[arg-type]
+        steps = _results._with_new(self._steps, self, self.memo[key], version)  # type: ignore[arg-type]
+        self._steps = {name: [{field: value for field, value in step.items() if field != "unsaved"} for step in own]
+                       for name, own in steps.items()}
         return self._steps[check.id][-1]
 
     def judged(self) -> _results.AttemptResult:
@@ -325,7 +327,8 @@ class SimulatedCheck:
         saved = self.attempt._steps
         self.attempt._steps = {check: [{**step, "checks": "one"} for step in own] for check, own in saved.items()}
         try:
-            _results.recommend(_ONE, self.attempt, self.name, f"{number}-{id[:8]}", _WORDS[said], "")  # type: ignore[arg-type]
+            result = _results.judge(_ONE, self.attempt)  # type: ignore[arg-type]
+            _results.recommend(result, self.attempt, self.name, f"{number}-{id[:8]}", _WORDS[said], "")  # type: ignore[arg-type]
         except _results.RecommendationRefused:
             return False
         finally:
@@ -367,9 +370,9 @@ def _steps_replaced(real: Callable[..., Any], *args: Any) -> Any:
     return {check: [{**own[-1], "number": 1}] for check, own in real(*args).items()}
 
 
-def _stale_recommendation(real: Callable[..., Any], planned: Planned, attempt: Attempt, check: str, step: str, *said: str) -> None:
+def _stale_recommendation(real: Callable[..., Any], result: Any, attempt: Attempt, check: str, step: str, *said: str) -> None:
     newest = attempt.steps()[check][-1]
-    real(planned, attempt, check, f"{newest['number']}-{newest['id'][:8]}", *said)
+    real(result, attempt, check, f"{newest['number']}-{newest['id'][:8]}", *said)
 
 
 def _crash_excuses(real: Callable[..., Any], planned: Planned, attempt: Attempt) -> Any:
