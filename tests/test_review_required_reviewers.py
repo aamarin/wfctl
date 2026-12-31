@@ -93,6 +93,40 @@ def test_a_missing_reviewer_main_asks_for_stops_the_review_until_an_override_dro
     assert [r for r in roster("\n".join(started)) if "claude" in r][:2] == ["s1 claude", "s2 claude"]
 
 
+def test_the_printed_override_fits_the_limit_of_a_group(
+    tmp_path: Path, repo: Path, path: set[str],
+) -> None:
+    """C94. The two commands run one at a time, and after the first one both
+    models are in the group. Matching 11 Codex reviewers with 11 of Claude's
+    made 22, which wfctl refuses."""
+    trunk(tmp_path, repo, config(asks("security", codex=11), commands=CODEX))
+    commit(repo, "a")
+    commands = ["wfctl config review security -a claude -c 9 -b", drop("security")]
+
+    def fix() -> None:
+        for command in commands:
+            result = run(*command.split()[1:])
+            assert result.exit_code == 0, result.output
+
+    refuses_cleanly(repo, "security", missing("security", "origin/main", 11, *commands), fix)
+
+
+def test_a_full_group_with_nobody_left_offers_no_override(
+    tmp_path: Path, repo: Path, path: set[str],
+) -> None:
+    """C94. With 20 missing reviewers there's no room to add one, and wfctl
+    refuses to leave a group empty, so neither command would run."""
+    trunk(tmp_path, repo, config(asks("security", codex=20), commands=CODEX))
+    commit(repo, "a")
+
+    refuses_cleanly(repo, "security", [
+        "✗ codex: `codex` not found on PATH, and origin/main asks for 20 codex reviewers in "
+        "security",
+        "  Install it, or ask the user to sign off:",
+        SIGN_OFF,
+    ], lambda: path.add("codex"))
+
+
 def test_a_missing_reviewer_costs_no_round_and_runs_once_installed(
     tmp_path: Path, repo: Path, path: set[str],
 ) -> None:

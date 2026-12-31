@@ -41,19 +41,28 @@ def set_head(repo: Path) -> None:
     git(repo, "remote", "set-head", "origin", "--auto")
 
 
+@pytest.mark.parametrize("merged", [False, True])
 @pytest.mark.parametrize("rounds", ["four", -1])
 def test_an_invalid_round_limit_on_main_stops_the_review(
-    tmp_path: Path, repo: Path, rounds: object,
+    tmp_path: Path, repo: Path, rounds: object, merged: bool,
 ) -> None:
     """C23. wfctl used to fall back to four rounds with a warning, so a
-    repository that meant to allow fewer got more."""
+    repository that meant to allow fewer got more. A branch that merged the bad
+    limit was told to fix its own commit, and never heard about `main`."""
     trunk(tmp_path, repo, json.dumps({"review": {"rounds": rounds}}))
+    if merged:
+        git(repo, "merge", "-q", "--no-edit", "origin/main")
     commit(repo, "a")
+
+    def fix() -> None:
+        trunk(tmp_path, repo, json.dumps({"review": {"rounds": 4}}))
+        if merged:
+            git(repo, "merge", "-q", "--no-edit", "origin/main")
 
     refuses_cleanly(repo, "code", [
         "✗ review.rounds on origin/main isn't a whole number of 0 or more",
         "  Fix it in wfctl.json on origin/main.",
-    ], lambda: trunk(tmp_path, repo, json.dumps({"review": {"rounds": 4}})))
+    ], fix)
 
 
 def test_a_clone_with_no_default_branch_stops_the_review(repo: Path) -> None:

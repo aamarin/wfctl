@@ -62,6 +62,15 @@ def test_every_path_the_skill_sends_a_reviewer_to_ships() -> None:
     assert not missing, f"reviewing-security/SKILL.md sends a reviewer to paths that don't ship: {missing}"
 
 
+def test_the_reviewer_is_sent_to_the_copy_of_the_hardening_skill() -> None:
+    """C95. A skill named with no path could be the worktree's, which the branch
+    can edit. Beside the rubric is the trusted one."""
+    text = " ".join(_SKILL.read_text(encoding="utf-8").split())
+
+    assert "Read `../security-and-hardening/SKILL.md` as a reviewer" in text
+    assert "passes on four values" in text
+
+
 def test_the_reviewer_is_told_what_review_start_does_without_a_trunk() -> None:
     """C66. The skill said `review start` falls back to the branch's own
     `wfctl.json`. It refuses now (#1488), and a reviewer who believed the old

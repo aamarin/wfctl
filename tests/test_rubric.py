@@ -25,7 +25,6 @@ SHIPPED = Path(wfctl.__file__).parent / "agents" / "skills"
 # Written apart from the pattern in `_rubric.py`, so a mistake there can't hide
 # itself here.
 _TO_THE_WORKTREE = re.compile(r"(?<![\w/~.-])(?:\./)*\.agents/skills/([a-z0-9-]+)(?![\w<*{-])")
-_TO_NO_SKILL = _TO_THE_WORKTREE
 _BARE = re.compile(r"\.agents/skills/(?![a-z0-9])")
 _RELATIVE = re.compile(r"(?<![\w/~.-])(?:\.\./)+[\w./-]+")
 
@@ -54,7 +53,7 @@ def test_every_link_in_a_shipped_rubrics_copy_stays_in_the_copy(
         text = file.read_text(encoding="utf-8")
         shipped = (SHIPPED / file.relative_to(copy)).read_text(encoding="utf-8")
         assert not skills & set(_TO_THE_WORKTREE.findall(text)), file
-        for unchanged in (_BARE, _TO_NO_SKILL):
+        for unchanged in (_BARE, _TO_THE_WORKTREE):
             assert _outside(skills, unchanged, text) == _outside(skills, unchanged, shipped), file
         others = skills - {file.relative_to(copy).parts[0]}
         for link in _RELATIVE.findall(text):
