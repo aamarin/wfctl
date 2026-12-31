@@ -429,7 +429,8 @@ def search(texts: Iterable[str]) -> list[Secret]:
         "--exit-code", "0",
     ]
     last = _made_up_token()
-    data = "\n".join(each for text in texts for each in (text, *_long_words(text))).encode(errors="replace")
+    texts = list(texts)
+    data = "\n".join([*texts, *_long_words(texts)]).encode(errors="replace")
     with tempfile.TemporaryDirectory() as empty:
         try:
             ran = subprocess.run(
@@ -455,14 +456,27 @@ def search(texts: Iterable[str]) -> list[Secret]:
     return [secret for secret in dict.fromkeys(found) if secret.value != last]
 
 
-def _long_words(text: str) -> Iterator[str]:
-    """Each long word again, on a line of its own. Many of gitleaks' rules match
-    a token only when a space, a quote, or the end follows it, so they miss the
-    one in `https://user:<token>@host`."""
-    words = {word for signs in ("+/=.~", "") for word in re.findall(rf"[\w{signs}-]{{16,}}", text, re.ASCII)}
-    words |= {word.strip("+/=.~_-") for word in words}
-    if words:
-        yield "\n".join(sorted(words))
+def _long_words(texts: Iterable[str]) -> list[str]:
+    """The long words with a sign beside them, each for a line of its own. Many of
+    gitleaks' rules match a token only when a space, a quote, or the end follows
+    it, so they miss the one in `https://user:<token>@host`."""
+    words = set()
+    for text in texts:
+        for signs in ("+/=.~", ""):
+            for found in re.finditer(rf"[\w{signs}-]{{16,}}", text, re.ASCII):
+                word = found[0]
+                # Only what each piece repeats is sure to be read whole.
+                if len(word) > _REPEATED:
+                    continue
+                if text[found.end():found.end() + 1] not in _ENDS:
+                    words.add(word)
+                if (inside := word.strip("+/=.~_-")) != word:
+                    words.add(inside)
+    return sorted(words)
+
+
+# What gitleaks' own rules allow after a token. The empty text is the end.
+_ENDS = ("", " ", "\t", "\n", "\r", "\f", "'", '"', "`", ";")
 
 
 def _blocks(data: bytes) -> Iterator[bytes]:

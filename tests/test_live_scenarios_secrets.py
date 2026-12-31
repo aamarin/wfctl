@@ -491,7 +491,7 @@ ENDED = {
 
 @pytest.mark.parametrize("text", [
     "https://user:{}@host/repo", "Client({}) failed", "it tried {}, then stopped", "The value is {}.", "It is **{}** here", "It is _{}_ here",
-    "<b>{}</b>", "https://host/x?t={}&y=1", "A=1\0T={}\0B=2\0", "[{}]", "{}: refused", "{}|x", "{}é", "{}/x", "{}",
+    "<b>{}</b>", "https://host/x?t={}&y=1", "A=1\0T={}\0B=2\0", "[{}]", "{}: refused", "{}|x", "{}é", "{}/x", "{}\v", "{}\\n", "{}",
 ])
 @pytest.mark.parametrize("token", ENDED.values(), ids=ENDED)
 def test_a_token_is_found_whatever_comes_after_it(token: str, text: str) -> None:

@@ -853,8 +853,12 @@ def test_a_check_that_fails_partway_starts_no_later_attempt(run: Run, what: str)
     """Each later attempt would be paid for and then lost (C35)."""
     broken = run.folder / "broken"
     if what == "scanner":
-        break_search(run, "test", "print('[]') if (pathlib.Path(__file__).parent / 'now').exists() else "
-                     "sys.exit(subprocess.run([" + repr(shutil.which("gitleaks")) + ", *sys.argv[1:]], input=given).returncode)")
+        # From then on, it reports only what's in the last line. That's enough for
+        # the attempt's own search, and too little for the test before the next one.
+        break_search(run, "test", "ran = subprocess.run([" + repr(shutil.which("gitleaks")) + ", *sys.argv[1:]], input=given, "
+                     "capture_output=True)\n    broken = (pathlib.Path(__file__).parent / 'now').exists()\n"
+                     "    last = given.splitlines()[-1].decode()\n"
+                     "    print(json.dumps([one for one in json.loads(ran.stdout) if not broken or one['Secret'] in last]))")
         run.claude.will(turn(f"pathlib.Path({str(broken)!r}, 'now').write_text('')"))
     else:
         run.claude.will(turn(_lasts(run, 59)))
