@@ -478,7 +478,8 @@ def test_a_linked_file_beside_the_skills_is_trusted(tmp_path: Path, repo: Path) 
     no folder of its own. Its links lead somewhere too."""
     track(tmp_path, repo, {
         SKILL: "Follow .agents/skills/rules.md.\n",
-        "rules.md": "See .agents/skills/naming/SKILL.md.\n", "naming/SKILL.md": "Short ones.\n",
+        "rules.md": "See .agents/skills/naming/SKILL.md and notes.md.\n",
+        "naming/SKILL.md": "Short ones.\n",
     })
     commit(repo, "a")
     here(repo, SKILL, "Follow .agents/skills/rules.md.\n")
@@ -487,7 +488,7 @@ def test_a_linked_file_beside_the_skills_is_trusted(tmp_path: Path, repo: Path) 
     output = start()
 
     assert copied(output, SKILL) == "Follow ../rules.md.\n"
-    assert copied(output, "rules.md") == "See naming/SKILL.md.\n"
+    assert copied(output, "rules.md") == "See naming/SKILL.md and notes.md.\n"
     assert warnings(output) == [differs("rules.md")]
 
 
