@@ -359,6 +359,35 @@ T029 is C29 and C75's source in the checkout itself, which closes PR-055 and TR-
 | C82 | tests/test_review_rubric_cli.py::test_a_rubric_git_cant_read_on_main_is_refused, for O37 | can't fail before: the gap analysis added it after the code was committed; passes at 0a85eb52 |
 | C83 | tests/test_review_rubric_cli.py::test_a_path_with_a_placeholder_or_a_file_name_isnt_a_link, for O39 | can't fail before: the gap analysis added it after the code was committed; passes at 0a85eb52 |
 | C84 | tests/test_review_untrusted_trunk.py::test_the_recovery_from_mains_broken_settings_is_the_documented_one, for O14 | can't fail before: it checks the recovery steps in `AGENTS.md` against the code, for a PR comment; passes at 0a85eb52 |
+| C85 | tests/test_review_rubric_cli.py::test_a_linked_folder_is_trusted_whatever_its_name_is and ::test_a_linked_folder_only_the_worktree_has_is_refused_whatever_its_name_is, for O9 and O39 | failed at ca7ac48f: `assert 'Follow .agen...d/rules.md.\n' == 'Follow ../_s...d/rules.md.\n'`, and the review started; passes at 673cac00 |
+| C86 | tests/test_review_rubric_cli.py::test_a_linked_file_beside_the_skills_is_trusted and ::test_a_linked_file_beside_the_skills_only_the_worktree_has_is_refused, for O9 and O39 | failed at ca7ac48f: `assert 'Follow .agen...s/rules.md.\n' == 'Follow ../rules.md.\n'`, and the review started; passes at 673cac00 |
+| C87 | tests/test_review_rubric_cli.py::test_a_file_missing_from_the_rubrics_own_folder_is_refused, ::test_a_named_file_main_tracks_as_a_symbolic_link_is_refused, ::test_a_folder_missing_from_the_rubrics_own_folder_is_refused, and ::test_a_file_the_rubric_doesnt_name_stops_nothing, for O39 | failed at ca7ac48f, and at b49d5619 for the folder: the review started; passes at 673cac00. The last test can't fail before: it shows behavior the change keeps |
+| C88 | tests/test_rubric.py::test_the_code_rubric_sends_no_reviewer_to_the_worktrees_skills, for O9 | failed at ca7ac48f: `assert 'skim the other skills' in ...`; passes at c2134f19 |
+| C89 | tests/test_review_installed_rubric.py::test_a_damaged_install_record_is_refused, with a source changed to an editable one, for O57 | failed at ca7ac48f: the review started; passes at 3e6a3018 |
+| C90 | tests/test_review_rubric_cli.py::test_links_in_text_that_isnt_utf_8_are_rewritten and ::test_a_link_in_text_that_isnt_utf_8_can_stop_the_review, and two more links in C52's test, for O9 and O39 | failed at 19752264: `assert b'R\xe9sum\xe...s/SKILL.md.\n' == b'R\xe9sum\xe...s/SKILL.md.\n'`, with the link not rewritten, and the review started; passes at 95d0f0cc |
+| C91 | tests/test_review_rubric_cli.py::test_a_file_whose_name_isnt_utf_8_doesnt_stop_a_review, for O9 and O37 | failed at 19752264: `assert 1 == 0`, since the start crashed; passes at d880794a |
+| C92 | tests/test_review_rubric_cli.py::test_an_image_written_into_the_text_isnt_a_path, for O39 | failed at 19752264: `assert 1 == 0`, since the start crashed; passes at 95d0f0cc |
+| C93 | tests/test_review_rubric_cli.py::test_a_skills_folder_main_tracks_as_something_else_is_refused, for O41 and O37 | failed at 19752264: the review started; passes at 63d7c48f |
+| C94 | tests/test_review_required_reviewers.py::test_the_printed_override_fits_the_limit_of_a_group and ::test_a_full_group_with_nobody_left_offers_no_override, for O5 | failed at 19752264: the printed commands didn't match; passes at 2c9719b5 |
+| C95 | tests/test_reviewing_security_skill.py::test_the_reviewer_is_sent_to_the_copy_of_the_hardening_skill, for O9 | failed at 19752264: ``assert 'Read `../security-and-hardening/SKILL.md` as a reviewer' in ...``; passes at 6cb07837 |
+| C96 | tests/test_review_rubric_cli.py::test_a_path_to_untrusted_text_is_refused_however_its_written and ::test_a_link_in_markup_is_rewritten, for O9 and O39 | failed at 9a2ae0bd: `assert [('_{}_', '_p...art.md'), ...] == []`, and `assert 'Follow _.age...ing_ first.\n' == 'Follow _../naming_ first.\n'`; passes at 4e9e1046 |
+| C97 | tests/test_review_rubric_cli.py::test_a_file_beside_the_skills_is_followed_to_the_end, for O39 | failed at 9a2ae0bd: the review started; passes at 4e9e1046 |
+| C98 | tests/test_review_rubric_cli.py::test_a_named_folder_that_holds_a_link_on_main_is_refused, for O39 and O37 | failed at 9a2ae0bd: the review started; passes at 4e9e1046 |
+| C99 | tests/test_review_rubric_cli.py::test_a_name_with_a_wildcard_isnt_a_link, for O39 | failed at 8a7d9c90: the review was refused, for two wildcards in bold; passes at fc3f499d |
+| C100 | tests/test_review_rubric_cli.py::test_an_unusual_file_name_in_the_rubrics_own_folder_is_a_link, for O39 | failed at 8a7d9c90: the review started; passes at fc3f499d |
+| C101 | tests/test_review_fanout_skill.py::test_the_dispatch_list_keeps_reviewers_out_of_the_worktrees_skills, for O9 | failed at 8a7d9c90: `assert "Open every skill the rubric names from ..." in ...`; passes at 3ea62c59 |
+| C102 | tests/test_review_rubric_cli.py::test_no_spelling_of_the_folder_leads_out_of_the_copy, ::test_a_longer_way_to_write_the_folder_is_rewritten_too, and ::test_the_folders_name_alone_is_left_as_it_is, for O9 and O39 | failed at 441dafa8: a rubric that links to `résumé` was refused, and `.agents/./skills/` wasn't rewritten. Paths that start with a dot failed at e09bce99 with the new code. All pass at 6704b7b0. The third one can't fail before, since it holds what already worked |
+| C103 | tests/test_review_rubric_cli.py::test_a_link_target_that_isnt_utf_8_doesnt_stop_a_review and ::test_a_link_with_a_name_too_long_for_a_file_is_refused, for O37 and O39 | failed at 441dafa8: the start crashed; passes at 6704b7b0 |
+| C104 | tests/test_review_fanout_skill.py::test_a_group_only_the_branch_lists_reads_its_skills_in_the_worktree and ::test_no_other_instruction_sends_a_reviewer_to_the_worktrees_skills, for O9 | failed at 3e236f28: the text wasn't there, and `.agents/skills/` was; passes at a01a26a8 |
+| C105 | tests/test_review_required_reviewers.py::test_a_full_group_with_two_missing_models_can_drop_one, for O5 | failed at 3e236f28: no override was offered; passes at a9c58cc4 |
+
+At 6704b7b0, wfctl replaces the skills folder's name wherever it appears, and reads only plain paths to decide whether to refuse. C54, C83, and C99 now expect the name replaced in an example path too. C96 no longer expects a refusal for a path with no space around it, and C100 no longer expects one for a name with a space, an escaped character, or no extension. C102 checks that such a path stays in the copy instead. A separate script found no text still naming the worktree's folder, out of 9,000, and the skills wfctl ships are saved the same as at 3ea62c59.
+
+C96 tries each kind of path in the forms Markdown can write it. 8a7d9c90 added forms with words inside the markup, which failed there and pass at fc3f499d. A separate script tried all 1,932 combinations of 69 forms and 28 paths at fc3f499d, and none started a review.
+
+C23's test also covers a branch that merged the invalid limit. That case failed at 19752264, since the message named the branch's commit and not `origin/main`, and it passes at ac197e44.
+
+C85 to C105 came from reviews of the finished code. C85 to C89 follow FR-010 and FR-022. `data-model.md` limits a skill's name to lowercase letters, digits, and hyphens, skips a link to the rubric's own folder, and skips the source file's hash for an editable install. The code is now stricter than `data-model.md` in those three places.
 
 ### Gaps
 
@@ -371,7 +400,7 @@ T029 is C29 and C75's source in the checkout itself, which closes PR-055 and TR-
 | G5 | wfctl/evidence/_rubric.py, `_blobs`, a file git can't read | supplemental case C82 |
 | G6 | wfctl/evidence/_rubric.py, `_link_at`, a placeholder or a name no skill can have | supplemental case C83 |
 | G7 | wfctl/evidence/_rubric.py, `_git`, a git command that fails | no test: the refs were resolved by the same start, and the error takes the same path as C82's |
-| G8 | wfctl/evidence/_rubric.py, `_tracked_skills`, a submodule in a skill's folder | no test: it's left out like the symbolic link in C55, and a link to a file in it is refused as C68 shows |
+| G8 | wfctl/evidence/_rubric.py, `_tracked_skills`, a submodule in a skill's folder | supplemental case C98 |
 | G9 | wfctl/_review_config.py, `_names_in` and `listed_at`, a `review` that isn't valid or a file git can't read at the merge base | no test: both give the same answer as C63's file that isn't valid JSON |
 | G10 | wfctl/_review_config.py, `removed_groups`, a branch with no commit in common with the trunk | no test: `commit_range` refuses the review next, since it has no commit to start from |
 | G11 | wfctl/_review_config.py, `_text_at`, the two `git` failures | no test: the lines moved out of `_parse_at` unchanged |
