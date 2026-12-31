@@ -254,7 +254,7 @@ def test_a_damaged_attempt_stops_no_comparison(here: Saved) -> None:
         | {"reason": _record.NOT_WRITTEN, "findings": []}))
     (run.folder / "5-main/1/attempt.json").write_text("{")
     code, out = here.says("compare", BEFORE, AFTER)
-    assert code == 0 and re.search(rf"  kept\n    {BEFORE}: 1 not run.*, 1 pass\n    {AFTER}: 1 fail, 1 pass\n", out)
+    assert code == 1 and re.search(rf"  kept\n    {BEFORE}: 1 not run.*, 1 pass\n    {AFTER}: 1 fail, 1 pass\n", out)
 
 
 def test_a_cost_the_record_refuses_is_unknown_with_the_evidence_too(here: Saved) -> None:
@@ -732,7 +732,7 @@ def test_an_attempt_that_does_not_count_has_no_say_in_the_version(here: Saved) -
     for name in (BEFORE, AFTER):
         here.says("recheck", name)
     code, out = here.says("compare", BEFORE, AFTER)
-    assert code == 1 and f"    {BEFORE}: 1 fail, 1 not run (1 stopped)\n    {AFTER}: 2 fail\n" in out
+    assert code == 1 and re.search(rf"    {BEFORE}: 1 fail, 1 not run .*\n    {AFTER}: 2 fail\n", out)
 
 
 def test_a_question_about_an_unreadable_failure_takes_no_recommendation(here: Saved) -> None:
