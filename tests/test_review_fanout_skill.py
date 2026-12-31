@@ -286,6 +286,7 @@ def test_the_dispatch_list_keeps_reviewers_out_of_the_worktrees_skills() -> None
         "Open every skill the rubric names from the folder that holds the rubric's own, and "
         "never from the worktree's `.agents/skills`"
     ) in text
+    assert "or another folder of skills there, such as `.claude/skills`" in text
 
 
 def test_a_group_only_the_branch_lists_reads_its_skills_in_the_worktree() -> None:
