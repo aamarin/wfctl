@@ -45,7 +45,8 @@ We didn't run level 3, because #1418 stops at the proposed record. #1425 chooses
 | Approving works from a phone | Checked in one live test. Rejecting from a phone wasn't tested |
 | No hook reports a rejected prompt | Documentation only |
 | The guard refuses 68 of 68 harmless commands today | Checked by #1128 |
-| It would refuse 20 with the approval and settings rules gone, or 23 with a rule for any command that literally names an approval | Projected by #1128 |
+| It would refuse 20 of the 68 with the approval and settings rules gone, and 27 of another 236 harmless commands, against 65 today | Projected by #1128 |
+| The narrow rule we keep, against running another copy of wfctl, adds few refusals | Assumed. The broader rule #1128 scored refuses 74 of the 236, and 13 of those run today |
 | 16 saved commands write the review settings file without running wfctl | Checked by #1128 |
 | Every saved form would refuse or wait for a code | Reasoned on paper, in `paper-walk.md`. Not run |
 | #658 plans to cover sign-offs, import approvals, and review settings | Confirmed by its session on 2026-12-31. Its design is a draft |
