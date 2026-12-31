@@ -1058,14 +1058,30 @@ def test_start_where_no_reviewer_can_run_warns_and_still_exits_0(
     )
 
 
+def _older_run_without_codex(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch, panel: dict[str, object],
+) -> tuple[Path, str]:
+    """A run an older wfctl started, which left out the Codex reviewers `main`
+    asks for. `review start` refuses to start one now."""
+    _declare_both(tmp_path, repo, json.dumps(panel))
+    monkeypatch.setattr("shutil.which", lambda name: f"/bin/{name}")
+    reports, head = _started(repo)
+    path = runs(tmp_path) / "001" / "run.json"
+    record = json.loads(path.read_text())
+    for reviewer in record["reviewers"]:
+        if reviewer["model"] == "codex":
+            reviewer |= {"state": "unavailable", "reason": "`codex` not found on PATH"}
+    path.write_text(json.dumps(record))
+    return reports, head
+
+
 def test_check_shows_the_unavailable_reason_and_completes_on_the_rest(
     tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An unavailable reviewer isn't a missing report, so it doesn't count
-    against completion, and the roster still names it."""
-    _declare_both(tmp_path, repo, json.dumps(_MIXED))
-    monkeypatch.setattr("shutil.which", lambda name: None)
-    reports, head = _started(repo)
+    against completion, and the roster still names it. A run that started before
+    an upgrade would otherwise never complete."""
+    reports, head = _older_run_without_codex(tmp_path, repo, monkeypatch, _MIXED)
     for rid in ("s1", "s2"):
         (reports / f"{rid}.md").write_text(report(head))
 
@@ -1084,12 +1100,10 @@ def test_check_where_no_reviewer_could_run_says_so(
     tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """`0 of 0 expected reports missing` would read as nothing left to do."""
-    _declare_both(tmp_path, repo, json.dumps({"review": {
+    _older_run_without_codex(tmp_path, repo, monkeypatch, {"review": {
         "commands": {"codex": "codex exec"},
         "groups": [{"group": "security", "reviewers": [{"name": "codex", "count": 1}]}],
-    }}))
-    monkeypatch.setattr("shutil.which", lambda name: None)
-    _started(repo)
+    }})
 
     result = run("review", "check", "security")
 
