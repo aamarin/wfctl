@@ -127,6 +127,22 @@ def test_a_full_group_with_nobody_left_offers_no_override(
     ], lambda: path.add("codex"))
 
 
+def test_a_full_group_with_two_missing_models_can_drop_one(
+    tmp_path: Path, repo: Path, path: set[str],
+) -> None:
+    """C105. Dropping one model leaves the other in the group, so wfctl accepts
+    the override. The message offered only a sign-off."""
+    trunk(tmp_path, repo, config(
+        asks("security", codex=10, gemini=10), commands={**CODEX, "gemini": "gemini -p"}))
+    commit(repo, "a")
+
+    refused = run("review", "start", "security")
+    assert refused.exit_code == 1
+    offered = [line.strip() for line in refused.output.splitlines() if "wfctl config review" in line]
+    assert offered == [drop("security")]
+    assert run(*offered[0].split()[1:]).exit_code == 0
+
+
 def test_a_missing_reviewer_costs_no_round_and_runs_once_installed(
     tmp_path: Path, repo: Path, path: set[str],
 ) -> None:

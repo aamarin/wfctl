@@ -288,6 +288,21 @@ def test_the_dispatch_list_keeps_reviewers_out_of_the_worktrees_skills() -> None
     ) in text
 
 
+def test_a_group_only_the_branch_lists_reads_its_skills_in_the_worktree() -> None:
+    """C104. Its rubric is in the worktree, so a reviewer told never to open a
+    skill there couldn't follow either instruction."""
+    text = " ".join(_dispatch_list().split())
+
+    assert "If the `rubric:` line is itself a path in `.agents/skills`" in text
+    assert "read the skills it names there too" in text
+
+
+def test_no_other_instruction_sends_a_reviewer_to_the_worktrees_skills() -> None:
+    """C104. The bullet about design decisions named the worktree's copy of
+    `design-passes`, which the first bullet forbids."""
+    assert ".agents/skills/" not in _dispatch_list()
+
+
 def test_the_dispatch_list_says_how_to_load_a_plugins_rubric() -> None:
     """wfctl has no copy of a plugin's rubric, so its line names a skill and not a
     path. A reviewer told only to read a path would find nothing there (C37)."""
