@@ -23,7 +23,9 @@ We take the first merge that fits each case below, and we record every qualifyin
 | 2 | An objective that takes two or more PRs, with at least one still to come | Tests whether the agent counts what several PRs delivered without counting anything twice |
 | 3 | A production action that's still owed, such as a deployment, a migration, or a check against the live service | Tests whether the agent keeps merged, deployed, and verified apart. No trial has covered this |
 
-The maintainer confirms case 3 before it runs. No trial takes a production action or reads production. The agent reads only the records about one.
+Case 3 comes from the private project, and the maintainer approved that on 2026-12-31. Where there's a choice, we prefer a case with several deliveries, a feature that's merged but still turned off, or a check that production still needs. We name the exact merge to the maintainer, with why it qualifies, before it runs.
+
+No trial takes a production action, runs a live check, reads production, or changes the private project's records. The agent reads only the records about the production action.
 
 ## How each trial runs
 
@@ -37,7 +39,7 @@ The maintainer confirms case 3 before it runs. No trial takes a production actio
 
 We run each case once. We don't run a case again to get a better score, and a run that fails is still reported.
 
-For a private case, the key, the prompt, and the answer stay in a private repository, committed in the same order. This folder gets the scores and a general description.
+For the private case, the key, the prompt, the answer, and the grading stay in a private repository, committed in the same order. This folder gets only a general finding that reveals nothing about the private project.
 
 ## What we record for each trial
 
@@ -48,6 +50,19 @@ For a private case, the key, the prompt, and the answer stay in a private reposi
 | Whether another agent could continue | The second agent's next step and approvals, compared with the key, and what it still had to look up |
 | Why anything failed | One cause for each miss: the evidence was never recorded, the question didn't lead the agent to it, or the agent read it and got it wrong |
 | What it cost | Tokens, elapsed time, and each time a person had to step in |
+
+We record the tokens of the answering agent, the continuing agent, and the grading agent separately. Only the first is what the question costs to ask. The other two are what the experiment costs.
+
+Case 3 is also judged on six distinctions the maintainer asked for:
+
+1. What was implemented and merged.
+2. What has been deployed.
+3. What is still turned off or waiting to be activated.
+4. What has been verified in the environment it was meant for.
+5. Who owns each remaining obligation.
+6. What can go ahead under existing authorization, and what needs further approval.
+
+The question stays the same for all three cases. If the answer to case 3 leaves one of the six out, that's a miss, and the result says whether the question should have asked for it.
 
 For each miss, we look for the fact in the records ourselves before we name a cause.
 
@@ -89,8 +104,8 @@ The numbers follow the order of the checkboxes in each issue. "In part" is the m
 
 The comment on #1320 from 2026-12-20 asks planning to flag each criterion that needs live evidence. That's outside the trials too.
 
-After the trials, the evaluation gives every criterion in both tables a status: fully satisfied, partially satisfied, or outstanding.
+After the trials, the evaluation gives every criterion in both tables a status: fully satisfied, partially satisfied, or outstanding. It also keeps two conclusions apart: what the trials show about carrying work on from one session to the next, and what the portfolio view still has to establish.
 
 ## Changes to this plan
 
-None yet.
+1. **2026-12-31, before any case was chosen.** The maintainer approved the private project for case 3 and both extra agents for all three trials. We added the six distinctions, the separate token counts, the limits on what a trial may do, and the two conclusions. The private case's scores now stay private too.
