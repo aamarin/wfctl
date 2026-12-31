@@ -229,10 +229,11 @@ you're working for, and leave the run incomplete for them to decide.
 Every dispatch instruction carries these seven:
 
 - **Read the rubric at the path on the `rubric:` line and follow it,** along
-  with the files it links to. Don't look for the group's skill anywhere else,
-  since the branch can edit the worktree's copy. If the line gives
-  `<plugin>:<skill>` instead of a path, load that skill from the plugin by its
-  full name. Don't invoke a Skill named `code-review`, or a Skill with any
+  with the files it links to. Open every skill the rubric names from the folder
+  that holds the rubric's own, and never from the worktree's `.agents/skills`,
+  since the branch can edit that copy. If a skill or file isn't there, say so in
+  the report. If the line gives `<plugin>:<skill>` instead of a path, load that
+  skill from the plugin by its full name. Don't invoke a Skill named `code-review`, or a Skill with any
   group's skill name.
   The path matters because a host can ship its own command under the same
   name, and a reviewer that uses the Skill tool gets the host's command
