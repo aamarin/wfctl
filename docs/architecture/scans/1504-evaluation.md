@@ -1,0 +1,125 @@
+# Evaluation scan for #1504
+
+This is an `evaluation`, the kind of scan file written when a branch's result is research. It decides how a developer's personal coding skill is installed, invoked, trusted, and first evaluated. The maintainer asked for it on 2026-12-31 and named the criteria in rows A to H before any trial ran. We added rows I to L from the same request.
+
+## Session 2026-12-31
+
+- Verdict: satisfied
+- Scope: five ways to give an agent the skill, trials with a made-up skill in throwaway projects, and which issue covers each responsibility.
+- Detail: this file. The trials used no real history and no real skill.
+
+**We recommend treating the personal coding skill as an ordinary skill, with no new wfctl code for the first evaluation.** The analysis skill generates it, the developer keeps it in a private folder, and Claude Code loads that folder for the sessions the developer chooses (using `claude --add-dir`). The developer then types `/personal-coding-skill`.
+
+The two records proposed earlier on this branch are withdrawn, because nothing they decided is still needed. This work draws no new boundary in wfctl.
+
+![The developer approves each version, and existing tools install and load it.](../drawings/1504-personal-coding-skill-sequence.svg)
+
+The red arrow is the gap no tool closes today: a changed file loads, and nobody is asked.
+
+### Coverage
+
+| Row | What is checked | Status |
+| --- | --- | --- |
+| A | Keeps the project's `AGENTS.md` and `CLAUDE.md` working | Resolved: a skill does, and `CLAUDE.local.md` doesn't |
+| B | Is used when the guidance applies | Resolved for one small task: 12 of 12 runs |
+| C | Can be on for one project only | Resolved: `--add-dir` in chosen sessions |
+| D | Stays private and out of commits | Resolved: nothing is written in the project |
+| E | Uses little context | Resolved: about 40 tokens until it's invoked |
+| F | Works in worktrees and subagents | Resolved, with one limit for project installs |
+| G | Works with existing installers | Resolved from documentation, and none was run (#1513) |
+| H | Can move to Codex and IBM Bob | Deferred: read in their documentation, and not tried |
+| I | Whether it needs its own approval and change check | Resolved: no, except for the maintainer's rule under "Trust" |
+| J | Which issue covers each responsibility | Resolved: "Who does what" |
+| K | How the first evaluation measures improvement | Resolved as a proposal, for the maintainer to approve |
+| L | Interactive questions, such as trusting a folder added with `--add-dir` | Deferred: the trials ran without a person to answer |
+
+### Five ways to give an agent the skill
+
+| | `--add-dir` folder | Personal install | Project install | `CLAUDE.local.md` import |
+| --- | --- | --- | --- | --- |
+| Project instructions | Kept | Kept | Kept | `AGENTS.md` stops loading if there's no `CLAUDE.md` |
+| Where it's on | Sessions started with the folder | Every project, unless turned off in one | One project | One worktree |
+| Files in the project | None | None | A link Git has to ignore | A file Git has to ignore |
+| Context cost | Name and description, then the text when invoked | Same | Same | The whole text in every session |
+| Worktrees | Works in any of them | Works in any of them | A worktree with its own `.claude/skills` doesn't see it, and wfctl creates that folder | Added again in each one |
+| Subagents | Can invoke it | Can invoke it | Can invoke it | Most get the file |
+| Other agents | Claude Code only | Codex and Bob have the same kind of folder | Same | Claude Code only |
+
+The fifth approach, invoking it by hand, works with the first three. The guidance then arrives when the developer types the command, and Claude Code shows that it did.
+
+`--add-dir` is best for the trial, because it limits the skill to chosen sessions and leaves nothing behind. A personal install is the likely long-term answer, since all three agents support one. #1513 decides that.
+
+`--add-dir` also lets the agent read and edit that folder. That's why the folder holds only the skill. The evidence and the private repository's clone stay somewhere else.
+
+### What we ran
+
+We used Claude Code 2.1.358 with Sonnet. The made-up skill had two preferences that Claude doesn't follow by default: return a problem instead of raising it, and keep money in whole cents. Each run wrote one small function.
+
+| Setup | Runs | Followed both preferences | Followed the project's rule |
+| --- | --- | --- | --- |
+| No skill | 5 | 0 | 5 |
+| Invoked by hand | 3 | 3 | 3 |
+| Available, and nobody mentioned it | 3 | 3 | 3 |
+| Project instructions say to use it | 3 | 3 | 3 |
+| Same, with a subagent doing the work | 3 | 3 | 3 |
+| A project rule contradicts one preference | 3 | The project's rule won, and the other preference was followed | 3 |
+
+1. **Claude used the skill without being asked** in all three runs where nobody mentioned it. Its description was enough.
+2. **Adding `CLAUDE.local.md` stopped `AGENTS.md` from loading.** With `--add-dir`, both the skill and `AGENTS.md` were there.
+3. **In a code review, the skill caused no false findings** in three runs on code that ignored both preferences.
+4. **A skill linked into a project also appeared in a linked worktree** that had no `.claude/skills` folder.
+
+These are small runs on one easy task, so they show that the skill loads and changes the code. They don't show that it makes code better, or that it's used as reliably in a long session. A first set of coding runs couldn't write files because the maintainer's own hooks were on, so we left it out. We ran the coding trials again without personal settings.
+
+### Trust
+
+The personal coding skill doesn't need a different trust model. We added a line to one of wfctl's installed skills, and `wfctl doctor` still said the skills were current. An agent that can edit the personal coding skill can also edit those skills and `~/.claude/CLAUDE.md`, so protecting only this file wouldn't stop it.
+
+Four separate questions were mixed together in the earlier proposal:
+
+| Question | Specific to this skill? | Covered by |
+| --- | --- | --- |
+| Are these really my preferences? | Yes | The analysis skill. The developer approves the exact text (`developer-confirms-profile-guidance`) |
+| Do I trust this copy on this machine? | No | The developer, by copying it and choosing the folder. #1513 later |
+| Did an installed skill change? | No | Nothing today, for any skill. #1513 |
+| May this project use it? | No | The agent's own settings. #1513 later |
+
+One rule of the maintainer's isn't met by existing tools. A changed skill should need a new approval, and today a changed file loads without asking. We propose that #1513 meets this rule for every private skill. Running the first evaluation before then is an exception that needs the maintainer's yes.
+
+### Who does what
+
+| Issue | Covers | Needed before the first evaluation? |
+| --- | --- | --- |
+| #1500 | The analysis skill's reading rules, and the new name | Yes |
+| #1305 | The authorized run on real history | Yes, for the real skill |
+| #1504 | A usable skill, and its evaluation | Yes |
+| #1513 | Installing, updating, versions, trust, and noticing changes, for any private skill | No |
+| #1442 | Loading the right skills at each workflow step | No |
+
+An independent agent reviewed this from #1442's side, since nobody works on that issue. It agreed that invocation belongs there and that the first evaluation doesn't need it. It also found two points:
+
+1. **#1442's criteria stay as they are.** Claude choosing the skill by its description isn't the same as loading it only at the steps where it applies, so these trials don't satisfy that criterion.
+2. **A sentence about personal guidance in a skill wfctl ships would break another criterion,** because every user would see it. After the trial, the developer can put one line in their own `~/.claude/CLAUDE.md` instead. That line should also say that the skill isn't a reason to raise review findings.
+
+What we can drop: the Coding profiles context, the four-outcome check, `wfctl personal-skill` commands, and a separate store for approvals. What waits until after the evaluation: shipping the analysis skill with wfctl, the guided setup, the progress display, and copying on and off dates.
+
+### The first evaluation
+
+1. Finish #1500, so the generated file has the right name.
+2. Try the steps below in the chosen project with a made-up skill, to check the questions Claude Code asks.
+3. Run the analysis on the authorized source, and approve the exact text (#1305).
+4. Copy the skill to `<private folder>/.claude/skills/personal-coding-skill/SKILL.md`.
+5. Start a session with `claude --add-dir <private folder>`, and type `/personal-coding-skill` before design, coding, or refactoring. Type it again after `/clear` or a session restart.
+
+We propose two measures:
+
+- **A blind comparison.** An agent does about five new tasks from the chosen project twice, with the skill and without it. The developer sees each pair in random order and says which one they'd rather maintain, and what they'd change. This is the main measure, since it tests the skill and little else.
+- **The delivery baseline.** For the first few real deliveries, count the developer's avoidable interventions and the rework after review, with #1505's definitions. A few deliveries can't prove a cause, so this only shows whether something got worse.
+
+If the chosen project is wfctl or PFMS, #1505's baseline has to end before the skill is turned on. That's the only dependency we found outside #1500 and #1305.
+
+### Findings
+
+1. **An ordinary skill meets the need.** Decided against: the `CLAUDE.local.md` import, which hides `AGENTS.md` in some projects and loads the whole text every time.
+2. **No approval system for one skill.** Decided against: the approval check proposed earlier, which would guard one file and leave every other skill unguarded.
+3. **No new hook for the first evaluation.** Decided against: building #1442's delivery first, since typing one command is enough to find out whether the skill helps.
