@@ -90,7 +90,7 @@ def _allowed_options() -> list[tuple[str, ...]]:
 def _names(reader: Reader) -> set[str]:
     """Every name in the history, listed with the options the page gives for it."""
     [options] = re.findall(r"To list the names, .*? run `log` with (.*?), and no path", SKILL.read_text(encoding="utf-8"))
-    return set(reader.log(*(shlex.split(option)[0] for option in re.findall(r"`([^`]+)`", options)), "--format=").split())
+    return set(reader.log(*(shlex.split(option)[0] for option in re.findall(r"`([^`]+)`", options))).split())
 
 
 def _where(repo: Path, commit: str) -> str:
@@ -657,6 +657,16 @@ def test_a_saved_skill_can_be_copied_without_its_evidence(tmp_path: Path) -> Non
     [step] = [step for step in MAIN_STEPS if "doesn't exist yet" in step]
     [checked] = re.findall(r"\S+/SKILL\.md", step)
     assert {listed, checked} == {str(saved.relative_to(saved.parent.parent))}, "a check for another path always passes"
+
+
+def test_a_correction_mentions_copies_when_it_takes_an_entry_out() -> None:
+    """The guide lets a developer keep a copy of the skill in a private repository.
+    A correction changed only the original, so an agent that read the copy
+    still followed a colleague's decision as the developer's own."""
+    correction = SKILL.read_text(encoding="utf-8").split("\n## Correct a saved skill\n")[1].split("\n## ")[0]
+    [takes_out] = [line for line in correction.splitlines() if line.startswith("2. ")]
+    guide = GUIDE.read_text(encoding="utf-8").split("\n## Correct your personal coding skill\n")[1].split("\n## ")[0]
+    assert [name for name, text in (("SKILL.md", takes_out), ("README.md", guide)) if not re.search(r"\b(copy|copies)\b", text)] == []
 
 
 @pytest.mark.parametrize("page", [SKILL, GUIDE], ids=lambda page: page.name)

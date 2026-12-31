@@ -299,10 +299,10 @@ GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_GLOB_PATHSPECS=0 GIT_ICASE
 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_GLOB_PATHSPECS=0 GIT_ICASE_PATHSPECS=0 git --no-pager --literal-pathspecs --git-dir=<reader> -c core.commitGraph=false -c core.quotePath=false show --no-ext-diff --no-textconv <commit> --
 ```
 
-1. **Options** go right after `--no-textconv`. Use only these: `'--format=<format>'`, `-w`, `-m`, `-p`, `--stat`, `--name-only`, `-n <number>`, `--skip=<number>`, and `--max-parents=0`. Others can start a program or write a file. In a format, never use a placeholder that starts with `%G`.
+1. **Options** go right after `--no-textconv`. Use only these: `'--format=<format>'`, `-w`, `-m`, `-p`, `--stat`, `--name-only`, `--no-renames`, `-n <number>`, `--skip=<number>`, and `--max-parents=0`. Others can start a program or write a file. In a format, never use a placeholder that starts with `%G`.
 2. **A path** goes after the last `--`, in single quotes. Before the `--`, Git reads a name that starts with a dash as an option, and that option can write over a file. If a name has a single quote in it, or Git prints it in double quotes, keep it out of your commands, and name it in the coverage.
 
-   A path is the exact name of a file or a folder, from the top of the repository. A pattern such as `'*.toml'` finds nothing, even when files match it, and Git gives no error. To list the names, including those of deleted files, run `log` with `-m` and `--name-only`, and no path.
+   A path is the exact name of a file or a folder, from the top of the repository. A pattern such as `'*.toml'` finds nothing, even when files match it, and Git gives no error. To list the names, including those of deleted files, run `log` with `'--format='`, `-m`, `--no-renames`, and `--name-only`, and no path, and pipe it into `sort -u`. If Git prints an error, the list is incomplete. Say so in the coverage, and don't take a missing name to mean that the file never existed.
 
    When you give `log` a path, add `-m` too, since `log` otherwise skips a file that a merge dropped. With an exact name and `-m`, an empty answer means that the file was never in this history.
 3. **A commit** is always its full ID. Never use the name of a branch or a tag.
