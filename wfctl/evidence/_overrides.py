@@ -13,7 +13,7 @@ import copy
 import json
 import os
 import subprocess
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -49,7 +49,8 @@ class Panel:
     """The groups as they will run.
 
     `sources` gives, per (group, agent), where the count and the model came
-    from: `branch`, `clone`, `wfctl.json`, or None for a model nobody set.
+    from: `branch`, `clone`, `wfctl.json`, the trunk's ref for a count the
+    trunk supplied, or None for a model nobody set.
     `lines` holds each group's warning lines, one per override in effect.
     `sizes` gives each group's reviewer count as the overrides ask for it,
     since `groups` stops adding reviewers once a group passes the limit.
@@ -182,17 +183,23 @@ def locking_overrides(repo_root: Path) -> Iterator[None]:
         os.close(fd)
 
 
-def apply_overrides(groups: Sequence[Group], data: dict, branch: str | None) -> Panel:
+def apply_overrides(
+    groups: Sequence[Group], data: dict, branch: str | None,
+    counts_from: Mapping[tuple[str, str], str] | None = None,
+) -> Panel:
     """`groups` with the clone's overrides and then `branch`'s applied.
 
     `branch` is None on a detached HEAD, which has no branch scope.
+    `counts_from` gives the source of each (group, agent) count that didn't
+    come from the branch's `wfctl.json`. `with_minimum` supplies it, since the
+    groups alone don't show which file a count came from.
     """
     clone = data.get("clone", {})
     local = data.get("branches", {}).get(branch, {}) if branch else {}
     panel = Panel([])
     for group in groups:
         scopes = [(BRANCH, local.get(group.name, {})), (CLONE, clone.get(group.name, {}))]
-        panel.groups.append(_apply_group(group, scopes, panel))
+        panel.groups.append(_apply_group(group, scopes, panel, counts_from or {}))
     names = {g.name for g in groups}
     for scope, overrides in ((CLONE, clone), (BRANCH, local)):
         for name in overrides:
@@ -218,7 +225,10 @@ def _lookup(
     return None, None
 
 
-def _apply_group(group: Group, scopes: list[tuple[str, dict]], panel: Panel) -> Group:
+def _apply_group(
+    group: Group, scopes: list[tuple[str, dict]], panel: Panel,
+    counts_from: Mapping[tuple[str, str], str],
+) -> Group:
     committed: dict[str, list[Reviewer]] = {}
     for reviewer in group.reviewers:
         committed.setdefault(reviewer.model, []).append(reviewer)
@@ -234,7 +244,7 @@ def _apply_group(group: Group, scopes: list[tuple[str, dict]], panel: Panel) -> 
         model, model_scope = _lookup(scopes, agent, "model")
         total = had if count is None else cast(int, count)
         panel.sources[(group.name, agent)] = {
-            "count": count_scope or COMMITTED,
+            "count": count_scope or counts_from.get((group.name, agent), COMMITTED),
             "model": model_scope,
         }
         if model_scope:

@@ -9802,11 +9802,15 @@ def _required_groups_or_exit(
 
 class _LocalGroups(NamedTuple):
     """The groups `review start`, `review groups`, and `relay` accept.
-    `override_lines` holds each group's warnings for its local overrides."""
+    `counts_from` gives the trunk's ref for each count the trunk supplied.
+    `replaced` holds each group's warnings for the branch's settings that the
+    trunk's replaced, and `override_lines` its warnings for local overrides."""
 
     groups: list[_ReviewGroup]
     trunk: str
     required: set[str]
+    counts_from: dict[tuple[str, str], str] = {}
+    replaced: dict[str, list[str]] = {}
     override_lines: dict[str, list[str]] = {}
 
 
@@ -9821,7 +9825,9 @@ def _review_groups_or_exit(repo_root: Path, branch: str) -> _LocalGroups:
 
     local = _declared_groups_or_exit(repo_root, branch)
     data = _overrides_or_exit(repo_root)
-    panel = apply_overrides(local.groups, data, None if is_detached(repo_root) else branch)
+    panel = apply_overrides(
+        local.groups, data, None if is_detached(repo_root) else branch, local.counts_from,
+    )
     if panel.problems:
         for problem in panel.problems:
             _say(f"✗ {problem}")
@@ -9844,12 +9850,13 @@ def _declared_groups_or_exit(repo_root: Path, branch: str | None) -> _LocalGroup
     """Every group the branch must review, plus any group only the working
     tree's `wfctl.json` lists (FR-010a).
 
-    A group's skill and reviewers come from the working tree when it lists the
-    group, so a person can change them before committing. Otherwise they come
-    from the committed file that lists it, which is how a group the branch
-    removed still runs. A group only the working tree lists can run, but
-    nothing requires it until it's committed, so a person can try a new group
-    before it's enforced.
+    A group the trunk has runs with the trunk's skill and at least the trunk's
+    reviewers, so the branch can only add to it (`review-panel-from-trunk`). A
+    group only the branch has takes its skill and reviewers from the working
+    tree when it lists the group, so a person can change them before
+    committing, and otherwise from the commit. A group only the working tree
+    lists can run, but nothing requires it until it's committed, so a person
+    can try a new group before it's enforced.
     """
     from wfctl import _review_config
 
@@ -9860,17 +9867,30 @@ def _declared_groups_or_exit(repo_root: Path, branch: str | None) -> _LocalGroup
             _say(f"  - {problem}")
         raise typer.Exit(1)
     required, trunk_ref = _required_groups_or_exit(repo_root, branch)
-    names = {g.name for g in required}
-    by_name = {g.name: g for g in working}
-    # Only the trunk marks a group first, so the flag never rides along with
-    # the working tree's copy of a group (research R-002).
-    groups = [
-        replace(by_name[g.name], first=g.first) if g.name in by_name else g
-        for g in required
-    ]
-    groups += [replace(g, first=False) for g in working if g.name not in names]
-    trunk = trunk_ref.removeprefix("refs/remotes/origin/").removeprefix("refs/heads/")
-    return _LocalGroups(groups, trunk, names)
+    # `_required_groups_or_exit` has already refused a trunk file with a problem.
+    trunk_groups, _ = _review_config.trunk_groups(repo_root, trunk_ref)
+    # The working tree's copy of a group replaces the committed one. Only the
+    # trunk marks a group first, so the flag is cleared here (research R-002).
+    here = {g.name: replace(g, first=False) for g in working}
+    branch_groups = list(({g.name: g for g in required} | here).values())
+    listed = _review_config.listed_here(repo_root)
+    trunk_listed = _review_config.listed_at(repo_root, trunk_ref) or set()
+    minimum = _review_config.with_minimum(
+        branch_groups, trunk_groups, listed=listed, trunk_listed=trunk_listed,
+        ref=_review_config.ref_label(trunk_ref),
+    )
+    if minimum.problems:
+        for problem in minimum.problems:
+            _say(f"✗ {problem}")
+        raise typer.Exit(1)
+    removed = _review_config.removed_groups(repo_root, trunk_ref, listed, trunk_listed)
+    return _LocalGroups(
+        minimum.groups,
+        trunk_ref.removeprefix("refs/remotes/origin/").removeprefix("refs/heads/"),
+        {g.name for g in required},
+        counts_from=minimum.sources,
+        replaced=minimum.replaced | {name: [line] for name, line in removed.items()},
+    )
 
 
 def _one_line(message: object) -> str:
@@ -10129,8 +10149,9 @@ def review_start_cmd(
         ):
             _say(f"⚠ {line}")
     chosen = _review_config.with_commands(chosen, trunk_commands.commands)
+    replaced = local.replaced.get(group, [])
     override_lines = local.override_lines.get(group, [])
-    for line in override_lines:
+    for line in (*replaced, *override_lines):
         _say(f"⚠ {line}")
     from wfctl.evidence import finding_reader, review_folders
 
@@ -10141,6 +10162,7 @@ def review_start_cmd(
             findings=finding_reader(folders),
             rounds_dir=resolve_round_dir(repo_root, branch),
             commands_ref=trunk_commands.ref, groups=groups, overrides=override_lines,
+            replaced=replaced,
             notes={"reason": reason, "from_fixes": from_fixes,
                    "method": _review.method(repo_root, trunk_commands.ref)},
         )
@@ -11280,9 +11302,11 @@ def _show_review_panel(
 ) -> None:
     from wfctl.evidence import apply_overrides
 
-    declared = _declared_groups_or_exit(repo_root, reviewed).groups
+    local = _declared_groups_or_exit(repo_root, reviewed)
     data = _overrides_or_exit(repo_root)
-    panel = apply_overrides(declared, data, None if is_detached(repo_root) else branch)
+    panel = apply_overrides(
+        local.groups, data, None if is_detached(repo_root) else branch, local.counts_from,
+    )
     shown = [g for g in panel.groups if group in (None, g.name)]
     if not shown:
         _say(f"✗ no review group named '{group}'")
@@ -11328,7 +11352,7 @@ def _write_review_override(
         commands = _review.trunk_commands(repo_root, None, branch=reviewed).commands
         trunk_ref = _review.trunk_refs(repo_root, branch=reviewed)[0]
         # Read at the trunk alone, so a group only this branch adds isn't shared.
-        trunk_groups, _ = _review_config.required_at(repo_root, trunk_ref, trunk_ref)
+        trunk_groups, _ = _review_config.trunk_groups(repo_root, trunk_ref)
         with locking_overrides(repo_root):
             change = change_overrides(
                 load_overrides(repo_root), declared, request,

@@ -15,6 +15,7 @@ from typer.testing import CliRunner, Result
 
 from tests.conftest import BRANCH_ID
 from tests._cap_message import instructions, without_facts
+from tests._review_output import roster
 from tests._review_refusals import refuses_cleanly
 from tests.test_review import commit, git, push_to_main, report, review_repo
 from wfctl.cli import app
@@ -551,11 +552,11 @@ def test_start_refuses_the_branch_under_review_as_trunk_with_origin_head_set(
     ]
 
 
-def test_start_keeps_the_working_trees_roster_whatever_the_trunk_sets(
+def test_start_runs_the_trunks_reviewers_on_a_branch_with_no_wfctl_json(
     tmp_path: Path, repo: Path,
 ) -> None:
-    """FR-011. Only the trunk and the cap come from the default branch. The
-    groups still come from the branch, which is where they are edited."""
+    """The branch chose no panel of its own, so it gets the one `main` asks for,
+    even where that's smaller than wfctl's default of three."""
     declare_on_main(tmp_path, repo, json.dumps({"review": {"groups": [
         {"group": "security", "reviewers": [{"name": "claude", "count": 1}]},
     ]}}))
@@ -564,7 +565,7 @@ def test_start_keeps_the_working_trees_roster_whatever_the_trunk_sets(
     result = run("review", "start", "security")
 
     assert result.exit_code == 0, result.output
-    assert result.output.splitlines()[-3:] == ["s1 claude", "s2 claude", "s3 claude"]
+    assert roster(result.output) == ["s1 claude"]
 
 
 def test_sign_off_works_on_a_branch_that_names_a_different_trunk(
@@ -930,7 +931,7 @@ def test_start_leaves_out_a_model_the_trunk_has_no_command_for(
     tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A new model's command would otherwise come from the branch after all.
-    The run goes ahead on the reviewers that can run, and the warning says the
+    The run goes ahead on the trunk's four reviewers, and the warning says the
     branch's command waits on the merge."""
     declare_on_main(tmp_path, repo, _with_codex("codex exec --sandbox read-only"))
     (repo / "wfctl.json").write_text(json.dumps({"review": {
@@ -950,9 +951,12 @@ def test_start_leaves_out_a_model_the_trunk_has_no_command_for(
         "sets no command for gemini, so its reviewers are left out until the "
         "change merges"
     )
-    assert lines[4:] == [
+    assert roster(result.output) == [
         "s1 claude",
         "s2 gemini ✗ unavailable",
+        "s3 claude",
+        "s4 codex  codex exec --sandbox read-only",
+        "s5 codex  codex exec --sandbox read-only",
         "⚠ gemini: no command in wfctl.json on origin/main; s2 left out of this run",
     ]
 
@@ -1410,7 +1414,7 @@ def test_groups_lists_a_custom_group_after_the_built_in_ones(repo: Path) -> None
 
     assert result.exit_code == 0, result.output
     assert result.output.splitlines() == [
-        "security     reviewing-security  s1 claude, s2 codex",
+        "security     reviewing-security  s1 claude, s2 codex, s3 s4 claude",
         "code         code-review         c1 c2 c3 claude",
         "money-rules  money-rules-review  m1 m2 claude",
     ]

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._review_output import roster
 from tests._review_refusals import refuses_cleanly
 from tests.test_review import commit, git, push_to_main, report, review_repo
 from tests.test_review_cli import run, runs
@@ -71,24 +72,22 @@ def override(repo: Path, group: str, **agents: dict[str, object]) -> None:
     ))
 
 
-def roster(lines: list[str]) -> list[str]:
-    """The reviewer lines, whatever is printed above them."""
-    at = next(i for i, line in enumerate(lines) if line.startswith("reports: "))
-    return [line for line in lines[at + 1:] if line[0] not in "⚠" and ": " not in line]
+def reviewers(output: str) -> list[str]:
+    return [line for line in roster(output) if not line.startswith("⚠")]
 
 
-def warnings(lines: list[str]) -> list[str]:
-    return [line for line in lines if line.startswith("⚠")]
+def warnings(output: str) -> list[str]:
+    return [line for line in output.splitlines() if line.startswith("⚠")]
 
 
 def record(tmp_path: Path, group: str = "code", number: int = 1) -> dict:
     return json.loads((runs(tmp_path, group) / f"{number:03d}" / "run.json").read_text())
 
 
-def start(group: str = "code") -> list[str]:
+def start(group: str = "code") -> str:
     result = run("review", "start", group)
     assert result.exit_code == 0, result.output
-    return result.output.splitlines()
+    return result.output
 
 
 FEWER = (
@@ -113,10 +112,10 @@ def test_a_branch_that_asks_for_fewer_reviewers_gets_the_trunks_count(
     trunk(tmp_path, repo, config(asks("code", claude=2)))
     branch(repo, config(asks("code", claude=1)), committed=committed)
 
-    lines = start()
+    output = start()
 
-    assert roster(lines) == ["c1 claude", "c2 claude"]
-    assert warnings(lines) == [FEWER]
+    assert reviewers(output) == ["c1 claude", "c2 claude"]
+    assert warnings(output) == [FEWER]
 
 
 def test_a_branch_cant_swap_the_trunks_reviewers_for_another_model(
@@ -127,13 +126,13 @@ def test_a_branch_cant_swap_the_trunks_reviewers_for_another_model(
     trunk(tmp_path, repo, config(asks("code", claude=2)))
     branch(repo, config(asks("code", codex=2), commands=CODEX))
 
-    lines = start()
+    output = start()
 
-    assert [line for line in roster(lines) if "claude" in line] == ["c3 claude", "c4 claude"]
+    assert [line for line in reviewers(output) if "claude" in line] == ["c3 claude", "c4 claude"]
     assert (
         "⚠ code: this branch would run 0 claude reviewers, but origin/main asks for 2, "
         "so origin/main's count replaces it"
-    ) in warnings(lines)
+    ) in warnings(output)
 
 
 def test_a_branch_can_add_a_reviewer_and_hears_nothing(tmp_path: Path, repo: Path) -> None:
@@ -141,10 +140,10 @@ def test_a_branch_can_add_a_reviewer_and_hears_nothing(tmp_path: Path, repo: Pat
     trunk(tmp_path, repo, config(asks("code", claude=2)))
     branch(repo, config(asks("code", claude=3)))
 
-    lines = start()
+    output = start()
 
-    assert roster(lines) == ["c1 claude", "c2 claude", "c3 claude"]
-    assert warnings(lines) == []
+    assert reviewers(output) == ["c1 claude", "c2 claude", "c3 claude"]
+    assert warnings(output) == []
 
 
 def test_an_approved_override_still_runs_the_smaller_panel(tmp_path: Path, repo: Path) -> None:
@@ -154,10 +153,10 @@ def test_an_approved_override_still_runs_the_smaller_panel(tmp_path: Path, repo:
     branch(repo, config(asks("code", claude=1)))
     override(repo, "code", claude={"count": 1})
 
-    lines = start()
+    output = start()
 
-    assert roster(lines) == ["c1 claude"]
-    assert warnings(lines) == [
+    assert reviewers(output) == ["c1 claude"]
+    assert warnings(output) == [
         FEWER,
         "⚠ code: 1 claude reviewer instead of 2 (branch override). "
         "Remove it with `wfctl config review code --unset -b`",
@@ -176,10 +175,10 @@ def test_a_trunk_that_lists_no_code_group_still_sets_wfctls_default(
         trunk(tmp_path, repo, on_trunk)
     branch(repo, config(asks("code", claude=1)))
 
-    lines = start()
+    output = start()
 
-    assert roster(lines) == ["c1 claude", "c2 claude", "c3 claude"]
-    assert warnings(lines) == [FEWER.replace("asks for 2", "asks for 3")]
+    assert reviewers(output) == ["c1 claude", "c2 claude", "c3 claude"]
+    assert warnings(output) == [FEWER.replace("asks for 2", "asks for 3")]
 
 
 # --- the rubric's name -------------------------------------------------------------
@@ -194,9 +193,9 @@ def test_a_branch_that_names_another_rubric_gets_the_trunks(
     trunk(tmp_path, repo, config(asks("code", claude=2)))
     branch(repo, config(asks("code", "quick-look", claude=2)), committed=committed)
 
-    lines = start()
+    output = start()
 
-    assert warnings(lines) == [OTHER_RUBRIC]
+    assert warnings(output) == [OTHER_RUBRIC]
     assert record(tmp_path)["skill"] == "code-review"
 
 
@@ -208,9 +207,9 @@ def test_the_run_record_keeps_each_replaced_setting_apart_from_the_overrides(
     trunk(tmp_path, repo, config(asks("code", claude=2)))
     branch(repo, config(asks("code", "quick-look", claude=1)))
 
-    lines = start()
+    output = start()
 
-    assert warnings(lines) == [FEWER, OTHER_RUBRIC]
+    assert warnings(output) == [FEWER, OTHER_RUBRIC]
     assert record(tmp_path)["replaced"] == [
         FEWER.removeprefix("⚠ "), OTHER_RUBRIC.removeprefix("⚠ "),
     ]
@@ -316,10 +315,10 @@ def test_a_group_the_trunk_added_later_runs_with_no_warning(
     if own is not None:
         commit(repo, "wfctl.json", own)
 
-    lines = start("security")
+    output = start("security")
 
-    assert roster(lines) == TRUNKS_FOUR
-    assert warnings(lines) == []
+    assert reviewers(output) == TRUNKS_FOUR
+    assert warnings(output) == []
     assert record(tmp_path, "security")["skill"] == "house-security"
     assert "replaced" not in record(tmp_path, "security")
 
@@ -346,10 +345,10 @@ def test_a_group_the_branch_removed_runs_with_a_warning(
     else:
         (repo / "wfctl.json").unlink()
 
-    lines = start("security")
+    output = start("security")
 
-    assert roster(lines) == TRUNKS_FOUR
-    assert warnings(lines) == [REMOVED]
+    assert reviewers(output) == TRUNKS_FOUR
+    assert warnings(output) == [REMOVED]
     assert record(tmp_path, "security")["replaced"] == [REMOVED.removeprefix("⚠ ")]
 
 
@@ -376,8 +375,8 @@ def test_an_old_file_wfctl_cant_read_leaves_the_removal_unknown(
         "left origin/main, so it can't tell whether the branch removed the group"
     )
 
-    lines = start("security")
+    output = start("security")
 
-    assert roster(lines) == TRUNKS_FOUR
-    assert warnings(lines) == [expected]
+    assert reviewers(output) == TRUNKS_FOUR
+    assert warnings(output) == [expected]
     assert record(tmp_path, "security")["replaced"] == [expected.removeprefix("⚠ ")]

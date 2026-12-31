@@ -1722,6 +1722,7 @@ def start(
     groups: Sequence[Group] = (),
     notes: dict[str, object] | None = None,
     overrides: Sequence[str] = (),
+    replaced: Sequence[str] = (),
     findings: FindingReader | None = None,
 ) -> Started:
     """Write the next run record for `group`, or nothing when it's up to date.
@@ -1762,6 +1763,10 @@ def start(
     `overrides` is the warning lines for the local overrides `group` already
     carries. The record keeps them, so a later override can't change what an
     earlier run says it ran.
+
+    `replaced` is the warning lines for the branch's settings that the trunk's
+    replaced. The record keeps them apart from `overrides`, since an entry
+    there means a person approved the change.
     """
     agent_dir = folders.state
     head = head_commit(repo_root, timeout)
@@ -1874,6 +1879,8 @@ def start(
             # `wfctl measure`. A value nobody gave is left out, never 0.
             **{name: v for name, v in (notes or {}).items() if v is not None},
         }
+        if replaced:
+            record["replaced"] = list(replaced)
         if overrides:
             record["overrides"] = list(overrides)
         if brief is not None:
