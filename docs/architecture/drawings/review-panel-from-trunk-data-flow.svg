@@ -100,14 +100,16 @@
   <path d="M225,335 H449" class="refused-edge"/>
   <text x="457" y="340" text-anchor="middle" class="refused-label">✗</text>
   <text x="337" y="318" text-anchor="middle" class="refused-label">edited rubric text</text>
-  <circle cx="290" cy="335" r="12" class="threat-caught"/>
-  <text x="290" y="339" text-anchor="middle" class="threat-code">T5</text>
-  <circle cx="317" cy="335" r="12" class="threat-caught"/>
-  <text x="317" y="339" text-anchor="middle" class="threat-code">T6</text>
-  <circle cx="344" cy="335" r="12" class="threat-caught"/>
-  <text x="344" y="339" text-anchor="middle" class="threat-code">T7</text>
-  <circle cx="371" cy="335" r="12" class="threat-caught"/>
-  <text x="371" y="339" text-anchor="middle" class="threat-code">T8</text>
+  <circle cx="276" cy="335" r="12" class="threat-caught"/>
+  <text x="276" y="339" text-anchor="middle" class="threat-code">T5</text>
+  <circle cx="303" cy="335" r="12" class="threat-caught"/>
+  <text x="303" y="339" text-anchor="middle" class="threat-code">T6</text>
+  <circle cx="330" cy="335" r="12" class="threat-caught"/>
+  <text x="330" y="339" text-anchor="middle" class="threat-code">T7</text>
+  <circle cx="357" cy="335" r="12" class="threat-caught"/>
+  <text x="357" y="339" text-anchor="middle" class="threat-code">T8</text>
+  <circle cx="384" cy="335" r="12" class="threat-caught"/>
+  <text x="384" y="339" text-anchor="middle" class="threat-code">T18</text>
   <path d="M885,165 H667" class="edge later" marker-end="url(#arrow)"/>
   <text x="776" y="146" text-anchor="middle" class="label">minimum panel, rubric name</text>
   <circle cx="763" cy="165" r="12" class="threat-accepted"/>
@@ -122,20 +124,32 @@
   <text x="776" y="309" text-anchor="middle" class="threat-code">L4</text>
   <path d="M885,385 H667" class="edge later" marker-end="url(#arrow)"/>
   <text x="776" y="366" text-anchor="middle" class="label">when the trunk has none</text>
-  <rect x="752" y="375" width="22" height="20" class="threat-let-through"/>
-  <text x="763" y="389" text-anchor="middle" class="threat-code">L5</text>
+  <rect x="698" y="375" width="22" height="20" class="threat-let-through"/>
+  <text x="709" y="389" text-anchor="middle" class="threat-code">L5</text>
+  <rect x="725" y="375" width="22" height="20" class="threat-let-through"/>
+  <text x="736" y="389" text-anchor="middle" class="threat-code">L8</text>
+  <circle cx="763" cy="385" r="12" class="threat-accepted"/>
+  <text x="763" y="389" text-anchor="middle" class="threat-code">E1</text>
   <circle cx="790" cy="385" r="12" class="threat-accepted"/>
-  <text x="790" y="389" text-anchor="middle" class="threat-code">E1</text>
+  <text x="790" y="389" text-anchor="middle" class="threat-code">T21</text>
+  <circle cx="817" cy="385" r="12" class="threat-accepted"/>
+  <text x="817" y="389" text-anchor="middle" class="threat-code">T22</text>
+  <circle cx="844" cy="385" r="12" class="threat-accepted"/>
+  <text x="844" y="389" text-anchor="middle" class="threat-code">T23</text>
   <path d="M640,440 V505 H883" class="edge" marker-end="url(#arrow)"/>
   <text x="766" y="462" text-anchor="middle" class="label"><tspan x="766" dy="0">settings or copy not trusted,</tspan><tspan x="766" dy="1.3em">or a required reviewer missing</tspan></text>
+  <circle cx="713" cy="505" r="12" class="threat-caught"/>
+  <text x="713" y="509" text-anchor="middle" class="threat-code">T9</text>
   <circle cx="740" cy="505" r="12" class="threat-caught"/>
-  <text x="740" y="509" text-anchor="middle" class="threat-code">T9</text>
+  <text x="740" y="509" text-anchor="middle" class="threat-code">T10</text>
   <circle cx="767" cy="505" r="12" class="threat-caught"/>
-  <text x="767" y="509" text-anchor="middle" class="threat-code">T10</text>
+  <text x="767" y="509" text-anchor="middle" class="threat-code">T11</text>
   <circle cx="794" cy="505" r="12" class="threat-caught"/>
-  <text x="794" y="509" text-anchor="middle" class="threat-code">T11</text>
+  <text x="794" y="509" text-anchor="middle" class="threat-code">T17</text>
   <circle cx="821" cy="505" r="12" class="threat-caught"/>
-  <text x="821" y="509" text-anchor="middle" class="threat-code">T17</text>
+  <text x="821" y="509" text-anchor="middle" class="threat-code">T19</text>
+  <circle cx="848" cy="505" r="12" class="threat-caught"/>
+  <text x="848" y="509" text-anchor="middle" class="threat-code">T20</text>
   <path d="M520,440 V498" class="edge" marker-end="url(#arrow)"/>
   <text x="510" y="474" text-anchor="end" class="label">saves the copy</text>
   <path d="M540,550 V618" class="edge later" marker-end="url(#arrow)"/>
