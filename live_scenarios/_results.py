@@ -894,7 +894,7 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
         own = {name: version for name in left_out if not (name in current and _all_here(counted[name][at]))
                and (version := _shared_version([run], name))}
         now.append(_by_variant(judge_run(run, current, versions=versions | own)))
-    saved = [_by_variant(judge_run(run)) for run in runs] if here else now
+    saved = [_by_variant(judge_run(run)) for run in runs]
     sources = [{name: _sources(own[name]) for name in names} for own in now]
     # One label is enough for a run whose variants all have the same one.
     same = all(len({source for source in own.values() if source}) < 2 for own in sources)
@@ -904,8 +904,9 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
         lines.append(f"{run.folder.name}: wfctl commit {run.record['commit']}" + (f", {label}" if label else ""))
     lines += _warnings(runs)
     lines += [f"  {run.folder.name}/{name}/{result.planned.attempt} has no result from the checks that both runs have"
-              for run, own in zip(runs, now, strict=True) for name in versions for result in own[name]
-              if result.recorded and not result.observed]
+              + (", and it failed with the ones it had" if had.result in (FAIL, KNOWN) else "")
+              for run, own, then in zip(runs, now, saved, strict=True) for name in versions
+              for result, had in zip(own[name], then[name], strict=True) if result.recorded and not result.observed]
     broken, pending = [], set()
     for name in names:
         if name in left_out:
