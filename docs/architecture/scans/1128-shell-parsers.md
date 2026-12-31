@@ -9,10 +9,10 @@ It builds on `1128-comparison.md` and repeats a measurement only where that file
 - Verdict: satisfied
 - Scope: four ways to use a parser, each with `shfmt`, Parable, and tree-sitter-bash, and the planned changes with no parser.
 - Commands: the 68 harmless commands the guard refused on this branch, three sets written by agents that hadn't seen the guard, and the older saved sets. They were only parsed or passed to the guard as input, and none was run.
-- Ran against: the guard at `238b04d7`, whose code matches the baseline at `c8b2bc82`, `shfmt` 3.15.0, Parable `9f7e1573`, and tree-sitter-bash 0.25.1.
+- Ran against: the guard at `238b04d7`, whose code matches the baseline at `c8b2bc82`, `shfmt` 3.15.0, Parable `9f7e1573`, and tree-sitter-bash 0.25.1. #1499's rules are trial copies, since that branch has no code yet.
 - Detail: the scripts and results are in the branch's state folder, under `parser-kit`.
 
-**We recommend not adopting a parser now.** A parser fixes how the guard reads a command, but the guard's rules cause most of the false refusals. With any of the three parsers and today's rules, the guard still refuses 64 of the 68 harmless commands.
+**We recommend not adopting a parser now.** A parser fixes how the guard reads a command, but the guard's rules cause most of the false refusals. With any of the three parsers and today's rules, the guard still refuses 64 of the 68 harmless commands. The maintainer agreed on 2026-12-31 to [adopt no parser for now](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8259729325).
 
 **Moving approvals to where they take effect helps more, and needs no parser.** If approvals and review settings enforced themselves, the guard would refuse 20 of the 68. The target is 34 or fewer. About 1,388 lines of the guard's code could go, and too little hand-written parsing would be left to justify a parser.
 
@@ -59,10 +59,14 @@ We replaced only the code that splits a command into words, and kept today's rul
 | --- | --- |
 | Today's guard | 68 |
 | Today's rules with `shfmt`, Parable, or tree-sitter-bash | 64 |
-| Today's guard with #1499's rule | 42 |
-| #1499's rule and any of the three parsers | 38 |
+| Today's guard with #1499's first rule | 42 |
+| #1499's first rule and any of the three parsers | 38 |
+| Today's guard with #1499's stricter rule | 47 |
+| #1499's stricter rule and any of the three parsers | 43 |
 
-A parser clears 4 commands, with or without #1499. The other 64 are refused because of what a rule concludes from words the guard already splits correctly. For example, the guard treats a file path in a variable as a possible command, and it treats the shared spec folder as another agent's worktree.
+#1499 has two rules because its plan review found commands that got past the first one. The stricter rule refuses those, and it's the one that branch now proposes, so the rest of this file uses it. That review isn't finished, so the rule can still change. We scored it with the fix proposed for the review's open blocker.
+
+A parser clears 4 commands, with either rule or neither. The other 64 are refused because of what a rule concludes from words the guard already splits correctly. For example, the guard treats a file path in a variable as a possible command, and it treats the shared spec folder as another agent's worktree.
 
 Swapping the parser also isn't a safe drop-in. Of the guard's 1,833 tests, 35 fail with `shfmt`, 43 with tree-sitter-bash, and 63 with Parable. We didn't sort those failures into real gaps and differences in our test adapters.
 
@@ -83,7 +87,7 @@ Three things explain most of the misses:
 2. **Parable and tree-sitter-bash don't read zsh.** They miss forms such as `>&! --dry-run`, where zsh writes to a file named `--dry-run` and runs the real command. `shfmt` reads zsh and catches them.
 3. **Parable doesn't say which characters were quoted.** Our adapter had to guess, and most of the misses that only Parable has come from that.
 
-Not every miss is dangerous. At least 5 of the 15 with `shfmt` are searches, a commit message, and dry runs that change nothing, and the guard's tests expect a refusal anyway. We haven't sorted the other 10, so treat them as real until someone does.
+Not every miss is dangerous. At least 5 of the 15 with `shfmt` are searches, a commit message, and dry runs that change nothing, and the guard's tests expect a refusal anyway. We haven't sorted the other 10, so treat them as real. Sorting them can wait until someone reconsiders this design.
 
 #### 4. `shfmt` is the strongest of the three parsers
 
@@ -108,7 +112,7 @@ The two guard modules hold 3,153 lines of definitions. These counts are upper li
 
 | Option | Removes at most | Adds | Harmless refused, of 68 |
 | --- | --- | --- | --- |
-| Replace only the word splitting | 201 lines | 79 lines of shared code and 128 - 207 to connect the parser | 64, or 38 with #1499 |
+| Replace only the word splitting | 201 lines | 79 lines of shared code and 128 - 207 to connect the parser | 64, or 43 with #1499 |
 | Mixed design with `shfmt` | 1,619 lines | 556 lines and a dependency | 30 |
 | Approvals and settings enforce themselves | 1,388 lines | Nothing in the guard. #1418's own cost isn't known | 20 |
 | The same, and the guard recognizes reads of the spec folder | 1,388 lines | Not designed | 9, estimated |
@@ -119,9 +123,9 @@ After approvals and settings move, 149 lines of hand-written splitting are left 
 
 #### 6. What we recommend for the parsing that's left
 
-1. **Finish #1499 as approved.** It takes the 68 down to 42 and needs no parser.
-2. **Design the spec folder step next.** It needs no parser, and an estimate puts #1499 and this step together at 31, under the target. Its trial breaks 12 existing tests, so the design has to settle those first.
-3. **Move approvals through #1418.** This removes the most custom parsing. When that design is written, it should say whether the guard's text rules can go, and what refuses a branch's own copy of wfctl.
+1. **Settle #1499's rule.** The stricter one takes the 68 down to 47 and needs no parser.
+2. **Design the spec folder step next.** It needs no parser. An estimate puts it at 58 on its own and at 36 with #1499, which is 2 over the target of 34. With #1499's first rule, the two would have reached 31. The trial also breaks 12 existing tests, so the design has to settle those first.
+3. **Move approvals through #1418.** This could remove the most custom parsing, but no design shows yet that it can. When that design is written, it should say whether the guard's text rules can go, and what refuses a branch's own copy of wfctl.
 4. **Add no custom parsing in the meantime.** We keep the parsing the guard has today only because each check still depends on it. The justification ends for each responsibility once its action enforces itself.
 5. **Come back to `shfmt` in two cases.** The first is that #1418 is rejected, or keeps the text rules. The second is that the worktree check starts needing parsing fixes again. In both cases, the design needs new rules, no newly missed commands, and a new unseen set.
 
@@ -132,6 +136,7 @@ We didn't choose Parable because it can't read zsh or report quoting, and it wou
 1. The 68 commands come from one branch that works on the guard itself, and the labels are our own reading. Other worktrees could look different.
 2. We chose the mixed design after seeing its results, so no set validates it.
 3. We didn't run anything on macOS.
+4. The figures for #1499 and the spec folder step come from trials, not from finished code.
 
 ### What would change this recommendation
 
@@ -143,10 +148,10 @@ We didn't choose Parable because it can't read zsh or report quoting, and it wou
 
 The kit is in the state folder that `wfctl state-dir --branch 1128-compare-guard-approaches` prints, under `parser-kit`. `1128-comparison.md` says which parsers to download. Run these from the repository:
 
-1. `run_options.sh` scores each design with each parser, and `run_steps.sh` scores the planned changes with no parser.
+1. `run_options.sh` scores each design with each parser, and `run_steps.sh` scores the planned changes with no parser. Both use #1499's first rule, and `run_strict.sh` repeats them with the stricter one.
 2. `mixed.py <reader>` scores the mixed design and counts newly missed commands. `new_misses.py <reader>` lists the older ones.
 3. `run_guard_tests.sh` runs the guard's tests with each parser.
 4. `lines.py` counts the code each design removes and adds.
 5. `startup.py` times each parser from a new process.
 
-The tree-sitter-bash adapter in this kit has one fix over the earlier one, which dropped variable names. That changed its result with #1499's rule from 64 to 38.
+The tree-sitter-bash adapter in this kit has one fix over the earlier one, which dropped variable names. That changed its result with #1499's first rule from 64 to 38.
