@@ -389,10 +389,11 @@ def _git_texts(files: Mapping[str, bytes]) -> Iterator[Text]:
             else:
                 yield from _contents(name, data, fixed=True)
         for name, data in indexes.items():
-            if _index_of(git_dir, name.removesuffix("idx") + "pack") == data:
-                yield Text(_decode(data), fixed=True, written="")
-            else:
-                yield from _contents(name, data, fixed=True)
+            # Git lists only what the index names, so another index could leave
+            # out an object that's in the pack.
+            if _index_of(git_dir, name.removesuffix("idx") + "pack") != data:
+                raise Unreadable(name)
+            yield Text(_decode(data), fixed=True, written="")
         if not {name.replace("/", "") for name in loose} <= seen:
             raise Unreadable("objects")
 
