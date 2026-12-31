@@ -98,9 +98,9 @@ It found one thing we hadn't: the design record `1384-private-sync-commits-on-re
 
 Since PR #1420, `opening-a-change` tells the agent to leave an issue open when a check can run only after the merge. We didn't test that rule here.
 
-#### 7. The question can't find what nobody recorded
+#### 7. The question can't find what only a handoff says
 
-The fourth case in finding 2 is the example. Only a session handoff says that the maintainer runs the production check by hand, and the question tells the agent not to open a handoff. That's why step 3 of the plan below fixes where a fact gets written, and not the question.
+The fourth case in finding 2 is the example. Only a session handoff says that the maintainer runs the production check by hand, and the question tells the agent not to open a handoff. A fact like that counts as never recorded. That's why step 3 of the plan below fixes where a fact gets written, and not the question.
 
 ### The question
 
