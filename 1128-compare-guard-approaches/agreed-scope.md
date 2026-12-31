@@ -31,12 +31,24 @@ In scope: choosing how the guard decides what to block, and the first step of ca
 
 ### Steps
 
-The work goes in steps, each with its own issue. Only step 1 is approved, up to an open PR.
+The work goes in steps, each with its own issue. The maintainer stopped step 1 on 2026-12-31 and paused every other change to the guard, step 2's design included, until the order of #1128 and #1418 is settled.
 
-1. **Files listed through a variable.** #1499 narrows the rule that mistakes paths such as `$K/a.txt` for a person-only command.
-2. **Another worktree.** The guard judges a command by the words the shell would run, and recognizes reads of the spec folder. It needs its own design. #1011 belongs here.
-3. **PRs, through #900.** Once wfctl opens and merges PRs itself, the guard has to refuse only the raw commands.
-4. **Approvals, through #1418.** Once each person-only command refuses to run without a person, the guard's text rules for it can go. The remaining #937 cases belong here: the guard tests for the forms in security run 015 pass without a hand-written list of commands that read their text again. So do the other false refusals of person-only commands, such as #802, #803, #804, #807, #938, and #981.
+Today's guard refuses all 68 harmless commands in the baseline (measured). Each projection below changes one thing on today's guard, and nothing in it is built:
+
+| Step | Still refused, of 68 | Status |
+| --- | --- | --- |
+| 1. Files listed through a variable (#1499) | 68 | Stopped. It delivers nothing |
+| 2. Another worktree, for reads of the spec folder | 58 (projection) | Paused |
+| 3. PRs (#900) | 66 at best (projection) | Not started |
+| 4. Approvals (#1418 designs it, #1425 builds it) | 22 (projection) | Not started |
+| Review settings, which no step covers yet | 66 (projection) | No owner for the approval part |
+
+Only step 4 can reach the target of 34. If the worktree, PR, review note, and review settings checks were all removed, 48 would still be refused. [The reassessment](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8259935249) has the method, the assumptions, and the options.
+
+1. **Files listed through a variable.** Stopped, with no change to the guard. #1499 tried to narrow the rule that mistakes paths such as `$K/a.txt` for a person-only command, and both plan reviews found a way past the new rule. [`closeout.md`](https://github.com/aamarin/wfctl/blob/1a9a5c0d3e99498aa121fca2a7c2d05c510b314f/1499-variable-file-paths/closeout.md) has the research and the test forms.
+2. **Another worktree.** The guard recognizes reads of the spec folder. It needs its own design, and 12 existing guard tests fail in the trial. #1011 belongs here.
+3. **PRs, through #900.** Once wfctl opens and merges PRs itself, the guard has to refuse only the raw commands. It still reads command text for those.
+4. **Approvals, through #1418 and #1425.** Once each person-only command refuses to run without a person, the guard's text rules for it can go. Removing them is part of this issue, since #1418 leaves the guard's matching out of its scope. The remaining #937 cases belong here: the guard tests for the forms in security run 015 pass without a hand-written list of commands that read their text again. So do the other false refusals of person-only commands, such as #802, #803, #804, #807, #938, and #981.
 
 Out of scope: patching another single form while this is open, which stays with its own issue.
 
@@ -54,6 +66,36 @@ Assumed: a parser can't close the class of run-time-built commands. A parser tha
 
 Any change has to hold in the main checkout and in a linked worktree, under attended and unattended runs. The agent can edit its own branch, so the check can't read its rules from the branch. If the parser or a list fails to load, that has to read as a refusal and not as success. `prompt-approves-person-commands.md` already lists forms it accepts as not caught, and an option can keep or narrow that list.
 
+### Architectural direction (2026-12-30)
+
+1. wfctl enforces a protected action where it takes effect whenever that's practical. This decision isn't reopened.
+2. Parable is no longer the preferred foundation for the whole guard. Retiring it doesn't mean we maintain our own shell parser indefinitely.
+3. wfctl owns its governance policies and approval rules. For reading shell syntax, we prefer established software wherever that's practical.
+4. Before anyone recommends more custom shell parsing, evidence has to show that existing software isn't enough.
+5. wfctl doesn't adopt a shell parser for now, as the parser evaluation recommends (decided 2026-12-31).
+
+### Evaluation before more custom shell parsing
+
+This evaluation comes before any custom shell parsing. It's part of this issue.
+
+1. Identify which of the guard's responsibilities still need to read shell commands after planned changes such as #1418 and #900.
+2. Determine which responsibilities can stop reading shell commands altogether.
+3. Evaluate existing parsers for the rest, including Parable, Tree-sitter Bash, and `shfmt`.
+4. Separate the problems caused by shell parsing from the ones caused by wfctl's governance rules.
+5. Compare the options on correctness, false refusals, missed protections, maintenance burden, licensing, portability, startup overhead, and integration complexity.
+6. For each viable option, identify how much of today's custom parsing code we could remove.
+
+The evaluation reuses the research merged in #1474 and #1482, and repeats a measurement only when more evidence is needed. [`1128-comparison.md`](https://github.com/aamarin/wfctl/blob/main/docs/architecture/scans/1128-comparison.md) already covers part of it:
+
+- **Items 3 and 5:** it compares the three parsers on agreement with Bash, time per decision, license, and distribution (finding 3).
+- **Item 4:** with `shfmt` in place of the guard's own word splitting and the rules unchanged, the guard refused 22 of 80 harmless commands, against 20 today. The rules caused those refusals, not the splitting (finding 3).
+- **Item 6:** it gives an upper limit of 1,078 of 2,478 lines removed for one design that checks how a command was launched (finding 4). It has no such figure for each parser.
+
+Limits:
+
+1. Adopting a parser or adding a dependency needs the maintainer's approval.
+2. A new research issue is filed only when a distinct deliverable needs one.
+
 ## Acceptance criteria
 
 The baseline is the 70 commands the guard refused, out of 1,193 shell calls, in the sessions on this issue's branch up to 2026-12-30. By our reading, 68 of them were harmless. The guard is the one on `main` at c8b2bc82.
@@ -63,7 +105,12 @@ The baseline is the 70 commands the guard refused, out of 1,193 shell calls, in 
 - [ ] The guard refuses at least 50% fewer harmless commands than the baseline, so at most 34 of the 68. Verified by running those 68 commands through the guard.
 - [ ] Every command the guard has to refuse, and refuses at the baseline, is still refused. Verified by the guard tests and the saved must-refuse sets.
 - [ ] Each step reports its results before and after the change on the same commands. Verified by reading each step's PR.
+- [ ] Each step that changes what the guard refuses is also tested on commands written by a person or an agent that hasn't seen the change. The number of commands fits the size of the change, and the results are reported separately from the 68-command baseline. Verified by reading each step's PR.
 - [ ] Results from other representative worktrees are reported when they're available, and each figure says whether it's measured or estimated. Verified by reading each step's PR.
+- [ ] A document says which of the guard's responsibilities belong to enforcement where the action takes effect, which to existing shell parsing software, and which to wfctl's own governance rules. Verified by reading it.
+- [ ] Any shell parsing that's still needed has a recommendation backed by evidence. Verified by the maintainer reading the evaluation.
+- [ ] Any custom parsing logic we keep or add has an explicit justification, with evidence that existing software isn't enough. Verified by the maintainer reading the evaluation.
+- [ ] The outcome keeps the existing protections and the original target of at most 34 of the 68 harmless refusals. Verified by the checks that the criteria above name for each.
 
 This issue stays open until all of these are met.
 
@@ -75,6 +122,8 @@ This issue stays open until all of these are met.
 - `docs/architecture/review-record-in-git-notes.md`: how CI reads review notes.
 
 ## Maintainer direction and implementation plan (2026-12-12)
+
+This plan is historical. "Architectural direction (2026-12-30)" above replaces it.
 
 We will evaluate a self-contained shell analyzer derived from Parable. We reuse the grammar, build our own command analyzer, and keep the guard policies in their existing owners. Dippy is an architectural reference, not a dependency. This selects option 1 as the first step, with options 2 and 3 retained for operations that static analysis cannot resolve. No new runtime package or separate parser product.
 
@@ -154,3 +203,12 @@ This adds evidence and a coordination point. It does not require #1424 to wait f
 2026-12-30: the maintainer retired the Parable direction, and each responsibility is now decided separately. No acceptance criterion changed ([decision](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8232839720), [merged research](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8234835891)).
 
 2026-12-30: the maintainer replaced the Parable acceptance criteria with outcomes for harmless refusals, existing protection, and measured results. The remaining #937 cases moved from a criterion here to step 4, and #1499 was approved as step 1.
+
+2026-12-30: the maintainer set the direction for shell parsing: prefer established software, and evaluate it before adding custom parsing beyond #1499. Four acceptance criteria were added, and no existing one changed ([decision](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8238114742)).
+
+2026-12-31: the maintainer added the criterion on commands written without seeing the change, decided not to adopt a shell parser for now, and approved the design of step 2 for reads of the spec folder. No existing criterion changed ([decision](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8259729325)).
+
+2026-12-31: the maintainer stopped #1499, which was step 1, so no projection for this issue counts on it anymore. No acceptance criterion changed ([outcome](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8259875695)).
+
+2026-12-31: the maintainer paused every remaining change to the guard, step 2's design included, until the order of #1128 and #1418 is settled. The steps now give each projection on its own against today's guard. No acceptance criterion changed ([reassessment](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8259935249)).
+
