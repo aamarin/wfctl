@@ -405,7 +405,7 @@ def judge(
                            _sum(kept["costs"]), source)
         ended = _from_record(kept)
     elif attempt is None:
-        return not_run(cannot_run or "it never started")
+        return not_run(cannot_run or (STILL_GOING if going else "it never started"))
     elif attempt.outcome is None:
         return not_run("the run ended before it saved an outcome")
     else:
