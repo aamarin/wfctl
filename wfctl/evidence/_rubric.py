@@ -351,11 +351,11 @@ class _Sources:
                         found.append((
                             refused, f"{rubric} leads to {what}. The link is in {_shown(where)}",
                         ))
-                    elif link.skill in self.copy:
-                        if link.skill not in reached:
-                            reached.append(link.skill)
-                        if skill == rubric and link.skill not in (rubric, *direct):
-                            direct.append(link.skill)
+                        continue
+                    if link.skill not in reached:
+                        reached.append(link.skill)
+                    if skill == rubric and link.skill not in (rubric, *direct):
+                        direct.append(link.skill)
         if found:
             refused, message = min(found, key=lambda each: each[0].rank)
             raise _error(refused, message)
@@ -591,11 +591,6 @@ def _where(skill: str, path: str) -> str:
     """A file's place in the skills folder. `path` is empty for a file beside
     the skills."""
     return f"{skill}/{path}" if path else skill
-
-
-def _plain(written: str) -> str:
-    """A path without the backslashes that Markdown needs."""
-    return written.replace("\\", "")
 
 
 def _paths(skill: str, where: str, text: str) -> Iterator[list[_Link]]:
