@@ -713,8 +713,8 @@ def test_a_cleared_failure_is_listed_and_does_not_block(here: Saved) -> None:
 
 def test_the_newest_checks_count_between_versions_that_saw_as_much(here: Saved) -> None:
     """An outdated result would come back once the evidence is gone."""
-    runs = [here.run(name, "good") for name in (BEFORE, AFTER)]
-    here.now("c", OPPOSITE)
+    runs = [here.run(name, "good", version="c") for name in (BEFORE, AFTER)]
+    here.now("b", OPPOSITE)
     for run in runs:
         here.says("recheck", run.folder.name)
         delete_evidence(run)

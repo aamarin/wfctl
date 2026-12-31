@@ -77,18 +77,17 @@ def _run(here: Saved, name: str, checks: dict[str, Check], rng: random.Random) -
     return run
 
 
-def _number(pattern: str, text: str) -> int:
-    found = re.search(pattern, text)
-    return int(found[1]) if found else 0
-
-
 def _failures_shown(out: str, run: str, name: str) -> int:
     """How many attempts a comparison counts or names as failed, without the ones
     whose failure it says was cleared."""
     block = out.partition(f"Scenario 5, {name[2:]}\n")[2].partition("\n\n")[0].partition("  kept\n")[2]
     counts = re.search(rf"^    {run}: (.*)$", block, re.M) or re.search(rf"^  {run} {name} kept: (.*)$", out, re.M)
-    # The counts of the checks that a run had before stand in brackets.
-    counted = _number(r"(\d+) fail(?!ed)", re.sub(r" \(.*", "", counts[1].replace(" (", "\n(", 1)) if counts else "")
+    text, inner = counts[1] if counts else "", ""
+    # What the older checks gave stands in brackets, which can hold others.
+    while text != inner:
+        text, inner = re.sub(r" \([^()]*\)", "", text), text
+    failing = re.search(r"(\d+) fail(?!ed)", text)
+    counted = int(failing[1]) if failing else 0
     own = [line for line in out.splitlines() if line.startswith(f"  {run}/{name}/")]
     cleared = sum(" kept: " in line and "It cleared the failure" in line for line in own)
     named = sum(" kept: the counts leave out its newest result, fail," in line or "it failed with other checks" in line for line in own)
