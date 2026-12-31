@@ -52,10 +52,13 @@ A model can't run if its program isn't on `PATH`, or if the trunk's `review.comm
 
 ### When the installed package can supply a skill
 
-Where the package is installed doesn't matter. wfctl reads two files that pip and uv write at install, and neither needs the network:
+Where the package is installed doesn't matter. wfctl reads three files from the metadata folder that pip and uv write at install, such as `wfctl-0.38.0.dist-info`. None of them needs the network:
 
 1. `direct_url.json` says where wfctl was installed from, and whether the install is editable. An install from a package index has no such file.
 2. `RECORD` lists every installed file with its hash, including `direct_url.json`.
+3. `INSTALLER` names the tool that installed wfctl. wfctl uses it only to choose the reinstall command, so a missing one doesn't stop a review.
+
+The metadata has to belong to the wfctl that's running. It does if its folder is beside the package's folder, or if it describes an editable install and the folder it names holds the running package. wfctl ignores any other copy's metadata.
 
 wfctl checks these in order, and the first failure means the package can't supply the skill:
 
@@ -67,6 +70,10 @@ wfctl checks these in order, and the first failure means the package can't suppl
 | The files are the installed ones | One of the skill's files is missing or doesn't match its hash. An editable install skips this check, since `RECORD` doesn't list its files |
 
 Paths are compared after symbolic links are followed. "The checkout" is the worktree under review, so a package built from another worktree isn't built from this branch.
+
+A package can also come from a Git repository on this machine, such as `git+file:///home/me/app/vendor/wfctl`. If that repository is in a folder inside the checkout, the source counts as inside it, whatever the commit is. If it's the checkout's own repository, only the commit decides.
+
+To check the commit, wfctl asks Git whether this repository has it. In a partial clone, Git would try to download a commit it doesn't have. That's why the check runs with Git's downloads off, inside `offline_git` in `wfctl/core/_paths.py`. A commit Git can't find that way is one this repository doesn't have.
 
 wfctl hashes the same bytes it copies, so a file can't change between the check and the copy. For an install that isn't editable, it copies only the files `RECORD` lists, and an extra file is ignored. It skips `__pycache__`, since pip lists compiled files there with no hash.
 

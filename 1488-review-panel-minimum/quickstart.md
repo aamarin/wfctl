@@ -27,5 +27,6 @@ The default branch is `dev`, `wfctl.json` has no `review` key, and Git ignores `
 This is the acceptance test for the predicted refusals in `research.md` R14. Use the consuming repository above, with no other wfctl on `PATH`. Until this branch merges, install from one of its commits wherever a message names the GitHub address.
 
 1. Create `.venv` in the checkout, and install wfctl into it with pip. Activate it, and start `code`. Three Claude reviewers run, on the package's rubric, with no new warning. Do the same with `uv pip install`.
-2. Add a line to the installed `code-review/SKILL.md` in `.venv`. Start `code` again. wfctl refuses, names the file, and gives the reinstall command. No run is written and no round is used. Run the command as printed, and the review starts.
-3. Clone wfctl into `vendor/wfctl`, and install it with `uv pip install ./vendor/wfctl`. `review start` refuses and names that folder. Run the printed command, and the review starts.
+2. Add a line to the installed `code-review/SKILL.md` in `.venv`. Start `code` again. wfctl refuses, names the file, and gives the reinstall command. No run is written and no round is used. Run the command as printed, and the review starts. Do this once with pip's install and once with uv's.
+3. Delete `RECORD` from the metadata folder of pip's install, and put text that isn't JSON in `direct_url.json` in uv's. Each time, `review start` refuses and gives two commands. Run both as printed, and the review starts.
+4. Clone wfctl into `vendor/wfctl`, and install it with `uv pip install ./vendor/wfctl`. `review start` refuses and names that folder. Run the printed command, and the review starts.

@@ -90,7 +90,7 @@ A repository that uses wfctl with its default settings sees no change in how its
 2. **Given** the same repository with skills from an older wfctl, **When** a review starts, **Then** it runs on the installed wfctl's rubric, and a warning names each skill that differs.
 3. **Given** a branch override approved before the upgrade, **When** a review starts, **Then** the override still applies.
 4. **Given** the same repository with wfctl installed in the checkout's `.venv` by uv or pip, **When** a review starts, **Then** it runs as in scenario 1, with no network access needed.
-5. **Given** the same repository, **When** a rubric file of the installed wfctl was changed, its metadata is missing, or that wfctl was built from the branch, **Then** `review start` refuses, says which, and gives the command that reinstalls it. Once the user runs it, the review starts.
+5. **Given** the same repository, **When** a rubric file of the installed wfctl was changed, its metadata is missing or damaged, or that wfctl was built from the branch, **Then** `review start` refuses, says which, and gives the commands that repair it. Once the user runs them, the review starts.
 
 ---
 
@@ -129,7 +129,8 @@ Rubrics:
 
 - **FR-008** (AC8): A group the trunk lists MUST use the rubric the trunk names.
 - **FR-009** (AC9, AC11): For those groups, each run MUST save a trusted copy of the rubric and the skills it points to, and MUST print its path. Nothing in the worktree may change that copy's text. A branch that changes a rubric on purpose MUST still be reviewable.
-- **FR-010** (AC12): The trusted copy MUST come from the trunk when it tracks the skill, and otherwise from the installed wfctl. If neither has the rubric, or a skill that its links lead to, `wfctl review start` MUST refuse. This covers a skill reached through another linked skill too, and a linked file that only the worktree has.- **FR-011** (AC9, AC10): If the worktree's copy of the rubric, or of a skill it links to directly, differs from the trusted one or is missing, `wfctl review start` MUST warn and name it. If they match, it MUST print no new warning. A file only the worktree has isn't a difference, since the reviewers aren't given it.
+- **FR-010** (AC12): The trusted copy MUST come from the trunk when it tracks the skill, and otherwise from the installed wfctl. If neither has the rubric, or a skill that its links lead to, `wfctl review start` MUST refuse. This covers a skill reached through another linked skill too, and a linked file that only the worktree has.
+- **FR-011** (AC9, AC10): If the worktree's copy of the rubric, or of a skill it links to directly, differs from the trusted one or is missing, `wfctl review start` MUST warn and name it. If they match, it MUST print no new warning. A file only the worktree has isn't a difference, since the reviewers aren't given it.
 - **FR-012** (AC13): A plugin's rubric MUST run with a warning and be recorded as unverified, in every group.
 - **FR-013** (AC12): A group only the branch lists MUST use the branch's rubric, and the run record MUST say so, unless the rubric comes from a plugin (FR-012).
 
@@ -141,8 +142,8 @@ Refusals and records:
 - **FR-017**: The output, the run record, and the documentation MUST present the saved copy and its hash as the instructions a run was given. They MUST NOT present them as proof that a reviewer followed those instructions.
 - **FR-018**: Reviewer commands MUST still come only from the trunk.
 - **FR-019**: The panel skill MUST give each reviewer the path `wfctl review start` printed, including a reviewer it asks a second time. If `wfctl review start` refuses during an unattended run, the skill MUST have the agent ask the user and hold the run.
-- **FR-021**: `docs/reference.md` and the release note MUST say when an installed wfctl can't supply the rubrics, and MUST give the command that reinstalls it. `docs/reference.md` MUST also say that a branch can choose an older wfctl, that this isn't a changed install, and where the maintainer sees it.
-- **FR-022** (AC12): An installed wfctl MUST be able to supply the copy wherever it's installed, without network access, if its install metadata backs it up. It MUST NOT supply a skill if the metadata is missing or can't be read, if it's an editable install inside the checkout under review, if its metadata names the checkout, or a commit of this repository that isn't on the trunk, as its source, or if one of the skill's files differs from the one that was installed. If no other trusted copy exists, the message MUST say which of these applies and how to fix it.
+- **FR-021**: `docs/reference.md` and the release note MUST say when an installed wfctl can't supply the rubrics, and MUST give the commands that repair it. `docs/reference.md` MUST also say that a branch can choose an older wfctl, that this isn't a changed install, and where the maintainer sees it.
+- **FR-022** (AC12): An installed wfctl MUST be able to supply the copy wherever it's installed, without network access, if its install metadata backs it up. It MUST NOT supply a skill if the metadata is missing, was changed, or can't be read, if it's an editable install inside the checkout under review, if its metadata names the checkout, a folder or file inside it, or a commit of this repository that isn't on the trunk, as its source, or if one of the skill's files differs from the one that was installed. If no other trusted copy exists, the message MUST say which of these applies and how to fix it.
 
 ## What the saved copy proves
 

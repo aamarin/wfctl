@@ -183,30 +183,50 @@
       "finding": "TR-025",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d31b8f183e0564872c3f07e1e145d1819f1cbf4c"
+      },
       "material": "yes",
-      "material_of": "8bbf2f03e73dc8843ee6ec77edca94e05da6ebe9"
+      "security": true
     },
     {
       "id": "testing-review.md/003/TR-026",
       "finding": "TR-026",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d31b8f183e0564872c3f07e1e145d1819f1cbf4c"
+      },
       "material": "yes",
-      "material_of": "c6a99275a7cf17ca7bd9868b307e348855b1ff0f"
+      "security": true
     },
     {
       "id": "testing-review.md/003/TR-027",
       "finding": "TR-027",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d31b8f183e0564872c3f07e1e145d1819f1cbf4c"
+      },
       "material": "yes",
-      "material_of": "d84e29ecba627b2a4a5d2dd0d82d0c12ad0c0fe9"
+      "security": true
     },
     {
       "id": "testing-review.md/003/TR-028",
       "finding": "TR-028",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 614e26ab031327600dbabbad12b3b904b7447d90"
+      },
       "material": "yes",
       "material_of": "f10a7466b4609157e16588c4cc7d4e156d10704c"
     },
@@ -215,6 +235,11 @@
       "finding": "TR-029",
       "severity": "major",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 5bddd30960364c7562ec3ed8d39607ddbe086ac8"
+      },
       "material": "yes",
       "material_of": "5372911b2339db76ea4fe215113579381b0e3d15"
     },
@@ -223,6 +248,11 @@
       "finding": "TR-030",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md d31b8f183e0564872c3f07e1e145d1819f1cbf4c"
+      },
       "material": "no",
       "material_of": "532591beb8aa7c876cc57ad5ae1388ee9a91d5cc"
     },
@@ -231,6 +261,11 @@
       "finding": "TR-031",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e0113ea0f22cff3a6676da293d11f649cb2665c7"
+      },
       "material": "no",
       "material_of": "9fa381b746bd8cecd1d69cba5da32842007fc391"
     }

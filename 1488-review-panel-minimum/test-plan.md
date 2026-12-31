@@ -8,12 +8,12 @@ Depth: full
 | Input | Identity |
 | --- | --- |
 | design.md | ffb4d2c4d15ebe951ab8cb94d97c087cc5ecef20 |
-| spec.md | 5e8fc47ac6a9365ca0b568d051b7687c4aae7a5b |
-| plan.md | 055a036b720c83c69ad1dac1b5a9365496ad5cd0 |
-| research.md | 458640c02cd8034ba49214ee575a525cd4211924 |
-| data-model.md | 0dc7cb7c221436b5774fdafbae2be5d859c3e33b |
-| quickstart.md | 58cb963b47866d4a2002057fc15c2e404d6b06e4 |
-| contracts/cli.md | 7e0abfc6499f60dbafb2020cd73d4100b1bd3e2e |
+| spec.md | 65cda9afbcbfc6cdec12283caa6d3e555f6fa04c |
+| plan.md | 349642a487aee04a824bf16a2dc2795202d47058 |
+| research.md | 54cceff80b9cf37593c7a24ee56bee81e38adab8 |
+| data-model.md | 62a0c3ab9312dce5e4a660008a7ccbbd491b351b |
+| quickstart.md | 3bcae1ba16f35d590aace5c4b25539a60ddcbf1e |
+| contracts/cli.md | 0cb322e7c29a53a483009bc532acf6758cffa14a |
 | agreed-scope.md | f7a5e3b53677ee180a2f5ca64f69363929309f00 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | docs/architecture/review-panel-from-trunk.md | 4ca47b08b9e3d18d378a5169b926bc7a90159a40 |
@@ -75,7 +75,7 @@ Each code in `Source`, such as T5, is a threat or an allowed form in `review-pan
 | O35 | FR-020, edge case 12 | A branch that never listed a group `main` lists runs `main`'s panel and rubric, with no warning | integration | planned | C48 |
 | O36 | FR-020, AC15 | A branch that removed a group `main` lists runs `main`'s panel and rubric. `review start` warns that the branch removed it, and the run record keeps the warning | integration | planned | C49, C50 |
 | O37 | review-panel-from-trunk, Decision; contracts/cli.md | Every refusal exits 1, writes no run, and uses no round | integration | planned | C8, C20, C22, C23, C24, C25, C29, C30, C31, C35, C51, C52, C53, C54, C56, C57, C59, C62, C68, C69, C75, C76 |
-| O38 | FR-010; review-panel-from-trunk, Decision | If the rubric leads to a skill with no trusted copy, directly or through another skill, `review start` refuses. The message names the skill and the file that holds the link | integration | planned | C52, C53 |
+| O38 | FR-010; review-panel-from-trunk, Decision | If the rubric leads to a skill with no trusted copy, directly or through another skill, `review start` refuses. The message names the skill and the file that holds the link | integration | planned | C52, C53, C76 |
 | O39 | data-model.md, "Which text is a link to a skill" | A path that isn't a link to a skill doesn't stop a review. A path into a skills folder only the worktree has does | integration | planned | C54 |
 | O40 | FR-010; data-model.md, "Trusted copy" | A skill the trunk tracks replaces the package's as a whole. `.agents/skills/` is used before `wfctl/agents/skills/`, and a symbolic link among a skill's other files is left out | integration | planned | C55, C60 |
 | O41 | data-model.md, "Trusted copy" | A skill the trunk tracks as a symbolic link, or a rubric it tracks with no `SKILL.md`, is refused, and the package's text isn't used | integration | planned | C59 |
@@ -92,9 +92,9 @@ Each code in `Source`, such as T5, is a threat or an allowed form in `review-pan
 | O52 | FR-004; data-model.md, "Required models" | A required model with no command on the trunk stops the review, and the message says so | integration | planned | C69 |
 | O53 | design.md, "MVP Scope" item 4; plan.md, "How `review start` changes" | `review groups`, `relay`, and `config review` still work in a clone whose trunk can't be trusted | integration | planned | C71 |
 | O54 | FR-022; User Story 4, scenario 4; L8 | A normal uv or pip install supplies the rubric wherever it is, with no warning and no network access | integration, walkthrough | planned | C74, C72 |
-| O55 | FR-021 | `docs/reference.md` says when an installed wfctl can't supply the rubrics and how to reinstall it, and says a branch can choose an older wfctl | unit | planned | C73 |
-| O56 | FR-022, SC-002, T18; User Story 4, scenario 5 | A package whose metadata names the checkout, or a commit of this repository that isn't on the trunk, never supplies the rubric. The message says which, and following it lets the review start | integration, walkthrough | planned | C75, C72 |
-| O57 | FR-022, SC-002, T19, T20; User Story 4, scenario 5 | A package with a changed or missing rubric file, or with missing or invalid metadata, never supplies that rubric. The message says which, and following it lets the review start | integration, walkthrough | planned | C76, C72 |
+| O55 | FR-021 | `docs/reference.md` and the release note say when an installed wfctl can't supply the rubrics and how to repair it. `docs/reference.md` also says a branch can choose an older wfctl | unit, walkthrough | planned | C73, C47 |
+| O56 | FR-022, SC-002, T18; User Story 4, scenario 5 | A package whose metadata names the checkout, a folder, file, or Git repository inside it, or a commit of this repository that isn't on the trunk, never supplies the rubric. The message says which, and following it lets the review start | integration, walkthrough | planned | C75, C78, C72 |
+| O57 | FR-022, SC-002, T19, T20; User Story 4, scenario 5 | A package with a changed or missing rubric file, or with missing or damaged metadata, never supplies that rubric. The message says which, and following it lets the review start | integration, walkthrough | planned | C76, C78, C72 |
 | O58 | FR-021, T21 | An older wfctl whose files match their hashes supplies the rubric, and the run record holds its version | integration | planned | C77 |
 
 ## Cases
@@ -109,7 +109,7 @@ Unless a row says otherwise, the trunk asks for two Claude reviewers, and the te
 4. The output is the message `contracts/cli.md` gives for that refusal.
 5. Once the test follows the printed fix, the same command starts the run as round 1.
 
-For the refusals about the installed wfctl, item 5 restores the package's files and metadata as the printed command would, since a test can't use the network. C72 runs the command as printed.
+For the refusals about the installed wfctl, item 5 restores the package's files and metadata as the printed commands would, since a test can't use the network. C78 checks the text of the commands, and C72 runs them as printed.
 
 A sign-off counts as a fix only where a case says so. If a message gives more than one fix, the test follows the first one it can run in a temporary repository.
 
@@ -138,12 +138,12 @@ A sign-off counts as a fix only where a case says so. If a message gives more th
 | C21 | new: the trunk names `agent-skills:review`. The run starts with a warning, the `rubric:` line gives `agent-skills:review`, and `run.json` marks the rubric unverified | O13, O49 | yes |
 | C22 | tests/test_review_cli.py::test_start_refuses_when_the_trunks_file_cannot_be_read, changed to use the shared helper | O14, O37 | |
 | C23 | new: `review.rounds` on the trunk is text, then a negative number. `review start` refuses cleanly and names the setting and the trunk | O14, O37 | yes |
-| C24 | new: the clone has no `origin/HEAD`, and the branch's `trunk` names its own local branch. `review start` refuses cleanly and prints the `git remote set-head` command | O14, O37 | yes |
+| C24 | new: the clone has no `origin/HEAD`, and the branch's `trunk` names another local branch, not the one under review. `review start` refuses cleanly and prints the `git remote set-head` command | O14, O37 | yes |
 | C25 | new: `origin` fetches only some branches. `review start` refuses cleanly and prints the `git config` command | O14, O37 | yes |
 | C26 | new: the branch asks for 1 with three kinds of trunk: no `wfctl.json`, one with no `review` key, and one that lists only another group. Each time three Claude reviewers run, with the warning | O14 | yes |
 | C27 | new: the branch lowers the count and changes the skill. Both warnings print, and `run.json` holds the same two in `replaced`, apart from `overrides` | O15 | yes |
 | C28 | new: one run whose rubric the trunk tracks and one whose rubric comes from the package. The first rubric matches the worktree's, and the second is edited there. `run.json` has the source `trunk` for the first and `package` for the second, and holds the path, hash, and what differs for each. The path is relative to the run's report folder and leads to the saved file, and the hash matches the saved folder | O16 | yes |
-| C29 | new: an editable wfctl runs from a folder inside the checkout, and the trunk doesn't track the skill. `review start` refuses cleanly, and the message names that folder. The review starts in three setups: the editable folder is outside the checkout, the folder is in the `main` checkout and the review runs in a linked worktree, and the trunk tracks every skill the rubric leads to. If the package doesn't ship the skill either, the message is the one for a skill nobody has | O17, O37 | yes |
+| C29 | new: an editable wfctl runs from a folder inside the checkout, and the trunk doesn't track the skill. `review start` refuses cleanly, and the message names that folder. It refuses the same way when the metadata names the folder through a symbolic link that's outside the checkout. The review starts in three setups: the editable folder is outside the checkout, the folder is in the `main` checkout and the review runs in a linked worktree, and the trunk tracks every skill the rubric leads to. If the package doesn't ship the skill either, the message is the one for a skill nobody has | O17, O37 | yes |
 | C30 | new: the trunk asks for 12 Claude reviewers. The branch's `wfctl.json` lists only 9 on another model, which is a valid file today. `review start` refuses cleanly and names the group, and `review groups`, `relay`, and `config review` refuse with the same message. With 8, all four work | O19, O37 | yes |
 | C31 | new: an approved override adds Codex and it isn't on `PATH`. `review start` refuses cleanly, and the message names the override and not `origin/main` | O20, O37 | yes |
 | C32 | new: the branch asks for 1, and all four commands use two reviewers. `config review --show-origin` names the trunk. It also names the trunk for a group the branch doesn't list, and `wfctl.json` for a built-in group neither file lists | O21 | yes |
@@ -161,7 +161,7 @@ A sign-off counts as a fix only where a case says so. If a message gives more th
 | C44 | walkthrough: the second one in `quickstart.md` | O28, O29, O30 | |
 | C45 | new: C7's setup, once with nothing to review and once at the round limit. Each prints today's message | O32 | |
 | C46 | new: `docs/reference.md` and the panel skill each say the saved copy doesn't show that a reviewer followed it | O33 | yes |
-| C47 | review: read each new line `review start` prints, `run.json`, and the documentation. None of them says the rubric was followed or verified | O33 | |
+| C47 | review: read each new line `review start` prints, `run.json`, and the documentation. None of them says the rubric was followed or verified. Then read `changes/1488.change.md`. It says when an installed wfctl can't supply the rubrics, and gives the commands that repair it. A test can't check this for good, since the release deletes the note | O33, O55 | |
 | C48 | new: the trunk adds an entry for `security` after the branch was cut. It has two Claude and two Codex reviewers, and names a rubric the trunk tracks in place of `reviewing-security`. The branch has no `wfctl.json`, and then one that lists only another group. The trunk's four run on the trunk's rubric, with no warning, and `run.json` has no `replaced` | O35 | yes |
 | C49 | new: the trunk and the merge base have C48's entry for `security`. The branch removes it three ways: a committed edit, an uncommitted one, and deleting `wfctl.json`. Each time the trunk's panel runs on the trunk's rubric, the warning prints, and `run.json` holds it in `replaced` | O36 | yes |
 | C50 | new: C48's branch merges the trunk and then removes the group. The warning prints | O36 | yes |
@@ -187,11 +187,12 @@ A sign-off counts as a fix only where a case says so. If a message gives more th
 | C70 | new: an override sets the Codex count in a group only the branch lists, and `codex` isn't on `PATH`. The run starts without it, with today's warning | O7 | |
 | C71 | new: `review groups` and `config review` show the panel, and `relay` accepts a report, in C24's clone and in C62's repository | O53 | |
 | C72 | walkthrough: the third one in `quickstart.md`, with a wfctl installed from this branch in the checkout's `.venv` | O54, O56, O57 | |
-| C73 | new: `docs/reference.md` gives the reasons an installed wfctl can't supply the rubrics and the reinstall command. It says a branch can choose an older wfctl, that this isn't a changed install, and that the PR diff and the run record show it | O55 | yes |
-| C74 | new: a normal install in the checkout's `.venv`, and then one outside it. Each has metadata in uv's form, in pip's form with a compiled file that has no hash, and with no `direct_url.json`, as from a package index. Network calls raise an error. Each time the review starts on the package's text, with no warning. An extra file that `RECORD` doesn't list is left out of the copy | O54 | yes |
-| C75 | new: the package's files match their hashes, and its source is one of three: a folder inside the checkout, a wheel inside it, and a commit on the branch that the trunk doesn't have. Each time `review start` refuses cleanly and names the source. The review starts when the source is a commit on the trunk, a commit this repository doesn't have, or a folder in another worktree | O56, O37 | yes |
-| C76 | new: the install is broken six ways: a rubric file is changed, one is deleted, `RECORD` is missing, `RECORD` has no hash for the file, `direct_url.json` isn't valid, and `RECORD` lists a `direct_url.json` that's gone. Each time `review start` refuses cleanly and gives that reason, and the text of the package isn't used. With a change only to a skill the rubric doesn't lead to, the review starts, and the copy leaves that skill out | O57, O37 | yes |
-| C77 | new: the installed wfctl is an older version whose files match their hashes. The review starts on its rubric, and `run.json` holds that version | O58 | |
+| C73 | new: `docs/reference.md` gives the reasons an installed wfctl can't supply the rubrics and the commands that repair it. It says a branch can choose an older wfctl, that this isn't a changed install, and that the PR diff and the run record show it | O55 | yes |
+| C74 | new: a normal install in the checkout's `.venv`, and then one outside it. Each has metadata in uv's form, in pip's form with a compiled file that has no hash, and with no `direct_url.json`, as from a package index. Network calls raise an error. Each time the review starts on the package's text, with no warning. An extra file that `RECORD` doesn't list is left out of the copy. In one more setup, the repository is a partial clone without the commit wfctl was installed from. The review starts, and Git never contacts `origin` | O54 | yes |
+| C75 | new: the package's files match their hashes, and its source is one of five: a folder inside the checkout, the same folder named through a symbolic link that's outside the checkout, a wheel inside it, a commit on the branch that the trunk doesn't have, and a separate Git repository in `vendor/wfctl`, at a commit the checkout's own repository doesn't have. Each time `review start` refuses cleanly and names the source. The review starts when the source is a commit on the trunk, even one named by the checkout's own `git+file` address, a commit this repository doesn't have, or a folder in another worktree | O56, O37 | yes |
+| C76 | new: the install is broken nine ways: a rubric file is changed, one is deleted, `RECORD` is missing, `RECORD` has no hash for the file, `direct_url.json` isn't valid, it's valid and its URL was changed, `RECORD` lists a `direct_url.json` that's gone, the running package has no metadata, and it has none while another wfctl on Python's path does. Each time `review start` refuses cleanly and gives that reason, and the text of the package isn't used. It also refuses cleanly when the changed file is in a skill the rubric links to. The link is a `../` path that doesn't end in `SKILL.md`, and the worktree has no copy of the skill. The message gives the reason about the changed file, and names the rubric, the skill, and the file with the link. With a change only to a skill the rubric doesn't lead to, the review starts, and the copy leaves that skill out | O57, O38, O37 | yes |
+| C77 | new: the installed wfctl is an older version whose files match their hashes. The review starts, the saved copy holds the older package's text, and `run.json` holds that version | O58 | yes |
+| C78 | new: the exact commands `review start` prints for an installed wfctl it can't use. With a damaged record, the first command deletes the metadata folder and the second names no commit, even if the metadata gives one. With no metadata folder, only the second prints. With no `INSTALLER`, the pip command prints if that Python has pip, and the uv command if it doesn't. With a changed file, an install pip made gets the pip command and one uv made gets the uv command, and each names the address and commit in the metadata. For a source in the checkout, the address names no commit, and the line about the project's settings prints. A path with a space is quoted | O56, O57 | yes |
 
 The new `rubric:` line moves the roster down by one, so tests that read the roster by its position change for that alone, C39 included.
 
@@ -216,7 +217,7 @@ If another existing test fails, compare what it expects with the obligations abo
 
 | Family | Applies |
 | --- | --- |
-| P1 text check misses alternate forms | C15, C33, C52, and C53 for both link forms, and C54 for paths that must not match. An absolute path isn't checked, as the design record says |
+| P1 text check misses alternate forms | C15, C33, C52, and C53 for both link forms, and C54 for paths that must not match. C29 and C75 for a folder named through a symbolic link. An absolute path isn't checked, as the design record says |
 | P2 silence reads as success | C7, C20, C22, C25, C52, C53, C63, C76 |
 | P3 presence stands in for the condition | C28: the hash is checked against the saved files, not only for being there. C47: a saved copy isn't presented as proof. C59: a rubric's folder with no usable `SKILL.md`. C75: a file that matches its hash can still be the branch's text |
 | P4 two components disagree | C32, C58 |

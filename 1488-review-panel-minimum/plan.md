@@ -61,7 +61,7 @@ wfctl/
 │   └── _folders.py       # builds the rubric/ path; is_private_report skips it
 ├── install/
 │   ├── __init__.py       # lazy exports
-│   └── _provenance.py    # also returns the package's folder, its files' saved hashes, and the source's path
+│   └── _provenance.py    # also returns the package's folder, its files' saved hashes, the source's path, and the installer's name
 └── agents/skills/
     ├── fanning-out-code-review/SKILL.md                    # step 4 of the order of work lists the edits
     ├── reviewing-security/SKILL.md                         # review start no longer reads the branch's trunk key
@@ -107,7 +107,7 @@ Each step commits its failing tests first, then its code.
    7. `threat-model.md`: the list of security controls names the reviewer minimum and the trusted rubric.
    8. `fanning-out-code-review`, dispatching a reviewer: if the `rubric:` line gives `<plugin>:<skill>`, the reviewer loads that skill from the plugin by its full name. The ban on a Skill named `code-review` stays, since a host can have its own command with that name.
 
-   `docs/reference.md` and the release note say when an installed wfctl can't supply the rubric, and give the command that reinstalls it. `docs/reference.md` also covers a branch that chooses an older wfctl (FR-021).
+   `docs/reference.md` and the release note say when an installed wfctl can't supply the rubric, and give the commands that repair it. `docs/reference.md` also covers a branch that chooses an older wfctl (FR-021).
 5. **The walkthroughs**, then the full checks.
 
 All five ship in one PR. Without step 3, a branch that can't rename a rubric could still edit it, and without step 4, reviewers wouldn't be given the saved copy.
@@ -159,6 +159,8 @@ Two material findings came from round 1 fixes: PR-036 from the fix for PR-014, a
 
 After round 2, the maintainer replaced one rule of the design on 2026-12-31. A normally installed wfctl can now supply the rubric wherever it's installed, if it passes the check in `research.md` R14. That follows from PR-042, and it doesn't change the answers above.
 
+After round 3, the count reached two again. All 11 findings came from that new rule, and the five MAJORs are material. The maintainer decided on 2026-12-31, in chat: fix all 11, then run one more review round, limited to the installed-package check, its tests, and its recovery commands. That round is the last one. If it leaves a material finding, the maintainer gets it with its consequences, and whether a failing test written first can settle it during implementation.
+
 ### PR-009
 
 - Round: 002, after PR-023
@@ -186,6 +188,28 @@ The count reached two again because the three fixes above are recorded one at a 
 5. **Tests that change.** C15 and C16.
 
 **Choice: continue.** A new finding of this kind in round 3 goes to the maintainer instead of a sixth fix.
+
+### PR-009, for the installed package
+
+- Round: 003, after PR-045
+
+Round 3 found four more cases of this kind (PR-045, PR-047, PR-048, and PR-050). The maintainer approved fixing them on 2026-12-31, in chat.
+
+1. **Outcome and binding decisions.** The same as above, for FR-021 and FR-022.
+2. **Why cases keep turning up.** The package rule was added after the comparison in round 2, so nobody had compared its rules with its cases.
+3. **What the earlier fixes assumed.** That the comparison still covered the plan. We went through every rule in the package section of `data-model.md`, R10 in `contracts/cli.md`, FR-021, and FR-022, and looked for the case that shows each one. The four findings name most of the gaps. Two more turned up: no case has a path with a space in a printed command, and none has a trunk commit named by the checkout's own Git address.
+4. **Alternatives.** A case for each rule would repeat the same setup. We complete C47, C75, C76, and C77, and add only C78, for the printed commands.
+5. **Tests that change.** Those five, and C72.
+
+**Choice: continue.** The comparison now covers the package rule too. The maintainer decides about any gap the last review still finds.
+
+### PR-009, before the last round 3 fix
+
+- Round: 003, after PR-045, PR-047, PR-048
+
+The count reached two again because the fixes above are recorded one at a time. The five answers are the same as above. PR-050 is the last gap that comparison named, and only C77 changes for it.
+
+**Choice: continue.**
 
 ### PR-019
 

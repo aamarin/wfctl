@@ -48,7 +48,7 @@ Every refusal follows the same four rules:
 | R7 | `review.rounds` on the trunk isn't valid | C23 |
 | R8 | A group has more than 20 reviewers | C30 |
 | R9 | The trunk tracks the rubric, or a skill it leads to, in a form wfctl can't use | C59 |
-| R10 | The installed wfctl has the skill, and its install metadata doesn't back it up | C29, C72, C74, C75, C76 |
+| R10 | The installed wfctl has the skill, and its install metadata doesn't back it up | C29, C72, C74, C75, C76, C78 |
 | R11 | Neither the trunk nor wfctl has the skill | C20, C52, C53, C54 |
 | R12 | A linked file is only in the worktree | C68 |
 | R13 | A required model has no command on the trunk | C69 |
@@ -107,23 +107,33 @@ R10 has five reasons. wfctl checks them in this order and prints the first one i
 
 | Reason | Text |
 | --- | --- |
-| The metadata is missing or can't be read | `this wfctl's install record is missing or can't be read` |
+| The metadata is missing, was changed, or can't be read | `this wfctl's install record is missing or damaged` |
 | An editable install inside the checkout | `this wfctl runs from source files in the checkout under review, at vendor/wfctl` |
 | Built from a folder or file inside the checkout | `this wfctl was built from the checkout under review, at vendor/wfctl` |
 | Built from a commit that this repository has and the trunk doesn't | `this wfctl was built from a1b2c3d, a commit that isn't on origin/main` |
 | One of the skill's files is missing or doesn't match its saved hash | `this wfctl's code-review/SKILL.md isn't the one that was installed` |
 
-The fix is one command, which reinstalls wfctl in the environment it runs from:
+The fix reinstalls wfctl in the environment it runs from. For the last four reasons, it's one command:
 
 ```text
   Reinstall wfctl from GitHub, or ask the user to sign off:
     uv pip install --reinstall-package wfctl --no-cache --python <python> git+https://github.com/aamarin/wfctl.git
 ```
 
-1. `<python>` is the full path of the Python that runs this wfctl. The command works in a project's `.venv` and in the environment `uv tool install` makes.
-2. If pip installed this wfctl, the command is `<python> -m pip install --force-reinstall --no-deps --no-cache-dir <address>`.
-3. For a changed file or a missing record, the address names the commit wfctl was installed from, if the metadata gives one. The project then keeps the version it chose.
-4. For the three reasons about the checkout, one more line prints: `If this project's settings install wfctl from there, have them name a release, or the next uv run brings it back.`
+If the install record is missing or damaged, the installer can fail on it. The user deletes the record first:
+
+```text
+  Delete wfctl's install record and reinstall wfctl from GitHub, or ask the user to sign off:
+    rm -r <site-packages>/wfctl-0.38.0.dist-info
+    uv pip install --reinstall-package wfctl --no-cache --python <python> git+https://github.com/aamarin/wfctl.git
+  This installs the newest wfctl. If this project uses another version, add @ and its tag to the end of the address.
+```
+
+1. `<python>` is the full path of the Python that runs this wfctl. The command works in a project's `.venv` and in the environment `uv tool install` makes. wfctl quotes each path for the shell.
+2. The `rm` line prints only if the running wfctl has a metadata folder.
+3. If `INSTALLER` says `uv`, the command is the one above. Otherwise, it's `<python> -m pip install --force-reinstall --no-deps --no-cache-dir <address>`. If that Python has no pip, it's the uv command.
+4. The address names a commit only when a file was changed or is missing, and the metadata gives one. It's then `git+<the address in the metadata>@<commit>`, so the project keeps its version. By then, the metadata and the source have passed their checks. For every other reason, the metadata can't be trusted or names the branch's own build, so the address is the one above.
+5. For the three reasons about the checkout, one more line prints: `If this project's settings install wfctl from there, have them name a release, or the next uv run brings it back.`
 
 R10 applies only to a skill the package ships. If the package doesn't ship it, R11 applies, since reinstalling wfctl wouldn't help.
 
