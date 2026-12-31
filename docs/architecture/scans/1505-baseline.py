@@ -233,6 +233,7 @@ def _from_records(records, shared: bool, merge: dict) -> dict:  # type: ignore[n
     # The records file keeps work from outside the enrollment, and `summarize`
     # leaves it out, so the counts made here leave it out too.
     enrolled = [(r.get("start"), r.get("end")) for r in by_kind["enrollment"]] or [(None, None)]
+    auto_approve = _auto_approve([e for e in by_kind["event"] if e["event"] == "mode"], enrolled)
     for kind in ("call", "prompt", "event"):
         by_kind[kind] = [r for r in by_kind[kind] if r.get("ts") and in_intervals(r["ts"], enrolled)]
     merged = when(merge["merged"])
@@ -295,7 +296,7 @@ def _from_records(records, shared: bool, merge: dict) -> dict:  # type: ignore[n
         "prompts_other": len(by_kind["prompt"]) - len(person) if calls else None,
         "authorizations": len(summary["outcome"]["authorizations"]),
         "sign_offs": sum(e["by"] == "person" for e in summary["outcome"]["sign_offs"]),
-        "auto_approve": any(e.get("auto_approve") for e in events if e["event"] == "mode"),
+        "auto_approve": auto_approve,
         "runs_completed": {g: sum(r["group"] == g for r in done) for g in PANEL},
         "runs_unfinished": len(runs) - len(done),
         "runs_recorded": len(known), "runs_no_material": len(known - raised),
@@ -323,6 +324,19 @@ def _from_records(records, shared: bool, merge: dict) -> dict:  # type: ignore[n
         "wfctl": sorted({i["version"] for i in summary["identity"]["installs"] if i.get("version")}),
         "skills": (summary["identity"]["skills"].get("value") or "")[:12],
     }
+
+
+def _auto_approve(modes: list[dict], enrolled: list[tuple[str | None, str | None]]) -> bool:
+    """Whether auto-approve was on at any time in the enrollment.
+
+    It stays on until an event turns it off, so the last event before an
+    interval says how the interval began."""
+    modes = sorted((m for m in modes if m.get("ts")), key=lambda m: when(m["ts"]))
+    for start, _ in enrolled:
+        before = [m for m in modes if start is not None and when(m["ts"]) < when(start)]
+        if before and before[-1].get("auto_approve"):
+            return True
+    return any(m.get("auto_approve") for m in modes if in_intervals(m["ts"], enrolled))
 
 
 def _defects(findings: list[dict]) -> list[list[dict]]:
