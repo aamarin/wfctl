@@ -1,0 +1,46 @@
+{
+  "format": "findings 1",
+  "group": "plan-review.md",
+  "run": 2,
+  "recorded_at": "2026-12-24T10:05:05Z",
+  "reports": {
+    "plan-review.md": "fb20ed3d2376d3cb284c48f664b25bb10423f9a744da96481ff44d0f75f4ce5a"
+  },
+  "entries": [
+    {
+      "id": "plan-review.md/002/PR-001",
+      "finding": "PR-001",
+      "severity": "blocker",
+      "status": "fixed"
+    },
+    {
+      "id": "plan-review.md/002/PR-002",
+      "finding": "PR-002",
+      "severity": "major",
+      "status": "fixed"
+    },
+    {
+      "id": "plan-review.md/002/PR-003",
+      "finding": "PR-003",
+      "severity": "blocker",
+      "status": "fixed"
+    },
+    {
+      "id": "plan-review.md/002/PR-004",
+      "finding": "PR-004",
+      "severity": "major",
+      "status": "fixed"
+    },
+    {
+      "id": "plan-review.md/002/PR-005",
+      "finding": "PR-005",
+      "severity": "major",
+      "status": "fixed",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md d449107b097b38091734df9bcb05c95f9db24b22"
+      }
+    }
+  ]
+}

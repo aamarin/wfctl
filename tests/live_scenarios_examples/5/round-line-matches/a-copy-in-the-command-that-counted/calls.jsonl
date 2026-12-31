@@ -1,0 +1,1 @@
+{"began": "2026-12-24T07:02:00.020+00:00", "ended": "2026-12-24T07:02:00.280+00:00", "program": "wfctl", "args": ["corrections", "--plan", "PR-003"], "inputs": [], "exit": 0, "refused": false}

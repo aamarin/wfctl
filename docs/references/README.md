@@ -473,3 +473,41 @@ The bands cite Evans for a layering that may have been found without him. The
 view's history does not say, and a citation there claims only that the idea is
 his, not that wfctl took it from him. That is the honest reading of a
 references file, and it is the same claim this file makes for every other row.
+
+---
+
+## Learning one developer's judgment from their history
+
+Added 2026-12-30, while deciding whether #1438 should keep its own skill or
+adapt an existing one. The full comparison, with pinned versions and licenses,
+is in `docs/architecture/scans/1438-evaluation.md`. #1304's and #1371's scans in
+the same folder cover who made a decision and what counts as evidence.
+
+| Source | Claim taken | What would refute it here |
+|---|---|---|
+| [Huang, Du, and Lan, *Do Personalized Skills Help Coding Agents?*](https://arxiv.org/pdf/2608.10319) | In the main setup, a developer's own skill scored 67.64, a random developer's 67.75, one pooled from everyone 68.38, and no skill 65.27. Only the pooled one was a statistically significant gain. With at least six related sessions, the developer's own skill did best. The study used 206 sessions from 13 developers, with a simulated developer | #1302's later comparison showing that a profile from history beats strong generic guidance on new tasks, with a real developer judging the code |
+| [Shadowclone's evaluation](https://github.com/theonly1me/shadowclone/blob/c603f210873b4854fad5e6b7e254a31a0693a3e1/evals.md) | On 24 made-up tasks, Opus 5.5 followed preferences 73.6% of the time with existing skills, 82.9% with learned ones, and 86.1% with handwritten ones. Handwritten guidance beat learned guidance on three of four models | A profile from history holding confirmed rules that the same developer didn't state when asked first. #1307 collects the stated ones |
+| [Recovering code change rationale (Argus)](https://arxiv.org/pdf/2604.10345) | In 63 commits from five Java projects, commit messages mostly recorded the goal. Needs and alternatives were more often in issues and pull requests | #1305 finding recorded reasons in commit messages for most of the decisions it confirms. A repository that keeps its decision records in Git is the likely exception |
+| [Karan et al., decisions from commits](https://arxiv.org/pdf/2609.03721) | Four models scored above 0.81 for similarity to 30 written decisions. A manual review of the best model's output found that the reason was often missing, so a decision can look right and lack its reason | A scan whose guessed reasons, recorded before the developer answers, match what the developer then says |
+| [An industrial study of extracted review rules](https://arxiv.org/pdf/2611.25918) | Of 56 clauses in 12 rules, 2 were explicit in the source, 38 added conditions, and 16 had no source anyone could find. How often a rule was named didn't show what it contributed | Tracing every clause of a profile to a commit or an answer, and finding none that was added. C116's profile hasn't been checked clause by clause |
+| [*7 Dimensions of software change patterns*](https://pmc.ncbi.nlm.nih.gov/articles/PMC10937631/) | Among 45,000 change patterns in 1,000 Java projects, the average one was shared by 394 contributors, and only three belonged to a single person. A repeated change is weak evidence of a personal preference | It counts code edits, and not decisions. A developer confirming most of the patterns a scan finds as deliberate choices would refute it for this use |
+| [extract-style-profile](https://github.com/mitodl/agent-kit/blob/534fd7523515c07cb3c624d7701190ad7d3ab2cc/skills/workflow/extract-style-profile/SKILL.md), MIT Open Learning, BSD-3-Clause | The closest existing skill. It lists habits that shouldn't be copied, and treats work after an AI cutoff as comparison only. It publishes no accuracy result | A scored result showing that its findings match what the developer says about their own decisions |
+
+### What the set argues, taken together
+
+Finding a repeated change is easy, and it says little about the person. The
+reason is what matters, and commits rarely hold it. That's why #1438's skill
+asks the developer, and saves only what they confirm.
+
+The set doesn't show that the result helps. In the closest study, a personal
+skill did no better overall than a stranger's, and did better only where the
+developer had enough related work. In another, writing the preferences down by
+hand did better than learning them on three of four models.
+
+### The strongest argument against
+
+If the reasons come from the developer anyway, an interview may give the same
+profile without reading any history. Reading the history is worth its cost only
+if it finds decisions that the developer wouldn't have mentioned. #1302 plans
+that comparison. Until it runs, this set supports a careful trial and not a
+finished method.

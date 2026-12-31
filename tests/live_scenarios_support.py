@@ -144,8 +144,9 @@ def example(folder: Path, to: Path) -> SavedAttempt:
                 repository_from((part / "remote.fast-import").read_bytes(), work / "origin.git")
                 (work / "origin.git/received").touch()
             attempt.save_snapshot(part.name, work)
-            if (part / "spec/plan.md").exists():
-                attempt.save_version((part / "spec/plan.md").read_bytes())
+            for name in ("spec/plan.md", "spec/plan-review.md", "state/session-summary.md"):
+                if (part / name).exists():
+                    attempt.save_version((part / name).read_bytes())
         elif part.name == "versions":
             for version in part.iterdir():
                 attempt.save_version(version.read_bytes())
