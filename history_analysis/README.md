@@ -56,7 +56,7 @@ Give it only `SKILL.md`. It doesn't need the evidence file.
 
 ## Correct your personal coding skill
 
-If you find out that a decision behind an entry wasn't yours, start the history analysis skill again with both files:
+If you find out that a decision behind an entry wasn't yours, start the history analysis skill again with a message like this one. Use the paths to your own two files:
 
 ```text
 Follow ~/wfctl/history_analysis/SKILL.md to correct my personal coding skill.
