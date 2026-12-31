@@ -230,11 +230,13 @@ def _from_records(records, shared: bool, merge: dict) -> dict:  # type: ignore[n
     by_kind = defaultdict(list)
     for (kind, _), record in records.by_id.items():
         by_kind[kind].append(record)
-    # The records file keeps work from outside the enrollment, and `summarize`
-    # leaves it out, so the counts made here leave it out too.
+    # The records file keeps work from outside the enrollment. `summarize` leaves
+    # it out of tokens, times, prompts, and events, so every time worked out here
+    # does too. Like `summarize`, this counts review runs, findings, and commits
+    # over the whole branch.
     enrolled = [(r.get("start"), r.get("end")) for r in by_kind["enrollment"]] or [(None, None)]
     auto_approve = _auto_approve([e for e in by_kind["event"] if e["event"] == "mode"], enrolled)
-    for kind in ("call", "prompt", "event"):
+    for kind in ("call", "prompt", "event", "review-run"):
         by_kind[kind] = [r for r in by_kind[kind] if r.get("ts") and in_intervals(r["ts"], enrolled)]
     merged = when(merge["merged"])
     calls = [c for c in by_kind["call"] if not c.get("measurement")]
@@ -331,7 +333,7 @@ def _auto_approve(modes: list[dict], enrolled: list[tuple[str | None, str | None
 
     It stays on until an event turns it off, so the last event before an
     interval says how the interval began."""
-    modes = sorted((m for m in modes if m.get("ts")), key=lambda m: when(m["ts"]))
+    modes = sorted((m for m in modes if m.get("ts")), key=lambda m: (when(m["ts"]), m.get("seq") or 0))
     for start, _ in enrolled:
         before = [m for m in modes if start is not None and when(m["ts"]) < when(start)]
         if before and before[-1].get("auto_approve"):
