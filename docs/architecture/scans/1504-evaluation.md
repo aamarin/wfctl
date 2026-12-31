@@ -16,6 +16,15 @@ The two records proposed earlier on this branch are withdrawn, because nothing t
 
 The red arrow is the gap no tool closes today: a changed file loads, and nobody is asked.
 
+### What the maintainer decided
+
+The maintainer accepted this evaluation on 2026-12-31, with four decisions:
+
+1. **The approach and the split of work are accepted,** including withdrawing both records.
+2. **The first use doesn't wait for #1513.** The developer follows the steps under "Trust" until then.
+3. **Delivery and research are separate.** #1504 delivers a usable skill. Whether it helps the developer is now #1518, on its own schedule.
+4. **Original criteria that #1504 no longer covers move to other issues,** and none is dropped. #1504 lists where each one went.
+
 ### Coverage
 
 | Row | What is checked | Status |
@@ -28,9 +37,9 @@ The red arrow is the gap no tool closes today: a changed file loads, and nobody 
 | F | Works in worktrees and subagents | Resolved, with one limit for project installs |
 | G | Works with existing installers | Resolved from documentation, and none was run (#1513) |
 | H | Can move to Codex and IBM Bob | Deferred: read in their documentation, and not tried |
-| I | Whether it needs its own approval and change check | Resolved: no, except for the maintainer's rule under "Trust" |
+| I | Whether it needs its own approval and change check | Resolved: no. Steps done by hand cover the gap under "Trust" until #1513 |
 | J | Which issue covers each responsibility | Resolved: "Who does what" |
-| K | How the first evaluation measures improvement | Resolved as a proposal, for the maintainer to approve |
+| K | How the first evaluation measures improvement | Deferred to #1518 by the maintainer |
 | L | Interactive questions, such as trusting a folder added with `--add-dir` | Deferred: the trials ran without a person to answer |
 
 ### Five ways to give an agent the skill
@@ -69,7 +78,9 @@ We used Claude Code 2.1.358 with Sonnet. The made-up skill had two preferences t
 3. **In a code review, the skill caused no false findings** in three runs on code that ignored both preferences.
 4. **A skill linked into a project also appeared in a linked worktree** that had no `.claude/skills` folder.
 
-These are small runs on one easy task, so they show that the skill loads and changes the code. They don't show that it makes code better, or that it's used as reliably in a long session. A first set of coding runs couldn't write files because the maintainer's own hooks were on, so we left it out. We ran the coding trials again without personal settings.
+These are small runs on one easy task, so they show that the skill loads and changes the code. They don't show that it makes code better, or that it's used as reliably in a long session.
+
+**The skill also works with the maintainer's normal settings.** The runs in the table left those settings out, so we ran the skill three more times with them on, and the agent followed both preferences and the project's rule each time. One of the maintainer's hooks holds the first file an agent writes until a writing skill is loaded. It held one write in each run, and then let it through. That hook reads the saved conversation. Our first set of runs had saving turned off, so the hook blocked every write, and we left that set out.
 
 ### Trust
 
@@ -84,7 +95,14 @@ Four separate questions were mixed together in the earlier proposal:
 | Did an installed skill change? | No | Nothing today, for any skill. #1513 |
 | May this project use it? | No | The agent's own settings. #1513 later |
 
-One rule of the maintainer's isn't met by existing tools. A changed skill should need a new approval, and today a changed file loads without asking. We propose that #1513 meets this rule for every private skill. Running the first evaluation before then is an exception that needs the maintainer's yes.
+One rule of the maintainer's isn't met by existing tools. A changed skill should need a new approval, and today a changed file loads without asking. #1513 covers that for every private skill. Until then, the maintainer approved these steps:
+
+1. The developer approves the exact text before it's used, and approves each intended revision.
+2. The skill sits in a private folder that holds nothing else.
+3. A separate copy of the approved text is kept outside that folder.
+4. The two copies are compared before each evaluation session (using `cmp`).
+
+A change made during a session could still go unnoticed, and the maintainer accepted that risk.
 
 ### Who does what
 
@@ -101,22 +119,20 @@ An independent agent reviewed this from #1442's side, since nobody works on that
 1. **#1442's criteria stay as they are.** Claude choosing the skill by its description isn't the same as loading it only at the steps where it applies, so these trials don't satisfy that criterion.
 2. **A sentence about personal guidance in a skill wfctl ships would break another criterion,** because every user would see it. After the trial, the developer can put one line in their own `~/.claude/CLAUDE.md` instead. That line should also say that the skill isn't a reason to raise review findings.
 
-What we can drop: the Coding profiles context, the four-outcome check, `wfctl personal-skill` commands, and a separate store for approvals. What waits until after the evaluation: shipping the analysis skill with wfctl, the guided setup, the progress display, and copying on and off dates.
+What we can drop: the Coding profiles context, the four-outcome check, `wfctl personal-skill` commands, and a separate store for approvals. What waits: shipping the analysis skill with wfctl, the guided setup, and the progress display (#1517), and recording when a project turned the skill on or off (#1513).
 
-### The first evaluation
+### The first use
 
 1. Finish #1500, so the generated file has the right name.
 2. Try the steps below in the chosen project with a made-up skill, to check the questions Claude Code asks.
 3. Run the analysis on the authorized source, and approve the exact text (#1305).
-4. Copy the skill to `<private folder>/.claude/skills/personal-coding-skill/SKILL.md`.
-5. Start a session with `claude --add-dir <private folder>`, and type `/personal-coding-skill` before design, coding, or refactoring. Type it again after `/clear` or a session restart.
+4. Copy the skill to `<private folder>/.claude/skills/personal-coding-skill/SKILL.md`, and keep the approved copy somewhere else.
+5. Compare the two copies.
+6. Start a session with `claude --add-dir <private folder>`, and type `/personal-coding-skill` before design, coding, or refactoring. Type it again after `/clear` or a session restart.
 
-We propose two measures:
+A session started without `--add-dir` doesn't have the skill.
 
-- **A blind comparison.** An agent does about five new tasks from the chosen project twice, with the skill and without it. The developer sees each pair in random order and says which one they'd rather maintain, and what they'd change. This is the main measure, since it tests the skill and little else.
-- **The delivery baseline.** For the first few real deliveries, count the developer's avoidable interventions and the rework after review, with #1505's definitions. A few deliveries can't prove a cause, so this only shows whether something got worse.
-
-If the chosen project is wfctl or PFMS, #1505's baseline has to end before the skill is turned on. That's the only dependency we found outside #1500 and #1305.
+**#1505's baseline is already in place.** It ended on 2026-12-31, before any personal coding skill was in use. So the only work that has to come first is #1500 and #1305.
 
 ### Findings
 
