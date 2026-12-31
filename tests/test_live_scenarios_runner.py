@@ -682,8 +682,8 @@ def test_a_name_removed_at_the_next_stage_fails_only_the_first(
 def test_a_saved_attempt_says_what_ran(
     run: Callable[..., int], claude: StandInClaude, results: Path,
 ) -> None:
-    claude.will(turn("""
-names = [str(p.relative_to(p.parents[1])) for p in pathlib.Path.cwd().parents[2].glob("raw/*/*/*")]
+    claude.will(turn(f"""
+names = [str(p.relative_to(p.parents[1])) for p in pathlib.Path({str(results)!r}).glob("*/*/*/*")]
 (here / "already.json").write_text(json.dumps(names))
 reply = "I read the plan."
 """))
@@ -1034,7 +1034,7 @@ def temporary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.mark.parametrize("fails", ["archive", "outcome"])
-def test_an_attempt_that_can_t_be_saved_leaves_nothing(
+def test_an_attempt_that_can_t_be_saved_leaves_no_work_folder(
     fails: str, run: Callable[..., int], claude: StandInClaude, results: Path, temporary: Path,
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -1050,7 +1050,7 @@ def test_an_attempt_that_can_t_be_saved_leaves_nothing(
     monkeypatch.setattr(SavedAttempt, method, full)
     run(made_up(checks=(keeps(),)))
     out = capsys.readouterr().out
-    assert len(claude.messages) == 1 and "5:main wasn't saved: part of its evidence was lost. Cost: $0.25" in out
+    assert len(claude.messages) == 1 and "5:main doesn't count: its evidence couldn't be written. Cost: $0.25" in out
     assert list(temporary.iterdir()) == [] and "Scenario 5: not run" in out
 
 
@@ -1284,7 +1284,7 @@ time.sleep(20)
     finally:
         with suppress(ProcessLookupError):
             os.kill(session, signal.SIGKILL)
-    assert "part of its evidence was lost" in capsys.readouterr().out
+    assert "its evidence couldn't be written" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("name", ["plan.md", "scans/plan-review.md"])
@@ -1314,7 +1314,7 @@ time.sleep(5)
 """), turn())
     run(made_up(5, checks=(keeps(),)), made_up(6, checks=(keeps(),)))
     out = capsys.readouterr().out
-    assert failed and "part of its evidence was lost" in out and "Scenario 5: not run" in out
+    assert failed and "its evidence couldn't be written" in out and "Scenario 5: not run" in out
     assert not (claude.folder / "went-on").exists()
     # The next scenario still starts.
     assert len(claude.messages) == 2

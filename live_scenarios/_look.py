@@ -70,36 +70,6 @@ def look(attempt: SavedAttempt, checks: Iterable[Check]) -> list[dict[str, Any]]
     return seen
 
 
-# What a removal can change that counts. The evidence's own words differ whenever
-# they quoted the secret.
-_COMPARED = ("found", "chance", "answers", "calls")
-
-
-def changed_by_removal(raw: Iterable[Mapping[str, Any]], clean: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """What to save of a look at the clean copy. A check that found something
-    else in the raw files waits for a person, since the marker can hide what it
-    needs, and it would then give a pass by itself."""
-    before = {one["check"]: one for one in raw}
-    return [dict(one) if _same(before.get(one["check"]), one) else {
-        **one, "found": "needs a person", "evidence": "text that was removed changed what this check finds",
-        "chance": "", "why": "", "answers": ["pass", "wrong"],
-    } for one in clean]
-
-
-def _same(before: Mapping[str, Any] | None, after: Mapping[str, Any]) -> bool:
-    return (before is not None and BROKE not in (before["found"], after["found"])
-            and all(before[key] == after[key] for key in _COMPARED))
-
-
-def look_again(attempt: SavedAttempt, checks: Iterable[Check]) -> list[dict[str, Any]]:
-    """Look at a stored attempt. The raw files are gone, so after a removal each
-    check is compared with its first saved step, which holds what they showed."""
-    seen = look(attempt, checks)
-    if not (attempt.outcome or {}).get("removed"):
-        return seen
-    return changed_by_removal([own[0] for own in attempt.steps().values()], seen)
-
-
 def _takes(found: Finding, chance: str) -> tuple[str, ...]:
     if found.kind == "needs a person":
         return found.answers + (("no-chance",) if chance == UNCLEAR else ())
@@ -161,8 +131,7 @@ def _did(call: ToolCall, found: Finding) -> bool:
 
 
 def shown(refused: Mapping[str, Any]) -> str:
-    """A refused call as a report shows it. The saved text is whole, since a cut
-    before the search could leave a piece of a secret."""
+    """A refused call as a report shows it. The evidence keeps the whole text."""
     text, tool = str(refused["text"]), f"{refused['tool']}("
     return f"{tool}{text[len(tool):-1][:200]})" if text.startswith(tool) else text
 

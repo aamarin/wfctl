@@ -399,8 +399,7 @@ def _live_scenarios_find_no_real_login(
     """Give each live scenario test a made-up login and stand-ins for `claude`
     and `gh`.
 
-    The runner reads every login on the machine and gives one to the session. A
-    test that forgot to replace them handed the developer's own login to the
+    The runner gives a login on the machine to the session. A test that forgot to replace them handed the developer's own login to the
     stand-in, which writes its environment to a file (#1432)."""
     if not request.module.__name__.rpartition(".")[2].startswith("test_live_scenarios"):
         return

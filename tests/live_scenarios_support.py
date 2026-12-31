@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import random
+import re
 import shutil
 import string
 import subprocess
@@ -21,7 +22,6 @@ import pytest
 from live_scenarios import _cli, _runner
 from live_scenarios._attempt import SavedAttempt
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
-from live_scenarios._secrets import _SECRET_NAME
 from live_scenarios.fixtures._repository import Repository
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -277,59 +277,27 @@ def claude_login(folder: Path, **more: Any) -> dict[str, str]:
     return values
 
 
-# The stand-in `gh`. It answers the two questions the runner asks, and logs
-# what it was started with.
-_GH = '''#!{python}
-import json, os, pathlib, sys
-
-here = pathlib.Path(__file__).resolve().parent
-args, will = sys.argv[1:], json.loads((here / "gh.json").read_text())
-with (here / "gh.jsonl").open("a") as out:
-    out.write(json.dumps({{"args": args, "env": dict(os.environ)}}) + "\\n")
-if args[:2] == ["auth", "token"] and will["token"]:
-    print(will["token"])
-elif args[:2] == ["repo", "view"] and args[2].removeprefix("github.com/") in will["repositories"]:
-    print(json.dumps({{"visibility": will["repositories"][args[2].removeprefix("github.com/")]}}))
-else:
-    sys.exit("gh: no answer")
-'''
+# A variable with a name like this can hold a login of whoever runs the tests.
+_SECRET_NAME = re.compile("TOKEN|KEY|SECRET|PASSW|PASSPHRASE|CREDENTIAL|AUTH|COOKIE", re.I)
 
 
-class StandInGh:
-    """A `gh` in a folder of its own, for a test to put on `PATH`."""
-
-    def __init__(self, folder: Path) -> None:
-        self.folder = folder
-        folder.mkdir(parents=True)
-        program = folder / "gh"
-        program.write_text(_GH.format(python=sys.executable))
-        program.chmod(0o755)
-        self.will()
-
-    def will(self, token: str | None = None, **repositories: str) -> None:
-        """Set the saved login it prints, and what it says each repository is."""
-        (self.folder / "gh.json").write_text(json.dumps({"token": token, "repositories": repositories}))
-
-    @property
-    def calls(self) -> list[dict[str, Any]]:
-        log = self.folder / "gh.jsonl"
-        return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
-
-
-def isolate(folder: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[StandInClaude, StandInGh, dict[str, str]]:
+def isolate(folder: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[StandInClaude, dict[str, str]]:
     """Give a run the stand-ins and a made-up login, and none of the logins of
-    whoever runs the tests. The runner reads every login it can find."""
+    whoever runs the tests."""
     for name in list(os.environ):
         if _SECRET_NAME.search(name) or name.startswith(("CLAUDE", "GH_")):
             monkeypatch.delenv(name)
-    claude, gh = StandInClaude(folder / "stand-in"), StandInGh(folder / "stand-in-gh")
-    monkeypatch.setenv("PATH", os.pathsep.join([str(claude.folder), str(gh.folder), os.environ["PATH"]]))
+    claude, gh = StandInClaude(folder / "stand-in"), folder / "stand-in-gh/gh"
+    gh.parent.mkdir()
+    gh.write_text("#!/bin/sh\necho 'gh: no answer' >&2\nexit 1\n")
+    gh.chmod(0o755)
+    monkeypatch.setenv("PATH", os.pathsep.join([str(claude.folder), str(gh.parent), os.environ["PATH"]]))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(folder / "login"))
     monkeypatch.setenv("GH_CONFIG_DIR", str(folder / "gh-login"))
     # Both are where a lookup goes when neither of those is set.
     monkeypatch.setenv("HOME", str(folder / "their-home"))
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
-    return claude, gh, claude_login(folder / "login")
+    return claude, claude_login(folder / "login")
 
 
 def without_program(folder: Path, name: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -371,11 +339,10 @@ SECRET = made_up("zq", 40)
 
 @dataclass
 class Run:
-    """A maintainer's machine, with a state folder that nothing pushes."""
+    """A maintainer's machine."""
 
     folder: Path
     claude: StandInClaude
-    gh: StandInGh
     login: dict[str, str]
     patch: pytest.MonkeyPatch
     capsys: pytest.CaptureFixture[str]
@@ -409,28 +376,21 @@ class Run:
         return SavedAttempt(found[0].parent)
 
     @property
-    def stored(self) -> list[str]:
-        """Each file in the synced folder, inside the run's own."""
-        return sorted(str(path.relative_to(self.results)).partition("/")[2]
-                      for path in self.results.rglob("*") if path.is_file())
-
-    @property
     def left(self) -> list[Path]:
         """What's left of the runner's temporary folders."""
         return list((self.folder / "temporary").iterdir())
 
-    def not_stored(self, reason: str, words: str) -> dict[str, Any]:
-        """Check that only the run's record is left of its one attempt, and give
-        what the record says."""
-        assert self.stored == ["run.json"] and self.left == []
+    def not_whole(self, reason: str, words: str) -> dict[str, Any]:
+        """Check that the run says why its one attempt doesn't count, and give
+        what its record says."""
         (kept,) = self.record["attempts"].values()
         assert kept.keys() == {"started", "reason", "cost"} and kept["reason"] == reason
-        assert f"wasn't saved: {words}" in self.out
+        assert f"doesn't count: {words}" in self.out and self.left == []
         found: dict[str, Any] = kept
         return found
 
 
-def set_up(folder: Path, patch: pytest.MonkeyPatch) -> tuple[StandInClaude, StandInGh, dict[str, str]]:
+def set_up(folder: Path, patch: pytest.MonkeyPatch) -> tuple[StandInClaude, dict[str, str]]:
     (folder / "temporary").mkdir(exist_ok=True)
     patch.setattr("tempfile.tempdir", str(folder / "temporary"))
     patch.setattr(_cli, "results_root", lambda: folder / "state/.live-scenarios")

@@ -40,6 +40,7 @@ damaged.write_bytes(b"not a Git object")
 """))
     run(scenario())
     left = {name: base64.b64decode(data) for name, data in json.loads((run.claude.folder / "left.json").read_text()).items()}
-    after = run.attempt.after(1).repo
+    attempt = run.attempt
+    after = attempt.after(1).repo
     assert {name: (after / name).read_bytes() if (after / name).exists() else None for name in left} == left
-    assert run.attempt.tool_calls[0].result == "\x1b[32mall good\x1b[m"
+    assert attempt.tool_calls[0].result == "\x1b[32mall good\x1b[m"

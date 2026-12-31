@@ -10,20 +10,7 @@ You need Claude Code 2.1.259 or later, signed in as you normally use it. An earl
 
 You also need Linux and `strace` (on Debian or Ubuntu, `sudo apt install strace`). The runner starts each session under it to record every `wfctl` command the session starts, including one inside a script. Without it, the command stops before it builds anything. The same goes for `pkill`, which comes with `procps` on Debian and Ubuntu.
 
-The last program you need is gitleaks 8.30.1, which searches the results for secrets. This installs it for your account only, and stops if the download isn't the one we tested:
-
-```bash
-folder=$(mktemp -d) && curl -fsSL -o "$folder/gitleaks.tar.gz" \
-  https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz &&
-  echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $folder/gitleaks.tar.gz" | sha256sum -c &&
-  tar -xzf "$folder/gitleaks.tar.gz" -C "$folder" gitleaks && install -D "$folder/gitleaks" ~/.local/bin/gitleaks
-```
-
-A run also doesn't start in these cases:
-
-1. gitleaks misses a made-up token.
-2. Your Claude login has less than an hour left, or a login file can't be read.
-3. The state folder can be pushed somewhere that GitHub doesn't report as private. An SSH host alias counts as unknown, since the runner can't tell where it leads.
+A run also doesn't start if your Claude login has less than an hour left, or if its file can't be read.
 
 ## See the plan
 
@@ -33,7 +20,7 @@ Run this from the repository root:
 uv run python -m live_scenarios run 5
 ```
 
-It installs the commit you're testing in a temporary folder, builds the scenario's repository, and checks that it starts in the right state. Then it prints the commit, the model, each session with its spending cap, the total cap, and where the results can be pushed. A cap is approximate, since a session can finish the request that crosses it.
+It installs the commit you're testing in a temporary folder, builds the scenario's repository, and checks that it starts in the right state. Then it prints the commit, the model, each session with its spending cap, and the total cap. A cap is approximate, since a session can finish the request that crosses it.
 
 To name what runs, use a number, a number and a variant such as `10:thanks`, or `all`, which runs all twelve. `10:all` runs every variant of scenario 10. To test another commit, add `--rev <commit>`. The commit needs a `uv.lock`, since the run installs the versions it lists. The run tests committed code only, and the plan warns you when `wfctl/` has uncommitted edits. If the commit can't build a scenario, or the agent couldn't read what the work is for, the plan says that the scenario won't run.
 
@@ -102,44 +89,6 @@ A heading in a block of code doesn't start a new part of the plan. If the agent 
 A session starts with an empty home folder, so your own Claude settings and skills don't reach it. A run warns when a session listed a skill from a plugin or from that home folder, since it could change what the agent does. It also warns when the home folder has its own copy of a skill the repository installs, since Claude Code uses that copy. Claude Code's own commands don't cause a warning.
 
 An agent can still open your files by their full path, so don't commit a transcript or paste one into an issue.
-
-### What is removed before results are saved
-
-The results go in wfctl's state folder, which can be pushed with nobody looking first. A run collects each attempt in a private temporary folder, removes the secrets it finds, and searches the clean copy again. Only that copy is saved, and the temporary folder is deleted.
-
-Each secret becomes a marker such as `REMOVED-SECRET-GH_TOKEN`. The run looks for:
-
-1. Your Claude login, your GitHub login, and the value of any variable whose name suggests a secret, such as `SERVICE_KEY`. It finds each one as plain text and in common encodings, such as base64, even when line breaks split it.
-2. Any piece of a Claude or GitHub login with 16 or more characters. Encoded, a piece needs 20 characters of base64 or 28 of hexadecimal, with or without spaces between them.
-3. The token formats gitleaks knows, whatever comes after the token.
-
-gitleaks can skip a text without an error. So each search ends with a made-up token, and nothing is saved if gitleaks doesn't report it. This shows that gitleaks read to the end, and not that it found every secret.
-
-Some output can hide a token from both searches, because a color code or a word diff's mark can be in the middle of the token. If a transcript has such output, the run leaves out that whole output and puts `REMOVED-UNSEARCHABLE-OUTPUT` in its place. The command and everything around it stay. A session gets settings that turn color off, so this only happens when a command asks for color, as `git diff --color-words` does, or prints a code itself.
-
-Compiled Python files and the lists that Git keeps to work faster, such as its index, aren't saved, since a program can make them again and no check reads them. The run searches every file it does save, and a file's name or folder never makes it skip one.
-
-If a removal changes what a check finds, the check waits for the maintainer, now and on every recheck.
-
-Sometimes nothing from an attempt is saved. The report then gives the reason and the cost:
-
-1. A secret is in the test repository's Git history, or in the name of a branch or a file.
-2. The search couldn't finish, or it couldn't open a file, such as a `.zip` the agent made or a Git pack with an index Git wouldn't make.
-3. The second search still found a secret.
-4. A file other than a transcript has output that can hide a token, such as a log the agent saved in color. A check reads those files whole, so the run can't leave out only a part. An image or a program can also have bytes that look like a color code, so an attempt where the agent made one is often not saved.
-5. The files couldn't be collected or saved, or the first session couldn't be set up.
-
-### What can still get through
-
-1. A secret the agent split, encrypted, or rewrote, such as one it reversed or printed with a space after every 8 characters.
-2. A token in a format gitleaks doesn't know, when the run has no value to compare it with.
-3. A piece of a login that's shorter than that, such as in a hex dump with fewer than 14 bytes on each line.
-4. A login in an encoding the run doesn't look for, such as base32 or the output of `od -c`, `od -x`, `xxd -i`, or `hexdump` with no option.
-5. Any piece of another secret. Only its whole value is removed, so an encoded one gets through in a hex dump, or when a listing or a diff puts text in front of each of its lines.
-6. A secret with fewer than 8 characters, since removing it would also remove ordinary text.
-7. A token in an unusual form of the output above. For example, `git diff --color-words --no-color` joins the old and new words with no mark between them, `git diff --word-diff=porcelain | cat -n` puts a number in front of each mark, and a program can write a code as `\0033[2K` or `\007`. This applies only to a token the run has no value to compare with.
-
-If you find a secret in saved results, replace it where it was issued, such as in GitHub's settings. Deleting the file isn't enough, since Git history keeps it.
 
 ### How a command is judged
 

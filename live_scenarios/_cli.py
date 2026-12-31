@@ -10,12 +10,10 @@ import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from live_scenarios import _destination, _results, _runner
+from live_scenarios import _results, _runner
 from live_scenarios._attempt import AttemptError, SavedRun
-from live_scenarios._cleaning import read_as, unsearchable
 from live_scenarios._model import Check, validate
 from live_scenarios._runner import Prepared, RunStopped, Target
-from live_scenarios._secrets import Known, LoginUnreadable, SearchFailed, search, without_any_marker
 from live_scenarios._starts import RECORDER
 from live_scenarios.scenarios import SCENARIOS
 
@@ -27,7 +25,6 @@ _PROGRAMS = {
     RECORDER[0]: "A run uses it to record each wfctl command a session starts, and it's for Linux only. "
                  "On Debian or Ubuntu, install it with: sudo apt install strace",
     "pkill": "It ends the session if the runner is killed. On Debian or Ubuntu, install it with: sudo apt install procps",
-    "gitleaks": "It searches the results for secrets before they're saved. live_scenarios/README.md says how to install it",
 }
 
 
@@ -138,25 +135,7 @@ def _compare(names: Sequence[str]) -> int:
     return code
 
 
-def _unsafe(note: str) -> str | None:
-    """Why a note can't be saved. It's the one text added to an attempt after
-    the attempt was searched."""
-    try:
-        known, texts = Known.read(), list(read_as(note))
-        if unsearchable(note):
-            return "the note has text the search can't read, such as a color code, so nothing was saved"
-        if any(known.remove(text)[1] for text in texts) or search(map(without_any_marker, texts)):
-            return "the note holds a secret, so nothing was saved"
-    except (SearchFailed, LoginUnreadable):
-        return "the note couldn't be searched for secrets, so nothing was saved"
-    return None
-
-
 def _recommend(args: argparse.Namespace) -> int:
-    unsafe = _unsafe(args.note)
-    if unsafe is not None:
-        print(unsafe, file=sys.stderr)
-        return 2
     root = results_root()
     every = {f"{path.parent.name}/{planned.name}/{planned.attempt}": (run, planned)
              for path in sorted(root.glob("*/run.json"))
@@ -216,10 +195,9 @@ def _run(args: argparse.Namespace) -> int:
     for program, why in _PROGRAMS.items():
         if shutil.which(program) is None:
             raise RunStopped(f"{program} isn't installed. {why}")
-    place = _destination.check(results_root().parent)
-    problems = [problem for problem in (place.problem, _runner.cannot_start()) if problem]
-    if args.start and problems:
-        raise RunStopped("\n".join(problems))
+    problem = _runner.cannot_start()
+    if args.start and problem:
+        raise RunStopped(problem)
     commit = _runner.resolve(args.rev)
     work, before = Path(tempfile.mkdtemp(prefix="live-scenarios-")), tempfile.tempdir
     cleanup = None
@@ -231,13 +209,13 @@ def _run(args: argparse.Namespace) -> int:
         tested = _runner.install(commit, work / "wfctl")
         # A plan needs one of each, and only a started run needs the others.
         ready, cannot = _runner.prepare(selected, tested, work / "attempts", args.repeat if args.start else 1)
-        _say(_plan(selected, others, ready, cannot, commit, args, [place.line, *_cannot_start(problems, place)]))
+        _say(_plan(selected, others, ready, cannot, commit, args, [f"This run can't start: {problem}"] if problem else []))
         if not args.start:
             return 0
         _runner.grant(ready, tested)
         run = _start(selected, others, cannot, commit, args)
-        cleanup = _runner.Cleanup(work, _runner.partial_of(run))
-        _runner.run(ready, run, _runner.Settings(args.model, args.effort), _say, work)
+        cleanup = _runner.Cleanup(work)
+        _runner.run(ready, run, _runner.Settings(args.model, args.effort), _say)
     finally:
         tempfile.tempdir = before
         if cleanup is None:
@@ -249,11 +227,6 @@ def _run(args: argparse.Namespace) -> int:
     _say("\n".join(_results.report_end(run, results)))
     _say(f"Results: {run.folder}")
     return _results.exit_code(results)
-
-
-def _cannot_start(problems: Sequence[str], place: _destination.Destination) -> list[str]:
-    """What the plan says of a problem that its own line doesn't."""
-    return [f"This run can't start: {problem}" for problem in problems if problem != place.problem]
 
 
 def _say(text: str) -> None:

@@ -14,9 +14,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRun, step_id
-from live_scenarios._cleaning import BROKE_OFF, IN_HISTORY, NOT_SET_UP, NOT_WRITTEN, SEARCH_FAILED, SECRET_LEFT, UNSEARCHABLE
-from live_scenarios._look import BROKE, HAD, LOST, STOPS, because, look_again, shown as shown_call
+from live_scenarios._attempt import (
+    BROKE_OFF, NOT_SET_UP, NOT_WRITTEN, AttemptError, Planned, SavedAttempt, SavedRun, step_id,
+)
+from live_scenarios._look import BROKE, HAD, LOST, STOPS, because, look, shown as shown_call
 from live_scenarios._model import Check
 
 PASS, FAIL, KNOWN, NOT_RUN = "pass", "fail", "known failure", "not run"
@@ -33,15 +34,10 @@ INVALID = {
     "another wfctl": "nothing proves that it used only the tested wfctl",
 }
 
-# Why nothing of an attempt was stored, as `run.json` names it.
-NOT_STORED = {
-    IN_HISTORY: "a secret is in its Git history or in a name",
-    SEARCH_FAILED: "the search for secrets couldn't finish",
-    SECRET_LEFT: "a secret was still in it after the removal",
-    UNSEARCHABLE: "it has output the search can't read, such as text with color codes",
-    NOT_WRITTEN: "it couldn't be written to the state folder",
+NOT_WHOLE = {
     NOT_SET_UP: "its first session couldn't be set up",
     BROKE_OFF: "part of its evidence was lost",
+    NOT_WRITTEN: "its evidence couldn't be written",
 }
 
 _REFUSED_BY = {
@@ -307,13 +303,13 @@ def judge(
 ) -> AttemptResult:
     """What one planned attempt shows, from its saved steps, or from
     those and what `checks` find in it now. `kept` is what the run's record
-    says of it, which is all there is of one that wasn't stored."""
+    says of it, which is all there is once its folder is gone."""
     def not_run(reason: str, cost: Cost | None = None) -> AttemptResult:
         return AttemptResult(planned, NOT_RUN, (reason,), (), False, cost or _cost(attempt))
 
     if attempt is None and kept is not None:
         spent = kept.get("cost")
-        why = f"nothing was saved, since {NOT_STORED[kept['reason']]}" if "reason" in kept else "its evidence wasn't saved"
+        why = NOT_WHOLE[kept["reason"]] if "reason" in kept else "its evidence isn't here"
         return not_run(f"it started, and {why}", Cost(unknown=1) if spent is None else Cost(spent))
     if attempt is None:
         return not_run(cannot_run or "it never started")
@@ -321,7 +317,7 @@ def judge(
     if outcome is None:
         return not_run("the run ended before it saved an outcome")
     valid = not outcome["invalid"]
-    steps: Steps = attempt.steps() if checks is None else _with_new(attempt, look_again(attempt, checks), checks_hash())
+    steps: Steps = attempt.steps() if checks is None else _with_new(attempt, look(attempt, checks), checks_hash())
     if valid and not steps:
         return not_run("its checks haven't run")
     recommended, version = attempt.recommendations(), _version(steps)
@@ -577,7 +573,7 @@ def check_again(run: SavedRun, current: Current) -> tuple[list[str], list[str]]:
             attempt = run.attempt(planned)
             outcome = attempt.outcome if attempt else None
             if attempt and outcome and planned.name in current:
-                save(attempt, look_again(attempt, current[planned.name]), checks_hash())
+                save(attempt, look(attempt, current[planned.name]), checks_hash())
         except AttemptError as error:
             unread.append(f"{planned.name}/{planned.attempt} couldn't be checked again: {error}")
     changed = []

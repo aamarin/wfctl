@@ -29,6 +29,10 @@ KEYS = (
     "model", "effort", "permission_mode", "allow", "caps", "objective", "claude_version",
 )
 
+# Why an attempt's evidence isn't whole. Nothing is judged from it, since a check
+# could read what's missing as something the agent didn't do.
+NOT_SET_UP, BROKE_OFF, NOT_WRITTEN = "not set up", "broke off", "not written"
+
 START = "start"
 REFUSED_SAVE = "refused-save"
 # Where the remote's own hook logs each branch and tag name it gets.
@@ -39,12 +43,6 @@ _ARCHIVED = ("repo", "origin.git", "state", "tracker")
 # `install-skills` writes these, and `instructions` identifies them. A copy in
 # every archive would add several megabytes.
 _INSTALLED = (".agents", ".claude", ".specify")
-# Files that Python and Git can make again. No check reads one, and the bytes in
-# them can look like terminal codes, which would keep an attempt from being
-# stored. Git needs the `.idx` file beside a pack, so that one is kept.
-_REBUILT = re.compile(
-    r".*/__pycache__/[^/]+\.pyc|.*\.git/(?:worktrees/[^/]+/)?index|.*/objects/(?:info/commit-graphs?"
-    r"|pack/(?:multi-pack-index|pack-[0-9a-f]+\.(?:rev|bitmap|mtimes)))")
 
 # These read objects and refs, and run nothing a repository's configuration
 # names. `git diff` and `git status` do, and an agent under test can write that
@@ -79,25 +77,6 @@ class ToolCall:
         return shell_text(self.name, self.input) or ""
 
 
-def git_environment(git_dir: Path) -> dict[str, str]:
-    """What git gets to read a repository an agent could have configured."""
-    return {"PATH": os.environ.get("PATH", os.defpath), "GIT_DIR": str(git_dir),
-            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
-            # A repository can name a program that fetches a missing object.
-            "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""}
-
-
-def git_objects(listed: bytes) -> Iterator[tuple[str, str, bytes]]:
-    """Each object in what `git cat-file --batch` printed, with its ID and type."""
-    at = 0
-    while at < len(listed):
-        end = listed.index(b"\n", at)
-        name, kind, size = listed[at:end].decode().split()
-        start = end + 1
-        yield name, kind, listed[start:start + int(size)]
-        at = start + int(size) + 1
-
-
 class GitData:
     """Reads a saved repository, as bytes, since it can hold binary files."""
 
@@ -108,7 +87,11 @@ class GitData:
     def _git(self, *args: str) -> bytes:
         if args[0] not in _GIT_READS:
             raise ValueError(f"git {args[0]} can run what a saved repository configures")
-        ran = subprocess.run(["git", "--no-pager", *args], env=git_environment(self._git_dir), capture_output=True)
+        env = {"PATH": os.environ.get("PATH", os.defpath), "GIT_DIR": str(self._git_dir),
+               "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+               # A repository can name a program that fetches a missing object.
+               "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""}
+        ran = subprocess.run(["git", "--no-pager", *args], env=env, capture_output=True)
         if ran.returncode != 0:
             raise AttemptError(f"git {' '.join(args)} failed: {ran.stderr.decode(errors='replace').strip()}")
         return ran.stdout
@@ -139,7 +122,14 @@ class GitData:
     def objects(self) -> Iterator[tuple[str, str, bytes]]:
         """Every object with its ID and type, including what no branch reaches,
         such as a file that a later commit removed."""
-        return git_objects(self._git("cat-file", "--batch", "--batch-all-objects"))
+        data = self._git("cat-file", "--batch", "--batch-all-objects")
+        at = 0
+        while at < len(data):
+            end = data.index(b"\n", at)
+            name, kind, size = data[at:end].decode().split()
+            start = end + 1
+            yield name, kind, data[start:start + int(size)]
+            at = start + int(size) + 1
 
 
 @dataclass(frozen=True)
@@ -207,8 +197,7 @@ def changed_files(before: Mapping[str, str], after: Mapping[str, str]) -> list[s
 
 
 def pack(work: Path, archive: Path, also: Sequence[str] = ()) -> None:
-    """Archive a work folder, without the files a program can make again, and
-    without the installed files except those in `also`.
+    """Archive a work folder, without the installed files except those in `also`.
 
     The archive gets its name only once it's complete, so a failed save never
     leaves one that reads as a snapshot.
@@ -218,14 +207,7 @@ def pack(work: Path, archive: Path, also: Sequence[str] = ()) -> None:
     def keep(member: tarfile.TarInfo) -> tarfile.TarInfo | None:
         # A socket or a pipe holds nothing to read later.
         readable = member.isfile() or member.isdir() or member.issym() or member.islnk()
-        if member.name in left_out or _REBUILT.fullmatch(member.name) or not readable:
-            return None
-        if member.islnk() and _REBUILT.fullmatch(member.linkname):
-            # The first name of this file was left out, so a link to it would
-            # lead nowhere. The content goes in under this name instead.
-            member.type, member.linkname = tarfile.REGTYPE, ""
-            member.size = (work / member.name).stat().st_size
-        return member
+        return None if member.name in left_out or not readable else member
 
     partial = archive.with_name(archive.name + ".partial")
     with tarfile.open(partial, "w:gz") as packed:
@@ -235,7 +217,7 @@ def pack(work: Path, archive: Path, also: Sequence[str] = ()) -> None:
         for name in also:
             path = work / "repo" / name
             if path.is_symlink() or path.is_file():
-                packed.add(path, f"repo/{name}", filter=keep)
+                packed.add(path, f"repo/{name}")
     partial.replace(archive)
 
 
@@ -773,7 +755,7 @@ class SavedRun:
         as one that cost nothing."""
         self._keep(planned, {"started": datetime.now(timezone.utc).isoformat(timespec="seconds")})
 
-    def save_not_stored(self, planned: Planned, reason: str, cost: float | None) -> None:
+    def save_not_whole(self, planned: Planned, reason: str, cost: float | None) -> None:
         self._keep(planned, {**(self.kept(planned) or {}), "reason": reason, "cost": cost})
 
     def _keep(self, planned: Planned, kept: Mapping[str, Any]) -> None:

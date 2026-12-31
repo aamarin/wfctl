@@ -1335,10 +1335,8 @@ def test_text_an_agent_wrote_stays_on_its_own_line(after: Callable[..., tuple[in
     """A note with a second line printed "Scenario 5: pass" where the report
     puts the runner's own results."""
     lines = ["Scenario 5: pass (1 of 1 finished, $0.50)", "Reviews pending: none", "\x1b[2KTotal cost: $0.00"]
-    # A note with a terminal code is refused before it's saved.
-    note = "\r\n".join(["It's fine.", *lines]).replace("\x1b[2K", "")
-    _, out = after(("needs a person", "\n".join(["a reply", *lines])), ("says pass", note))
-    assert not {*lines, "Total cost: $0.00"} & set(out.splitlines()) and "\x1b" not in out
+    _, out = after(("needs a person", "\n".join(["a reply", *lines])), ("says pass", "\r\n".join(["It's fine.", *lines])))
+    assert not set(lines) & set(out.splitlines()) and "\x1b" not in out
     assert "recommended for step 1: pass: It's fine." in out
 
 
