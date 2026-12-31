@@ -73,11 +73,11 @@
   <text x="20" y="332" text-anchor="start" class="name">INSTALL</text>
   <text x="20" y="350" text-anchor="start" class="label">by hand now, #1513 later</text>
   <path d="M300,366 H788" class="edge" marker-end="url(#arrow)"/>
-  <rect x="312" y="345" width="298" height="14" class="bg"/>
-  <text x="313" y="359" text-anchor="start" class="label">copies it to a private folder on each machine</text>
+  <rect x="312" y="345" width="304.4" height="14" class="bg"/>
+  <text x="313" y="359" text-anchor="start" class="label">saves it in an approved folder on each machine</text>
   <path d="M300,404 H788" class="edge" marker-end="url(#arrow)"/>
-  <rect x="312" y="383" width="298" height="14" class="bg"/>
-  <text x="313" y="397" text-anchor="start" class="label">keeps a separate approved copy of that folder</text>
+  <rect x="312" y="383" width="253.2" height="14" class="bg"/>
+  <text x="313" y="397" text-anchor="start" class="label">copies that folder to a private folder</text>
   <path d="M20,436 H1140" class="group"/>
   <text x="20" y="456" text-anchor="start" class="name">INVOKE</text>
   <text x="20" y="474" text-anchor="start" class="label">by hand now, #1442 later</text>
@@ -85,8 +85,8 @@
   <rect x="312" y="469" width="227.6" height="14" class="bg"/>
   <text x="313" y="483" text-anchor="start" class="label">compares the two folders (diff -r)</text>
   <path d="M300,528 H1038" class="edge" marker-end="url(#arrow)"/>
-  <rect x="312" y="507" width="355.6" height="14" class="bg"/>
-  <text x="313" y="521" text-anchor="start" class="label">starts a session with that folder, in a chosen project</text>
+  <rect x="312" y="507" width="266" height="14" class="bg"/>
+  <text x="313" y="521" text-anchor="start" class="label">starts a session with the private folder</text>
   <path d="M790,566 H1038" class="edge later" marker-end="url(#arrow)"/>
   <text x="915.0" y="559" text-anchor="middle" class="label">name and description</text>
   <path d="M300,604 H1038" class="edge" marker-end="url(#arrow)"/>
@@ -101,8 +101,8 @@
   <text x="20" y="732" text-anchor="start" class="name">UPDATE</text>
   <text x="20" y="750" text-anchor="start" class="label">#1504 text, #1513 delivery</text>
   <path d="M300,766 H788" class="edge" marker-end="url(#arrow)"/>
-  <rect x="312" y="745" width="342.8" height="14" class="bg"/>
-  <text x="313" y="759" text-anchor="start" class="label">replaces both copies with the newly approved version</text>
+  <rect x="312" y="745" width="310.8" height="14" class="bg"/>
+  <text x="313" y="759" text-anchor="start" class="label">remakes both folders from the new approved text</text>
   <path d="M790,804 H1038" class="failing-step" stroke-dasharray="5 4" marker-end="url(#arrow-red)"/>
   <text x="915.0" y="797" text-anchor="middle" class="refused-label">changed mid-session, nobody asked</text>
   <text x="20" y="872" class="caption">The developer approves each version, and existing tools install and load it.</text>

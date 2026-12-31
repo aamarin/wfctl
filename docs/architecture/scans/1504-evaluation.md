@@ -115,7 +115,8 @@ One rule of the maintainer's isn't met by existing tools. A changed skill should
 2. The skill sits in a private folder that holds nothing else.
 3. A separate approved copy of that whole folder is kept somewhere else.
 4. The two folders are compared before each evaluation session (using `diff -r`). Any output means that something changed.
-5. After an approved revision, both folders are replaced, so the next comparison starts from the new text.
+
+To keep the approved copy trustworthy, copies go one way only. The approved folder is made from the text the developer approved, and the private folder is made from the approved folder. Nothing is ever copied back from the private folder, since an agent can write there.
 
 The comparison covers the whole folder, since the agent can write there. A second skill added beside the approved one would load too, and comparing only `SKILL.md` would miss it.
 
@@ -143,11 +144,11 @@ What we can drop: the Coding profiles context, the four-outcome check, `wfctl pe
 1. Merge #1516, which finishes #1500 and gives the generated file the right name.
 2. Try the steps below in the chosen project with a made-up skill, to check the questions Claude Code asks.
 3. Run the analysis on the authorized source, and approve the exact text (#1305).
-4. Copy the skill to `<private folder>/.claude/skills/personal-coding-skill/SKILL.md`. Then copy the whole private folder to `<approved folder>`, somewhere else.
+4. Save the approved text as `<approved folder>/.claude/skills/personal-coding-skill/SKILL.md`, with nothing else in that folder. Then copy the whole folder to `<private folder>`, somewhere else.
 5. Run `diff -r <approved folder> <private folder>`, and go on only if it prints nothing.
 6. Start a session with `claude --add-dir <private folder>`, and type `/personal-coding-skill` before design, coding, or refactoring. Type it again after `/clear` or a session restart.
 
-A session started without `--add-dir` doesn't have the skill.
+After an approved revision, delete both folders and repeat steps 4 and 5 with the new text. A session started without `--add-dir` doesn't have the skill.
 
 **#1505's baseline is already in place.** It ended on 2026-12-31, before any personal coding skill was in use. So the only work that has to come first is #1500 and #1305.
 
