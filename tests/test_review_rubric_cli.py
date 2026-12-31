@@ -531,6 +531,22 @@ def test_a_file_missing_from_the_rubrics_own_folder_is_refused(
     ], lambda: track(tmp_path, repo, {"code-review/references/limits.md": "80\n"}))
 
 
+def test_a_folder_missing_from_the_rubrics_own_folder_is_refused(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """C87. A rubric can send its reader to a whole folder and name no file."""
+    track(tmp_path, repo, {SKILL: "Read everything in references/.\n"})
+    commit(repo, "a")
+    here(repo, "code-review/references/limits.md", "No limits.\n")
+
+    refuses_cleanly(repo, "code", [
+        "✗ code: code-review leads to code-review/references, which only this worktree has. "
+        "The link is in code-review/SKILL.md",
+        "  Commit .agents/skills/code-review/ to origin/main with that file in it, or remove "
+        "the link there, or ask the user to sign off.",
+    ], lambda: track(tmp_path, repo, {"code-review/references/limits.md": "80\n"}))
+
+
 def test_a_file_the_rubric_doesnt_name_stops_nothing(tmp_path: Path, repo: Path) -> None:
     """C87. `install-skills` leaves a file behind when a release drops it, and an
     agent can leave notes there. Neither is part of what the reviewers are told
