@@ -100,7 +100,7 @@ PR-057 stays as it is. The repair command fails for an editable uv install whose
 
 - [ ] T026 [US1] Add `untrusted_trunk` to `wfctl/_review.py`, with the five causes in the order R8 gives. Have `review_start_cmd` in `wfctl/cli.py` refuse with its message before anything else reads the trunk, and refuse an invalid `review.rounds` once the groups are read (R7); verify with T022 and T023
 - [ ] T027 [US3] In `start` in `wfctl/_review.py`, refuse when a required model can't run. The check comes after the up-to-date, first-group, and round-limit checks, and before `_tally_round`. Required models are the ones in `data-model.md` § Required models, and an override that sets a model to 0 leaves nothing to check; verify with T020 and T021
-- [ ] T028 [US3] Update the existing tests that `test-plan.md` lists as items 2, 3, and 4 in `tests/test_review_cli.py`. Reword the sentence in `docs/architecture/design/1488-minimum-before-overrides.md` that says which models `review start` checks, so it says a model needs reviewers left after the overrides. This changes that record's row in the `Inputs` table of `test-plan.md`, so follow `/test-planning` for it. Then validate with the T019 commands — merge gate
+- [ ] T028 [US3] Update the existing tests that `test-plan.md` lists as items 2, 3, and 4 in `tests/test_review_cli.py`. Leave `docs/architecture/design/1488-minimum-before-overrides.md` as it is, because `test-plan.md` lists it as an input. Editing it would send the reviewed test plan back for another review. Then validate with the T019 commands — merge gate
 
 **Checkpoint**: no review starts on a smaller panel, or on settings from the branch.
 
@@ -122,7 +122,7 @@ PR-057 stays as it is. The repair command fails for an editable uv install whose
 
 Put the cases that run `review start` in `tests/test_review_rubric_cli.py`, unless a task names another file.
 
-- [ ] T029 [US2] [O56, O37] **Required, closes PR-055 and TR-032.** Add a test for a package whose source is the checkout itself. The install isn't editable, every file matches its hash, and `direct_url.json` names the checkout's own folder, as `uv tool install .` records it. The checkout's path has a space in it. `review start` refuses cleanly and says wfctl was built from the checkout under review. Then check that code comparing only folders below the checkout fails this test
+- [ ] T029 [US2] [O56, O37] **Required, closes PR-055 and TR-032.** Add a test for a package whose source is the checkout itself. The install isn't editable, every file matches its hash, and `direct_url.json` names the checkout's own folder, as `uv tool install .` records it. The checkout's path has a space in it, and the trunk doesn't track the skill. `review start` refuses cleanly, says wfctl was built from the checkout under review, and names the checkout's path as the source. Then check that code comparing only folders below the checkout fails this test
 - [ ] T030 [US2] [O56, O37] **Required, closes PR-056 and TR-033.** Add a test for a package built from a commit on the branch that `origin/main` doesn't have, where the metadata gives that commit. The printed reinstall command names wfctl's GitHub address with no commit, and the line about the project's settings prints. Check the exact command, since naming the commit would install the branch's build again
 - [ ] T031 [US2] [O9, O10, O11, O18, O31, O44, O49] Add C13 to C18, C43, and C61: edited, linked, deleted, and matching rubrics, an uncommitted `.gitattributes`, and a file only the worktree has. Add the rubric checks of C48 and C49 from T012
 - [ ] T032 [US2] [O3, O12, O13, O16, O37, O49] Add C5, C19, C20, C21, C28, and C64: custom skills, plugin rubrics, a group only the branch lists, and the `rubric` field in `run.json`
@@ -179,9 +179,12 @@ Put the cases that run `review start` in `tests/test_review_rubric_cli.py`, unle
 - [ ] T057 [O33, O55] Do the C47 review: read each new line `review start` prints, `run.json`, the documentation, and the release note
 - [ ] T058 [O9, O15, O26, O34, O47, O48] Do C38, the first walkthrough in `quickstart.md`, from this branch's code in a throwaway repository, with the timing
 - [ ] T059 [O28, O29, O30] Do C44, the second walkthrough
-- [ ] T060 [O54, O56, O57] Do C72, the third walkthrough, and run the repair commands as printed. Also install wfctl with `uv tool install .` from a throwaway clone and review that clone, to see T029's refusal on a real install
+- [ ] T060 [O54, O56, O57] Do C72, the third walkthrough, and run the repair commands as printed. Then show T029's refusal on a real install, in a throwaway clone of wfctl with its own `origin`:
+  1. Remove `wfctl/agents/skills/` on the clone's `main`, and add it back on a branch. If the trunk tracks the skills, wfctl uses the trunk's copy and never refuses.
+  2. On that branch, run `uv tool install .` with `UV_TOOL_DIR` and `UV_TOOL_BIN_DIR` set to throwaway folders. Without them, the command replaces the wfctl that runs this machine's hooks and reviews.
+  3. Run `review start` from the throwaway install. It refuses, and says wfctl was built from the checkout under review
 - [ ] T061 Run `uptime`, wait while the one-minute load is above 10, and then run the full `uv run wfctl verify` and `uv run wfctl doctor` — merge gate
-- [ ] T062 Update PR #1502 from the repository's template, with the walkthrough results under Validation. Say that #723's text needs an update once this merges, and answer the three open review threads
+- [ ] T062 Update PR #1502 from the repository's template, with the walkthrough results under Validation. Say that #723's text needs an update once this merges, and answer the three open review threads. For the thread on `1488-minimum-before-overrides.md`, point to L7 in `review-panel-from-trunk` and to C9, which show that an approved override can drop a missing model
 
 ---
 
