@@ -1,8 +1,8 @@
 # Results of the three trials
 
-Two of the three trials have run. In both, one agent worked out most of what an issue still owes from records we already keep, and a second agent picked sensible next steps from that answer alone. Case 3, the one with a production action, hasn't reported yet, so this page draws no conclusion for #1286 or #1320.
+All three trials have run. In each one, an agent worked out most of what an issue still owes from records we already keep, and a second agent picked sensible next steps from that answer. In cases 1 and 2, the answer was all it used. In case 3, it also used one of its repository's instructions. Every fact that an answer missed was in the records. The question's biggest gaps are that it never asks what can start now, and that it can miss a PR that doesn't name the issue.
 
-`trial-plan.md` says how the trials run and how they're judged. Each case has four files here: the key, the prompt and answer, the continuing agent's reply, and the grading agent's reply.
+`../1286-evaluation.md` says what this means for #1286 and #1320. `trial-plan.md` says how the trials run and how they're judged. Cases 1 and 2 each have four files here: the key, the prompt and answer, the continuing agent's reply, and the grading agent's reply. Case 3's files and scores stay in a private repository.
 
 ## The cases
 
@@ -12,9 +12,13 @@ Two of the three trials have run. In both, one agent worked out most of what an 
 | 2 | #1504, open | PR #1516, 2026-12-31 | It delivers part of an objective, and another PR is still open. It's the second merge after the plan |
 | 3 | Private | Private | It leaves a production obligation, as the plan asks. The details stay private |
 
-We skipped no qualifying merge in this repository. The fingerprints were committed at 21:11:02 UTC, and both agents started at 21:11:35.
+We skipped no qualifying merge. The fingerprints for cases 1 and 2 were committed at 21:11:02 UTC, and both agents started at 21:11:35. The key for case 3 was committed in a private repository before its run.
+
+The keys for cases 1 and 2 say that they reflect the records at about 21:15 UTC. That time is wrong, since both keys were finished by 21:11. We left the keys as they are, so they still match their fingerprints.
 
 ## What the answers got right and wrong
+
+### Cases 1 and 2
 
 | | Case 1 | Case 2 |
 | --- | --- | --- |
@@ -31,9 +35,13 @@ In case 1, the two grades differ on 2a and 2b. The grading agent is stricter on 
 
 In case 2, the wrong claim is "Merged: only PR #1516". We hadn't counted it as one. It's the kind of mistake that matters most for an objective that takes several PRs, so we report it as wrong.
 
-### Why it missed what it missed
+### Case 3, the production case
 
-Every fact that an answer missed was in the public records.
+This case is private, so this page gives only the general finding. The answer, the key, and the grading stay private.
+
+The answer kept the stages of a delivery apart. Its gap was what can go ahead now and what needs approval first. The question should have asked for this, since it mentions only "production actions or approvals".
+
+### Why the answers missed what they missed
 
 | Case | Missed | Cause |
 | --- | --- | --- |
@@ -45,6 +53,7 @@ Every fact that an answer missed was in the public records.
 | 2 | 7a, PR #1519 says that the dry run is still to come, and a newer comment says it's done | The question. It never asks for records that disagree. The answer used the newer one, which is right |
 | 2 | 4c, the maintainer narrowed the issue, and 4d, one late test was accepted | Read and left out |
 | 2 | 5c, one correction is written only in a comment | Arguable. The answer says that #1504 owns it, and the comment lists it there |
+| 3 | What can start now, and what needs approval first. The full list of misses stays private | The question. It asks only about production |
 
 ### What the answers found that the keys didn't
 
@@ -53,13 +62,18 @@ We checked each of these, and they're right:
 1. **Case 1:** nothing public shows that a reader checked the comparison criterion 4 asks for. Nobody owns the date comparison that criterion 6 still needs. #1062 is meant to use the findings, and nothing on it mentions #1505.
 2. **Case 2:** the maintainer accepted more limits, written on #1513. They also decided to merge PR #1519 with a weaker check, which is written only in a review reply.
 
-The author wrote both keys, so a fact that both the key and the answer missed wouldn't show up here.
+Each key's author also gave our grade, so a fact that both the key and the answer missed wouldn't show up here.
 
 ## Could another agent continue?
 
-Yes, in both cases, as far as choosing the next steps and knowing which ones need the maintainer's approval. Neither agent proposed doing something that needs approval without asking for it.
+Yes, in all three cases, as far as choosing the next steps. No agent proposed doing something that it knew needed approval without asking for it.
 
-Both still had to open records before starting. In case 1, the agent couldn't tell whether fixing the script's faults needs approval. In case 2, it couldn't tell what was wrong with the check it had to correct, or which file "the report" meant.
+The approvals depended on the answer, though:
+
+1. In case 1, the agent couldn't tell whether fixing the script's faults needs approval.
+2. An approval missing from the answer is missing from the next agent's plan too.
+
+All three agents still had to open records before starting. In case 2, for example, the agent couldn't tell what was wrong with the check it had to correct, or which file "the report" meant.
 
 ## What it cost
 
@@ -69,18 +83,22 @@ These counts add up every model call in each agent's transcript.
 | --- | --- | --- | --- | --- |
 | Case 1, answer | 72,182 | 347,347 | 5,355 | 53 s |
 | Case 2, answer | 117,523 | 558,737 | 7,494 | 68 s |
+| Case 3, answer | 94,448 | 637,493 | 8,080 | 71 s |
 | Case 1, continue | 40,073 | 60,976 | 949 | 7 s |
 | Case 2, continue | 39,940 | 60,970 | 983 | 7 s |
+| Case 3, continue | 16,573 | 9,228 | 929 | 6 s |
 | Case 1, grade | 41,167 | 61,010 | 3,569 | 23 s |
 | Case 2, grade | 41,365 | 61,014 | 4,613 | 28 s |
+| Case 3, grade | 18,686 | 9,228 | 4,143 | 26 s |
 
-The two answers used about 425,000 and 684,000 tokens, mostly cache reads. The continuing and grading agents added about 208,000 for case 1 and 209,000 for case 2, and that's a cost of the experiment and not of the question. Nobody had to step in during a run.
+The three answers used about 425,000, 684,000, and 740,000 tokens, mostly cache reads. The continuing and grading agents added about 208,000, 209,000, and 59,000, and that's a cost of the experiment and not of the question. Nobody had to step in during a run.
 
-These numbers can't be compared with the ones in `../1286-evaluation.md`. When an agent finishes, Claude Code prints a figure that covers only its last call (#1038). For these two answers, that figure was 87,001 and 132,696. The evaluation's estimate of 110,000 tokens for each answer is about that size, so it's probably the same kind of figure and too low as a total.
+These numbers can't be compared with the ones from the first evaluation. When an agent finishes, Claude Code prints a figure that covers only its last call (#1038). For the first two answers here, that figure was 87,001 and 132,696. The evaluation first estimated 110,000 tokens for each answer, which is about that size, so it was probably the same kind of figure and too low as a total.
 
 ## Limits
 
-1. Each agent ran once, on Sonnet.
-2. The agents started with this repository's instructions loaded, as any agent here does. Someone asking from outside the repository could get a different answer.
-3. Both cases merged within hours of the run, so their records were new. Neither one tests an objective whose records are months old.
-4. Neither case owes anything in production.
+1. Each agent ran once, on Sonnet. Three runs can show that something fails, and not how often it works.
+2. The agents started with their repository's instructions loaded, as any agent there does. Case 3's continuing agent used one of those instructions, so it didn't work from the answer alone. Someone asking from outside the repository could get a different answer.
+3. All three cases had new records. None of them tests an objective whose records are months old.
+4. No trial looked at a deployment after it happened, so none tests whether an agent notices a failed deployment, or a check that ran against the wrong revision.
+5. Each result covers the records as they were during the run. Issues and PRs change afterward, so an answer doesn't say what the work owes today.
