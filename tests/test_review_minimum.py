@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tests._review_output import roster
+from tests._review_output import copied, roster
 from tests._review_refusals import refuses_cleanly
 from tests.test_review import commit, git, push_to_main, report, review_repo
 from tests.test_review_cli import run, runs
@@ -321,6 +321,7 @@ def test_a_group_the_trunk_added_later_runs_with_no_warning(
     assert warnings(output) == []
     assert record(tmp_path, "security")["skill"] == "house-security"
     assert "replaced" not in record(tmp_path, "security")
+    assert copied(output, "house-security/SKILL.md") == "# house-security\n"
 
 
 @pytest.mark.parametrize("how", ["committed", "uncommitted", "file deleted"])
@@ -350,6 +351,7 @@ def test_a_group_the_branch_removed_runs_with_a_warning(
     assert reviewers(output) == TRUNKS_FOUR
     assert warnings(output) == [REMOVED]
     assert record(tmp_path, "security")["replaced"] == [REMOVED.removeprefix("⚠ ")]
+    assert copied(output, "house-security/SKILL.md") == "# house-security\n"
 
 
 @pytest.mark.parametrize(("then", "said"), [
