@@ -703,7 +703,7 @@ the message says how to fix each one:
 | The clone says the branch under review is `origin`'s default branch, or `main` names a trunk this clone doesn't have | Run the Git command it prints |
 | `review` or `review.rounds` in `main`'s `wfctl.json` isn't valid | Fix it on `main` |
 | A group has more than 20 reviewers | Remove some of the ones the branch adds |
-| The rubric, or a skill it links to, has no trusted copy | Commit the skill to `main`, or repair the installed wfctl |
+| The rubric, or a skill or file it names, has no trusted copy | Commit it to `main`, or repair the installed wfctl |
 | A reviewer that `main` or an override asks for can't run | Install its program, approve an override, or sign off |
 
 A reviewer only the branch asks for is optional. If it can't run, `review start`
