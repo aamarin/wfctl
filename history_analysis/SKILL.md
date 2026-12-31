@@ -155,7 +155,7 @@ Write four numbers at the end of the evidence file's candidates: the decisions y
 
 ## Step 6. Write the files
 
-The files go in `~/.local/share/personal-coding-skill`, unless the developer picks another place. Either one has to be outside every Git repository, and outside wfctl's skill, spec, and state folders. Before you create anything, find the closest folder on that path that already exists, and ask Git whether a repository holds it. For example, if `~/.local/share` exists and `personal-coding-skill` doesn't:
+The files go in `~/.local/share/history-analysis`, unless the developer picks another place. Either one has to be outside every Git repository, and outside wfctl's skill, spec, and state folders. Before you create anything, find the closest folder on that path that already exists, and ask Git whether a repository holds it. For example, if `~/.local/share` exists and `history-analysis` doesn't:
 
 ```bash
 git -C ~/.local/share rev-parse --show-toplevel
@@ -166,9 +166,9 @@ Go on only if Git says "not a git repository". For any other answer, ask the dev
 Then create a folder of your own for this scan, named for today's date:
 
 ```bash
-mkdir -p ~/.local/share/personal-coding-skill
-mkdir -m 700 ~/.local/share/personal-coding-skill/2027-01-15
-mkdir ~/.local/share/personal-coding-skill/2027-01-15/evidence
+mkdir -p ~/.local/share/history-analysis
+mkdir -m 700 ~/.local/share/history-analysis/2027-01-15
+mkdir ~/.local/share/history-analysis/2027-01-15/evidence
 ```
 
 If the second command fails because the folder exists, try `2027-01-15-2`, then `-3`. Never write into a folder that was already there. Publish nothing.
@@ -207,9 +207,9 @@ If nothing was confirmed, stop after the evidence file. Don't write a `SKILL.md`
 5. After a yes, copy the file, and check that the two are the same:
 
    ```bash
-   mkdir -p ~/.local/share/personal-coding-skill/2027-01-15/personal-coding-skill
-   cp ~/.local/share/personal-coding-skill/2027-01-15/evidence/draft.md ~/.local/share/personal-coding-skill/2027-01-15/personal-coding-skill/SKILL.md
-   cmp ~/.local/share/personal-coding-skill/2027-01-15/evidence/draft.md ~/.local/share/personal-coding-skill/2027-01-15/personal-coding-skill/SKILL.md
+   mkdir -p ~/.local/share/history-analysis/2027-01-15/personal-coding-skill
+   cp ~/.local/share/history-analysis/2027-01-15/evidence/draft.md ~/.local/share/history-analysis/2027-01-15/personal-coding-skill/SKILL.md
+   cmp ~/.local/share/history-analysis/2027-01-15/evidence/draft.md ~/.local/share/history-analysis/2027-01-15/personal-coding-skill/SKILL.md
    ```
 
 The file opens like this:
@@ -257,7 +257,7 @@ At the end, tell the developer where both files are, and that they need to keep 
 The developer gives you both files and tells you that a decision behind their personal coding skill wasn't theirs.
 
 1. Use the evidence file to find every entry that rests on that decision. Add each description of how they think that names one of those entries.
-2. Take all of them out of `SKILL.md` right away, and say which ones you took out. Don't ask first. Guidance that rests on someone else's decision is no longer active, and taking it out adds nothing new. Change nothing else. If no entry is left, delete `SKILL.md`.
+2. Take all of them out of `SKILL.md` right away, and say which ones you took out. Don't ask first. Guidance that rests on someone else's decision is no longer active, and taking it out adds nothing new. Change nothing else. If no entry is left, delete `SKILL.md`. Tell the developer to replace or delete any copy they made, such as one in a private repository, since agents that read it still follow what you took out. Don't look for a copy yourself.
 3. Update the evidence file now, so that both files agree even if you stop here. Write who made the decision, and that it no longer counts. For each entry you took out, say so in the candidates and the saved entries, and list the commit IDs still behind it.
 4. If the check in "Before you start" printed a variable, stop here, and ask the developer to start the new session. Otherwise, before you open a repository, repeat the ones in the evidence file's scope, and say that everything you read goes to the model that's running this session. Wait for a yes, even if you scanned them earlier. After a yes, follow "Read without changing anything" from its start. If there's no yes, or you can't read them, an entry can come back only as the developer's own statement.
 5. Check the decisions that are left. With at least three, propose the entry again as in step 5 of a scan. With fewer, it can come back only as the developer's own statement.

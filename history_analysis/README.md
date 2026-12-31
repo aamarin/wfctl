@@ -34,7 +34,7 @@ It then prints your personal coding skill. Ask for any change you want, and the 
 
 ## What you get
 
-Each scan has its own folder, such as `~/.local/share/personal-coding-skill/2027-01-15/`, that only your account can open:
+Each scan has its own folder, such as `~/.local/share/history-analysis/2027-01-15/`, that only your account can open:
 
 | File | What it's for |
 | --- | --- |
@@ -60,12 +60,14 @@ If you find out that a decision behind an entry wasn't yours, start the history 
 
 ```text
 Follow ~/wfctl/history_analysis/SKILL.md to correct my personal coding skill.
-The skill is ~/.local/share/personal-coding-skill/2027-01-15/personal-coding-skill/SKILL.md.
-The evidence is ~/.local/share/personal-coding-skill/2027-01-15/evidence/evidence.md.
+The skill is ~/.local/share/history-analysis/2027-01-15/personal-coding-skill/SKILL.md.
+The evidence is ~/.local/share/history-analysis/2027-01-15/evidence/evidence.md.
 A colleague made the decision about "<its commit message>", not me.
 ```
 
 The agent takes out every entry that rested on that decision right away. It then asks whether it can read your repositories again, so it can check the decisions that are left. An entry comes back only after you approve its text.
+
+If you copied `SKILL.md` somewhere else, replace that copy, or delete it if the agent deleted the file. Agents that read the old copy still follow the entry that was taken out.
 
 ## Limits
 
