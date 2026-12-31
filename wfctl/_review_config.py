@@ -116,10 +116,10 @@ def parse(text: str | None, *, rounds: bool = True) -> tuple[list[Group], list[s
     so the check that a declaration is valid can't need a path on disk.
 
     `rounds=False` leaves `review.rounds` unchecked. The trunk's copy is read
-    for its groups and, separately, for its cap, and a cap wfctl can't use
-    warns and falls back to the default (`trunk_rounds`). Checking it here as
-    well would turn that warning into a refusal of every review in the
-    repository until someone fixed the trunk.
+    for its groups and, separately, for its cap (`trunk_rounds`). Only `review
+    start` refuses a cap wfctl can't use. Checking it here as well would stop
+    every command that reads the groups, including the sign-off that lets the
+    fix merge.
     """
     if text is None:
         return _resolve({}, {}), []

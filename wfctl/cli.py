@@ -10137,8 +10137,14 @@ def review_start_cmd(
         raise typer.Exit(1)
     if trunk_cap.problem:
         # The other problems the file can have are reported here instead, since
-        # a file that isn't valid JSON has no cap to fix.
-        _required_groups_or_exit(repo_root, branch)
+        # a file that isn't valid JSON has no cap to fix. Only the trunk's file
+        # is read, because a branch that merged the bad cap has it too.
+        trunk_ref = _review.trunk_refs(repo_root, branch=branch)[0]
+        _, problems = _review_config.trunk_groups(repo_root, trunk_ref)
+        for problem in problems:
+            _say(f"✗ {problem}")
+        if problems:
+            raise typer.Exit(1)
         _say(f"✗ {trunk_cap.problem}")
         _say(f"  Fix it in {_review_config.CONFIG_PATH} on {trunk_cap.ref}.")
         raise typer.Exit(1)
