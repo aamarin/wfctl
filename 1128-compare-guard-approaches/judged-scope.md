@@ -31,7 +31,7 @@ In scope: choosing how the guard decides what to block, and the first step of ca
 
 ### Steps
 
-The work goes in steps, each with its own issue. The maintainer stopped step 1 on 2026-12-31 and paused every other change to the guard, step 2's design included, until the order of #1128 and #1418 is settled.
+The work goes in steps, each with its own issue. The maintainer stopped step 1 on 2026-12-31. #1418's design goes next, and every other change to the guard, step 2's design included, waits until the maintainer accepts it ([decision](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8267709897)).
 
 Today's guard refuses all 68 harmless commands in the baseline (measured). Each projection below changes one thing on today's guard, and nothing in it is built:
 
@@ -40,8 +40,8 @@ Today's guard refuses all 68 harmless commands in the baseline (measured). Each 
 | 1. Files listed through a variable (#1499) | 68 | Stopped. It delivers nothing |
 | 2. Another worktree, for reads of the spec folder | 58 (projection) | Paused |
 | 3. PRs (#900) | 66 at best (projection) | Not started |
-| 4. Approvals (#1418 designs it, #1425 builds it) | 22 (projection) | Not started |
-| Review settings, which no step covers yet | 66 (projection) | No owner for the approval part |
+| 4. Approvals (#1418 designs it, #1425 builds it) | 22 (projection) | Design in progress |
+| Review settings, now part of step 4 | 66 (projection) | #1418 designs how a person approves a change |
 
 Only step 4 can reach the target of 34. If the worktree, PR, review note, and review settings checks were all removed, 48 would still be refused. [The reassessment](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8259935249) has the method, the assumptions, and the options.
 
@@ -212,3 +212,4 @@ This adds evidence and a coordination point. It does not require #1424 to wait f
 
 2026-12-31: the maintainer paused every remaining change to the guard, step 2's design included, until the order of #1128 and #1418 is settled. The steps now give each projection on its own against today's guard. No acceptance criterion changed ([reassessment](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8259935249)).
 
+2026-12-31: the maintainer settled the order. #1418's design goes first and now covers changes to the review settings, and every other guard change waits until it's accepted. No acceptance criterion changed ([decision](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8267709897)).

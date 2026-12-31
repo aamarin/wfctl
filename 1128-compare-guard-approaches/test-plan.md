@@ -7,12 +7,14 @@ Depth: exemption claim
 
 | Input | Identity |
 | --- | --- |
-| agreed-scope.md | 83ab6ef0810c019edaf69f6e7e900bfbf1dc4a20 |
+| agreed-scope.md | 6354f84108714f61ba43502e3253033460e8b213 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | maintainer's directive of 2026-12-30, kept in the branch's private state folder | eb6e99ab2b7698ec3066c0e41aabd2f4ec2dc587 |
 | maintainer's second directive of 2026-12-30, kept in the same folder | 4d7b5af9cd2b3193344f5e3875bb8fb635d24466 |
 | maintainer's conditions of 2026-12-30 for the review round, kept in the same folder | cd5058e78d2c0b6b0fe5824a16033e97bcb27023 |
 | maintainer's approval of 2026-12-31 for the parser evaluation's PR, kept in the same folder | 73e845fc97d9a6e304a204708a9b014e4fcb6112 |
+| maintainer's directive of 2026-12-31 that stopped #1499, kept in the same folder | 5cd92e90be34e18962abf2f2563b26e6ab717832 |
+| maintainer's approval of 2026-12-31 for #1418 and the corrected evaluation, kept in the same folder | 75e1a2674ee938b81bea5e77b2a6e285a5f65d49 |
 
 ## Policy
 
@@ -26,7 +28,7 @@ These checks still run:
 
 This plan was written before any comparison ran. O1 to O7 and O10 to O12 list what the research has to show, so a reviewer can tell a skipped experiment from one that wasn't needed. O10 to O13 and the wider O2, O5, and O6 were added after the comparisons ran, when the testing review found that the plan left out parts of the directive.
 
-O14 to O18 were added later still. O14 to O17 cover the maintainer's second directive, and were added after the launch check was scored and the live session ran. O18 covers the conditions the maintainer set for the review round. O19 to O23 cover the second PR, and were added on 2026-12-31 after the evaluation was written. The assessment below was made before O14 to O23 existed, so it doesn't cover them.
+O14 to O18 were added later still. O14 to O17 cover the maintainer's second directive, and were added after the launch check was scored and the live session ran. O18 covers the conditions the maintainer set for the review round. O19 to O23 cover the second PR, and were added on 2026-12-31 after the evaluation was written. O23 changed and O24 to O26 were added later that day, when the maintainer stopped #1499 and approved the corrected evaluation. The assessment below was made before O14 to O26 existed, so it doesn't cover them.
 
 ## Obligations
 
@@ -54,7 +56,10 @@ O14 to O18 were added later still. O14 to O17 cover the maintainer's second dire
 | O20 | AC9 | The parsing that's still needed has a recommendation backed by measured results | — | exemption claimed | none: a research file, findings 2 to 6 |
 | O21 | AC10 | The custom parsing the guard keeps has a justification, with evidence on existing software | — | exemption claimed | none: a research file, finding 6 |
 | O22 | issue #1128, the six evaluation items | Each item has a coverage row with a result or a stated gap | — | exemption claimed | none: a research file, rows 1 to 6 |
-| O23 | maintainer's approval of 2026-12-31 | The file keeps the 15 newly allowed commands as a limitation of the `shfmt` design, and its figures match the rule #1499 now proposes | — | exemption claimed | none: a research file, checked by rerunning the saved scripts |
+| O23 | maintainer's approval of 2026-12-31 | The file keeps the 15 newly allowed commands as a limitation of the `shfmt` design, and labels #1499's figures as trial results of stopped work | — | exemption claimed | none: a research file, checked against the saved results |
+| O24 | maintainer's approval of 2026-12-31, section 4 | The file says #1499 was stopped and why, recommends neither of its rules, and gives the revised order: #1418's design first, with every other guard change on hold. The rejected parsers and the limits stay in the file | — | exemption claimed | none: a research file, findings 2 and 6 |
+| O25 | maintainer's approval of 2026-12-31, success criteria | The file keeps measured results apart from projections | — | exemption claimed | none: a research file, limit 4 and finding 5 |
+| O26 | issue #1128, evaluation item 5 | Beside what each option saves, the file gives the must-refuse commands it would miss, and what today's guard already misses | — | exemption claimed | none: a research file, findings 1 and 5 |
 
 ## Cases
 
@@ -88,7 +93,7 @@ None.
 ## Completion criteria
 
 - The five `wfctl verify` commands and the six required checks pass.
-- `1128-comparison.md` covers O1 to O7, O10 to O12, and O14 to O18. `1128-shell-parsers.md` covers O19 to O23.
+- `1128-comparison.md` covers O1 to O7, O10 to O12, and O14 to O18. `1128-shell-parsers.md` covers O19 to O26.
 - The code review group confirms the change has no runtime or agent-facing effect, and the maintainer confirms it at the PR.
 - The PR body's section for validation states the claim.
 - The maintainer answers E1.
