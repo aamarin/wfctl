@@ -20,6 +20,7 @@ import tarfile
 import tempfile
 import zipfile
 import zlib
+from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -1015,6 +1016,48 @@ def test_every_saved_example_is_stored_byte_for_byte(tmp_path: Path, scenario: s
     done = clean(raw, tmp_path / "clean", KNOWN)
     verify(tmp_path / "clean", done.known)
     assert done.removed == [] and _same(raw, tmp_path / "clean")
+
+
+def _times(folder: Path) -> dict[str, list[tuple[object, ...]]]:
+    """When each thing in an attempt happened, as the runner saved it."""
+    rows = {name: [json.loads(line) for line in (folder / name).read_text().splitlines()] if (folder / name).exists() else []
+            for name in ("files.jsonl", "calls.jsonl", "session-1.jsonl")}
+    return {"files": [(row["at"],) for row in rows["files.jsonl"]],
+            "calls": [(row["began"], row["ended"]) for row in rows["calls.jsonl"]],
+            "events": [(row["at"],) for row in rows["session-1.jsonl"]],
+            "gap": [(json.loads((folder / "outcome.json").read_text())["longest_gap"],)]}
+
+
+@pytest.mark.parametrize("secret_in", ["nothing", "transcript", "plan"])
+@pytest.mark.parametrize("scenario", [5, 9])
+def test_cleaning_keeps_the_times_that_the_order_of_events_comes_from(tmp_path: Path, scenario: int, secret_in: str) -> None:
+    """Scenarios 5 and 9 work out what came first from these times. A changed
+    plan gets a new ID in the same rows, and the times beside it have to stay."""
+    checks = {check.id: check for one in SCENARIOS if one.number == scenario for variant in one.variants for check in variant.checks}
+    seen: Counter[str] = Counter()
+    results = set()
+    for number, path in enumerate(sorted((EXAMPLES / str(scenario)).glob("*/*/attempt.json"))):
+        raw = example(path.parent, tmp_path / f"build/{number}")
+        raw.save_outcome(outcome(longest_gap=0.512 + number))
+        if secret_in == "transcript":
+            say(raw, [{"type": "assistant", "message": {"content": [{"type": "text", "text": f"it is {SECRET}"}]}}])
+        elif secret_in == "plan":
+            changes = (raw.folder / "files.jsonl").read_text()
+            for version in list((raw.folder / "versions").glob("*")):
+                changes = changes.replace(version.name, raw.save_version(version.read_bytes() + f"\nuse {SECRET}\n".encode()))
+                version.unlink()
+            (raw.folder / "files.jsonl").write_text(changes)
+        clean_folder = tmp_path / f"clean/{number}"
+        had_secret = bool(_holding(raw.folder, SECRET))
+        assert _cleaned(raw, clean_folder) == (["SERVICE_KEY"] if had_secret else [])
+        times, check = _times(raw.folder), checks[path.parent.parent.name]
+        assert _times(clean_folder) == times
+        before, after = (_look.look(attempt, [check])[0]["found"] for attempt in (raw, SavedAttempt(clean_folder)))
+        assert after == before, path.parent.name
+        results.add(before)
+        seen.update({name: len(rows) for name, rows in times.items()}, secrets=int(had_secret))
+    assert all(seen[name] for name in ("files", "calls", "events", "gap")) and len(results) > 1
+    assert bool(seen["secrets"]) == (secret_in != "nothing")
 
 
 @pytest.mark.parametrize("number", [scenario.number for scenario in SCENARIOS])
