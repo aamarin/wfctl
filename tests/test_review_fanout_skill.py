@@ -86,19 +86,20 @@ def test_the_skill_shows_the_round_in_the_start_header_and_the_cap_outcomes() ->
     ) in prose
 
 
-def test_the_skill_launches_one_reviewer_per_id_with_only_three_values() -> None:
+def test_the_skill_launches_one_reviewer_per_id_with_only_four_values() -> None:
     """`reviewing-security` reads the run's commits from `run.json` (#636). A
     range handed over beside it would be built with `git log`, which includes
     the merge commits wfctl leaves out, so a reviewer would report code the
     branch didn't write. The reports moved to a private folder and `run.json`
     didn't, so a reviewer given one folder would look for the other file there
-    (#1175, C26)."""
+    (#1175, C26). The fourth value is the saved rubric, since a reviewer that
+    looks for one itself opens the branch's copy (#1488)."""
     prose = _prose()
 
     assert "Launch one reviewer per id `review start` printed" in prose
     assert (
-        "give each one only three values: its id, the path on the `run:` line, and the reports "
-        "folder"
+        "give each one only four values: its id, the path on the `run:` line, the reports "
+        "folder, and the value on the `rubric:` line"
     ) in prose
     assert "Don't give a reviewer a commit range" in prose
     assert "Review the commits listed in `run.json`, at the path on the `run:` line" in prose
@@ -246,7 +247,7 @@ def test_the_dispatch_list_requires_the_coverage_the_clean_row_reproduces() -> N
     ],
     ids=["dispatch", "re-ask"],
 )
-def test_the_panel_sends_its_reviewers_to_the_rubric_by_path(start: str, end: str) -> None:
+def test_the_panel_sends_its_reviewers_to_the_saved_rubric(start: str, end: str) -> None:
     """A reviewer told to follow the `code-review` skill by name reached Claude
     Code's built-in `/code-review` instead, on #464's panel and again on #500's.
     That command fans out helper agents that never receive the dispatch rules,
@@ -260,13 +261,63 @@ def test_the_panel_sends_its_reviewers_to_the_rubric_by_path(start: str, end: st
     Both anchors are asserted because a reworded end anchor would otherwise run
     the dispatch section on into the re-ask, which carries the same wording and
     passes it for a dispatch bullet reverted to the bare name. Whitespace is
-    collapsed so a rewrap of the prose cannot fail an unchanged sentence."""
+    collapsed so a rewrap of the prose cannot fail an unchanged sentence.
+
+    The path is the one on the `rubric:` line, which leads to the copy the run
+    saved. `.agents/skills/code-review/SKILL.md` is the branch's own file, so a
+    reviewer sent there follows text the agent under review can edit (#1488,
+    C37)."""
     skill = _SKILL.read_text()
     assert start in skill and end in skill, (start, end)
     section = " ".join(skill.split(start)[1].split(end)[0].split())
 
-    assert "code-review" in _REFERENCE.findall(section)
+    assert "`rubric:` line" in section
+    assert ".agents/skills/code-review/SKILL.md" not in section
+    assert ".agents/skills/reviewing-security/SKILL.md" not in section
     assert "Skill named `code-review`" in section
+
+
+def test_the_dispatch_list_says_how_to_load_a_plugins_rubric() -> None:
+    """wfctl has no copy of a plugin's rubric, so its line names a skill and not a
+    path. A reviewer told only to read a path would find nothing there (C37)."""
+    rubric = next(b for b in re.split(r"(?:^| )- \*\*", _dispatch_list()) if "`rubric:`" in b)
+
+    assert "`<plugin>:<skill>`" in rubric
+    assert "load that skill from the plugin by its full name" in rubric
+
+
+def test_the_skill_shows_the_rubric_line_review_start_prints() -> None:
+    """The coordinator reads the example to learn which line holds what (C37)."""
+    assert (
+        "\nreports: <private>/reviews/security/runs/003/\n"
+        "rubric: <private>/reviews/security/runs/003/rubric/reviewing-security/SKILL.md\n"
+    ) in _SKILL.read_text()
+
+
+def test_the_skill_treats_a_missing_required_reviewer_as_a_refusal() -> None:
+    """A reviewer `main` asks for used to be left out with a warning, and the
+    skill still said so. An agent that expected the warning would read the
+    refusal as a failure to work around, and it shouldn't pick the smaller panel
+    itself (C37)."""
+    prose = _prose()
+    unavailable = prose.split("A line with `✗ unavailable`")[1].split("## Step 2")[0]
+
+    assert "only the branch asks for" in unavailable
+    refusal = prose.split("When `review start` refuses for any other reason")[1].split(
+        "A line with `✗ unavailable`")[0]
+    assert "a required reviewer that can't run" in refusal
+    assert "Give the user the message and its choices" in refusal
+    assert "`wfctl ask --from <file>`" in refusal
+    assert "Never pick a choice yourself" in refusal
+
+
+def test_the_skill_says_the_saved_rubric_shows_no_reviewer_followed_it() -> None:
+    """C46. The run record holds a hash, which is easy to take for proof that
+    the rubric was applied."""
+    assert (
+        "The saved copy shows which instructions the run was given. It doesn't show that a "
+        "reviewer opened or followed them."
+    ) in _prose()
 
 
 _OPENING = _AGENTS / "skills" / "opening-a-change" / "SKILL.md"

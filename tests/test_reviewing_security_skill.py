@@ -60,3 +60,24 @@ def test_every_path_the_skill_sends_a_reviewer_to_ships() -> None:
 
     assert cited, "found no paths in reviewing-security/SKILL.md; the pattern has drifted"
     assert not missing, f"reviewing-security/SKILL.md sends a reviewer to paths that don't ship: {missing}"
+
+
+def test_the_reviewer_is_told_what_review_start_does_without_a_trunk() -> None:
+    """C66. The skill said `review start` falls back to the branch's own
+    `wfctl.json`. It refuses now (#1488), and a reviewer who believed the old
+    sentence would report a gap that's closed."""
+    prose = " ".join(_SKILL.read_text().split())
+
+    assert "falls back to the branch's own `wfctl.json`" not in prose
+    assert "A reviewer shouldn't take the location of the bar from the branch it's judging" in prose
+
+
+def test_the_security_controls_include_the_minimum_panel_and_the_trusted_rubric() -> None:
+    """C66. A change to a control on this list needs a threat model before code.
+    A control that isn't listed could be loosened with no one asked."""
+    text = (_SKILLS / "architecture-decisions" / "references" / "threat-model.md").read_text()
+    listed = " ".join(text.split("In wfctl, the security controls are:")[1]
+                      .split("Another repository has its own")[0].split())
+
+    assert "the fewest reviewers a review group runs" in listed
+    assert "the trusted copy of the rubric" in listed
