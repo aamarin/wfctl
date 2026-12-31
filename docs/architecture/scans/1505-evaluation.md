@@ -1,6 +1,6 @@
 # Evaluation scan for #1505
 
-Most repeat security reviews in wfctl raise nothing new that's material. Two thirds of repeat code reviews still do, and about half lead to a fix. Review and correction together take more than half of the agents' output tokens. These are totals for the wfctl changes merged from 2026-12-15 to 2026-12-31, computed from measurements that already existed.
+Most repeat security reviews in wfctl raise nothing new that's material. Two thirds of repeat code reviews still raise something new that's material, and about half lead to a fix. Review and correction together take more than half of the agents' output tokens. These are totals for the wfctl changes merged from 2026-12-15 to 2026-12-31, computed from measurements that already existed.
 
 This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. The coverage rows are the issue's seven acceptance criteria, which were fixed before the script ran. Each finding names one alternative we rejected.
 
@@ -21,7 +21,7 @@ This file holds only the wfctl totals the maintainer approved for publication. P
 | 2 | Whether two runs over the same frozen inputs give the same numbers | Resolved: the output files were identical |
 | 3 | A definition and a value, or Unknown with a reason, for each measure in the issue | Resolved in the private report. Findings 2 and 3 are the parts approved for publication |
 | 4 | An answer on whether PFMS delivers faster and with fewer commits | Resolved in the private report |
-| 5 | At most five ranked recommendations | Resolved in the private report. The maintainer hasn't accepted any of them yet |
+| 5 | At most five ranked recommendations | Resolved in the private report. The maintainer reviewed them on 2026-12-31 and accepted all five, in a revised order |
 | 6 | An end date before either project turns on a coding profile | Resolved: 2026-12-31T01:08:45Z. No profile is installed today, and nothing recorded the state at each delivery |
 | 7 | No PFMS figure or raw measurement in a public place | Resolved: this file and the script were read for both before the commit |
 

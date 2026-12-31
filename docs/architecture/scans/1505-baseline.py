@@ -57,7 +57,7 @@ from datetime import datetime
 from pathlib import Path
 
 from wfctl.evidence._measure._activity import RULES
-from wfctl.evidence._measure._records import read_records
+from wfctl.evidence._measure._records import in_intervals, read_records
 from wfctl.evidence._measure._summary import summarize
 
 # A label at or above these counts as material. It's the reviewer's label, not
@@ -230,6 +230,11 @@ def _from_records(records, shared: bool, merge: dict) -> dict:  # type: ignore[n
     by_kind = defaultdict(list)
     for (kind, _), record in records.by_id.items():
         by_kind[kind].append(record)
+    # The records file keeps work from outside the enrollment, and `summarize`
+    # leaves it out, so the counts made here leave it out too.
+    enrolled = [(r.get("start"), r.get("end")) for r in by_kind["enrollment"]] or [(None, None)]
+    for kind in ("call", "prompt", "event"):
+        by_kind[kind] = [r for r in by_kind[kind] if r.get("ts") and in_intervals(r["ts"], enrolled)]
     merged = when(merge["merged"])
     calls = [c for c in by_kind["call"] if not c.get("measurement")]
     events = by_kind["event"]
@@ -305,8 +310,10 @@ def _from_records(records, shared: bool, merge: dict) -> dict:  # type: ignore[n
         "findings_new": len(defects), "findings_material": len(material),
         "material_first_run": len(material) - len(later), "material_later_runs": len(later),
         "material_applied": sum(m["fixed"] for m in material),
-        "commits_after_review_began": (sum(when(c["ts"]) > review_from and not c.get("merges")
-                                           for c in by_kind["commit"]) if review_from else None),
+        # wfctl records no merge as a commit. It lists each one under `merges` on
+        # the commit it was made on top of, which is an ordinary commit.
+        "commits_after_review_began": (sum(when(c["ts"]) > review_from for c in by_kind["commit"])
+                                       if review_from else None),
         "verify_full": sum(e.get("verify_kind") != "light" for e in verify),
         "verify_light": sum(e.get("verify_kind") == "light" for e in verify),
         "verify_failed": sum(e.get("exit") not in (0, None) for e in verify),
