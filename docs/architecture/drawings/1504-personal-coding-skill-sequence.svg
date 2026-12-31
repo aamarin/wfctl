@@ -101,8 +101,8 @@
   <text x="20" y="732" text-anchor="start" class="name">UPDATE</text>
   <text x="20" y="750" text-anchor="start" class="label">#1504 text, #1513 delivery</text>
   <path d="M300,766 H788" class="edge" marker-end="url(#arrow)"/>
-  <rect x="312" y="745" width="221.2" height="14" class="bg"/>
-  <text x="313" y="759" text-anchor="start" class="label">copies the newly approved version</text>
+  <rect x="312" y="745" width="342.8" height="14" class="bg"/>
+  <text x="313" y="759" text-anchor="start" class="label">replaces both copies with the newly approved version</text>
   <path d="M790,804 H1038" class="failing-step" stroke-dasharray="5 4" marker-end="url(#arrow-red)"/>
   <text x="915.0" y="797" text-anchor="middle" class="refused-label">changed mid-session, nobody asked</text>
   <text x="20" y="872" class="caption">The developer approves each version, and existing tools install and load it.</text>

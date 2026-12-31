@@ -40,7 +40,7 @@ The maintainer accepted this evaluation on 2026-12-31, with four decisions:
 | I | Whether it needs its own approval and change check | Resolved: no. Steps done by hand cover the gap under "Trust" until #1513 |
 | J | Which issue covers each responsibility | Resolved: "Who does what" |
 | K | How the first evaluation measures improvement | Deferred to #1518 by the maintainer |
-| L | Interactive questions, such as trusting a folder added with `--add-dir` | Deferred to the dry run. In one interactive session with an added folder, Claude Code asked only whether to trust the project |
+| L | Interactive questions, such as trusting a folder added with `--add-dir` | Deferred to the dry run. In one interactive session with an added folder, Claude Code asked only whether to trust the project. Its documentation describes a second question for a folder that isn't trusted yet |
 
 ### Five ways to give an agent the skill
 
@@ -58,7 +58,7 @@ The maintainer accepted this evaluation on 2026-12-31, with four decisions:
 
 1. **The `--add-dir` folder:** loading, subagents, and keeping the project's instructions.
 2. **The project install:** a linked skill was available, Git reported no change, and it also appeared in a linked worktree with no `.claude/skills` folder of its own.
-3. **`CLAUDE.local.md`:** `AGENTS.md` stopped loading. The imported text never loaded in our runs, since nobody was there to approve the import.
+3. **`CLAUDE.local.md`:** `AGENTS.md` stopped loading. We never saw the imported text load. Claude Code asks a person to approve an import from outside the project, and most of our runs had nobody to ask.
 
 We didn't try a personal install.
 
@@ -81,23 +81,20 @@ We used Claude Code 2.1.358 with Sonnet. The made-up skill had two preferences t
 | Available, and nobody mentioned it | 3 | 3 | 3 |
 | Project instructions say to use it | 3 | 3 | 3 |
 | Same, with a subagent doing the work | 3 | 3 | 3 |
-| A project rule contradicts one preference | 3 | The project's rule won, and the other preference was followed | 3 |
+| Invoked by hand, and a project rule contradicts one preference | 3 | The project's rule won, and the other preference was followed | 3 |
 
 1. **Claude used the skill without being asked** in all three runs where nobody mentioned it. Its description was enough.
-2. **Adding `CLAUDE.local.md` stopped `AGENTS.md` from loading.** With `--add-dir`, both the skill and `AGENTS.md` were there. We checked each case with a single run. This is Claude Code's default, and a [project instructions setting](https://code.claude.com/docs/en/memory#choose-which-instruction-files-load) makes it load both files.
+2. **Adding `CLAUDE.local.md` stopped `AGENTS.md` from loading.** With `--add-dir`, both the skill and `AGENTS.md` were there. We checked each case with a single run, and [the documentation](https://code.claude.com/docs/en/memory) says the same. This is Claude Code's default, and a [project instructions setting](https://code.claude.com/docs/en/memory#choose-which-instruction-files-load) makes it load both files.
 3. **In a code review, Claude didn't load the skill** in any of three runs, although it was available. So we don't know whether a loaded skill would add false findings to a review.
 4. **A skill linked into a project also appeared in a linked worktree** that had no `.claude/skills` folder.
 
 These are small runs on one easy task, so they show that the skill loads and changes the code. They don't show that it makes code better, or that it's used as reliably in a long session.
 
-**The skill also works with the maintainer's normal settings.** The runs in the table left those settings out, so we ran the skill three more times with them on, and the agent followed both preferences and the project's rule each time. One of the maintainer's hooks holds the first file an agent writes until a writing skill is loaded. It held one write in each run, and then let it through. That hook reads the saved conversation.
+**The skill also works with the maintainer's normal settings and hooks.** We ran it three more times with them on, and the agent followed both preferences and the project's rule each time. One hook holds the first file an agent writes until a writing skill is loaded. It held one write in each run, and then let it through.
 
-**We left out two earlier sets of coding runs:**
+**The runs in the table weren't fully separate from the maintainer's own setup.** They left out the maintainer's settings and hooks, but one of the runs with no skill loaded another of the maintainer's skills, which nothing in the made-up project mentions. An earlier set of the same runs, in a temporary folder, gave the same results for both preferences.
 
-1. In the first, the projects were in a temporary folder, where their `AGENTS.md` didn't load by itself. The results for the two preferences were the same as in the table.
-2. In the second, the maintainer's settings were on and conversation saving was off, so the hook blocked every write.
-
-The code review runs and the linked skill runs come from that second set, since they didn't write files.
+We also left out one set of coding runs that wrote no files. Conversation saving was off, and the hook above needs the saved conversation. The code review and linked skill runs come from that set, since they didn't write files.
 
 ### Trust
 
@@ -118,6 +115,7 @@ One rule of the maintainer's isn't met by existing tools. A changed skill should
 2. The skill sits in a private folder that holds nothing else.
 3. A separate approved copy of that whole folder is kept somewhere else.
 4. The two folders are compared before each evaluation session (using `diff -r`). Any output means that something changed.
+5. After an approved revision, both folders are replaced, so the next comparison starts from the new text.
 
 The comparison covers the whole folder, since the agent can write there. A second skill added beside the approved one would load too, and comparing only `SKILL.md` would miss it.
 
