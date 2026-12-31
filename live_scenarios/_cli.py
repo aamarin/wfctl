@@ -229,7 +229,7 @@ def _run(args: argparse.Namespace) -> int:
         _storage.open_root()
     commit = _runner.resolve(args.rev)
     work, before = Path(tempfile.mkdtemp(prefix="live-scenarios-")), tempfile.tempdir
-    cleanup = None
+    cleanup = _runner.Cleanup(work)
     try:
         # A check unpacks archives into temporary folders, and nothing would
         # delete one that's anywhere else after a kill.
@@ -243,15 +243,11 @@ def _run(args: argparse.Namespace) -> int:
             return 0
         _runner.grant(ready, tested)
         run = _start(selected, others, ready, cannot, commit, args)
-        cleanup = _runner.Cleanup(work)
         with _storage.held(run.folder):
             recorded = _runner.run(ready, run, _runner.Settings(args.model, args.effort), _say)
     finally:
         tempfile.tempdir = before
-        if cleanup is None:
-            _runner.delete(work)
-        else:
-            cleanup.finish()
+        cleanup.finish()
     results = _results.judge_run(run)
     _summarize(run, new=True)
     _say("\n".join(_results.report_end(run, results)))
