@@ -32,7 +32,7 @@ The maintainer accepted this evaluation on 2026-12-31, with four decisions:
 | A | Keeps the project's `AGENTS.md` and `CLAUDE.md` working | Resolved: a skill does, and `CLAUDE.local.md` doesn't |
 | B | Is used when the guidance applies | Resolved for one small task: 12 of 12 runs |
 | C | Can be on for one project only | Resolved: `--add-dir` in chosen sessions |
-| D | Stays private and out of commits | Resolved: nothing is written in the project |
+| D | Stays private and out of commits | Resolved: nothing is written in the project. The skill's text still goes to the model, as the next section says |
 | E | Uses little context | Resolved: about 40 tokens until it's invoked |
 | F | Works in worktrees and subagents | Resolved, with one limit for project installs |
 | G | Works with existing installers | Resolved from documentation, and none was run (#1513) |
@@ -59,6 +59,8 @@ The fifth approach, invoking it by hand, works with the first three. The guidanc
 `--add-dir` is best for the trial, because it limits the skill to chosen sessions and leaves nothing behind. A personal install is the likely long-term answer, since all three agents support one. #1513 decides that.
 
 `--add-dir` also lets the agent read and edit that folder. That's why the folder holds only the skill. The evidence and the private repository's clone stay somewhere else.
+
+**Private doesn't mean that the text stays on the machine.** In every approach, the skill's text goes to the model once it loads. Claude Code also keeps each session as plain text in `~/.claude/projects/`, for 30 days unless a setting changes that ([data usage](https://code.claude.com/docs/en/data-usage)).
 
 ### What we ran
 
@@ -99,8 +101,10 @@ One rule of the maintainer's isn't met by existing tools. A changed skill should
 
 1. The developer approves the exact text before it's used, and approves each intended revision.
 2. The skill sits in a private folder that holds nothing else.
-3. A separate copy of the approved text is kept outside that folder.
-4. The two copies are compared before each evaluation session (using `cmp`).
+3. A separate approved copy of that whole folder is kept somewhere else.
+4. The two folders are compared before each evaluation session (using `diff -r`). Any output means that something changed.
+
+The comparison covers the whole folder, since the agent can write there. A second skill added beside the approved one would load too, and comparing only `SKILL.md` would miss it.
 
 A change made during a session could still go unnoticed, and the maintainer accepted that risk.
 
@@ -126,8 +130,8 @@ What we can drop: the Coding profiles context, the four-outcome check, `wfctl pe
 1. Finish #1500, so the generated file has the right name.
 2. Try the steps below in the chosen project with a made-up skill, to check the questions Claude Code asks.
 3. Run the analysis on the authorized source, and approve the exact text (#1305).
-4. Copy the skill to `<private folder>/.claude/skills/personal-coding-skill/SKILL.md`, and keep the approved copy somewhere else.
-5. Compare the two copies.
+4. Copy the skill to `<private folder>/.claude/skills/personal-coding-skill/SKILL.md`. Then copy the whole private folder to `<approved folder>`, somewhere else.
+5. Run `diff -r <approved folder> <private folder>`, and go on only if it prints nothing.
 6. Start a session with `claude --add-dir <private folder>`, and type `/personal-coding-skill` before design, coding, or refactoring. Type it again after `/clear` or a session restart.
 
 A session started without `--add-dir` doesn't have the skill.
