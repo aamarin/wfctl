@@ -65,7 +65,7 @@ Every attempt keeps its evidence in the results folder the command prints. The e
 A report runs today's checks on the evidence and saves nothing. Each attempt has a label that says where its result came from:
 
 1. **checked again here**: today's checks gave the result.
-2. **recorded**, with a date and a version of the checks: the evidence isn't on this machine, so the report shows the result that was saved. It can't show the text a check quoted.
+2. **recorded**, with a date and a version of the checks: the report shows the result that was saved. Either the evidence isn't on this machine, and the report can't show the text a check quoted, or this version has no checks for the variant.
 3. **evidence changed**: a file of the evidence isn't the one the run saved, so the report shows the recorded result here too.
 
 An attempt that "started and never ended" belongs to a run that was killed. Its cost is unknown, and it doesn't count as a pass.
@@ -183,7 +183,7 @@ uv run python -m live_scenarios compare <run> <run>
 
 It counts how often each check passed in each run, and lists the commands refused in only one. The list needs the evidence of both runs, so without it the command says that they aren't listed. If the runs differ in anything but the commit, such as the model or a starting repository, it names the difference and compares nothing. A different version of Claude Code is only a warning.
 
-Both runs are always counted with the same version of the checks. If both have their evidence here and every variant still has checks, that's today's version. Otherwise, it's the newest version that gave results in both runs. If there isn't one, the command compares nothing and names each run to check again first.
+Each variant is always counted with the same version of the checks in both runs. If the variant still has checks and both runs have its evidence here, that's today's version. Otherwise, it's the newest version that gave it results in both runs. If there isn't one, the command doesn't compare that variant, says what to do first, and exits 2.
 
 After a check changes, run the new version on a saved run with `uv run python -m live_scenarios recheck <run>`. It shows each result that changed and adds the new results to the record. It needs the run's evidence, unchanged. If a check failed before and passes now, the pass clears the failure for good, and only a new failure counts after that. A check that says its condition never came up clears nothing, so the failure stands. The report lists every earlier failure and what cleared it. Another attempt's pass never clears this one's failure. Neither command starts a session.
 
