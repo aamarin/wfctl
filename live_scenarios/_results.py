@@ -318,6 +318,8 @@ def recommend(result: AttemptResult, attempt: SavedAttempt, check: str, step: st
     if check not in shown:
         raise RecommendationRefused(f"no check is called {check}. This attempt's checks are: {', '.join(shown)}")
     one = shown[check]
+    if one.step["evidence"] == NO_QUOTE:
+        raise RecommendationRefused(f"this attempt takes no recommendation about {check}: {NO_QUOTE}")
     if one.broken:
         raise RecommendationRefused(f"{check} broke, so there's nothing to judge: {one.step['evidence']}")
     if not one.answers:
