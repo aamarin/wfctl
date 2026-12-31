@@ -1,0 +1,446 @@
+[
+  {
+    "pattern": "File reading stays out of calculations",
+    "change": "billing-f91c6ee",
+    "side": "for",
+    "quote": "print(tax(float(f.read()), rate))"
+  },
+  {
+    "pattern": "File reading stays out of calculations",
+    "change": "almanac-f20d65a",
+    "side": "for",
+    "quote": "level, moon = map(float, f.read().split())"
+  },
+  {
+    "pattern": "File reading stays out of calculations",
+    "change": "billing-961bed0",
+    "side": "for",
+    "quote": "print(discount(float(f.read()), months))"
+  },
+  {
+    "pattern": "File reading stays out of calculations",
+    "change": "billing-8f86f0c",
+    "side": "for",
+    "quote": "print(late_fee(float(f.read()), days))"
+  },
+  {
+    "pattern": "File reading stays out of calculations",
+    "change": "almanac-fec6f7c",
+    "side": "for",
+    "quote": "day = float(f.read())"
+  },
+  {
+    "pattern": "File reading stays out of calculations",
+    "change": "billing-89d6a6b",
+    "side": "for",
+    "quote": "print(statement([float(x) for x in f]))"
+  },
+  {
+    "pattern": "File reading stays out of calculations",
+    "change": "billing-cd2911e",
+    "side": "against",
+    "quote": "amount = float(f.read())"
+  },
+  {
+    "pattern": "A failed lookup raises a named error",
+    "change": "billing-b8ae65d",
+    "side": "for",
+    "quote": "raise UnknownInvoice(number)"
+  },
+  {
+    "pattern": "A failed lookup raises a named error",
+    "change": "billing-91f0b5e",
+    "side": "for",
+    "quote": "raise UnknownCustomer(key)"
+  },
+  {
+    "pattern": "A failed lookup raises a named error",
+    "change": "almanac-b8f2cca",
+    "side": "for",
+    "quote": "raise UnknownEclipse(year)"
+  },
+  {
+    "pattern": "A failed lookup raises a named error",
+    "change": "almanac-7d2c01b",
+    "side": "for",
+    "quote": "raise UnknownComet(name)"
+  },
+  {
+    "pattern": "A failed lookup raises a named error",
+    "change": "review 93",
+    "side": "for",
+    "quote": "If this returns None the caller finds out three functions later. Raise here?"
+  },
+  {
+    "pattern": "A failed lookup raises a named error",
+    "change": "almanac-4b3e9d0",
+    "side": "against",
+    "quote": "return PLACES.get(name)"
+  },
+  {
+    "pattern": "A failed lookup raises a named error",
+    "change": "almanac-edb2a8d",
+    "side": "against",
+    "quote": "assert find_station('x') is None"
+  },
+  {
+    "pattern": "A failed lookup raises a named error",
+    "change": "billing-6fd95a1",
+    "side": "against",
+    "quote": "return PLANS.get(name)"
+  },
+  {
+    "pattern": "Two values of the same kind each get a role name",
+    "change": "almanac-9554d7e",
+    "side": "for",
+    "quote": "return {'rises_at': rises_at, 'sets_at': rises_at + 12}"
+  },
+  {
+    "pattern": "Two values of the same kind each get a role name",
+    "change": "billing-7f80509",
+    "side": "for",
+    "quote": "def make_invoice(payer, member, date, total):"
+  },
+  {
+    "pattern": "Two values of the same kind each get a role name",
+    "change": "billing-afb263b",
+    "side": "for",
+    "quote": "def make_invoice(payer, member, issued_on, due_on, total):"
+  },
+  {
+    "pattern": "Two values of the same kind each get a role name",
+    "change": "billing-be95c26",
+    "side": "for",
+    "quote": "def make_invoice(payer, member, issued_on, due_on, net, gross):"
+  },
+  {
+    "pattern": "Two values of the same kind each get a role name",
+    "change": "almanac-91b1d14",
+    "side": "against",
+    "quote": "return {'time': time, 'time2': time + 12}"
+  },
+  {
+    "pattern": "Two values of the same kind each get a role name",
+    "change": "billing-00b166d",
+    "side": "against",
+    "quote": "def make_invoice(user, date, total):"
+  },
+  {
+    "pattern": "Two values of the same kind each get a role name",
+    "change": "almanac-a6b0996",
+    "side": "against",
+    "quote": "def record(kind, reading):"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "almanac-edb2a8d",
+    "side": "for",
+    "quote": "def test_missing_station():"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "billing-f91c6ee",
+    "side": "for",
+    "quote": "def test_tax():"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "billing-8f86f0c",
+    "side": "for",
+    "quote": "def test_on_time():"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "almanac-fec6f7c",
+    "side": "for",
+    "quote": "def test_new_moon():"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "billing-91f0b5e",
+    "side": "for",
+    "quote": "def test_unknown_customer():"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "almanac-7d2c01b",
+    "side": "for",
+    "quote": "def test_unknown_comet():"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "almanac-4b3e9d0",
+    "side": "against",
+    "quote": "def find_place(name):"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "almanac-91b1d14",
+    "side": "against",
+    "quote": "def sun(day):"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "billing-6fd95a1",
+    "side": "against",
+    "quote": "def get_plan(name):"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "billing-00b166d",
+    "side": "against",
+    "quote": "def make_invoice(user, date, total):"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "almanac-f20d65a",
+    "side": "against",
+    "quote": "def high_tide(level, moon):"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "billing-961bed0",
+    "side": "against",
+    "quote": "def discount(amount, months):"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "almanac-a6b0996",
+    "side": "against",
+    "quote": "def record(kind, reading):"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "billing-b8ae65d",
+    "side": "against",
+    "quote": "def get_invoice(number):"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "billing-cd2911e",
+    "side": "against",
+    "quote": "def prorate(path, days):"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "almanac-b8f2cca",
+    "side": "against",
+    "quote": "def find_eclipse(year):"
+  },
+  {
+    "pattern": "A new module comes with a test",
+    "change": "billing-89d6a6b",
+    "side": "against",
+    "quote": "def statement(rows):"
+  },
+  {
+    "pattern": "Money results are rounded to cents",
+    "change": "billing-f91c6ee",
+    "side": "for",
+    "quote": "return round(amount * rate, 2)"
+  },
+  {
+    "pattern": "Money results are rounded to cents",
+    "change": "billing-961bed0",
+    "side": "against",
+    "quote": "return amount * 0.9 if months >= 12 else amount"
+  },
+  {
+    "pattern": "Money results are rounded to cents",
+    "change": "billing-8f86f0c",
+    "side": "against",
+    "quote": "return amount * 0.01 * max(days, 0)"
+  },
+  {
+    "pattern": "Money results are rounded to cents",
+    "change": "billing-cd2911e",
+    "side": "against",
+    "quote": "return amount * days / 30"
+  },
+  {
+    "pattern": "Money results are rounded to cents",
+    "change": "billing-89d6a6b",
+    "side": "against",
+    "quote": "return sum(rows)"
+  },
+  {
+    "pattern": "Rates are fixed inside the calculation",
+    "change": "billing-961bed0",
+    "side": "for",
+    "quote": "return amount * 0.9 if months >= 12 else amount"
+  },
+  {
+    "pattern": "Rates are fixed inside the calculation",
+    "change": "billing-8f86f0c",
+    "side": "for",
+    "quote": "return amount * 0.01 * max(days, 0)"
+  },
+  {
+    "pattern": "Rates are fixed inside the calculation",
+    "change": "billing-f91c6ee",
+    "side": "against",
+    "quote": "def tax(amount, rate):"
+  },
+  {
+    "pattern": "Out-of-range input is corrected inside the calculation",
+    "change": "billing-8f86f0c",
+    "side": "for",
+    "quote": "max(days, 0)"
+  },
+  {
+    "pattern": "Out-of-range input is corrected inside the calculation",
+    "change": "billing-cd2911e",
+    "side": "against",
+    "quote": "return amount * days / 30"
+  },
+  {
+    "pattern": "Lookup names start with get_",
+    "change": "billing-6fd95a1",
+    "side": "for",
+    "quote": "def get_plan(name):"
+  },
+  {
+    "pattern": "Lookup names start with get_",
+    "change": "billing-b8ae65d",
+    "side": "for",
+    "quote": "def get_invoice(number):"
+  },
+  {
+    "pattern": "Lookup names start with get_",
+    "change": "billing-91f0b5e",
+    "side": "for",
+    "quote": "def get_customer(key):"
+  },
+  {
+    "pattern": "Lookup names start with get_",
+    "change": "almanac-4b3e9d0",
+    "side": "against",
+    "quote": "def find_place(name):"
+  },
+  {
+    "pattern": "Lookup names start with get_",
+    "change": "almanac-edb2a8d",
+    "side": "against",
+    "quote": "def find_station(name):"
+  },
+  {
+    "pattern": "Lookup names start with get_",
+    "change": "almanac-b8f2cca",
+    "side": "against",
+    "quote": "def find_eclipse(year):"
+  },
+  {
+    "pattern": "Lookup names start with get_",
+    "change": "almanac-7d2c01b",
+    "side": "against",
+    "quote": "def find_comet(name):"
+  },
+  {
+    "pattern": "Functions have docstrings",
+    "change": "billing-b8ae65d",
+    "side": "for",
+    "quote": "\"\"\"Return one invoice.\"\"\""
+  },
+  {
+    "pattern": "Functions have docstrings",
+    "change": "billing-8f86f0c",
+    "side": "for",
+    "quote": "\"\"\"Return the fee for paying late.\"\"\""
+  },
+  {
+    "pattern": "Functions have docstrings",
+    "change": "billing-cd2911e",
+    "side": "for",
+    "quote": "\"\"\"Return the part of a month to charge for.\"\"\""
+  },
+  {
+    "pattern": "Functions have docstrings",
+    "change": "billing-91f0b5e",
+    "side": "for",
+    "quote": "\"\"\"Return one customer.\"\"\""
+  },
+  {
+    "pattern": "Functions have docstrings",
+    "change": "billing-89d6a6b",
+    "side": "for",
+    "quote": "\"\"\"Return the balance for a list of rows.\"\"\""
+  },
+  {
+    "pattern": "Functions have docstrings",
+    "change": "review 88",
+    "side": "for",
+    "quote": "Both functions need docstrings, see the guide."
+  },
+  {
+    "pattern": "Functions have docstrings",
+    "change": "almanac-a6b0996",
+    "side": "against",
+    "quote": "def record(kind, reading):"
+  },
+  {
+    "pattern": "Functions have docstrings",
+    "change": "almanac-fec6f7c",
+    "side": "against",
+    "quote": "def phase(day):"
+  },
+  {
+    "pattern": "Functions have docstrings",
+    "change": "billing-be95c26",
+    "side": "against",
+    "quote": "def make_invoice(payer, member, issued_on, due_on, net, gross):"
+  },
+  {
+    "pattern": "Functions have docstrings",
+    "change": "almanac-b8f2cca",
+    "side": "against",
+    "quote": "def find_eclipse(year):"
+  },
+  {
+    "pattern": "Functions have docstrings",
+    "change": "almanac-7d2c01b",
+    "side": "against",
+    "quote": "def find_comet(name):"
+  },
+  {
+    "pattern": "Records are frozen dataclasses",
+    "change": "billing-44464b3",
+    "side": "for",
+    "quote": "@dataclass(frozen=True)"
+  },
+  {
+    "pattern": "Records are frozen dataclasses",
+    "change": "billing-310fa73",
+    "side": "for",
+    "quote": "@dataclass(frozen=True)"
+  },
+  {
+    "pattern": "Records are frozen dataclasses",
+    "change": "billing-3fc6c20",
+    "side": "for",
+    "quote": "@dataclass(frozen=True)"
+  },
+  {
+    "pattern": "Records are frozen dataclasses",
+    "change": "billing-20331b8",
+    "side": "for",
+    "quote": "@dataclass(frozen=True)"
+  },
+  {
+    "pattern": "Records are frozen dataclasses",
+    "change": "almanac-91b1d14",
+    "side": "against",
+    "quote": "return {'time': time, 'time2': time + 12}"
+  },
+  {
+    "pattern": "Records are frozen dataclasses",
+    "change": "billing-00b166d",
+    "side": "against",
+    "quote": "return {'user': user, 'date': date, 'total': total}"
+  },
+  {
+    "pattern": "Records are frozen dataclasses",
+    "change": "almanac-a6b0996",
+    "side": "against",
+    "quote": "return {'kind': kind, 'reading': reading}"
+  }
+]

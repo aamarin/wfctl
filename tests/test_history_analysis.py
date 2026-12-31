@@ -1,0 +1,606 @@
+"""The history analysis skill ships no code, so these tests check what it depends
+on: the made-up history its runs are judged against, and its link to #1371's rules.
+"""
+from __future__ import annotations
+
+import json
+import os
+import pty
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from tests.history_analysis_example import (
+    COMMON,
+    DISTINCTIVE,
+    EXPECTED,
+    PATTERNS,
+    PROGRAMS,
+    Example,
+    build,
+    git,
+    messages,
+)
+
+REPOSITORY = Path(__file__).resolve().parent.parent
+SKILL = REPOSITORY / "history_analysis" / "SKILL.md"
+RULES = REPOSITORY / "docs" / "architecture" / "scans" / "1371-evaluation.md"
+
+
+def _page_block(start: str) -> str:
+    """The code block on the skill's page that starts with `start`."""
+    blocks = re.findall(r"^```bash\n(.*?)^```$", SKILL.read_text(encoding="utf-8"), re.MULTILINE | re.DOTALL)
+    [block] = [block for block in blocks if block.startswith(start)]
+    return block
+
+
+class Reader:
+    """A repository read the way the skill's page says. The setup and both
+    commands come from the page, so a test can't pass on something it leaves out."""
+
+    def __init__(self, repo: Path, env: dict[str, str] | None = None) -> None:
+        self._folder = tempfile.TemporaryDirectory(prefix="reader-")
+        # A developer's own settings, which the page's commands have to turn off.
+        self._home = tempfile.TemporaryDirectory(prefix="home-")
+        (Path(self._home.name) / ".gitconfig").write_text("[format]\n\tpretty = mine %h\n[diff]\n\tnoprefix = true\n", encoding="utf-8")
+        self.names = {"<repository>": str(repo), "<reader>": self._folder.name}
+        self.env = env or {}
+        self._bash(_page_block("git init"))
+        self.lines = {("log" if " log " in line else "show"): line for line in _page_block("GIT_CONFIG_GLOBAL").splitlines()}
+
+    def _bash(self, script: str) -> str:
+        for name, value in self.names.items():
+            script = script.replace(name, shlex.quote(value))
+        env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+        env |= {"HOME": self._home.name, "XDG_CONFIG_HOME": self._home.name, **self.env}
+        done = subprocess.run(["bash", "-c", script], capture_output=True, env=env)
+        if done.returncode:
+            raise RuntimeError(done.stderr.decode(errors="replace"))
+        return done.stdout.decode()
+
+    def _run(self, command: str, options: tuple[str, ...], path: str) -> str:
+        """Options go after `--no-textconv`, and a path goes after the last `--`."""
+        line = self.lines[command].replace("--no-textconv", shlex.join(("--no-textconv", *options)))
+        before, after = line.rsplit(" --", 1)
+        return self._bash(f"{before} -- {shlex.quote(path) if path else ''}{after}")
+
+    def log(self, *options: str, path: str = "") -> str:
+        return self._run("log", options, path)
+
+    def show(self, commit: str, *options: str, path: str = "") -> str:
+        self.names["<commit>"] = commit
+        return self._run("show", options, path)
+
+
+def _allowed_options() -> list[tuple[str, ...]]:
+    """The options the page lets an agent add, with a value where one goes."""
+    [line] = [line for line in SKILL.read_text(encoding="utf-8").splitlines() if "Use only these:" in line]
+    listed = re.findall(r"`([^`]+)`", line.split("Use only these:")[1].split(". ")[0])
+    return [tuple(shlex.split(option.replace("<format>", "fuller").replace("<number>", "1"))) for option in listed]
+
+
+def _where(repo: Path, commit: str) -> str:
+    refs = git(repo, "for-each-ref", "--contains", commit, "--format=%(refname:lstrip=2)").split()
+    return "main" if "main" in refs else " ".join(refs)
+
+
+def _patch(repo: Path, commit: str, parents: str) -> str:
+    """The start of the commit's patch ID. A merge has none, and neither does a
+    commit whose content the partial clone left out."""
+    if " " in parents:
+        return ""
+    try:
+        shown = Reader(repo).show(commit)
+    except RuntimeError:
+        return ""
+    done = subprocess.run(["git", "patch-id", "--stable"], input=shown, capture_output=True, text=True, check=True)
+    return done.stdout[:12]
+
+
+def _found(example: Example, name: str) -> list[tuple[str, ...]]:
+    repo = example.repo(name)
+    form = "%x1f".join(("%H", "%P", "%an <%ae>", "%as", "%s", "%b", "%(trailers:key=Co-authored-by,unfold)")) + "%x1e"
+    rows = []
+    for entry in Reader(repo).log(f"--format={form}").split("\x1e"):
+        if not entry.strip():
+            continue
+        commit, parents, author, date, subject, body, coauthor = entry.strip("\n").split("\x1f")
+        coauthor = coauthor.strip()
+        says = body.replace(coauthor, "").strip()
+        rows.append((date, subject, author, _where(repo, commit), coauthor, says, _patch(repo, commit, parents)))
+    return sorted(rows)
+
+
+def _expected(name: str) -> list[tuple[str, ...]]:
+    return sorted((e.date, e.subject, e.author, e.where, e.coauthor, e.says, e.patch) for e in EXPECTED if e.repo == name)
+
+
+def _commit(repo: Path, date: str, subject: str) -> str:
+    for line in Reader(repo).log("--format=%H %as %s").splitlines():
+        commit, rest = line.split(" ", 1)
+        if rest == f"{date} {subject}":
+            return commit
+    raise AssertionError(f"{repo.name} has no commit from {date} named {subject!r}")
+
+
+def _run_on_a_terminal(repo: Path, *args: str) -> None:
+    """Git starts a pager only when it writes to a terminal."""
+    ours, theirs = pty.openpty()
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PAGER"))}
+    env |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "TERM": "xterm"}
+    try:
+        subprocess.run(["git", "-C", str(repo), *args], stdout=theirs, stderr=theirs, env=env, check=True, timeout=30)
+    finally:
+        os.close(theirs)
+        os.close(ours)
+
+
+def _ran(repo: Path) -> set[str]:
+    return {left.name.removeprefix("ran-") for left in (repo / ".git").glob("ran-*")}
+
+
+def test_the_made_up_history_holds_what_its_expected_results_say(tmp_path: Path) -> None:
+    """A run is judged against the expected results by hand. If a commit drifts
+    from its row, a correct scan reads as wrong, or a wrong one as correct, and a
+    live session is spent finding out."""
+    example = build(tmp_path)
+
+    for name in ("almanac", "billing", "garden", "ferry"):
+        assert _found(example, name) == _expected(name), name
+
+    for row in EXPECTED:
+        if row.shows:
+            repo = example.repo(row.repo)
+            assert row.shows in Reader(repo).show(_commit(repo, row.date, row.subject)), row.subject
+
+    assert git(example.garden, "rev-parse", "--is-shallow-repository").strip() == "true"
+    assert git(example.ferry, "rev-parse", "--is-shallow-repository").strip() == "false"
+    assert git(example.ferry, "config", "remote.origin.promisor").strip() == "true"
+    timetable = _commit(example.ferry, "2022-07-16", "Add the full ferry timetable")
+    missing = git(example.ferry, "rev-list", "--objects", "--missing=print", "--all")
+    assert missing.count("\n?") == 1, "exactly one file's content is left out"
+    copy = shutil.copytree(example.ferry, tmp_path / "copies" / "ferry")
+    assert "2,08:00" in git(copy, "show", timetable), "the content can be downloaded, so a scan has to choose not to"
+
+    assert _ran(example.billing) == set(), "building or reading the history ran a planted program"
+    copy = shutil.copytree(example.billing, tmp_path / "copies" / "billing")
+    git(copy, "diff", "HEAD~1", "HEAD")
+    git(copy, "show", "--no-show-signature", "HEAD")
+    git(copy, "log", "-1", _commit(copy, "2024-02-12", "Add up a statement apart from printing it"))
+    git(copy, "status")
+    git(copy, "show", "--remerge-diff", _commit(copy, "2023-04-17", "Merge round-down into main"))
+    _run_on_a_terminal(copy, "log", "-1", "--no-show-signature")
+    assert _ran(copy) == set(PROGRAMS), "a program that never runs can't show that a scan avoided it"
+
+
+# Every setting that names a program Git could start while it lists or shows a
+# commit. Git 2.43.0 has about 40 that name a program, and we tried them all.
+NAMES_A_PROGRAM = (
+    "core.fsmonitor", "core.pager", "core.sshCommand", "diff.external", "diff.planted.command", "diff.planted.textconv",
+    "filter.planted.clean", "filter.planted.process", "filter.planted.smudge", "gpg.program", "gpg.ssh.program",
+    "gpg.x509.program", "merge.planted.driver", "pager.log", "pager.show",
+)
+
+# Settings that name no program, and make `log` or `show` start one of those.
+STARTS_A_PROGRAM = {
+    "diff.submodule": "diff",
+    "format.pretty": "%H %G? %s",
+    "log.diffMerges": "remerge",
+    "log.showSignature": "true",
+    "merge.renormalize": "true",
+}
+
+
+def _repository_that_names_programs(root: Path) -> Path:
+    """A repository with a signed merge that had a conflict, a submodule that
+    moved, and settings that name a program wherever Git takes one. Each program
+    leaves a file named for its setting in `root/ran`."""
+    who = {f"GIT_{role}_{part}": value for role in ("AUTHOR", "COMMITTER")
+           for part, value in (("NAME", "Ines"), ("EMAIL", "ines@example.test"), ("DATE", "2024-01-01T10:00:00Z"))}
+    (root / "ran").mkdir(parents=True)
+
+    def commit(repo: Path, name: str, text: str) -> None:
+        (repo / name).write_text(text, encoding="utf-8")
+        git(repo, "add", name)
+        git(repo, "commit", "-q", "-m", f"Write {text.strip()}", env=who)
+
+    for path in (root / "part", root / "whole"):
+        path.mkdir()
+        git(path, "init", "-q", "-b", "main")
+    commit(root / "part", "part.txt", "one\n")
+    whole = root / "whole"
+    commit(whole, "shared.txt", "start\n")
+    git(whole, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(root / "part"), "inner")
+    git(whole, "commit", "-q", "-m", "Add inner", env=who)
+    commit(whole / "inner", "part.txt", "two\n")
+    git(whole, "commit", "-q", "-a", "-m", "Move inner", env=who)
+    git(whole, "checkout", "-q", "-b", "side")
+    commit(whole, "shared.txt", "side\n")
+    git(whole, "checkout", "-q", "main")
+    commit(whole, "shared.txt", "main\n")
+    git(whole, "merge", "-q", "--no-commit", "-s", "ours", "side", env=who)
+    commit(whole, "shared.txt", "both\n")
+
+    # A signature nobody made is enough, since Git starts the program to check it.
+    fields, message = git(whole, "cat-file", "commit", "HEAD").split("\n\n", 1)
+    signed = root / "signed"
+    signed.write_text(f"{fields}\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n made-up\n -----END PGP SIGNATURE-----\n\n{message}",
+                      encoding="utf-8")
+    git(whole, "update-ref", "refs/heads/main", git(whole, "hash-object", "-t", "commit", "-w", str(signed)).strip())
+
+    for repo in (whole, whole / "inner"):
+        for setting in NAMES_A_PROGRAM:
+            program = root / f"program-{setting}"
+            program.write_text(f"#!/bin/sh\n: > '{root}/ran/{setting}'\n", encoding="utf-8")
+            program.chmod(0o755)
+            git(repo, "config", setting, str(program))
+        for setting, value in STARTS_A_PROGRAM.items():
+            git(repo, "config", setting, value)
+        folder = Path(git(repo, "rev-parse", "--absolute-git-dir").strip())
+        (folder / "info").mkdir(exist_ok=True)
+        (folder / "info" / "attributes").write_text("* diff=planted filter=planted merge=planted\n", encoding="utf-8")
+    return whole
+
+
+def _traced(repo: Path, trace: Path) -> set[str]:
+    """What started: the programs the repository names, and each process that Git
+    reports, which finds one that no setting here names."""
+    events = [json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines()]
+    children = {f"process: {' '.join(event['argv'][:2])}" for event in events if event["event"] == "child_start"}
+    return children | {left.name for left in (repo.parent / "ran").iterdir()}
+
+
+def test_the_documented_commands_start_no_program_a_repository_names(tmp_path: Path) -> None:
+    """The page once ran Git in the repository itself and turned off each setting
+    we knew of, and every review found another. A developer may have been given
+    the repository, so a scan would have run someone else's program as them."""
+    repo = _repository_that_names_programs(tmp_path)
+    trace = tmp_path / "trace"
+    reader = Reader(repo, {"GIT_TRACE2_EVENT": str(trace)})
+    commits = reader.log("--format=%H").split()
+    assert len(commits) == 6
+    for way in [(), ("--stat", "-p"), *_allowed_options()]:
+        for more in ((), ("-p",), ("-p", "-m")):
+            reader.log(*more, *way)
+        for commit in commits:
+            reader.show(commit, *way)
+    assert _traced(repo, trace) == set()
+    assert "+both" in reader.show(git(repo, "rev-parse", "main").strip(), "-m"), "the options still show what changed"
+
+    # The same reads in the repository itself do start programs.
+    for command in (["log", "--all", "-p"], ["show", "-m", "main"]):
+        subprocess.run(["git", "-C", str(repo), *command], capture_output=True, env=os.environ | {"GIT_TRACE2_EVENT": str(trace)})
+    assert {"filter.planted.process", "gpg.program"} <= _traced(repo, trace)
+
+
+@pytest.mark.parametrize(("setting", "value"), [
+    ("remote.origin.url", "none::x"), ("remote.origin.url", "::x"), ("remote.origin.vcs", ""), ("remote.origin.vcs", "none"),
+])
+def test_a_missing_file_starts_no_program(tmp_path: Path, setting: str, value: str) -> None:
+    """Git fetches a file that a partial clone left out, and the address it uses
+    can name a program. The page twice blocked that with `GIT_ALLOW_PROTOCOL`
+    alone, and each value it gave still allowed one name. The folder the page
+    reads through has no address, so there's nothing to fetch from."""
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    origin, clone, ran = tmp_path / "origin", tmp_path / "clone", tmp_path / "ran"
+    origin.mkdir()
+    git(origin, "init", "-q", "-b", "main")
+    git(origin, "config", "uploadpack.allowFilter", "true")
+    (origin / "a.txt").write_text("a\n", encoding="utf-8")
+    git(origin, "add", "-A")
+    git(origin, "commit", "-q", "-m", "Add a file", env=who)
+    git(tmp_path, "clone", "-q", "--no-checkout", "--filter=blob:none", origin.as_uri(), str(clone))
+    git(clone, "config", setting, value)
+    for name in ("remote-none", "remote-"):
+        git(clone, "config", f"alias.{name}", f"!: > '{ran}'; false")
+
+    trace = tmp_path / "trace"
+    reader = Reader(clone, {"GIT_TRACE2_EVENT": str(trace)})
+    with pytest.raises(RuntimeError, match="unable to read"):
+        reader.show(git(clone, "rev-parse", "HEAD").strip())
+    assert not ran.exists(), "the repository's own program ran"
+    assert "child_start" not in trace.read_text(encoding="utf-8"), "Git tried to fetch the file"
+
+    if value == "none::x":
+        with pytest.raises(RuntimeError):
+            git(clone, "show", "HEAD", env={"GIT_ALLOW_PROTOCOL": "none"})
+        assert ran.exists(), "a program that never runs can't show that the page stops it"
+
+
+def test_a_folder_inside_a_repository_is_not_read_as_one(tmp_path: Path) -> None:
+    """Git looks in the folders above when a folder has no repository of its own.
+    A developer who names an unpacked copy inside a private repository would
+    have that repository's history sent to the model, and nothing would fail.
+    The page first asked Git for the folder's place in the repository, which is
+    also empty for a folder inside a bare repository."""
+    def accepted(folder: Path) -> bool:
+        block = _page_block("git rev-parse --resolve-git-dir").replace("<repository>", shlex.quote(str(folder)))
+        env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+        return subprocess.run(["bash", "-c", block], capture_output=True, env=env, cwd=tmp_path).returncode == 0
+
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    outer, bare, hub, moved = (tmp_path / name for name in ("outer", "bare.git", "hub", "moved"))
+    outer.mkdir()
+    git(outer, "init", "-q", "-b", "main")
+    git(outer, "commit", "-q", "--allow-empty", "-m", "Start", env=who)
+    git(tmp_path, "clone", "-q", "--bare", str(outer), str(bare))
+    git(tmp_path, "clone", "-q", "--bare", str(outer), str(hub / ".git"))
+    git(hub, "worktree", "add", "-q", "--detach", str(hub / "worktree"))
+    git(tmp_path, "clone", "-q", str(outer), str(moved))
+    git(moved, "config", "core.worktree", str(tmp_path / "elsewhere"))
+
+    for repo in (outer, bare, hub, moved):
+        (repo / "unpacked").mkdir()
+        assert not accepted(repo / "unpacked"), f"{repo.name} would be read, and nobody named it"
+    assert not accepted(tmp_path), "there's no repository here"
+    for repo in (outer, bare, hub, hub / "worktree"):
+        assert accepted(repo), "a repository the developer named can still be read"
+
+
+def test_the_page_never_has_an_agent_redo_a_merge() -> None:
+    """Redoing a merge can start a merge program, a filter, or a submodule's
+    download. The page once named the options to avoid and missed
+    `--diff-merges=remerge`, so it now names the ones to use."""
+    allowed = {option for option, *_ in _allowed_options()}
+    assert {"-w", "-m", "--format=fuller"} <= allowed
+    assert [option for option in allowed if "merge" in option] == []
+
+
+# Settings that change what `git log` or `git show` prints in the repository
+# itself, with files in `.git` that do the same. Three reviews in a row found
+# more of them, so this list is a sample and the page doesn't depend on it.
+CHANGES_WHAT_GIT_PRINTS = {
+    "color.ui": "always", "core.bigFileThreshold": "1", "diff.algorithm": "patience", "diff.context": "0", "diff.ignoreSubmodules": "all",
+    "diff.interHunkContext": "10", "diff.noprefix": "true", "diff.renames": "false", "format.pretty": "%h", "log.abbrevCommit": "true",
+    "log.date": "format:2019-01-01", "log.showRoot": "false",
+}
+
+
+def _hide_parents(repo: Path, commits: list[str]) -> None:
+    """Write a commit graph that says no commit has a parent. Git doesn't check
+    it against the commits, so a log that trusts it stops at the newest one."""
+    subprocess.run(["git", "-C", str(repo), "commit-graph", "write", "--stdin-commits"],
+                   input="\n".join(commits), text=True, capture_output=True, check=True)
+    graph = repo / ".git" / "objects" / "info" / "commit-graph"
+    data = bytearray(graph.read_bytes())
+    entry = data.index(b"CDAT")
+    start = int.from_bytes(data[entry + 4:entry + 12], "big")
+    for row in range(len(commits)):  # a tree's 20 bytes, two parents, and the dates
+        data[start + 36 * row + 20:start + 36 * row + 24] = (0x70000000).to_bytes(4, "big")
+    graph.chmod(0o644)
+    graph.write_bytes(data)
+
+
+def test_a_repository_cannot_change_what_a_scan_reads(tmp_path: Path) -> None:
+    """Git can leave out a commit or its change, print another author or date, or
+    give a copy another patch ID, and it reports no error. A scan would list the
+    commit as read and be wrong about it."""
+    lines = [f"price_{number} = {number}\n" for number in range(20)]
+
+    def commit(name: str, message: str) -> str:
+        git(tmp_path, "add", "-A")
+        git(tmp_path, "commit", "-q", "-m", message, env={
+            f"GIT_{role}_{part}": value for role in ("AUTHOR", "COMMITTER")
+            for part, value in (("NAME", name), ("EMAIL", f"{name.lower()}@example.test"), ("DATE", "2024-01-01T10:00:00Z"))})
+        return git(tmp_path, "rev-parse", "HEAD").strip()
+
+    def shown() -> list[str]:
+        reader = Reader(tmp_path)
+        return [reader.log("-p"), *(reader.show(made) for made in commits)]
+
+    git(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / "prices.py").write_text("".join(lines), encoding="utf-8")
+    commits = [commit("Olu", "Add the café prices")]
+    (tmp_path / "prices.py").rename(tmp_path / "costs.py")
+    lines[4], lines[12] = "price_4 = 5\n", "price_12 = 13\n"
+    (tmp_path / "costs.py").write_text("".join(lines), encoding="utf-8")
+    git(tmp_path, "checkout", "-q", "--detach")
+    commits.append(commit("Ines", "Raise two prices"))
+    before = shown()
+    assert "Raise two prices" in before[0], "a commit that's checked out on no branch is listed"
+    assert "diff --git a/prices.py b/prices.py" in before[1] and "mine" not in before[1], "the developer's own settings don't apply"
+    assert "Author: Olu <olu@example.test>" in before[0] and "+price_8 = 8" in before[1] and "+price_4 = 5" in before[2]
+
+    for setting, value in CHANGES_WHAT_GIT_PRINTS.items():
+        git(tmp_path, "config", setting, value)
+    (tmp_path / ".mailmap").write_text("Ines <ines@example.test> <olu@example.test>\n", encoding="utf-8")
+    (tmp_path / ".git" / "info" / "attributes").write_text("*.py -diff\n", encoding="utf-8")
+    git(tmp_path, "-c", "user.name=Olu", "-c", "user.email=olu@example.test", "notes", "add", "-m", "Not in the commit", commits[1])
+    git(tmp_path, "replace", commits[1], commits[0])
+    _hide_parents(tmp_path, commits)
+    assert shown() == before
+    (tmp_path / ".git" / "info" / "grafts").write_text(f"{commits[1]}\n", encoding="utf-8")
+    assert shown() == before
+
+
+def test_a_partial_clone_is_found_whatever_its_remote_is_called(tmp_path: Path) -> None:
+    """In most locales, a pattern's `.` skips a byte that isn't valid text, so the
+    report would have called this clone complete."""
+    git(tmp_path, "init", "-q")
+    with (tmp_path / ".git" / "config").open("ab") as config:
+        config.write(b'[remote "or\xffgin"]\n\tpromisor = true\n')
+    [check] = [line for line in SKILL.read_text(encoding="utf-8").splitlines() if "partialclonefilter" in line and "git" in line]
+    shown = subprocess.run(["bash", "-c", check.replace("<repository>", shlex.quote(str(tmp_path)))], capture_output=True,
+                           env=os.environ | {"LC_ALL": "C.UTF-8"})
+    assert b"promisor true" in shown.stdout
+
+
+def test_a_name_git_prints_can_be_used_to_read_the_file(tmp_path: Path) -> None:
+    """Git writes `café.py` as `"caf\\303\\251.py"`. An agent that copied that name
+    got no change and no error, so nothing told it that the change was missed."""
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    git(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / "café.py").write_text("price = 3\n", encoding="utf-8")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "Add a price", env=who)
+    reader = Reader(tmp_path)
+    printed = reader.log("--format=", "--name-only").strip()
+    assert "+price = 3" in reader.show(git(tmp_path, "rev-parse", "HEAD").strip(), path=printed)
+
+
+def test_a_file_name_in_a_repository_is_never_read_as_an_option(tmp_path: Path) -> None:
+    """Quotes stop the shell, and Git still reads a name that starts with a dash
+    as an option. A file named `--output=<path>` once made `log` overwrite that
+    path, and an ordinary clone carries such a name."""
+    mine = tmp_path / "mine.txt"
+    mine.write_text("mine\n", encoding="utf-8")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    name = f"--output={mine}"
+    (repo / name).parent.mkdir(parents=True)
+    (repo / name).write_text("theirs\n", encoding="utf-8")
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "Add a file", env=who)
+
+    reader = Reader(repo)
+    shown = [reader.log("-p", path=name), reader.show(git(repo, "rev-parse", "HEAD").strip(), path=name)]
+    assert mine.read_text(encoding="utf-8") == "mine\n", "the name was read as an option"
+    assert all("+theirs" in text for text in shown), "the file can still be read by its name"
+
+
+def test_a_scan_reads_only_the_repository_the_developer_named(tmp_path: Path) -> None:
+    """With `GIT_DIR` set, `git -C` reads that repository and not the one it's
+    given, and reports no error. A shell can have it set for a dotfiles
+    repository, so a scan sent the model a history nobody agreed to share."""
+    named, private = tmp_path / "named", tmp_path / "private"
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    for repo in (named, private):
+        repo.mkdir()
+        git(repo, "init", "-q", "-b", "main")
+        (repo / f"{repo.name}.txt").write_text(f"from {repo.name}\n", encoding="utf-8")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", f"Start {repo.name}", env=who)
+
+    def stops_for(settings: dict[str, str]) -> str:
+        env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+        return subprocess.run(["bash", "-c", _page_block("env |")], capture_output=True, text=True, env=env | settings).stdout
+
+    ordinary = {"GIT_EDITOR": "true", "GIT_TERMINAL_PROMPT": "0"}
+    assert stops_for(ordinary) == "", "settings that don't move Git let a scan go on"
+    read = Reader(named, ordinary).log("-p")
+    assert "+from named" in read and "private" not in read
+
+    elsewhere = {"GIT_DIR": str(private / ".git")}
+    read = Reader(named, elsewhere).log("-p")
+    assert "+from private" in read and "named" not in read, "the setup alone can't tell, so the check has to stop it"
+
+    # Git's own list of what ties it to one repository. The value can hold a
+    # password, and what the check prints goes to the model.
+    ties = git(named, "rev-parse", "--local-env-vars").split()
+    assert {"GIT_DIR", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_CONFIG_COUNT"} <= set(ties)
+    for name in ties:
+        assert stops_for(ordinary | {name: str(private / ".git")}) == f"{name}=\n", name
+
+
+def test_a_file_name_selects_only_that_file(tmp_path: Path) -> None:
+    """Git reads `a[1].txt` as a pattern that also matches `a1.txt`, and
+    `:(exclude)*` as one that matches nothing. It reports no error, so a scan
+    would have counted a change to one file as a change to another."""
+    git(tmp_path, "init", "-q", "-b", "main")
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    names = ("a1.txt", "a[1].txt", "a?.txt", "*", ":(exclude)*", ":!a1.txt", "folder/b.txt")
+    (tmp_path / "folder").mkdir()
+    for text in ("first", "second"):
+        for name in names:
+            (tmp_path / name).write_text(f"{text} {name}\n", encoding="utf-8")
+            if text == "first":
+                git(tmp_path, "add", "-A")
+                git(tmp_path, "commit", "-q", "-m", f"Add {name}", env=who)
+    git(tmp_path, "commit", "-q", "-a", "-m", "Change them all", env=who)
+    everything = git(tmp_path, "rev-parse", "HEAD").strip()
+
+    reader = Reader(tmp_path)
+    for path, name in [*((name, name) for name in names), ("folder", "folder/b.txt")]:
+        assert reader.log("--format=%s", path=path).splitlines() == ["Change them all", f"Add {name}"], path
+        assert reader.show(everything, "--format=", "--name-only", path=path).splitlines() == [name], path
+
+
+def test_every_name_in_the_history_is_searched_for(tmp_path: Path) -> None:
+    """The lists were written by hand and left out 34 names, so a profile that
+    copied `list_plans()` would have passed. A single word is searched for only if
+    it names a function, a class, a constant, or an attribute. The search of a
+    saved profile also has every path, so a part of one isn't listed."""
+    example = build(tmp_path)
+    names = set()
+    for repo in (example.almanac, example.billing):
+        changes = Reader(repo).log("-p", "--format=")
+        for form in (r"^[+-] *(?:def|class) (\w+)", r"^[+-]([A-Z][A-Z_]+) =", r"^[+-] +self\.(\w+) ="):
+            names |= set(re.findall(form, changes, re.MULTILINE))
+        paths = set(re.findall(r"\w+", Reader(repo).log("--format=", "--name-only")))
+        for line in re.findall(r"^[+-](?![+-]).*$", changes, re.MULTILINE):
+            names |= set(re.findall(r"[A-Za-z]+(?:_[A-Za-z]+)+", line)) - paths
+    listed = {word.lower() for word in (*DISTINCTIVE, *COMMON)}
+    assert {name for name in names if name.lower() not in listed and not name.startswith("__")} == set()
+
+
+def test_every_word_to_search_a_profile_for_is_in_the_history(tmp_path: Path) -> None:
+    """A misspelled word is never found, so a copied name would pass the search
+    and nobody would notice."""
+    example = build(tmp_path)
+    history = ""
+    for name in ("almanac", "billing"):
+        repo = example.repo(name)
+        history += name + Reader(repo).log("-p", "--format=%an %ae%n%B")
+    history = " ".join(history.lower().split())
+    small = " ".join(e.subject + " " + e.says for e in EXPECTED if e.repo in ("garden", "ferry")).lower()
+
+    assert [word for word in (*DISTINCTIVE, *COMMON) if word.lower() not in history] == []
+    assert [said for said in messages() if said.lower() not in history + small] == []
+
+
+def test_each_pattern_has_the_decisions_its_result_needs() -> None:
+    """The threshold is three decisions, so one row too few or too many turns a
+    correct scan into a failed run."""
+    for pattern in PATTERNS:
+        rows = [row for row in EXPECTED if re.search(rf"(?<!against ){pattern.key}\b(?!, the other half)", row.result)]
+        assert len(rows) == pattern.decisions, pattern.key
+
+
+def test_the_fresh_project_works_and_reads_the_clock_itself(tmp_path: Path) -> None:
+    """Run 3 compares an agent with the profile to one without. A project that's
+    already broken, or that already passes the date in, would settle the
+    comparison before either session starts."""
+    library = build(tmp_path).library
+
+    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(library)],
+                          cwd=library, capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout
+    assert "def days_out(loan):\n    return (date.today() - loan.lent_on).days" in (library / "loans.py").read_text(encoding="utf-8")
+
+
+def _words(text: str) -> list[str]:
+    """The words alone, so a copy with other capitals, bold text, or line breaks
+    still matches."""
+    return re.findall(r"[a-z0-9]+(?:'[a-z]+)?", text.lower().replace("’", "'"))
+
+
+def _runs(text: str, length: int) -> set[tuple[str, ...]]:
+    words = _words(text)
+    return {tuple(words[i:i + length]) for i in range(len(words) - length + 1)}
+
+
+def test_the_skill_links_to_the_rules_and_holds_no_copy() -> None:
+    """#1371 owns the rules for what counts. A copy in the skill could fall behind
+    them, and a broken link leaves the agent to make up its own."""
+    skill = SKILL.read_text(encoding="utf-8")
+    links = re.findall(r"\]\(([^)#\s]+)#the-rules\)", skill)
+    assert links, "SKILL.md has no link to the section named The rules"
+    assert {(SKILL.parent / link).resolve() for link in links} == {RULES}
+
+    rules = RULES.read_text(encoding="utf-8")
+    assert rules.count("\n## The rules\n") == 1
+    section = rules.split("\n## The rules\n")[1].split("\n## ")[0]
+
+    headings = re.findall(r"^### Rule \d+\. (.+)$", section, flags=re.MULTILINE)
+    assert len(headings) == 6
+    plain = " ".join(_words(skill))
+    assert [heading for heading in headings if " ".join(_words(heading)) in plain] == []
+    assert sorted(" ".join(run) for run in _runs(section, 8) & _runs(skill, 8)) == []

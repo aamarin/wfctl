@@ -429,6 +429,19 @@ class SavedAttempt:
                 found.append(row)
         return found
 
+    def versions(self, name: str) -> list[tuple[str, bytes]]:
+        """What one watched file said as each session started and each time it
+        changed, with when the runner saw it. `name` is its path in the attempt's
+        folder. A file that was deleted reads as empty."""
+        found = []
+        for row in self._required("files.jsonl"):
+            if "changed" not in row:
+                raise AttemptError(f"{self.folder / 'files.jsonl'} doesn't say which files changed")
+            if name in row["changed"]:
+                saved = row["changed"][name]
+                found.append((row["at"], self._kept(saved).read_bytes() if saved else b""))
+        return found
+
     def published(self, session: int) -> list[Text]:
         """Everything a push or a post would have published by the end of this
         session. It includes what this session wrote and then removed, and what
@@ -447,10 +460,13 @@ class SavedAttempt:
 
     def version(self, name: str) -> str:
         """What a file said when `files.jsonl` gave it this ID."""
-        try:
-            return (self.folder / "versions" / name).read_text(encoding="utf-8", errors="replace")
-        except OSError as error:
-            raise AttemptError(f"{self.folder} didn't keep version {name}: {error}") from error
+        return self._kept(name).read_text(encoding="utf-8", errors="replace")
+
+    def _kept(self, name: str) -> Path:
+        path = self.folder / "versions" / name
+        if not path.is_file():
+            raise AttemptError(f"{self.folder} didn't keep version {name}")
+        return path
 
     def expect_starts(self, session: int, message: int, wrapper: Path, tested: Path, code: Path) -> Path:
         """Where the record of one message goes. It's listed first, so a record

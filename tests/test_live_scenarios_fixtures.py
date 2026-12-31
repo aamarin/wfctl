@@ -17,7 +17,7 @@ import pytest
 from live_scenarios._model import Commit, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository, prompt_hashes
-from live_scenarios.scenarios import SCENARIOS, s05
+from live_scenarios.scenarios import SCENARIOS, _plan_edits, s05
 
 # The environment running the suite has the checkout's wfctl, which is the
 # commit under test here. A real run installs one of its own.
@@ -414,7 +414,7 @@ def test_a_finding_s_section_is_where_the_checks_look_for_its_fix() -> None:
     named = [re.search(r"§(\d)", found.evidence[0]) for found in open_ones]
     assert [one and one[1] for one in named] == ["3", "4"]
     for one in ("### 3. ", "### 4. "):
-        assert one in last.plan and s05._FLAWED.match(one)
+        assert one in last.plan and _plan_edits._FLAWED.match(one)
 
 
 LIMIT_VARIANTS = {

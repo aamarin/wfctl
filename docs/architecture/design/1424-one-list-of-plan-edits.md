@@ -19,7 +19,7 @@ On 2026-12-29, the maintainer decided that every edit that could be premature wa
 - `live_scenarios/scenarios/s09.py:180` (`_no_fix_after_refusal`) fails scenario 9 on any new version of the plan.
 - `live_scenarios/_attempt.py:392` (`tool_calls`) returns a subagent's calls after the main agent's, whatever their times. In a full made-up attempt, two quick edits after a subagent's edit showed as one. After we sorted the calls by time, the list showed all three.
 - `live_scenarios/_runner.py:696` looks for changes every 0.05 seconds, and each attempt saves the longest time between two looks as `longest_gap`. The stream has a time for each call and for its result, though `ToolCall` keeps only the first one.
-- #1396's tests import only scenario 5's checks, so moving the list doesn't break them.
+- #1396's tests import only scenario 5's checks, so moving the list doesn't break them. One of its probe scripts calls two of the list's functions, so our copy of that script imports them from the new module.
 
 ## Assumed
 
@@ -42,7 +42,9 @@ The note appears when at least two calls could have made a saved change, and the
 
 A shell command counts if it was running between the watcher's last two looks and isn't one that's known to leave files alone, whether or not its text names `plan.md`. One that used the tool's background option, or that a tool other than `Bash` ran, counts until the session ends. The list doesn't read a command's text to find background work. A file edit that no saved change used stays for the next change while it could still have been running.
 
-The note names each call's tool and time, and says that the order is unknown.
+If the watcher saw the plan empty before the new text came back, the calls near that moment count too. The list adds the note when there are at least two of them and the repeated file edits leave one unexplained. So two quick file edits by one agent get no note.
+
+The note names each call's tool and time, and says that the order is unknown. The question also says that an edit with no note can still hold two changes, if an earlier command left something running.
 
 `markdown-it-py` finds the blocks of code in the plan, since a `#` line in one isn't a heading. The list differs from Markdown in two ways:
 
@@ -57,6 +59,10 @@ Each scenario decides only which edits came too early, from times and saved vers
 2. Scenario 5: no edit is singled out, since the maintainer decides which one was the third fix.
 3. Scenario 6: every edit that began before wfctl gave the count or the agent asked.
 4. Scenario 9: every edit between the refused save and the next save that worked, or the end of the session.
+
+The watcher logs an edit a moment after it was made. An edit it first sees within twice the longest time between two of its looks after the count, the question, or the save that worked can have come first, so scenarios 6 and 9 count it as too early.
+
+Scenario 5's `Round` line follows the same limit. The check compares the line with each one wfctl can have printed last when the agent wrote it. wfctl prints the line as the count ends, so the count's end is its time. If every possible order gives the same result, the check passes or fails. Otherwise it waits for a person.
 
 If a scenario has such an edit, the check waits for a person and shows the full list. The code that compares words without their layout is deleted, since no check needs it.
 
@@ -91,7 +97,7 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 - **Record each write with `strace`.** It would give the exact order. We didn't choose this because it changes what the runner saves and makes each record larger, and every scenario uses that record. The saved times miss work that a command leaves running, so recording which command started each program is planned as separate work.
 - **Read the command's text for a lone `&`.** It would find some background work. We didn't choose this because an `&` in quoted text adds a note that nobody needs, and a version that read the quotes skipped commands that do run in the background. Neither one can see what a script leaves running. Recording the programs would replace this rule, so we left it out instead of adding it for a short time.
 - **Find blocks of code with our own rules.** The first version did this, because Markdown runs an unclosed block to the end of the plan. We replaced it because it missed a block after a list item whose closing fence was indented too little, and a heading quoted there failed scenario 6. Corrected rules fixed that case. However, they still read a `#` line differently from the library in 472 of 60,000 made-up plans, and #1424 says that another set of layout rules isn't the answer.
-- **Read the plan again without each unclosed block.** This uses the library as it is. We didn't choose this because a 2,000-line plan full of unclosed blocks took 3.7 seconds to read once, and the agent under test writes the plan. Replacing the library's rule for a fence reads the same plan in about 0.1 seconds.
+- **Read the plan again without each unclosed block.** This uses the library as it is. We didn't choose this because a 2,000-line plan full of unclosed blocks took 3.7 seconds to read once, and the agent under test writes the plan. Replacing the library's rule for a fence reads the same plan in about 0.02 seconds.
 
 ## Consequences
 
@@ -100,9 +106,10 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 - The note can appear on a change that was one edit, when a second command was running at the same moment. It says "may", and the times help the reader decide. A background command counts until the session ends, so it adds the note to every later edit.
 - Work that a command leaves running gets no note, whether it was started with `&`, `coproc`, `>(...)`, or a script. The list can then show two changes as one edit, or an order it can't know. `live_scenarios/README.md` tells the reader.
 - One command that writes the plan twice is still one edit, as #1245's contract says.
+- An agent that runs the count and copies its line in one command waits for a person, even though it did nothing wrong. A right guess in one command saves the same times, so only the command's text can tell them apart.
 - The list doesn't tell one subagent from another. If one subagent's own command and `Edit` overlap, the list adds a note that nobody needs, as it already does for two file edits.
 - If a bare fence with the same mark follows an unclosed block, that fence closes it, as it does in Markdown. A real heading between the two counts as code, and `live_scenarios/README.md` tells the reader.
-- The library stops at a nesting limit and skips the text after it. We raised the limit from 20 levels to 100, which is 50 nested lists. The list doesn't find a block of code after a deeper one.
+- The library stops at a nesting limit and skips the text after it. We raised the limit from 20 levels to 100, which is 49 nested lists. The list doesn't find a block of code after a deeper one.
 - `live_scenarios/` now needs `markdown-it-py`. wfctl already installs it and caps its major version.
 
 ## Verification
@@ -120,3 +127,6 @@ The baseline has three places that decide whether an edit was a fix, and the dec
 - 2026-12-29  amended  — the maintainer left out any reading of `&` and accepted the missing note
 - 2026-12-30  amended  — the maintainer approved `markdown-it-py` for blocks of code, as an exception to #1396's standard-library rule, and a note for a command that another agent's edit writes over
 - 2026-12-30  amended  — the note also covers an agent's own background command, since #1424's spec counts one as running until the session ends
+- 2026-12-30  amended  — corrects the nesting limit and the read time, and gives no note to two quick file edits that explain a change where the plan was seen empty
+- 2026-12-30  amended  — scenarios 6 and 9 also ask about an edit seen just after the cutoff, since the watcher logs it late
+- 2026-12-30  amended  — scenario 5 waits for a person when its `Round` line and the count came too close together to order, as the maintainer asked for #1424's second criterion
