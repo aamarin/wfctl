@@ -97,6 +97,8 @@ C1, C3, C4, and C5 start with `tests/__init__.py` on `main`, from the
 `scratch_with_test_init` fixture, and C2 starts without it (TR-001). C7 names
 its base, `--base HEAD~1` (TR-002).
 
+C1 to C6 also pass at 61c741e2, which changes one docstring in the test file.
+
 ### Case evidence
 
 | Case | Test | Evidence |
@@ -109,7 +111,7 @@ its base, `--base HEAD~1` (TR-002).
 | C6 | the 24 existing tests in tests/test_changed_tests.py | reused, unchanged: the diff removes no line from the file; passes at fa52759e |
 | C7 | walkthrough: scratch clone with one commit changing only `tests/__init__.py` | ran at fa52759e: the fixed script printed `whole suite`, and the script from 69602266 printed `no tests match the change` and exited 0 on the same commit |
 | C8 | walkthrough: docstring and rule 4 against `_WHOLE_SUITE_FILES` | ran at fa52759e: both name `tests/__init__.py`, `tests/conftest.py`, `pyproject.toml`, and `uv.lock`, the same four files as the set |
-| C9 | walkthrough: read the PR body | not written: the PR body comes after the reviews. Decides: agent, before the PR opens |
+| C9 | walkthrough: read the PR body, drafted for the final commit | ran at 61c741e2: the body gives the inspection's result for each file with its evidence and a recommendation, and the failing and passing test results |
 
 ### Gaps
 
