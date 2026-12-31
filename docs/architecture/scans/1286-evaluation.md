@@ -78,7 +78,7 @@ We used #1346, which has three merged PRs, 15 comments, and 15 criteria still op
 | The issue's text only, without its comments | 4 | Named no merged PR, and counted no criterion as met, out of 17 |
 | The issue's text and the section, without the comments | 16 | The same three, plus three that the section left out or got wrong |
 
-The gain from 4 to 16 is larger than a maintainer would see. We gave the last two agents the issue's text and not its 15 comments, and many of the missing facts are in those comments. Someone who opens the issue in a browser sees the comments too, and we didn't test that.
+The gain from 4 to 16 is probably larger than a maintainer would see. We gave the last two agents the issue's text and not its 15 comments, and many of the missing facts are in those comments. Someone who opens the issue in a browser sees the comments too, and we didn't test that.
 
 The section still helps someone who reads only the issue's text. We don't recommend it now for three reasons:
 
@@ -100,7 +100,7 @@ Since PR #1420, `opening-a-change` tells the agent to leave an issue open when a
 
 #### 7. The question can't find what nobody recorded
 
-#1424 is the example. The maintainer made a decision on 2026-12-30 that two of its criteria no longer matched. Until the issue was updated on 2026-12-31 at 13:21 UTC, only a session's handoff said so, and the question would have missed it. #1424 closed a minute later, with every criterion met. `writing-an-issue` already tells the agent to update the issue when a decision changes a criterion, and that's what happened here, a day later. That's why we don't propose a new rule for it.
+The fourth case in finding 2 is the example. Only a session handoff says that the maintainer runs the production check by hand, and the question tells the agent not to open a handoff. That's why step 3 of the plan below fixes where a fact gets written, and not the question.
 
 ### The question
 
@@ -126,17 +126,14 @@ Since PR #1420, `opening-a-change` tells the agent to leave an issue open when a
 >
 > Say "unknown" when the records don't settle something. Put what's left first, keep the whole answer under 400 words, and leave out anything a maintainer wouldn't act on.
 
-This differs from the version we tested, which is in `1286-trial/answer-5-closed-issue-1384.md`, in three ways:
-
-1. The tested version asked only for tags. The release branch and the release document come from finding 2, and nobody has tried that part.
-2. The tested version said "the public records". This one names the records instead, so that it also fits a private project.
-3. We left out what only the trial needed: the repository's name, a note about `gh` tokens, the ban on opening a scratch folder, and a count of the commands the agent ran.
+The wording isn't the same as the version we tested, which is in `1286-trial/answer-5-closed-issue-1384.md`. Nobody has tried the release branch and the release document in the fourth record. The tested version asked only for tags, and those two come from finding 2.
 
 ### What to do next
 
 The maintainer accepted this plan on 2026-12-31. The first step covers the next three merges, and nothing gets built until we see how the answers do.
 
-1. **Use the question by hand on the next three merges that leave something open.** Make one of them a delivery with a production action. Each answer costs about 110,000 tokens, and nothing runs unless you ask.2. **If the answers hold up, propose one page that ships the question with wfctl.** That needs its own issue and the maintainer's approval.
+1. **Use the question by hand on the next three merges that leave something open.** Make one of them a delivery with a production action. Each answer costs about 110,000 tokens, and nothing runs unless you ask.
+2. **If the answers hold up, propose one page that ships the question with wfctl.** That needs its own issue and the maintainer's approval.
 3. **If an answer is wrong because a fact was never recorded, fix where that fact gets written.** The section or a short comment after each merge would be worth another look then.
 4. **If an answer is wrong although the fact was recorded, change the question.**
 
