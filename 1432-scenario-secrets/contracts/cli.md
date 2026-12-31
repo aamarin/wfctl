@@ -4,39 +4,37 @@ The commands and their arguments don't change. The exit codes keep their meaning
 
 ## The plan
 
-One line is added:
-
-| State repository | The line |
+| What | The line |
 | --- | --- |
-| Every push address is private | `Results go to: <owner>/<repo>, which GitHub reports as private` |
-| No push address | `Results stay on this machine, since the state folder has nowhere to push` |
-| Anything else | `Results can't be stored: <host>/<path> <why>` |
+| Always | `Evidence stays on this machine, in <folder>` |
+| A repository is named, and it passes | `Results and costs go to the private repository at <path>, live-scenarios/<project>/` |
+| None is named | `Results and costs stay on this machine. To keep a copy, name a private repository with \`wfctl measurement-repo\`` |
+| It's refused | `Results and costs stay on this machine: <wfctl's reason>` |
+| `CLAUDE_CODE_OAUTH_TOKEN` is set | `warning: CLAUDE_CODE_OAUTH_TOKEN has no known end, and it can stay in the evidence` |
 
-Without `--start`, a problem is printed and nothing starts. An address is always shown as its host and path, never with a login.
+A repository that's missing or refused doesn't stop a run.
 
 ## Problems that stop a run
 
 | Problem | The message says |
 | --- | --- |
-| gitleaks is missing | How to install it |
-| gitleaks misses the made-up token | That it can't be relied on, and its version |
-| A push address is public, isn't on GitHub, or can't be checked | The address and which of the three it is |
+| The private folder is refused | wfctl's reason and its hint |
 | No Claude token, or less than an hour left | To sign in again |
-| A login file can't be read | The file's path, and none of its text |
-| `setpriv` or `strace` is missing | How to install it |
+| Claude's login file can't be read | The file's path, and none of its text |
+| `strace` or `pkill` is missing | How to install it |
 
-If one of these appears partway through a run, the attempts already stored stay, and the run stops.
-
-## After an attempt
+## After a run or a recheck
 
 | What happened | The line |
 | --- | --- |
-| Stored, nothing removed | As today |
-| Stored after a removal | `<name> had secrets removed: GH_TOKEN` |
-| Not stored | `<name> wasn't saved: <the reason in plain words>. Cost: <cost or unknown>` |
+| Sent | `Sent <n> records to the private repository` |
+| Nothing new | `The private repository is up to date` |
+| Not sent | `The record stays on this machine: <reason>. The next run or recheck sends it` |
+| The other copy has more | `The private repository's copy of <run> has results this machine doesn't, so it stays` |
+| A field broke its rule | `<name>: \`<field>\` isn't a value the record can hold, so only its cost was recorded. The evidence is in <folder>` |
 
-An attempt that isn't stored prints nothing from its files, and no error text.
+None of these changes the exit code.
 
-## `recommend`
+## Reports
 
-It searches the note first. If the note holds a secret, or the search can't finish, it saves nothing, says which of the two it was, and exits with 2.
+Each result has `checked again here`, `recorded <date>, checks <commit>`, or `evidence changed, recorded <date>`. A report that has only the record says that the quoted evidence isn't on this machine.

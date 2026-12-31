@@ -5,3 +5,4 @@
 | 2026-12-29 | 67a231ed9993a697341627f2d819186fc938c97f | agreed | agent | issue #1432 | first recording |
 | 2026-12-30 | 46a9d5ae3f732c6a61482fe9062ca3afacf81e01 | amended | maintainer | Claude Code conversation, 2026-12-30 | The third criterion now allows the run's record to keep a predefined reason and a validated cost, and nothing the session wrote |
 | 2026-12-30 | 233f5ee0a3721c09220699c558c92e7ea1a3212a | amended | maintainer | Claude Code conversation, 2026-12-30 | Secrets that other programs write to the state folder belong to #1490, and a marker can change a check's result. The four acceptance criteria didn't change |
+| 2026-12-31 | de7903bad01cfa1988726050fa56fa857591c78a | amended | maintainer | Claude Code conversation, 2026-12-31 | Full evidence stays on the machine, and only fixed results sync, through the protection from #1384. Criteria 2 to 4 are reworded, and 5 to 7 are new |

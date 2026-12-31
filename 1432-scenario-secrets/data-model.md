@@ -1,90 +1,67 @@
-# Data model: live scenario results never save a secret (#1432)
+# Data model: live scenario evidence stays private (#1432)
 
-## The temporary folder
-
-One for each run, made with `tempfile.mkdtemp`, so only the maintainer's account can read it.
+## The private folder
 
 ```text
-<work>/
-├── wfctl/                     # the tested install, as today
-├── attempts/<name>-<n>/       # one attempt's repository, plus its home/
-├── raw/<name>/<n>/            # what the attempt saves while its sessions run
-├── clean/<name>/<n>/          # the clean copy
-└── tmp/                       # every other temporary file (research R9)
+$XDG_STATE_HOME/wfctl-private/.live-scenarios/<project>/<run>/
+├── record.json                # fixed fields, and the only file that syncs
+├── run.json                   # the plan, any build error's text, and the summary's path
+├── .written-by/               # which checkout wrote it, as measurements have
+└── <name>/<n>/                # one attempt's evidence, as today
 ```
 
-`attempts/<name>-<n>`, `raw/<name>/<n>`, and `clean/<name>/<n>` are deleted when that attempt ends. The whole folder is deleted when the run ends.
+The temporary folder still holds the tested install, the attempt's repository, and the session's home with the login. It's deleted when the run ends or the runner dies.
 
-## `run.json`
+## `record.json`
 
-The keys it has today stay. One is added:
-
-```json
-"attempts": {
-  "10-thanks/1": {"started": "2026-12-30T01:00:00+00:00"},
-  "10-thanks/2": {"started": "2026-12-30T01:09:00+00:00", "reason": "secret in history", "cost": 0.41}
-}
-```
+One function writes it, field by field. It never copies an object from the evidence.
 
 | Field | Rule |
 | --- | --- |
-| `started` | Written before the attempt's first session. If it can't be written, the run stops |
-| `reason` | Only for an attempt that wasn't stored, and only from the list below |
-| `cost` | The total of the sessions' costs, if each one is a finite number that isn't negative. Otherwise it's `null`, which reads as unknown |
+| Format, scenario, attempt, attempts planned | A whole number |
+| Variant, check | A name in the runner's code |
+| wfctl commit, runner commit | 40 hexadecimal characters |
+| Starting repository, prompts, allowed tools, installed instructions, checks, step, evidence digest | A SHA-256 the runner computed |
+| Model asked for | A full Claude model ID, up to 64 characters |
+| Model shown | `same`, `other`, or `not shown`, and a valid date if the name shown is the one asked for with a date added |
+| Effort, permission mode | A name from a list |
+| Claude Code version | Three numbers, read before the session starts |
+| Started, recorded, or checked at | A time from the runner's clock |
+| Finished, locked out | Yes or no |
+| Why it stopped, why it doesn't count, why it can't run, why evidence is missing | A name from a list, with no detail |
+| Cost of each session | From $0 to $1,000 with 4 decimals, or unknown |
+| What a check found, the agent's chance, the answers it takes | A name from a list |
+| Known failure | An issue number from the runner's code |
 
-A run saved before this change has no `attempts` key, and it reads as empty.
+A cost is rounded because a program in a session can write to Claude Code's output, and a cost with 17 digits could hold data.
 
-### Reasons
+A reader refuses a record with a field that isn't listed, a missing field, or a value that breaks its rule. It names the field and never the value.
+
+These stay with the evidence: a check's quoted evidence, refused commands, error text, file names, warnings, recommendations with their notes, and the path of the summary.
+
+## The digest
+
+A SHA-256 over each file's path and SHA-256, in order of path. It covers what the session left, and leaves out `steps/` and `recommendations.jsonl`, which later commands add to.
+
+## Why an attempt has no full evidence
 
 | Value | Meaning |
 | --- | --- |
-| `secret in history` | A secret is in a Git object, a branch name, or a file name |
-| `search failed` | The search couldn't finish, or a file couldn't be opened |
-| `secret left` | The second search found a secret in the clean copy |
-| `not written` | The results couldn't be written to the state folder |
 | `not set up` | The attempt's first session couldn't be set up |
+| `broke off` | Part of the attempt's evidence was lost while the session ran |
+| `not written` | The disk was full, or the evidence couldn't be written |
+| `bad field` | A value broke its rule, so the record leaves out the attempt's results |
 
-### What the report says
+An attempt with one of the first three doesn't count, because a check could read missing evidence as something the agent didn't do. The files that were saved stay. With `bad field`, the evidence is whole, and this machine can still report on it.
 
-| In `run.json` | Stored folder | The attempt reads as |
+## Labels
+
+| Evidence here | Digest | Label |
 | --- | --- | --- |
-| not in `attempts` | no | not run: it never started, as today |
-| `started` only | no | not run: it started, and its evidence wasn't saved. Its cost is unknown |
-| `started` and `reason` | no | not run: it started, and nothing was saved, with the reason and the cost |
-| `started` | yes | the stored attempt's own result |
+| Yes | Matches | Checked again here |
+| No | | Recorded |
+| Yes | Doesn't match | Evidence changed. The recorded result shows, and a recheck is refused |
 
-## `outcome.json`
+## In the private repository
 
-One key is added: `removed`, a sorted list of the names of the secrets that were removed, such as `["GH_TOKEN"]`. An empty list means nothing was removed. An attempt saved before this change has no key, and it reads as empty.
-
-## Known secret
-
-| Field | Rule |
-| --- | --- |
-| `name` | The variable's or field's name, or gitleaks' rule for a value it found, in capitals with `-` and `_` only |
-| `value` | 8 characters or more, unless gitleaks found it. It's never printed or saved |
-| `forms` | Plain, JSON-escaped once and twice, `strace`'s escapes, URL-encoded, hexadecimal, and base64 at all three alignments in both alphabets |
-
-A longer form is replaced before a shorter one, so one secret inside another leaves nothing behind. Each becomes `REMOVED-SECRET-<NAME>`.
-
-## An attempt's states
-
-```text
-planned → started → collected → cleaned → searched → stored
-              │          └──────────┴─────────┴→ not stored (reason, cost)
-              └→ killed (started only)
-```
-
-## A finding that a removal changed
-
-`_look` compares `found`, `chance`, `answers`, and `calls`. If one differs, or either look has `checker failed`, the saved step is:
-
-| Field | Value |
-| --- | --- |
-| `found` | `needs a person` |
-| `evidence` | A removed secret changed what this check finds |
-| `chance`, `why` | Empty |
-| `answers` | `pass`, `wrong` |
-| `calls`, `read`, and the rest | From the look at the clean copy |
-
-On a recheck and in `compare`, the step is compared with the check's first saved step, and a check with no saved step is treated as different. An attempt whose `removed` list is empty skips all of this.
+`live-scenarios/<project>/<run>/record.json`. A run's name has its time and commit. The sync replaces a copy only if every start, result, and cost in that copy is also in this machine's.

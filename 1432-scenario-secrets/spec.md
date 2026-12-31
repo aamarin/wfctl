@@ -1,99 +1,99 @@
-# Feature Specification: Live scenario results never save a secret
+# Feature Specification: Live scenario evidence stays private, and only fixed results sync
 
 **Feature Branch**: `1432-scenario-secrets`
 **Created**: 2026-12-29
-**Status**: Draft
-**Input**: `design.md`, approved by the maintainer on 2026-12-29, and issue #1432
+**Status**: Draft, revised 2026-12-31
+**Input**: `design.md`, approved by the maintainer on 2026-12-31, and issue #1432
 
-A maintainer can run a live scenario without a password, token, or key from their machine ending up in the saved results. The runner removes secrets from an attempt before anything reaches the state folder, which a hook pushes at the end of every Claude Code session. When a removal changes what a check finds, the maintainer decides instead of the runner.
+A maintainer can run a live scenario without a password, token, or key from their machine leaving it. The full evidence stays in a private folder on the machine that ran the scenario. Only a record with fixed fields syncs, and it goes only to the private repository that measurements already use.
 
 ## Clarifications
 
 ### Session 2026-12-29
 
-- Q: Which variable names suggest a secret? → A: A name that contains `TOKEN`, `KEY`, `SECRET`, `PASSW`, `PASSPHRASE`, `CREDENTIAL`, `AUTH`, or `COOKIE`, in any letter case.
-- Q: What happens when a place that holds a known secret exists but can't be read? → A: Before a session, the run stops. After a session, the attempt isn't stored. A place that doesn't exist holds no secret.
-- Q: How often does the runner repeat the gitleaks and token checks? → A: Both run before each attempt, and the token check also runs before each later session. A failure stops the run.
-- Q: What happens to an attempt whose first session finished, when a check stops its next session? → A: The runner cleans, verifies, and stores it as an attempt that stopped early.
-- Q: How does the runner name a push address that has a login in it? → A: By its host and repository path only.
+- Q: Which login does a session get? → A: Only the short-lived Claude token. The refresh token and the GitHub login never reach it.
+- Q: How often does the runner check the token? → A: Before each attempt, and before each later session of it.
 
-### Session 2026-12-30
+### Session 2026-12-31
 
-- Q: Can a piece of a login be stored when the rest was cut off? → A: No. The runner also removes each piece of 16 or more characters. The maintainer decided this.
-- Q: What does the run's record keep for an attempt that isn't stored? → A: Only a predefined reason and a validated cost, with no text from the session. The maintainer approved this, and AC3 in the issue now says it.
+- Q: Where does full evidence go? → A: In persistent private storage on this machine, unmodified, outside every worktree and synced folder.
+- Q: What can sync? → A: Only predefined, validated, structured results, with what a comparison, the costs, and the recorded or checked again label need.
+- Q: What protects the synced costs and results? → A: The private repository protection from #1384. If privacy isn't established, the record stays on this machine. There's no second privacy check.
+- Q: Can the public summary have costs? → A: No.
+- Q: Does the runner search for credentials, encrypt evidence, or delete it after a time? → A: No. The README explains retention, removal, a lost machine, and the risk that a credential stays readable.
 
 ## User Scenarios & Testing _(mandatory)_
 
-### User Story 1 - No secret reaches the synced folder (Priority: P1)
+### User Story 1 - Nothing a session wrote leaves the machine (Priority: P1)
 
-The maintainer starts a run. The agent under test prints a token, and the stored results show a marker with the token's name where the value was.
+The maintainer starts a run. The agent under test prints a token. The token is in the evidence on this machine, and nowhere else.
 
 **Why this priority**: A pushed secret can only be fixed by replacing it, and no live scenario can run until this works.
 
-**Independent Test**: Run a stand-in session that puts made-up secrets in every place an attempt saves, then open every stored file, archive, and Git object and search for them.
+**Independent Test**: Run a stand-in session that puts a made-up secret in every place an attempt saves and in every field Claude Code reports. Search the state folder, the spec folder, and the private repository for it.
 
 **Acceptance Scenarios**:
 
 1. **Given** a variable that isn't on the runner's list, **When** a session starts, **Then** the session's environment doesn't have it.
-2. **Given** a session that prints a known token, **When** the attempt is stored, **Then** the token is in no stored file, and its marker is.
-3. **Given** a session that's still running, **When** another program commits the state folder, **Then** the commit has nothing the session produced.
-4. **Given** a session that commits a token to Git, **When** the attempt ends, **Then** nothing the session produced is stored, and the runner says why.
+2. **Given** a session that prints a made-up token everywhere it can, **When** the run ends and its record is sent, **Then** the token is only in the private folder.
+3. **Given** a private folder that a repository could commit, **When** the maintainer starts a run, **Then** no session starts.
+4. **Given** a field that breaks its rule, **When** the record is written, **Then** it keeps a predefined reason and the validated cost, and the runner says so.
 
-### User Story 2 - A result stays honest after a removal (Priority: P1)
+### User Story 2 - Costs and results go only where measurements go (Priority: P1)
 
-The maintainer reads a report and can trust every pass in it, even when a secret was removed from the evidence.
+The maintainer named a private repository for measurements. The record of each run goes there too, and a run without one works the same and keeps its record here.
 
-**Why this priority**: In the trials, a removal turned 4 checks that needed a person into a pass.
+**Why this priority**: The records hold costs, which the maintainer keeps private.
 
-**Independent Test**: Judge each of the four trial cases before and after the removal, and find "review pending" both on the first look and on a recheck.
-
-**Acceptance Scenarios**:
-
-1. **Given** a check that asks for a person on the raw files and passes on the clean copy, **When** the attempt is stored, **Then** the check reads "review pending".
-2. **Given** that stored attempt, **When** the maintainer runs a recheck or a comparison, **Then** the check still reads "review pending".
-3. **Given** an attempt with nothing removed, **When** it's stored, **Then** its files and results are the same as before this change.
-
-### User Story 3 - A failure loses evidence, not credentials (Priority: P2)
-
-A search breaks or the runner is killed. The maintainer sees that the attempt started, why it wasn't stored, and what it cost. No raw file is left.
-
-**Why this priority**: It's rarer than an ordinary run, but raw files left on the disk would hold live credentials.
-
-**Independent Test**: Break the search partway, and kill the runner at each step, while another process watches the state folder.
+**Independent Test**: Run with no repository named, with one that leads to the spec store, with one that can't be reached, and with a good one.
 
 **Acceptance Scenarios**:
 
-1. **Given** a search that fails partway, **When** the attempt ends, **Then** the state folder has only the run's record, with a predefined reason and the cost.
-2. **Given** a runner killed with `kill -9`, **When** the cleanup finishes, **Then** no session is running and no raw file is left.
-3. **Given** that killed run, **When** the maintainer asks for its report, **Then** it says the attempt started and its cost is unknown, and never that it didn't start.
+1. **Given** a private repository that passes wfctl's checks, **When** a run ends, **Then** its record is there, and nothing else from the run is.
+2. **Given** no repository, a refused one, or a failed push, **When** a run ends, **Then** the record stays on this machine, the runner says why, and the result is the same.
+3. **Given** a record that wasn't sent, **When** the next run or recheck ends, **Then** it's sent once.
+4. **Given** any run, **When** the public summary is written, **Then** it has no cost.
 
-### User Story 4 - A run that can't be safe doesn't start (Priority: P2)
+### User Story 3 - A reader can tell what was checked again (Priority: P1)
 
-The maintainer finds out about a missing scanner, a public repository, or an expired login before paying for a session.
+The maintainer reads a report and knows whether each result comes from the evidence on this machine or from what was recorded.
 
-**Why this priority**: Each of these would otherwise waste a paid session or publish its results.
+**Why this priority**: Evidence is on one machine only, so a result can outlive the files that support it.
 
-**Independent Test**: Set up each problem with stand-ins for `gh`, `gitleaks`, and `claude`, and find that no session starts.
+**Independent Test**: Report and compare the same runs with the evidence present, missing, and changed.
 
 **Acceptance Scenarios**:
 
-1. **Given** a state repository with one public push address, **When** the maintainer starts a run, **Then** no session starts, and the runner names the address.
-2. **Given** a gitleaks that misses a made-up secret, **When** the maintainer starts a run, **Then** no session starts.
-3. **Given** a private state repository, **When** the maintainer asks for the plan, **Then** the plan names the repository and says that GitHub reports it as private.
+1. **Given** the evidence on this machine, **When** the maintainer runs a report, **Then** each result reads as checked again.
+2. **Given** only a record, **When** the maintainer runs a report, **Then** each result reads as recorded, with its date and the version of the checks.
+3. **Given** evidence that changed after the run, **When** the maintainer runs a recheck, **Then** that attempt is refused, and its recorded result still shows.
+4. **Given** two runs whose results come from different checks, and evidence for only one of them, **When** the maintainer compares them, **Then** nothing is compared, and the runner names the run to check again.
+
+### User Story 4 - A failure leaves no session and no login behind (Priority: P2)
+
+The runner is killed, or a login is about to end. No session keeps running, no login file is left, and the report says what the attempt cost.
+
+**Why this priority**: It's rarer than an ordinary run, but a session that keeps running costs money, and a login file is a live credential.
+
+**Independent Test**: Kill the runner at each step, and start it with logins that are missing or about to end.
+
+**Acceptance Scenarios**:
+
+1. **Given** a runner killed with `kill -9`, **When** the cleanup finishes, **Then** no session is running, the temporary folder with the login is gone, and the evidence saved so far is still there.
+2. **Given** that killed run, **When** the maintainer asks for its report, **Then** it says the attempt started and its cost is unknown.
+3. **Given** a Claude token with less than an hour left, **When** the maintainer starts a run, **Then** no session starts.
 
 ### Edge Cases
 
-- A secret split across two lines of the program record, or written in another encoding.
-- A secret beside `gitleaks:allow`, or an attempt with its own `.gitleaks.toml`.
-- A file the runner can't open, such as an unknown compressed format or a damaged Git object.
-- A login that Claude Code renews during a session.
-- A login file that exists but can't be read, before or after a session.
-- A gitleaks that stops working, or a token that runs low, partway through a run.
-- A push address with a login in it, such as `https://user:<token>@host/repo`.
-- A check that's added or changed after the attempt was stored.
-- A cost that's missing, negative, or not a number.
-- A full disk while the attempt is being stored.
-- A state folder that isn't a Git repository, or has no remote.
+- A program in the session that writes to Claude Code's output, so a reported model, reason, or cost holds text.
+- A cost that's missing, negative, over $1,000, or not a number.
+- A folder called `measurement` inside the evidence.
+- A repository setting that was right when it was saved and leads to the spec store now.
+- A record in the private repository that has results this machine doesn't.
+- A record from the private repository with a field that breaks its rule.
+- Two checkouts of projects with the same folder name.
+- A run whose evidence the maintainer deleted.
+- A full disk while evidence or the record is being written.
 
 ## Requirements _(mandatory)_
 
@@ -101,72 +101,76 @@ The maintainer finds out about a missing scanner, a public repository, or an exp
 
 What a session gets:
 
-- **FR-001**: A session MUST get only the variables on the runner's list, as `design.md` gives it.
-- **FR-002**: A session MUST get an empty home folder inside the attempt's temporary folder, and the only login in it or in its environment MUST be the short-lived Claude token.
+- **FR-001**: A session MUST get only the variables on the runner's list.
+- **FR-002**: A session MUST get an empty home folder inside the run's temporary folder. The only login in it or in its environment MUST be the short-lived Claude token.
 - **FR-003**: Build commands MUST NOT get the Claude token.
 
-What is removed:
+Evidence:
 
-- **FR-004**: The runner MUST remove every known secret of 8 characters or more, in each form `design.md` lists, and every token format that gitleaks or the runner's own Claude pattern finds. It MUST also remove each piece of 16 or more characters in a row from a Claude or GitHub login, since other programs can cut a login short before the runner sees it. This covers every file an attempt saves.
-- **FR-005**: The known secrets MUST be read before and after each session. They're the Claude login and its refresh token, the GitHub login, and each variable in the maintainer's environment whose name contains `TOKEN`, `KEY`, `SECRET`, `PASSW`, `PASSPHRASE`, `CREDENTIAL`, `AUTH`, or `COOKIE`, in any letter case. If a place that holds one of them exists but can't be read, the run MUST stop when that happens before a session, and the attempt MUST NOT be stored when it happens after one.
-- **FR-006**: The search MUST ignore anything an agent writes to turn it off.
-- **FR-007**: If a secret is in a Git object, a branch name, or a file name, the attempt MUST NOT be stored.
-- **FR-008**: If a file's text changes, its old Git ID and SHA-256 MUST be replaced everywhere the attempt records them.
+- **FR-004**: The runner MUST write each attempt's evidence in the private folder, exactly as the session left it. It MUST leave out only what `docs/architecture/scenario-results-from-evidence.md` names.
+- **FR-005**: The runner MUST open that folder with wfctl's own function before the first session. If the folder is refused, no session starts.
+- **FR-006**: The evidence MUST be where no wfctl sync looks for files.
+- **FR-007**: The runner MUST NOT delete, encrypt, or search evidence.
 
-What reaches the synced folder:
+The record:
 
-- **FR-009**: The runner MUST NOT write anything a session produced under the state folder before it opens the clean copy from the start and searches it again.
-- **FR-010**: If the clean copy can't be verified or stored, the runner MUST leave nothing the session produced in the state folder. The run's record MUST keep one predefined reason, and the cost if it's a finite number that isn't negative.
-- **FR-011**: A file the runner can't open MUST count as not verified.
-- **FR-012**: A recommendation MUST be searched before it's saved, and refused if it holds a secret or the search can't run.
-- **FR-013**: A message from the runner MUST name a secret's variable or kind and never its value. If an attempt isn't stored, the message MUST have no text from its files. A push address MUST be shown as its host and repository path only, since it can have a login in it.
+- **FR-008**: The record MUST hold only the fields in `data-model.md`, and the runner MUST check each value against its rule before writing it.
+- **FR-009**: If a value breaks its rule, the record MUST keep only a predefined reason and the validated cost for that attempt, and the runner MUST say so without quoting the value.
+- **FR-010**: The runner MUST write nothing in the state folder.
+- **FR-011**: The runner MUST check a record it reads from the private repository by the same rules, and refuse one that breaks them.
+
+The private repository:
+
+- **FR-012**: A record MUST be sent only through the measurement sync, to the repository `wfctl measurement-repo` names, after every check that sync makes. The runner MUST NOT have a privacy check of its own.
+- **FR-013**: If no repository is named, or it's refused, or the send fails, the record MUST stay on this machine. The runner MUST say why, and the run's result and exit code MUST NOT change.
+- **FR-014**: A later run or recheck MUST send what's missing, and sending twice MUST add nothing.
+- **FR-015**: The public summary MUST NOT have a cost.
 
 Results:
 
-- **FR-014**: If a removal changes a check's kind of finding, its chance, its possible answers, or the calls it judged, or if the raw files couldn't be judged, the check MUST read "review pending".
-- **FR-015**: In an attempt with a removal, a recheck or a comparison MUST read "review pending" for a check whose finding differs from the first one saved, for a check whose first finding was pending because of a removal, and for a check added later. A failure that was already saved still counts beside it.
-- **FR-016**: An attempt with nothing removed MUST be stored byte for byte.
+- **FR-016**: A report and a comparison MUST label each result as checked again here, recorded, or recorded with changed evidence.
+- **FR-017**: A recheck MUST be refused for an attempt whose evidence doesn't match its digest.
+- **FR-018**: The runner MUST NOT compare results that came from different versions of the checks.
+- **FR-019**: A recheck MUST add to the record and never replace an earlier result.
 
 Before and after a session:
 
-- **FR-017**: A run MUST NOT start a session unless GitHub reports every push address of the state repository as private. A state folder with no push address is allowed, and the plan says so.
-- **FR-018**: A run MUST NOT start a session if gitleaks is missing or misses a made-up secret, or if there's no Claude token with at least an hour left. The runner MUST check both before each attempt, and check the token again before each later session of that attempt. If a check fails, the run MUST stop, so no later attempt is paid for and lost. If a session of the attempt already finished, the runner MUST clean, verify, and store the attempt as one that stopped early.
-- **FR-019**: When an attempt ends, stored or not, the runner MUST delete its temporary files. If the runner is killed, its session MUST end and its temporary files MUST be deleted without another command.
-- **FR-020**: The run's record MUST show each attempt that started, and a report MUST NOT say that one of them never started.
-- **FR-021**: The runner's README MUST say what is removed, what can still get through, and what to do if a secret is saved.
+- **FR-020**: A run MUST NOT start a session without a Claude token that has at least an hour left. The runner MUST check again before each attempt and each later session. If a later session can't start, the attempt reads as stopped early.
+- **FR-021**: If the runner is killed, its session MUST end and its temporary folder MUST be deleted without another command. The evidence saved so far MUST stay.
+- **FR-022**: The record MUST show each attempt that started, and a report MUST NOT say that one of them never started.
+- **FR-023**: The plan MUST say where evidence goes, whether a record will be sent, and warn if `CLAUDE_CODE_OAUTH_TOKEN` is set.
+- **FR-024**: The README MUST say where evidence is kept, that nothing is removed from it, that nothing deletes it and how the maintainer can, what a lost machine loses, that a credential in it stays readable by any program under the same account, and what to do about one.
 
 ## Key Entities _(include if feature involves data)_
 
-- **Known secret**: a value the runner reads from the maintainer's machine, with the name that appears in its marker.
-- **Raw files**: what an attempt saves while its sessions run. They exist only in the temporary folder.
-- **Clean copy**: the attempt after removal. It's stored only once it's searched again.
-- **Run record**: `run.json`. It lists each planned attempt, whether it started, and the reason and cost of one that wasn't stored.
+- **Evidence**: everything an attempt saves. It exists only on the machine that ran it.
+- **Record**: `record.json`, one for each run. It has only fixed fields.
+- **Digest**: one SHA-256 for the files a session left in an attempt.
+- **Private repository**: the clone that `wfctl measurement-repo` names.
 
 ## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 
-- **SC-001**: With a made-up secret in every place an attempt saves, a search of everything in the state folder finds none of them.
-- **SC-002**: Every saved example, 247 on 2026-12-29, is stored byte for byte when nothing is removed.
-- **SC-003**: Each of the 4 false passes from the trials reads "review pending", on the first look and on a recheck.
-- **SC-004**: In 30 kills at random moments, no session keeps running and no raw file is left.
-
+- **SC-001**: With a made-up secret in every place an attempt saves and every field Claude Code reports, a search of the state folder, the spec folder, and the private repository finds none of them.
+- **SC-002**: For every saved example, 258 on 2026-12-31, the record gives the same result as the full evidence.
+- **SC-003**: In 30 kills at random moments, no session keeps running and no login file is left.
 ## Validation Strategy _(mandatory)_
 
 - `uv run wfctl verify` runs the full tests, ruff, mypy, the release note check, and the import check.
 - `uv run pytest -q -n 4 tests/test_live_scenarios_*.py` covers the runner. The tests use made-up secrets and a stand-in `claude`, so they start no agent session.
-- The first paid run has to confirm that a real session works with only these variables and the short-lived token. That run needs its own approval.
+- The first live run has to confirm that a real session works with only these variables and the short-lived token. That run needs its own approval.
 
 ## Assumptions
 
 - Pre-specify design context loaded from `design.md`.
 - The short-lived Claude token lasts through a session, and an hour is enough.
-- Cleaning an attempt takes seconds.
+- The repository the maintainer names is private. wfctl can't confirm that on every Git host.
 
 ## Out of Scope
 
-- Checking the state repository's privacy at every push (#1358).
+- Secrets that other programs write to the state folder (#1490).
 - Secrets that agents print outside live scenarios (#866), and saved conversations (#1404).
+- Moving evidence between machines, backing it up, or encrypting it.
 - Recording the maintainer's decision on a pending review.
-- Taking cost out of the public summary.
 - Full sandboxing of a session.
