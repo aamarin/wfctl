@@ -119,6 +119,7 @@ since a guessed 0 reads as a measured one.
 security run 003 · delivery 1 · round 3 of 4 · 2 commits since a1b2c3d · head 9f8e7d6
 run: <state>/reviews/security/runs/003/run.json
 reports: <private>/reviews/security/runs/003/
+rubric: <private>/reviews/security/runs/003/rubric/reviewing-security/SKILL.md
 s1 claude
 s2 claude
 s3 codex  codex exec --sandbox read-only
@@ -130,6 +131,14 @@ repository can commit. The record lists the reviewers it expects, the run's
 head, and the commits the run covers, which are every commit since the group
 last completed a run. Each reviewer reads the commits from that file, so every
 reviewer reviews the same commits and wfctl counts the same ones.
+
+The `rubric:` line gives the instructions each reviewer follows. wfctl saves a
+copy of them for the run, from the trunk or from the installed wfctl, so an edit
+on the branch doesn't change them. The saved copy shows which instructions the
+run was given. It doesn't show that a reviewer opened or followed them. The line
+has two other forms. A group only the branch lists gets the worktree's own path,
+and a rubric from an agent plugin gets its full name, such as
+`agent-skills:review`.
 
 When the group has nothing new to review, `review start` prints
 `security is up to date at 9f8e7d6` and writes nothing. Go on to the next group.
@@ -177,11 +186,21 @@ finding you rejected isn't filed. This path never passes `--security`. If
 it hands the finding back unfiled. Stop and ask the user, the same as for a
 security group's finding.
 
-A line with `✗ unavailable` names a reviewer whose model's command isn't on
-`PATH`, or whose model has no command in the trunk's `wfctl.json`. wfctl leaves
-it out of the run and prints a `⚠` line saying which. Pass
-that line on to the person you're working for, since a group with a model left
-out is a smaller panel than the repository asked for.
+When `review start` refuses for any other reason, it writes no run and uses no
+round. Examples are a required reviewer that can't run, a rubric with no trusted
+copy, and settings on the trunk that aren't valid. A reviewer is required when
+the trunk or an approved override asks for its model. Give the user the message
+and its choices, such as installing the program, approving an override, or
+signing off. In an unattended run, ask with `wfctl ask --from <file>`, which
+holds the run until they reply. Never pick a choice yourself, since each one
+either changes the machine or accepts a smaller panel. Once the user has settled
+it, run the same command again.
+
+A line with `✗ unavailable` names a reviewer that only the branch asks for, and
+whose program isn't on `PATH` or whose model has no command in the trunk's
+`wfctl.json`. wfctl leaves it out of the run and prints a `⚠` line saying which.
+Pass that line on to the person you're working for, since the branch asked for a
+reviewer that didn't run.
 
 ## Step 2: Dispatch
 
@@ -192,8 +211,9 @@ since the run record would name a model the reviewer didn't run on. Never
 change the model on your own. Pass each `⚠` override line on to the user too,
 since an override can mean a smaller panel than the repository asked for.
 
-Launch one reviewer per id `review start` printed, and give each one only three
-values: its id, the path on the `run:` line, and the reports folder. Don't give
+Launch one reviewer per id `review start` printed, and give each one only four
+values: its id, the path on the `run:` line, the reports folder, and the value on
+the `rubric:` line. Don't give
 a reviewer a commit range or a trunk branch to build one from. `run.json`
 already holds the commits, and a range built with `git diff` or `git log`
 includes merge commits and the commits a merge brought in from the trunk, which
@@ -209,9 +229,11 @@ you're working for, and leave the run incomplete for them to decide.
 
 Every dispatch instruction carries these seven:
 
-- **Read the group's skill by its path and follow it,** such as
-  `.agents/skills/code-review/SKILL.md` for the code group or
-  `.agents/skills/reviewing-security/SKILL.md` for the security group. Don't
+- **Read the rubric at the path on the `rubric:` line and follow it,** along
+  with the files it links to. Don't look for the group's skill anywhere else,
+  since the branch can edit the worktree's copy. If the line gives
+  `<plugin>:<skill>` instead of a path, load that skill from the plugin by its
+  full name. Don't
   invoke a Skill named `code-review`, or a Skill with any group's skill name.
   The path matters because a host can ship its own command under the same
   name, and a reviewer that uses the Skill tool gets the host's command
@@ -424,8 +446,8 @@ table for a reviewer that was only slow, you pay for that reviewer's work twice
 and put a false statement in the table (#173).
 
 **A finished reviewer with no counted report gets asked again.** Ask it for its
-findings in the format `.agents/skills/code-review/SKILL.md` specifies, or the
-format of its group's skill, and remind it to read that file rather than invoke
+findings in the format its rubric specifies. Give it the value on the `rubric:`
+line again, and remind it to read that file rather than invoke
 a Skill named `code-review`. A reviewer that wrote nothing may have run the
 host's command the first time, and a re-ask that names the skill sends it back
 to that command. If a reviewer insists it already reported, ask again,
@@ -439,7 +461,9 @@ Run `wfctl review check` again after each re-ask, until the last line reads
 `complete`. A group isn't done until then, and don't start the next group
 before it is.
 
-A run where no reviewer could run never completes. `review check` prints
+A run where no reviewer could run never completes. That happens only when every
+reviewer in the group is optional, such as in a group only the branch lists,
+since `review start` refuses when a required one can't run. `review check` prints
 `incomplete: no reviewer in security could run`. The only ways forward are to
 make a model available or to have a person sign off. Tell the person, since the
 sign-off is their decision. If the group is the first group, ask for the

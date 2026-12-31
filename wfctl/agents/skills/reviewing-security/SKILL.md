@@ -157,8 +157,9 @@ says what each part holds.
          names another branch, fetch that branch the same way. If it sets no
          `trunk`, the default branch is the trunk.
 
-      This differs from `wfctl review start`, which falls back to the
-      branch's own `wfctl.json`. A reviewer shouldn't take the location of
+      `wfctl review start` reads the trunk's name the same way, and refuses
+      when it can't. Look it up yourself all the same, since an older wfctl
+      used the branch's own setting there. A reviewer shouldn't take the location of
       the bar from the branch it's judging.
 
       If the remote can't be reached, or a fetch fails, such as in a
