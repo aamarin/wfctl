@@ -6,20 +6,20 @@ A developer has a personal coding skill that captures the engineering judgment t
 
 ## Context
 
-The history analysis skill (#1438) can write a personal coding skill, but nobody has yet taken one from a real history to a working session. [The evaluation](https://github.com/aamarin/wfctl/blob/5ea442e0f651f5bfaefe5eead89df9f7cd11ac1d/docs/architecture/scans/1504-evaluation.md) found that existing tools are enough to do that by hand. In its trials, agents followed a made-up skill in 12 of 12 runs, and in none of the 5 runs without it.
+The history analysis skill (#1438) can write a personal coding skill, but nobody has yet taken one from a real history to a working session. [The evaluation](https://github.com/aamarin/wfctl/blob/1325d757ce4bc57602df5e57de70fb8c8bc1d0b0/docs/architecture/scans/1504-evaluation.md) found that existing tools are enough to do that by hand. In its trials, agents followed a made-up skill in 12 of 12 runs, and in none of the 5 runs without it. In 3 of the 12, nothing mentioned the skill, and Claude chose it by itself.
 
 Whether the skill makes code easier to maintain is a separate question, and #1518 covers it. **Delivery doesn't wait for that answer.**
 
 ## Visualization
 
-![The developer approves each version, and existing tools install and load it.](https://raw.githubusercontent.com/aamarin/wfctl/5ea442e0f651f5bfaefe5eead89df9f7cd11ac1d/docs/architecture/drawings/1504-personal-coding-skill-sequence.svg)
+![The developer approves each version, and existing tools install and load it.](https://raw.githubusercontent.com/aamarin/wfctl/1325d757ce4bc57602df5e57de70fb8c8bc1d0b0/docs/architecture/drawings/1504-personal-coding-skill-sequence.svg)
 
 ## Scope
 
 Covers:
 
 1. A documented way to run the analysis skill, approve the text, copy the skill to another machine, and use it in one project.
-2. A dry run with a made-up skill in the project the maintainer picks, with their normal settings.
+2. A dry run with a made-up skill in wfctl itself, in a separate worktree, with its normal instructions, installed skills, and the maintainer's settings.
 3. The first session with the real skill, once the maintainer authorizes it.
 
 Installing by hand and typing `/personal-coding-skill` are enough here.
@@ -47,11 +47,23 @@ Decided by the maintainer on 2026-12-31:
 - **Until #1513 notices changed skills, these steps stand in for it:**
   1. The developer approves the exact text before it's used, and approves each intended revision.
   2. The skill sits in a private folder that holds nothing else.
-  3. A separate copy of the approved text is kept outside that folder.
-  4. The two are compared before each evaluation session (using `cmp`).
+  3. A separate approved copy of that whole folder is kept somewhere else.
+  4. The two folders are checked before each evaluation session, as shown below. The session starts only if the check succeeds.
 - The maintainer accepts that a change made during a session could go unnoticed.
 
 `developer-confirms-profile-guidance` binds this work: nothing enters the skill until the developer confirms its exact text.
+
+The approved folder is made from the approved text, and the private folder is copied from it (using `cp -r`), never the other way. After a revision, both are deleted and made again.
+
+**The check before each session** confirms that the folders are separate copies with the same content:
+
+```bash
+test ! <approved folder> -ef <private folder> &&
+test -z "$(find <approved folder> <private folder> \( -type l -o -type f -links +1 \))" &&
+diff -r --no-dereference <approved folder> <private folder> && echo "OK to start"
+```
+
+The first line fails if both paths lead to the same folder. The second fails if either folder is a link, or holds a symbolic or hard link. The third fails if any file differs, is missing, or was added. Start the session only if the command prints `OK to start`, which means every line succeeded. This replaces the plain `diff -r` in the evaluation, which follows links and can miss a private copy that points at the approved one.
 
 - Verified: with the maintainer's own settings, agents followed a made-up skill in 3 of 3 runs (2026-12-31).
 - Verified: #1505's baseline ended on 2026-12-31, before any personal coding skill was in use.
@@ -91,3 +103,7 @@ The original criteria that moved:
 2026-12-31: after a reassessment, the proposal is an ordinary skill that the developer invokes by hand in the first evaluation. Both proposed records are withdrawn. The maintainer hasn't accepted this yet, and no acceptance criterion changed ([comment](https://github.com/aamarin/wfctl/issues/1504#issuecomment-8261839993)).
 
 2026-12-31: the maintainer accepted the evaluation, approved the steps that stand in for a change check, and narrowed this issue to the first usable version. Six criteria moved to the issues in the table above, and measuring the benefit moved to #1518 ([comment](https://github.com/aamarin/wfctl/issues/1504#issuecomment-8262871943)).
+
+2026-12-31: the maintainer named PFMS as the project for the dry run and the first use. Turning on the real skill there still needs its own yes ([comment](https://github.com/aamarin/wfctl/issues/1504#issuecomment-8264725024)).
+
+2026-12-31: the maintainer picked wfctl itself for the first dry run with a made-up skill, and asked for a stronger check of the two folders before it. The check now also finds links between them. No acceptance criterion changed.
