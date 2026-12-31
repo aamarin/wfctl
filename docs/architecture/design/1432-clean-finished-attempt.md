@@ -33,9 +33,11 @@ Call a `clean` function in each method that writes, such as `add_event`, `save_s
 
 Every writer keeps writing plain files, but in a raw folder. After the last session, one pass in `_cleaning.py` walks every file in that folder, whatever its name. It opens each file by type, removes what `_secrets.py` finds, and writes the clean copy. It then opens the clean copy from the start and searches it again. If it can't open a file, the attempt isn't stored, so a new kind of file can stop a save but can't slip through one.
 
+gitleaks can skip a whole text and still report success. Each search ends with a made-up token, and the search fails if gitleaks doesn't report it. This proves only that gitleaks read to the end. It can still miss a secret, so the pass also looks for the exact values the runner knows. Many of gitleaks' rules find a token only before a space, a quote, or the end, so each long word is also searched on its own line.
+
 Some output can hide a token from both searches, such as text with color codes or a word diff. If a transcript has it, the pass puts a marker in place of that whole field, since each line there is JSON with its own fields. The checks already run on the raw and the clean copy, so a check that needs the missing output finds something else and waits for a person. In any other file, the attempt isn't stored.
 
-Binary files can have bytes that look like terminal codes, and Git writes some in every repository. A snapshot leaves out the ones a program can make again and no check reads: compiled Python, Git's index, and Git's optional caches. For the two that Git needs, the pass checks what the bytes are. It skips the raw IDs in a folder's listing only when each one is an object it also searches, and it skips a pack's index only when Git makes the same index from the pack. Both are still searched for secrets. Every other file gets the full check, whatever it's called.
+Binary files can have bytes that look like terminal codes, and Git writes some in every repository. A snapshot leaves out the ones a program can make again and no check reads: compiled Python, Git's index, and Git's optional caches. For the two that Git needs, the pass checks what the bytes are. It skips the raw IDs in a folder's listing only when each one is an object it also searches, and it skips a pack's index because Git makes the same index from the pack. If Git makes a different one, the attempt isn't stored, since the pack could hold an object the index doesn't name. Both are still searched for secrets. Every other file gets the full check, whatever it's called.
 
 A recommendation is the only new text added after an attempt is stored, so the runner searches it on its own and refuses one that holds a secret. A recheck reads only clean files, so what it adds needs no search.
 
@@ -68,9 +70,13 @@ The change this absorbs is a new kind of file. In the baseline, that takes one m
 2. A test adds a file of an unknown type and expects that nothing is stored.
 3. A test syncs the state folder while a stand-in session runs and finds nothing from the attempt in it.
 4. A test puts color codes and word diffs in a transcript, and finds the marker, the rest of the line, and no token.
-5. A test puts `gitleaks:allow` and a `.gitleaks.toml` in an attempt and still finds the secret.
+5. A test makes gitleaks skip the text and expects that nothing is stored.
+6. A test gives an archive a file name that leads out of the temporary folder, and expects no file there.
+7. A test gives a pack an index that leaves out an object, and expects that nothing is stored.
+8. A test puts `gitleaks:allow` and a `.gitleaks.toml` in an attempt and still finds the secret.
 
 ## Log
 
 - 2026-12-29  proposed  — #1432: one pass covers files the runner doesn't write
 - 2026-12-30  proposed  — #1432: output that can't be searched is left out instead of read as a person would
+- 2026-12-31  proposed  — #1432: a search that skipped the text fails, and so does a pack with another index

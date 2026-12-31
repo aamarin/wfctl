@@ -111,7 +111,9 @@ Each secret becomes a marker such as `REMOVED-SECRET-GH_TOKEN`. The run looks fo
 
 1. Your Claude login, your GitHub login, and the value of any variable whose name suggests a secret, such as `SERVICE_KEY`. It finds each one as plain text and in common encodings, such as base64, even when line breaks split it.
 2. Any piece of a Claude or GitHub login with 16 or more characters. Encoded, a piece needs 20 characters of base64 or 28 of hexadecimal, with or without spaces between them.
-3. The token formats gitleaks knows.
+3. The token formats gitleaks knows, whatever comes after the token.
+
+gitleaks can skip a text without an error. So each search ends with a made-up token, and nothing is saved if gitleaks doesn't report it. This shows that gitleaks read to the end, and not that it found every secret.
 
 Some output can hide a token from both searches, because a color code or a word diff's mark can be in the middle of the token. If a transcript has such output, the run leaves out that whole output and puts `REMOVED-UNSEARCHABLE-OUTPUT` in its place. The command and everything around it stay. A session gets settings that turn color off, so this only happens when a command asks for color, as `git diff --color-words` does, or prints a code itself.
 
@@ -122,7 +124,7 @@ If a removal changes what a check finds, the check waits for the maintainer, now
 Sometimes nothing from an attempt is saved. The report then gives the reason and the cost:
 
 1. A secret is in the test repository's Git history, or in the name of a branch or a file.
-2. The search couldn't finish, or it couldn't open a file, such as a `.zip` the agent made.
+2. The search couldn't finish, or it couldn't open a file, such as a `.zip` the agent made or a Git pack with an index Git wouldn't make.
 3. The second search still found a secret.
 4. A file other than a transcript has output that can hide a token, such as a log the agent saved in color. A check reads those files whole, so the run can't leave out only a part. An image or a program can also have bytes that look like a color code, so an attempt where the agent made one is often not saved.
 5. The files couldn't be collected or saved, or the first session couldn't be set up.

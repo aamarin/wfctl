@@ -389,10 +389,8 @@ def check_scanner() -> None:
     scanner that's broken, or that finds more than the tokens, would show only
     after a session was paid for."""
     # Enough of them to be on the edge of each block, if this version reads
-    # larger or smaller ones. gitleaks ignores a token that ends in "null" or
-    # holds "false", so none has an L.
-    letters = (string.ascii_letters + string.digits).translate({ord("l"): None, ord("L"): None})
-    tokens = {"ghp" + "_" + "".join(random.SystemRandom().choices(letters, k=36)) for _ in range(1500)}
+    # larger or smaller ones.
+    tokens = {_made_up_token() for _ in range(1500)}
     try:
         found = {secret.value for secret in search([f"An ordinary line.\nuse {' '.join(tokens)} # gitleaks:allow"])}
     except SearchFailed as error:
@@ -406,9 +404,20 @@ def check_scanner() -> None:
         raise SearchFailed(f"gitleaks can't be relied on. Version {version or 'unknown'} got a made-up token wrong")
 
 
+def _made_up_token() -> str:
+    # gitleaks ignores a token that ends in "null" or holds "false", so this has no L.
+    letters = (string.ascii_letters + string.digits).translate({ord("l"): None, ord("L"): None})
+    return "ghp" + "_" + "".join(random.SystemRandom().choices(letters, k=36))
+
+
 def search(texts: Iterable[str]) -> list[Secret]:
     """Each secret gitleaks finds. It gives a decoded value for an encoded one,
     so the caller removes the value in every form.
+
+    gitleaks reports nothing for a text it skipped, the same as for a clean one.
+    So the text ends with a made-up token, and the search fails when gitleaks
+    doesn't report it. That shows only that gitleaks read to the end. It can
+    still miss a secret, such as one in a format it doesn't know.
 
     One call covers all the texts, since starting gitleaks takes half a second.
     It runs in an empty folder with only `PATH`, because a file there or a
@@ -419,10 +428,12 @@ def search(texts: Iterable[str]) -> list[Secret]:
         "--ignore-gitleaks-allow", "--max-decode-depth", "5", "--report-format", "json", "--report-path", "-",
         "--exit-code", "0",
     ]
+    last = _made_up_token()
+    data = "\n".join(each for text in texts for each in (text, *_long_words(text))).encode(errors="replace")
     with tempfile.TemporaryDirectory() as empty:
         try:
             ran = subprocess.run(
-                command, input=b"\n\n".join(_blocks("\n".join(texts).encode(errors="replace"))), cwd=empty, capture_output=True,
+                command, input=b"\n\n".join([*_blocks(data), f"use {last}".encode()]), cwd=empty, capture_output=True,
                 env={"PATH": os.environ.get("PATH", os.defpath)}, timeout=SEARCH_LIMIT,
                 # Ctrl-C in the terminal would end it with the session.
                 start_new_session=True,
@@ -435,14 +446,30 @@ def search(texts: Iterable[str]) -> list[Secret]:
     if ran.returncode != 0:
         raise SearchFailed("gitleaks failed")
     try:
-        return [Secret(_marker_name(one["RuleID"]), _text(one["Secret"])) for one in _list(json.loads(ran.stdout))]
+        found = [Secret(_marker_name(one["RuleID"]), _text(one["Secret"])) for one in _list(json.loads(ran.stdout))]
     except (ValueError, KeyError, TypeError):
         raise SearchFailed("gitleaks gave no complete answer") from None
+    if last not in [secret.value for secret in found]:
+        raise SearchFailed("gitleaks didn't read all of the text")
+    # It can report a token twice, once in its text and once on its own line.
+    return [secret for secret in dict.fromkeys(found) if secret.value != last]
+
+
+def _long_words(text: str) -> Iterator[str]:
+    """Each long word again, on a line of its own. Many of gitleaks' rules match
+    a token only when a space, a quote, or the end follows it, so they miss the
+    one in `https://user:<token>@host`."""
+    words = {word for signs in ("+/=.~", "") for word in re.findall(rf"[\w{signs}-]{{16,}}", text, re.ASCII)}
+    words |= {word.strip("+/=.~_-") for word in words}
+    if words:
+        yield "\n".join(sorted(words))
 
 
 def _blocks(data: bytes) -> Iterator[bytes]:
-    # It skips all its input when the first bytes look like a program or a PDF.
-    yield b"The text to search:"
+    # gitleaks skips all its input when the start looks like a file that isn't
+    # text, such as an archive, which has its mark at byte 257. So the start is
+    # always ordinary text, and longer than any mark we know of needs.
+    yield b"The text to search:" + b" ordinary words" * 600
     long_words = [word.span() for word in re.finditer(rb"[\w+/-]{1000,}", data)]
     at = 0
     while len(data) - at > _BLOCK:
