@@ -1,0 +1,52 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-31T21:07:54Z",
+  "reports": {
+    "testing-review.md": "e88f457941625403049f7240dc709055b2a21d1721ad49cc29ad18b590845572"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/001/TR-001",
+      "finding": "TR-001",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "code",
+        "ref": "tests/test_history_analysis.py:711"
+      },
+      "commits": [
+        "882f7b37fc0c3791521c4a3d17901f73d0b8dbdf"
+      ],
+      "material": "yes",
+      "requirement": "AC1: the guide says where in the evidence file to find the number",
+      "material_of": "520b5296e5ea6d0e77a44c281408c348c6a9aef3"
+    },
+    {
+      "id": "testing-review.md/001/TR-002",
+      "finding": "TR-002",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "9d671c604c175f7056b6daebdf48833478b49cfd"
+    },
+    {
+      "id": "testing-review.md/001/TR-003",
+      "finding": "TR-003",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "5014210adf572008375b5e8adb021d7672c3d354"
+    },
+    {
+      "id": "testing-review.md/001/TR-004",
+      "finding": "TR-004",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "bb2e96137b26977e08b081a58d8c513402e52988"
+    }
+  ]
+}
