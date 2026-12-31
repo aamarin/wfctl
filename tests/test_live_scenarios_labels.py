@@ -637,6 +637,23 @@ def test_a_recheck_of_some_attempts_loses_no_failure(here: Saved, gone: bool) ->
     assert code == 0 and counts in out and "has no result from the checks" not in out
 
 
+@pytest.mark.parametrize("command", ["bad", "good"])
+def test_a_failure_that_no_shared_version_saw_is_named(here: Saved, command: str) -> None:
+    """The counts can't have it, and "no result" would hide it."""
+    before = here.run(BEFORE, command, "good")
+    here.run(AFTER, "good", "good")
+
+    def older(record: dict[str, Any]) -> None:
+        for found in attempts(record)[0]["findings"]:
+            found["checks"] = "b" * 64
+
+    edit(before, older)
+    delete_evidence(before)
+    code, out = here.says("compare", BEFORE, AFTER)
+    line = f"  {BEFORE}/5-main/1 has no result from the checks that both runs have"
+    assert code == 0 and line + (", and it failed with the ones it had" if command == "bad" else "") in out.splitlines()
+
+
 def test_results_that_are_not_compared_come_from_one_version_too(here: Saved) -> None:
     """Today's checks would add a pass that the version in the label never gave."""
     before = here.run(BEFORE, "bad", "bad")
