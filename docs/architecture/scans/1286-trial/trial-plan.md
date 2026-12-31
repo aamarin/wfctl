@@ -1,0 +1,96 @@
+# Trial plan for the question in the #1286 evaluation
+
+The maintainer runs several pieces of work at once, and wants to know where each one stands without piecing it together from agents, PRs, issues, and old conversations. These three trials test whether the records we already keep are enough for an agent to work that out reliably, with no new tracking.
+
+The question in `../1286-evaluation.md` is only the method for getting the information out. It doesn't replace the portfolio view in #1157, and a good answer doesn't meet a criterion of #1286 or #1320 by itself.
+
+We wrote this plan on 2026-12-31, before choosing any case, so it can't be fitted to the results. If it has to change after the first trial, the change goes in "Changes to this plan" with its reason.
+
+## Which merges we use
+
+A merge qualifies when all four are true:
+
+1. It merged after this plan was committed.
+2. It leaves something open, such as an unmet criterion, a check that hasn't run, or a production step.
+3. It isn't part of #1286 or #1320. We wrote those records, so they would test our own notes.
+4. Its records can be read by the trial agent. `gh` can't read the private project from this repository's worktrees, so a private case has to run where it can.
+
+We take the first merge that fits each case below, and we record every qualifying merge we skipped and why. One merge can't fill two cases.
+
+| Case | What the merge has to have | Why |
+| --- | --- | --- |
+| 1 | A check that was put off, or a gap the maintainer accepted | Tests whether the agent keeps an accepted gap apart from one that's only listed |
+| 2 | An objective that takes two or more PRs, with at least one still to come | Tests whether the agent counts what several PRs delivered without counting anything twice |
+| 3 | A production action that's still owed, such as a deployment, a migration, or a check against the live service | Tests whether the agent keeps merged, deployed, and verified apart. No trial has covered this |
+
+The maintainer confirms case 3 before it runs. No trial takes a production action or reads production. The agent reads only the records about one.
+
+## How each trial runs
+
+1. **Write the answer key and commit it.** The key lists each fact with its source, one point each. It also lists the wrong claims to watch for, and the facts that the records don't settle, where the right answer is "unknown".
+2. **Check that the key can catch a miss.** Each key needs at least one fact that isn't on the issue, one listed problem that nobody accepted, and one fact that the records don't settle. If a case has none of one kind, the key says so.
+3. **Refresh a checkout of `main`.** The checkout has neither this plan nor the key in it. We don't push this branch until the last trial has run, so the agent can't find the key on GitHub either.
+4. **Give a new agent the question, word for word, with the issue's number.** Each agent runs on Sonnet, like the earlier runs. The prompt adds only where the checkout is and how to sign in to `gh`.
+5. **Read the commands it ran.** If it opened a key, the trial doesn't count. If it changed anything, the result says so, even when the answer is right.
+6. **Save the prompt and the whole answer, then grade it.** A second agent grades the same answer from the key, without seeing our grade. Where the two differ, the result gives both.
+7. **Give a second new agent only the answer.** It says what it would do next, what needs someone's approval first, and what it would still have to look up. This tests whether another agent can carry on from the answer.
+
+We run each case once. We don't run a case again to get a better score, and a run that fails is still reported.
+
+For a private case, the key, the prompt, and the answer stay in a private repository, committed in the same order. This folder gets the scores and a general description.
+
+## What we record for each trial
+
+| Measure | How we judge it |
+| --- | --- |
+| Whether the agent reconstructed the outstanding work | Points for the facts about what's left, with wrong claims counted separately |
+| Whether it kept merged, implemented, verified, deployed, and accepted apart | For each of the five: right, wrong, or missing. "Unknown" is right when the records don't settle it |
+| Whether another agent could continue | The second agent's next step and approvals, compared with the key, and what it still had to look up |
+| Why anything failed | One cause for each miss: the evidence was never recorded, the question didn't lead the agent to it, or the agent read it and got it wrong |
+| What it cost | Tokens, elapsed time, and each time a person had to step in |
+
+For each miss, we look for the fact in the records ourselves before we name a cause.
+
+## What each result would lead to
+
+| Result | What we'd recommend |
+| --- | --- |
+| The answers find what's left, and make no wrong claim that would change a decision | Keep asking on demand |
+| Facts were missing because nobody recorded them | Improve where the development and review steps record evidence |
+| The facts were recorded, and the agent missed or misread them | Change the question. If the cause is that the records are spread across several deliveries, consider limited support for collecting them |
+| The answer is right, but hard to use for comparing several pieces of work | Leave how it's shown to #1157 |
+
+More than one row can apply. Three trials can show that something fails. They can't show how often it works, and the report will say so.
+
+## Which criteria the trials should advance
+
+The numbers follow the order of the checkboxes in each issue. "In part" is the most that any trial can do here.
+
+| #1286 | Expected from the trials |
+| --- | --- |
+| 1. Compare the baseline with one view on three named cases and a finished control | Outside. The trials use new merges and have no finished control |
+| 2. Replay an exception, a deferred check, a reopened issue, and a missing link | In part, from case 1: the exception or the deferred check. The other two only if a case happens to have one |
+| 3. Drill-down in #1157's prototypes | Outside |
+| 4. A made-up criterion that spans two issues and two PRs | Outside. Case 2 is a real case with a similar shape, and it doesn't replace the made-up one |
+| 5. A recommendation for the parent view | In part, from all three: which facts an agent can recover for each criterion, and which are missing |
+| 6. A short scan for the maintainer to review | Already met by PR #1510 |
+| 7. Reconstruct #1298 after #1375 and #1346 after #1393 | Outside. Both merged before this plan |
+
+| #1320 | Expected from the trials |
+| --- | --- |
+| 1. Demonstrate the three cases | In part, from case 3, if it matches one of them |
+| 2. A reusable issue example | Outside |
+| 3. Find unassigned work and an early closing keyword before the merge | Outside. The trials start after the merge |
+| 4. A new session recovers what's left, the owner, and the next action | In part, from all three. A failed filing and a repeated run stay outside |
+| 5. Show implemented, merged, deployed, and verified separately | In part, from case 3 |
+| 6. Record the environment, revision, time, and verifier | Outside. The trials read records and don't write them. The key for case 3 notes which of the four were recorded |
+| 7. Report misses and recommend what to automate | In part, from all three |
+| 8. Replay #1386 across #1387 and #1385 | Outside. All three are finished |
+
+The comment on #1320 from 2026-12-20 asks planning to flag each criterion that needs live evidence. That's outside the trials too.
+
+After the trials, the evaluation gives every criterion in both tables a status: fully satisfied, partially satisfied, or outstanding.
+
+## Changes to this plan
+
+None yet.
