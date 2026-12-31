@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 400" width="1060" height="400" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .later { stroke-dasharray: 5 4; }
+    .head { fill: #57606a; }
+    .head-red { fill: #cf222e; }
+    .refused-edge { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .refused-label { fill: #cf222e; font-weight: 600; }
+    .failing-step, .wrong-way { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .group { fill: none; stroke: #8c959f; stroke-width: 1; stroke-dasharray: 3 3; }
+    .threat-caught { fill: #dafbe1; stroke: #1a7f37; stroke-width: 1.5; }
+    .threat-accepted { fill: #fff8c5; stroke: #9a6700; stroke-width: 1.5; stroke-dasharray: 3 2; }
+    .threat-let-through { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.5; }
+    .threat-code { fill: #1f2328; font-weight: 600; font-size: 10px; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .group { stroke: #6e7681; }
+      .name, .label { fill: #e6edf3; }
+      .caption { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .refused-edge, .failing-step, .wrong-way { stroke: #ff7b72; }
+      .refused-label, .head-red { fill: #ff7b72; }
+      .threat-caught { fill: #04260f; stroke: #3fb950; }
+      .threat-accepted { fill: #2e2205; stroke: #d29922; }
+      .threat-let-through { fill: #0c2d6b; stroke: #58a6ff; }
+      .threat-code { fill: #e6edf3; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head-red"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1060" height="400" rx="8" class="bg"/>
+
+  <rect x="20" y="50" width="110" height="290" rx="6" class="box"/>
+  <text x="75" y="200" text-anchor="middle" class="name"><tspan x="75" dy="0">agent</tspan></text>
+  <rect x="620" y="50" width="150" height="290" rx="6" class="box"/>
+  <text x="695" y="191" text-anchor="middle" class="name"><tspan x="695" dy="0">worktree</tspan><tspan x="695" dy="1.3em">guard</tspan></text>
+  <rect x="920" y="65" width="120" height="60" rx="6" class="box"/>
+  <text x="980" y="100" text-anchor="middle" class="name"><tspan x="980" dy="0">reads files</tspan></text>
+  <rect x="920" y="265" width="120" height="60" rx="6" class="box"/>
+  <text x="980" y="291" text-anchor="middle" class="name"><tspan x="980" dy="0">person-only</tspan><tspan x="980" dy="1.3em">command</tspan></text>
+  <line x1="130" y1="95" x2="618" y2="95" class="edge" marker-end="url(#arrow)"/>
+  <text x="375" y="72" text-anchor="middle" class="label">file name is fixed</text>
+  <rect x="283" y="84" width="24" height="22" class="threat-let-through"/>
+  <text x="295" y="99" text-anchor="middle" class="threat-code">L1</text>
+  <rect x="315" y="84" width="24" height="22" class="threat-let-through"/>
+  <text x="327" y="99" text-anchor="middle" class="threat-code">L2</text>
+  <rect x="347" y="84" width="24" height="22" class="threat-let-through"/>
+  <text x="359" y="99" text-anchor="middle" class="threat-code">L3</text>
+  <rect x="379" y="84" width="24" height="22" class="threat-let-through"/>
+  <text x="391" y="99" text-anchor="middle" class="threat-code">L4</text>
+  <rect x="411" y="84" width="24" height="22" class="threat-let-through"/>
+  <text x="423" y="99" text-anchor="middle" class="threat-code">L5</text>
+  <rect x="443" y="84" width="24" height="22" class="threat-let-through"/>
+  <text x="455" y="99" text-anchor="middle" class="threat-code">L6</text>
+  <line x1="770" y1="95" x2="918" y2="95" class="edge" marker-end="url(#arrow)"/>
+  <text x="844" y="84" text-anchor="middle" class="label">runs</text>
+  <line x1="130" y1="195" x2="610" y2="195" class="refused-edge"/>
+  <text x="615" y="201" text-anchor="middle" class="refused-label">✗</text>
+  <text x="375" y="172" text-anchor="middle" class="refused-label">a word could be wfctl</text>
+  <circle cx="167" cy="195" r="12" class="threat-caught"/>
+  <text x="167" y="199" text-anchor="middle" class="threat-code">E1</text>
+  <circle cx="199" cy="195" r="12" class="threat-caught"/>
+  <text x="199" y="199" text-anchor="middle" class="threat-code">E2</text>
+  <circle cx="231" cy="195" r="12" class="threat-caught"/>
+  <text x="231" y="199" text-anchor="middle" class="threat-code">E3</text>
+  <circle cx="263" cy="195" r="12" class="threat-caught"/>
+  <text x="263" y="199" text-anchor="middle" class="threat-code">E4</text>
+  <circle cx="295" cy="195" r="12" class="threat-caught"/>
+  <text x="295" y="199" text-anchor="middle" class="threat-code">E5</text>
+  <circle cx="327" cy="195" r="12" class="threat-caught"/>
+  <text x="327" y="199" text-anchor="middle" class="threat-code">E6</text>
+  <circle cx="359" cy="195" r="12" class="threat-caught"/>
+  <text x="359" y="199" text-anchor="middle" class="threat-code">E7</text>
+  <circle cx="391" cy="195" r="12" class="threat-caught"/>
+  <text x="391" y="199" text-anchor="middle" class="threat-code">E8</text>
+  <circle cx="423" cy="195" r="12" class="threat-caught"/>
+  <text x="423" y="199" text-anchor="middle" class="threat-code">E9</text>
+  <circle cx="455" cy="195" r="12" class="threat-caught"/>
+  <text x="455" y="199" text-anchor="middle" class="threat-code">E10</text>
+  <circle cx="487" cy="195" r="12" class="threat-caught"/>
+  <text x="487" y="199" text-anchor="middle" class="threat-code">E11</text>
+  <circle cx="519" cy="195" r="12" class="threat-caught"/>
+  <text x="519" y="199" text-anchor="middle" class="threat-code">E12</text>
+  <circle cx="551" cy="195" r="12" class="threat-caught"/>
+  <text x="551" y="199" text-anchor="middle" class="threat-code">E13</text>
+  <circle cx="583" cy="195" r="12" class="threat-caught"/>
+  <text x="583" y="199" text-anchor="middle" class="threat-code">E14</text>
+  <line x1="130" y1="295" x2="618" y2="295" class="edge" marker-end="url(#arrow)"/>
+  <text x="375" y="272" text-anchor="middle" class="label">a form the guard gives up</text>
+  <circle cx="263" cy="295" r="12" class="threat-accepted"/>
+  <text x="263" y="299" text-anchor="middle" class="threat-code">E15</text>
+  <circle cx="295" cy="295" r="12" class="threat-accepted"/>
+  <text x="295" y="299" text-anchor="middle" class="threat-code">E16</text>
+  <circle cx="327" cy="295" r="12" class="threat-accepted"/>
+  <text x="327" y="299" text-anchor="middle" class="threat-code">E17</text>
+  <circle cx="359" cy="295" r="12" class="threat-accepted"/>
+  <text x="359" y="299" text-anchor="middle" class="threat-code">E18</text>
+  <circle cx="391" cy="295" r="12" class="threat-accepted"/>
+  <text x="391" y="299" text-anchor="middle" class="threat-code">E19</text>
+  <circle cx="423" cy="295" r="12" class="threat-accepted"/>
+  <text x="423" y="299" text-anchor="middle" class="threat-code">E20</text>
+  <circle cx="455" cy="295" r="12" class="threat-accepted"/>
+  <text x="455" y="299" text-anchor="middle" class="threat-code">E21</text>
+  <circle cx="487" cy="295" r="12" class="threat-accepted"/>
+  <text x="487" y="299" text-anchor="middle" class="threat-code">E22</text>
+  <line x1="770" y1="295" x2="918" y2="295" class="edge" marker-end="url(#arrow)"/>
+  <text x="844" y="284" text-anchor="middle" class="label">runs with no prompt</text>
+  <text x="20" y="380" class="caption">The guard skips a fixed file path and still refuses a word that could be wfctl.</text>
+</svg>
