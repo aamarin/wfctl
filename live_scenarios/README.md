@@ -118,7 +118,7 @@ rm -r ~/.local/state/wfctl-private/.live-scenarios/<project>/<run>/*/
 
 This keeps the run's own files, including `record.json`. The record holds each result, cost, date, and check version, and none of what the session wrote. A report still works from it, but you can't check the run again.
 
-If you name a private repository (using `wfctl measurement-repo`), each run and recheck commits its record there and pushes it. Otherwise, the record stays on this machine too. The record never goes to a public repository, since it has costs. To read a run from another machine, pull the private repository, and then ask for its report as usual.
+If you name a private repository (using `wfctl measurement-repo`), each run and recheck commits its record there and pushes it. Otherwise, the record stays on this machine too. The record has costs, so wfctl refuses to send it to the code repository, the spec store, or the state repository. wfctl can't tell whether the repository you name is private, so check that it is, and that it stays private. To read a run from another machine, pull the private repository, and then ask for its report as usual.
 
 If you lose the machine, you lose the evidence of every run on it. You also lose each record that wasn't sent.
 
