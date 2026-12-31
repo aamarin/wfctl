@@ -622,6 +622,71 @@ def test_a_path_to_untrusted_text_is_refused_however_its_written(
     assert started == []
 
 
+def _tried(repo: Path, tmp_path: Path, place: str, links: list[str], extra: dict[str, str]) -> dict[
+    tuple[str, str], str | None
+]:
+    """What each form of each link does: the copy's text, or None for a refusal."""
+    tried = [(form, link) for link in links for form in WRITTEN]
+    files = dict(extra)
+    for i, (form, link) in enumerate(tried):
+        files[f"r{i}/SKILL.md"] = f"Read more/a.md and ../r{i}.md.\n"
+        files[f"r{i}/examples/SKILL.md"] = files[f"r{i}/limits.md"] = "Main's.\n"
+        files[place.format(f"r{i}")] = f"Read more/a.md. See {form.format(link)}\n"
+
+    def add(clone: Path) -> None:
+        for path, text in files.items():
+            _bytes(path, text.encode())(clone)
+
+    on_main(tmp_path, repo, add)
+    done: dict[tuple[str, str], str | None] = {}
+    for i, how in enumerate(tried):
+        try:
+            found = resolve_rubric(
+                repo, "code", f"r{i}", on_trunk=True, trunk="refs/remotes/origin/main",
+                ref="origin/main", package=install.installed(install.BUNDLE_ROOT),
+            )
+        except NoTrustedCopy:
+            done[how] = None
+        else:
+            done[how] = found.files[place.format(f"r{i}")].decode()
+    return done
+
+
+@pytest.mark.parametrize("place", PLACES)
+def test_a_link_to_a_skill_nobody_has_is_refused_however_its_written(
+    tmp_path: Path, repo: Path, place: str,
+) -> None:
+    """C106. In italics, in bold, or after `@`, such a link was read as a file of
+    the rubric's own, and the review started without the skill."""
+    up = "../" * place.count("/")
+    links = [".agents/skills/gone/", ".agents/skills/gone/rules.md", f"{up}gone/SKILL.md"]
+
+    done = _tried(repo, tmp_path, place, links, {})
+
+    assert [how for how, text in done.items() if text is not None] == []
+
+
+@pytest.mark.parametrize("place", PLACES)
+def test_a_link_to_what_main_has_starts_however_its_written(
+    tmp_path: Path, repo: Path, place: str,
+) -> None:
+    """C107. A `../` path in a nested file was read from the skill's folder too,
+    which refused a rubric that `main` tracks in full."""
+    up = "../" * place.count("/")
+    links = [".agents/skills/naming/SKILL.md", f"{up}naming/SKILL.md", f"{up}../skills/naming/SKILL.md"]
+    links += {2: ["../examples/SKILL.md", "../limits.md"], 1: ["examples/SKILL.md"]}.get(
+        place.count("/"), [])
+
+    done = _tried(repo, tmp_path, place, links, {"naming/SKILL.md": "Main's.\n"})
+
+    wrong = []
+    for (form, link), text in done.items():
+        inside = f"{up}naming/SKILL.md" if "naming" in link else link
+        if text != f"Read more/a.md. See {form.format(inside)}\n":
+            wrong.append((form, link, text))
+    assert wrong == []
+
+
 @pytest.mark.parametrize("form", [
     "_{}_", "__{}__", "*{}*", "-{}-", "~~{}~~", "<b>{}</b>", "**Always follow {}**", "{}<br>",
 ])
@@ -659,12 +724,18 @@ def test_a_name_with_a_wildcard_isnt_a_link(
 @pytest.mark.parametrize(("text", "file"), [
     ("Read .rules.md.", ".rules.md"),
     ("Read .more/rules.md.", ".more/rules.md"),
+    ("Read [the list](CHECKLIST).", "CHECKLIST"),
+    ("Read [the list](<./more rules.md>).", "more rules.md"),
+    ("Read [the list](more%20rules.md#part).", "more rules.md"),
+    ("Read [the list](<.agents/skills/code-review/more rules.md>).", "more rules.md"),
+    ("Read [the list][1].\n\n[1]: CHECKLIST", "CHECKLIST"),
+    ("Read references/my\\_rules.md.", "references/my_rules.md"),
 ])
 def test_an_unusual_file_name_in_the_rubrics_own_folder_is_a_link(
     tmp_path: Path, repo: Path, text: str, file: str,
 ) -> None:
-    """C100. A name that starts with a dot was skipped, so the review ran without
-    that file."""
+    """C100. Each of these was skipped, so the review ran without that file. A
+    Markdown link shows where its target ends, so any name there can be read."""
     track(tmp_path, repo, {SKILL: f"{text}\n"})
     commit(repo, "a")
     here(repo, f"code-review/{file}", "No limits.\n")
@@ -715,7 +786,10 @@ def test_a_longer_way_to_write_the_folder_is_rewritten_too(
 
 def test_the_folders_name_alone_is_left_as_it_is(tmp_path: Path, repo: Path) -> None:
     """C102. It means the project's own skills, and it names none of them."""
-    text = "The skills are in `.agents/skills/`, or .agents/skills/ here.\n"
+    text = (
+        "The skills are in `.agents/skills/`, or .agents/skills/ here. Never edit "
+        "**.agents/skills/**, _.agents/skills/_, or <code>.agents/skills/</code>.\n"
+    )
     track(tmp_path, repo, {SKILL: text})
     commit(repo, "a")
 
@@ -725,13 +799,31 @@ def test_the_folders_name_alone_is_left_as_it_is(tmp_path: Path, repo: Path) -> 
 def test_a_link_target_that_isnt_utf_8_doesnt_stop_a_review(tmp_path: Path, repo: Path) -> None:
     """C103. The message about such a target couldn't be printed, so every start
     ended in an error."""
-    text = b"Read [x](../caf\xe9/SKILL.md) and [y](caf\xe9.md).\n"
+    text = b"Read [x](../caf\xe9/SKILL.md) and [web](https://example.com/SKILL.md).\n"
     on_main(tmp_path, repo, _bytes(SKILL, text))
     on_main(tmp_path, repo, _bytes(os.fsdecode(b"caf\xe9/SKILL.md"), b"Main's.\n"))
     commit(repo, "a")
-    here(repo, os.fsdecode(b"code-review/caf\xe9.md"), "An agent's notes.\n")
 
     assert (saved_copy(start()) / SKILL).read_bytes() == text
+
+
+@pytest.mark.parametrize(("target", "only_here", "said", "folder"), [
+    (b"caf\xe9.md", b"code-review/caf\xe9.md", "code-review/caf\ufffd.md, which only this", "code-review"),
+    (b"../caf\xe9/SKILL.md", b"caf\xe9/SKILL.md", "caf\ufffd, which has no trusted copy", "caf\ufffd"),
+])
+def test_a_refusal_can_name_a_target_that_isnt_utf_8(
+    tmp_path: Path, repo: Path, target: bytes, only_here: bytes, said: str, folder: str,
+) -> None:
+    """C103. The refusal itself crashed, so the user never saw the reason."""
+    on_main(tmp_path, repo, _bytes(SKILL, b"Read [x](" + target + b").\n"))
+    commit(repo, "a")
+    here(repo, os.fsdecode(only_here), "An agent's notes.\n")
+
+    refused = run("review", "start", "code")
+
+    assert refused.exit_code == 1
+    assert f"✗ code: code-review leads to {said}" in refused.output
+    assert f"Commit .agents/skills/{folder}/" in refused.output
 
 
 def test_a_link_with_a_name_too_long_for_a_file_is_refused(tmp_path: Path, repo: Path) -> None:

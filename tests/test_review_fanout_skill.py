@@ -300,7 +300,10 @@ def test_a_group_only_the_branch_lists_reads_its_skills_in_the_worktree() -> Non
 def test_no_other_instruction_sends_a_reviewer_to_the_worktrees_skills() -> None:
     """C104. The bullet about design decisions named the worktree's copy of
     `design-passes`, which the first bullet forbids."""
-    assert ".agents/skills/" not in _dispatch_list()
+    text = " ".join(_dispatch_list().split())
+
+    assert ".agents/skills/" not in text
+    assert "For a plugin's rubric, which has no such folder, the dispatch quotes the questions" in text
 
 
 def test_the_dispatch_list_says_how_to_load_a_plugins_rubric() -> None:
