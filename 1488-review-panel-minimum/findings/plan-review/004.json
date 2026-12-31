@@ -400,8 +400,17 @@
       "finding": "PR-055",
       "severity": "major",
       "status": "open",
+      "disposition": "unverified",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1488"
+      },
       "material": "yes",
-      "material_of": "51a907a171a2e7cb215b2b471211ed6e940f115c"
+      "requirement": "FR-022: an installed wfctl must not supply a skill if its metadata names the checkout",
+      "decides": "maintainer",
+      "decision": "accept-risk",
+      "decision_scope": "Only that the plan keeps this test gap until implementation. On 2026-12-31 the maintainer decided to add the missing test as a required task in tasks.md, written to fail before the code it covers. FR-022 isn't waived, the plan isn't edited, and no further review round runs.",
+      "security": true
     },
     {
       "id": "plan-review.md/004/PR-056",
