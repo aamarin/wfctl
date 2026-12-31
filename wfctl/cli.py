@@ -64,6 +64,8 @@ if TYPE_CHECKING:
     from wfctl.evidence import Issue as _Issue
     from wfctl._review_notes import Rerun as _ReviewRerun
     from wfctl.evidence import Request as _Request
+    from wfctl.evidence import Rubric as _Rubric
+    from wfctl.install import Installed as _Installed
     from wfctl.tracker import AttachResult as _AttachResult
     from wfctl.tracker import SearchResult as _SearchResult
 
@@ -9802,7 +9804,8 @@ def _required_groups_or_exit(
 
 class _LocalGroups(NamedTuple):
     """The groups `review start`, `review groups`, and `relay` accept.
-    `ref` is the trunk's ref as a message names it, such as `origin/main`, and
+    `trunk_ref` is the full ref the trunk was read from. `ref` is the same one as
+    a message names it, such as `origin/main`, and
     `counts_from` gives it for each count the trunk supplied.
     `replaced` holds each group's warnings for the branch's settings that the
     trunk's replaced, and `override_lines` its warnings for local overrides.
@@ -9818,6 +9821,7 @@ class _LocalGroups(NamedTuple):
     trunk_groups: dict[str, _ReviewGroup] = {}
     override_lines: dict[str, list[str]] = {}
     required_models: dict[str, dict[str, str]] = {}
+    trunk_ref: str = ""
 
 
 def _review_groups_or_exit(repo_root: Path, branch: str) -> _LocalGroups:
@@ -9905,6 +9909,7 @@ def _declared_groups_or_exit(repo_root: Path, branch: str | None) -> _LocalGroup
         counts_from=minimum.sources,
         trunk_groups={g.name: g for g in trunk_groups},
         replaced=minimum.replaced | {name: [line] for name, line in removed.items()},
+        trunk_ref=trunk_ref,
     )
 
 
@@ -10176,7 +10181,10 @@ def review_start_cmd(
     chosen = _review_config.with_commands(chosen, trunk_commands.commands)
     replaced = local.replaced.get(group, [])
     override_lines = local.override_lines.get(group, [])
-    for line in (*replaced, *override_lines):
+    for line in replaced:
+        _say(f"⚠ {line}")
+    rubric = _rubric_or_exit(repo_root, local, chosen)
+    for line in (*rubric.warnings, *override_lines):
         _say(f"⚠ {line}")
     from wfctl.evidence import finding_reader, review_folders
 
@@ -10187,7 +10195,7 @@ def review_start_cmd(
             findings=finding_reader(folders),
             rounds_dir=resolve_round_dir(repo_root, branch),
             commands_ref=trunk_commands.ref, groups=groups, overrides=override_lines,
-            replaced=replaced, required=local.required_models[group],
+            replaced=replaced, required=local.required_models[group], rubric=rubric,
             notes={"reason": reason, "from_fixes": from_fixes,
                    "method": _review.method(repo_root, trunk_commands.ref)},
         )
@@ -10251,6 +10259,7 @@ def review_start_cmd(
     )
     _say(f"run: {folders.run_file(group, started.run.number)}")
     _say(f"reports: {folders.report_dir(group, started.run.number)}/")
+    _say(f"rubric: {rubric.given(folders.rubric_dir(group, started.run.number))}")
     if started.brief is not None:
         _say(f"earlier: {started.brief.line}")
     id_width = max(len(r["id"]) for r in started.reviewers)
@@ -10272,6 +10281,65 @@ def review_start_cmd(
             f"⚠ no reviewer in {group} can run; the run can't complete until one "
             "can, or a person signs off"
         )
+
+
+def _rubric_or_exit(repo_root: Path, local: _LocalGroups, group: _ReviewGroup) -> _Rubric:
+    """The instructions `group`'s reviewers get. Exits with the way to fix it
+    when they have no trusted copy (`review-panel-from-trunk`)."""
+    from wfctl import _review, install
+    from wfctl.evidence import UnusablePackage, resolve_rubric
+
+    package = install.installed(install.BUNDLE_ROOT)
+    try:
+        return resolve_rubric(
+            repo_root, group.name, group.skill, on_trunk=group.name in local.trunk_groups,
+            trunk=local.trunk_ref, ref=local.ref, package=package,
+        )
+    except UnusablePackage as e:
+        _say(f"✗ {e}")
+        for line in _wfctl_repair(package, e.reason):
+            _say(f"  {line}")
+    except _review.ReviewError as e:
+        _say_review_error(e)
+    raise typer.Exit(1)
+
+
+def _wfctl_repair(package: _Installed, reason: str) -> list[str]:
+    """How to replace a wfctl whose skills can't be trusted, for one of
+    `UnusablePackage`'s reasons.
+
+    The address names the installed commit only when the metadata passed its
+    checks and a file didn't. For every other reason, that commit is the
+    branch's own build, or came from a record nobody can rely on.
+    """
+    import shlex
+
+    from wfctl import install
+
+    address = _WFCTL_REQUIREMENT
+    first: list[str] = []
+    last: list[str] = []
+    said = "Reinstall wfctl from GitHub, or ask the user to sign off:"
+    if reason == "changed":
+        if package.commit:
+            address = f"{package.origin.requirement}@{package.commit}"
+    elif reason == "record":
+        if package.metadata is not None:
+            said = (
+                "Delete wfctl's install record and reinstall wfctl from GitHub, or ask the user "
+                "to sign off:"
+            )
+            first = [f"  rm -r {shlex.quote(str(package.metadata))}"]
+        last = [
+            "This installs the newest wfctl. If this project uses another version, add @ and its "
+            "tag to the end of the address."
+        ]
+    else:
+        last = [
+            "If this project's settings install wfctl from there, have them name a release, or "
+            "the next uv run brings it back."
+        ]
+    return [said, *first, f"  {install.reinstall_command(package.installer, address)}", *last]
 
 
 @review_app.command("findings")

@@ -15,10 +15,17 @@ interpretation is not.
 """
 from __future__ import annotations
 
+import base64
+import binascii
+import csv
 import enum
+import hashlib
+import importlib.util
 import json
 import shlex
-from dataclasses import dataclass
+import sys
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 from urllib.request import url2pathname
@@ -169,12 +176,157 @@ def checkout(origin: Origin) -> Path | None:
     Also None for a `dir_info` URL that is not `file:`, which PEP 610 does not
     allow and which no path could be read from anyway.
     """
-    if origin.kind is not Kind.DIRECTORY:
+    return _local_path(origin.url) if origin.kind is Kind.DIRECTORY else None
+
+
+def _local_path(url: str) -> Path | None:
+    parts = urlsplit(url)
+    return Path(url2pathname(parts.path)) if parts.scheme == "file" else None
+
+
+@dataclass(frozen=True)
+class Installed:
+    """What the running wfctl's install metadata holds, for `review start` to
+    decide whether the package can supply a rubric (`review-panel-from-trunk`).
+
+    Only facts. The decision also needs the checkout under review and the trunk,
+    so `evidence` makes it.
+    """
+
+    root: Path
+    """The folder that holds the `wfctl` package."""
+    metadata: Path | None = None
+    """The `.dist-info` folder, or None when there's none for this package."""
+    origin: Origin = Origin(Kind.UNREADABLE)
+    readable: bool = False
+    """Whether the metadata can be relied on: it's there, it parses, and the
+    source it names is the one the installer wrote."""
+    hashes: Mapping[str, str] = field(default_factory=dict)
+    """Each installed file's SHA-256, by its path from `root`. Empty for a file
+    `RECORD` lists with none."""
+    installer: str = ""
+
+    @property
+    def editable(self) -> bool:
+        return self.origin.editable
+
+    @property
+    def commit(self) -> str:
+        return self.origin.commit
+
+    @property
+    def source(self) -> Path | None:
+        """The folder or file on this machine wfctl was installed from. For a
+        repository, its folder."""
+        return _local_path(self.origin.url)
+
+
+def installed(package: Path) -> Installed:
+    """What's recorded about the wfctl that runs from `package`. Never raises
+    for a missing or damaged file.
+
+    `importlib.metadata` isn't asked, since it returns the first wfctl on
+    Python's path, and that can be a different install from the one running.
+    """
+    root = package.parent
+    metadata = _metadata_of(package)
+    if metadata is None:
+        return Installed(root)
+    raw = _bytes(metadata / "direct_url.json")
+    origin = _parsed(raw)
+    hashes = _hashes(metadata / "RECORD")
+    if origin.editable:
+        intact = True
+    else:
+        entry = f"{metadata.name}/direct_url.json"
+        saved = hashlib.sha256(raw).hexdigest() if raw is not None else None
+        # An index install writes no `direct_url.json`, so only `RECORD` shows
+        # that one was deleted.
+        intact = hashes.get(entry) == saved and any(
+            name.startswith(f"{package.name}/") for name in hashes
+        )
+    installer = _bytes(metadata / "INSTALLER") or b""
+    return Installed(
+        root, metadata, origin, origin.kind is not Kind.UNREADABLE and intact, hashes,
+        installer.decode(errors="replace").strip(),
+    )
+
+
+def _bytes(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except OSError:
         return None
-    parts = urlsplit(origin.url)
-    if parts.scheme != "file":
-        return None
-    return Path(url2pathname(parts.path))
+
+
+def _parsed(raw: bytes | None) -> Origin:
+    try:
+        return parse(None if raw is None else raw.decode())
+    except ValueError:
+        return Origin(Kind.UNREADABLE)
+
+
+def _metadata_of(package: Path) -> Path | None:
+    """The metadata folder of the wfctl at `package`.
+
+    It's beside the package, or it's an editable install's and the folder it
+    names holds the package. Any other wfctl's metadata says nothing about the
+    files this one runs.
+    """
+    beside = next(_metadata_in(package.parent), None)
+    if beside is not None:
+        return beside
+    running = package.resolve()
+    for entry in sys.path:
+        for found in _metadata_in(Path(entry)):
+            origin = _parsed(_bytes(found / "direct_url.json"))
+            source = checkout(origin)
+            if origin.editable and source is not None and running.is_relative_to(source.resolve()):
+                return found
+    return None
+
+
+def _metadata_in(folder: Path) -> Iterator[Path]:
+    return iter(sorted(p for p in folder.glob("wfctl-*.dist-info") if p.is_dir()))
+
+
+def _hashes(record: Path) -> dict[str, str]:
+    """`RECORD` as each file's SHA-256 in hex, or empty for a file with none.
+    No entries when the file is missing or isn't one."""
+    raw = _bytes(record)
+    try:
+        rows = list(csv.reader((raw or b"").decode().splitlines()))
+    except (ValueError, csv.Error):
+        return {}
+    return {row[0]: _hex(row[1]) for row in rows if len(row) >= 2}
+
+
+def _hex(saved: str) -> str:
+    kind, _, digest = saved.partition("=")
+    if kind != "sha256":
+        return ""
+    try:
+        return base64.urlsafe_b64decode(digest + "=" * (-len(digest) % 4)).hex()
+    except (ValueError, binascii.Error):
+        return ""
+
+
+def _has_pip() -> bool:
+    return importlib.util.find_spec("pip") is not None
+
+
+def reinstall_command(installer: str, requirement: str) -> str:
+    """The command that replaces the running wfctl with `requirement`.
+
+    `--no-cache`, because uv can share one file on disk between its cache and an
+    install, so an edit changes both, and a plain reinstall puts the edited file
+    back. An environment uv made has no pip, so pip's command is given only
+    where pip is there to run it.
+    """
+    python, address = shlex.quote(sys.executable), shlex.quote(requirement)
+    if installer != "uv" and _has_pip():
+        return f"{python} -m pip install --force-reinstall --no-deps --no-cache-dir {address}"
+    return f"uv pip install --reinstall-package wfctl --no-cache --python {python} {address}"
 
 
 def runner(origin: Origin, here: Path) -> str:

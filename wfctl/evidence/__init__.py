@@ -110,6 +110,7 @@ if TYPE_CHECKING:
         is_sensitive,
         review_folders,
     )
+    from ._rubric import InstalledPackage, Rubric, UnusablePackage, resolve_rubric
     from ._rounds import REVIEWS, record_round, undecided_majors
     from wfctl._spec_store import is_measurement
     from ._measure import (
@@ -233,6 +234,10 @@ _LAZY = {
     "is_private_report": "._folders",
     "is_sensitive": "._folders",
     "review_folders": "._folders",
+    "InstalledPackage": "._rubric",
+    "Rubric": "._rubric",
+    "UnusablePackage": "._rubric",
+    "resolve_rubric": "._rubric",
     "REVIEWS": "._rounds",
     "record_round": "._rounds",
     "undecided_majors": "._rounds",
@@ -363,6 +368,10 @@ __all__ = [
     "is_private_report",
     "is_sensitive",
     "review_folders",
+    "InstalledPackage",
+    "Rubric",
+    "UnusablePackage",
+    "resolve_rubric",
     "branch_folder_of",
     "branch_folders_of",
     "REVIEWS",

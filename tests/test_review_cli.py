@@ -72,6 +72,7 @@ def test_start_prints_the_run_the_reports_path_and_one_line_per_reviewer(
         f"security run 001 · round 1 of 4 · 2 commits since {base[:7]} · head {head[:7]}",
         f"run: {runs(tmp_path) / '001' / 'run.json'}",
         f"reports: {private_runs(repo) / '001'}/",
+        f"rubric: {private_runs(repo) / '001'}/rubric/reviewing-security/SKILL.md",
         "s1 claude",
         "s2 claude",
         "s3 claude",
@@ -305,7 +306,7 @@ def test_start_prints_the_command_after_a_reviewer_on_another_model(
     result = run("review", "start", "security")
 
     assert result.exit_code == 0, result.output
-    assert result.output.splitlines()[3:] == [
+    assert roster(result.output) == [
         "s1 claude",
         "s2 claude",
         "s3 codex  codex exec --sandbox read-only",
@@ -889,7 +890,7 @@ def test_start_runs_the_trunks_command_when_the_branch_sets_another(
         "but wfctl runs `codex exec --sandbox read-only` from origin/main until "
         "the change merges"
     )
-    assert lines[4:] == [
+    assert roster(result.output) == [
         "s1 claude",
         "s2 claude",
         "s3 codex  codex exec --sandbox read-only",
@@ -982,7 +983,7 @@ def test_start_runs_the_trunks_command_for_a_group_the_branch_removed(
         "⚠ this branch sets no command for codex, but wfctl runs "
         "`codex exec --sandbox read-only` from origin/main until the change merges"
     )
-    assert lines[4:] == ["m1 codex codex exec --sandbox read-only"]
+    assert roster(result.output) == ["m1 codex codex exec --sandbox read-only"]
 
 
 @pytest.mark.parametrize(("commands", "problem"), [
@@ -1107,10 +1108,10 @@ def test_start_pads_the_id_column_once_a_group_has_ten_reviewers(repo: Path) -> 
         {"group": "security", "reviewers": [{"name": "claude", "count": 10}]}]}}))
     commit(repo, "a")
 
-    lines = run("review", "start", "security").output.splitlines()
+    lines = roster(run("review", "start", "security").output)
 
-    assert lines[3] == "s1  claude"
-    assert lines[12] == "s10 claude"
+    assert lines[0] == "s1  claude"
+    assert lines[9] == "s10 claude"
 
 
 # --- review sign-off -----------------------------------------------------------
@@ -1441,12 +1442,13 @@ def test_start_runs_a_group_the_branch_removed_with_the_trunks_reviewers(
     able to run it. Its skill and reviewers come from the trunk's file, the
     only one that still lists it."""
     trunk_lists(tmp_path, repo, MONEY)
+    push_to_main(tmp_path, repo, ".agents/skills/money-rules-review/SKILL.md")
     commit(repo, "a")
 
     result = run("review", "start", "money-rules")
 
     assert result.exit_code == 0, result.output
-    assert result.output.splitlines()[3:] == ["m1 claude", "m2 claude"]
+    assert roster(result.output) == ["m1 claude", "m2 claude"]
 
 
 def test_groups_lists_a_group_the_branch_removed(tmp_path: Path, repo: Path) -> None:
@@ -1469,7 +1471,7 @@ def test_start_runs_a_group_only_the_working_tree_lists(repo: Path) -> None:
     result = run("review", "start", "audit")
 
     assert result.exit_code == 0, result.output
-    assert result.output.splitlines()[3:] == ["a1 claude"]
+    assert roster(result.output) == ["a1 claude"]
 
 
 def test_start_on_a_group_no_list_names_is_refused(tmp_path: Path, repo: Path) -> None:
@@ -3164,4 +3166,5 @@ def test_only_a_later_run_prints_the_earlier_line(tmp_path: Path, repo: Path) ->
     assert not any(line.startswith("earlier:") for line in first.output.splitlines())
     lines = second.output.splitlines()
     assert lines[2] == f"reports: {private_runs(repo) / '002'}/"
-    assert lines[3] == "earlier: run 001 · none completed · findings unrecorded · brief.md"
+    assert lines[3].startswith("rubric: ")
+    assert lines[4] == "earlier: run 001 · none completed · findings unrecorded · brief.md"

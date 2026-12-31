@@ -56,10 +56,11 @@ def test_every_link_in_a_shipped_rubrics_copy_stays_in_the_copy(
         assert not skills & set(_TO_THE_WORKTREE.findall(text)), file
         for unchanged in (_BARE, _TO_NO_SKILL):
             assert _outside(skills, unchanged, text) == _outside(skills, unchanged, shipped), file
+        others = skills - {file.relative_to(copy).parts[0]}
         for link in _RELATIVE.findall(text):
             target = Path(os.path.normpath(file.parent / link.rstrip(".")))
-            if target.is_relative_to(copy) and target != copy:
-                if target.relative_to(copy).parts[0] in skills:
+            if target.is_relative_to(copy) and target.relative_to(copy).parts[:1]:
+                if target.relative_to(copy).parts[0] in others:
                     assert target.exists(), f"{file}: {link}"
 
 

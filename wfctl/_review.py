@@ -34,7 +34,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from importlib.metadata import version
 from pathlib import Path
-from typing import Literal, TypeGuard, TypeVar
+from typing import TYPE_CHECKING, Literal, TypeGuard, TypeVar
 
 from wfctl import core, _review_config
 from wfctl.core import append_event, load_manifest, write_atomic
@@ -57,6 +57,9 @@ from wfctl.evidence._brief import FILE as BRIEF_FILE
 from wfctl.evidence._brief import (
     Brief, EarlierRun, FindingReader, build_brief, is_commit_id, recorded_findings,
 )
+
+if TYPE_CHECKING:
+    from wfctl.evidence._rubric import Rubric
 
 TRUNK_MESSAGE = "can't find the trunk branch; set trunk in wfctl.json"
 
@@ -1808,6 +1811,7 @@ def start(
     replaced: Sequence[str] = (),
     required: Mapping[str, str] | None = None,
     findings: FindingReader | None = None,
+    rubric: Rubric | None = None,
 ) -> Started:
     """Write the next run record for `group`, or nothing when it's up to date.
 
@@ -1855,6 +1859,9 @@ def start(
     `required` gives, for each model that has to run, who asks for it, such as
     `origin/main asks for 2 codex reviewers`. One that can't run raises
     `RequiredReviewerMissing`. Any other model that can't run is left out.
+
+    `rubric` is the instructions the reviewers get. Its trusted copy is saved
+    beside the reports, and the record says where it came from.
     """
     agent_dir = folders.state
     head = head_commit(repo_root, timeout)
@@ -1989,6 +1996,10 @@ def start(
             # `brief.record()` hashes, and every brief carries a `·`.
             write_atomic(folders.new_file(group.name, number, BRIEF_FILE), brief.text, newline="", encoding="utf-8")
             record["brief"] = brief.record()
+        if rubric is not None:
+            # Before `run.json` for the reason the brief is.
+            rubric.save(folders.rubric_dir(group.name, number))
+            record["rubric"] = rubric.record()
         if issue is not None and delivery is not None:
             # A file of its own, since `run.json` is read by older versions. It
             # goes first for the reason the brief does.
