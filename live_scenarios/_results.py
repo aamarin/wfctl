@@ -149,6 +149,8 @@ class AttemptResult:
     source: str = ""
     # Whether the result comes from the record alone.
     recorded: bool = False
+    # How many of its checks this version doesn't know. One could have failed.
+    unknown: int = 0
 
     @property
     def checks(self) -> tuple[CheckResult, ...]:
@@ -445,6 +447,7 @@ def judge(
     return AttemptResult(
         planned, first_of(counted + [NOT_RUN for _ in reasons]) if valid else NOT_RUN, tuple(reasons), shown, finished,
         ended.cost, complete=not reasons, observed_gone=gone, valid=valid, source=source, recorded=recorded,
+        unknown=unknown,
     )
 
 
@@ -828,6 +831,15 @@ class _Counted:
     def has_results(self) -> bool:
         return self.kept is None or self.kept["reason"] is None
 
+    @property
+    def valid(self) -> bool:
+        """Whether its results count, as the record says, or as its evidence does
+        if the record can't."""
+        if self.kept and self.has_results:
+            return not self.kept["invalid"]
+        outcome = self.attempt.outcome if self.attempt and self.place == HERE else None
+        return not (outcome and outcome["invalid"])
+
 
 def _counted(run: SavedRun, name: str) -> list[_Counted]:
     """A variant's attempts, without the ones that never ended or whose evidence
@@ -845,22 +857,23 @@ def _counted(run: SavedRun, name: str) -> list[_Counted]:
 
 def _all_here(counted: Sequence[_Counted]) -> bool:
     """Whether today's checks can look at every result a run has for a variant."""
-    return any(one.place == HERE for one in counted) and all(one.place == HERE for one in counted if one.has_results)
+    return any(one.place == HERE and one.valid for one in counted) and all(one.place == HERE for one in counted if one.has_results)
 
 
 def _versions(run: SavedRun, name: str) -> dict[str, tuple[int, str]]:
-    """Each version of the checks that gave a variant a result, with how many
-    attempts it did that for and when it last did."""
+    """Each version of the checks that gave a variant a result that counts, with
+    how many attempts it did that for and when it last did."""
     found: dict[str, tuple[int, str]] = {}
     for attempt in _recorded_attempts(run, name):
+        if attempt["invalid"]:
+            continue
         looked: dict[str, str] = {}
         for one in attempt["findings"]:
             if one["check"] in _record.CHECKS:
                 looked[one["checks"]] = max(looked.get(one["checks"], ""), one["looked_at"])
         for version, at in looked.items():
             attempts, last = found.get(version, (0, ""))
-            # Nothing counts an invalid attempt, so it has no say in the version.
-            found[version] = (attempts, last) if attempt["invalid"] else (attempts + 1, max(last, at))
+            found[version] = attempts + 1, max(last, at)
     return found
 
 
@@ -880,16 +893,26 @@ def _uncounted(
     whether each one is a failure that still stands."""
     for result, last in zip(counted, newest, strict=True):
         where = f"  {run.folder.name}/{name}/{result.planned.attempt}"
+        found = (*last.checks, *last.gone)
         if result.recorded and not result.observed:
-            failed = ", and it failed with other checks" if last.result in (FAIL, KNOWN) else ""
-            yield f"{where} has no result from the checks that {checks}{failed}", last.result == FAIL
+            other = (", and it failed with other checks" if last.result in (FAIL, KNOWN)
+                     else ", and a later pass cleared a failure that other checks found" if any(one.failures for one in found) else "")
+            yield f"{where} has no result from the checks that {checks}{other}", last.result == FAIL
             continue
-        shown = {one.id: one.result for one in (*result.checks, *result.gone)}
-        for one in (*last.checks, *last.gone):
-            if one.result != shown.get(one.id):
-                cleared = one.result == PASS and shown.get(one.id) in (FAIL, KNOWN)
-                yield (f"{where} {one.id}: the counts leave out its newest result, {one.result}, since other checks gave it"
-                       + (". It cleared the failure that they show" if cleared else ""), one.result == FAIL)
+        shown = {one.id: one for one in (*result.checks, *result.gone)}
+        for one in found:
+            then, said = shown.get(one.id), []
+            if then is None or then.result != one.result:
+                said.append(f"the counts leave out its newest result, {one.result}, since other checks gave it")
+                if then and then.result in (FAIL, KNOWN) and one.result not in (FAIL, KNOWN):
+                    said.append("A later pass cleared the failure that they show")
+            # The steps have the same numbers in both, since `_up_to` only cuts the last ones.
+            missed = ({failure.step for failure in one.failures} - {failure.step for failure in one.standing}
+                      - {failure.step for failure in (then.failures if then else ())})
+            if missed:
+                said.append(f"{'They also' if said else 'the counts'} leave out a failure that a later pass cleared, since other checks found it")
+            if said:
+                yield f"{where} {one.id}: {'. '.join(said)}", one.result == FAIL
 
 
 def _sources(results: Iterable[AttemptResult]) -> str:
@@ -937,10 +960,19 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
     uncounted = [one for run, own, newest in zip(runs, now, latest, strict=True) for name in names if name not in here
                  for one in _uncounted(run, name, own[name], newest[name], "both runs have" if name in versions else "its counts use")]
     lines += [line for line, _ in uncounted]
+    unknown = [f"  {run.folder.name}/{name}/{result.planned.attempt}: this version doesn't know {result.unknown} of its checks, "
+               f"so the counts leave {'it' if result.unknown == 1 else 'them'} out"
+               for run, newest in zip(runs, latest, strict=True) for name in names for result in newest[name]
+               if result.unknown and result.valid]
+    lines += unknown
     unreliable = any(failed for _, failed in uncounted)
     if unreliable:
         lines.append("The counts leave out a failure, so this comparison isn't reliable.")
-    broken, pending = [], set()
+    broken = [f"  {run.folder.name}/{name}/{result.planned.attempt} {one.id}: {one.step['evidence']}"
+              + (", and an earlier failure stands" if one.standing else "")
+              for name in names for run, newest in zip(runs, latest, strict=True) for result in newest[name]
+              for one in result.checks if one.broken]
+    pending = set()
     for name in names:
         if name in left_out:
             continue
@@ -957,10 +989,6 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
                 lines.append(line)
                 for result in again[name]:
                     for one in result.checks:
-                        if one.id == check.id and one.broken:
-                            stands = ", and an earlier failure stands" if one.standing else ""
-                            broken.append(f"  {run.folder.name}/{name}/{result.planned.attempt} {one.id}: "
-                                          f"{one.step['evidence']}{stands}")
                         if one.id == check.id and one.pending and name in here:
                             pending.add(run.folder.name)
         lines += _refused_in_one(runs, counted[name])
@@ -971,9 +999,9 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
     if pending:
         lines += ["", "Some of these wait for the maintainer. To see what to read, run:",
                   *(f"  uv run python -m live_scenarios recheck {run.folder.name}" for run in runs if run.folder.name in pending)]
-    unknown = any(run.record.get("unknown") for run in runs)
+    unreliable |= bool(unknown) or any(run.record.get("unknown") for run in runs)
     failed = any(result.result == FAIL for own in latest for results in own.values() for result in results)
-    return "\n".join(_printed(lines)), 2 if broken or left_out or unreliable or unknown else 1 if failed else 0
+    return "\n".join(_printed(lines)), 2 if broken or left_out or unreliable else 1 if failed else 0
 
 
 def _every_check(runs: Iterable[Mapping[str, Sequence[AttemptResult]]], name: str) -> Iterable[CheckResult]:
@@ -1020,11 +1048,11 @@ def _next_steps(runs: Sequence[SavedRun], name: str, counted: Sequence[Sequence[
     """What gives both runs a result from the same checks. A step that can't work
     is never given, since following it would lead back to the same message."""
     # Two runs can be compared once both have results from today's checks.
-    behind = [(run.folder.name, {one.place for one in own if one.has_results}) for run, own in zip(runs, counted, strict=True)
+    behind = [(run.folder.name, {one.place for one in own if one.has_results and one.valid}) for run, own in zip(runs, counted, strict=True)
               if not has_checks or checks_hash() not in _versions(run, name)]
     empty = [run for run, places in behind if not places]
     if empty:
-        return [f"{run} has no result of {name} in its record, so there's nothing to compare." for run in empty]
+        return [f"{run} has no result of {name} that counts, so there's nothing to compare." for run in empty]
     stuck = [run for run, places in behind if places == {CHANGED}]
     if stuck:
         return [f"The evidence of {run} changed, so it can't be checked again." for run in stuck]
@@ -1052,7 +1080,8 @@ def _counts(results: Iterable[AttemptResult], check: str) -> str:
         failed_before += one is not None and shown in (PASS, NOT_RUN) and _failed_before(one)
         if shown == NOT_RUN:
             cause = ("review pending" if one and one.pending else "checker failure" if one and one.broken
-                     else "no result" if result.recorded and not result.observed else "stopped" if result.reasons else "")
+                     else "no result" if result.recorded and not result.observed
+                     else "unknown check" if result.unknown and result.valid else "stopped" if result.reasons else "")
             causes[cause] += bool(cause)
     said = []
     for shown in _ORDER:
