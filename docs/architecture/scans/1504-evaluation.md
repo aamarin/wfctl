@@ -14,7 +14,7 @@ The two records proposed earlier on this branch are withdrawn, because nothing t
 
 ![The developer approves each version, and existing tools install and load it.](../drawings/1504-personal-coding-skill-sequence.svg)
 
-The red arrow is the gap no tool closes today: a changed file loads, and nobody is asked.
+The red arrow is the gap that's left: if the file changes during a session, nobody is asked.
 
 ### What the maintainer decided
 
@@ -30,7 +30,7 @@ The maintainer accepted this evaluation on 2026-12-31, with four decisions:
 | Row | What is checked | Status |
 | --- | --- | --- |
 | A | Keeps the project's `AGENTS.md` and `CLAUDE.md` working | Resolved: a skill does, and `CLAUDE.local.md` doesn't |
-| B | Is used when the guidance applies | Resolved for one small task: 12 of 12 runs |
+| B | Is used when the guidance applies | Resolved for one small task. Claude loaded it by itself in 3 of 3 runs with no mention of it, and in 6 of 6 where the project's instructions asked for it |
 | C | Can be on for one project only | Resolved: `--add-dir` in chosen sessions |
 | D | Stays private and out of commits | Resolved: nothing is written in the project. The skill's text still goes to the model, as the next section says |
 | E | Uses little context | Resolved: about 40 tokens until it's invoked |
@@ -40,7 +40,7 @@ The maintainer accepted this evaluation on 2026-12-31, with four decisions:
 | I | Whether it needs its own approval and change check | Resolved: no. Steps done by hand cover the gap under "Trust" until #1513 |
 | J | Which issue covers each responsibility | Resolved: "Who does what" |
 | K | How the first evaluation measures improvement | Deferred to #1518 by the maintainer |
-| L | Interactive questions, such as trusting a folder added with `--add-dir` | Deferred: the trials ran without a person to answer |
+| L | Interactive questions, such as trusting a folder added with `--add-dir` | Deferred to the dry run. In one interactive session with an added folder, Claude Code asked only whether to trust the project |
 
 ### Five ways to give an agent the skill
 
@@ -54,6 +54,14 @@ The maintainer accepted this evaluation on 2026-12-31, with four decisions:
 | Subagents | Can invoke it | Can invoke it | Can invoke it | Most get the file |
 | Other agents | Claude Code only | Codex and Bob have the same kind of folder | Same | Claude Code only |
 
+**Most of this table comes from Claude Code's, Codex's, and IBM Bob's documentation.** We tried these parts:
+
+1. **The `--add-dir` folder:** loading, subagents, and keeping the project's instructions.
+2. **The project install:** a linked skill was available, Git reported no change, and it also appeared in a linked worktree with no `.claude/skills` folder of its own.
+3. **`CLAUDE.local.md`:** `AGENTS.md` stopped loading. The imported text never loaded in our runs, since nobody was there to approve the import.
+
+We didn't try a personal install.
+
 The fifth approach, invoking it by hand, works with the first three. The guidance then arrives when the developer types the command, and Claude Code shows that it did.
 
 `--add-dir` is best for the trial, because it limits the skill to chosen sessions and leaves nothing behind. A personal install is the likely long-term answer, since all three agents support one. #1513 decides that.
@@ -64,11 +72,11 @@ The fifth approach, invoking it by hand, works with the first three. The guidanc
 
 ### What we ran
 
-We used Claude Code 2.1.358 with Sonnet. The made-up skill had two preferences that Claude doesn't follow by default: return a problem instead of raising it, and keep money in whole cents. Each run wrote one small function.
+We used Claude Code 2.1.358 with Sonnet. The made-up skill had two preferences that Claude doesn't follow by default: return a problem instead of raising it, and keep money in whole cents. Each run wrote one small function. The project's own rule, a comment at the top of each new file, was in its `CLAUDE.md`. An existing file already had that comment, so agents could have copied it. The runs with a contradicting rule are better evidence that the project's rules hold.
 
 | Setup | Runs | Followed both preferences | Followed the project's rule |
 | --- | --- | --- | --- |
-| No skill | 5 | 0 | 5 |
+| No skill (in 2 of them, the project's instructions asked for a skill that wasn't there) | 5 | 0 | 5 |
 | Invoked by hand | 3 | 3 | 3 |
 | Available, and nobody mentioned it | 3 | 3 | 3 |
 | Project instructions say to use it | 3 | 3 | 3 |
@@ -76,13 +84,20 @@ We used Claude Code 2.1.358 with Sonnet. The made-up skill had two preferences t
 | A project rule contradicts one preference | 3 | The project's rule won, and the other preference was followed | 3 |
 
 1. **Claude used the skill without being asked** in all three runs where nobody mentioned it. Its description was enough.
-2. **Adding `CLAUDE.local.md` stopped `AGENTS.md` from loading.** With `--add-dir`, both the skill and `AGENTS.md` were there.
-3. **In a code review, the skill caused no false findings** in three runs on code that ignored both preferences.
+2. **Adding `CLAUDE.local.md` stopped `AGENTS.md` from loading.** With `--add-dir`, both the skill and `AGENTS.md` were there. We checked each case with a single run. This is Claude Code's default, and a [project instructions setting](https://code.claude.com/docs/en/memory#choose-which-instruction-files-load) makes it load both files.
+3. **In a code review, Claude didn't load the skill** in any of three runs, although it was available. So we don't know whether a loaded skill would add false findings to a review.
 4. **A skill linked into a project also appeared in a linked worktree** that had no `.claude/skills` folder.
 
 These are small runs on one easy task, so they show that the skill loads and changes the code. They don't show that it makes code better, or that it's used as reliably in a long session.
 
-**The skill also works with the maintainer's normal settings.** The runs in the table left those settings out, so we ran the skill three more times with them on, and the agent followed both preferences and the project's rule each time. One of the maintainer's hooks holds the first file an agent writes until a writing skill is loaded. It held one write in each run, and then let it through. That hook reads the saved conversation. Our first set of runs had saving turned off, so the hook blocked every write, and we left that set out.
+**The skill also works with the maintainer's normal settings.** The runs in the table left those settings out, so we ran the skill three more times with them on, and the agent followed both preferences and the project's rule each time. One of the maintainer's hooks holds the first file an agent writes until a writing skill is loaded. It held one write in each run, and then let it through. That hook reads the saved conversation.
+
+**We left out two earlier sets of coding runs:**
+
+1. In the first, the projects were in a temporary folder, where their `AGENTS.md` didn't load by itself. The results for the two preferences were the same as in the table.
+2. In the second, the maintainer's settings were on and conversation saving was off, so the hook blocked every write.
+
+The code review runs and the linked skill runs come from that second set, since they didn't write files.
 
 ### Trust
 
@@ -112,7 +127,7 @@ A change made during a session could still go unnoticed, and the maintainer acce
 
 | Issue | Covers | Needed before the first evaluation? |
 | --- | --- | --- |
-| #1500 | The analysis skill's reading rules, and the new name | Yes |
+| #1500 | The analysis skill's reading rules. Its PR, #1516, also carries the new name | Yes |
 | #1305 | The authorized run on real history | Yes, for the real skill |
 | #1504 | A usable skill, and its evaluation | Yes |
 | #1513 | Installing, updating, versions, trust, and noticing changes, for any private skill | No |
@@ -127,7 +142,7 @@ What we can drop: the Coding profiles context, the four-outcome check, `wfctl pe
 
 ### The first use
 
-1. Finish #1500, so the generated file has the right name.
+1. Merge #1516, which finishes #1500 and gives the generated file the right name.
 2. Try the steps below in the chosen project with a made-up skill, to check the questions Claude Code asks.
 3. Run the analysis on the authorized source, and approve the exact text (#1305).
 4. Copy the skill to `<private folder>/.claude/skills/personal-coding-skill/SKILL.md`. Then copy the whole private folder to `<approved folder>`, somewhere else.
@@ -140,6 +155,6 @@ A session started without `--add-dir` doesn't have the skill.
 
 ### Findings
 
-1. **An ordinary skill meets the need.** Decided against: the `CLAUDE.local.md` import, which hides `AGENTS.md` in some projects and loads the whole text every time.
+1. **An ordinary skill meets the need.** Decided against: the `CLAUDE.local.md` import, which by default hides `AGENTS.md` in a project with no `CLAUDE.md`, and loads the whole text every time.
 2. **No approval system for one skill.** Decided against: the approval check proposed earlier, which would guard one file and leave every other skill unguarded.
 3. **No new hook for the first evaluation.** Decided against: building #1442's delivery first, since typing one command is enough to find out whether the skill helps.
