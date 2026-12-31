@@ -36,7 +36,7 @@ For each attempt:
 | Attempt | A whole number | No |
 | Started | A time from the runner's clock | No |
 | Starting repository, prompts, allowed tools | A SHA-256 the runner computed | No |
-| Installed instructions | A SHA-256 that `install-skills` recorded, or none when it can't be read. The attempt then ends as `not set up` | No |
+| Installed instructions | A SHA-256 that `install-skills` recorded, read before any session starts, or none when it can't be read. The attempt ends as `not set up` if it can't be read, or if the repository gives another one when the attempt starts | No |
 | Permission mode | A name from a list | No |
 | Ended | A time from the runner's clock | Yes |
 | Evidence digest | A SHA-256 the runner computed | Yes |

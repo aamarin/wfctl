@@ -242,6 +242,44 @@ The evidence for the first design is in this file's earlier versions on `specs-t
 | A8 | failed at 7af1f84f: the report has no line about it | passes at 881d0650 |
 | A13 | failed at 7af1f84f: `assert '… has no result from the checks that both runs have' in …` | passes at 881d0650 |
 
+### Tests that the reviews added
+
+The reviews of the new design found these. Each test was committed before its fix.
+
+| What the test covers | Failed at | Passes at |
+| --- | --- | --- |
+| C41, a recommendation unpacks only in the private folder | 670ac7c8 | 6a157b29 |
+| C7, a session can't choose what a later attempt records | 670ac7c8 | 088d155c |
+| C19, a variant with no current checks is reported and compared from the record | 04e1da93 | 3fbf2afc |
+| C19, every run without today's checks is named | 04e1da93 | 36f750ff |
+| C17, a recorded cost outlives a damaged attempt, and a cost the record refuses is unknown with the evidence too | 04e1da93 | 06200592 |
+| C19, a comparison says when it can't list refused commands | 04e1da93 | 2e25b4ca |
+| A8, an attempt that hasn't started in a run that's still going | 04e1da93 | 88e91ade |
+| C8, instructions the record can't hold stop the run before a session | 04e1da93 | e5e757cc |
+| C20, a recheck saves a deleted quote again | 04e1da93 | c6ddcff5 |
+| C19, each variant is compared by itself, and one that can't be is named with a step that works | c1f40dbe | cd83c685 |
+| C19, refused commands need the evidence of every attempt that counts | c1f40dbe | cd83c685 |
+| C17, a damaged attempt stops no comparison | c1f40dbe | cd83c685 |
+| C17, a recheck with no checks and no evidence says so | c1f40dbe | cd83c685 |
+| C20, a deleted quote with no checks takes no recommendation | c1f40dbe | ed34ea92 |
+| C8, a refused value is named, and a refused cost is printed as unknown | c1f40dbe | 8947de3f |
+| O10, C19, a recheck of some attempts loses no failure | de9adaa5 | 6389631e |
+| C19, results that aren't compared come from one version of the checks, and a run with no result isn't compared | de9adaa5 | 6389631e |
+| C20, a deleted quote takes no recommendation from the command either | de9adaa5 | 1b691809 |
+| O10, C19, a failure that no shared version saw is named | 106e94bc | 89fdac21 |
+
+On 2026-12-31, we also compared 400 random pairs of made-up runs at 89fdac21, using one reviewer's script. No failure was missing from a comparison when a shared version of the checks had a result for every attempt.
+| O10, C19, a failure that only newer or only older checks found is named, whether or not the runs are compared | 35afa937 | c2dc6125 |
+| C19, a comparison gives 1 when a failure stands in either run, and 2 when its counts can't be relied on | 35afa937, 4ccf5a51 | c2dc6125 |
+| C19, a failure that a later pass cleared stays listed and doesn't change the exit code | 35afa937 | c2dc6125 |
+| C19, the newest version counts between equals, and an invalid attempt has no say | 35afa937, 5146c919 | c2dc6125 |
+| C20, no recommendation about an earlier failure whose quote is gone | 35afa937 | 914a3b1d |
+| C19, random pairs of runs: a comparison shows every failure that a report of either run does | 35afa937, 5146c919 | c2dc6125 |
+
+The maintainer approved the change to the comparison on 2026-12-31, so where the table "What C19 expects" gives 0 and a failure stands, the command now gives 1, or 2 if its counts leave the failure out. The random pairs are supplementary evidence. The suite runs 60 with fixed seeds, and 2,000 passed at 5146c919. An earlier version of that script flagged pairs that we wrongly read as expected, and the named tests above now cover what they showed.
+
+The deleted quote test in c6ddcff5's row expected the wrong time at first, so it passes only with the correction in the commit after c6ddcff5.
+
 ### What still holds from the first design
 
 1. **Kills:** on 2026-12-31, we killed the runner 30 times at random moments of a run that was still going (SC-003). Each time, every program and temporary file was gone within 2.3 seconds, and the evidence stayed. The first try left temporary files after 3 early kills, before any session or login existed. a6f3536f fixed that, and the 30 kills are from after it.
