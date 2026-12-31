@@ -173,3 +173,4 @@ The user decides when a smaller panel is acceptable, through an approved overrid
 - 2026-12-30  proposed    — revised after the maintainer approved the direction. A missing required reviewer stops the review, and a plugin's rubric runs as unverified. T17, L6, and L7 are new
 - 2026-12-30  accepted    — approved at the permission prompt · drawing drawings/review-panel-from-trunk-data-flow.svg sha256:e5e6ea044cb8
 - 2026-12-31  amended     — the maintainer approved trusting a normal install wherever it is, if its files match the metadata saved at install. A package built from the branch, an edited file, and missing metadata are refused, and an older wfctl is an accepted limit. T18 to T23 and L8 are new, and T8 covers only an editable install
+- 2026-12-31  accepted    — approved at the permission prompt · drawing drawings/review-panel-from-trunk-data-flow.svg sha256:e6ef440ffbbc
