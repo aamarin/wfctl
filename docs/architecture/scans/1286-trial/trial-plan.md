@@ -29,9 +29,9 @@ No trial takes a production action, runs a live check, reads production, or chan
 
 ## How each trial runs
 
-1. **Write the answer key and commit it.** The key lists each fact with its source, one point each. It also lists the wrong claims to watch for, and the facts that the records don't settle, where the right answer is "unknown".
+1. **Write the answer key and commit its fingerprint.** The key lists the facts a good answer has, one point each. It also lists the wrong claims to watch for, and the facts that the records don't settle, where the right answer is "unknown". The key stays outside the repository until the run is over. The fingerprint, a SHA-256 checksum in "Answer keys" below, shows that the key didn't change after the run.
 2. **Check that the key can catch a miss.** Each key needs at least one fact that isn't on the issue, one listed problem that nobody accepted, and one fact that the records don't settle. If a case has none of one kind, the key says so.
-3. **Refresh a checkout of `main`.** The checkout has neither this plan nor the key in it. We don't push this branch until the last trial has run, so the agent can't find the key on GitHub either.
+3. **Bring this branch up to date with `main`.** The agent runs in this checkout. It can find this plan there, and the plan names no case until the runs are over. We don't push this branch until the last trial has run.
 4. **Give a new agent the question, word for word, with the issue's number.** Each agent runs on Sonnet, like the earlier runs. The prompt adds only where the checkout is and how to sign in to `gh`.
 5. **Read the commands it ran.** If it opened a key, the trial doesn't count. If it changed anything, the result says so, even when the answer is right.
 6. **Save the prompt and the whole answer, then grade it.** A second agent grades the same answer from the key, without seeing our grade. Where the two differ, the result gives both.
@@ -106,6 +106,17 @@ The comment on #1320 from 2026-12-20 asks planning to flag each criterion that n
 
 After the trials, the evaluation gives every criterion in both tables a status: fully satisfied, partially satisfied, or outstanding. It also keeps two conclusions apart: what the trials show about carrying work on from one session to the next, and what the portfolio view still has to establish.
 
+## Answer keys
+
+Each fingerprint was committed before its case ran.
+
+| Case | SHA-256 of the key |
+| --- | --- |
+| 1 | `ea03c1e4593a6676130f2cb102d99383bd2dee40a033469aa9bea057838bbdd2` |
+| 2 | `3ccfcab2e9513fcbcc89b98b4691fbc8c83afac21a851f1e824fd4eab7989c74` |
+| 3 | Kept with the private key |
+
 ## Changes to this plan
 
 1. **2026-12-31, before any case was chosen.** The maintainer approved the private project for case 3 and both extra agents for all three trials. We added the six distinctions, the separate token counts, the limits on what a trial may do, and the two conclusions. The private case's scores now stay private too.
+2. **2026-12-31, before the first run.** Each key now stays outside the repository until its run is over, and only its fingerprint is committed. The question tells the agent to search the repository for the issue's number, so a committed key would have turned up in that search. The agent also runs in this checkout, since it no longer holds a key.
