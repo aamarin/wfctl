@@ -183,7 +183,7 @@ uv run python -m live_scenarios compare <run> <run>
 
 It counts how often each check passed in each run, and lists the commands refused in only one. If the runs differ in anything but the commit, such as the model or a starting repository, it names the difference and compares nothing. A different version of Claude Code is only a warning.
 
-Both runs are always counted with the same version of the checks. If both have their evidence here, that's today's version. Otherwise, it's the newest version that gave results in both runs. If there isn't one, the command compares nothing and names the run to check again first.
+Both runs are always counted with the same version of the checks. If both have their evidence here and every variant still has checks, that's today's version. Otherwise, it's the newest version that gave results in both runs. If there isn't one, the command compares nothing and names the run to check again first.
 
 After a check changes, run the new version on a saved run with `uv run python -m live_scenarios recheck <run>`. It shows each result that changed and adds the new results to the record. It needs the run's evidence, unchanged. If a check failed before and passes now, the pass clears the failure for good, and only a new failure counts after that. A check that says its condition never came up clears nothing, so the failure stands. The report lists every earlier failure and what cleared it. Another attempt's pass never clears this one's failure. Neither command starts a session.
 

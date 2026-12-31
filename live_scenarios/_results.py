@@ -383,12 +383,13 @@ def _from_record(kept: Mapping[str, Any]) -> _Ended:
 def judge(
     planned: Planned, attempt: SavedAttempt | None, cannot_run: str | None = None,
     checks: Sequence[Check] | None = None, kept: Mapping[str, Any] | None = None, *,
-    changed: bool = False, version: str | None = None, going: bool = False,
+    changed: bool = False, version: str | None = None, going: bool = False, no_checks: bool = False,
 ) -> AttemptResult:
     """What one planned attempt shows. `kept` is what the run's record says of
     it. With `checks`, evidence that matches the record is judged by what they
     find in it now. Evidence that's gone or `changed` leaves the recorded result,
-    and so does a `version` of the checks, which gives the result it had then."""
+    and so does a `version` of the checks, which gives the result it had then.
+    With `no_checks`, the variant has no current ones, so nothing looked again."""
     def not_run(reason: str, cost: Cost | None = None, source: str = "") -> AttemptResult:
         return AttemptResult(planned, NOT_RUN, (reason,), (), False, cost or _cost(attempt), source=source, recorded=bool(source))
 
@@ -397,7 +398,7 @@ def judge(
     if kept is not None and kept["reason"] in NOT_WHOLE:
         return not_run(f"it started, and {NOT_WHOLE[kept['reason']]}", _sum(kept["costs"]))
     recorded = kept is not None and (attempt is None or changed or version is not None)
-    source = _source(kept, changed, version) if recorded and kept else CHECKED_HERE if kept and checks is not None else ""
+    source = _source(kept, changed, version) if kept and (recorded or no_checks) else CHECKED_HERE if kept and checks is not None else ""
     if recorded and kept:
         if kept["reason"] is not None:
             return not_run("a value in its evidence broke one of the record's rules, so only its cost was recorded",
@@ -499,7 +500,8 @@ def judge_run(
             attempt, changed = _evidence(run, planned, kept)
             checks = None if current is None else current.get(planned.name)
             results.append(judge(
-                planned, attempt, cannot.get(planned.name), checks, kept, changed=changed, version=version, going=going))
+                planned, attempt, cannot.get(planned.name), checks, kept, changed=changed, version=version, going=going,
+                no_checks=current is not None and checks is None))
         except AttemptError as error:
             results.append(AttemptResult(
                 planned, NOT_RUN, (f"its files can't be read: {error}",), (), False, Cost(unknown=1),
@@ -722,6 +724,8 @@ def check_again(run: SavedRun, current: Current, runner_commit: str) -> tuple[li
         try:
             if planned.name in current:
                 _check_one(run, planned, current[planned.name], runner_commit)
+            elif run.folder_of(planned).exists():
+                unread.append(f"{name}: this version has no checks for it, so its earlier results stay as they were")
         except _record.BadField as bad:
             unread.append(f"{name}: {bad}, so its earlier results stay as they were")
         except AttemptError as error:
@@ -829,9 +833,11 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
     """How often each check passed in two runs that share a setup, and the exit
     code. Both are counted with the same version of the checks, so a check that
     changed between them can't look like an agent that did. That's today's
-    version if all the evidence is here, and the newest one both have if not."""
+    version if all the evidence is here and every variant still has checks, and
+    the newest one both have if not."""
     where = [_where(run) for run in runs]
-    here = where == [HERE, HERE]
+    without = sorted({planned.name for run in runs for planned in run.planned} - current.keys())
+    here = where == [HERE, HERE] and not without
     versions = [_versions(run) for run in runs]
     shared = sorted(versions[0].keys() & versions[1].keys(), key=lambda one: max(own[one] for own in versions))
     version = shared[-1] if shared and not here else None
@@ -843,7 +849,7 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
     names = list(dict.fromkeys(planned.name for planned in runs[0].planned))
     now = [_by_variant(results) for results in judged]
     if not here and not shared:
-        return "\n".join(_printed([*lines, *_not_compared(runs, where, now, names)])), 2
+        return "\n".join(_printed([*lines, *_not_compared(runs, where, now, names, without)])), 2
     if not here:
         lines += [f"  {run.folder.name}/{result.planned.name}/{result.planned.attempt} has no result from the checks that both runs have"
                   for run, results in zip(runs, judged, strict=True) for result in results if result.recorded and not result.observed]
@@ -904,6 +910,7 @@ def _warnings(runs: Sequence[SavedRun]) -> list[str]:
 
 def _not_compared(
     runs: Sequence[SavedRun], where: Sequence[str], now: Sequence[Mapping[str, Sequence[AttemptResult]]], names: Iterable[str],
+    without: Sequence[str],
 ) -> list[str]:
     """Each run's own results, and why they aren't side by side."""
     lines = ["", "Nothing was compared, since no version of the checks gave results in both runs. Each run's own results:"]
@@ -912,6 +919,8 @@ def _not_compared(
             lines += [f"  {run.folder.name} {name} {check.id}: {_counts(results[name], check.id)}"
                       for check in _every_check([results], name)]
     lines.append("")
+    if without:
+        return [*lines, f"This version has no checks for {', '.join(without)}, so check both runs again with one that does."]
     for run, place in zip(runs, where, strict=True):
         if place == GONE:
             lines.append(f"To compare them, check {run.folder.name} again on the machine that has its evidence.")
