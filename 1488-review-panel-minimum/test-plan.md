@@ -262,4 +262,116 @@ None.
 
 ## Implementation
 
-Pending: implementation hasn't started.
+Coverage: branch, `pytest --cov --cov-branch` on the tests below and on `tests/test_review.py`, `tests/test_review_cli.py`, `tests/test_config_review_cli.py`, `tests/test_overrides.py`, `tests/test_review_config.py`, and `tests/test_provenance.py`, read against the changed lines
+
+Each failure line comes from a rerun of the failing commit in a separate copy of the repository. Two failures repeat, so the table shortens them:
+
+1. "The review started" is `assert 0 == 1` on the exit code, where the case expects a refusal.
+2. "No `rubric:` line" is `assert line is not None`, where the case reads the saved copy.
+
+T029 is C29 and C75's source in the checkout itself, which closes PR-055 and TR-032. T030 is C78, which closes PR-056 and TR-033. With the code changed to refuse only a folder below the checkout, T029's test failed, so it does catch that mistake.
+
+### Case evidence
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C1 | tests/test_review_minimum.py::test_a_branch_that_asks_for_fewer_reviewers_gets_the_trunks_count | failed at 5cf40603: `assert ['c1 claude'] == ['c1 claude', 'c2 claude']`; passes at 0a85eb52 |
+| C2 | the same test, with the edit uncommitted | failed at 5cf40603: `assert ['c1 claude'] == ['c1 claude', 'c2 claude']`; passes at 0a85eb52 |
+| C3 | tests/test_review_minimum.py::test_a_branch_cant_swap_the_trunks_reviewers_for_another_model | failed at 5cf40603: `assert [] == ['c3 claude', 'c4 claude']`; passes at 0a85eb52 |
+| C4 | tests/test_review_minimum.py::test_a_branch_can_add_a_reviewer_and_hears_nothing | can't fail before: shows behavior the change keeps; passes at 0a85eb52 |
+| C5 | tests/test_review_rubric_cli.py::test_a_group_only_the_branch_lists_uses_the_worktrees_rubric and ::test_the_record_names_the_branch_as_the_source_of_its_own_rubric | failed at bd0b6eda: `assert None == '.agents/skills/house-rules/SKILL.md'`; passes at 0a85eb52 |
+| C6 | tests/test_review_minimum.py::test_an_approved_override_still_runs_the_smaller_panel | failed at 5cf40603: `assert ['⚠ code: 1 c... --unset -b'] == ['⚠ code: thi... --unset -b']`; passes at 0a85eb52 |
+| C7 | tests/test_review_required_reviewers.py::test_a_missing_reviewer_main_asks_for_stops_the_review_until_an_override_drops_it | failed at e127630c: the review started; passes at 0a85eb52 |
+| C8 | tests/test_review_required_reviewers.py::test_a_missing_reviewer_costs_no_round_and_runs_once_installed | failed at e127630c: the review started; passes at 0a85eb52 |
+| C9 | tests/test_review_required_reviewers.py::test_an_approved_override_of_zero_lets_a_review_run_without_the_missing_reviewer | can't fail before: no review was refused for a missing model; passes at 0a85eb52 |
+| C10 | tests/test_review_required_reviewers.py::test_a_missing_reviewer_only_the_branch_asks_for_is_left_out | can't fail before: shows behavior the change keeps; passes at 0a85eb52 |
+| C11 | tests/test_review_minimum.py::test_a_branch_that_names_another_rubric_gets_the_trunks | failed at 5cf40603: `assert [] == ['⚠ code: thi... replaces it']`; passes at 0a85eb52 |
+| C12 | the same test, with the edit uncommitted | failed at 5cf40603: `assert [] == ['⚠ code: thi... replaces it']`; passes at 0a85eb52 |
+| C13 | tests/test_review_rubric_cli.py::test_an_edited_rubric_is_replaced_by_the_installed_one | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C14 | tests/test_review_rubric_cli.py::test_a_branch_that_changes_a_rubric_is_reviewed_under_mains | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C15 | tests/test_review_rubric_cli.py::test_an_edited_skill_the_rubric_leads_to_is_replaced_too | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C16 | tests/test_review_rubric_cli.py::test_a_committed_edit_to_a_linked_skill_is_replaced_too | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C17 | tests/test_review_rubric_cli.py::test_a_deleted_rubric_still_reaches_the_reviewers | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C18 | tests/test_review_rubric_cli.py::test_a_matching_rubric_adds_no_warning | can't fail before: the warning it rules out didn't exist; passes at 0a85eb52 |
+| C19 | tests/test_review_rubric_cli.py::test_a_projects_own_rubric_comes_from_main | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C20 | tests/test_review_rubric_cli.py::test_a_rubric_only_the_worktree_has_is_refused | failed at bd0b6eda: the review started; passes at 0a85eb52 |
+| C21 | tests/test_review_rubric_cli.py::test_a_plugins_rubric_starts_as_unverified | failed at bd0b6eda: `assert [] == ['⚠ audit: wf...s unverified']`; passes at 0a85eb52 |
+| C22 | tests/test_review_cli.py::test_start_refuses_when_the_trunks_file_cannot_be_read | reused, changed to use the shared helper, with the same expected message; passes at 0a85eb52 |
+| C23 | tests/test_review_untrusted_trunk.py::test_an_invalid_round_limit_on_main_stops_the_review | failed at e127630c: the review started, with `⚠ review.rounds on origin/main isn't a whole number of 0 or more; wfctl uses the default of 4`; passes at 0a85eb52 |
+| C24 | tests/test_review_untrusted_trunk.py::test_a_clone_with_no_default_branch_stops_the_review | failed at e127630c: the review started; passes at 0a85eb52 |
+| C25 | tests/test_review_untrusted_trunk.py::test_a_clone_that_fetches_only_some_branches_stops_the_review | failed at e127630c: the review started; passes at 0a85eb52 |
+| C26 | tests/test_review_minimum.py::test_a_trunk_that_lists_no_code_group_still_sets_wfctls_default | failed at 5cf40603: `assert ['c1 claude'] == ['c1 claude',..., 'c3 claude']`; passes at 0a85eb52 |
+| C27 | tests/test_review_minimum.py::test_the_run_record_keeps_each_replaced_setting_apart_from_the_overrides | failed at 5cf40603: `assert [] == ['⚠ code: thi... replaces it']`; passes at 0a85eb52 |
+| C28 | tests/test_review_rubric_cli.py::test_the_record_says_where_the_rubric_came_from_and_what_differed | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C29 | tests/test_review_installed_rubric.py::test_a_wfctl_that_runs_from_the_checkouts_source_is_refused, ::test_a_wfctl_that_runs_from_source_outside_the_checkout_supplies_the_rubric, ::test_a_wfctl_that_runs_from_the_main_checkout_supplies_a_worktrees_rubric, ::test_source_in_the_checkout_is_fine_where_main_tracks_the_skills, and ::test_a_skill_the_unusable_wfctl_doesnt_ship_gets_the_other_message | failed at bd0b6eda: the review started, and no `rubric:` line in the setups that should start; passes at 0a85eb52 |
+| C30 | tests/test_review_minimum.py::test_a_panel_past_the_limit_is_refused_by_every_command | failed at 5cf40603: `AssertionError: ('review', 'groups')`, the first command that didn't refuse; passes at 0a85eb52 |
+| C31 | tests/test_review_required_reviewers.py::test_a_missing_reviewer_an_override_asks_for_stops_the_review_and_names_the_override | failed at e127630c: the review started; passes at 0a85eb52 |
+| C32 | tests/test_review_minimum.py::test_the_commands_that_show_the_panel_use_the_trunks_reviewers and ::test_show_origin_names_the_file_each_count_came_from | failed at 5cf40603: `assert 'code      code-review         c1 c2 claude' in 'security  reviewing-security ...'`; passes at 0a85eb52 |
+| C33 | tests/test_rubric.py::test_every_link_in_a_shipped_rubrics_copy_stays_in_the_copy | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C34 | tests/test_review_folders.py::test_the_saved_rubric_isnt_counted_as_a_report | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C35 | tests/test_review_required_reviewers.py::test_a_missing_program_in_the_first_group_names_the_sign_off_of_that_group_alone | failed at e127630c: the review started; passes at 0a85eb52 |
+| C36 | tests/test_review_cli.py::test_check_shows_the_unavailable_reason_and_completes_on_the_rest | reused, changed to start from a saved `run.json`, with the same expected output; passes at 0a85eb52 |
+| C37 | tests/test_review_fanout_skill.py::test_the_panel_sends_its_reviewers_to_the_saved_rubric, ::test_the_dispatch_list_says_how_to_load_a_plugins_rubric, ::test_the_skill_shows_the_rubric_line_review_start_prints, ::test_the_skill_treats_a_missing_required_reviewer_as_a_refusal, and ::test_the_skill_launches_one_reviewer_per_id_with_only_four_values | failed at 8cac83a0: ``assert '`rubric:` line' in 'A line with `model=`, such as ...'``; passes at 0a85eb52 |
+| C38 | walkthrough | done at 6a7acae4: a count of 1, committed and then uncommitted, ran two reviewers with the warning. An edited rubric was named in the warning, and the saved copy didn't hold the edit. `run.json` held `rubric` and `replaced`. An invalid `review.rounds` was refused. The three installed skill files say what the case asks. Over 9 starts each, the median was 0.531 s with the change and 0.412 s without it |
+| C39 | tests/test_review_cli.py::test_start_runs_the_trunks_command_when_the_branch_sets_another | reused, changed only for the position of the roster below the `rubric:` line; passes at 0a85eb52 |
+| C40 | tests/test_review_rubric_cli.py::test_a_project_with_default_settings_sees_no_new_warning | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C41 | tests/test_review_rubric_cli.py::test_skills_from_an_older_wfctl_cause_a_warning_and_no_refusal | failed at bd0b6eda: `assert [] == ['⚠ code: thi...trusted copy']`; passes at 0a85eb52 |
+| C42 | tests/test_review_rubric_cli.py::test_an_override_approved_before_the_upgrade_still_sets_the_panel | can't fail before: shows behavior the change keeps; passes at 0a85eb52 |
+| C43 | tests/test_review_rubric_cli.py::test_an_uncommitted_gitattributes_doesnt_change_the_copy | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C44 | walkthrough | steps 1 and 2 done at 6a7acae4: three Claude reviewers ran in each group with no warning, and an older installed `code-review` was named in a warning. Step 3 wasn't run: setting an override asks the maintainer first, and a script would skip that question. C6, C9, and C42 test it. Decides: maintainer |
+| C45 | tests/test_review_required_reviewers.py::test_a_missing_reviewer_doesnt_change_the_up_to_date_or_the_round_limit_message | can't fail before: shows behavior the change keeps; passes at 0a85eb52 |
+| C46 | tests/test_review_fanout_skill.py::test_the_skill_says_the_saved_rubric_shows_no_reviewer_followed_it and tests/test_review_panel_docs.py::test_the_reference_says_the_saved_rubric_shows_no_reviewer_followed_it | failed at 8cac83a0: `assert "The saved copy shows which instructions the run was given. ..." in ...`; passes at 0a85eb52 |
+| C47 | review | done at 48fc1588: no line of the output, `run.json`, the panel skill, or `docs/reference.md` says a rubric was followed or verified. The release note gives each reason an installed wfctl can't supply the rubric, and the repair commands |
+| C48 | tests/test_review_minimum.py::test_a_group_the_trunk_added_later_runs_with_no_warning | failed at 5cf40603: `assert ['s1 claude',..., 's3 claude'] == ['s1 claude',...  codex exec']`; passes at 0a85eb52 |
+| C49 | tests/test_review_minimum.py::test_a_group_the_branch_removed_runs_with_a_warning | failed at 5cf40603: `assert ['s1 claude',..., 's3 claude'] == ['s1 claude',...  codex exec']`; passes at 0a85eb52 |
+| C50 | the same test, with the trunk merged first | failed at 5cf40603: `assert ['s1 claude',..., 's3 claude'] == ['s1 claude',...  codex exec']`; passes at 0a85eb52 |
+| C51 | tests/test_review_cli.py::test_start_refuses_a_trunk_whose_review_key_is_a_list | can't fail before: `review start` already refused; passes at 0a85eb52 |
+| C52 | tests/test_review_rubric_cli.py::test_a_link_to_a_skill_only_the_worktree_has_is_refused | failed at bd0b6eda: the review started; passes at 0a85eb52 |
+| C53 | tests/test_review_rubric_cli.py::test_a_link_from_a_linked_skill_is_followed_too | failed at bd0b6eda: the review started; passes at 0a85eb52 |
+| C54 | tests/test_review_rubric_cli.py::test_a_path_that_isnt_a_link_to_a_skill_is_left_alone and ::test_a_path_into_a_folder_only_the_worktree_has_is_refused | failed at bd0b6eda: no `rubric:` line, and the review started; passes at 0a85eb52 |
+| C55 | tests/test_review_rubric_cli.py::test_a_skill_main_tracks_replaces_the_installed_one_as_a_whole | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C56 | tests/test_review_untrusted_trunk.py::test_a_trunk_only_this_clone_has_stops_the_review | failed at e127630c: the review started; passes at 0a85eb52 |
+| C57 | tests/test_review_untrusted_trunk.py::test_a_clone_that_calls_the_branch_under_review_the_default_stops_the_review | failed at e127630c: the review started; passes at 0a85eb52 |
+| C58 | tests/test_review_minimum.py::test_the_commands_that_show_the_panel_use_the_trunks_reviewers | failed at 5cf40603: `assert 'code      code-review         c1 c2 claude' in 'security  reviewing-security ...'`; passes at 0a85eb52 |
+| C59 | tests/test_review_rubric_cli.py::test_a_rubric_main_tracks_as_a_symbolic_link_is_refused, ::test_a_linked_skill_main_tracks_as_a_symbolic_link_is_refused, and ::test_a_rubric_main_tracks_with_no_skill_file_is_refused | failed at bd0b6eda: the review started; passes at 0a85eb52 |
+| C60 | tests/test_review_rubric_cli.py::test_the_agents_folder_on_main_is_used_before_wfctls_own | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C61 | tests/test_review_rubric_cli.py::test_a_file_only_the_worktree_has_isnt_a_difference | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C62 | tests/test_review_untrusted_trunk.py::test_a_repository_with_no_origin_stops_the_review | failed at e127630c: the review started; passes at 0a85eb52 |
+| C63 | tests/test_review_minimum.py::test_an_old_file_wfctl_cant_read_leaves_the_removal_unknown | failed at 5cf40603: `assert ['s1 claude',..., 's3 claude'] == ['s1 claude',...  codex exec']`; passes at 0a85eb52 |
+| C64 | tests/test_review_rubric_cli.py::test_a_plugins_rubric_starts_as_unverified | failed at bd0b6eda: `assert [] == ['⚠ audit: wf...s unverified']`; passes at 0a85eb52 |
+| C65 | tests/test_review_required_reviewers.py::test_a_group_only_the_branch_lists_starts_with_every_reviewer_missing | can't fail before: shows behavior the change keeps; passes at 0a85eb52 |
+| C66 | tests/test_reviewing_security_skill.py::test_the_reviewer_is_told_what_review_start_does_without_a_trunk and ::test_the_security_controls_include_the_minimum_panel_and_the_trusted_rubric | failed at 8cac83a0: ``assert "falls back to the branch's own `wfctl.json`" not in ...``; passes at 0a85eb52 |
+| C67 | tests/test_review_rubric_cli.py::test_a_start_that_fails_while_saving_the_copy_leaves_no_run | failed at bd0b6eda: `assert 0 != 0`, since no copy was written and the start didn't fail; passes at 0a85eb52 |
+| C68 | tests/test_review_rubric_cli.py::test_a_linked_file_only_the_worktree_has_is_refused and ::test_a_link_to_a_file_nobody_has_is_ignored | failed at bd0b6eda: the review started, and no `rubric:` line; passes at 0a85eb52 |
+| C69 | tests/test_review_required_reviewers.py::test_an_override_whose_command_main_dropped_stops_the_review | failed at e127630c: the review started; passes at 0a85eb52 |
+| C70 | tests/test_review_required_reviewers.py::test_a_group_only_the_branch_lists_starts_with_every_reviewer_missing | can't fail before: shows behavior the change keeps; passes at 0a85eb52 |
+| C71 | tests/test_review_untrusted_trunk.py::test_the_other_commands_still_work_in_a_clone_wfctl_cant_trust | can't fail before: shows behavior the change keeps; passes at 0a85eb52 |
+| C72 | walkthrough | done at 6a7acae4, with installs made by pip and by uv: a normal install in `.venv` started with no warning. A changed skill file, a missing `RECORD`, an invalid `direct_url.json`, and a clone in `vendor/wfctl` were each refused with no run and no round used, and the review started after the printed commands ran. In the commands with the GitHub address, a local copy of this branch replaced the address. A real `uv tool install .` from a throwaway clone was refused, naming the checkout |
+| C73 | tests/test_review_panel_docs.py::test_the_reference_says_when_an_installed_wfctl_cant_supply_the_rubric and ::test_the_reference_says_a_branch_can_choose_an_older_wfctl | failed at 8cac83a0: `assert "\n### When the installed wfctl can't supply the rubric\n" in "# wfctl reference..."`; passes at 0a85eb52 |
+| C74 | tests/test_review_installed_rubric.py::test_a_normal_install_supplies_the_rubric_wherever_it_is and ::test_a_partial_clone_isnt_asked_to_download_the_installed_commit | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C75 | tests/test_review_installed_rubric.py::test_a_wfctl_installed_from_the_checkout_itself_is_refused, ::test_a_wfctl_built_from_a_path_inside_the_checkout_is_refused, and ::test_a_wfctl_the_branch_didnt_build_supplies_the_rubric | failed at bd0b6eda: the review started, and no `rubric:` line in the setups that should start; passes at 0a85eb52 |
+| C76 | tests/test_review_installed_rubric.py::test_a_changed_rubric_file_is_refused, ::test_a_damaged_install_record_is_refused, ::test_a_running_wfctl_with_no_metadata_is_refused, ::test_a_changed_file_in_a_linked_skill_is_refused, and ::test_a_changed_file_the_rubric_doesnt_lead_to_stops_nothing | failed at bd0b6eda: the review started; passes at 0a85eb52. The gap analysis added four more kinds of damage to the second test |
+| C77 | tests/test_review_installed_rubric.py::test_an_older_wfctl_supplies_its_own_rubric | failed at bd0b6eda: no `rubric:` line; passes at 0a85eb52 |
+| C78 | tests/test_review_installed_rubric.py::test_a_wfctl_built_from_the_branchs_commit_is_repaired_from_a_release, ::test_the_command_uses_the_installer_that_can_repair_it, and ::test_a_path_with_a_space_is_quoted | failed at bd0b6eda: the review started; passes at 0a85eb52 |
+| C79 | tests/test_review_installed_rubric.py::test_a_changed_file_from_a_package_index_is_repaired_from_the_newest_release, for O57 | can't fail before: the gap analysis added it after the code was committed; passes at 0a85eb52 |
+| C80 | tests/test_review_rubric_cli.py::test_a_link_to_a_folder_inside_a_skill_is_followed, for O39 | can't fail before: the gap analysis added it after the code was committed; passes at 0a85eb52 |
+| C81 | tests/test_review_rubric_cli.py::test_a_file_that_isnt_text_is_copied_as_it_is, for O9 | can't fail before: the gap analysis added it after the code was committed; passes at 0a85eb52 |
+| C82 | tests/test_review_rubric_cli.py::test_a_rubric_git_cant_read_on_main_is_refused, for O37 | can't fail before: the gap analysis added it after the code was committed; passes at 0a85eb52 |
+| C83 | tests/test_review_rubric_cli.py::test_a_path_with_a_placeholder_or_a_file_name_isnt_a_link, for O39 | can't fail before: the gap analysis added it after the code was committed; passes at 0a85eb52 |
+| C84 | tests/test_review_untrusted_trunk.py::test_the_recovery_from_mains_broken_settings_is_the_documented_one, for O14 | can't fail before: it checks the recovery steps in `AGENTS.md` against the code, for a PR comment; passes at 0a85eb52 |
+
+### Gaps
+
+| Gap | Where | Disposition |
+| --- | --- | --- |
+| G1 | wfctl/install/_provenance.py, `_parsed`, `_hashes`, and `_hex`, on a record that isn't text or a hash that can't be read | four more kinds of damage in C76's test |
+| G2 | wfctl/cli.py, `_wfctl_repair`, a changed file with no recorded commit | supplemental case C79 |
+| G3 | wfctl/evidence/_rubric.py, `_no_file`, a link to a folder | supplemental case C80 |
+| G4 | wfctl/evidence/_rubric.py, `_texts` and `_rewritten`, a file that isn't UTF-8 | supplemental case C81 |
+| G5 | wfctl/evidence/_rubric.py, `_blobs`, a file git can't read | supplemental case C82 |
+| G6 | wfctl/evidence/_rubric.py, `_link_at`, a placeholder or a name no skill can have | supplemental case C83 |
+| G7 | wfctl/evidence/_rubric.py, `_git`, a git command that fails | no test: the refs were resolved by the same start, and the error takes the same path as C82's |
+| G8 | wfctl/evidence/_rubric.py, `_tracked_skills`, a submodule in a skill's folder | no test: it's left out like the symbolic link in C55, and a link to a file in it is refused as C68 shows |
+| G9 | wfctl/_review_config.py, `_names_in` and `listed_at`, a `review` that isn't valid or a file git can't read at the merge base | no test: both give the same answer as C63's file that isn't valid JSON |
+| G10 | wfctl/_review_config.py, `removed_groups`, a branch with no commit in common with the trunk | no test: `commit_range` refuses the review next, since it has no commit to start from |
+| G11 | wfctl/_review_config.py, `_text_at`, the two `git` failures | no test: the lines moved out of `_parse_at` unchanged |
