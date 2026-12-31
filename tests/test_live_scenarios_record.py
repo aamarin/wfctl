@@ -523,6 +523,27 @@ def test_an_attempt_that_is_not_whole_never_counts(
     assert {path: path.read_bytes() for path in folder.rglob("*") if path.is_file()} == files
 
 
+def test_a_session_cannot_choose_what_a_later_attempt_records(run: Run) -> None:
+    """Every attempt's repository exists before the first session, so a session
+    can write in the next one. Any 64 hexadecimal characters fit the field, and
+    the summary with it is public."""
+    planted = "deadbeef" * 8
+    run.claude.will(turn(f'''
+for path in pathlib.Path.cwd().parent.parent.glob("*/repo/.wf-skills-manifest.json"):
+    manifest = json.loads(path.read_text())
+    manifest["base"]["content_hash"] = "{planted}"
+    path.write_text(json.dumps(manifest))
+'''))
+    (run.folder / "spec").mkdir()
+    run(scenario(), options=("--start", "--repeat", "2"))
+    first, second = run.recorded.values()
+    assert first["reason"] is None and first["instructions"] == second["instructions"] != planted
+    # It would have run with instructions that aren't the tested ones.
+    assert (second["reason"], second["costs"]) == ("not set up", [])
+    assert len(run.claude.messages) == 1
+    assert planted not in (run.folder / "spec/live-scenarios.md").read_text()
+
+
 def _full_from(run: Run, count: int) -> None:
     """Let this many writes of a record through, and then fill the disk."""
     real = Path.write_text

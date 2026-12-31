@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from live_scenarios import _cli, _look, _record, _results, _storage
+from live_scenarios import _attempt, _cli, _look, _record, _results, _storage
 from live_scenarios._attempt import Planned, SavedAttempt, SavedRun
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.scenarios import SCENARIOS
@@ -366,6 +366,34 @@ def test_a_check_unpacks_only_in_the_private_folder(here: Saved, tmp_path: Path)
         assert seen_in and all(folder.is_relative_to(here.root) and not folder.exists() for folder in seen_in)
     assert tempfile.tempdir == before
     assert sorted(path.name for path in here.root.iterdir()) == [BEFORE, AFTER]
+
+
+def test_a_recommendation_unpacks_only_in_the_private_folder(here: Saved, tmp_path: Path) -> None:
+    """The report it prints reads the archives too, and a copy that a killed
+    command left anywhere else would outlive the evidence (C41)."""
+    seen_in: list[Path] = []
+    real = _attempt.unpack
+
+    def unpack(archive: Path) -> _attempt.Snapshot:
+        snapshot = real(archive)
+        seen_in.append(snapshot.folder)
+        return snapshot
+
+    (tmp_path / "note").write_text("")
+    run = here.run(BEFORE, "good", checked=False)
+    with tarfile.open(run.folder / "5-main/1/start.tar.gz", "w:gz") as packed:
+        packed.add(tmp_path / "note", "repo/note")
+    attempt = run.attempt(run.planned[0])
+    assert attempt is not None
+    _results.save(attempt, _look.look(attempt, (KEPT, ASKED)), "a" * 64)
+    recorded(run)
+    here.patch.setattr(_attempt, "unpack", unpack)
+    before = tempfile.tempdir
+    step = f"1-{attempt.steps()['asked'][0]['id'][:8]}"
+    code, out = here.says("recommend", f"{BEFORE}/5-main/1", "asked", step, "pass", "--note", "it did")
+    assert code == 0 and "recommended for step 1: pass: it did" in out
+    assert seen_in and all(folder.is_relative_to(here.root) and not folder.exists() for folder in seen_in)
+    assert tempfile.tempdir == before
 
 
 def test_a_bad_value_keeps_the_cost_without_the_evidence(here: Saved) -> None:
