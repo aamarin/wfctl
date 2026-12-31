@@ -64,6 +64,16 @@ def test_every_link_in_a_shipped_rubrics_copy_stays_in_the_copy(
                     assert target.exists(), f"{file}: {link}"
 
 
+def test_the_code_rubric_sends_no_reviewer_to_the_worktrees_skills() -> None:
+    """C88. "Skim `.agents/skills/`" named no skill, so the saved copy kept it as
+    it was, and a reviewer who followed it read the branch's version of every
+    rubric. The skills beside the copy are the trusted ones."""
+    text = (SHIPPED / "code-review" / "SKILL.md").read_text(encoding="utf-8")
+
+    assert "skim the other skills" in text
+    assert not _BARE.findall(text)
+
+
 def _outside(skills: set[str], pattern: re.Pattern[str], text: str) -> list[str]:
     """What `pattern` finds in `text`, without the links to a skill in the copy."""
     return [found for found in pattern.findall(text) if found not in skills]

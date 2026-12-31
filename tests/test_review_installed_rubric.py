@@ -330,11 +330,14 @@ def _without_hash(text: str) -> str:
     lambda made: (made.metadata / "direct_url.json").unlink(),
     lambda made: (made.metadata / "RECORD").write_bytes(b"\xff\xfe"),
     lambda made: (made.metadata / "direct_url.json").write_bytes(b"\xff\xfe"),
+    lambda made: (made.metadata / "direct_url.json").write_text(
+        json.dumps(from_folder(made.site, editable=True))
+    ),
     lambda made: _edit(made.metadata / "RECORD", _hash_as("md5=abcd")),
     lambda made: _edit(made.metadata / "RECORD", _hash_as("sha256=a")),
 ], ids=[
     "no RECORD", "no hash", "invalid source", "changed source", "source gone",
-    "RECORD isn't text", "source isn't text", "another hash", "a hash that can't be read",
+    "RECORD isn't text", "source isn't text", "source made editable", "another hash", "a hash that can't be read",
 ])
 def test_a_damaged_install_record_is_refused(
     made: Install, repo: Path, damage: Callable[[Install], object],
