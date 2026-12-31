@@ -634,9 +634,9 @@ def test_an_empty_answer_is_only_about_the_commits_that_were_listed(tmp_path: Pa
     assert Reader(origin).log("-m", path="ruff.toml") != ""
     assert Reader(clone).log("-m", path="ruff.toml") == ""
 
-    git(clone, "checkout", "-q", "-b", "work")
     (clone / "stashed.txt").write_text("draft\n", encoding="utf-8")
     git(clone, "stash", "push", "-q", "-u", env=who)
+    assert git(clone, "show", "stash@{0}^3:stashed.txt") == "draft\n"
     assert Reader(clone).log("-m", path="stashed.txt") == ""
 
     [claim] = [line for line in SKILL.read_text(encoding="utf-8").splitlines() if "an empty answer means" in line]
