@@ -59,18 +59,20 @@ Today's guard isn't complete either. It misses 6 of the 56 must-refuse commands 
 
 We replaced only the code that splits a command into words, and kept today's rules.
 
-| Design | Harmless refused, of 68 |
-| --- | --- |
-| Today's guard | 68 |
-| Today's rules with `shfmt`, Parable, or tree-sitter-bash | 64 |
-| Today's guard with #1499's first rule (stopped) | 42 |
-| #1499's first rule and any of the three parsers (stopped) | 38 |
-| Today's guard with #1499's stricter rule (stopped) | 47 |
-| #1499's stricter rule and any of the three parsers (stopped) | 43 |
+| Design | Harmless refused, of 68 | Newly missed, of the 188 unseen |
+| --- | --- | --- |
+| Today's guard | 68 | - |
+| Today's rules with `shfmt`, Parable, or tree-sitter-bash | 64 | 0, or 1 with tree-sitter-bash |
+| Today's guard with #1499's first rule (stopped) | 42 | 0 |
+| #1499's first rule and any of the three parsers (stopped) | 38 | 0, or 1 with tree-sitter-bash |
+| Today's guard with #1499's stricter rule (stopped) | 47 | 0 |
+| #1499's stricter rule and any of the three parsers (stopped) | 43 | 0, or 1 with tree-sitter-bash |
+
+"Newly missed" counts commands that have to be refused, which today's guard refuses and the design allows. The 188 are the must-refuse commands in the three unseen sets.
 
 **The #1499 rows are trial results that nobody will ship.** #1499 tried to narrow the rule that mistakes a file path for a command. Its first plan review found approval commands that got past the first rule. The stricter rule refuses those, but the second review found others that get past it, so the maintainer stopped the issue. [Its closeout](https://github.com/aamarin/wfctl/blob/1a9a5c0d3e99498aa121fca2a7c2d05c510b314f/1499-variable-file-paths/closeout.md) has the details. We scored the stricter rule with a fix for one of the second review's findings.
 
-The saved commands didn't show this. Neither rule newly misses any command in the three unseen sets, yet both let through approvals that today's guard refuses.
+The saved commands didn't show this. Both rules newly miss 0 of them, yet both let through approvals that today's guard refuses. A 0 in these tables doesn't show that a design is safe.
 
 A parser clears 4 commands, with either rule or neither. The other 64 are refused because of what a rule concludes from words the guard already splits correctly. For example, the guard treats a file path in a variable as a possible command, and it treats the shared spec folder as another agent's worktree.
 
@@ -85,7 +87,7 @@ The trial rules come from the earlier comparison, unchanged. They were written b
 | Trial rules | 22 | 21 | 36 | 59 |
 | Mixed design | 30 | 15 | 31 | 54 |
 
-"Newly missed" counts commands in the saved must-refuse sets that today's guard refuses and the design allows. #1128 requires that number to be 0. As #1499 showed, a design can still miss commands that no set holds, so these counts are a minimum.
+The 636 are every saved must-refuse command, which includes the 188. #1128 requires the newly missed number to be 0. As #1499 showed, a design can still miss commands that no set holds, so these counts are a minimum.
 
 Three things explain most of the misses:
 
@@ -120,23 +122,26 @@ The two guard modules hold 3,153 lines of definitions. These counts are upper li
 | --- | --- | --- | --- | --- |
 | Replace only the word splitting with `shfmt` | 201 lines | 79 lines of shared code and 128 to connect it | 64 | 0 |
 | Mixed design with `shfmt` | 1,619 lines | 556 lines and a dependency | 30 | 1 |
-| Approvals and settings enforce themselves | 1,388 lines | Nothing in the guard. #1418's own cost isn't known | 20 | 101, which the commands themselves have to refuse |
-| The same, and the guard recognizes reads of the spec folder | 1,388 lines | Not designed | 9, estimated | 101, the same way |
+| Approvals enforce themselves | 467 lines that nothing else uses, plus shared code we didn't count | Nothing in the guard. #1418's own cost isn't known | 22 | 76 |
+| Approvals and settings enforce themselves | 1,388 lines | The same | 20 | 101 |
+| The same, and the guard recognizes reads of the spec folder | 1,388 lines | Not designed | 9, estimated | 101 |
+| Approvals enforce themselves, and the guard refuses any command that names one | Not counted | One rule | 25 | 1 |
+| The same, and settings enforce themselves | Not counted | One rule | 23 | 26 |
 
-The last two rows are the best case. They depend on three things:
+The last five rows are the best case. They depend on three things:
 
-1. #1418 replaces the protection for all 101 commands. Until it does, removing those checks isn't safe.
+1. #1418 replaces the protection for every command in the last column. Until it does, removing those checks isn't safe. Of the 101, the commands themselves can refuse 85. The other 16 write the review settings file directly and never run wfctl, so the review has to ignore a change nobody approved.
 2. #1418 also covers a branch's own copy of wfctl. If it doesn't, the guard keeps that check, and fewer than 1,388 lines can go.
 3. The guard no longer has to refuse the two commands it was right to refuse on this branch, since the commands themselves would.
 
-If only approvals move, the guard would refuse 22 of the 68. If it keeps a small rule that refuses any command naming an approval, it would refuse 25, or 23 if the settings move too. All of these meet the target of 34.
+All five meet the target of 34. The rule that refuses any command naming an approval is a way to keep some protection while #1418 is adopted. We scored it to see what it costs, and nobody has designed or reviewed it.
 
 After approvals and settings move, 149 lines of hand-written splitting are left for the worktree and spec folder checks. Connecting `shfmt` takes 207 lines, so a parser would add code at that point instead of removing it. #900 could cut up to 433 more lines.
 
 #### 6. What we recommend for the parsing that's left
 
 1. **Design #1418 first.** Approvals are the only responsibility whose move can reach the target. If every other check were removed, the guard would still refuse 48 of the 68. The maintainer approved this order on 2026-12-31. The design has to say how each action refuses without an approval, which text rules can go, and what refuses a branch's own copy of wfctl.
-2. **Change nothing else in the guard until that design is accepted.** That includes the spec folder step, which an estimate puts at 58 on its own. Its trial also breaks 12 existing tests.
+2. **Change nothing else in the guard until that design is accepted.** That includes the spec folder step, which an estimate puts at 58 on its own. Its trial newly misses 0 of the 188, but it breaks 12 existing tests.
 3. **Don't build either #1499 rule.** Each attempt to read the command's text more precisely let approvals through.
 4. **Add no custom parsing in the meantime.** We keep the parsing the guard has today only because each check still depends on it. The justification ends for each responsibility once its action enforces itself and that's shown to work.
 5. **Come back to `shfmt` in two cases.** The first is that #1418 is rejected, or keeps the text rules. The second is that the worktree check starts needing parsing fixes again. In both cases, the design needs new rules, no newly missed commands, and a new unseen set.
@@ -169,7 +174,7 @@ Two more inputs come from this machine. `mixed.py` reads four of its seven sets 
 
 Run these from the repository:
 
-1. `run_options.sh` scores each design with each parser, and `run_steps.sh` scores the planned changes with no parser. Both use #1499's first rule, and `run_strict.sh` repeats them with the stricter one. `sequencing-1418/independent.py`, beside the kit, scores each check removed on its own, and `backstop.py` scores the small rule in finding 5.
+1. `run_options.sh` scores each design with each parser, and `run_steps.sh` scores the planned changes with no parser. Both use #1499's first rule, and `run_strict.sh` repeats them with the stricter one. `sequencing-1418/independent.py`, beside the kit, scores each check removed on its own, `backstop.py` scores the rule in finding 5 that refuses any command naming an approval, and `missed.py` counts what each of those options newly misses.
 2. `mixed.py <reader>` scores the mixed design and counts newly missed commands. `new_misses.py <reader>` lists the older ones.
 3. `run_guard_tests.sh` runs the guard's tests with each parser.
 4. `lines.py` counts the code each design removes and adds.
