@@ -126,6 +126,8 @@ The tested version asked only for tags. The release branch and the release docum
 
 ### What to do next
 
+The maintainer accepted this plan on 2026-12-31. The first step covers the next three merges, and nothing gets built until we see how the answers do.
+
 1. **Use the question by hand on the next three merges that leave something open.** Make one of them a delivery with a production action. Each answer costs about 110,000 tokens, and nothing runs unless you ask.
 2. **If the answers hold up, propose one page that ships the question with wfctl.** That needs its own issue and the maintainer's approval.
 3. **If an answer is wrong because a fact was never recorded, fix where that fact gets written.** The section or a short comment after each merge would be worth another look then.
