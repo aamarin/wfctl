@@ -614,6 +614,7 @@ def test_a_saved_skill_can_be_copied_without_its_evidence(tmp_path: Path) -> Non
     [name] = re.findall(r"^name: (.+)$", saved.read_text(encoding="utf-8"), re.MULTILINE)
     assert saved.parent.name == name == "personal-coding-skill"
     assert [path.name for path in saved.parent.iterdir()] == ["SKILL.md"]
+    assert list(tmp_path.rglob(name)) == [saved.parent], "a folder of the same name that holds the evidence is easy to copy by mistake"
     assert saved.parent.parent.stat().st_mode & 0o777 == 0o700, "only the developer's account can open it"
 
     guide = GUIDE.read_text(encoding="utf-8")
