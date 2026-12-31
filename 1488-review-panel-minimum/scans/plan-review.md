@@ -59,3 +59,34 @@
 - **PR-035, PR-038, and PR-043, MINOR, open.** A refusal has no message, the wrong message, or a suggested command that wfctl refuses. They stand because `contracts/cli.md` has one message for several causes.
 - **PR-028 to PR-034 and PR-039 to PR-042, MINOR, open.** `plan-review.md` gives the evidence for each. They stand because no document has changed since the review.
 - **PR-001 to PR-022, fixed.** `plan-review.md` says what fixed each one.
+
+## Review 2026-12-31T00:53Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 055a036b720c83c69ad1dac1b5a9365496ad5cd0, spec.md 5e8fc47ac6a9365ca0b568d051b7687c4aae7a5b, .specify/memory/constitution.md absent, design.md ffb4d2c4d15ebe951ab8cb94d97c087cc5ecef20, docs/architecture/design/1488-minimum-before-overrides.md 5cb99aad56ff0287fdf59ad85f32210dd2cba1ee, docs/architecture/design/1488-run-saves-trusted-skills.md e2a244422ebeaa5242d615dad269d56c5bbad7fd, docs/architecture/review-panel-from-trunk.md 4ca47b08b9e3d18d378a5169b926bc7a90159a40, docs/architecture/review-commands-from-trunk.md 943c104e9b83e3870bf595b1ed3d9906331a88d5, docs/architecture/local-review-overrides.md 16309318b1c290e733d6abbf33aec7b6af7c99e1, docs/architecture/testing-policy.md bca40e56c003a79802cd74d70cfe1add7656ed4b, docs/architecture/design/1154-override-applied-once.md 3c7b02108202c4f40661e01de2f2687f7b2fecdb, docs/architecture/design/1175-review-folders-value.md 13441f8a7da21535a355cefefaee3d9080a18e0e, docs/architecture/design/install-origin-parsed-once.md 5f765c1dbbd4cb6be04f31a98d3b7cd825438f27, research.md 458640c02cd8034ba49214ee575a525cd4211924, data-model.md 0dc7cb7c221436b5774fdafbae2be5d859c3e33b, contracts/cli.md 7e0abfc6499f60dbafb2020cd73d4100b1bd3e2e, quickstart.md 58cb963b47866d4a2002057fc15c2e404d6b06e4, agreed-scope.md f7a5e3b53677ee180a2f5ca64f69363929309f00, test-plan.md (planned part) 331c1c9efb5ec112417839e034cfd0b78419fee9, testing-review.md 047200b585fb4b621feb2b6ebb3a02895d266af9, plan-review.plan.md 9e9c852cd7810d80724c997cd2c367541806add9 (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 5 · MINOR 6 · Fixed since the earlier review: 21
+- Detail: /home/pfms/wfctl-specs/1488-review-panel-minimum/plan-review.md
+- Reason: correction
+- From fixes: 11
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Outstanding (PR-048, PR-053) |
+| Architecture and boundaries | Clear |
+| Adversarial implementation and verification | Outstanding (PR-051, PR-052, PR-054) |
+| Testing adequacy | Outstanding (PR-044 to PR-050, carried from TR-025 to TR-031) |
+| Security and reliability | Outstanding (PR-044, PR-046, PR-052) |
+
+### Findings
+
+- **PR-044 to PR-048, MAJOR, open.** No case breaks a linked skill the package ships, C76 leaves out two metadata failures, no case records the source through a symbolic link, no case checks which reinstall command prints, and nothing checks the release note's text. Each stands because no case fills it.
+- **PR-049 and PR-050, MINOR, open.** C24 can be read as a clone where C71 can't pass, and C77 doesn't check the copy's text. They stand because the test plan hasn't changed since the review.
+- **PR-051, MINOR, open.** The printed reinstall command fails for two kinds of broken install, and can bring back the branch's own build for a third. Stands because `contracts/cli.md` prints one command for every cause.
+- **PR-052, MINOR, open.** The source rule and C75 disagree about a Git repository nested in the checkout. Stands because `data-model.md` doesn't say whether the folder or the commit decides.
+- **PR-053, MINOR, open.** In a partial clone, the commit check makes Git contact `origin`. Stands because FR-022 says no network.
+- **PR-054, MINOR, open.** No document says how wfctl knows which installer was used. Stands because neither file it reads names the installer.
+- **PR-023 to PR-043, fixed.** `plan-review.md` says what fixed each one.

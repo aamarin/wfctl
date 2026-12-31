@@ -7,16 +7,16 @@ Depth: full
 
 | Input | Identity |
 | --- | --- |
-| design.md | c0b26a66848e8ab2b1f7389b2743f28c2887e782 |
+| design.md | ffb4d2c4d15ebe951ab8cb94d97c087cc5ecef20 |
 | spec.md | 5e8fc47ac6a9365ca0b568d051b7687c4aae7a5b |
-| plan.md | 4413a453c7e3c3841d60a8338c9160d48d010110 |
+| plan.md | 055a036b720c83c69ad1dac1b5a9365496ad5cd0 |
 | research.md | 458640c02cd8034ba49214ee575a525cd4211924 |
 | data-model.md | 0dc7cb7c221436b5774fdafbae2be5d859c3e33b |
 | quickstart.md | 58cb963b47866d4a2002057fc15c2e404d6b06e4 |
 | contracts/cli.md | 7e0abfc6499f60dbafb2020cd73d4100b1bd3e2e |
 | agreed-scope.md | f7a5e3b53677ee180a2f5ca64f69363929309f00 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
-| docs/architecture/review-panel-from-trunk.md | da1a21f4547cdd3851818e5c39bd2852b55b32c3 |
+| docs/architecture/review-panel-from-trunk.md | 4ca47b08b9e3d18d378a5169b926bc7a90159a40 |
 | docs/architecture/review-commands-from-trunk.md | 943c104e9b83e3870bf595b1ed3d9906331a88d5 |
 | docs/architecture/local-review-overrides.md | 16309318b1c290e733d6abbf33aec7b6af7c99e1 |
 | docs/architecture/design/1488-minimum-before-overrides.md | 5cb99aad56ff0287fdf59ad85f32210dd2cba1ee |
@@ -250,22 +250,15 @@ None.
 
 Verdict: gaps
 
-- TR-011 (MAJOR) No automated case checks the path on the `rubric:` line, which is the path each reviewer is given.
-- TR-012 (MAJOR) C34 relies on `wfctl store reviews` to list reports, and that command only sends review notes.
-- TR-013 (MAJOR) No case shows that `review groups` and `config review` still work in a clone whose trunk can't be trusted.
-- TR-014 (MAJOR) No obligation or case covers a start that stops while writing `rubric/`.
-- TR-015 (MAJOR) C48 to C50 never check that a group the branch doesn't list uses the trunk's rubric.
-- TR-016 (MINOR) Two combinations of who asks for a missing model have no case.
-- TR-017 (MINOR) C6 already passes as written, and no case checks the override's "as committed" line.
-- TR-018 (MINOR) C30 can be built so that today's check refuses it, and no case covers the other three commands.
-- TR-019 (MINOR) C28 doesn't say that `run.json` tells a rubric from the trunk apart from one from the package.
-- TR-020 (MINOR) The list of existing tests leaves out two panel skill tests that C37 contradicts.
-- TR-021 (MINOR) The completion criteria name one of the five commands `testing-policy` requires.
-- TR-022 (MINOR) C15 and C16 don't check which skill the warning names, and no case edits a skill further away.
-- TR-023 (MINOR) C29 doesn't check the message, and `contracts/cli.md` has none for a package inside the worktree.
-- TR-024 (MINOR) No case has an absolute path that contains `.agents/skills/<name>`.
+- TR-025 (MAJOR) No case breaks a skill the rubric links to, so nothing shows that `review start` refuses when the package can't supply it.
+- TR-026 (MAJOR) C76 leaves out two metadata failures: no metadata for the running wfctl, and a valid `direct_url.json` that was changed.
+- TR-027 (MAJOR) No case records the source or the editable folder through a symbolic link, and `data-model.md` compares paths after following them.
+- TR-028 (MAJOR) No case shows that the reinstall command fits a pip install, or names the commit wfctl was installed from.
+- TR-029 (MAJOR) Nothing checks that the release note says what FR-021 requires.
+- TR-030 (MINOR) C24 can be read as naming the branch under review as the trunk, and C71 can't pass in that clone.
+- TR-031 (MINOR) C77 doesn't say that the copy is checked, and leaves `Fails before` blank.
 
-Reviewed: test-plan.md (planned part) e91008db6c399ca77e8df4871be0c468de9ac7ce on 2026-12-30T23:23Z
+Reviewed: test-plan.md (planned part) 331c1c9efb5ec112417839e034cfd0b78419fee9 on 2026-12-31T00:44Z
 
 ## Open clarifications
 

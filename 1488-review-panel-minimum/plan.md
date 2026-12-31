@@ -26,7 +26,7 @@ The repository has no constitution file, so these gates come from `AGENTS.md` an
 - [x] Validation plan exists: the three commands above, the cases in `test-plan.md`, and the walkthroughs in `quickstart.md`.
 - [x] Complexity is justified: one new function for the minimum, three small ones that read the trunk's groups, list a file's groups, and check whether the trunk can be trusted, and one new module. The two level-3 records give the simpler path each one beat.
 - [x] Ownership is stated: the trunk decides the minimum and the rubric, wfctl builds the trusted copy, and the user approves anything smaller.
-- [x] Security control: `review-panel-from-trunk` holds the threat model. The maintainer accepted it on 2026-12-30, and its 2026-12-31 amendment has to be accepted before any code.
+- [x] Security control: `review-panel-from-trunk` holds the threat model. The maintainer accepted it on 2026-12-30, and its amendment on 2026-12-31.
 
 Rechecked after Phase 1: no new violation.
 

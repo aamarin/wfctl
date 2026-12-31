@@ -20,7 +20,7 @@ Reviewers read a trusted copy of the rubric, saved with the run. It comes from `
 - **Which text is the trusted copy:** wfctl decides, from `main` or its own package. The agent running the review shouldn't choose how its own work is judged.
 - **Whether a smaller panel is acceptable:** the maintainer decides, through an approved override or a sign-off.
 
-The level-2 records are `docs/architecture/review-panel-from-trunk.md`, which holds the threat model, and the amended `docs/architecture/review-commands-from-trunk.md`. The maintainer accepted both on 2026-12-30. The first was amended on 2026-12-31 for the installed package, and that amendment waits for the maintainer to accept it.
+The level-2 records are `docs/architecture/review-panel-from-trunk.md`, which holds the threat model, and the amended `docs/architecture/review-commands-from-trunk.md`. The maintainer accepted both on 2026-12-30. The first was amended on 2026-12-31 for the installed package, and the maintainer accepted that amendment the same day.
 
 ## Key Assumptions to Validate
 

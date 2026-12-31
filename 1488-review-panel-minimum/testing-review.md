@@ -4,28 +4,28 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | e91008db6c399ca77e8df4871be0c468de9ac7ce | test plan |
-| design.md | 2a49cf721f5c0ca7b6c774d937cb0ecef5c2aa6e | design |
-| spec.md | 73c97a9287fd71b5752739df85b9bb5c2c151562 | requirements |
-| plan.md | 9e9c852cd7810d80724c997cd2c367541806add9 | implementation plan |
-| research.md | f2572e6493307bf4d7eee89ce323d8c6bb882667 | research |
-| data-model.md | d78c8c79e185217c7252db508476c59dfb299098 | data model |
-| quickstart.md | fb2ca0afc215b6085b15c4d21a8b08f2214d6b7a | walkthroughs |
-| contracts/cli.md | 801a9d89c530c42323e84783dd2a292ad3101540 | command output contract |
-| agreed-scope.md | 2f74e728975a81c2b279f5948078f334a07ae44b | issue |
+| test-plan.md (planned part) | 331c1c9efb5ec112417839e034cfd0b78419fee9 | test plan |
+| design.md | ffb4d2c4d15ebe951ab8cb94d97c087cc5ecef20 | design |
+| spec.md | 5e8fc47ac6a9365ca0b568d051b7687c4aae7a5b | requirements |
+| plan.md | 055a036b720c83c69ad1dac1b5a9365496ad5cd0 | implementation plan |
+| research.md | 458640c02cd8034ba49214ee575a525cd4211924 | research |
+| data-model.md | 0dc7cb7c221436b5774fdafbae2be5d859c3e33b | data model |
+| quickstart.md | 58cb963b47866d4a2002057fc15c2e404d6b06e4 | walkthroughs |
+| contracts/cli.md | 7e0abfc6499f60dbafb2020cd73d4100b1bd3e2e | command output contract |
+| agreed-scope.md | f7a5e3b53677ee180a2f5ca64f69363929309f00 | issue |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b | testing policy |
-| docs/architecture/review-panel-from-trunk.md | 597445f8dd1af58216a214ff88ed0e603a9ab49d | accepted record, threat model |
+| docs/architecture/review-panel-from-trunk.md | 4ca47b08b9e3d18d378a5169b926bc7a90159a40 | accepted record, threat model |
 | docs/architecture/review-commands-from-trunk.md | 943c104e9b83e3870bf595b1ed3d9906331a88d5 | accepted record |
 | docs/architecture/local-review-overrides.md | 16309318b1c290e733d6abbf33aec7b6af7c99e1 | accepted record |
 | docs/architecture/design/1488-minimum-before-overrides.md | 5cb99aad56ff0287fdf59ad85f32210dd2cba1ee | design record |
-| docs/architecture/design/1488-run-saves-trusted-skills.md | aede9eff1270ba4cb9c77072cfacf04712dce165 | design record |
+| docs/architecture/design/1488-run-saves-trusted-skills.md | e2a244422ebeaa5242d615dad269d56c5bbad7fd | design record |
 
 ## Review scope
 
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of 61bcbee8a9a82c1d241a213ae7ee22d00c732e32
+- Review type: re-review of e91008db6c399ca77e8df4871be0c468de9ac7ce
 - Context: fresh
 - Rubric: every part
 
@@ -41,7 +41,8 @@
   and the reviewer would read the worktree's copy.
 - Response: fixed by O38 with C52 and C53. C52 tests both link forms with an
   untracked copy in the worktree, and checks that the message names the rubric,
-  the skill, and the file with the link. C53 tests a second link.
+  the skill, and the file with the link. C53 tests a second link. A linked skill
+  that the package ships and can't supply is a separate gap, TR-025.
 
 ### TR-002 · MAJOR · fixed
 
@@ -51,8 +52,8 @@
 - Why it matters: a refusal placed after the round is counted would use up the
   branch's rounds.
 - Response: fixed by O37 and the "Refuses cleanly" helper, which checks the exit
-  code, the runs folder, and the round count. Every refusal in contracts/cli.md
-  now has a case that uses it.
+  code, the runs folder, and the round count. Each refusal from R1 to R14 in
+  contracts/cli.md has a case that uses it.
 
 ### TR-003 · MAJOR · fixed
 
@@ -63,9 +64,6 @@
   named `rubric` could lose its reports.
 - Response: fixed. C33 checks every file in the copy, including `references/`,
   and the two forms that stay unchanged. C34 includes a group named `rubric`.
-  This review ran a script over the 50 shipped skills. Every link to another
-  skill leads to a file or folder that exists, so C33 can pass as written. The
-  commands C34 names are a separate gap, TR-012.
 
 ### TR-004 · MAJOR · fixed
 
@@ -85,11 +83,9 @@
   and left out tests this change affects.
 - Why it matters: an agent that follows the list would change the code to fit an
   outdated test.
-- Response: fixed. This review read the tests in the list, and each description
-  matches its test. Item 1 now expects one reviewer, items 6 and 7 are the two
-  missing tests, C65 keeps the warning that no reviewer can run, and the plan
-  says how to judge a failing test that isn't listed. Two tests in another file
-  are a separate gap, TR-020.
+- Response: fixed. Every test in the list exists in `tests/test_review_cli.py`.
+  Item 1 now expects one reviewer, items 6 and 7 are the two missing tests, and
+  C65 keeps the warning that no reviewer can run.
 
 ### TR-006 · MAJOR · fixed
 
@@ -98,8 +94,7 @@
   trunk has no `wfctl.json`.
 - Why it matters: a branch in a repository with no `review` key could ask for one
   reviewer.
-- Response: fixed. C26 now has all three kinds of trunk, and data-model.md says
-  the minimum always includes `security` and `code`.
+- Response: fixed. C26 now has all three kinds of trunk.
 
 ### TR-007 · MAJOR · fixed
 
@@ -108,7 +103,7 @@
   `wfctl/agents/`.
 - Why it matters: `testing-policy` requires the author to exercise each one.
 - Response: fixed. Policy names the same three files as plan.md, C38 exercises
-  them, and quickstart.md steps 5 and 6 give the steps.
+  them, and quickstart.md gives the steps.
 
 ### TR-008 · MINOR · fixed
 
@@ -137,215 +132,265 @@
 - Evidence: test-plan.md § Obligations didn't list C38 under O9 and O15, and no
   obligation named SC-001 or SC-002.
 - Why it matters: a reader couldn't find what shows a success criterion.
-- Response: fixed. A script compared every obligation with every case, and each
-  reference goes both ways. All 20 requirements, 16 criteria, and 5 success
-  criteria appear in `Source`.
+- Response: fixed. A script compared all 58 obligations with all 77 cases, and
+  each reference goes both ways. All 22 requirements, 16 criteria, and 5 success
+  criteria appear in `Source`. The only threats that don't are the limits the
+  record accepts.
 
-### TR-011 · MAJOR · open
+### TR-011 · MAJOR · fixed
 
 - About: O9, O12, O13, O26, C5, C13, C21, C28, C64
-- Evidence: test-plan.md § Cases checks the text of the saved copy (C13 to C17)
-  and the path in `run.json` (C28). No automated case checks the path `review
-  start` prints. spec.md FR-009 says each run "MUST print its path", and
-  contracts/cli.md gives the `rubric:` line three forms: the saved copy, the
-  worktree's file for a group only the branch lists, and `<plugin>:<skill>`.
-  Only the walkthrough C38 follows the line, and only for the saved copy. The
-  note under Cases mentions the line because it moves the roster.
-- Why it matters: FR-019 has the agent pass this line to each reviewer. Code that
-  saves the right copy but prints `.agents/skills/code-review/SKILL.md` passes
-  C13 to C17 and C28, and the reviewers read the text the branch can edit.
-- Response: have C13 or C28 check that the `rubric:` line names the saved file.
-  Have C5 check the worktree path, and C21 and C64 the plugin form.
+- Evidence: test-plan.md § Cases had no automated case that checked the path on
+  the `rubric:` line, which spec.md FR-009 and contracts/cli.md define.
+- Why it matters: code that saves the right copy and prints the worktree's path
+  would pass, and the reviewers would read text the branch can edit.
+- Response: fixed by O49. C13 follows the line to the saved copy, C5 checks the
+  worktree's path, and C21 and C64 check the plugin's name.
 
-### TR-012 · MAJOR · open
+### TR-012 · MAJOR · fixed
 
 - About: O23, C34
-- Evidence: test-plan.md § Cases C34 says "`wfctl store reviews` and the check for
-  unsaved reports list both reports and nothing under either `rubric/` folder".
-  `wfctl store reviews` lists no reports. `store_reviews_cmd` in `wfctl/cli.py`
-  sends review notes to `origin` and reads no report. The function research.md R5
-  changes, `is_private_report`, has two callers. `_has_reports` returns true or
-  false. `_private_reports` feeds the message from `wfctl store state`, which
-  prints a count and one example path, and prints nothing while
-  `sync_security_findings` is off. The Verification section of
-  `1488-run-saves-trusted-skills` names the same wrong command.
-- Why it matters: the case can't be written as described. If the author keeps
-  only the half that can pass, `store reviews` never mentions `rubric/`, so the
-  test passes whether or not the folder is skipped.
-- Response: have C34 check the count `wfctl store state` prints with
-  `sync_security_findings` on, or call `_private_reports` and `_has_reports`. For
-  `_has_reports`, use a run with a `rubric/` folder and no report, and expect
-  false.
+- Evidence: test-plan.md § Cases C34 relied on `wfctl store reviews` to list
+  reports, and that command only sends review notes.
+- Why it matters: the test would pass whether or not `rubric/` is skipped.
+- Response: fixed. C34 now checks `ReviewFolders._has_reports` before and after a
+  report exists, and the count `wfctl store state` prints with
+  `sync_security_findings` on. Both read `is_private_report` today.
 
-### TR-013 · MAJOR · open
+### TR-013 · MAJOR · fixed
 
 - About: O42, O43, C24, C25, C56, C57, C58, C62
-- Evidence: test-plan.md § Cases C58 shows that `review groups`, `relay`, and
-  `config review` still work when `review.rounds` on the trunk is invalid. No
-  case runs them in a clone whose trunk can't be trusted. design.md § MVP Scope
-  item 4 says the refusals when `main`'s settings can't be trusted are "only in
-  `review start`. `review groups` and `config review` still work". plan.md § How
-  `review start` changes says those commands run steps 2 to 4 only, which leaves
-  out the check in step 1. The existing tests for these commands don't use such a
-  clone either.
-- Why it matters: `review start` and the other three commands share
-  `_declared_groups_or_exit`. Code that puts the new check there passes every
-  case, and the user can no longer read the panel in a clone with no `origin` or
-  no `origin/HEAD`.
-- Response: run `review groups` and `config review` in the clones from C24 and
-  C62, and check that both still print the panel.
+- Evidence: test-plan.md § Cases never ran `review groups` or `config review` in a
+  clone whose trunk can't be trusted. design.md § MVP Scope item 4 says they still
+  work there.
+- Why it matters: code that puts the new check in `_declared_groups_or_exit`
+  would pass, and the user couldn't read the panel in such a clone.
+- Response: fixed by O53 with C71. How C24's clone is set up is a separate gap,
+  TR-030.
 
-### TR-014 · MAJOR · open
+### TR-014 · MAJOR · fixed
 
 - About: O37, Obligations
-- Evidence: test-plan.md § Obligations has no row for a start that stops partway.
-  plan.md § How `review start` changes, step 8, says to "Use the round, write
-  `rubric/`, then write `run.json`, so a start that stops partway leaves no run".
-  O37 covers only refusals. `tests/test_review_interrupted_start.py` stops a start
-  at other writes and checks how its round is counted.
-- Why it matters: code that writes `run.json` first passes every case. If writing
-  `rubric/` then fails, such as on a full disk, a run exists whose reviewers have
-  no rubric or part of one, and `review check` can still complete it.
-- Response: add an obligation, and a case that makes writing `rubric/` fail.
-  There's no `run.json`, `review check` finds no new run, and the next `review
-  start` works.
+- Evidence: test-plan.md § Obligations had no row for a start that stops partway,
+  which plan.md § How `review start` changes covers in step 8.
+- Why it matters: a run could exist whose reviewers have no rubric or part of one.
+- Response: fixed by O50 with C67. It checks that there's no `run.json`, that
+  `review check` finds no run, and that the next start works.
 
-### TR-015 · MAJOR · open
+### TR-015 · MAJOR · fixed
 
 - About: O35, O36, C48, C49, C50
-- Evidence: test-plan.md § Obligations O35 and O36 say the branch runs "`main`'s
-  panel and rubric". § Cases C48 checks only that "The trunk's four run", and C49
-  and C50 check the panel or the warning. None checks the rubric. C11 and C12
-  cover only a branch that names another rubric. spec.md FR-020 says the group
-  MUST run with the trunk's settings.
-- Why it matters: if `main` gives `security` its own rubric, a branch that deletes
-  the entry gets wfctl's default rubric today. Code that restores the reviewers
-  and not the rubric passes C48 to C50, and the branch has changed its rubric
-  without naming another one (T4).
-- Response: have the trunk in C48 and C49 name a rubric other than the default for
-  a built-in group, and check that the run uses it.
+- Evidence: test-plan.md § Cases C48 to C50 checked the panel and not the rubric
+  for a group the branch doesn't list.
+- Why it matters: code that restores the reviewers and not the rubric would pass.
+- Response: fixed. In C48 and C49 the trunk names a rubric other than the default
+  for `security`, and both cases check that it's used.
 
-### TR-016 · MINOR · open
+### TR-016 · MINOR · fixed
 
 - About: O6, O20, O46, C31, C65
-- Evidence: test-plan.md § Cases tests a missing model when the trunk asks for it
-  (C7), when an override does (C31), and when only the branch does (C10, C65).
-  Two combinations the sources settle have no case:
-  1. A stored override asks for a model the trunk no longer has a command for.
-     `review-commands-from-trunk` says those reviewers are required, so `review
-     start` refuses. C31 covers only a program that isn't on `PATH`.
-  2. An override sets the count in a group only the branch lists. data-model.md §
-     Required models limits required models to "a group the trunk has", so the
-     reviewer is optional.
-- Why it matters: code that checks only `PATH` would run a smaller panel in the
-  first case, and code that ignores who lists the group would refuse the second.
-- Response: add both to C31, or give each its own case.
+- Evidence: test-plan.md § Cases had nothing for an override whose model lost its
+  command on the trunk, or for an override in a group only the branch lists.
+- Why it matters: code could run a smaller panel in the first case and refuse the
+  second.
+- Response: fixed by O52 with C69, and by C70.
 
-### TR-017 · MINOR · open
+### TR-017 · MINOR · fixed
 
 - About: O4, C6
-- Evidence: test-plan.md § Cases marks C6 as failing before the change. As
-  written, it already passes. With a branch count of 1 and an override of 1, one
-  reviewer runs today, and the override's warning is the only one, so it's also
-  the last. `1488-minimum-before-overrides` § Consequences adds that the
-  override's "as committed" line has to compare against the trunk's count, and no
-  case checks that.
-- Why it matters: the completion criteria ask for C6 to be seen failing. The user
-  could also read "as committed" beside a count that's half of what the trunk
-  asks for.
-- Response: have C6 check that the warning about the replaced count comes first,
-  and that the override's line says "1 claude reviewer instead of 2".
+- Evidence: test-plan.md § Cases marked C6 as failing before the change, and as
+  written it already passed.
+- Why it matters: the completion criteria ask for C6 to be seen failing.
+- Response: fixed. C6 checks that the warning about the replaced count prints
+  first, and that the override's warning says "1 claude reviewer instead of 2".
 
-### TR-018 · MINOR · open
+### TR-018 · MINOR · fixed
 
 - About: O19, C30
-- Evidence: test-plan.md § Cases C30 says "the trunk asks for 12 Claude reviewers
-  and the branch adds 9 on another model". If the branch's `wfctl.json` lists all
-  21, `review start` already refuses today, in `_reviewers`. The new refusal needs
-  a branch file that lists 20 or fewer. contracts/cli.md also says this refusal
-  "stops `review groups`, `relay`, and `config review`", and no case checks that.
-- Why it matters: a test built the first way passes before the change and never
-  reaches the new check.
-- Response: say that the branch's file lists only the 9, and run one of the other
-  three commands too.
+- Evidence: test-plan.md § Cases C30 could be built so that today's check refuses
+  it, and didn't run the other three commands.
+- Why it matters: the test could pass before the change.
+- Response: fixed. C30 says the branch's file lists only the 9, and runs all four
+  commands.
 
-### TR-019 · MINOR · open
+### TR-019 · MINOR · fixed
 
 - About: O16, C28
-- Evidence: test-plan.md § Cases C28 says `run.json` holds "the source", without
-  saying which. data-model.md § Run record has four values. C5 checks `branch` and
-  C64 checks `plugin`, but no case names `trunk` or `package`.
-- Why it matters: code that records every saved copy as `package` passes, and the
-  maintainer reads the wrong source for a rubric that came from the trunk.
-- Response: have C28 use one run from each source and check both values.
+- Evidence: test-plan.md § Cases C28 didn't say which source `run.json` holds.
+- Why it matters: code that records every copy as `package` would pass.
+- Response: fixed. C28 uses one run from each source and checks both values.
 
-### TR-020 · MINOR · open
+### TR-020 · MINOR · fixed
 
 - About: O26, C37, and the list of existing tests under Cases
-- Evidence: test-plan.md § Cases lists only tests in `tests/test_review_cli.py`.
-  C37 says the panel skill no longer names
-  `.agents/skills/code-review/SKILL.md` in the dispatch step or the step that asks
-  again. In `tests/test_review_fanout_skill.py`,
-  `test_the_panel_sends_its_reviewers_to_the_rubric_by_path` requires a
-  `.agents/skills/code-review` reference in both places, and
-  `test_the_skill_launches_one_reviewer_per_id_with_only_three_values` allows
-  each reviewer only three values, with no rubric path.
-- Why it matters: the first test also requires the line that tells reviewers not
-  to use a Skill named `code-review`. An author who deletes the test to make C37
-  pass loses that check.
-- Response: list both tests with their new expectations, and say that the check on
-  the Skill line stays.
+- Evidence: test-plan.md § Cases left out two tests in
+  `tests/test_review_fanout_skill.py` that C37 contradicts.
+- Why it matters: deleting one of them would lose its check on a Skill named
+  `code-review`.
+- Response: fixed. The plan lists both tests with their new expectations, and
+  says that check stays.
 
-### TR-021 · MINOR · open
+### TR-021 · MINOR · fixed
 
 - About: Completion criteria
-- Evidence: test-plan.md § Completion criteria names the test suite and `wfctl
-  doctor`. `testing-policy` requires all five commands `wfctl verify` runs, and
-  spec.md § Validation Strategy lists `ruff`, `mypy`, the import check, and the
-  release note too.
-- Why it matters: the criteria can all be met while a check the policy requires
-  still fails.
-- Response: add a criterion that `uv run wfctl verify` passes.
+- Evidence: test-plan.md § Completion criteria named one of the five commands
+  `testing-policy` requires.
+- Why it matters: every criterion could be met while a required check fails.
+- Response: fixed. The second criterion is that `uv run wfctl verify` passes.
 
-### TR-022 · MINOR · open
+### TR-022 · MINOR · fixed
 
 - About: O9, C15, C16
-- Evidence: test-plan.md § Cases C15 says only "with a warning", and C16 has "the
-  same result". spec.md FR-011 says the warning names the skill that differs, and
-  contracts/cli.md names the linked skill, not the rubric. spec.md § Assumptions
-  item 3 also says that a change to a skill further away prints no warning, and
-  that the reviewers still get its trusted text. No case covers that.
-- Why it matters: a warning that always names the rubric passes, and the user
-  looks in the wrong file. Code that warns about every skill the links reach
-  passes too.
-- Response: have C15 and C16 check the linked skill's name. Add an edit to a skill
-  reached only through another one, with the trusted text saved and no warning.
+- Evidence: test-plan.md § Cases C15 and C16 didn't check which skill the warning
+  names, and no case edited a skill further away.
+- Why it matters: a warning that always names the rubric would pass.
+- Response: fixed. C15 checks that the warning names the linked skill and not the
+  rubric, C16 expects the same, and C15's last edit is to a skill reached only
+  through another one.
 
-### TR-023 · MINOR · open
+### TR-023 · MINOR · fixed
 
 - About: O17, C29
-- Evidence: test-plan.md § Cases C29 checks only that `review start` refuses
-  cleanly. `review-panel-from-trunk` § Decision says "each message says how to fix
-  the problem". contracts/cli.md has no message for a package inside the worktree.
-  Its closest one says "wfctl doesn't ship it", which is false here.
-- Why it matters: the user could be told that wfctl doesn't ship `code-review`,
-  with nothing about the package that caused the refusal.
-- Response: add the message to contracts/cli.md, and have C29 check that it names
-  the cause and a fix.
+- Evidence: test-plan.md § Cases C29 didn't check the message, and
+  contracts/cli.md had none for a package inside the worktree.
+- Why it matters: the user could be told that wfctl doesn't ship the skill.
+- Response: fixed. contracts/cli.md gives R10 a reason for an editable install,
+  and C29 checks that the message names the folder.
 
-### TR-024 · MINOR · open
+### TR-024 · MINOR · fixed
 
 - About: O39, C33, C54, P1
-- Evidence: test-plan.md § Failure families P1 says "An absolute path isn't
-  checked, as the design record says". The record says it "isn't checked or
-  rewritten". An absolute path such as `/home/user/app/.agents/skills/clean-code/`
-  contains the first form data-model.md looks for, and no case has one.
-- Why it matters: code that searches for that text anywhere turns the path into
-  one that leads nowhere, or refuses a review over a path the record says to
-  ignore.
-- Response: add an absolute path to C54, and check that the review starts and the
+- Evidence: test-plan.md § Cases had no absolute path that contains
+  `.agents/skills/<name>`.
+- Why it matters: code that searches for that text anywhere could refuse a review
+  over a path the record says to ignore.
+- Response: fixed. C54 has such a path, and checks that the review starts and the
   copy keeps the path unchanged.
+
+### TR-025 · MAJOR · open
+
+- About: O38, O57, C52, C76
+- Evidence: test-plan.md § Cases C76 breaks a file of the rubric, or a file of "a
+  skill the rubric doesn't lead to". No case breaks a skill the rubric links to.
+  C52 and C53 cover a linked skill that "Neither the trunk nor the package has",
+  and in C29 and C75 the package can't supply the rubric either. spec.md FR-010
+  refuses when "a skill that its links lead to" has no trusted copy. data-model.md
+  § Which text is a link to a skill adds a rule for this situation: "If the
+  package ships the skill and can't supply it, and the trunk doesn't track it, any
+  path to it is a link with no trusted copy".
+- Why it matters: `security-and-hardening` is a linked skill, and T7 names it as a
+  file an agent can edit. Code that leaves the changed skill out of the copy and
+  then applies only the table's rows passes every case. It ignores a `../` link to
+  that skill when the worktree has no copy, so the review starts with
+  instructions missing. When the worktree has one, it prints R11's message, which
+  tells the user to commit the skill and not to reinstall wfctl.
+- Response: add a setup to C76 where a file of a linked skill is changed, the link
+  is a `../` path that doesn't end in `SKILL.md`, and the worktree has no copy.
+  Check that `review start` refuses with R10's reason, and names the rubric, the
+  skill, and the file with the link.
+
+### TR-026 · MAJOR · open
+
+- About: O57, C76
+- Evidence: test-plan.md § Cases C76 lists six ways to break the install.
+  data-model.md § When the installed package can supply a skill gives two more
+  that have no case. The first is "There's no metadata for the wfctl that's
+  running". The second is "`direct_url.json` doesn't match its own hash" in
+  `RECORD`. C76 tests a `direct_url.json` that isn't valid and one that's gone,
+  and not one that's valid and was changed.
+- Why it matters: `read` in `wfctl/install/_provenance.py` looks the metadata up by
+  name, with `distribution("wfctl")`, and doesn't check that it belongs to the
+  code that's running. Code that keeps that lookup passes every case, and can
+  judge a copy of wfctl by another copy's metadata. Code that never compares the
+  hash of `direct_url.json` passes too, and the check for a package built from the
+  branch depends on that file.
+- Response: add both to C76. For the first, use a package folder with no metadata,
+  and then one beside the metadata of a wfctl installed somewhere else. For the
+  second, change the URL in a valid `direct_url.json` and leave `RECORD` as it is.
+
+### TR-027 · MAJOR · open
+
+- About: O17, O56, C29, C75, P1
+- Evidence: test-plan.md § Cases C29 and C75 test a folder inside the checkout and
+  one outside it, and never a path that goes through a symbolic link.
+  data-model.md § When the installed package can supply a skill says "Paths are
+  compared after symbolic links are followed". § Failure families P1 lists only
+  the cases about links in a skill's text, while the P1 test shape in
+  `techniques-and-families.md` includes "a symlinked path".
+- Why it matters: `git rev-parse --show-toplevel` returns the real path, and
+  `direct_url.json` can hold the path the user typed. If the two are compared as
+  text, a wfctl built from the checkout reads as built somewhere else. It then
+  supplies the branch's rubric with no warning (T18).
+- Response: add a setup to C75 where the source is recorded through a symbolic
+  link to the checkout, and one to C29 where the editable folder is. Both refuse.
+  Name the two cases in the P1 row.
+
+### TR-028 · MAJOR · open
+
+- About: O56, O57, C72, C75, C76
+- Evidence: test-plan.md § Obligations O56 and O57 say that following the message
+  "lets the review start". contracts/cli.md § R9 to R12 gives that command several
+  forms. "If pip installed this wfctl, the command is `<python> -m pip install
+  …`", and for a changed file or a missing record "the address names the commit
+  wfctl was installed from, if the metadata gives one". § Cases C75 and C76 don't
+  say which installer or source the package has. Their helper restores the files
+  "as the printed command would", so a wrong command still passes. C72 runs a
+  printed command, and quickstart.md installs with pip and then "with `uv pip
+  install`" before the step that breaks a file, so it doesn't say which form runs.
+- Why it matters: code that always prints the uv command with the default address
+  passes. A user who installed wfctl with pip, as the README allows, may not have
+  uv, so the printed fix doesn't work. A project that pins a commit would be moved
+  to another version.
+- Response: have C76 change a file in an install made by pip and in one made by
+  uv, each with a commit in its metadata, and check the exact command. In C72, run
+  the printed command for a pip install too.
+
+### TR-029 · MAJOR · open
+
+- About: O55, C73, Completion criteria
+- Evidence: test-plan.md § Obligations O55 covers only `docs/reference.md`.
+  spec.md FR-021 says "`docs/reference.md` and the release note MUST say when an
+  installed wfctl can't supply the rubrics, and MUST give the command that
+  reinstalls it". No case or completion criterion reads the release note's text.
+  `uv run wfctl verify` checks that the branch adds a note, not what it says.
+- Why it matters: the release note is where a user learns, before upgrading, that
+  a review can now refuse to start. Every case and criterion passes with a note
+  that leaves this out.
+- Response: have C47 also read `changes/1488.change.md` and check both points. A
+  permanent test wouldn't work, since the release removes the note.
+
+### TR-030 · MINOR · open
+
+- About: O14, O53, C24, C71
+- Evidence: test-plan.md § Cases C24 says "the branch's `trunk` names its own local
+  branch", which can mean the branch under review. C71 then expects `review
+  groups` and `relay` to work "in C24's clone". If the trunk is the branch under
+  review, `trunk_refs` in `wfctl/_review.py` refuses today with "the trunk branch
+  is …, the branch under review", and both commands exit 1. No source changes
+  that. C57 says "a local branch that asks for one reviewer", which is clear.
+- Why it matters: read that way, C71 can't pass, and the author could remove a
+  refusal that has to stay.
+- Response: have C24 say that `trunk` names another local branch, not the one under
+  review.
+
+### TR-031 · MINOR · open
+
+- About: O58, C77
+- Evidence: test-plan.md § Cases C77 says "The review starts on its rubric, and
+  `run.json` holds that version", and leaves `Fails before` blank. No run saves a
+  rubric today, so a test that reads the saved copy fails before the change. C74
+  checks the same thing and is marked `yes`.
+- Why it matters: the blank suggests a test that checks only the start and the
+  version. `method.wfctl` already holds the version, so that test passes today and
+  doesn't show that the older package supplied the rubric.
+- Response: say that the copy holds the older package's text, and mark C77 `yes`.
 
 ## Disagreements
 
-None.
+1. C75 starts the review when the source is "a folder in another worktree". This
+   review reads that as a worktree outside the checkout. A worktree can also sit
+   inside the `main` checkout, as `wt/` does in wfctl's own repository. If the
+   review runs in that checkout, data-model.md's table refuses any folder inside
+   it, while the sentence under the table says another worktree's package "isn't
+   built from this branch". A refusal is the safe result there, and the trunk's
+   copy avoids it, so this isn't counted as a gap.
