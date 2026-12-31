@@ -19,7 +19,7 @@ from typing import Any
 
 import pytest
 
-from live_scenarios import _cli, _runner
+from live_scenarios import _cli, _runner, _storage
 from live_scenarios._attempt import SavedAttempt
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures._repository import Repository
@@ -300,6 +300,17 @@ def isolate(folder: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[StandInClaud
     return claude, claude_login(folder / "login")
 
 
+def keep_in(folder: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Give a run a checkout and a private folder of its own. The checkout's
+    settings name the private repository, so a real one can never be used here.
+    Gives the folder the checkout's runs go in."""
+    from tests.conftest import git_repo
+
+    monkeypatch.setattr(_storage, "CHECKOUT", git_repo(folder / "checkout"))
+    monkeypatch.setenv("XDG_STATE_HOME", str(folder / "state"))
+    return folder / "state/wfctl-private/.live-scenarios/checkout"
+
+
 def without_program(folder: Path, name: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Take one program off `PATH`, and leave the others."""
     folder.mkdir()
@@ -351,7 +362,7 @@ class Run:
 
     @property
     def results(self) -> Path:
-        return self.folder / "state/.live-scenarios"
+        return _cli.results_root()
 
     def __call__(self, *scenarios: Scenario, options: tuple[str, ...] = ("--start",)) -> int:
         self.patch.setattr(_cli, "SCENARIOS", scenarios)

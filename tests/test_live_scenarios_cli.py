@@ -98,11 +98,12 @@ def sources() -> dict[str, str]:
     return {str(path.relative_to(folder)): path.read_text() for path in folder.rglob("*.py")}
 
 
-def test_no_module_in_the_folder_imports_wfctl() -> None:
+def test_only_the_storage_module_imports_wfctl() -> None:
     """The runner tests whichever commit it's given, so the code it imports
-    can't come from the checkout."""
+    can't come from the checkout. Where evidence is kept isn't what's tested
+    (C40)."""
     found = [
-        name for name, text in sources().items() for node in ast.walk(ast.parse(text))
+        name for name, text in sources().items() if name != "_storage.py" for node in ast.walk(ast.parse(text))
         if isinstance(node, ast.Import | ast.ImportFrom)
         and "wfctl" in {(getattr(node, "module", "") or "").split(".")[0],
                         *(alias.name.split(".")[0] for alias in node.names)}
