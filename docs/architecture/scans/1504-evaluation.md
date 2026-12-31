@@ -5,8 +5,8 @@ This is an `evaluation`, the kind of scan file written when a branch's result is
 ## Session 2026-12-31
 
 - Verdict: satisfied
-- Scope: five ways to give an agent the skill, trials with a made-up skill in throwaway projects, and which issue covers each responsibility.
-- Detail: this file. The trials used no real history and no real skill.
+- Scope: five ways to give an agent the skill, trials with a made-up skill in throwaway projects, a dry run with one in wfctl, and which issue covers each responsibility.
+- Detail: this file. The trials and the dry run used no real history and no real skill.
 
 **We recommend treating the personal coding skill as an ordinary skill, with no new wfctl code for the first evaluation.** The analysis skill generates it, the developer keeps it in a private folder, and Claude Code loads that folder for the sessions the developer chooses (using `claude --add-dir`). The developer then types `/personal-coding-skill`.
 
@@ -40,7 +40,7 @@ The maintainer accepted this evaluation on 2026-12-31, with four decisions:
 | I | Whether it needs its own approval and change check | Resolved: no. Steps done by hand cover the gap under "Trust" until #1513 |
 | J | Which issue covers each responsibility | Resolved: "Who does what" |
 | K | How the first evaluation measures improvement | Deferred to #1518 by the maintainer |
-| L | Interactive questions, such as trusting a folder added with `--add-dir` | Deferred to the dry run. In one interactive session with an added folder, Claude Code asked only whether to trust the project. Its documentation describes a second question for a folder that isn't trusted yet |
+| L | Interactive questions, such as trusting a folder added with `--add-dir` | Resolved by the dry run. Claude Code asks whether to trust the added folder, and "No, start without it" is selected by default. An earlier interactive session showed only the question about the project |
 
 ### Five ways to give an agent the skill
 
@@ -90,11 +90,29 @@ We used Claude Code 2.1.358 with Sonnet. The made-up skill had two preferences t
 
 These are small runs on one easy task, so they show that the skill loads and changes the code. They don't show that it makes code better, or that it's used as reliably in a long session.
 
-**The skill also works with the maintainer's normal settings and hooks.** We ran it three more times with them on, and the agent followed both preferences and the project's rule each time. One hook holds the first file an agent writes until a writing skill is loaded. It held one write in each run, and then let it through.
+**The skill also works with the maintainer's normal settings and hooks.** We ran it three more times with them on, invoking the skill by hand each time, and the agent followed both preferences and the project's rule each time. One hook holds the first file an agent writes until a writing skill is loaded. It held one write in each run, and then let it through.
 
-**The runs in the table weren't fully separate from the maintainer's own setup.** They left out the maintainer's settings and hooks, but one of the runs with no skill loaded another of the maintainer's skills, which nothing in the made-up project mentions. An earlier set of the same runs, in a temporary folder, gave the same results for both preferences.
+**The runs in the table weren't fully separate from the maintainer's own setup.** They left out the maintainer's settings and hooks, but one of the runs with no skill loaded another of the maintainer's skills, which nothing in the made-up project mentions. An earlier set of the same runs, in a temporary folder, gave the same results for both preferences. That set kept the project's instructions in `AGENTS.md`, which didn't load by itself, and the agents opened the file on their own. The runs in the table used `CLAUDE.md`.
 
 We also left out one set of coding runs that wrote no files. Conversation saving was off, and the hook above needs the saved conversation. The code review and linked skill runs come from that set, since they didn't write files.
+
+### The dry run
+
+Steps 4 to 6 under "The first use" worked in wfctl with a made-up skill on 2026-12-31. We used a separate worktree, wfctl's normal instructions and installed skills, and the maintainer's normal settings, with Claude Code 2.1.358 and Opus. Two sessions got the same small task, a helper that deletes old backup folders. The first had the skill, and the next was started without it.
+
+| | With the skill | Next session, without it |
+| --- | --- | --- |
+| Design | One function plans the deletions and another carries them out, as the skill asks | One function does both |
+| A count below 0 | Returns a problem, as the skill asks | Raises `ValueError` |
+| Test names | Sentences with docstrings, as wfctl asks. The skill asked for numbers, and the agent said it followed wfctl instead | Sentences with docstrings |
+| Skill in the session's list | Yes | No |
+| wfctl's `CLAUDE.md` loaded | Yes | Yes |
+
+1. **Pressing Enter at the trust question starts a session without the skill.** The developer has to pick "Yes, add it".
+2. **The folder check passed before and after the first session.** On made-up folders, it failed for all nine bad cases we tried, including symbolic links, hard links, and a linked parent folder.
+3. **No skill text or path was left in the repository, the spec folders, or wfctl's state.** The session logs in `~/.claude/projects/` do hold the made-up text.
+
+This is one session of each kind, so it shows that the steps work and not how often. It doesn't show that the code is better, which #1518 covers.
 
 ### Trust
 
@@ -114,11 +132,13 @@ One rule of the maintainer's isn't met by existing tools. A changed skill should
 1. The developer approves the exact text before it's used, and approves each intended revision.
 2. The skill sits in a private folder that holds nothing else.
 3. A separate approved copy of that whole folder is kept somewhere else.
-4. The two folders are compared before each evaluation session (using `diff -r`). Any output means that something changed.
+4. The two folders are checked before each evaluation session, as step 5 of "The first use" shows. The session starts only if the check succeeds.
 
 To keep the approved copy trustworthy, copies go one way only. The approved folder is made from the text the developer approved, and the private folder is made from the approved folder. Nothing is ever copied back from the private folder, since an agent can write there.
 
-The comparison covers the whole folder, since the agent can write there. A second skill added beside the approved one would load too, and comparing only `SKILL.md` would miss it.
+The check covers the whole folder, since the agent can write there. A second skill added beside the approved one would load too, and comparing only `SKILL.md` would miss it.
+
+The check also looks for links. An earlier version of this page used a plain `diff -r`, which follows them. If the private copy is a link to the approved file, `diff -r` finds no difference, and an edit then changes both.
 
 A change made during a session could still go unnoticed, and the maintainer accepted that risk.
 
@@ -126,7 +146,7 @@ A change made during a session could still go unnoticed, and the maintainer acce
 
 | Issue | Covers | Needed before the first evaluation? |
 | --- | --- | --- |
-| #1500 | The analysis skill's reading rules. Its PR, #1516, also carries the new name | Yes |
+| #1500 | The analysis skill's reading rules. Its PR, #1516, also carried the new name | Yes. It has merged |
 | #1305 | The authorized run on real history | Yes, for the real skill |
 | #1504 | A usable skill, and its evaluation | Yes |
 | #1513 | Installing, updating, versions, trust, and noticing changes, for any private skill | No |
@@ -141,16 +161,25 @@ What we can drop: the Coding profiles context, the four-outcome check, `wfctl pe
 
 ### The first use
 
-1. Merge #1516, which finishes #1500 and gives the generated file the right name.
-2. Try the steps below in the chosen project with a made-up skill, to check the questions Claude Code asks.
+Steps 1 and 2 are done. For Claude Code, [the guide](../../../history_analysis/README.md#give-your-personal-coding-skill-to-a-coding-agent) gives steps 4 to 6 with example paths.
+
+1. Merge #1516, which finished #1500 and gave the generated file the right name.
+2. Try the steps below with a made-up skill, to check the questions Claude Code asks. "The dry run" has the results.
 3. Run the analysis on the authorized source, and approve the exact text (#1305).
 4. Save the approved text as `<approved folder>/.claude/skills/personal-coding-skill/SKILL.md`, with nothing else in that folder. Then copy the whole folder to `<private folder>`, somewhere else.
-5. Run `diff -r <approved folder> <private folder>`, and go on only if it prints nothing.
-6. Start a session with `claude --add-dir <private folder>`, and type `/personal-coding-skill` before design, coding, or refactoring. Type it again after `/clear` or a session restart.
+5. Check that the two folders are separate copies with the same content. Go on only if this prints `OK to start`:
+
+   ```bash
+   test ! <approved folder> -ef <private folder> &&
+   test -z "$(find <approved folder> <private folder> \( -type l -o -type f -links +1 \))" &&
+   diff -r --no-dereference <approved folder> <private folder> && echo "OK to start"
+   ```
+
+6. Start a session with `claude --add-dir <private folder>`, and pick "Yes, add it" when Claude Code asks about the folder. Then type `/personal-coding-skill` before design, coding, or refactoring. Type it again after `/clear` or a session restart.
 
 After an approved revision, delete both folders and repeat steps 4 and 5 with the new text. A session started without `--add-dir` doesn't have the skill.
 
-**#1505's baseline is already in place.** It ended on 2026-12-31, before any personal coding skill was in use. So the only work that has to come first is #1500 and #1305.
+**#1505's baseline is already in place.** It ended on 2026-12-31, before any personal coding skill was in use. #1500 has merged, so the only work that has to come first is #1305.
 
 ### Findings
 

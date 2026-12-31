@@ -73,7 +73,7 @@ It confirms that the copies are separate and have the same content. It can't not
 claude --add-dir ~/coding-skill/private
 ```
 
-If Claude Code asks whether to trust the folder, pick "Yes, add it". "No, start without it" is selected at first, so pressing Enter right away leaves the skill out. Then type `/personal-coding-skill` before you design, write, or refactor code, and again after `/clear` or a restart.
+Claude Code asks whether to trust the folder, and your answer covers only that session. Pick "Yes, add it". "No, start without it" is selected at first, so pressing Enter right away leaves the skill out. Then type `/personal-coding-skill` before you design, write, or refactor code, and again after `/clear` or a restart.
 
 To work without the skill, start Claude Code without `--add-dir`.
 
