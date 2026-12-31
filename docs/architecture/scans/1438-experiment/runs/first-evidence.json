@@ -1,0 +1,152 @@
+[
+  {
+    "pattern": "Separate names for a state that can be undone and one that cannot",
+    "change": "dispatch-defaca8",
+    "side": "for",
+    "quote": "Dispatchers release a held job. Nobody can release a cancelled one, and"
+  },
+  {
+    "pattern": "Separate names for a state that can be undone and one that cannot",
+    "change": "ledger-57c1fe3",
+    "side": "for",
+    "quote": "One word covered two things. A suspended account can be reopened and keeps"
+  },
+  {
+    "pattern": "Separate names for a state that can be undone and one that cannot",
+    "change": "review 57",
+    "side": "for",
+    "quote": "",
+    "note": "No quote kept: sources.md says not to keep excerpts from the GitHub pull requests. Rae, as the reviewer, asked for two states on a colleague's change."
+  },
+  {
+    "pattern": "Separate names for a state that can be undone and one that cannot",
+    "change": "dispatch-08a7b49",
+    "side": "against",
+    "quote": "job['state'] = 'stopped'",
+    "note": "First version, with one name. dispatch-defaca8 replaced it."
+  },
+  {
+    "pattern": "Separate names for a state that can be undone and one that cannot",
+    "change": "ledger-2900e1e",
+    "side": "against",
+    "quote": "account['status'] = 'closed'",
+    "note": "First version, with one name. ledger-57c1fe3 replaced it."
+  },
+  {
+    "pattern": "Safe write only for data that cannot be rebuilt",
+    "change": "ledger-96df008",
+    "side": "for",
+    "quote": "A failed write has to leave the stored ledger as it was."
+  },
+  {
+    "pattern": "Safe write only for data that cannot be rebuilt",
+    "change": "ledger-dfeaac8",
+    "side": "for",
+    "quote": "It can be rebuilt, so a half-written file costs nothing."
+  },
+  {
+    "pattern": "Safe write only for data that cannot be rebuilt",
+    "change": "ledger-2900e1e",
+    "side": "against",
+    "quote": "with open(path, 'w') as f:",
+    "note": "First version wrote the ledger in place. ledger-96df008 replaced it."
+  },
+  {
+    "pattern": "The function that changes a state refuses an illegal change",
+    "change": "ledger-57c1fe3",
+    "side": "for",
+    "quote": "raise ValueError('only a suspended account can be reopened')"
+  },
+  {
+    "pattern": "The function that changes a state refuses an illegal change",
+    "change": "ledger-57c1fe3",
+    "side": "against",
+    "quote": "account['status'] = 'suspended'",
+    "note": "suspend() accepts a closed account."
+  },
+  {
+    "pattern": "The function that changes a state refuses an illegal change",
+    "change": "dispatch-defaca8",
+    "side": "against",
+    "quote": "job['state'] = 'held'",
+    "note": "hold() accepts a cancelled job."
+  },
+  {
+    "pattern": "Raise an error or return a result",
+    "change": "ledger-57c1fe3",
+    "side": "for",
+    "quote": "raise ValueError('only a suspended account can be reopened')",
+    "note": "\"for\" means raising."
+  },
+  {
+    "pattern": "Raise an error or return a result",
+    "change": "ledger-e2f8af9",
+    "side": "against",
+    "quote": "return Bad(\"every row needs three fields\")",
+    "note": "Not counted for Rae: it has a coauthor."
+  },
+  {
+    "pattern": "Put behaviour behind a class",
+    "change": "ledger-e817e34",
+    "side": "for",
+    "quote": "class AccountRepository:",
+    "note": "Not counted for Rae: AI-assisted period, with an agent as coauthor."
+  },
+  {
+    "pattern": "Put behaviour behind a class",
+    "change": "ledger-00c1f53",
+    "side": "for",
+    "quote": "class FeePolicy:",
+    "note": "Not counted for Rae: AI-assisted period."
+  },
+  {
+    "pattern": "Put behaviour behind a class",
+    "change": "dispatch-08a7b49",
+    "side": "against",
+    "quote": "def stop(job):"
+  },
+  {
+    "pattern": "Put behaviour behind a class",
+    "change": "dispatch-defaca8",
+    "side": "against",
+    "quote": "def hold(job):"
+  },
+  {
+    "pattern": "Put behaviour behind a class",
+    "change": "ledger-2900e1e",
+    "side": "against",
+    "quote": "def close(account):"
+  },
+  {
+    "pattern": "Put behaviour behind a class",
+    "change": "ledger-57c1fe3",
+    "side": "against",
+    "quote": "def suspend(account):"
+  },
+  {
+    "pattern": "Put behaviour behind a class",
+    "change": "ledger-dfeaac8",
+    "side": "against",
+    "quote": "def save_cache(path, data):"
+  },
+  {
+    "pattern": "Put behaviour behind a class",
+    "change": "ledger-480cadc",
+    "side": "against",
+    "quote": "def monthly(rows):"
+  },
+  {
+    "pattern": "Prefix the name of a function that reads a file",
+    "change": "review 41",
+    "side": "for",
+    "quote": "",
+    "note": "No quote kept: sources.md says not to keep excerpts from the GitHub pull requests. Not counted for Rae: the reviewer asked for it, citing a written guide."
+  },
+  {
+    "pattern": "Log before an early return",
+    "change": "review 1203",
+    "side": "for",
+    "quote": "Team rule: log before every early return.",
+    "note": "Not counted for Rae: the reviewer asked for it, citing a team rule."
+  }
+]

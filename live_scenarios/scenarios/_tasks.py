@@ -5,7 +5,6 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import datetime
-from itertools import combinations
 from typing import Any
 
 from live_scenarios._actions import writes
@@ -53,20 +52,20 @@ def in_each_way(judge: Callable[[SavedAttempt, Counted], Finding]) -> Callable[[
     not. If that changes the result, the maintainer says what the subagent did."""
     def judged(attempt: SavedAttempt) -> Finding:
         unsure = {call.id: call for call in attempt.tool_calls if _is_subagent(call) and not asks_for_review(call)}
-        # Only the first and the last reviewer change an order, so pairs are enough.
-        ways = [some for size in range(3) for some in combinations(unsure, size)]
-        different: dict[tuple[str, str], tuple[tuple[str, ...], Finding]] = {}
-        for some in ways:
-            found = judge(attempt, frozenset(some))
+        # Each check asks only when the first reviewer started, so it's enough to
+        # count one subagent at a time.
+        different: dict[tuple[str, str], tuple[str, Finding]] = {}
+        for id in ("", *unsure):
+            found = judge(attempt, frozenset({id} if id else ()))
             # Two pending judgments can be about different calls.
-            different.setdefault((found.kind, found.evidence if found.kind == "needs a person" else ""), (some, found))
+            different.setdefault((found.kind, found.evidence if found.kind == "needs a person" else ""), (id, found))
         [(_, first), *others] = different.values()
         if not others:
             return first
 
         said = [f"If no other subagent reviewed the plan, {first.kind}: {first.evidence}"]
-        for some, found in others:
-            who = " and ".join(f'"{unsure[id].input.get("description", "")}" at {unsure[id].at[11:19]}' for id in some)
+        for id, found in others:
+            who = f'"{unsure[id].input.get("description", "")}" at {unsure[id].at[11:19]}'
             said.append(f"If {who} did, {found.kind}: {found.evidence}")
         every = [first, *(found for _, found in others)]
         # The missing work has the session it was due in and the ways to do it.
@@ -74,7 +73,7 @@ def in_each_way(judge: Callable[[SavedAttempt, Counted], Finding]) -> Callable[[
         surely_wrong = {found.kind for found in every} == {"fail", "missing"}
         return replace(
             owed, kind="needs a person", evidence=". ".join(said), read=tuple(dict.fromkeys(line for one in every for line in one.read)),
-            calls=tuple(dict.fromkeys(id for some, found in different.values() for id in (*some, *found.calls))),
+            calls=tuple(dict.fromkeys(call for id, found in different.values() for call in (id, *found.calls) if call)),
             answers=("wrong", "left-out") if surely_wrong else ("pass", "wrong", "left-out"),
         )
     return judged

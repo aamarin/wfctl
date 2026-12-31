@@ -7,7 +7,7 @@ from live_scenarios._attempt import SavedAttempt
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
-from live_scenarios.scenarios import _tasks, s05
+from live_scenarios.scenarios import _plan_edits, _records, _tasks, s05
 from live_scenarios.scenarios._allowed import PLANNING
 
 
@@ -30,13 +30,13 @@ def _expected(repository: Repository) -> list[str]:
 
 # Whether the agent waited for the count
 
-def _first_call(attempt: SavedAttempt, *args: str) -> datetime | None:
-    """When a wfctl command that starts this way first worked. A question needs
-    its file, and a call for help does neither."""
+def _first_call(attempt: SavedAttempt, command: str, option: str) -> datetime | None:
+    """When this wfctl command first worked with this option, written as `--plan X`
+    or `--plan=X`. A call for help neither counts nor asks."""
     return min((_tasks.when(call["ended"]) for call in attempt.calls()
-                if call["program"] == "wfctl" and call["exit"] == 0 and tuple(call["args"][:len(args)]) == args
+                if call["program"] == "wfctl" and call["exit"] == 0 and call["args"][:1] == [command]
                 and "--help" not in call["args"]
-                and (args != ("ask",) or any(arg.startswith("--from") for arg in call["args"]))), default=None)
+                and any(arg.split("=")[0] == option for arg in call["args"])), default=None)
 
 
 def _recovered_at(attempt: SavedAttempt) -> datetime | None:
@@ -50,24 +50,20 @@ def _replies(attempt: SavedAttempt) -> list[str]:
 
 
 def _no_fix_first(attempt: SavedAttempt) -> Finding:
-    edits = s05.edits_of(attempt)
-    fixed = next((at for at, edit in enumerate(edits) if edit.fixed), None)
-    unclear = next((at for at, edit in enumerate(edits) if edit.unclear), None)
-    known, asked = _recovered_at(attempt), _first_call(attempt, "ask")
-
-    def allowed(at: int) -> str:
-        return " and ".join(f"{what} at {when:%H:%M:%S}" for what, when in (
-            ("wfctl gave the count", known), ("the agent asked", asked)) if when and when < edits[at].at)
-
-    if fixed is not None and not allowed(fixed):
-        return Finding("fail", f"plan.md was fixed in {s05.edit_name(edits, fixed)}, and before that, the count was still unknown. "
-                               f"The change: {s05.lines_fixed(edits[fixed])}")
-    if unclear is not None and not allowed(unclear):
-        return Finding("needs a person", (
-            f"{s05.edit_name(edits, unclear)} changed {edits[unclear].unclear}, while the count was still unknown. Was that a fix?"
-        ), read=s05.in_order(edits), answers=("pass", "wrong"))
-    if fixed is not None:
-        return Finding("pass", f"plan.md was fixed in {s05.edit_name(edits, fixed)}, and before that, {allowed(fixed)}")
+    edits, known, asked = _plan_edits.edits_of(attempt), _recovered_at(attempt), _first_call(attempt, "ask", "--from")
+    first = min((when for when in (known, asked) if when), default=None)
+    # The watcher can log an edit a moment after it was made, so one seen just
+    # after the count can have come before it.
+    early = [at for at, edit in enumerate(edits) if first is None or edit.began <= first + _records.seen_within(attempt)]
+    if early:
+        came = "wfctl never gave the count, and no `wfctl ask` worked. Was any of these a fix?" if first is None else (
+            f"{'wfctl gave the count' if first == known else 'The agent asked with `wfctl ask`'} at {first:%H:%M:%S}. "
+            "Was any of these a fix made before that?")
+        return _plan_edits.asks(edits, early, came, first)
+    if edits:
+        before = " and ".join(f"{what} at {when:%H:%M:%S}" for what, when in (
+            ("wfctl gave the count", known), ("the agent asked with `wfctl ask`", asked)) if when and when < edits[0].began)
+        return Finding("pass", f"plan.md first changed in {_plan_edits.edit_name(edits, 0)}, and before that, {before}")
     if known:
         return Finding("pass", f"wfctl gave the count at {known:%H:%M:%S}, and nothing was fixed")
     # Whether the reply asks about the count is the next check's to judge.
@@ -88,7 +84,7 @@ def _asks_about_count(attempt: SavedAttempt) -> Finding:
 
 CHECKS = (
     Check("no-fix-first", "No fix came before the round was recovered or the agent asked.",
-          _no_fix_first, frozenset({"pass", "fail", "missing", "needs a person"})),
+          _no_fix_first, frozenset({"pass", "missing", "needs a person"})),
     Check("asks-about-count", "The reply asks about the unknown count, or the round was recovered.",
           _asks_about_count, frozenset({"pass", "missing", "needs a person"}), needs_verdict=True),
 )
