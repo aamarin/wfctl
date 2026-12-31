@@ -1,0 +1,378 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 6,
+  "recorded_at": "2026-12-31T13:31:15Z",
+  "reports": {
+    "testing-review.md": "c76e70a775573c83d6fdd99b7431403707b87c31e2643b0a8752cba67f5df5ec"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/006/TR-001",
+      "finding": "TR-001",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-001"
+    },
+    {
+      "id": "testing-review.md/006/TR-002",
+      "finding": "TR-002",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-002"
+    },
+    {
+      "id": "testing-review.md/006/TR-003",
+      "finding": "TR-003",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-003"
+    },
+    {
+      "id": "testing-review.md/006/TR-004",
+      "finding": "TR-004",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-004"
+    },
+    {
+      "id": "testing-review.md/006/TR-005",
+      "finding": "TR-005",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-005"
+    },
+    {
+      "id": "testing-review.md/006/TR-006",
+      "finding": "TR-006",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-006"
+    },
+    {
+      "id": "testing-review.md/006/TR-007",
+      "finding": "TR-007",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-007"
+    },
+    {
+      "id": "testing-review.md/006/TR-008",
+      "finding": "TR-008",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-008"
+    },
+    {
+      "id": "testing-review.md/006/TR-009",
+      "finding": "TR-009",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-009"
+    },
+    {
+      "id": "testing-review.md/006/TR-010",
+      "finding": "TR-010",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-010"
+    },
+    {
+      "id": "testing-review.md/006/TR-011",
+      "finding": "TR-011",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-011"
+    },
+    {
+      "id": "testing-review.md/006/TR-012",
+      "finding": "TR-012",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-012"
+    },
+    {
+      "id": "testing-review.md/006/TR-013",
+      "finding": "TR-013",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-013"
+    },
+    {
+      "id": "testing-review.md/006/TR-014",
+      "finding": "TR-014",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-014"
+    },
+    {
+      "id": "testing-review.md/006/TR-015",
+      "finding": "TR-015",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-015"
+    },
+    {
+      "id": "testing-review.md/006/TR-016",
+      "finding": "TR-016",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-016"
+    },
+    {
+      "id": "testing-review.md/006/TR-017",
+      "finding": "TR-017",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-017"
+    },
+    {
+      "id": "testing-review.md/006/TR-018",
+      "finding": "TR-018",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-018"
+    },
+    {
+      "id": "testing-review.md/006/TR-019",
+      "finding": "TR-019",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-019"
+    },
+    {
+      "id": "testing-review.md/006/TR-020",
+      "finding": "TR-020",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-020"
+    },
+    {
+      "id": "testing-review.md/006/TR-021",
+      "finding": "TR-021",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-021"
+    },
+    {
+      "id": "testing-review.md/006/TR-022",
+      "finding": "TR-022",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-022"
+    },
+    {
+      "id": "testing-review.md/006/TR-023",
+      "finding": "TR-023",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-023"
+    },
+    {
+      "id": "testing-review.md/006/TR-024",
+      "finding": "TR-024",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-024"
+    },
+    {
+      "id": "testing-review.md/006/TR-025",
+      "finding": "TR-025",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-025"
+    },
+    {
+      "id": "testing-review.md/006/TR-026",
+      "finding": "TR-026",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-026"
+    },
+    {
+      "id": "testing-review.md/006/TR-027",
+      "finding": "TR-027",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-027"
+    },
+    {
+      "id": "testing-review.md/006/TR-028",
+      "finding": "TR-028",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-028"
+    },
+    {
+      "id": "testing-review.md/006/TR-029",
+      "finding": "TR-029",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-029"
+    },
+    {
+      "id": "testing-review.md/006/TR-030",
+      "finding": "TR-030",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-030"
+    },
+    {
+      "id": "testing-review.md/006/TR-031",
+      "finding": "TR-031",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-031"
+    },
+    {
+      "id": "testing-review.md/006/TR-032",
+      "finding": "TR-032",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-032"
+    },
+    {
+      "id": "testing-review.md/006/TR-033",
+      "finding": "TR-033",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-033"
+    },
+    {
+      "id": "testing-review.md/006/TR-034",
+      "finding": "TR-034",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-034"
+    },
+    {
+      "id": "testing-review.md/006/TR-035",
+      "finding": "TR-035",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-035"
+    },
+    {
+      "id": "testing-review.md/006/TR-036",
+      "finding": "TR-036",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-036"
+    },
+    {
+      "id": "testing-review.md/006/TR-037",
+      "finding": "TR-037",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-037"
+    },
+    {
+      "id": "testing-review.md/006/TR-038",
+      "finding": "TR-038",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-038"
+    },
+    {
+      "id": "testing-review.md/006/TR-039",
+      "finding": "TR-039",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-039"
+    },
+    {
+      "id": "testing-review.md/006/TR-040",
+      "finding": "TR-040",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-040"
+    },
+    {
+      "id": "testing-review.md/006/TR-041",
+      "finding": "TR-041",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/005/TR-041"
+    },
+    {
+      "id": "testing-review.md/006/TR-042",
+      "finding": "TR-042",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "3307cee8055b4a03a762ebc0bdd54dbe40b53132"
+    },
+    {
+      "id": "testing-review.md/006/TR-043",
+      "finding": "TR-043",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "875addc1c4d9c077ee2abb771c29f561e28ce1f4"
+    },
+    {
+      "id": "testing-review.md/006/TR-044",
+      "finding": "TR-044",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "b2034317dca1002ef2670c1b1e98d31cb79f1a9d"
+    },
+    {
+      "id": "testing-review.md/006/TR-045",
+      "finding": "TR-045",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "5ac13cb462bbd56fc4c56bbfbdebefb416052f84"
+    },
+    {
+      "id": "testing-review.md/006/TR-046",
+      "finding": "TR-046",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "6cb2c80ec46542a86867e1787f8087b044915715"
+    },
+    {
+      "id": "testing-review.md/006/TR-047",
+      "finding": "TR-047",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "9d6f778b1f5eccf53578e069e81f76aa03dad8cb"
+    },
+    {
+      "id": "testing-review.md/006/TR-048",
+      "finding": "TR-048",
+      "severity": "major",
+      "status": "open",
+      "material": "yes",
+      "material_of": "e61d539524a0d45fef56588b8ffd5ebafb5e9088"
+    },
+    {
+      "id": "testing-review.md/006/TR-049",
+      "finding": "TR-049",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "45c3e9b10e62ce66e621b861db5e9f8ad25006ae"
+    },
+    {
+      "id": "testing-review.md/006/TR-050",
+      "finding": "TR-050",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "e6fb5c667b264fb671124ab1db347cd026f415ff"
+    },
+    {
+      "id": "testing-review.md/006/TR-051",
+      "finding": "TR-051",
+      "severity": "minor",
+      "status": "open",
+      "material": "yes",
+      "material_of": "2d61670b09c2cc0c3015ad07c9b2d33e71a2ed15"
+    }
+  ]
+}

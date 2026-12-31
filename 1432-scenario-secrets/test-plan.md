@@ -170,23 +170,18 @@ None.
 
 Verdict: gaps
 
-- TR-015 (MINOR) C21 doesn't name the steps where the runner is killed, and no case has SC-003's 30 kills.
-- TR-023 (MINOR) No case runs without `strace` or `pkill`.
-- TR-029 (BLOCKER) C22 keeps a test that kills nothing and contradicts C17, so nothing shows a report after a real kill.
-- TR-030 (BLOCKER) No case shows that a report with the evidence here runs today's checks and labels the result.
-- TR-031 (BLOCKER) No case reports or compares a valid record on a machine without the evidence (L1).
-- TR-032 (BLOCKER) No case shows that a recheck updates a record that was already sent.
-- TR-033 (BLOCKER) Nothing covers an attempt that lost evidence, couldn't be set up, or couldn't be written.
-- TR-034 (MAJOR) C8 doesn't show that the runner names a bad field, or a failure partway through a run.
-- TR-035 (MAJOR) C2 has no check that quotes the secret, and doesn't say that the record was sent.
-- TR-036 (MAJOR) C2 doesn't show that the runner writes nothing in the state folder.
-- TR-037 (MAJOR) C11 leaves out shared commits and Git's hook variables, and the promised test of the shared checks has no case.
-- TR-038 (MAJOR) C19's expected results contradict design.md when both sets of evidence are here.
-- TR-039 (MAJOR) C19 has no changed evidence and no labels, and C18 doesn't expect the recorded result.
-- TR-040 (MAJOR) No case compares records whose setup or model differs.
-- TR-041 (MAJOR) C23 keeps login tests that expect the first design's behavior.
+- TR-042 (MAJOR) C22 expects an unknown cost and no pass for a run that's killed after its attempt ended.
+- TR-043 (MAJOR) No case reads or sends a record with a `bad field` attempt, and C9's rule would refuse it.
+- TR-044 (MAJOR) C19 doesn't say that one run also has a newer version of the checks, so mixed versions could pass.
+- TR-045 (MAJOR) C20 deletes a step's file, and no case has one that's cut off or that the record doesn't name.
+- TR-046 (MAJOR) C34 has an unknown check and no unknown variant.
+- TR-047 (MAJOR) C36 doesn't check the plan's line that says where evidence stays.
+- TR-048 (MAJOR) No case compares two records that differ in the Claude Code version.
+- TR-049 (MINOR) C39 has no report on a run that's still going.
+- TR-050 (MINOR) C23 doesn't mark the new login warning as a test that fails first.
+- TR-051 (MINOR) Two login tests marked as kept read a class that the plan deletes.
 
-Reviewed: test-plan.md (planned part) fd0cbb852fd7f1963020acb4bfdb98dc7b36ab87 on 2026-12-31T04:19Z
+Reviewed: test-plan.md (planned part) 499c79bd65cdfbd94e3c4e24626c51406228e7c6 on 2026-12-31T13:25Z
 
 ## Open clarifications
 

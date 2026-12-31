@@ -177,3 +177,37 @@
 - **PR-025, PR-033, and PR-063 to PR-068, MINOR, open.** Each one is in the report with its evidence. PR-025 and PR-033 were fixed in the first design's plan, and the new test plan has the same gaps.
 - **PR-039, PR-040, and PR-041, fixed.** The redesign replaced the cases and the rule they were about.
 - **The other findings from PR-001 to PR-038, fixed.** Unchanged since the last review, or replaced with the first design.
+
+## Review 2026-12-31T13:31Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 95ee4046de356cd884d920bb997188357037a2bd, spec.md 9ef89fcd4131d3c4015733963b9ec3f584f4fb75, design.md 5981c806ae26db040b605f4554ccb248c2bd96d4, research.md a0d49a18b607aa2fe947533143022c3f4d646836, data-model.md e8084d04362ddf9966afd7b0148969d902b214f8, quickstart.md e22b6980cd6363fdb255da805293e3508d86fad0, agreed-scope.md de7903bad01cfa1988726050fa56fa857591c78a, testing-review.md 0a9ff7fc5398fb8b594ad1f886091656e3ad9539, contracts/cli.md 1f8fe688cb65b49997af9a58a7bc901edae718af, tasks.md 81ccd6eb5c81cc4b5311b9aeb8968e20a5816e57, delivery.md fce68a2b141b8dca3d6bed5e123c2bc785731cc1, docs/architecture/scenario-evidence-stays-local.md 202c9234ae9dc44e7f8923e07fe0c1b6da62e424, docs/architecture/scenario-results-from-evidence.md b64e69a55029366b3240bd9123ddebd74f384ec9, docs/architecture/measurements-stay-private.md 0fd242f3eab562c655e4611eadc634a5cb0e2c3a, docs/architecture/design/1432-clean-finished-attempt.md 8fb1da8c1b95e131f4d41532ecd576b52006eaa9, docs/architecture/design/1245-checks-read-saved-attempts.md 33ddc6eb007d1de28a9f424c6f637507f0cc8c60, docs/architecture/security-change-needs-threat-model.md 58068e67722e9e3867845671684dc44a966f967d, docs/architecture/testing-policy.md bca40e56c003a79802cd74d70cfe1add7656ed4b, docs/architecture/contexts-are-packages.md ea2417c58f3a66d5876039016768e3656040a9c4, test-plan.md (planned part) 499c79bd65cdfbd94e3c4e24626c51406228e7c6, .specify/memory/constitution.md absent, plan-review.plan.md 3991a15ce1026164ad52eca5a772f0ed939e0a27 (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 8 · MINOR 5 · Fixed since the earlier review: 29
+- Detail: /home/pfms/wfctl-specs/1432-scenario-secrets/plan-review.md
+- Reason: correction
+- From fixes: 10
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Outstanding (PR-080) |
+| Architecture and boundaries | Outstanding (PR-079) |
+| Adversarial implementation and verification | Outstanding (PR-079, PR-081) |
+| Testing adequacy | Outstanding (PR-069 to PR-078) |
+| Security and reliability | Outstanding (PR-079) |
+
+### Findings
+
+- **PR-069, MAJOR, open.** C22 expects an unknown cost for an attempt that ended. Carried from TR-042. Stands because `test-plan.md` still expects it for a kill during the deletion.
+- **PR-070, MAJOR, open.** The reader refuses the record of an attempt with a bad field. Carried from TR-043. Stands because `data-model.md` contradicts `spec.md §FR-009`.
+- **PR-071, MAJOR, open.** C19 can pass with code that mixes versions of the checks. Carried from TR-044. Stands because no row says that a run also has a newer version.
+- **PR-072, MAJOR, open.** No case has a step's file that's cut off or that the record doesn't name. Carried from TR-045. Stands because C20 covers only a deleted file.
+- **PR-073, MAJOR, open.** No case has a variant the reader doesn't know. Carried from TR-046. Stands because C34 has only a check.
+- **PR-074, MAJOR, open.** No case checks the plan's line that says where evidence stays. Carried from TR-047. Stands because C36 covers only the repository lines.
+- **PR-075, MAJOR, open.** No case compares two records with different Claude Code versions. Carried from TR-048. Stands because C28 leaves the version out.
+- **PR-079, MAJOR, open.** A name the reader doesn't know can be dropped from the record, or sent without a check. Stands because the plan covers only what a report does with it.
+- **PR-076, PR-077, PR-078, PR-080, and PR-081, MINOR, open.** Each one is in the report with its evidence.
+- **PR-025, PR-033, and PR-042 to PR-068, fixed.** The changed planning files close each one, as the report says.

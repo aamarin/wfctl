@@ -4,20 +4,21 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | fd0cbb852fd7f1963020acb4bfdb98dc7b36ab87 | test plan |
-| design.md | 12e7aaac853c6ddf4f8ba8fccdba8333ddd30322 | design |
-| spec.md | 6abe044b1dde12eb5143ef874f6120b6fd49b244 | requirements |
-| plan.md | 3991a15ce1026164ad52eca5a772f0ed939e0a27 | plan |
-| research.md | 874ddbd6ff1a6de44d9217de7ddc8739ab64a754 | research |
-| data-model.md | 0d16214918ef06bf374e8fb534c9b2db2fd2c1fe | data model |
+| test-plan.md (planned part) | 499c79bd65cdfbd94e3c4e24626c51406228e7c6 | test plan |
+| design.md | 5981c806ae26db040b605f4554ccb248c2bd96d4 | design |
+| spec.md | 9ef89fcd4131d3c4015733963b9ec3f584f4fb75 | requirements |
+| plan.md | 95ee4046de356cd884d920bb997188357037a2bd | plan |
+| research.md | a0d49a18b607aa2fe947533143022c3f4d646836 | research |
+| data-model.md | e8084d04362ddf9966afd7b0148969d902b214f8 | data model |
 | quickstart.md | e22b6980cd6363fdb255da805293e3508d86fad0 | quickstart |
-| contracts/cli.md | 6c896a04c20d7d9101c8cef1902cd8d77b1351b8 | contract |
+| contracts/cli.md | 1f8fe688cb65b49997af9a58a7bc901edae718af | contract |
 | agreed-scope.md | de7903bad01cfa1988726050fa56fa857591c78a | agreed scope |
 | docs/architecture/scenario-evidence-stays-local.md | 202c9234ae9dc44e7f8923e07fe0c1b6da62e424 | record |
 | docs/architecture/scenario-results-from-evidence.md | b64e69a55029366b3240bd9123ddebd74f384ec9 | record |
 | docs/architecture/measurements-stay-private.md | 0fd242f3eab562c655e4611eadc634a5cb0e2c3a | record |
 | docs/architecture/security-change-needs-threat-model.md | 58068e67722e9e3867845671684dc44a966f967d | record |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b | testing policy |
+| docs/architecture/design/1245-checks-read-saved-attempts.md | 33ddc6eb007d1de28a9f424c6f637507f0cc8c60 | design record |
 | issue #1432 | de7903bad01cfa1988726050fa56fa857591c78a | issue |
 
 ## Review scope
@@ -25,11 +26,11 @@
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of 0a9fed290a34530400f8690a86922411c5ab90ea
+- Review type: re-review of fd0cbb852fd7f1963020acb4bfdb98dc7b36ab87
 - Context: fresh
 - Rubric: every part
-- Earlier findings: TR-001 to TR-028 are about the first design, which searched evidence for secrets. The plan of 2026-12-31 replaced it and reused the IDs of obligations and cases, so the IDs in those findings name the first plan's rows. TR-015 and TR-023 are open again, because the new plan has the same gap
-- Code read: the measurement sync, wfctl's private folder, and the runner, to check what the plan says about code that exists. No test was run
+- Earlier findings: TR-001 to TR-028 are about the first design, which searched evidence for secrets. The plan of 2026-12-31 replaced it and reused the IDs of obligations and cases, so the IDs in those findings name the first plan's rows. The evidence of TR-015, TR-023, and TR-029 to TR-041 describes the plan as the previous review read it, and each `Response` says what fixed it
+- Code read: the runner, its tests, wfctl's private folder, and the measurement sync, at b9d61269, to check what the plan says about code that exists. No test was run
 
 ## Findings
 
@@ -131,12 +132,12 @@
 - Why it matters: code that keeps today's list of dropped names and adds FR-005's words to it passes C1 with the record's example, `OTHER_SERVICE_KEY`. A variable such as `DATABASE_URL` would still reach the session.
 - Response: fixed. C1 compares every variable name with the list and sets `DATABASE_URL`. C1 keeps this check, since the test it names compares every variable's name.
 
-### TR-015 · MINOR · open
+### TR-015 · MINOR · fixed
 
 - About: O11, C21 (FR-021, SC-003)
 - Evidence: this gap was fixed in the first design's plan, and the new plan has it again. test-plan.md § Cases C21 changes `test_a_killed_runner_leaves_no_program_and_no_raw_file` and doesn't name the steps where the runner is killed. That test has seven today, and three of them (`clean`, `verify`, and `partial copy`) belong to code that plan.md § Part 1 deletes. spec.md User Story 4 says "Kill the runner at each step", and SC-003 asks for "30 kills at random moments". Only T121 in tasks.md has the 30 kills, and no case or completion criterion does.
 - Why it matters: the new steps, such as writing the record, could be left out, and a reader of the plan couldn't tell.
-- Response: name C21's steps, with one while the record is being written. Add the 30 kills as a case or as a completion criterion.
+- Response: fixed. C21 names its five steps, with one while the record is written, and completion criterion 5 has the 30 kills.
 
 ### TR-016 · MINOR · fixed
 
@@ -188,12 +189,12 @@
 - Why it matters: code that makes a new home for each message passes C2, and the stand-in `claude` doesn't need the transcript. In a paid run, `--resume` would fail on the second message in both scenarios. C32 shows it only if the first paid run uses one of them.
 - Response: fixed. C2 now finds what a session's first message left in its home on the second message. C1 keeps this check, since the test it names sends two messages in one session.
 
-### TR-023 · MINOR · open
+### TR-023 · MINOR · fixed
 
 - About: O11, O12, C23 (FR-021, P2)
 - Evidence: this gap was fixed in the first design's plan, and the new plan has it again. contracts/cli.md § Problems that stop a run has the row "`strace` or `pkill` is missing", and the cleanup after a kill still uses `pkill`. test-plan.md § Cases C23 covers only "the login tests" and "the plan's lines", so no case runs without either program. The test exists today as `test_a_missing_program_stops_the_run_and_says_how_to_install_it`, with `gitleaks` as its other value.
 - Why it matters: the cleanup runs after the runner is gone, so nobody sees its error. If this test is dropped with the gitleaks tests, a killed run's session could go on with a live login.
-- Response: name that test as kept for `pkill`, and replace its `gitleaks` value with `strace`.
+- Response: fixed by C37, which keeps the test's `pkill` value and replaces `gitleaks` with `strace`.
 
 ### TR-024 · MINOR · fixed
 
@@ -230,99 +231,169 @@
 - Why it matters: a session that runs `env | base64`, or encodes a login file, puts other text before the login. With either of the first two searches, every planned case passes while the whole encoded login is pushed with no marker. This is MAJOR and not BLOCKER because C58 shows the behavior for the record's example, and plan.md states the full rule, so code that follows the plan is right.
 - Response: fixed. The plan of 2026-12-31 has no O3 or C58 of this kind, since nothing searches for a login. Evidence stays on the machine unchanged, and C2 checks that a secret in it isn't in a place that syncs.
 
-### TR-029 · BLOCKER · open
+### TR-029 · BLOCKER · fixed
 
 - About: O11, C22 (FR-022, User Story 4)
 - Evidence: test-plan.md § Cases C22 keeps `test_a_killed_run_says_that_its_attempt_started` and says "it passes today". That test kills nothing. It finishes a run, deletes the attempt's folder, and expects "it started, and its evidence wasn't saved" and "Total cost: at least $0.00, with 1 unknown". In the new design, that's a run whose evidence the maintainer deleted, and C17 expects the recorded result for it. The record also has the attempt's cost. FR-021 says that a killed run's evidence stays, so its folder is there.
 - Why it matters: C22 and C17 expect opposite things from the same files, so no code passes both. Nothing shows what a report says after a real kill, where the record has a start and no end and the folder is incomplete. A report could then judge the incomplete evidence, or say that the attempt never started.
-- Response: change C22 to report on a run that C21 killed. Expect that the attempt started, that its cost is unknown, and that it isn't a pass.
+- Response: fixed. C22 is a new case that reports on the runs C21 killed, and C17 covers deleted evidence. TR-042 reports a narrower gap: C22 also expects this for a run that's killed after its attempt ended.
 
-### TR-030 · BLOCKER · open
+### TR-030 · BLOCKER · fixed
 
 - About: O9, C16, C17, C18 (AC6, FR-016, User Story 3)
 - Evidence: User Story 3 says that with the evidence here, "each result reads as checked again", and scenario-results-from-evidence.md says this means "today's checks gave this result". plan.md § Part 5 adds that a report "saves nothing unless the command is `recheck`". test-plan.md § Cases has no case that reports on whole evidence. C16 compares results and not labels, C17 has no evidence, C18 has changed evidence, and C20 runs a recheck. Today, `_report` in `live_scenarios/_cli.py` prints the saved results and runs no check.
 - Why it matters: code that keeps today's report and adds the label "checked again here" passes every case. An old result would then read as confirmed by the current checks, which is what the label exists to prevent.
-- Response: add a case that changes a check after the run and then runs a report with the evidence here. Expect the new check's result, the label "checked again here", and no change to any saved file.
+- Response: fixed by C26, which changes a check after a run and expects the new result, its label, and no change to a saved file.
 
-### TR-031 · BLOCKER · open
+### TR-031 · BLOCKER · fixed
 
 - About: O9, O10, C9, C17, C19 (L1, AC6)
 - Evidence: The threat model must let through L1, "A result on a machine without the evidence". plan.md § Part 4, item 5 says that `report` and `compare` "look for a run here first, and then in the clone's files". test-plan.md § Cases C17 deletes the evidence on the machine that ran it, so `record.json` is still in the private folder. C9 is the only case that reads a record from the private repository, and it expects a refusal. Today, `_saved_run` in `live_scenarios/_cli.py` says "no run is called" when a run has no `run.json` here.
 - Why it matters: code that never reads a record from the clone passes every case, if C9 calls the reader directly. A second machine could then show and compare nothing, which is the reason the record syncs.
-- Response: add a case with a valid record in the clone and nothing for that run in the private folder. Expect a report with the recorded result, its date, and its checks, and a comparison that uses it. In C17, say whether `run.json` is deleted too, since design.md says that everything except `record.json` can be.
+- Response: fixed by C27, which has a good record in the clone and nothing in the private folder, and uses it in a report and a comparison. C17 deletes the evidence the way the README says, so `run.json` stays there.
 
-### TR-032 · BLOCKER · open
+### TR-032 · BLOCKER · fixed
 
 - About: O6, C10, C13, C15 (FR-014)
 - Evidence: FR-014 says that "A later run or recheck MUST send what's missing". test-plan.md § Cases C10 sends the same record twice, C13 sends one that was never sent, and C15 expects a copy to stay. No case sends a record that changed after it was sent. `_publish.py` asks `may_replace` only when the remote has a different copy, so C10 and C13 never reach it, and C15 passes if it always answers no.
 - Why it matters: code that never updates a copy passes every case. Every recheck after the first send would then stay on the machine. scenario-results-from-evidence.md needs those rechecks sent, because two machines compare runs by checking each one again and sending its record.
-- Response: add a case that sends a run, checks it again with a changed check, and expects the private repository's copy to have both results. In C15, also use a copy with a start and one with a cost that this machine doesn't have, since plan.md § Part 4, item 3 names all three.
+- Response: fixed by C31, which sends a run, checks it again with a changed check, and expects both results in the private repository. C15 has all three kinds of copy that stay.
 
-### TR-033 · BLOCKER · open
+### TR-033 · BLOCKER · fixed
 
 - About: O5, O9, O11 (spec.md § Edge Cases, FR-009)
 - Evidence: data-model.md § Why an attempt has no full evidence lists `not set up`, `broke off`, and `not written`, and says that such an attempt "doesn't count, because a check could read missing evidence as something the agent didn't do. The files that were saved stay". spec.md lists "A full disk while evidence or the record is being written". test-plan.md § Obligations and § Cases have none of these. The existing tests for them, such as `test_an_attempt_that_lost_evidence_is_not_stored`, expect the first design's result, where the attempt's folder is gone.
 - Why it matters: the incomplete evidence now stays where a report or a recheck can judge it. Code that does so passes every case and can record a false pass or a false failure. A full disk could also leave a paid attempt with no reason and no cost.
-- Response: add an obligation, with a case for each of the three reasons and one for a full disk while the record is written. Expect the reason, the validated cost, the saved files still there, and an attempt that never counts, both in a report and after a recheck.
+- Response: fixed by O15, with C32 for the three reasons and C33 for a full disk while the record is written.
 
-### TR-034 · MAJOR · open
+### TR-034 · MAJOR · fixed
 
 - About: O4, C8 (AC3, FR-009)
 - Evidence: AC3 says that the record keeps only a reason and the cost, "and the runner says so. Verified by a test that makes the check fail partway". O4 repeats that "the runner names the field and not the value". test-plan.md § Cases C8 checks only what the record keeps, at unit level. contracts/cli.md gives the line to print, and data-model.md says that this machine can still report on such an attempt.
 - Why it matters: a runner that drops an attempt's results without a word, or prints the value, passes C8. So does one that loses the attempt's cost or the other attempts' results when the failure comes partway through a run.
-- Response: add an integration case where the second of three attempts has a bad field. Expect the contract's line with the field and without the value, the cost in the record, the other two results unchanged, and a report from the evidence that still works.
+- Response: fixed by C29, which has a bad field in the second of three attempts and expects the contract's line. TR-043 reports a narrower gap: nothing reads that record back.
 
-### TR-035 · MAJOR · open
+### TR-035 · MAJOR · fixed
 
 - About: O2, C2 (AC2, I5, SC-001)
 - Evidence: The threat model's example for I5 is `{"evidence": "<token>"}`, which is a check's quoted evidence. test-plan.md § Cases C2 lists seven places and a note, and no check in it quotes the session. data-model.md keeps "a check's quoted evidence" out of the record, and today's saved steps hold it beside the result. C2 also searches the private repository and doesn't say that the record arrived there.
 - Why it matters: a check's quote is the shortest way for session text to reach the record, because the record is built from the check's result. If the sync refused the test's repository, the search there would also pass with nothing sent.
-- Response: in C2, add a check that quotes the secret and one that breaks with the secret in its error. Expect the run's record in the private repository before searching it.
+- Response: fixed. In C2, one check quotes the secret and another breaks with it, and the run's `record.json` has to be in the private repository.
 
-### TR-036 · MAJOR · open
+### TR-036 · MAJOR · fixed
 
 - About: O2, C2 (FR-010)
 - Evidence: FR-010 says that the runner "MUST write nothing in the state folder", and O2 names it as a source. test-plan.md § Cases C2 checks only that the made-up secret isn't there. Today, `results_root` in `live_scenarios/_cli.py` puts every run in that folder.
 - Why it matters: a runner that still writes `run.json` or a copy of `record.json` there passes C2, since neither holds the secret. The state repository would then get the costs, which `measurements-stay-private.md` keeps out of it.
-- Response: in C2, compare the list of files in the state folder before and after the run, the recheck, and the send, and expect no difference.
+- Response: fixed. C2 expects the same files in the state folder as before the run.
 
-### TR-037 · MAJOR · open
+### TR-037 · MAJOR · fixed
 
 - About: O6, C11 (FR-012, I10)
 - Evidence: FR-012 requires "every check that sync makes". test-plan.md § Cases C11 covers the paths, the remotes, and a remote that changed. It leaves out a repository that shares commits with one of the three, and a run started with Git's hook variables set, which plan.md § Part 4, item 1 names. The existing tests for both run the measurement command, so they don't reach the runner's call. plan.md § Source Code promises "one new test for the shared checks" in `tests/test_measure_sync.py`, and no case here is that test.
 - Why it matters: a new function with its own shorter list of checks passes C11, and the measurement tests still pass unchanged. A local clone of the spec store, whose address shows nothing, would then get the records.
-- Response: add both to C11, or add the promised test as a case that gives measurements and records the same bad repositories and expects the same reasons.
+- Response: fixed. C11 has shared commits and one of Git's hook variables, and C30 is the promised test of the shared checks.
 
-### TR-038 · MAJOR · open
+### TR-038 · MAJOR · fixed
 
 - About: O10, C19 (FR-018, T2)
 - Evidence: test-plan.md § Cases C19 runs `compare` with both sets of evidence, one, and none, "for runs that share a version of the checks and runs that don't. Only the last kind compares nothing". design.md § Recorded and checked again says that with both sets of evidence and "Any" checks, the runner "Runs today's checks on both, and compares the counts". It compares nothing only for "One or neither" with "No version in common".
 - Why it matters: read as "runs that don't share a version", C19 expects a refusal with both sets of evidence, which contradicts design.md. Read as only the case with no evidence, it lets one set of evidence compare results from different checks, which is T2.
-- Response: list C19's six combinations with the result of each, as design.md's table gives them.
+- Response: fixed. "What C19 expects" gives each combination its result, and the rows match design.md. TR-044 reports a narrower gap: no row says that one run also has a newer version.
 
-### TR-039 · MAJOR · open
+### TR-039 · MAJOR · fixed
 
 - About: O9, O10, C18, C19 (AC6, T1, User Story 3)
 - Evidence: AC6 says that "A report and a comparison say whether each result was recorded or checked again", with "tests with the evidence present, missing, and changed". test-plan.md § Cases C19 has no changed evidence and names no label. C18 has changed evidence and only a report and a recheck, and it doesn't say that the recorded result still shows, which User Story 3 expects.
 - Why it matters: a comparison that judges evidence without checking its digest passes both cases, so changed evidence would count as checked again. A comparison with no labels passes too.
-- Response: in C19, add a run whose evidence changed, and expect its recorded result to be used. Check the label on each side of every comparison. In C18, expect the recorded result beside the changed label.
+- Response: fixed. C19's table has two rows with changed evidence and a label for each side, and C18 expects the recorded result beside its label.
 
-### TR-040 · MAJOR · open
+### TR-040 · MAJOR · fixed
 
 - About: O10, C19 (scenario-results-from-evidence.md)
 - Evidence: scenario-results-from-evidence.md § When two results can be compared says that the starting repository, the prompt, the model, and the settings must match, and that otherwise the runner "says which one differs and doesn't compare them". test-plan.md § Cases C19 varies only the evidence and the version of the checks. Today, `differences` in `live_scenarios/_results.py` reads those values from the evidence, so this part has to be written again for a record. A record gives the model shown only as `same`, `other`, or `not shown`.
 - Why it matters: a comparison from records that skips the setup check passes every case, and a changed model or prompt would look like a change in wfctl's instructions.
-- Response: add a case that compares two records with a different value for each of the four, and expects the runner to name the one that differs. Include two records that both have `other`, which can't show that the models match, and two that have `not shown`, which the record allows with a warning.
+- Response: fixed by C28, which differs in each of the six values, and has a pair with `other` and a pair with `not shown`. TR-048 reports the one part of that rule that C28 leaves out.
 
-### TR-041 · MAJOR · open
+### TR-041 · MAJOR · fixed
 
 - About: O12, C23 (FR-020)
 - Evidence: test-plan.md § Cases C23 says "kept: the login tests in `tests/test_live_scenarios_storing.py`" and names none. Several can't be kept as they are. `test_a_login_nobody_can_read_beforehand_starts_nothing` expects no session when the GitHub login file is damaged, and contracts/cli.md stops a run only for Claude's login file. `test_a_login_the_maintainer_set_has_no_known_end` expects the marker the search left, `test_a_login_nobody_can_read_afterwards_stops_the_run` expects the reason "search failed", and one value of `test_a_check_that_fails_partway_starts_no_later_attempt` breaks gitleaks.
 - Why it matters: keeping the first test keeps code that reads the maintainer's GitHub login, which the design no longer needs. Dropping a whole test to remove one value could also lose the check before each later attempt.
-- Response: name each login test and say whether it's kept, changed, or deleted, with the values that go.
+- Response: fixed. "What happens to the login tests" says for each test whether it's kept, changed, or deleted, and which values go. TR-050 and TR-051 report two smaller gaps in that table.
+
+### TR-042 · MAJOR · open
+
+- About: O11, C21, C22 (FR-021, FR-022, User Story 4)
+- Evidence: test-plan.md § Cases C21 kills the runner at five steps, and the last one is "the deletion". C22 expects "a report on each run that C21 killed" to say that "its cost is unknown, and that it isn't a pass". Today, `_keep` in `live_scenarios/_runner.py` deletes the attempt's temporary files only after the attempt is stored, and the test that C21 changes exempts that step for the same reason. plan.md § Part 3, item 6 writes the record "when it ends". data-model.md gives an attempt that ended the label "Checked again here", and "its cost is unknown" only to one that never ended. The fixes for TR-015 and TR-029 caused this together, since C22 now takes every step in C21.
+- Why it matters: C22 expects the wrong result for a paid attempt that finished. Code that passes it would have to delete the files before it records the attempt, so a kill at that moment would lose the attempt's result and cost.
+- Response: in C22, leave out the deletion step, and expect the recorded result and cost for that run. Say in C21 whether "while the record is written" means the write when the attempt ends.
+
+### TR-043 · MAJOR · open
+
+- About: O2, O4, C9, C29 (AC3, FR-009, FR-011)
+- Evidence: test-plan.md § Cases C9 refuses "an attempt with only some of its ending fields", as data-model.md says: "The fields that are empty until an attempt ends are all empty or all filled. A reader refuses any other mix." C29 expects a `bad field` attempt to have only its "reason and cost", as FR-009 requires, and that's such a mix. C29 looks at the record and at a report "from the evidence", so no case reads this record or sends it. The changes made after the last review caused this. The rule about ending fields and C29 are both new.
+- Why it matters: code whose reader refuses the runner's own record passes both cases. plan.md § Part 4, item 3 leaves out a run whose record is refused, so one bad field would keep the other attempts' results and costs from ever being sent. Without the evidence, a report couldn't show them either.
+- Response: in C29, send the run and read its record without the evidence. Expect the reason and cost of the second attempt and the results of the other two. In C9, say that an attempt with a reason from data-model.md § Why an attempt has no full evidence isn't the mix it refuses.
+
+### TR-044 · MAJOR · open
+
+- About: O10, C19 (FR-018, T2)
+- Evidence: test-plan.md § What C19 expects has rows where the runs "Share a version", and doesn't say that either run also has a newer version of the checks. plan.md § Part 5, item 3 says that `compare` "finds the newest version of the checks that both records have, and uses each check's history up to the last result that version gave". This is what remains of TR-038 after its fix.
+- Why it matters: if both runs in the test have only one version, code that looks for a shared version and then compares each run's newest results passes. After a recheck of one run, it would compare results from two versions, which is T2.
+- Response: in the rows that share a version, have one run checked again later with a newer version that gives a different result. Expect the shared version's result for both runs.
+
+### TR-045 · MAJOR · open
+
+- About: O10, C20 (FR-025)
+- Evidence: FR-025 says that "a deleted or cut-off file of quotes changes no result". test-plan.md § Cases C20 covers only a deleted one: "With that failure's file in `steps/` deleted, it still counts". plan.md § Part 3, item 5 also says that nothing reads a step's file "that the record doesn't name", which a recheck that was cut off leaves behind, and no case has one. Today, `steps` in `live_scenarios/_attempt.py` skips a missing file and raises an error on a damaged one, and the attempt then reads as not run. FR-025 was added after the last review, and C20 took up only part of it.
+- Why it matters: code that still reads the quotes with today's `steps` passes C20. A file that's cut off would then turn a recorded failure into "not run", and the digest wouldn't show it, since it leaves out `steps/`.
+- Response: in C20, also cut off that file, and add a step's file that the record doesn't name. Expect the same result each time.
+
+### TR-046 · MAJOR · open
+
+- About: O16, C34 (FR-026)
+- Evidence: FR-026 covers "A name the reader doesn't know", and data-model.md says that "A variant or check it doesn't know is the one exception" to refusing a record. test-plan.md § Cases C34 has only "a check this version doesn't know". C35 covers variants that are on the list. The fix for a plan review finding added FR-026, and C34 covers only half of it.
+- Why it matters: code that refuses a whole record because of one unknown variant, or prints the variant's name, passes both cases. A run from a branch with a new variant couldn't be read or sent.
+- Response: in C34, add a record with an unknown variant beside a known one. Expect the known one's result, no name in the output, and no pass for the unknown one.
+
+### TR-047 · MAJOR · open
+
+- About: O12, C36 (FR-023)
+- Evidence: FR-023 says that "The plan MUST say where evidence goes, whether a record will be sent, and warn if `CLAUDE_CODE_OAUTH_TOKEN` is set". O12 repeats that "The plan says where evidence and records go". test-plan.md § Cases C36 checks "the plan's line for each kind of repository in `contracts/cli.md`", which is three of that table's five lines. The login table covers the warning. No case expects `Evidence stays on this machine, in <folder>`. The fix for TR-041 caused this. The old C23 covered the plan's lines, and the case that replaced it names only the ones about the repository.
+- Why it matters: a plan that names the wrong folder, or none, passes every case. The maintainer agrees to a run from that plan, and the evidence can hold a credential.
+- Response: in C36, also expect the evidence line, with the folder that a started run then uses.
+
+### TR-048 · MAJOR · open
+
+- About: O10, C28 (scenario-results-from-evidence.md)
+- Evidence: scenario-results-from-evidence.md § When two results can be compared, item 4 says: "If only the Claude Code version differs, the runner compares them and prints a warning." test-plan.md § Cases C28 compares records and leaves this out, and so does plan.md § Part 5, item 4. The existing `test_another_claude_code_version_is_only_a_warning` has both runs' evidence, and today `compare` reads the version from there. No earlier fix caused this. The last review missed it when it reported TR-040.
+- Why it matters: code that still reads the version from the evidence passes both tests. A comparison of two recorded runs would then say nothing about a different Claude Code version, although the record has it.
+- Response: in C28, add two records that differ only in the Claude Code version. Expect a comparison with the warning.
+
+### TR-049 · MINOR · open
+
+- About: O17, C39 (FR-027)
+- Evidence: data-model.md § Labels has a row for an attempt that never ended while the lock is held: "Still going". test-plan.md § Cases C39 covers a recheck and a send during a run, and no report. contracts/cli.md § Reports gives only `it started and never ended`. The fix for a plan review finding added the lock and this label without a case.
+- Why it matters: a report during a run could say that the attempt never ended, and the maintainer could take a running session for a dead one.
+- Response: in C39, add a report while the run holds its lock, and expect it to say that the attempt is still going.
+
+### TR-050 · MINOR · open
+
+- About: O12, C23 (FR-023, testing-policy.md)
+- Evidence: test-plan.md § What happens to the login tests changes `test_a_login_the_maintainer_set_has_no_known_end` so that "the plan warns". Nothing in `live_scenarios/` prints that warning today, so it's new behavior. C23 has no `yes` under `Fails before`, and completion criterion 1 asks for a failure only where there is one. The fix for TR-041 caused this.
+- Why it matters: the testing policy asks for a failing test before the code, and a reader of the plan would take this test for one that passes today.
+- Response: give the warning its own case marked `yes`, or say in C23 that this one test has to fail first.
+
+### TR-051 · MINOR · open
+
+- About: O12, C23
+- Evidence: test-plan.md § What happens to the login tests marks `test_no_live_scenario_test_can_find_a_real_login` and `test_a_live_scenario_test_cannot_reach_the_login_of_whoever_runs_it` as "Kept, moved from the deleted files". Both read the logins with `Known.read()` from `_secrets.py`, which plan.md § Part 1 deletes, so neither can be kept as it is. The fix for TR-041 caused this.
+- Why it matters: these two tests keep a developer's real login away from the stand-in `claude`. Whoever moves them has to rewrite what they check, and the plan doesn't say what has to stay.
+- Response: mark both as changed. Say that they still find no real login through the environment, the home folder, `session_token`, or `gh`.
 
 ## Disagreements
 
-- test-plan.md § Cases C7 reads "the list of reported fields from the runner". The runner has no such list today, and plan.md doesn't describe one. This review reads it as part of the new code. A field that's added to the runner and left off that list wouldn't fail C7, but the fixed rules in C8 and C9 would still apply to it.
-- plan.md and tasks.md call the two architecture records proposed. Both were accepted on 2026-12-31, and the identities above are the accepted versions. This doesn't affect a case.
+- data-model.md labels an attempt by its digest, and FR-009 leaves a `bad field` attempt only its reason and cost. C29 expects a report on that attempt from the evidence and gives no label. This review reads the digest as kept, since the runner computes it and it isn't a result.
+- C40 allows `_storage.py` to import wfctl, as `docs/architecture/design/1245-checks-read-saved-attempts.md` says. That record is still proposed. plan.md says so too, and it doesn't affect a case.
 - C25 stays open after the merge, since only a live run can show O14. spec.md says the same, so this isn't a finding.
