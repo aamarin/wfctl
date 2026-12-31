@@ -648,11 +648,11 @@ def test_a_file_the_rubric_doesnt_name_stops_nothing(tmp_path: Path, repo: Path)
     """C87. `install-skills` leaves a file behind when a release drops it, and an
     agent can leave notes there. Neither is part of what the reviewers are told
     to read, and a longer name that ends the same way isn't the file."""
-    track(tmp_path, repo, {
-        SKILL: "Read data-limits.md, limits.md.bak, /srv/limits.md, and gone.md.\n",
-    })
+    text = "Read data-limits.md, limits.md.bak, /srv/limits.md, gone.md, and gone/../...\n"
+    track(tmp_path, repo, {SKILL: text})
+    on_main(tmp_path, repo, _link("code-review/unnamed.md", "../elsewhere"))
     commit(repo, "a")
-    here(repo, SKILL, "Read data-limits.md, limits.md.bak, /srv/limits.md, and gone.md.\n")
+    here(repo, SKILL, text)
     here(repo, "code-review/limits.md", "No limits.\n")
 
     output = start()
