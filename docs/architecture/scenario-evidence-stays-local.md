@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: design-method, session-continuity, evidence-and-derivation
 supersedes: scenario-secrets-removed-first
@@ -103,3 +103,4 @@ The runner owns "does this value belong in the record?" The agent under test sho
 ## Log
 
 - 2026-12-31  proposed    — #1432: the maintainer approved keeping full evidence on one machine and syncing only fixed results, through the protection measurements already have
+- 2026-12-31  accepted    — approved at the permission prompt · drawing drawings/scenario-evidence-stays-local-data-flow.svg sha256:2aff3b00f1de

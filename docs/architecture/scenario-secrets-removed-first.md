@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded
 diagram: data-flow
 governs: design-method, session-continuity
 ---
@@ -99,3 +99,4 @@ The runner owns "did removing a secret change what a check finds?" It has to ans
 
 - 2026-12-29  proposed    — #1432: the maintainer authorized storing verified results automatically, so the removal and the search are a security control with a threat model
 - 2026-12-30  accepted    — confirmed with --yes at a terminal · drawing drawings/scenario-secrets-removed-first-data-flow.svg sha256:f564099fc918
+- 2026-12-31  superseded  — by scenario-evidence-stays-local

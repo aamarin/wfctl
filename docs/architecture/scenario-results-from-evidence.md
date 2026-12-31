@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: design-method, session-continuity, evidence-and-derivation
 supersedes: scenario-results-kept-with-state
@@ -105,3 +105,4 @@ For runs on two machines, each machine checks its own run again with the same ve
 ## Log
 
 - 2026-12-31  proposed    — #1432: evidence stays on one machine, so a report has to say which results were checked again
+- 2026-12-31  accepted    — approved at the permission prompt · drawing drawings/scenario-results-from-evidence-data-flow.svg sha256:8ea20e9e69d6
