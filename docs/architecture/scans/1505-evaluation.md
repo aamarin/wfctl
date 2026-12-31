@@ -1,6 +1,6 @@
 # Evaluation scan for #1505
 
-Most repeat security reviews in wfctl find nothing new that's material, while most repeat code reviews still do. Review and correction together take more than half of the agents' output tokens. These are totals for the wfctl changes merged from 2026-12-15 to 2026-12-31, computed from measurements that already existed.
+Most repeat security reviews in wfctl raise nothing new that's material. Two thirds of repeat code reviews still do, and about half lead to a fix. Review and correction together take more than half of the agents' output tokens. These are totals for the wfctl changes merged from 2026-12-15 to 2026-12-31, computed from measurements that already existed.
 
 This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. The coverage rows are the issue's seven acceptance criteria, which were fixed before the script ran. Each finding names one alternative we rejected.
 
@@ -50,7 +50,7 @@ The shares cover all 61 measured deliveries added together, so a large delivery 
 
 We rejected reading this as proof that review costs too much. The shares show where the tokens went, not what a missed defect would have cost.
 
-#### 3. Repeat security reviews rarely find anything new
+#### 3. Repeat security reviews rarely raise anything new that's material
 
 A repeat review is any completed run of a review group after its first on the branch.
 
@@ -59,14 +59,12 @@ A repeat review is any completed run of a review group after its first on the br
 | Code | 183 | 122 (67%) | 89 (49%) | 14 |
 | Security | 208 | 36 (17%) | 35 (17%) | 12 |
 
-The percentages are for runs with recorded findings, and they're less exact than they look:
+"Material" is the reviewer's own label: blocker or warning in a code review, and medium or higher in a security review. "Raised" counts every finding with that label, including one the agent later rejected or deferred. "Led to a fix" counts only a fix recorded for the run that raised the finding. Findings recorded as the same defect count once, in the first run where any reviewer called it material. Nobody checked independently that each finding mattered. #1038 asks for that check, so this definition departs from it.
 
-1. For the runs in the last column, nobody recorded what was decided about the findings. Depending on what those runs raised, the share that raised something new is 62% - 69% for code and 16% - 22% for security.
-2. Eight of the runs that raised something, 7 code and 1 security, came after a run whose findings weren't recorded. That earlier run may have raised the same defect first, which would lower the shares by a few points. The script doesn't print this count. It comes from a separate check of the same frozen records.
+Unrecorded findings make the percentages less exact in two ways:
 
-Neither changes the conclusion.
-
-"Material" is the reviewer's own label: blocker or warning in a code review, and medium or higher in a security review. Findings recorded as the same defect count once, in the first run where any reviewer called it material. A fix counts only if the run that raised the defect recorded it. Nobody checked independently that each finding mattered. #1038 asks for that check, so this definition departs from it.
+1. The percentages leave out the runs in the last column. Depending on what those runs raised, the share that raised something new is 62% - 69% for code and 16% - 22% for security.
+2. If a run with no recorded findings raised a defect first, a later run that raised it again counts as raising something new. That would make the true shares lower.
 
 We rejected dropping repeat security reviews altogether, since 35 of them led to a fix. #873 is working out how much review each change needs. Any rule it proposes for skipping a repeat should be tested against those 35 runs first.
 
