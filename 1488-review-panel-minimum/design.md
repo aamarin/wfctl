@@ -12,7 +12,7 @@ A branch can make its own review stricter, but not weaker. The maintainer can tr
 
 A reviewer that `main` or an approved override asks for is required. If its program isn't installed, the review doesn't start until the user installs it, approves an override, or signs off. A reviewer only the branch asks for can still be left out with a warning.
 
-Reviewers read a trusted copy of the rubric, saved with the run. It comes from `main` when `main` tracks the skill, and from the installed wfctl package otherwise. A branch that changes a rubric is reviewed under the current one, and its change applies once it merges.
+Reviewers read a trusted copy of the rubric, saved with the run. It comes from `main` when `main` tracks the skill, and from the installed wfctl package otherwise. The package counts wherever it's installed, as long as its files match the metadata saved at install and it wasn't built from the branch. A branch that changes a rubric is reviewed under the current one, and its change applies once it merges.
 
 ## Boundaries and Ownership
 
@@ -20,7 +20,7 @@ Reviewers read a trusted copy of the rubric, saved with the run. It comes from `
 - **Which text is the trusted copy:** wfctl decides, from `main` or its own package. The agent running the review shouldn't choose how its own work is judged.
 - **Whether a smaller panel is acceptable:** the maintainer decides, through an approved override or a sign-off.
 
-The level-2 records are `docs/architecture/review-panel-from-trunk.md`, which holds the threat model, and the amended `docs/architecture/review-commands-from-trunk.md`. The maintainer accepted both in chat on 2026-12-30.
+The level-2 records are `docs/architecture/review-panel-from-trunk.md`, which holds the threat model, and the amended `docs/architecture/review-commands-from-trunk.md`. The maintainer accepted both on 2026-12-30. The first was amended on 2026-12-31 for the installed package, and that amendment waits for the maintainer to accept it.
 
 ## Key Assumptions to Validate
 
@@ -52,6 +52,11 @@ The level-2 records are `docs/architecture/review-panel-from-trunk.md`, which ho
 5. **An invalid `review.rounds` on `main`** stops reviews. Today wfctl warns and uses 4.
 6. **A repository whose own rubric leads to a skill it hasn't committed** can't start that group until the skill is on `main`. This includes a skill reached through another one. Every skill wfctl ships leads only to other shipped skills.
 7. **Every repository** keeps about 1.3 MB more for each review run, and gets the rubric protection only once `wfctl install-skills` updates its panel skill.
+8. **A project whose installed wfctl was changed, has no install metadata, or was built from the branch** can't start reviews until someone reinstalls wfctl, unless its trunk tracks the skills. A project that keeps wfctl's source in its own checkout and installs it from there is in this group.
+
+We checked item 8 before accepting it (`research.md` R14). A normal install works wherever it is, so both of the README's install commands keep working. PFMS and wfctl's own repository aren't affected. The refusals are predictions until the code exists, and the third walkthrough in `quickstart.md` tests them.
+
+**What this protects against.** #1488 covers accidents and what a branch can do through ordinary settings and installs. #658 covers an agent on the maintainer's account that sets out to change the review, through privilege separation. A branch can still choose an older wfctl. That isn't a changed install, and the PR diff and the run record both show it.
 
 ## Software design decisions
 

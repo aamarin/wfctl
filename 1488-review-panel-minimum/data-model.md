@@ -16,6 +16,8 @@ A group only the branch lists doesn't change. The approved overrides apply after
 
 `with_minimum` returns the groups, the source of each count, a warning for each replaced setting, and any problems. `apply_overrides` takes those sources as an argument, and uses one wherever no override sets the count.
 
+The source of a count is the trunk's ref, such as `origin/main`, whenever the trunk supplied it. That covers a count that replaced the branch's, a model the branch left out, and a group the branch doesn't list. The source is `wfctl.json` when the branch's own count runs, and when neither file lists the group, as today.
+
 ## Removed groups
 
 The branch removed a group if all three are true:
@@ -35,16 +37,44 @@ In a group the trunk has, a model is required if it has reviewers in the final p
 1. The trunk asks for that model.
 2. An override sets its count.
 
-Every other model is optional.
+Every other model is optional. That includes every model in a group only the branch lists, even when an override sets its count.
+
+A model can't run if its program isn't on `PATH`, or if the trunk's `review.commands` has no command for it. wfctl already rejects a trunk that lists a model with no command, so a required model can only be in the second state when an override asks for it. That happens when the trunk drops the command after the override was approved.
 
 ## Trusted copy
 
-`rubric/` in the run's private report folder, with one folder per skill. It holds the installed package's skills, with each skill the trunk tracks replaced by the trunk's.
+`rubric/` in the run's private report folder, with one folder per skill. It holds each skill the installed package can supply, with each skill the trunk tracks replaced by the trunk's.
 
 1. The trunk tracks a skill when it has an entry at `.agents/skills/<skill>`. If it has none there, wfctl looks at `wfctl/agents/skills/<skill>`, where wfctl's own repository keeps its skills. The first one found is used.
 2. A skill is replaced as a whole. Files from two sources never mix inside one skill.
 3. Only regular files are copied. A symbolic link on the trunk is left out.
 4. `review start` refuses if the trunk tracks the rubric, or a skill its links lead to, as a symbolic link, or if that skill's `SKILL.md` is one. It also refuses if the trunk tracks the rubric's folder with no `SKILL.md`. It never uses the package's text in place of a skill the trunk tracks.
+
+### When the installed package can supply a skill
+
+Where the package is installed doesn't matter. wfctl reads two files that pip and uv write at install, and neither needs the network:
+
+1. `direct_url.json` says where wfctl was installed from, and whether the install is editable. An install from a package index has no such file.
+2. `RECORD` lists every installed file with its hash, including `direct_url.json`.
+
+wfctl checks these in order, and the first failure means the package can't supply the skill:
+
+| Check | Fails when |
+| --- | --- |
+| The metadata can be read | There's no metadata for the wfctl that's running, or `direct_url.json` isn't valid. For an install that isn't editable, also when `RECORD` is missing, one of the skill's files has no hash in it, or `direct_url.json` doesn't match its own hash there |
+| The package isn't source in the checkout | The install is editable, and the package's folder is inside the checkout under review |
+| The package wasn't built from the branch | The source is a folder or file inside the checkout, or a commit that this repository has and the trunk doesn't |
+| The files are the installed ones | One of the skill's files is missing or doesn't match its hash. An editable install skips this check, since `RECORD` doesn't list its files |
+
+Paths are compared after symbolic links are followed. "The checkout" is the worktree under review, so a package built from another worktree isn't built from this branch.
+
+wfctl hashes the same bytes it copies, so a file can't change between the check and the copy. For an install that isn't editable, it copies only the files `RECORD` lists, and an extra file is ignored. It skips `__pycache__`, since pip lists compiled files there with no hash.
+
+The checks run for each skill. One changed file stops a review only if the rubric leads to that skill and the trunk doesn't track it. wfctl's own repository tracks every skill, so no check can stop a review there.
+
+If the package fails, wfctl still reads which skills it ships, but only to choose the message. It never copies their text.
+
+**A changed file and an older version are different.** A changed file doesn't match its hash, and the review is refused. An older wfctl matches every hash, because those are the files its release shipped. wfctl accepts it, and `method.wfctl` in the run record already holds its version (T21 in `review-panel-from-trunk`).
 
 The hash is a SHA-256 over each file's path and content, in sorted order, after the links are rewritten.
 
@@ -52,19 +82,23 @@ The hash is a SHA-256 over each file's path and content, in sorted order, after 
 
 wfctl looks for two forms in every text file of a skill's folder:
 
-1. `.agents/skills/<name>`, with or without a path after it.
+1. `.agents/skills/<name>`, with or without a path after it. Nothing but `./` can come before it as part of the same path, so `/home/me/app/.agents/skills/clean-code/` isn't a link.
 2. A `../` path. wfctl resolves it from the folder of the file that holds it. It points to `<name>` when it lands inside the `<name>` folder directly under the skills folder, and `<name>` isn't the skill that holds the file.
 
 A name is lowercase letters, digits, and hyphens. That's why a bare `.agents/skills/` and a placeholder such as `.agents/skills/<skill>` aren't links.
 
-What happens next depends on whether the copy has a folder with that name:
+If the package ships the skill and can't supply it, and the trunk doesn't track it, any path to it is a link with no trusted copy, so `review start` refuses. Otherwise, what happens next depends on whether the copy has a folder with that name:
 
 | The copy | The path | Result |
 | --- | --- | --- |
-| Has the folder | Either form | It's a link, and wfctl follows it |
+| Has the folder, and the file the path names | Either form | It's a link, and wfctl follows it |
+| Has the folder without that file, and the worktree has the file | Either form | `review start` refuses, since only the worktree has the text |
+| Has the folder without that file, and the worktree doesn't have it either | Either form | wfctl follows the link to the skill and ignores the missing file |
 | Doesn't have it | `.agents/skills/<name>`, or a `../` path that ends in `<name>/SKILL.md` | It's a link with no trusted copy, so `review start` refuses |
 | Doesn't have it | Any other `../` path, and the worktree has `.agents/skills/<name>/` | The same refusal, since only the worktree has the text |
 | Doesn't have it | Any other `../` path, and the worktree has no such folder | It isn't a skill, so wfctl ignores it |
+
+A path that names only a skill's folder has no file to look for, so the first row covers it.
 
 For example, a shipped skill mentions `../../drawings/`, which is a folder for architecture drawings and not a skill. A path that lands outside the skills folder, such as `../../docs/rules.md`, is ignored too.
 

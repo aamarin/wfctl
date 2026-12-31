@@ -18,9 +18,9 @@ wfctl already reads the round limit and the reviewer commands from `main` for th
 
 ## Visualization
 
-![The trunk sets the minimum panel and the rubric, and a branch can only add to them.](https://raw.githubusercontent.com/aamarin/wfctl/9d778827c3c04800ebcbee441886f5758892036e/docs/architecture/drawings/review-panel-from-trunk-data-flow.svg)
+![The trunk sets the minimum panel and the rubric, and a branch can only add to them.](https://raw.githubusercontent.com/aamarin/wfctl/8089c0693fcd0627bf4a10d842b38ba0fcf71ab0/docs/architecture/drawings/review-panel-from-trunk-data-flow.svg)
 
-The codes are the threats in the proposed record, `review-panel-from-trunk`. In the table, `main` asks for two Claude reviewers unless the row says otherwise.
+The codes are the threats in the record `review-panel-from-trunk`. In the table, `main` asks for two Claude reviewers unless the row says otherwise.
 
 | Change | Today | Once this is done |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ The maintainer decided these on 2026-12-30:
 
 1. The minimum applies per model, not to the total.
 2. A branch can add reviewers and groups. `main`'s reviewers and the branch's added ones can't pass 20 in one group, and `review start` refuses if they do.
-3. The rubric's name and text come from `main`. If `main` doesn't track the skill, the text comes from the installed wfctl package, as long as that package is outside the worktree.
+3. The rubric's name and text come from `main`. If `main` doesn't track the skill, the text comes from the installed wfctl package, wherever it's installed. wfctl checks the package against the metadata pip and uv save at install, with no network access. The package can't supply the text if that metadata is missing or not valid, if a file changed after the install, if it's an editable install inside the checkout under review, or if it was built from the branch. `review start` then refuses unless `main` has the skill. The maintainer changed this on 2026-12-31. A branch can still choose an older wfctl. That isn't a changed install, and the PR diff and the run record show it.
 4. A branch can propose a rubric change, and its own review still uses the trusted copy.
 5. Overrides approved through `wfctl config review` keep working, including one that lowers a count.
 6. A required reviewer that can't run never counts toward the minimum. Only an approved override allows the smaller panel.
@@ -120,3 +120,6 @@ Refusals and records:
 ## Changes since filing
 
 2026-12-30: scope widened to the rubric's text, which takes over #1489, and to required reviewers that can't run. The line that kept rubric text out of scope is removed. Plugin rubrics run as unverified, and project instructions moved to #1491 (https://github.com/aamarin/wfctl/issues/1488#issuecomment-8235408417).
+
+2026-12-31: decision 3 changed. A normal wfctl install counts wherever it is, and wfctl checks it against its install metadata. Before, an install inside the worktree never counted ([the amended record](https://github.com/aamarin/wfctl/blob/8089c0693fcd0627bf4a10d842b38ba0fcf71ab0/docs/architecture/review-panel-from-trunk.md)).
+

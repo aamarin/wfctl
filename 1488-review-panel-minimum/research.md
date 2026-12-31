@@ -38,8 +38,10 @@ Read at 52e49a56 on 2026-12-30.
 
 ## R7: An invalid `review.rounds` on the trunk
 
-- **Decision**: `review_start_cmd` refuses when `trunk_rounds` returns a warning. `trunk_rounds` doesn't change.
-- **Rationale**: `wfctl status` and the round message also call it, and they should keep working while the user fixes the file.
+- **Decision**: once the groups are read, `review_start_cmd` refuses when `trunk_rounds` returns a warning, and prints the text of R7 in `contracts/cli.md`. `trunk_rounds` doesn't change.
+- **Why after the groups**: `trunk_rounds` returns a warning for three problems: a file it can't read, a `review` key that isn't an object, and an invalid `review.rounds`. Reading the groups already refuses the first two as R6, so only the third is left.
+- **Why not the warning's own text**: it ends with "wfctl uses the default of 4", which isn't true once the command refuses.
+- **Rationale**: `wfctl status` and the round message also call `trunk_rounds`, and they should keep working while the user fixes the file.
 
 ## R8: A clone with no trusted trunk
 
@@ -47,11 +49,12 @@ Read at 52e49a56 on 2026-12-30.
   1. There's no remote named `origin`.
   2. `origin` doesn't fetch every branch.
   3. The clone has no `origin/HEAD`.
-  4. The first ref `trunk_refs` returns isn't under `refs/remotes/origin/`.
-  5. Origin's default branch is the branch under review.
+  4. Origin's default branch is the branch under review.
+  5. The first ref `trunk_refs` returns isn't under `refs/remotes/origin/`.
+- **Why that order**: these are R1 to R5 in `contracts/cli.md`, which sets the order for every refusal. A clone can match both 4 and 5. Only the fix for 4 helps there, since the `trunk` setting that 5 points at is the branch's own.
 - **Rationale**: `review-commands-from-trunk` refuses when `refs/remotes/origin/<trunk>` is missing. `review_trunk` returns no `source` only in the first three cases, so checking `source` alone misses the last two. In a throwaway repository, each of those two read a local branch with no warning:
-  1. `main` declares `"trunk": "develop"`, and the clone has no `origin/develop`, so wfctl reads the local `develop`.
-  2. `origin/HEAD` names the pushed branch under review, and that branch's `wfctl.json` sets `trunk` to a local branch.
+  1. `origin/HEAD` names the pushed branch under review, and that branch's `wfctl.json` sets `trunk` to a local branch.
+  2. `main` declares `"trunk": "develop"`, and the clone has no `origin/develop`, so wfctl reads the local `develop`.
 - **Which branch**: the function compares origin's default branch with the branch Git has checked out and with the one wfctl resolved, since `WFCTL_BRANCH` can change only the second.
 - **A missing `origin`**: it gets its own message, because the commands that fix a narrow fetch or a missing `origin/HEAD` can't work without a remote.
 - **`trunk_allows`**: it keeps its own checks. Its messages are about the setting it reads, and it's off in the trunk's own checkout, where `review start` already refuses for a different reason.
@@ -95,4 +98,47 @@ Read at 52e49a56 on 2026-12-30.
   4. Six other `../` paths land outside the skills folder.
 - **Why follow links to the end**: the record says wfctl looks up each skill the rubric points to the same way. If wfctl checked only the first link, a second one could still lead to a skill only the worktree has, with no warning.
 - **Reading the worktree**: one row of the rule looks at whether the worktree has a folder. That can only add a refusal. If the folder isn't there, there's no text a reviewer could be sent to.
+- **A linked file the trusted skill doesn't have**: wfctl refuses when the worktree has the file, for the same reason. If the worktree doesn't have it either, the link is broken for everyone and wfctl ignores it.
 - **Alternatives considered**: refusing only for the rubric's own links and warning about the rest. The review would still run on text the agent can edit.
+
+## R14: When the installed wfctl can supply the rubric
+
+- **Decision**: a normal install counts wherever it is. wfctl checks it against the metadata pip and uv save at install, as `data-model.md` says. The maintainer decided this on 2026-12-31. It replaces the first version of `review-panel-from-trunk`, where a package inside the checkout never counted.
+- **Why not by location**: an agent on the maintainer's account can edit an install outside the checkout too. The old rule also stopped reviews in a project that installs wfctl in its own `.venv`, as the README's `pip` command can.
+- **Verified** on 2026-12-30 and 2026-12-31, in throwaway repositories. For the first table, we changed one packaged line on a branch of wfctl and installed that branch nine ways:
+
+| How it was installed | Has the branch's line | Files match their hashes | What the metadata gives as the source | Result under the rule |
+| --- | --- | --- | --- | --- |
+| `uv tool install .` | Yes | Yes | The checkout | Refused |
+| `uv pip install .` in the checkout's `.venv` | Yes | Yes | The checkout | Refused |
+| `pip install .` in the checkout's `.venv` | Yes | Yes | The checkout | Refused |
+| `uv tool install git+file://<checkout>@<branch>` | Yes | Yes | The branch's commit | Refused |
+| A wheel built into the checkout's `dist/` | Yes | Yes | The wheel, inside the checkout | Refused |
+| A project's path source, `vendor/wfctl` | Yes | Yes | A folder inside the checkout | Refused |
+| `uv run`, or a workspace member | Yes | No hashes | An editable folder inside the checkout | Refused |
+| A wheel built into a folder outside | Yes | Yes | That folder | Accepted (T22) |
+
+- **What the first table shows**: hashes alone can't find a package built from the branch, and the source in the metadata can. The last row is the only one that gets through. It takes two deliberate steps, and finding it would need a signature or a second copy, which the maintainer ruled out.
+- **Other installs we tried**, with wfctl 0.38.0:
+
+| Case | Result under the rule |
+| --- | --- |
+| A release installed with uv, pip, or `uv tool`, inside or outside the project | Accepted |
+| The branch-built tool, reviewing another repository | Accepted, since that repository's branch didn't build it |
+| One line added to an installed file | Refused, and names the file |
+| `RECORD` missing, or with no hashes | Refused |
+| `direct_url.json` that isn't valid | Refused |
+
+- **Cost**: the check took 41 to 63 ms over all 198 shipped files, and raised no error with network calls blocked.
+- **A trap with pip**: pip lists each compiled `.pyc` file with no hash. Our first version of the check refused every pip install for that reason, so the check skips `__pycache__`, and C74 has a pip-shaped install.
+- **The fix**: uv can share one file on disk between its cache and an install. After an edit, `uv pip install --reinstall-package`, `uv tool install --force`, and `uv tool install --reinstall` each put the changed file back. Adding `--no-cache` fixed it. One command, `uv pip install --reinstall-package wfctl --no-cache --python <python> <address>`, repaired an install in a uv `.venv`, a pip `.venv`, and a `uv tool` environment.
+- **When the project's settings name the folder**: `uv run` reinstalls wfctl from it, and the review is refused again. That's why the message has one more line for that case.
+- **A branch that chooses another version**: a project pinned v0.38.0 on `main`, and its branch pinned v0.37.0. The branch's `.venv` got 0.37.0. Every file matches its hash, since those are the files 0.37.0 shipped. This isn't a changed install, and the metadata can't show it. The PR diff shows the change to `pyproject.toml` and `uv.lock`, and `run.json` holds the version. A release from before this change has no check at all, so a warning in this release couldn't cover it.
+- **Predicted**: the refusals themselves. They need the new code, so C29 and C72 to C76 test them.
+- **PFMS**: not affected. Its README and its machine setup both install wfctl with `uv tool install`.
+- **wfctl's own repository**: not affected, since the trunk tracks all 50 skills.
+- **With #658**: this check covers accidents and what a branch can do through an ordinary install. An agent that changes a file and its hash gets past it (T23). #658 covers that agent through privilege separation.
+- **Alternatives considered**:
+  1. Accepting only an install outside the checkout. That was the first version.
+  2. Checking the hashes and not the source. A package built from the branch passes.
+  3. Signing the package, or downloading a second copy to compare. Either is a new distribution system, which the maintainer ruled out, and the check would need the network.

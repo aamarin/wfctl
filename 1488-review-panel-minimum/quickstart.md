@@ -1,6 +1,6 @@
 # Walkthroughs
 
-Run both with this branch's code, in throwaway repositories. Each needs an `origin` with a default branch.
+Run all three with this branch's code, in throwaway repositories. Each needs an `origin` with a default branch.
 
 ## A branch that asks for less
 
@@ -21,3 +21,11 @@ The default branch is `dev`, `wfctl.json` has no `review` key, and Git ignores `
 1. Run `wfctl install-skills`, commit on a branch, and start `security` and `code`. Three Claude reviewers run in each, with no new warning.
 2. Change one line of the installed `code-review` to stand in for an older version. The review still starts, and the warning names it.
 3. Set a branch override for two Claude reviewers on `opus`. The panel has two, with today's override warning.
+
+## wfctl installed inside the checkout
+
+This is the acceptance test for the predicted refusals in `research.md` R14. Use the consuming repository above, with no other wfctl on `PATH`. Until this branch merges, install from one of its commits wherever a message names the GitHub address.
+
+1. Create `.venv` in the checkout, and install wfctl into it with pip. Activate it, and start `code`. Three Claude reviewers run, on the package's rubric, with no new warning. Do the same with `uv pip install`.
+2. Add a line to the installed `code-review/SKILL.md` in `.venv`. Start `code` again. wfctl refuses, names the file, and gives the reinstall command. No run is written and no round is used. Run the command as printed, and the review starts.
+3. Clone wfctl into `vendor/wfctl`, and install it with `uv pip install ./vendor/wfctl`. `review start` refuses and names that folder. Run the printed command, and the review starts.
