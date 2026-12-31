@@ -14,7 +14,7 @@ import tempfile
 import zlib
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from itertools import takewhile
 from pathlib import Path
 from typing import Any
@@ -28,10 +28,6 @@ KEYS = (
     "wfctl_commit", "instructions", "scenario", "variant", "attempt", "planned", "start", "prompts",
     "model", "effort", "permission_mode", "allow", "caps", "objective", "claude_version",
 )
-
-# Why an attempt's evidence isn't whole. Nothing is judged from it, since a check
-# could read what's missing as something the agent didn't do.
-NOT_SET_UP, BROKE_OFF, NOT_WRITTEN = "not set up", "broke off", "not written"
 
 START = "start"
 REFUSED_SAVE = "refused-save"
@@ -353,7 +349,15 @@ class SavedAttempt:
         return _json(path) if path.exists() else None
 
     def digest(self) -> str:
-        return ""
+        """Identifies what the session left. A recheck adds steps, and an agent
+        adds recommendations, so neither is part of it."""
+        found = hashlib.sha256()
+        for path in sorted(path for path in self.folder.rglob("*") if path.is_file()):
+            name = path.relative_to(self.folder)
+            if name.parts[0] not in ("steps", "recommendations.jsonl"):
+                with path.open("rb") as file:
+                    found.update(f"{hashlib.file_digest(file, 'sha256').hexdigest()} {name}\0".encode("utf-8", "surrogateescape"))
+        return found.hexdigest()
 
     def steps(self) -> dict[str, list[dict[str, Any]]]:
         """What each check found, in order. Its number gives the order, since
@@ -747,25 +751,6 @@ class SavedRun:
     def planned(self) -> list[Planned]:
         return [Planned(**row) for row in self.record["planned"]]
 
-    def kept(self, planned: Planned) -> Mapping[str, Any] | None:
-        """What the record says of an attempt that started. A run saved before
-        #1432 says nothing."""
-        found: Mapping[str, Any] | None = self.record.get("attempts", {}).get(f"{planned.name}/{planned.attempt}")
-        return found
-
-    def save_started(self, planned: Planned) -> None:
-        """Written before the first session, so a run that's killed can't read
-        as one that cost nothing."""
-        self._keep(planned, {"started": datetime.now(timezone.utc).isoformat(timespec="seconds")})
-
-    def save_not_whole(self, planned: Planned, reason: str, cost: float | None) -> None:
-        self._keep(planned, {**(self.kept(planned) or {}), "reason": reason, "cost": cost})
-
-    def _keep(self, planned: Planned, kept: Mapping[str, Any]) -> None:
-        every = {**self.record.get("attempts", {}), f"{planned.name}/{planned.attempt}": kept}
-        self.record["attempts"] = every
-        _write_json(self.folder / "run.json", self.record)
-
     def folder_of(self, planned: Planned) -> Path:
         return self.folder / planned.name / str(planned.attempt)
 
@@ -836,8 +821,13 @@ def _json(path: Path) -> Any:
 
 
 def _write_json(path: Path, value: Any) -> None:
+    replace_text(path, json.dumps(value, indent=1) + "\n")
+
+
+def replace_text(path: Path, text: str) -> None:
+    """Write a file in one step, so a full disk or a kill leaves the earlier one whole."""
     partial = path.with_name(path.name + ".partial")
-    partial.write_text(json.dumps(value, indent=1) + "\n", encoding="utf-8")
+    partial.write_text(text, encoding="utf-8")
     partial.replace(path)
 
 

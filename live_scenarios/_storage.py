@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from live_scenarios import _record
 from live_scenarios._attempt import SavedRun
 from wfctl.core import (
     PrivateFolderRefused, open_private_folder, private_root, project_name, project_state_dir, record_checkout,
@@ -37,14 +38,15 @@ def open_root() -> Path:
     return _open(results_root())
 
 
-def create(name: str, record: Mapping[str, Any]) -> SavedRun:
+def create(name: str, plan: Mapping[str, Any], record: Mapping[str, Any]) -> SavedRun:
     """Start a run's folder. A run that exists is never replaced."""
     folder = open_root() / name
     try:
-        run = SavedRun.create(folder, record)
+        run = SavedRun.create(folder, plan)
         # A link inside the project's folder could lead out of it.
         _open(folder)
         record_checkout(CHECKOUT, folder, has_reports=False)
+        _record.save(run, record)
     except FileExistsError as error:
         raise NotKept(f"{folder} exists, and a run never replaces another one") from error
     except OSError as error:

@@ -14,9 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from live_scenarios._attempt import (
-    BROKE_OFF, NOT_SET_UP, NOT_WRITTEN, AttemptError, Planned, SavedAttempt, SavedRun, step_id,
-)
+from live_scenarios import _record
+from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRun, step_id
 from live_scenarios._look import BROKE, HAD, LOST, STOPS, because, look, shown as shown_call
 from live_scenarios._model import Check
 
@@ -35,9 +34,9 @@ INVALID = {
 }
 
 NOT_WHOLE = {
-    NOT_SET_UP: "its first session couldn't be set up",
-    BROKE_OFF: "part of its evidence was lost",
-    NOT_WRITTEN: "its evidence couldn't be written",
+    _record.NOT_SET_UP: "its first session couldn't be set up",
+    _record.BROKE_OFF: "part of its evidence was lost",
+    _record.NOT_WRITTEN: "its evidence couldn't be written",
 }
 
 _REFUSED_BY = {
@@ -173,8 +172,12 @@ def _with_new(attempt: SavedAttempt, seen: Iterable[Mapping[str, Any]], version:
 
 
 def save(attempt: SavedAttempt, seen: Iterable[Mapping[str, Any]], version: str) -> None:
+    _save_new(attempt, _with_new(attempt, seen, version))
+
+
+def _save_new(attempt: SavedAttempt, steps: Steps) -> None:
     saved = {(check, step["number"]) for check, own in attempt.steps().items() for step in own}
-    for check, own in _with_new(attempt, seen, version).items():
+    for check, own in steps.items():
         for step in own:
             if (check, step["number"]) not in saved:
                 attempt.save_step(check, step)
@@ -303,14 +306,13 @@ def judge(
 ) -> AttemptResult:
     """What one planned attempt shows, from its saved steps, or from
     those and what `checks` find in it now. `kept` is what the run's record
-    says of it, which is all there is once its folder is gone."""
+    says of it."""
     def not_run(reason: str, cost: Cost | None = None) -> AttemptResult:
         return AttemptResult(planned, NOT_RUN, (reason,), (), False, cost or _cost(attempt))
 
-    if attempt is None and kept is not None:
-        spent = kept.get("cost")
-        why = NOT_WHOLE[kept["reason"]] if "reason" in kept else "its evidence isn't here"
-        return not_run(f"it started, and {why}", Cost(unknown=1) if spent is None else Cost(spent))
+    if kept is not None and (attempt is None or kept["reason"] in NOT_WHOLE):
+        why = NOT_WHOLE.get(kept["reason"], "its evidence isn't here")
+        return not_run(f"it started, and {why}", Cost(unknown=1) if kept["costs"] is None else _sum(kept["costs"]))
     if attempt is None:
         return not_run(cannot_run or "it never started")
     outcome = attempt.outcome
@@ -343,8 +345,11 @@ def judge(
 def _cost(attempt: SavedAttempt | None) -> Cost:
     if attempt is None:
         return Cost()
-    saved = attempt.outcome["costs"] if attempt.outcome else [None for _ in attempt.sessions]
-    return Cost(sum(cost for cost in saved if cost is not None), saved.count(None))
+    return _sum(attempt.outcome["costs"] if attempt.outcome else [None for _ in attempt.sessions])
+
+
+def _sum(costs: Sequence[float | None]) -> Cost:
+    return Cost(sum(cost for cost in costs if cost is not None), costs.count(None))
 
 
 # The checks each variant has now, by its folder's name.
@@ -355,11 +360,13 @@ def judge_run(run: SavedRun, current: Current | None = None) -> list[AttemptResu
     """What each planned attempt shows, from its saved findings, or from what
     the `current` checks find in it. Neither one saves anything."""
     cannot = run.record["cannot_run"]
+    record = _record.load(run)
     results = []
     for planned in run.planned:
         try:
+            kept = _record.attempt_of(record, planned) if record else None
             checks = None if current is None else current.get(planned.name)
-            results.append(judge(planned, run.attempt(planned), cannot.get(planned.name), checks, run.kept(planned)))
+            results.append(judge(planned, run.attempt(planned), cannot.get(planned.name), checks, kept))
         except AttemptError as error:
             results.append(AttemptResult(
                 planned, NOT_RUN, (f"its files can't be read: {error}",), (), False, Cost(unknown=1),
@@ -563,19 +570,20 @@ def _pending(run: SavedRun, result: AttemptResult, check: CheckResult) -> list[s
     ]
 
 
-def check_again(run: SavedRun, current: Current) -> tuple[list[str], list[str]]:
+def check_again(run: SavedRun, current: Current, runner_commit: str) -> tuple[list[str], list[str]]:
     """Save what the current checks find in a saved run. Give each result that
-    changed, and each attempt that couldn't be read."""
+    changed, and each attempt that couldn't be checked."""
     before = judge_run(run)
     unread = []
     for planned in run.planned:
+        name = f"{planned.name}/{planned.attempt}"
         try:
-            attempt = run.attempt(planned)
-            outcome = attempt.outcome if attempt else None
-            if attempt and outcome and planned.name in current:
-                save(attempt, look(attempt, current[planned.name]), checks_hash())
+            if planned.name in current:
+                _check_one(run, planned, current[planned.name], runner_commit)
+        except _record.BadField as bad:
+            unread.append(f"{name}: {bad}, so its earlier results stay as they were")
         except AttemptError as error:
-            unread.append(f"{planned.name}/{planned.attempt} couldn't be checked again: {error}")
+            unread.append(f"{name} couldn't be checked again: {error}")
     changed = []
     for then, now in zip(before, judge_run(run), strict=True):
         earlier = {check.id: check.result for check in then.observed}
@@ -587,6 +595,24 @@ def check_again(run: SavedRun, current: Current) -> tuple[list[str], list[str]]:
             for check in dict.fromkeys([*earlier, *shown]) if earlier.get(check) != shown.get(check)
         ]
     return changed, unread
+
+
+def _check_one(run: SavedRun, planned: Planned, checks: Sequence[Check], runner_commit: str) -> None:
+    record = _record.load(run)
+    kept = _record.attempt_of(record, planned) if record else None
+    # Evidence that isn't whole is never judged.
+    if kept is not None and (kept["ended"] is None or kept["reason"] in NOT_WHOLE):
+        return
+    attempt = run.attempt(planned)
+    if attempt is None or not attempt.outcome:
+        return
+    steps = _with_new(attempt, look(attempt, checks), checks_hash())
+    # The record is checked before anything is saved, so the two never disagree.
+    if record and kept and kept["reason"] is None:
+        record = _record.looked_again(record, planned, steps=steps, runner_commit=runner_commit)
+    _save_new(attempt, steps)
+    if record:
+        _record.save(run, record)
 
 
 # Two attempts are the same setup only when they share all of these.

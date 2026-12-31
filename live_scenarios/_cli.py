@@ -10,7 +10,7 @@ import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from live_scenarios import _results, _runner, _storage
+from live_scenarios import _record, _results, _runner, _storage
 from live_scenarios._attempt import AttemptError, SavedRun
 from live_scenarios._model import Check, validate
 from live_scenarios._runner import Prepared, RunStopped, Target
@@ -106,7 +106,7 @@ def _recheck(name: str) -> int:
     with _storage.held(folder):
         # Read again, since a run can have ended after the first time.
         run = SavedRun(folder)
-        changed, unread = _results.check_again(run, _current())
+        changed, unread = _results.check_again(run, _current(), _runner.resolve("HEAD"))
     print("\n".join([*unread, *(changed or ([] if unread else ["No result changed."])), ""]))
     print(_results.report(run))
     _summarize(run)
@@ -182,6 +182,12 @@ def _run(args: argparse.Namespace) -> int:
     selected, others = _targets(args.targets)
     validate(SCENARIOS)
     _runner.check_caps(selected)
+    # A run's record couldn't hold another one, so its results would be lost.
+    if not _record.can_hold("model", args.model):
+        raise RunStopped("--model needs a full name: claude- and then small letters, digits, and hyphens, "
+                         "up to 64 characters in all")
+    if not _record.can_hold("effort", args.effort):
+        raise RunStopped(f"--effort needs one of: {', '.join(_record.EFFORTS)}")
     for program, why in _PROGRAMS.items():
         if shutil.which(program) is None:
             raise RunStopped(f"{program} isn't installed. {why}")
@@ -205,10 +211,10 @@ def _run(args: argparse.Namespace) -> int:
         if not args.start:
             return 0
         _runner.grant(ready, tested)
-        run = _start(selected, others, cannot, commit, args)
+        run = _start(selected, others, ready, cannot, commit, args)
         cleanup = _runner.Cleanup(work)
         with _storage.held(run.folder):
-            _runner.run(ready, run, _runner.Settings(args.model, args.effort), _say)
+            recorded = _runner.run(ready, run, _runner.Settings(args.model, args.effort), _say)
     finally:
         tempfile.tempdir = before
         if cleanup is None:
@@ -219,7 +225,7 @@ def _run(args: argparse.Namespace) -> int:
     _summarize(run, new=True)
     _say("\n".join(_results.report_end(run, results)))
     _say(f"Results: {run.folder}")
-    return _results.exit_code(results)
+    return _results.exit_code(results) if recorded else 2
 
 
 def _say(text: str) -> None:
@@ -228,11 +234,11 @@ def _say(text: str) -> None:
 
 
 def _start(
-    selected: Sequence[Target], others: Sequence[Target], cannot: Mapping[str, str], commit: str,
-    args: argparse.Namespace,
+    selected: Sequence[Target], others: Sequence[Target], ready: Sequence[Prepared], cannot: Mapping[str, str],
+    commit: str, args: argparse.Namespace,
 ) -> SavedRun:
     summary = summary_path()
-    return _storage.create(_runner.run_name(commit), {
+    plan = {
         "commit": commit, "model": args.model, "effort": args.effort,
         "summary": str(summary) if summary else None,
         "planned": [
@@ -240,7 +246,13 @@ def _start(
             for target in selected for attempt in range(1, args.repeat + 1)
         ],
         "not_selected": [target.name for target in others], "cannot_run": dict(cannot),
-    })
+    }
+    version = _runner.agent_version(ready[0].repository) if ready else None
+    try:
+        record = _record.new(plan, _runner.resolve("HEAD"), version)
+    except _record.RecordRefused as refused:
+        raise RunStopped(f"this run can't be recorded: {refused}") from refused
+    return _storage.create(_runner.run_name(commit), plan, record)
 
 
 def _plan(

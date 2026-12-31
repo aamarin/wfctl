@@ -4,6 +4,7 @@ This is the only module that starts `claude`.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -24,10 +25,10 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, TextIO
 
-from live_scenarios import _look, _results
+from live_scenarios import _look, _record, _results
 from live_scenarios._actions import simple_commands
 from live_scenarios._attempt import (
-    BROKE_OFF, NOT_SET_UP, NOT_WRITTEN, PUBLISHED, REFUSED_SAVE, AttemptError, Planned, SavedAttempt, SavedRun, ToolCall,
+    PUBLISHED, REFUSED_SAVE, AttemptError, Planned, SavedAttempt, SavedRun, ToolCall,
     blob_id, changed_files, installed_files, never_ran,
 )
 from live_scenarios._login import LoginUnreadable, NoLogin, session_token
@@ -278,9 +279,9 @@ def run_name(commit: str) -> str:
 
 def run(
     ready: Sequence[Prepared], run: SavedRun, settings: Settings, say: Callable[[str], None],
-) -> None:
+) -> bool:
     """Run each attempt in order, and say a scenario's result once its last one
-    ends."""
+    ends. Says whether the record holds every attempt that ran."""
     last = {planned.scenario: planned for planned in run.planned}
     stop = _Stop()
     with stop.listening():
@@ -293,6 +294,17 @@ def run(
                 say("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
             if stopped:
                 break
+    try:
+        return not _record.never_ended(_recorded(run))
+    except AttemptError:
+        return False
+
+
+def _recorded(run: SavedRun) -> _record.Record:
+    record = _record.load(run)
+    if record is None:
+        raise AttemptError(f"{run.folder} has no record.json")
+    return record
 
 
 def cannot_start() -> str | None:
@@ -312,42 +324,82 @@ def _keep(
 
     An error's text can quote a file of the attempt, so nothing here prints one."""
     name, folder = one.target.name, run.folder_of(planned)
-    problem = cannot_start()
-    if problem is None:
-        try:
-            run.save_started(planned)
-        except OSError:
-            problem = f"{run.folder / 'run.json'} can't be written"
+    problem = cannot_start() or _save_start(one, planned, run)
     if problem is not None:
         say(f"The run stopped before {name}, attempt {planned.attempt}: {problem}")
         return True
     costs: list[float | None] = []
-    reason, stops = None, False
+    reason, stops, digest = None, False, None
+    outcome: Mapping[str, Any] = {}
+    steps: _results.Steps = {}
     try:
         attempt, stops = _attempt(one, planned, run, settings, stop, costs)
-        _check(attempt, one, say)
+        outcome, digest = attempt.outcome or {}, attempt.digest()
+        steps = _check(attempt, one, say)
     except _NotSetUp:
-        reason = NOT_SET_UP
+        reason = _record.NOT_SET_UP
     except OSError:
-        reason = NOT_WRITTEN
+        reason = _record.NOT_WRITTEN
     except Exception:
-        reason = BROKE_OFF
+        reason = _record.BROKE_OFF
+    cost = _total(costs)
+    spent = "unknown" if cost is None else f"${cost:.2f}"
     if reason is not None:
-        cost = _total(costs)
-        with suppress(OSError):
-            run.save_not_whole(planned, reason, cost)
-        say(f"{name} doesn't count: {_results.NOT_WHOLE[reason]}. Cost: {'unknown' if cost is None else f'${cost:.2f}'}. "
-            f"What was saved is in {folder}")
+        say(f"{name} doesn't count: {_results.NOT_WHOLE[reason]}. Cost: {spent}. What was saved is in {folder}")
+    try:
+        record = _recorded(run)
+        if reason is None:
+            try:
+                record = _record.ended(
+                    record, planned, at=_record_time(), digest=str(digest), outcome=outcome, steps=steps,
+                    runner_commit=record["runner_commit"])
+            except _record.BadField as bad:
+                say(f"{name}: {bad}, so only its cost was recorded. The evidence is in {folder}")
+                reason = _record.BAD_FIELD
+        if reason is not None:
+            record = _record.without_results(
+                record, planned, at=_record_time(), digest=digest, reason=reason, costs=costs)
+        _record.save(run, record)
+    except (OSError, AttemptError):
+        say(f"The record of {name} couldn't be written, so no later attempt starts. This attempt cost {spent}")
+        stops = True
     delete(one.repository.root)
     return stops
 
 
-def _check(attempt: SavedAttempt, one: Prepared, say: Callable[[str], None]) -> None:
+def _save_start(one: Prepared, planned: Planned, run: SavedRun) -> str | None:
+    """Written before the first session, so a run that's killed can't read as one
+    that cost nothing. Gives the reason when it can't be written."""
+    given = identity(one)
+    instructions = None
+    # `_attempt` finds the same problem, and says that nothing was set up.
+    with suppress(Exception):
+        instructions = _instructions(one.repository).removeprefix("sha256:")
+    try:
+        _record.save(run, _record.started(
+            _recorded(run), planned, at=_record_time(), start=one.start, prompts=_hash_of(given["prompts"]),
+            allow=_hash_of(given["allow"]), instructions=instructions, permission_mode=PERMISSION_MODE))
+    except (OSError, AttemptError):
+        return f"{run.folder / 'record.json'} can't be written"
+    return None
+
+
+def _hash_of(texts: Sequence[str]) -> str:
+    return hashlib.sha256(json.dumps(texts).encode()).hexdigest()
+
+
+def _record_time() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+
+
+def _check(attempt: SavedAttempt, one: Prepared, say: Callable[[str], None]) -> _results.Steps:
     # The attempt is saved by now, so `recheck` can judge it later.
     try:
         _results.save(attempt, _look.look(attempt, one.target.variant.checks), _results.checks_hash())
+        return attempt.steps()
     except AttemptError:
         say(f"{one.target.name}'s checks couldn't run")
+        return {}
 
 
 def _total(costs: Sequence[float | None]) -> float | None:
@@ -530,7 +582,7 @@ def _attempt(
             "caps": [session.cap for session in sessions],
             "objective": {"place": objective.place, "where": objective.where,
                           "sentence": objective.sentence, "found": one.objective_found},
-            "claude_version": _agent_version(repository),
+            "claude_version": agent_version(repository),
         })
         _save_state(attempt, "start", repository, ())
     if one.invalid:
@@ -599,7 +651,7 @@ def _instructions(repository: Repository) -> str:
     return f"sha256:{manifest['base']['content_hash']}"
 
 
-def _agent_version(repository: Repository) -> str | None:
+def agent_version(repository: Repository) -> str | None:
     try:
         return repository.run("claude", "--version").stdout.strip()
     except FileNotFoundError:

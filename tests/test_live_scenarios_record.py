@@ -324,7 +324,7 @@ def test_a_reader_refuses_a_field_that_is_extra_or_missing(where: str) -> None:
 
 
 @pytest.mark.parametrize("attempt", [
-    {**NOT_ENDED, "ended": AT}, {**NOT_ENDED, "costs": [0.25]}, {**NOT_ENDED, "findings": [FOUND]}, {**ENDED, "digest": None},
+    {**NOT_ENDED, "ended": AT}, {**NOT_ENDED, "costs": [0.25]}, {**NOT_ENDED, "costs": []}, {**NOT_ENDED, "findings": [FOUND]}, {**ENDED, "digest": None},
     {**ENDED, "ended": None}, {**BAD, "finished": True}, {**BAD, "findings": [FOUND]}, {**BAD, "digest": None}])
 def test_a_reader_refuses_an_attempt_that_half_ended(attempt: dict[str, Any]) -> None:
     """(C9)"""
