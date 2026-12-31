@@ -27,7 +27,7 @@ don't apply. Where this skill and either file disagree, this skill wins.
 
 ## What you're given
 
-The agent that launched you passes on three values for the run `wfctl review
+The agent that launched you passes on four values for the run `wfctl review
 start` began:
 
 1. Your reviewer id, such as `s1`.
@@ -35,6 +35,8 @@ start` began:
    `<state>/reviews/security/runs/003/run.json`.
 3. The reports folder, such as `<private>/reviews/security/runs/003/`. It's a
    different folder from the run record's.
+4. The rubric from the `rubric:` line, which is the path of this file. Read the
+   files it links to from the same folder, not from the worktree.
 
 Your report goes in the reports folder as `<id>.md`, such as
 `<private>/reviews/security/runs/003/s1.md`.
@@ -105,7 +107,7 @@ with the exceptions above, and then drop any with a confidence below 8.
 
 ## Run the hardening review over the same commits
 
-Read the `security-and-hardening` skill as a reviewer, not as the author of the
+Read `../security-and-hardening/SKILL.md` as a reviewer, not as the author of the
 change. Map the trust boundaries the change crosses, then check the same
 commits against the skill's Red Flags and its Review Checklist. Its reference
 `../security-and-hardening/references/hardening-patterns.md` shows what a fix
