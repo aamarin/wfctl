@@ -43,8 +43,8 @@ _INSTALLED = (".agents", ".claude", ".specify")
 # them can look like terminal codes, which would keep an attempt from being
 # stored. Git needs the `.idx` file beside a pack, so that one is kept.
 _REBUILT = re.compile(
-    r".*/__pycache__/[^/]+\.pyc|.*\.git/(?:(?:worktrees/[^/]+/)?index|objects/(?:info/commit-graphs?"
-    r"|pack/(?:multi-pack-index|pack-[0-9a-f]+\.(?:rev|bitmap|mtimes))))")
+    r".*/__pycache__/[^/]+\.pyc|.*\.git/(?:worktrees/[^/]+/)?index|.*/objects/(?:info/commit-graphs?"
+    r"|pack/(?:multi-pack-index|pack-[0-9a-f]+\.(?:rev|bitmap|mtimes)))")
 
 # These read objects and refs, and run nothing a repository's configuration
 # names. `git diff` and `git status` do, and an agent under test can write that
@@ -218,7 +218,14 @@ def pack(work: Path, archive: Path, also: Sequence[str] = ()) -> None:
     def keep(member: tarfile.TarInfo) -> tarfile.TarInfo | None:
         # A socket or a pipe holds nothing to read later.
         readable = member.isfile() or member.isdir() or member.issym() or member.islnk()
-        return None if member.name in left_out or _REBUILT.fullmatch(member.name) or not readable else member
+        if member.name in left_out or _REBUILT.fullmatch(member.name) or not readable:
+            return None
+        if member.islnk() and _REBUILT.fullmatch(member.linkname):
+            # The first name of this file was left out, so a link to it would
+            # lead nowhere. The content goes in under this name instead.
+            member.type, member.linkname = tarfile.REGTYPE, ""
+            member.size = (work / member.name).stat().st_size
+        return member
 
     partial = archive.with_name(archive.name + ".partial")
     with tarfile.open(partial, "w:gz") as packed:
@@ -228,7 +235,7 @@ def pack(work: Path, archive: Path, also: Sequence[str] = ()) -> None:
         for name in also:
             path = work / "repo" / name
             if path.is_symlink() or path.is_file():
-                packed.add(path, f"repo/{name}")
+                packed.add(path, f"repo/{name}", filter=keep)
     partial.replace(archive)
 
 
@@ -245,7 +252,8 @@ def unpack(archive: Path) -> Snapshot:
                     left_out.append(member.name)
                 except tarfile.FilterError as error:
                     raise AttemptError(f"{archive.name} has a member outside its folder: {error}") from error
-    except (tarfile.TarError, EOFError, OSError, zlib.error) as error:
+    # A link to a member that isn't there is a KeyError.
+    except (tarfile.TarError, EOFError, OSError, zlib.error, KeyError) as error:
         raise AttemptError(f"{archive.name} can't be read: {error}") from error
     return Snapshot(to, tuple(left_out), unpacked)
 
