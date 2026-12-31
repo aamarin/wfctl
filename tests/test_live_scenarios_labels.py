@@ -183,7 +183,8 @@ def test_a_recheck_saves_a_quote_that_was_deleted(here: Saved) -> None:
     quote.unlink()
     record = (run.folder / "record.json").read_text()
     here.says("recheck", BEFORE)
-    assert json.loads(quote.read_text()) == json.loads(saved_before)
+    # The record says when the check looked, and saving the quote again isn't another look.
+    assert json.loads(quote.read_text()) == {**json.loads(saved_before), "at": OLD}
     assert (run.folder / "record.json").read_text() == record
 
 
