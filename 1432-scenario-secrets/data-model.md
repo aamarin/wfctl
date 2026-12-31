@@ -26,7 +26,7 @@ For the run:
 | wfctl commit, runner commit | 40 hexadecimal characters |
 | Model asked for | `claude-` and then small letters, digits, and hyphens, up to 64 characters in all |
 | Effort | A name from a list |
-| Claude Code version | Three numbers, read before the session starts |
+| Claude Code version | Three numbers, read before the first session, or none when `claude --version` doesn't give them |
 | Why a variant can't run | A name from a list, with no detail |
 
 For each attempt:
@@ -35,7 +35,8 @@ For each attempt:
 | --- | --- | --- |
 | Attempt | A whole number | No |
 | Started | A time from the runner's clock | No |
-| Starting repository, prompts, allowed tools, installed instructions | A SHA-256 the runner computed | No |
+| Starting repository, prompts, allowed tools | A SHA-256 the runner computed | No |
+| Installed instructions | A SHA-256 that `install-skills` recorded, or none when it can't be read. The attempt then ends as `not set up` | No |
 | Permission mode | A name from a list | No |
 | Ended | A time from the runner's clock | Yes |
 | Evidence digest | A SHA-256 the runner computed | Yes |
@@ -59,7 +60,11 @@ For each time a check looked and found something new:
 
 These are all the values that `judge`, `result_of`, and `compare` in `_results.py` read, apart from text. "Looks for finished work" matters when an attempt's last command was refused. Such an attempt passes only if each check that looks for work passed.
 
-The fields that are empty until an attempt ends are all empty or all filled. A reader refuses any other mix.
+The fields that are empty until an attempt ends are all empty or all filled. The one exception is an attempt that ended with a reason from "Why an attempt has no full evidence". It has its start and end times, its reason, and its costs, and no results. With `bad field` it also has its evidence digest. With the other three, the digest is there when the evidence can be read. A reader refuses any other mix.
+
+A variant or a check is written only if its name is on the list in `_record.py`. A reader also takes a name that isn't on the list, if it's made of small letters, digits, and hyphens, starts with a letter, and has up to 40 characters. A recheck keeps the results of such a check exactly as they were.
+
+A reader also refuses a record that isn't written exactly the way wfctl writes it, since a field given twice, or a number with extra digits, could hold data.
 
 A cost is rounded because a program in a session can write to Claude Code's output, and a cost with 17 digits could hold data.
 

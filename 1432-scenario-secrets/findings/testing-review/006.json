@@ -299,7 +299,17 @@
       "finding": "TR-042",
       "severity": "major",
       "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1432"
+      },
+      "summary": "The maintainer moved it into the implementation tasks as a required test or rule (2026-12-31).",
       "material": "yes",
+      "requirement": "FR-022",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives only the change to the plan and test plan and another plan review. The finding is a required test or rule in the implementation tasks.",
       "material_of": "3307cee8055b4a03a762ebc0bdd54dbe40b53132"
     },
     {
@@ -307,7 +317,17 @@
       "finding": "TR-043",
       "severity": "major",
       "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1432"
+      },
+      "summary": "The maintainer moved it into the implementation tasks as a required test or rule (2026-12-31).",
       "material": "yes",
+      "requirement": "FR-009",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives only the change to the plan and test plan and another plan review. The finding is a required test or rule in the implementation tasks.",
       "material_of": "875addc1c4d9c077ee2abb771c29f561e28ce1f4"
     },
     {
@@ -315,7 +335,17 @@
       "finding": "TR-044",
       "severity": "major",
       "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1432"
+      },
+      "summary": "The maintainer moved it into the implementation tasks as a required test or rule (2026-12-31).",
       "material": "yes",
+      "requirement": "FR-018",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives only the change to the plan and test plan and another plan review. The finding is a required test or rule in the implementation tasks.",
       "material_of": "b2034317dca1002ef2670c1b1e98d31cb79f1a9d"
     },
     {
@@ -323,7 +353,17 @@
       "finding": "TR-045",
       "severity": "major",
       "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1432"
+      },
+      "summary": "The maintainer moved it into the implementation tasks as a required test or rule (2026-12-31).",
       "material": "yes",
+      "requirement": "FR-025",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives only the change to the plan and test plan and another plan review. The finding is a required test or rule in the implementation tasks.",
       "material_of": "5ac13cb462bbd56fc4c56bbfbdebefb416052f84"
     },
     {
@@ -331,7 +371,17 @@
       "finding": "TR-046",
       "severity": "major",
       "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1432"
+      },
+      "summary": "The maintainer moved it into the implementation tasks as a required test or rule (2026-12-31).",
       "material": "yes",
+      "requirement": "FR-026",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives only the change to the plan and test plan and another plan review. The finding is a required test or rule in the implementation tasks.",
       "material_of": "6cb2c80ec46542a86867e1787f8087b044915715"
     },
     {
@@ -339,7 +389,17 @@
       "finding": "TR-047",
       "severity": "major",
       "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1432"
+      },
+      "summary": "The maintainer moved it into the implementation tasks as a required test or rule (2026-12-31).",
       "material": "yes",
+      "requirement": "FR-023",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives only the change to the plan and test plan and another plan review. The finding is a required test or rule in the implementation tasks.",
       "material_of": "9d6f778b1f5eccf53578e069e81f76aa03dad8cb"
     },
     {
@@ -347,7 +407,17 @@
       "finding": "TR-048",
       "severity": "major",
       "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1432"
+      },
+      "summary": "The maintainer moved it into the implementation tasks as a required test or rule (2026-12-31).",
       "material": "yes",
+      "requirement": "FR-018",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives only the change to the plan and test plan and another plan review. The finding is a required test or rule in the implementation tasks.",
       "material_of": "e61d539524a0d45fef56588b8ffd5ebafb5e9088"
     },
     {
@@ -355,7 +425,17 @@
       "finding": "TR-049",
       "severity": "minor",
       "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1432"
+      },
+      "summary": "The maintainer moved it into the implementation tasks as a required test or rule (2026-12-31).",
       "material": "no",
+      "requirement": "FR-027",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives only the change to the plan and test plan and another plan review. The finding is a required test or rule in the implementation tasks.",
       "material_of": "45c3e9b10e62ce66e621b861db5e9f8ad25006ae"
     },
     {
@@ -363,7 +443,17 @@
       "finding": "TR-050",
       "severity": "minor",
       "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1432"
+      },
+      "summary": "The maintainer moved it into the implementation tasks as a required test or rule (2026-12-31).",
       "material": "no",
+      "requirement": "FR-020",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives only the change to the plan and test plan and another plan review. The finding is a required test or rule in the implementation tasks.",
       "material_of": "e6fb5c667b264fb671124ab1db347cd026f415ff"
     },
     {
@@ -371,7 +461,17 @@
       "finding": "TR-051",
       "severity": "minor",
       "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#1432"
+      },
+      "summary": "The maintainer moved it into the implementation tasks as a required test or rule (2026-12-31).",
       "material": "yes",
+      "requirement": "FR-020",
+      "decides": "maintainer",
+      "decision": "waive-obligation",
+      "decision_scope": "Waives only the change to the plan and test plan and another plan review. The finding is a required test or rule in the implementation tasks.",
       "material_of": "2d61670b09c2cc0c3015ad07c9b2d33e71a2ed15"
     }
   ]

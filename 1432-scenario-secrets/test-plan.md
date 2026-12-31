@@ -189,10 +189,78 @@ None.
 
 ## Implementation
 
-Nothing here is implemented yet. The evidence for the first design is in this file's earlier versions on `specs-trunk`.
+The evidence for the first design is in this file's earlier versions on `specs-trunk`.
+
+| Case | Before the code | After |
+| --- | --- | --- |
+| C1, C23, C37 | They already held | passes at 62ae709e |
+| C2, evidence stays in the private folder | failed at 169e08f4: `assert []` | passes at 90451b3e |
+| C3 | failed at 169e08f4: `assert 0 == 2` | passes at 90451b3e |
+| C4 | failed at 169e08f4: `assert []` | passes at 90451b3e |
+| C5 | failed at 169e08f4: `assert 0 == 1` | passes at 90451b3e |
+| C6 | failed at 7a6da6ff: `assert (0 == 1)` | passes at 62ae709e |
+| C7 | failed at 2cbd1774: `assert 'zq…' == None` | passes at e0add4f9 |
+| C8, C9 | failed at 2cbd1774: `DID NOT RAISE RecordRefused` | passes at e0add4f9 |
+| C21, during a session, between sessions, and during a check | failed at 7a6da6ff: `assert (0 == 1)` | passes at 62ae709e |
+| C21, while the record is written and during the deletion, with C22 and A1 | failed at 7af1f84f, with the tests of 27fc8b23: `assert (2 == 2 and …)`, the report doesn't say that the attempt started and never ended | passes at 881d0650 |
+| A kill during setup, which T121 found | failed at 27fc8b23: `assert [PosixPath('…')] == []` | passes at a6f3536f |
+| C29, with A2 | failed at 2cbd1774: `assert "5:main: \`answers\` isn't a value the record can hold…" in […]` | passes at e0add4f9 |
+| C32 | failed at 2cbd1774: `AssertionError: the run has no record` | passes at e0add4f9 |
+| C33 | failed at 2cbd1774: `assert 0 == 2` | passes at e0add4f9 |
+| C34 and A5, the record is read | failed at 2cbd1774: `DID NOT RAISE RecordRefused` | passes at e0add4f9 |
+| C35 | It can't fail first, since the lists were written from the current names | passes at e0add4f9 |
+| C38, with A12 | failed at 2cbd1774: `assert False`, the run has no record | passes at e0add4f9 |
+| C39, a recheck of a run that's still going | failed at 169e08f4: `assert 0 == 2` | passes at 90451b3e |
+| C40, C43 | They already held | passes at 90451b3e |
+| C42 | failed at 2cbd1774: `assert 0 == 2` | passes at e0add4f9 |
+| C2, what reaches the private repository | failed at 6de0eb1d: `assert [] == ['….json']` | passes at 3ed407bb |
+| C10 | failed at 6de0eb1d: the last line isn't `Sent 1 record…` | passes at 3ed407bb |
+| C11, C12 | failed at 6de0eb1d: `assert (False)`, no line says that the record stays | passes at 3ed407bb |
+| C13 | failed at 6de0eb1d: `assert ('The next run or recheck sends it' in …)` | passes at 3ed407bb |
+| C14 | failed at 6de0eb1d: `assert (False)`, the summary has a cost | passes at 3ed407bb |
+| C15, with A11 and other evidence | failed at 6de0eb1d: `assert [] == ['The private…']` | passes at 3ed407bb |
+| C30 | failed at 6de0eb1d: `assert ('unset' == 'refused')` | passes at 3ed407bb |
+| C31 | failed at 6de0eb1d: `assert ('Sent 1 record' in …)` | passes at 3ed407bb |
+| C36, with A6 and A9 | failed at 6de0eb1d: the plan doesn't have the line | passes at 3ed407bb |
+| C39, a run that's still going isn't sent | failed at 6de0eb1d: `assert [] == ['20270101T00…']` | passes at 3ed407bb |
+| C44, with A12 | failed at 6de0eb1d: the last lines aren't the contract's | passes at 3ed407bb |
+| A2, the run is sent with its other results | failed at 6de0eb1d: `assert [] == ['….json']` | passes at 3ed407bb |
+| A11, a recheck keeps a result it doesn't recognize | failed at 2cbd1774: `assert False`, the run has no record | passes at e0add4f9 |
+| C16 | failed at 7af1f84f: the record had a second reason and `['pass', 'not run'] == ['pass', 'pass']` | passes at 881d0650 |
+| C17 | failed at 7af1f84f: `assert 2 == 1` | passes at 881d0650 |
+| C18 | failed at 7af1f84f: `assert ('5-main, attempt 1: fail (evidence changed, …)' in …)` | passes at 881d0650 |
+| C19 | failed at 7af1f84f: the first lines have no label | passes at 881d0650 |
+| C20 | failed at 7af1f84f: `assert 2 == 1` | passes at 881d0650 |
+| C26 | failed at 7af1f84f: `assert ('… pass (checked again here)' in …)` | passes at 881d0650 |
+| C27 | failed at 7af1f84f: `assert (2 == 1)` | passes at 881d0650 |
+| C28 | failed at 7af1f84f: `assert (0 == 2)` | passes at 881d0650 |
+| C34 and A5, what a report says | failed at 7af1f84f: `assert "this version doesn't know 1 of its checks…" in …`, and `assert 2 == 0` for a variant | passes at 881d0650 |
+| C41 | failed at 7af1f84f: `assert 2 == 0`, a check unpacked outside the private folder | passes at 881d0650 |
+| A3 | failed at 7af1f84f: `assert (0 == 0 and …)`, the newer version was compared | passes at 881d0650 |
+| A4 | failed at 7af1f84f: `assert (2 == 1)` | passes at 881d0650 |
+| A7 | failed at 7af1f84f: the warning has the versions in another form | passes at 881d0650 |
+| A8 | failed at 7af1f84f: the report has no line about it | passes at 881d0650 |
+| A13 | failed at 7af1f84f: `assert '… has no result from the checks that both runs have' in …` | passes at 881d0650 |
 
 ### What still holds from the first design
 
-1. **Kills:** on 2026-12-30, we killed the runner 30 times at random moments. Each time, every program and temporary file was gone within 4 seconds. T121 repeats this.
+1. **Kills:** on 2026-12-31, we killed the runner 30 times at random moments of a run that was still going (SC-003). Each time, every program and temporary file was gone within 2.3 seconds, and the evidence stayed. The first try left temporary files after 3 early kills, before any session or login existed. a6f3536f fixed that, and the 30 kills are from after it.
 2. **A real login in a test run:** on 2026-12-30, the older runner tests ran with the new runner before they had a made-up login. The runner gave the maintainer's short-lived token to the stand-in `claude`, which wrote its environment to a file in pytest's temporary folder. That folder was private to the maintainer's account and was already deleted when we looked. As far as we can tell, the token never left the machine, and we can't prove that nobody read it. Every live scenario test now gets a made-up login and home folder, and two tests check it. Those tests stay.
 3. **An exception to the testing policy:** 6320f723 has its failing tests and its fixes in one commit. The code it fixed is deleted, but the commit stays in the branch, so the PR body still names it.
+
+### The walkthrough and what stays open
+
+1. **C24:** on 2026-12-31, we read the README against FR-024 and the threat model in `scenario-evidence-stays-local`. Each point has its text under "Where a run is kept". The command for deleting evidence removed only the attempts of a made-up run, and kept `run.json`, `record.json`, and `.lock`.
+2. **C25 is open.** Only a real session can show that Claude Code works with the listed variables, the empty home folder, and the short-lived token. It needs the maintainer's yes, and the PR body says so.
+
+### Gap analysis
+
+On 2026-12-31, we read the branch coverage of the changed lines in `live_scenarios/` and `wfctl/` against the diff. The tests added at 469b6ab0 cover these guards, which already held:
+
+1. A copy in the private repository that's for another run, has another plan, or has a format this version can't read stays as it is.
+2. A record that has one variant twice is refused.
+3. An attempt with a bad value keeps its cost and reason once its evidence is deleted.
+4. Changed evidence takes no recommendation, and a damaged file of recommendations changes no result.
+5. Two dates of one model aren't compared, and a comparison says that it left a variant out.
+
+The lines still not covered print or raise an error when something outside the runner fails, such as a private folder that can't be made. We left those out, since each one only passes the error on.
