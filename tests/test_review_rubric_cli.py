@@ -682,7 +682,7 @@ def test_no_spelling_of_the_folder_leads_out_of_the_copy(tmp_path: Path, repo: P
     spelling it misread kept its path to the branch's text, and reading `résumé`
     as a skill called `r` refused a rubric that `main` tracks in full."""
     names = ("résumé/SKILL.md", "my\\_rules/SKILL.md", "my rules/more.md", "my%20rules/more.md",
-             "名前", "$NAME/SKILL.md")
+             "名前", "$NAME/SKILL.md", "./my/SKILL.md", ".hidden/more.md", "[a-z]*", "'my'")
     forms = ("{}", "**Follow {}**", "[x](<{}>)", "请阅读{}的内容", "{0}と{0}", "é{}é",
              "$ROOT/{}", "/srv/app/{}")
     text = "".join(
