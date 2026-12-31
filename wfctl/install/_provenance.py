@@ -235,16 +235,13 @@ def installed(package: Path) -> Installed:
     raw = _bytes(metadata / "direct_url.json")
     origin = _parsed(raw)
     hashes = _hashes(metadata / "RECORD")
-    if origin.editable:
-        intact = True
-    else:
-        entry = f"{metadata.name}/direct_url.json"
-        saved = hashlib.sha256(raw).hexdigest() if raw is not None else None
-        # An index install writes no `direct_url.json`, so only `RECORD` shows
-        # that one was deleted.
-        intact = hashes.get(entry) == saved and any(
-            name.startswith(f"{package.name}/") for name in hashes
-        )
+    saved = hashlib.sha256(raw).hexdigest() if raw is not None else None
+    # An index install writes no `direct_url.json`, so only `RECORD` shows that
+    # one was deleted. `RECORD` lists this file for an editable install too, and
+    # none of the package's.
+    intact = hashes.get(f"{metadata.name}/direct_url.json") == saved and (
+        origin.editable or any(name.startswith(f"{package.name}/") for name in hashes)
+    )
     installer = _bytes(metadata / "INSTALLER") or b""
     return Installed(
         root, metadata, origin, origin.kind is not Kind.UNREADABLE and intact, hashes,
