@@ -348,7 +348,7 @@ class _Sources:
                             else f"{link.skill}, which has no trusted copy: {refused.why}"
                         )
                         found.append((
-                            refused, f"{rubric} leads to {what}. The link is in {where}",
+                            refused, f"{rubric} leads to {what}. The link is in {_shown(where)}",
                         ))
                     elif link.skill in self.copy:
                         if link.skill not in reached:
@@ -367,7 +367,7 @@ class _Sources:
             return refused
         if link.skill in self.copy:
             return self._no_file(link)
-        if link.names_a_skill or (self.here / link.skill).exists():
+        if link.names_a_skill or _exists(self.here / link.skill):
             return self._nobody(link.skill)
         return None
 
@@ -413,7 +413,7 @@ class _Sources:
             )
         if any(name.startswith(f"{link.path}/") for name in files):
             return None
-        if not (self.here / link.skill / link.path).exists():
+        if not _exists(self.here / link.skill / link.path):
             return None
         root = tracked.root if tracked else SKILLS
         return _Refused(
@@ -421,6 +421,16 @@ class _Sources:
             f"Commit {root}/{link.skill}/ to {self.ref} with that file in it, or remove the link "
             "there, or ask the user to sign off.",
         )
+
+
+def _exists(path: Path) -> bool:
+    """Whether the worktree has `path`. Text can hold something that only looks
+    like a path, such as an image in base64, and the system refuses a name that
+    long with an error."""
+    try:
+        return path.exists()
+    except OSError:
+        return False
 
 
 def _error(refused: _Refused, message: str) -> NoTrustedCopy:
@@ -494,7 +504,7 @@ def _git(repo_root: Path, *args: str, given: bytes = b"") -> bytes:
 # A path that starts at the worktree's skills folder, or that climbs from the
 # file. Nothing but `./` comes before either as part of the same path, so
 # `/home/me/app/.agents/skills/x` is neither.
-_LINK = re.compile(r"(?<![\w./~-])(?:\./)*(?P<start>\.agents/skills/|\.\./)[\w./@+-]*(?P<next>[<*{$]?)")
+_LINK = re.compile(r"(?<![\w./~-])(?:\./)*(?P<start>\.agents/+skills/+|\.\./)[\w./@+-]*(?P<next>[<*{$]?)")
 # Any other path or file name, which could be in the skill's own folder.
 _OWN = re.compile(r"(?<![\w./~@+-])(?:\./)*(?=[\w@+-]*(?:/|\.\w))[\w@+-][\w./@+-]*")
 # How wfctl names a skill. `.agents/skills/<name>` names one even when nobody has
@@ -559,18 +569,34 @@ def _links(skill: str, where: str, text: str) -> Iterator[_Link]:
     for written in dict.fromkeys(_OWN.findall(text)):
         for base in dict.fromkeys((posixpath.dirname(where), skill)):
             landed = posixpath.normpath(posixpath.join(base, _FULL_STOP.sub("", written)))
-            if landed.startswith(f"{skill}/"):
-                yield _Link(skill, landed.removeprefix(f"{skill}/"), False)
+            name, _, rest = landed.partition("/")
+            if rest and name != "..":
+                yield _Link(name, rest, False)
+
+
+def _text(data: bytes) -> str | None:
+    """A file's text, or None for a file with a NUL byte, which is how Git tells
+    that a file isn't text. A byte that isn't UTF-8 is kept, so `_bytes` gives
+    back the same file, and links in another encoding are still read."""
+    return None if b"\0" in data else data.decode("utf-8", "surrogateescape")
+
+
+def _bytes(text: str) -> bytes:
+    return text.encode("utf-8", "surrogateescape")
+
+
+def _shown(name: str) -> str:
+    """A file's name for a message, which can't print a byte that isn't UTF-8."""
+    return _bytes(name).decode("utf-8", "replace")
 
 
 def _texts(files: Mapping[str, bytes]) -> Iterator[tuple[str, str]]:
     """Each text file, with `SKILL.md` first, since a message names the first
     file that holds a link."""
     for path in sorted(files, key=lambda p: (p != _MAIN_FILE, p)):
-        try:
-            yield path, files[path].decode()
-        except UnicodeDecodeError:
-            continue
+        text = _text(files[path])
+        if text is not None:
+            yield path, text
 
 
 def _rewritten(where: str, data: bytes, copy: Container[str]) -> bytes:
@@ -579,9 +605,8 @@ def _rewritten(where: str, data: bytes, copy: Container[str]) -> bytes:
     A `../` path that stays inside is left as it is, and so is a link to a skill
     the copy doesn't have.
     """
-    try:
-        text = data.decode()
-    except UnicodeDecodeError:
+    text = _text(data)
+    if text is None:
         return data
     here = posixpath.dirname(where)
     up = "../" * where.count("/")
@@ -598,4 +623,4 @@ def _rewritten(where: str, data: bytes, copy: Container[str]) -> bytes:
         slash = "/" if written.endswith("/") else ""
         return f"{up}{link.target}{slash}{found.group()[len(written):]}"
 
-    return _LINK.sub(inside, text).encode()
+    return _bytes(_LINK.sub(inside, text))
