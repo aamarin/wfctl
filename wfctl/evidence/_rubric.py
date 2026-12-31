@@ -221,6 +221,7 @@ class _Sources:
         self.trunk = trunk
         self.ref = ref
         self.package = package
+        self.not_a_folder = _not_a_folder(checkout, trunk)
         self.tracked = _tracked_skills(checkout, trunk)
         self.copy: dict[str, dict[str, bytes]] = {
             name: found.files for name, found in self.tracked.items() if found.files
@@ -373,6 +374,12 @@ class _Sources:
 
     def _refusal(self, skill: str, *, is_rubric: bool = False) -> _Refused | None:
         """Why `skill`, which the trunk or the package has, can't be used."""
+        if self.not_a_folder:
+            return _Refused(
+                _TRACKED_BADLY, f"{self.ref} tracks {self.not_a_folder}",
+                f"Commit the skills folder itself to {self.ref} in its place, or ask the user to "
+                "sign off.",
+            )
         tracked = self.tracked.get(skill)
         if tracked is None:
             if skill in self._unusable:
@@ -437,6 +444,21 @@ def _error(refused: _Refused, message: str) -> NoTrustedCopy:
     if refused.reason:
         return UnusablePackage(message, refused.reason)
     return NoTrustedCopy(message, refused.remedy)
+
+
+def _not_a_folder(repo_root: Path, trunk: str) -> str | None:
+    """How the trunk tracks the skills folder, or the one above it, if that's a
+    symbolic link or a submodule. Git lists no skill under either, so the trunk
+    would seem to have none, and wfctl would use the package's text instead."""
+    listed = _git(
+        repo_root, "ls-tree", "-z", "--full-tree", trunk, "--", posixpath.dirname(SKILLS), SKILLS)
+    for line in filter(None, listed.split(b"\0")):
+        about, _, name = line.partition(b"\t")
+        if about.startswith(b"120000"):
+            return f"{name.decode()} as a symbolic link, which wfctl doesn't follow"
+        if about.startswith(b"160000"):
+            return f"{name.decode()} as a submodule, which wfctl doesn't read"
+    return None
 
 
 def _tracked_skills(repo_root: Path, trunk: str) -> dict[str, _Tracked]:
