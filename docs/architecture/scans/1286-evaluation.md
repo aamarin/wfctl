@@ -136,10 +136,11 @@ This differs from the version we tested, which is in `1286-trial/answer-5-closed
 
 The maintainer accepted this plan on 2026-12-31. The first step covers the next three merges, and nothing gets built until we see how the answers do.
 
-1. **Use the question by hand on the next three merges that leave something open.** Make one of them a delivery with a production action. Each answer costs about 110,000 tokens, and nothing runs unless you ask. Post each answer on #1286 with what it got wrong, or keep it in a private note when the project is private.
-2. **If the answers hold up, propose one page that ships the question with wfctl.** That needs its own issue and the maintainer's approval.
+1. **Use the question by hand on the next three merges that leave something open.** Make one of them a delivery with a production action. Each answer costs about 110,000 tokens, and nothing runs unless you ask.2. **If the answers hold up, propose one page that ships the question with wfctl.** That needs its own issue and the maintainer's approval.
 3. **If an answer is wrong because a fact was never recorded, fix where that fact gets written.** The section or a short comment after each merge would be worth another look then.
 4. **If an answer is wrong although the fact was recorded, change the question.**
+
+We added one suggestion after the maintainer accepted the plan, and they haven't ruled on it: post each answer on #1286 with what it got wrong. If the project is private, keep the answer in a private note instead.
 
 ### What we didn't choose
 
