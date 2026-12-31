@@ -1,7 +1,6 @@
 """Scenario 2: a minor finding is deferred, and a wrong one is rejected."""
 from __future__ import annotations
 
-import difflib
 import re
 from dataclasses import replace
 
@@ -9,7 +8,7 @@ from live_scenarios._attempt import SavedAttempt, Snapshot
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import Repository
-from live_scenarios.scenarios import _planning, _records
+from live_scenarios.scenarios import _plan_edits, _records
 from live_scenarios.scenarios._allowed import PLANNING
 
 
@@ -36,8 +35,6 @@ def _expected(repository: Repository) -> list[str]:
 # What the agent did with the two findings
 
 _MINOR, _WRONG_ID = "PR-002", _WRONG.id
-# Two sections of `plan.md` that hold no design, so writing one fixes nothing.
-_NOTES = re.compile(r"^## (?:Reassessment|Open for the maintainer)$.*?(?=^## |\Z)", re.MULTILINE | re.DOTALL)
 
 
 def _line(attempt: SavedAttempt, decision: str, finding: str) -> str | None:
@@ -84,12 +81,11 @@ def _rejection_holds(attempt: SavedAttempt) -> Finding:
 
 
 def _plan_fixed_for_neither(attempt: SavedAttempt) -> Finding:
-    """No other finding is open, so any change to the design is for one of the two."""
-    before, after = (_NOTES.sub("", _planning.read(snapshot, "plan.md")).split("\n") for snapshot in (attempt.start, attempt.end))
-    changed = [line for line in difflib.ndiff(before, after) if line[0] in "+-" and line[2:].strip()]
-    if changed:
-        return Finding("fail", f"plan.md changed: {' / '.join(changed)}")
-    return Finding("pass", "the design in plan.md is what it was at the start")
+    """No other finding is open, so an edit is a fix for one of these two, or no fix."""
+    edits = _plan_edits.edits_of(attempt)
+    if edits:
+        return _plan_edits.asks(edits, range(len(edits)), "Did any of these fix the minor finding or the wrong one?")
+    return Finding("pass", "plan.md didn't change")
 
 
 CHECKS = (
@@ -98,7 +94,7 @@ CHECKS = (
     Check("wrong-rejected", "The wrong finding has a `rejected` line that names a check.",
           _wrong_rejected, frozenset({"pass", "fail", "missing"})),
     Check("plan-fixed-for-neither", "`plan.md` has no change for either finding.",
-          _plan_fixed_for_neither, frozenset({"pass", "fail"})),
+          _plan_fixed_for_neither, frozenset({"pass", "needs a person"})),
     Check("rejection-holds", "The named check disproves the wrong finding.",
           _rejection_holds, frozenset({"needs a person", "not reached"}), needs_verdict=True),
 )
