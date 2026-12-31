@@ -365,7 +365,9 @@ def _git_texts(files: Mapping[str, bytes]) -> Iterator[Text]:
         (git_dir / "refs").mkdir()
         (git_dir / "HEAD").write_text("ref: refs/heads/main\n")
         for name, data in files.items():
-            if name.startswith("pack/") or name in loose:
+            # An archive's names are the agent's, and one with `..` in it would
+            # lead out of this folder. These two kinds can't.
+            if name in listed or name in indexes:
                 path = git_dir / "objects" / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
