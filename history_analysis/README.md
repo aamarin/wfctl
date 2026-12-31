@@ -1,8 +1,8 @@
-# Get a coding profile from your Git history
+# Get a personal coding skill from your Git history
 
-This skill helps a coding agent read your Git repositories, ask you about the decisions it finds, and write a private profile of how you like code to be written. Other agents can then follow that profile. Nothing goes in it until you've read the exact text and said yes.
+The history analysis skill helps a coding agent read your Git repositories, ask you about the decisions it finds, and write your personal coding skill. That's a private `SKILL.md` that says how you like code to be written, and other agents can follow it. Nothing goes in it until you've read the exact text and said yes.
 
-There's nothing to install. The skill is a page of instructions, [`SKILL.md`](SKILL.md), that an agent follows with the `git` already on your machine.
+There's nothing to install. The history analysis skill is a page of instructions, [`SKILL.md`](SKILL.md), that an agent follows with the `git` already on your machine.
 
 ## Start a scan
 
@@ -30,23 +30,23 @@ The agent then asks you four kinds of questions:
 3. Whether each pattern is a preference you still want, why, and when it doesn't apply. You can confirm, narrow, reject, or defer it. If you don't answer, it isn't saved.
 4. Whether its guess at how you think is right. It offers one or two descriptions based on what you confirmed, and saves only the ones whose words you approve. If your history doesn't show enough for a guess, it says so and asks you to describe it yourself.
 
-It then prints the profile. Ask for any change you want, and the agent prints it again before it saves anything.
+It then prints your personal coding skill. Ask for any change you want, and the agent prints it again before it saves anything.
 
 ## What you get
 
-Each scan has its own folder, such as `~/.local/share/coding-profile/2027-01-15/`, that only your account can open:
+Each scan has its own folder, such as `~/.local/share/personal-coding-skill/2027-01-15/`, that only your account can open:
 
 | File | What it's for |
 | --- | --- |
-| `profile/SKILL.md` | What you confirmed, for coding agents to follow. If you confirm nothing, there's no file |
+| `personal-coding-skill/SKILL.md` | Your personal coding skill, with only what you confirmed, for coding agents to follow. If you confirm nothing, there's no file |
 | `evidence/evidence.md` | The decisions behind each entry, your answers, what the agent found in each commit it opened, the patterns it left out and why, and what the scan couldn't read. Keep it, since a correction needs it |
 | `evidence/draft.md` | The text you approved |
 
-The profile says which entries your history showed and which are only your own statement. The evidence file has names and commit IDs from your projects, so keep it private. If a tool backs up or syncs your home folder, pick another place for these files when you start the scan.
+Your personal coding skill says which entries your history showed and which are only your own statement. The evidence file has names and commit IDs from your projects, so keep it on your machine. You can copy the approved `SKILL.md`, and nothing else, into a private repository you own. If a tool backs up or syncs your home folder, pick another place for these files when you start the scan.
 
-## Give the profile to a coding agent
+## Give your personal coding skill to a coding agent
 
-Agents don't load the profile by themselves. Tell the agent where it is when you give it work:
+Agents don't load it by themselves. Tell the agent where it is when you give it work:
 
 ```text
 Follow the preferences in <path to SKILL.md> where they apply.
@@ -54,14 +54,14 @@ Follow the preferences in <path to SKILL.md> where they apply.
 
 Give it only `SKILL.md`. It doesn't need the evidence file.
 
-## Correct a profile
+## Correct your personal coding skill
 
-If you find out that a decision behind an entry wasn't yours, start the skill again with both files:
+If you find out that a decision behind an entry wasn't yours, start the history analysis skill again with both files:
 
 ```text
-Follow ~/wfctl/history_analysis/SKILL.md to correct my profile.
-The profile is ~/.local/share/coding-profile/2027-01-15/profile/SKILL.md.
-The evidence is ~/.local/share/coding-profile/2027-01-15/evidence/evidence.md.
+Follow ~/wfctl/history_analysis/SKILL.md to correct my personal coding skill.
+The skill is ~/.local/share/personal-coding-skill/2027-01-15/personal-coding-skill/SKILL.md.
+The evidence is ~/.local/share/personal-coding-skill/2027-01-15/evidence/evidence.md.
 A colleague made the decision about "<its commit message>", not me.
 ```
 
@@ -74,5 +74,5 @@ The agent takes out every entry that rested on that decision right away. It then
 - **It can't see all of a merge.** It finds a choice that's in neither side. If you took one side whole, the report doesn't show it.
 - **It can't see what isn't on your machine.** It reports a shallow or partial clone, and it can't detect a branch that nobody fetched.
 - **It doesn't remember earlier scans.** Something you turned down in one scan can come up in the next.
-- **Nobody has tried a correction in a new session.** Our planned check corrects the profile in the session that wrote it, which still remembers the decisions. A later session has only the two files, so check its work closely.
-- **We've developed it only on made-up repositories, with Claude Code on Linux.** Nobody has measured whether a profile makes code better.
+- **Nobody has tried a correction in a new session.** Our planned check corrects the skill in the session that wrote it, which still remembers the decisions. A later session has only the two files, so check its work closely.
+- **We've developed it only on made-up repositories, with Claude Code on Linux.** Nobody has measured whether a personal coding skill makes code better.

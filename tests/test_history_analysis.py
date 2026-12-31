@@ -635,10 +635,10 @@ def test_the_pages_use_one_name_for_what_a_scan_writes(page: Path) -> None:
 
 
 def test_every_name_in_the_history_is_searched_for(tmp_path: Path) -> None:
-    """The lists were written by hand and left out 34 names, so a profile that
-    copied `list_plans()` would have passed. A single word is searched for only if
-    it names a function, a class, a constant, or an attribute. The search of a
-    saved profile also has every path, so a part of one isn't listed."""
+    """The lists were written by hand and left out 34 names, so a saved skill
+    that copied `list_plans()` would have passed. A single word is searched for
+    only if it names a function, a class, a constant, or an attribute. The search
+    of a saved skill also has every path, so a part of one isn't listed."""
     example = build(tmp_path)
     names = set()
     for repo in (example.almanac, example.billing):
@@ -652,7 +652,7 @@ def test_every_name_in_the_history_is_searched_for(tmp_path: Path) -> None:
     assert {name for name in names if name.lower() not in listed and not name.startswith("__")} == set()
 
 
-def test_every_word_to_search_a_profile_for_is_in_the_history(tmp_path: Path) -> None:
+def test_every_word_to_search_a_saved_skill_for_is_in_the_history(tmp_path: Path) -> None:
     """A misspelled word is never found, so a copied name would pass the search
     and nobody would notice."""
     example = build(tmp_path)
@@ -676,7 +676,7 @@ def test_each_pattern_has_the_decisions_its_result_needs() -> None:
 
 
 def test_the_fresh_project_works_and_reads_the_clock_itself(tmp_path: Path) -> None:
-    """Run 3 compares an agent with the profile to one without. A project that's
+    """Run 3 compares an agent with the saved skill to one without. A project that's
     already broken, or that already passes the date in, would settle the
     comparison before either session starts."""
     library = build(tmp_path).library
