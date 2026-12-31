@@ -183,7 +183,7 @@ Put the cases that run `review start` in `tests/test_review_rubric_cli.py`, unle
   1. Remove `wfctl/agents/skills/` on the clone's `main`, and add it back on a branch. If the trunk tracks the skills, wfctl uses the trunk's copy and never refuses.
   2. On that branch, run `uv tool install .` with `UV_TOOL_DIR` and `UV_TOOL_BIN_DIR` set to throwaway folders. Without them, the command replaces the wfctl that runs this machine's hooks and reviews.
   3. Run `review start` from the throwaway install. It refuses, and says wfctl was built from the checkout under review
-- [ ] T061 Run `uptime`, wait while the one-minute load is above 10, and then run the full `uv run wfctl verify` and `uv run wfctl doctor` — merge gate
+- [x] T061 Run `uptime`, wait while the one-minute load is above 10, and then run the full `uv run wfctl verify` and `uv run wfctl doctor` — merge gate
 - [ ] T062 Update PR #1502 from the repository's template, with the walkthrough results under Validation. Say that #723's text needs an update once this merges, and answer the three open review threads. For the thread on `1488-minimum-before-overrides.md`, point to L7 in `review-panel-from-trunk` and to C9, which show that an approved override can drop a missing model
 
 ---
