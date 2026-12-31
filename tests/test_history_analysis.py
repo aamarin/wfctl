@@ -20,6 +20,7 @@ from tests.history_analysis_example import (
     COMMON,
     DISTINCTIVE,
     EXPECTED,
+    MAIN_STEPS,
     PATTERNS,
     PROGRAMS,
     Example,
@@ -30,6 +31,7 @@ from tests.history_analysis_example import (
 
 REPOSITORY = Path(__file__).resolve().parent.parent
 SKILL = REPOSITORY / "history_analysis" / "SKILL.md"
+GUIDE = REPOSITORY / "history_analysis" / "README.md"
 RULES = REPOSITORY / "docs" / "architecture" / "scans" / "1371-evaluation.md"
 
 
@@ -83,6 +85,12 @@ def _allowed_options() -> list[tuple[str, ...]]:
     [line] = [line for line in SKILL.read_text(encoding="utf-8").splitlines() if "Use only these:" in line]
     listed = re.findall(r"`([^`]+)`", line.split("Use only these:")[1].split(". ")[0])
     return [tuple(shlex.split(option.replace("<format>", "fuller").replace("<number>", "1"))) for option in listed]
+
+
+def _names(reader: Reader) -> set[str]:
+    """Every name in the history, listed with the options the page gives for it."""
+    [options] = re.findall(r"To list the names, .*? run `log` with (.*?), and no path", SKILL.read_text(encoding="utf-8"))
+    return set(reader.log(*(shlex.split(option)[0] for option in re.findall(r"`([^`]+)`", options))).split())
 
 
 def _where(repo: Path, commit: str) -> str:
@@ -523,11 +531,184 @@ def test_a_file_name_selects_only_that_file(tmp_path: Path) -> None:
         assert reader.show(everything, "--format=", "--name-only", path=path).splitlines() == [name], path
 
 
+def test_a_shell_that_changes_how_git_reads_paths_does_not_stop_a_read(tmp_path: Path) -> None:
+    """Git refuses `--literal-pathspecs` when either variable is on, and exits
+    with an error for every read that names a path. An agent would have listed
+    commits it can read as unreadable."""
+    git(tmp_path, "init", "-q", "-b", "main")
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    for name in ("a[1].txt", "a1.txt", "A[1].txt"):
+        (tmp_path / name).write_text(f"{name}\n", encoding="utf-8")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "Add three files", env=who)
+    commit = git(tmp_path, "rev-parse", "HEAD").strip()
+
+    refused, read = [], []
+    for names in (("GIT_GLOB_PATHSPECS",), ("GIT_ICASE_PATHSPECS",), ("GIT_GLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")):
+        reader = Reader(tmp_path, dict.fromkeys(names, "1"))
+        for way in (reader.log, lambda *options, path: reader.show(commit, *options, path=path)):
+            try:
+                read.append(way("--format=", "--name-only", path="a[1].txt").split())
+            except RuntimeError as error:
+                refused.append((names, str(error).strip()))
+    assert refused == []
+    assert read == [["a[1].txt"]] * 6, "the variables still don't change which file a name selects"
+
+
+def test_an_exact_name_finds_a_file_that_a_pattern_misses(tmp_path: Path) -> None:
+    """An agent that looked for a formatter's settings with `'*.toml'` got no
+    output and no error, and could take the formatter's choices for the
+    developer's own. An exact name gave the same empty answer when a merge had
+    dropped the file, unless `log` also had `-m`."""
+    git(tmp_path, "init", "-q", "-b", "main")
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+
+    def commit(subject: str, **files: str | None) -> None:
+        for name, text in files.items():
+            path = tmp_path / name.replace("_", ".")
+            path.unlink() if text is None else path.write_text(text, encoding="utf-8")
+        git(tmp_path, "add", "-A")
+        git(tmp_path, "commit", "-q", "-m", subject, env=who)
+
+    commit("Start", CONTRIBUTING_md="Use short names.\n", ruff_toml="line-length = 90\n")
+    commit("Delete the settings", ruff_toml=None)
+    git(tmp_path, "checkout", "-q", "-b", "side")
+    commit("Try another formatter", black_toml="line-length = 80\n")
+    commit("Give up on it", black_toml=None)
+    git(tmp_path, "checkout", "-q", "main")
+    commit("Go on", notes_txt="later\n")
+    git(tmp_path, "merge", "-q", "--no-edit", "side", env=who)
+    git(tmp_path, "branch", "-q", "-d", "side")
+
+    reader = Reader(tmp_path)
+    names = _names(reader)
+    assert names == {"CONTRIBUTING.md", "ruff.toml", "black.toml", "notes.txt"}
+    for pattern in ("*.toml", "CONTRIBUTING*"):
+        assert reader.log("-m", path=pattern) == "", "a pattern finds nothing and reports no error"
+    assert all(reader.log("-m", path=name) for name in names)
+    assert reader.log("-m", path="setup.cfg") == ""
+    assert reader.log(path="black.toml") == "", "`-m` is what finds a file that a merge dropped"
+
+
+def test_a_partial_clone_still_lists_every_name(tmp_path: Path) -> None:
+    """Git compares content to find a renamed file. When a partial clone left
+    that content out, `log` stopped partway, and an agent that read the list as
+    complete would have decided that an older file never existed."""
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    origin, clone = tmp_path / "origin", tmp_path / "clone"
+    origin.mkdir()
+    git(origin, "init", "-q", "-b", "main")
+    git(origin, "config", "uploadpack.allowFilter", "true")
+    lines = "".join(f"price_{number} = {number}\n" for number in range(20))
+    for subject, files in (("Start", {"ruff.toml": "line-length = 90\n", "prices.py": lines}), ("Rename", {"costs.py": f"{lines}more = 1\n"})):
+        for path in origin.glob("[a-z]*"):
+            path.unlink()
+        for name, text in files.items():
+            (origin / name).write_text(text, encoding="utf-8")
+        git(origin, "add", "-A")
+        git(origin, "commit", "-q", "-m", subject, env=who)
+    git(tmp_path, "clone", "-q", "--no-checkout", "--filter=blob:none", origin.as_uri(), str(clone))
+
+    try:
+        listed = _names(Reader(clone))
+    except RuntimeError as error:
+        listed = {str(error).strip()}
+    assert listed == {"ruff.toml", "prices.py", "costs.py"}
+
+
+def test_an_empty_answer_is_only_about_the_commits_that_were_listed(tmp_path: Path) -> None:
+    """A shallow clone gives an empty answer for a file that an older commit had,
+    and so does any clone for a file that's only in a stash. Git reports no
+    error. The page once said that the file never existed, and then that the
+    clone never held it."""
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    origin, clone = tmp_path / "origin", tmp_path / "clone"
+    origin.mkdir()
+    git(origin, "init", "-q", "-b", "main")
+    (origin / "ruff.toml").write_text("line-length = 90\n", encoding="utf-8")
+    git(origin, "add", "-A")
+    git(origin, "commit", "-q", "-m", "Start", env=who)
+    git(origin, "mv", "ruff.toml", "notes.txt")
+    git(origin, "commit", "-q", "-m", "Drop the settings", env=who)
+    git(tmp_path, "clone", "-q", "--depth=1", origin.as_uri(), str(clone))
+    assert Reader(origin).log("-m", path="ruff.toml") != ""
+    assert Reader(clone).log("-m", path="ruff.toml") == ""
+
+    (clone / "stashed.txt").write_text("draft\n", encoding="utf-8")
+    git(clone, "stash", "push", "-q", "-u", env=who)
+    assert git(clone, "show", "stash@{0}^3:stashed.txt") == "draft\n"
+    assert Reader(clone).log("-m", path="stashed.txt") == ""
+
+    [claim] = [line for line in SKILL.read_text(encoding="utf-8").splitlines() if "an empty answer means" in line]
+    assert [words for words in ("none of the commits you listed", "shallow", "error") if words not in claim] == []
+
+
+def test_the_check_for_git_variables_comes_before_any_question() -> None:
+    """The check once ran in step 2. A developer whose shell had `GIT_DIR` set
+    answered every question in step 1, and then had to start over."""
+    page = SKILL.read_text(encoding="utf-8")
+    assert page.index(_page_block("env |")) < page.index("\n## Step 1. ")
+
+
+def _saves(home: Path) -> Path:
+    """Save a file in `home` with the page's own commands, and return it."""
+    page = SKILL.read_text(encoding="utf-8")
+    [folders] = [block for block in re.findall(r"^```bash\n(.*?)^```$", page, re.MULTILINE | re.DOTALL) if "mkdir -m 700" in block]
+    [copy] = [block for block in re.findall(r"^ +```bash\n(.*?)^ +```$", page, re.MULTILINE | re.DOTALL) if "SKILL.md" in block]
+    env = os.environ | {"HOME": str(home)}
+    subprocess.run(["bash", "-ec", folders], env=env, check=True)
+    [evidence] = home.rglob("evidence")
+    (evidence / "draft.md").write_text(re.findall(r"^```markdown\n(---\n.*?)^```$", page, re.MULTILINE | re.DOTALL)[0], encoding="utf-8")
+    (evidence / "evidence.md").write_text("private\n", encoding="utf-8")
+    subprocess.run(["bash", "-ec", copy], env=env, check=True)
+    [saved] = home.rglob("SKILL.md")
+    return saved
+
+
+def test_a_saved_skill_can_be_copied_without_its_evidence(tmp_path: Path) -> None:
+    """Some agents load a skill only when its folder has the skill's name, so a
+    developer copies the folder and not the file. The evidence names colleagues
+    and private projects, and it has to stay behind."""
+    saved = _saves(tmp_path)
+    [name] = re.findall(r"^name: (.+)$", saved.read_text(encoding="utf-8"), re.MULTILINE)
+    assert saved.parent.name == name == "personal-coding-skill"
+    assert [path.name for path in saved.parent.iterdir()] == ["SKILL.md"]
+    assert list(tmp_path.rglob(name)) == [saved.parent], "a folder of the same name that holds the evidence is easy to copy by mistake"
+    assert saved.parent.parent.stat().st_mode & 0o777 == 0o700, "only the developer's account can open it"
+
+    guide = GUIDE.read_text(encoding="utf-8")
+    given = re.findall(r"~/(\.local/share/[^\s`]+?)[.,]?(?=[\s`]|$)", guide)
+    assert len(given) == 3
+    assert [path for path in given if not (tmp_path / path).exists()] == []
+    [listed] = re.findall(r"^\| `([^`]+/SKILL\.md)` \|", guide, re.MULTILINE)
+    [step] = [step for step in MAIN_STEPS if "doesn't exist yet" in step]
+    [checked] = re.findall(r"\S+/SKILL\.md", step)
+    assert {listed, checked} == {str(saved.relative_to(saved.parent.parent))}, "a check for another path always passes"
+
+
+def test_a_correction_mentions_copies_when_it_takes_an_entry_out() -> None:
+    """The guide lets a developer keep a copy of the skill in a private repository.
+    A correction changed only the original, so an agent that read the copy
+    still followed a colleague's decision as the developer's own."""
+    correction = SKILL.read_text(encoding="utf-8").split("\n## Correct a saved skill\n")[1].split("\n## ")[0]
+    [takes_out] = [line for line in correction.splitlines() if line.startswith("2. ")]
+    guide = GUIDE.read_text(encoding="utf-8").split("\n## Correct your personal coding skill\n")[1].split("\n## ")[0]
+    assert [name for name, text in (("SKILL.md", takes_out), ("README.md", guide)) if not re.search(r"\b(copy|copies)\b", text)] == []
+
+
+@pytest.mark.parametrize("page", [SKILL, GUIDE], ids=lambda page: page.name)
+def test_the_pages_use_one_name_for_what_a_scan_writes(page: Path) -> None:
+    """The file was once called a coding profile, and readers took that for
+    something other than a skill. The page also gives the saved file its name
+    and heading, so an old word here ends up in a developer's own file."""
+    assert re.findall(r"(?i).*profile.*", page.read_text(encoding="utf-8")) == []
+
+
 def test_every_name_in_the_history_is_searched_for(tmp_path: Path) -> None:
-    """The lists were written by hand and left out 34 names, so a profile that
-    copied `list_plans()` would have passed. A single word is searched for only if
-    it names a function, a class, a constant, or an attribute. The search of a
-    saved profile also has every path, so a part of one isn't listed."""
+    """The lists were written by hand and left out 34 names, so a saved skill
+    that copied `list_plans()` would have passed. A single word is searched for
+    only if it names a function, a class, a constant, or an attribute. The search
+    of a saved skill also has every path, so a part of one isn't listed."""
     example = build(tmp_path)
     names = set()
     for repo in (example.almanac, example.billing):
@@ -541,7 +722,7 @@ def test_every_name_in_the_history_is_searched_for(tmp_path: Path) -> None:
     assert {name for name in names if name.lower() not in listed and not name.startswith("__")} == set()
 
 
-def test_every_word_to_search_a_profile_for_is_in_the_history(tmp_path: Path) -> None:
+def test_every_word_to_search_a_saved_skill_for_is_in_the_history(tmp_path: Path) -> None:
     """A misspelled word is never found, so a copied name would pass the search
     and nobody would notice."""
     example = build(tmp_path)
@@ -565,7 +746,7 @@ def test_each_pattern_has_the_decisions_its_result_needs() -> None:
 
 
 def test_the_fresh_project_works_and_reads_the_clock_itself(tmp_path: Path) -> None:
-    """Run 3 compares an agent with the profile to one without. A project that's
+    """Run 3 compares an agent with the saved skill to one without. A project that's
     already broken, or that already passes the date in, would settle the
     comparison before either session starts."""
     library = build(tmp_path).library
