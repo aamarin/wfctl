@@ -50,6 +50,11 @@ class Saved:
         self.patch.setattr(_cli, "SCENARIOS", (Scenario(5, "Made up", (
             Variant("main", lambda _: None, lambda _: [], (Session(("/plan-review",), 1.0),), checks),)),))
 
+    def rename_the_variant(self) -> None:
+        """Leave no current checks for the runs that are saved already."""
+        self.patch.setattr(_cli, "SCENARIOS", (Scenario(5, "Made up", (
+            Variant("renamed", lambda _: None, lambda _: [], (Session(("/plan-review",), 1.0),), (KEPT, ASKED)),)),))
+
     def run(self, name: str, *commands: str, **changes: Any) -> SavedRun:
         run = finished_run(self.root, name, *commands, **changes)
 
@@ -152,6 +157,57 @@ def test_a_report_checks_the_evidence_again_and_saves_nothing(here: Saved) -> No
     code, out = here.says("report", BEFORE)
     assert f"5-main, attempt 1: pass ({HERE})" in out and "failed in step 1: it ran bad" in out and code == 0
     assert files(run) == before
+
+
+def test_a_variant_with_no_current_checks_shows_what_was_recorded(here: Saved) -> None:
+    """A saved pass with no label reads as one that today's checks gave."""
+    run = here.run(BEFORE, "bad")
+    here.rename_the_variant()
+    before = files(run)
+    code, out = here.says("report", BEFORE)
+    assert code == 1 and f"5-main, attempt 1: fail ({RECORDED})" in out
+    code, out = here.says("recheck", BEFORE)
+    assert "5-main/1: this version has no checks for it, so its earlier results stay as they were" in out
+    assert "No result changed." not in out and files(run) == before
+    passed = here.run(AFTER, "good")
+    edit(passed, lambda record: attempts(record)[0].update(findings=attempts(record)[0]["findings"][:1]))
+    assert here.says("report", AFTER)[0] == 0
+    assert here.says("recheck", AFTER)[0] == 2
+
+
+def test_a_recheck_saves_a_quote_that_was_deleted(here: Saved) -> None:
+    """The report prints a command that asks an agent to read it."""
+    run = here.run(BEFORE, "good")
+    quote = run.folder / "5-main/1/steps/asked/1.json"
+    saved_before = quote.read_text()
+    quote.unlink()
+    record = (run.folder / "record.json").read_text()
+    here.says("recheck", BEFORE)
+    assert json.loads(quote.read_text()) == json.loads(saved_before)
+    assert (run.folder / "record.json").read_text() == record
+
+
+@pytest.mark.parametrize("damage", [Path.unlink, lambda path: path.write_text("{")], ids=["missing", "cut off"])
+def test_a_recorded_cost_outlives_a_damaged_attempt(here: Saved, damage: Callable[[Path], object]) -> None:
+    """A full disk can damage the attempt's own file, and its cost is in the record."""
+    run = here.run(BEFORE, "good")
+    edit(run, lambda record: attempts(record)[0].update(
+        {name: None for name in _record._END if name not in ("ended", "costs")}
+        | {"reason": _record.NOT_WRITTEN, "findings": []}))
+    damage(run.folder / "5-main/1/attempt.json")
+    code, out = here.says("report", BEFORE)
+    assert code == 2 and "not run: it started, and its evidence couldn't be written" in out
+    assert "Total cost: $0.50" in out
+
+
+def test_a_cost_the_record_refuses_is_unknown_with_the_evidence_too(here: Saved) -> None:
+    """The total would change when the evidence is deleted."""
+    attempt = saved(here.folder / "attempt")
+    attempt.save_outcome(outcome(costs=[5000.0, 0.25]))
+    _results.save(attempt, [seen("pass")], "a" * 64)
+    planned = Planned(5, "main", 1)
+    costs = [one.cost for one in (_results.judge(planned, attempt), from_record(attempt, planned))]
+    assert costs == [_results.Cost(0.25, 1)] * 2
 
 
 def test_a_waiting_result_that_is_not_saved_yet_takes_a_recheck_first(here: Saved) -> None:
@@ -315,6 +371,19 @@ def test_a_report_tells_a_run_that_is_going_from_one_that_was_killed(here: Saved
     assert ("it's still going" in out, "it started and never ended" in out) == (going, not going)
 
 
+def test_an_attempt_that_has_not_started_in_a_run_that_is_going(here: Saved) -> None:
+    """It can still start (A8)."""
+    run = here.run(BEFORE, "good", "good")
+    edit(run, lambda record: record["variants"][0]["attempts"].pop())
+    shutil.rmtree(run.folder / "5-main/2")
+    with (run.folder / ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        _, out = here.says("report", BEFORE)
+    assert "5-main, attempt 2: not run\n    not run: it's still going" in out and "never started" not in out
+    _, out = here.says("report", BEFORE)
+    assert "5-main, attempt 2: not run\n    not run: it never started" in out
+
+
 def test_a_run_can_be_read_from_the_private_repository(here: Saved) -> None:
     """Its record came from another machine (C27)."""
     run = here.run(BEFORE, "bad")
@@ -459,6 +528,56 @@ def test_a_comparison_counts_both_runs_with_the_same_checks(here: Saved, evidenc
         assert (f"To compare them, check {AFTER} again on the machine" in out) is (evidence == NEITHER)
         assert (f"The evidence of {BEFORE} changed" in out) is (evidence == EDITED)
     assert files(before, after) == kept
+
+
+@pytest.mark.parametrize("shared", [True, False], ids=["a shared version", "no shared version"])
+def test_a_variant_with_no_current_checks_is_compared_with_the_same_ones(here: Saved, shared: bool) -> None:
+    """Both sessions did the same, and only the check changed between them (T2)."""
+    here.run(BEFORE, "good")
+    here.run(AFTER, "good", version="a" if shared else "b")
+    here.now("c", OPPOSITE)
+    here.says("recheck", AFTER)
+    here.rename_the_variant()
+    code, out = here.says("compare", BEFORE, AFTER)
+    if shared:
+        assert code == 0 and f"    {BEFORE}: 1 pass\n    {AFTER}: 1 pass\n" in out
+        assert [line.partition(", ")[2] for line in out.splitlines()[:2]] == [RECORDED, RECORDED]
+    else:
+        assert code == 2 and "Nothing was compared" in out and f"    {BEFORE}: " not in out
+        assert "This version has no checks for 5-main, so check both runs again with one that does." in out
+
+
+@pytest.mark.parametrize("place", ["here", "gone", "changed"])
+def test_every_run_without_today_s_checks_is_named(here: Saved, place: str) -> None:
+    """Checking only the other one again would leave them just as far apart."""
+    before = here.run(BEFORE, "bad", version="b")
+    here.run(AFTER, "good")
+    here.now("b", KEPT, ASKED)
+    if place == "gone":
+        delete_evidence(before)
+    if place == "changed":
+        (before.folder / "5-main/1/added").write_text("")
+    code, out = here.says("compare", BEFORE, AFTER)
+    if place == "here":
+        assert code == 0 and "again" not in out.partition("\n\n")[2]
+        return
+    assert code == 2 and f"To compare them, check {AFTER} again on this machine." in out
+    assert f"check {BEFORE} again" not in out
+    here.says("recheck", AFTER)
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 0 and f"    {BEFORE}: 1 fail\n    {AFTER}: 1 pass\n" in out
+
+
+@pytest.mark.parametrize("gone", [True, False])
+def test_a_comparison_says_when_it_cannot_list_refused_commands(here: Saved, gone: bool) -> None:
+    """Without the line, the missing list reads as no difference."""
+    run = here.run(BEFORE, "good")
+    here.run(AFTER, "good")
+    if gone:
+        delete_evidence(run)
+    code, out = here.says("compare", BEFORE, AFTER)
+    said = "The commands refused in only one run aren't listed, since that needs the evidence of both runs."
+    assert code == 0 and (said in out) is gone
 
 
 def test_a_newer_result_in_one_run_is_left_out(here: Saved) -> None:

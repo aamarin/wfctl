@@ -570,6 +570,15 @@ def test_a_full_disk_leaves_the_earlier_record_whole(run: Run, attempts: int) ->
     assert run.recorded["5-main/1"] == {**run.recorded["5-main/1"], "ended": None, "costs": None, "findings": []}
 
 
+def test_instructions_the_record_cannot_hold_start_no_session(run: Run) -> None:
+    """A tested commit could name its instructions in another way. The run has to
+    end with a reason and not a traceback."""
+    run.patch.setattr(_runner, "_instructions", lambda _: "sha1:short")
+    assert run(scenario()) == 2
+    assert run.claude.messages == [] and run.recorded == {}
+    assert "The run stopped before 5:main, attempt 1" in run.out and "short" not in run.out
+
+
 def test_an_attempt_that_cannot_be_recorded_never_starts(run: Run) -> None:
     """Its cost would be unknown to every later report."""
     _full_from(run, 1)
