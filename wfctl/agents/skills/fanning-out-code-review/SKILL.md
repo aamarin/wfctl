@@ -276,7 +276,8 @@ Every dispatch instruction carries these seven:
   recorded that it needs no spec, `wfctl status --json` carries the reason in
   its `no_spec` field. That reason answers the three spec questions from step
   1 of the `design-passes` skill, in the folder that holds the rubric's own, so
-  report any part of the diff that contradicts one of its answers. No check confirms the
+  report any part of the diff that contradicts one of its answers. For a
+  plugin's rubric, which has no such folder, the dispatch quotes the questions. No check confirms the
   author asked before writing code, and an agent that skipped the question can
   still record "no" afterwards.
   A reviewer that reads only the diff is the first reader who didn't write it,
