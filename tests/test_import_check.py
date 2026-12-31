@@ -441,7 +441,7 @@ def test_dotted_and_relative_names_resolve_inside_subpackages(
     }
 
 
-def test_the_real_domain_page_reads_as_seven_contexts_two_shared_and_six_arrows(
+def test_the_real_domain_page_reads_as_eight_contexts_two_shared_and_eight_arrows(
     check: ModuleType,
 ) -> None:
     """The fixture page is written to match the real one, and this is what
@@ -449,9 +449,9 @@ def test_the_real_domain_page_reads_as_seven_contexts_two_shared_and_six_arrows(
     between nodes and edges."""
     domain = check.read_domain(REAL_PAGE)
 
-    assert len(domain.contexts) == 7
+    assert len(domain.contexts) == 8
     assert domain.shared == frozenset({"core", "tracker"})
-    assert len(domain.arrows) == 6
+    assert len(domain.arrows) == 8
 
 
 # --- where the tree comes from, and what it may be (T009) ----------------------

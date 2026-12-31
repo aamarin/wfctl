@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 420" width="1020" height="420" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .later { stroke-dasharray: 5 4; }
+    .head { fill: #57606a; }
+    .head-red { fill: #cf222e; }
+    .refused-edge { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .refused-label { fill: #cf222e; font-weight: 600; }
+    .failing-step, .wrong-way { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .group { fill: none; stroke: #8c959f; stroke-width: 1; stroke-dasharray: 3 3; }
+    .threat-caught { fill: #dafbe1; stroke: #1a7f37; stroke-width: 1.5; }
+    .threat-accepted { fill: #fff8c5; stroke: #9a6700; stroke-width: 1.5; stroke-dasharray: 3 2; }
+    .threat-let-through { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.5; }
+    .threat-code { fill: #1f2328; font-weight: 600; font-size: 10px; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .group { stroke: #6e7681; }
+      .name, .label { fill: #e6edf3; }
+      .caption { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .refused-edge, .failing-step, .wrong-way { stroke: #ff7b72; }
+      .refused-label, .head-red { fill: #ff7b72; }
+      .threat-caught { fill: #04260f; stroke: #3fb950; }
+      .threat-accepted { fill: #2e2205; stroke: #d29922; }
+      .threat-let-through { fill: #0c2d6b; stroke: #58a6ff; }
+      .threat-code { fill: #e6edf3; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head-red"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1020" height="420" rx="8" class="bg"/>
+  <rect x="30" y="130" width="170" height="60" rx="6" class="box"/>
+  <text x="115" y="156" text-anchor="middle" class="name">delivery code</text>
+  <text x="115" y="174" text-anchor="middle" class="label">chooses the steps</text>
+  <rect x="400" y="130" width="190" height="60" rx="6" class="box"/>
+  <text x="495" y="156" text-anchor="middle" class="name">Coding profiles</text>
+  <text x="495" y="174" text-anchor="middle" class="label">one of four outcomes</text>
+  <rect x="800" y="40" width="190" height="56" rx="6" class="box"/>
+  <text x="895" y="64" text-anchor="middle" class="name">on and off dates</text>
+  <text x="895" y="82" text-anchor="middle" class="label">one file for each clone</text>
+  <rect x="800" y="130" width="190" height="60" rx="6" class="box"/>
+  <text x="895" y="156" text-anchor="middle" class="name">approval</text>
+  <text x="895" y="174" text-anchor="middle" class="label">hash of the text</text>
+  <rect x="800" y="230" width="190" height="56" rx="6" class="box"/>
+  <text x="895" y="254" text-anchor="middle" class="name">profile</text>
+  <text x="895" y="272" text-anchor="middle" class="label">private file</text>
+  <rect x="30" y="310" width="170" height="56" rx="6" class="box"/>
+  <text x="115" y="334" text-anchor="middle" class="name">agent</text>
+  <text x="115" y="352" text-anchor="middle" class="label">Claude Code first</text>
+  <rect x="400" y="310" width="190" height="56" rx="6" class="box"/>
+  <text x="495" y="334" text-anchor="middle" class="name">measurements</text>
+  <text x="495" y="352" text-anchor="middle" class="label">copies the dates</text>
+  <path d="M200,148 H398" class="edge" marker-end="url(#arrow)"/>
+  <text x="299" y="139" text-anchor="middle" class="label">asks with a folder</text>
+  <path d="M400,174 H202" class="edge" marker-end="url(#arrow)"/>
+  <text x="301" y="193" text-anchor="middle" class="label">outcome, and approved text</text>
+  <path d="M800,68 H680 V146 H592" class="edge later" marker-end="url(#arrow)"/>
+  <text x="740" y="59" text-anchor="middle" class="label">1. is it on?</text>
+  <path d="M800,162 H592" class="edge later" marker-end="url(#arrow)"/>
+  <text x="696" y="181" text-anchor="middle" class="label">2. approved hash</text>
+  <path d="M800,258 H560 V192" class="edge later" marker-end="url(#arrow)"/>
+  <text x="690" y="249" text-anchor="middle" class="label">3. text, or missing</text>
+  <path d="M85,190 V308" class="edge" marker-end="url(#arrow)"/>
+  <text x="93" y="296" text-anchor="start" class="label">all of it, or none</text>
+  <path d="M470,190 V308" class="edge later" marker-end="url(#arrow)"/>
+  <text x="462" y="268" text-anchor="end" class="label">on and off dates</text>
+  <path d="M150,190 V222 H620 V276 H786" class="refused-edge"/>
+  <text x="793" y="281" text-anchor="middle" class="refused-label">✗</text>
+  <text x="330" y="215" text-anchor="middle" class="refused-label">reads the file itself</text>
+  <text x="20" y="400" class="caption">Coding profiles decides whether a profile may load, and the delivery code never reads the file itself</text>
+</svg>
