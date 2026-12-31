@@ -39,7 +39,7 @@ Save only the rubric's own folder. The reviewer follows the rubric's links from 
 
 wfctl then follows the links from the rubric to each skill they reach, until it finds no new one. If the rubric or any skill it reaches isn't in the copy, `review start` refuses. It also refuses if the trunk tracks one of them, or the skills folder itself, as a symbolic link, so the package's text never stands in for a skill the trunk tracks.
 
-A link is `.agents/skills/<skill>`, or a `../` path that lands in another skill's folder. A `../` path can also land on a name that isn't a skill, such as `../../drawings/`. If the copy has no folder with that name, wfctl treats the path as a link only when it ends in `<name>/SKILL.md` or the worktree has a skills folder with that name. Otherwise, it ignores the path. A plain path, such as `references/limits.md`, is a link to a file in the skill's own folder. In a file that sits beside the skills, such as `rules.md`, it's a link to another file or skill there. If a linked file is only in the worktree, or the trunk tracks it as a symbolic link or a submodule, `review start` refuses. A character that can be markup or part of a name, such as the `_` in `_limits.md_`, is read both ways. A skill that the package ships and can't supply still counts as a skill, so a link to it is refused and not ignored.
+A link is `.agents/skills/<skill>`, or a `../` path that lands in another skill's folder. A `../` path can also land on a name that isn't a skill, such as `../../drawings/`. If the copy has no folder with that name, wfctl treats the path as a link only when it ends in `<name>/SKILL.md` or the worktree has a skills folder with that name. Otherwise, it ignores the path. A plain path, such as `references/limits.md`, is a link to a file in the skill's own folder. In a file that sits beside the skills, such as `rules.md`, it's a link to another file or skill there. If a linked file is only in the worktree, or the trunk tracks it as a symbolic link or a submodule, `review start` refuses. A character that can be markup or part of a name, such as the `_` in `_limits.md_`, is read both ways. If the text leaves a skill's name in doubt, such as `my-skill*`, it's a link only when the copy or the worktree has that skill. A skill that the package ships and can't supply still counts as a skill, so a link to it is refused and not ignored.
 
 The warning covers the rubric and the skills it links to directly. wfctl compares the files in the trusted copy with the worktree's, before the rewrite. A file only the worktree has isn't a difference.
 
@@ -88,7 +88,7 @@ The saved text isn't byte for byte the trusted text, because its links are rewri
 
 If a project's own rubric leads to a skill the project hasn't committed to the trunk, that review can't start until it does. The message names the file that holds the link.
 
-A link written a third way, such as an absolute path or a name with a space in it, isn't checked or rewritten.
+wfctl can't recognize every way to write a path. It doesn't check or rewrite an absolute path, one that starts with a variable, or a skill whose name has a space in it. It also doesn't check a file with no extension, or one with a space in its name, unless a Markdown link leads to it. For these, the panel skill tells each reviewer to open skills only from the saved copy, and nothing checks that they did.
 
 ## Verification
 
@@ -106,4 +106,4 @@ A link written a third way, such as an absolute path or a name with a space in i
 - 2026-12-30  proposed  — revised while planning. The trunk's files are read with `git cat-file`, and the disk use is measured
 - 2026-12-30  proposed  — revised after plan review round 1. wfctl follows links to the end, and the record says which text is a link, how the worktree is compared, and what happens with a symbolic link. The run record's path is relative
 - 2026-12-31  proposed  — revised after plan review round 2 and the maintainer's change to `review-panel-from-trunk`. A normal install supplies skills wherever it is, and wfctl checks each skill against the install metadata. The report check names the command that counts reports
-- 2026-12-31  proposed  — revised after code review round 1 and security review round 2. A link can also be a plain path to a file in the skill's own folder, and a linked file or a skills folder that has no trusted copy stops the review
+- 2026-12-31  proposed  — revised after code review round 1 and security review rounds 2 and 3. A link can also be a plain path to a file in the skill's own folder, and a linked file or a skills folder that has no trusted copy stops the review
