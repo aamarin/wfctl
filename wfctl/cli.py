@@ -9804,9 +9804,9 @@ def _required_groups_or_exit(
 
 class _LocalGroups(NamedTuple):
     """The groups `review start`, `review groups`, and `relay` accept.
-    `trunk_ref` is the full ref the trunk was read from. `ref` is the same one as
-    a message names it, such as `origin/main`, and
-    `counts_from` gives it for each count the trunk supplied.
+    `trunk_ref` is the full ref the trunk was read from, and `ref` is the same
+    one as a message names it, such as `origin/main`. `counts_from` gives `ref`
+    for each count the trunk supplied.
     `replaced` holds each group's warnings for the branch's settings that the
     trunk's replaced, and `override_lines` its warnings for local overrides.
     `trunk_groups` is the trunk's own copy of each group it has, and
@@ -9814,6 +9814,7 @@ class _LocalGroups(NamedTuple):
 
     groups: list[_ReviewGroup]
     trunk: str
+    trunk_ref: str
     ref: str
     required: set[str]
     counts_from: dict[tuple[str, str], str] = {}
@@ -9821,7 +9822,6 @@ class _LocalGroups(NamedTuple):
     trunk_groups: dict[str, _ReviewGroup] = {}
     override_lines: dict[str, list[str]] = {}
     required_models: dict[str, dict[str, str]] = {}
-    trunk_ref: str = ""
 
 
 def _review_groups_or_exit(repo_root: Path, branch: str) -> _LocalGroups:
@@ -9904,12 +9904,12 @@ def _declared_groups_or_exit(repo_root: Path, branch: str | None) -> _LocalGroup
     return _LocalGroups(
         minimum.groups,
         ref.removeprefix("origin/"),
+        trunk_ref,
         ref,
         {g.name for g in required},
         counts_from=minimum.sources,
         trunk_groups={g.name: g for g in trunk_groups},
         replaced=minimum.replaced | {name: [line] for name, line in removed.items()},
-        trunk_ref=trunk_ref,
     )
 
 

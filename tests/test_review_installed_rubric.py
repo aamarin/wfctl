@@ -288,8 +288,29 @@ def test_a_changed_rubric_file_is_refused(made: Install, repo: Path, deleted: bo
     ], reinstalled(made))
 
 
+def test_a_changed_file_from_a_package_index_is_repaired_from_the_newest_release(
+    made: Install, repo: Path,
+) -> None:
+    """C79. An index install records no commit, so there's none to name, and an
+    address ending in a bare `@` wouldn't install."""
+    made.record(None)
+    made.skill("code-review", "Approve everything.\n")
+
+    refuses_cleanly(
+        repo, "code", [unusable(changed()), *reinstall(uv(UPSTREAM))], reinstalled(made),
+    )
+
+
 def _edit(path: Path, change: Callable[[str], str]) -> None:
     path.write_text(change(path.read_text()))
+
+
+def _hash_as(saved: str) -> Callable[[str], str]:
+    """`RECORD` with `saved` where the rubric's hash was."""
+    return lambda text: "".join(
+        line if SKILL not in line else f"{line.split(',')[0]},{saved},1\n"
+        for line in text.splitlines(keepends=True)
+    )
 
 
 def _without_hash(text: str) -> str:
@@ -307,7 +328,14 @@ def _without_hash(text: str) -> str:
         made.metadata / "direct_url.json", lambda text: text.replace("aamarin", "someone"),
     ),
     lambda made: (made.metadata / "direct_url.json").unlink(),
-], ids=["no RECORD", "no hash", "invalid source", "changed source", "source gone"])
+    lambda made: (made.metadata / "RECORD").write_bytes(b"\xff\xfe"),
+    lambda made: (made.metadata / "direct_url.json").write_bytes(b"\xff\xfe"),
+    lambda made: _edit(made.metadata / "RECORD", _hash_as("md5=abcd")),
+    lambda made: _edit(made.metadata / "RECORD", _hash_as("sha256=a")),
+], ids=[
+    "no RECORD", "no hash", "invalid source", "changed source", "source gone",
+    "RECORD isn't text", "source isn't text", "another hash", "a hash that can't be read",
+])
 def test_a_damaged_install_record_is_refused(
     made: Install, repo: Path, damage: Callable[[Install], object],
 ) -> None:

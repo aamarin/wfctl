@@ -422,6 +422,53 @@ def test_a_linked_file_only_the_worktree_has_is_refused(tmp_path: Path, repo: Pa
     ], lambda: track(tmp_path, repo, {"house-rules/references/limits.md": "80\n"}))
 
 
+def test_a_link_to_a_folder_inside_a_skill_is_followed(tmp_path: Path, repo: Path) -> None:
+    """C80. A folder isn't in the copy's list of files, so a check of the files
+    alone would call it one only the worktree has, and stop the review."""
+    ship(tmp_path, repo, {
+        "code-review": {"SKILL.md": "Read `.agents/skills/naming/references/` first.\n"},
+        "naming": {"SKILL.md": "Names.\n", "references/a.md": "Short ones.\n"},
+    })
+    commit(repo, "a")
+
+    output = start()
+
+    assert copied(output, SKILL) == "Read `../naming/references/` first.\n"
+    assert copied(output, "naming/references/a.md") == "Short ones.\n"
+
+
+def test_a_file_that_isnt_text_is_copied_as_it_is(tmp_path: Path, repo: Path) -> None:
+    """C81. A skill can hold an image, which has no links to rewrite."""
+    image = b"\x89PNG\xff .agents/skills/naming/SKILL.md"
+    made = installed_in(tmp_path)
+    (made.skills / "code-review" / "example.png").write_bytes(image)
+    made.record(from_git())
+    put_in_worktree(repo, made)
+    commit(repo, "a")
+
+    output = start()
+
+    assert (saved_copy(output) / "code-review" / "example.png").read_bytes() == image
+    assert warnings(output) == []
+
+
+def test_a_rubric_git_cant_read_on_main_is_refused(tmp_path: Path, repo: Path) -> None:
+    """C82. If wfctl skipped the file, reviewers would get a rubric with part of
+    it missing and no one would know."""
+    text = "Main's own rubric.\n"
+    track(tmp_path, repo, {SKILL: text})
+    commit(repo, "a")
+    sha = git(repo, "rev-parse", f"origin/main:.agents/skills/{SKILL}").strip()
+    kept = tmp_path / "blob"
+    stored = repo / ".git" / "objects" / sha[:2] / sha[2:]
+    stored.rename(kept)
+
+    refuses_cleanly(
+        repo, "code", [f"✗ git can't read {sha}, a skill's file on the trunk"],
+        lambda: kept.rename(stored),
+    )
+
+
 def test_a_link_to_a_file_nobody_has_is_ignored(tmp_path: Path, repo: Path) -> None:
     """C68. There's no text a reviewer could be sent to."""
     track(tmp_path, repo, {
