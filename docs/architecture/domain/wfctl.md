@@ -1,12 +1,11 @@
 # wfctl domain model
 
 State: accepted
-Contexts: evidence-and-derivation, architecture-records, design-method, install-and-drift, session-continuity, attention, worktree-guard, coding-profiles
+Contexts: evidence-and-derivation, architecture-records, design-method, install-and-drift, session-continuity, attention, worktree-guard
 Outside parties: workmux, trackers, spec-kit, agent-host, consumer-repo, upstream-projects
 Person who knows the domain: Andre Marin
 Accepted: 2026-10-25, for #649. The user accepted the six bounded contexts and the outside parties as names that records and branches can use. The items under "Recommendation" aren't accepted, and each one becomes its own follow-up work.
 Amended: 2026-11-01, for #544. When the contexts were checked against the code, one capability had no context, so the user accepted the worktree guard as a seventh context. The user also agreed that the event log belongs to Evidence and derivation, and on 2026-11-02 named the package each context moves into. Also on 2026-11-02, the page gained the Shared packages table, which names the two packages any context may import, and the Record row in the vocabulary now says what a context's package may not export. The import check reads both. On 2026-11-16, for #766, the user agreed that the approval mode belongs to Evidence and derivation, since the gates it decides on belong there. On 2026-11-29, for #745, the page moved to the shorter domain model template and gained a drawing of the Context Map laid out by stability. On 2026-12-15, for #1207, the vocabulary gained the Delivery term.
-Proposed: 2026-12-31, for #1504. Coding profiles is added as an eighth context, with its terms, its row, R19, and R20. The user hasn't accepted it yet.
 Last checked against the code: 2026-11-29, 6e8b1f60, for the imports between contexts. The rest was last checked on 2026-11-01, b82fec7.
 Records this model draws on: `a-rule-is-expressed-as-a-check`, `install-modes`, `knowledge-placement`, `layer-model`, `no-hardcoded-agent`, `pattern-selection-routes-by-language`, `pipeline-state-is-one-payload`, `required-sections-are-wfctls`, `session-identity-from-named-agent`, `session-state-is-re-derived`, `supervisory-screen-owns-grouping`, `vendor-upstream-skills`, `wfctl-runs-the-verification`
 
@@ -66,8 +65,6 @@ One numbered entry per claim, so later sections can point back to it as E1, E2.
 22. The guard is its own context. The event log records things that happened, so it belongs to Evidence and derivation. Session continuity keeps only the handoff. — `stated`, from Andre, 2026-11-01. Contradicts: E17, E20.
 23. Since 2026-09-29, Evidence and derivation's modules have had 148 commits, Session continuity's 34, the worktree guard's 32, `core`'s 24, Architecture records' 16, Install and drift's 10, and `tracker`'s 4. All 24 of `core`'s commits went to `_paths.py`. Design method's skills, under `wfctl/agents/skills/`, have had 76. — `observed`, from `git log --follow --no-merges` on each context's modules at 6e8b1f60. Contradicts: none.
 24. `core` and `tracker` import each other. `_paths.py` imports `_tracker` inside four functions, and `_tracker.py` imports `_io`, `_manifest`, and `_paths`. — `observed`, from the import check's graph at 6e8b1f60. Contradicts: none.
-25. A coding profile has its own lifecycle: the developer sets it up, approves its exact text, and turns it on or off for each project. #1504 covers that lifecycle, and #1442 delivers the guidance to the agent. Managing a profile doesn't depend on which agent reads it. — `stated`, from Andre, 2026-12-31. Contradicts: none.
-26. "Evidence", "finding", and "drift" already have other meanings in wfctl, and Install and drift manages files inside projects, where a profile must never be. — `observed`, from this page's vocabulary and `install-modes`, 2026-12-31. Contradicts: none.
 
 Labels: `observed`, `stated`, `inferred`, `open`. A decided claim links to its
 record instead of carrying a label.
@@ -108,9 +105,7 @@ One entry per term, alphabetical.
 
 - **Another worktree** (Worktree guard): a worktree other than the one the agent's session runs in. The guard refuses a command there unless it only reads. For example, `cat ../432-start-session-loads-issue-context/AGENTS.md` is allowed, and `sed -i` on the same file is refused. Not to be confused with the spec store, which the guard lets every worktree commit to. Evidence: E19.
 - **Attention** (Attention): a worktree needs a person, and the reason why. For example, a pipeline blocked on a manual step. Not to be confused with activity, since a busy agent isn't asking for anything. Evidence: `supervisory-screen-owns-grouping`.
-- **Candidate** (Coding profiles): a pattern from a developer's history that the agent proposes as guidance. The developer confirms, changes, rejects, or defers it. For example, "check input where it enters the program". Not to be confused with a finding, which a review reports about a change. Evidence: E26, `developer-confirms-profile-guidance`.
 - **Closed** (outside wfctl, at the tracker): the PR merged, or the issue was superseded. Only a person decides to close it. For example, issue 541 closes when its PR merges. Not to be confused with done. Evidence: E4.
-- **Coding profile** (Coding profiles): the private file of engineering guidance that one developer approved for coding agents to follow. For example, a `SKILL.md` that says how much abstraction the developer accepts. Not to be confused with the installed skills, which wfctl ships and every developer shares. Evidence: E25.
 - **Delivery** (Evidence and derivation): a piece of work on an issue that the maintainer authorized, with its own budget of review rounds. An issue can have several, one after another. For example, #1079 shipped its research as delivery 1 and its next part as delivery 2. Not to be confused with a branch, since a delivery keeps its rounds when its branch is renamed, or with `delivery.md`, which plans an epic's issues. `wfctl measure` uses "delivery" for the work on one branch. Evidence: `delivery-rounds-limit-agent-sign-off`.
 - **Done (step)** (Evidence and derivation): a workflow step has its evidence on disk in the expected shape. For example, `specify` shows as done once `spec.md` has its required sections. Not to be confused with verified. Evidence: E4.
 - **Done (work)** (Evidence and derivation): the agreed criteria are met, the tests pass, and the work is ready for review. For example, a branch with its checks passing and a PR open. Not to be confused with closed. Evidence: E4.
@@ -140,7 +135,6 @@ none — the classification is the table in [vision.md](vision.md), with one row
 | Session continuity | `session` | Carry work from one agent session to the next. This is the one part wfctl can't derive. | Session, handoff, restart | `/start-session`, `/end-session`, the restart hook, the check that a session's issue is open, and saving specs before a worktree is removed | Where the pipeline stands, the event log, and the approval mode. It reads all three from evidence and derivation. | wfctl |
 | Attention | `attention` | Show which worktree needs a person, and why. | Attention group, silent agent | The supervisory grouping and the dashboard that shows it | Deciding anything, since it only shows what the other contexts derive | wfctl |
 | Worktree guard | `guard` | Keep each agent's changes inside its own worktree. | Another worktree, a command that reads, a command that writes | The hook that runs before every shell command, and the rules that sort commands | The checks a PR must pass, and the review and record evidence those checks read. The guard runs those checks, but they belong to evidence and derivation. | wfctl |
-| Coding profiles | `profile` | Decide whether a developer's private guidance may load in a project. | Coding profile, candidate, profile approval, on and off dates | The history analysis skill and its rules, setup, approving the exact text, turning a profile on or off for a project, and the answer to whether it may load | Choosing the workflow steps and giving the text to the agent, which belong to session continuity. Copying the dates to a private repository, which belongs to evidence and derivation. | wfctl |
 
 ### Shared packages
 
@@ -180,7 +174,6 @@ flowchart LR
     SC["Session continuity"]
     AT["Attention"]
     WG["Worktree guard"]
-    CP["Coding profiles"]
 
     SK -->|"steps and templates"| EV
     DM -->|"design.md, reviews around its steps"| SK
@@ -200,8 +193,6 @@ flowchart LR
     HOST -->|"each shell command, before it runs"| WG
     WM -->|"the worktrees git knows about"| WG
     EV -->|"the checks a PR must pass"| WG
-    CP -->|"approved text, or why there is none"| SC
-    CP -->|"on and off dates"| EV
 ```
 
 The import check reads this drawing. An arrow between two of wfctl's contexts
@@ -227,12 +218,11 @@ What it shows:
    inside its band.
 2. Every import between contexts matches an arrow in the drawing above, and
    the import check's baseline lists no import that breaks the map. The
-   drawing above has five arrows with no import behind them: Design method to
-   Architecture records, Design method to Install and drift, Evidence and
-   derivation to Attention, and the two from Coding profiles. Design method is
-   made of skills rather than Python, and Attention has no package yet, so
-   neither one has imports to draw. Both have dashed boxes. Coding profiles
-   has no code yet either, and this drawing leaves it out.
+   drawing above has three arrows with no import behind them: Design method to
+   Architecture records, Design method to Install and drift, and Evidence and
+   derivation to Attention. Design method is made of skills rather than Python,
+   and Attention has no package yet, so neither one has imports to draw. Both
+   have dashed boxes.
 3. The two shared packages import each other (E24). The import check allows
    it, since the rule says only that a shared package may not import a
    context. However, neither package can change or move without the other.
@@ -269,8 +259,6 @@ point back to it as R1, R2.
 - **R16: Agent host → Worktree guard** (Conformist): a managed hook that runs before every shell command, translated by wfctl, which reads the command text from the host's hook payload. The guard sees the command as text. A relative path that leads out of the worktree contains no worktree root, so the guard can't tell it apart from a path inside the worktree.
 - **R17: workmux → Worktree guard** (Conformist): the worktree list git reports, for the worktrees workmux created, translated by wfctl. The guard doesn't protect a worktree that git doesn't know about.
 - **R18: Evidence and derivation → Worktree guard** (same owner): the guard calls the review and record checks before `gh pr create` or `gh pr merge` runs, translated by wfctl. If a check can't reach an answer, for example because a `gh` call timed out, the guard refuses the command with an error instead of allowing it.
-- **R19: Coding profiles → Session continuity** (same owner): one of four outcomes for the current project, with the text only when it's approved (`coding-profiles-decide-loading`), translated by wfctl. If the text changed since its approval, nothing loads until the developer approves it again.
-- **R20: Coding profiles → Evidence and derivation** (same owner): the dates a project turned its profile on or off, translated by wfctl. Evidence and derivation copies them to the private repository the user named. If none is named, the dates stay on the machine.
 
 ## Invariants and Aggregates
 
