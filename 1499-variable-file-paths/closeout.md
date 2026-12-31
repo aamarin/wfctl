@@ -20,7 +20,7 @@ The two versions failed for the same reason. The guard has to recognize every wa
 
 ## What it means for #1128
 
-#1128 aims for at most 34 of the 68 harmless commands still refused. #1499 was its first step, and its improvement won't be delivered. The first and third rows are measured in trials. The rows for later steps are projections, since those steps aren't built. The maintainer paused the remaining guard changes on 2026-12-31, and #1128 is rechecking these projections and what they assume.
+#1128 aims for at most 34 of the 68 harmless commands still refused. #1499 was its first step, and its improvement won't be delivered. The first and third rows are measured in trials. The rows for later steps are projections, since those steps aren't built. The maintainer paused the remaining guard changes on 2026-12-31. #1128 then rechecked the projections for steps 2 and 4 and confirmed them, and [its comment](https://github.com/aamarin/wfctl/issues/1128#issuecomment-8259935249) lists what they assume.
 
 | What ships | Still refused, of 68 | With #1499's stricter rule |
 | --- | --- | --- |
@@ -42,8 +42,8 @@ Step 3, on opening and merging PRs, wasn't measured on its own.
 
 1. **By these projections, #1128's target now depends on #1418.** Before this, step 2 with #1499's first rule was expected to reach 31.
 2. **The approval command has to refuse on its own, however it's launched.** Two attempts to read the command's text more precisely each missed a form. Today's guard already lets some forms through, too. For every form we gave up, it allows a simpler version.
-3. **The figure of 20 assumes that changing the review settings is covered too.** #1418's scope doesn't list that action yet. A comment there from #1128 already asks for it.
-4. **The guard's approval check stays until the replacement works.** The three saved sets hold 188 commands that must be refused. If the approval and settings checks went first, 101 that today's guard refuses would pass.
+3. **The figure of 20 assumes that changing the review settings is covered too.** #1418's scope doesn't list that action yet. A comment there from #1128 already asks for it. #1128's recheck projects 22 for approvals alone, or 11 with step 2, which still meets the target of 34.
+4. **The guard's approval check stays until the replacement works.** The three saved sets hold 188 commands that must be refused. If the approval and settings checks went first, 101 that today's guard refuses would pass. Today's guard already misses 6, so 107 of the 188 would pass in total.
 
 The forms below can test #1418's design. Each one runs the command in a different way, and the command should refuse all of them when nobody has approved it.
 
