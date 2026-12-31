@@ -555,7 +555,7 @@ def test_a_shell_that_changes_how_git_reads_paths_does_not_stop_a_read(tmp_path:
     assert read == [["a[1].txt"]] * 6, "the variables still don't change which file a name selects"
 
 
-def test_only_a_file_that_never_existed_gives_an_empty_answer(tmp_path: Path) -> None:
+def test_an_exact_name_finds_a_file_that_a_pattern_misses(tmp_path: Path) -> None:
     """An agent that looked for a formatter's settings with `'*.toml'` got no
     output and no error, and could take the formatter's choices for the
     developer's own. An exact name gave the same empty answer when a merge had
@@ -616,10 +616,11 @@ def test_a_partial_clone_still_lists_every_name(tmp_path: Path) -> None:
     assert listed == {"ruff.toml", "prices.py", "costs.py"}
 
 
-def test_an_empty_answer_is_only_about_the_commits_a_clone_holds(tmp_path: Path) -> None:
+def test_an_empty_answer_is_only_about_the_commits_that_were_listed(tmp_path: Path) -> None:
     """A shallow clone gives an empty answer for a file that an older commit had,
-    and reports no error. The page once said that an empty answer means the
-    file never existed, so it has to name this case beside that claim."""
+    and so does any clone for a file that's only in a stash. Git reports no
+    error. The page once said that the file never existed, and then that the
+    clone never held it."""
     who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
     origin, clone = tmp_path / "origin", tmp_path / "clone"
     origin.mkdir()
@@ -633,8 +634,13 @@ def test_an_empty_answer_is_only_about_the_commits_a_clone_holds(tmp_path: Path)
     assert Reader(origin).log("-m", path="ruff.toml") != ""
     assert Reader(clone).log("-m", path="ruff.toml") == ""
 
+    git(clone, "checkout", "-q", "-b", "work")
+    (clone / "stashed.txt").write_text("draft\n", encoding="utf-8")
+    git(clone, "stash", "push", "-q", "-u", env=who)
+    assert Reader(clone).log("-m", path="stashed.txt") == ""
+
     [claim] = [line for line in SKILL.read_text(encoding="utf-8").splitlines() if "an empty answer means" in line]
-    assert [word for word in ("shallow", "error") if word not in claim] == []
+    assert [words for words in ("none of the commits you listed", "shallow", "error") if words not in claim] == []
 
 
 def test_the_check_for_git_variables_comes_before_any_question() -> None:
