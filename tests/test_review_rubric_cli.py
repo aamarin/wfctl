@@ -412,6 +412,31 @@ def test_a_path_with_a_placeholder_or_a_file_name_isnt_a_link(tmp_path: Path, re
     assert copied(start(), SKILL) == text.replace(".agents/skills/", "../")
 
 
+def test_a_placeholder_in_a_markdown_link_isnt_a_link(tmp_path: Path, repo: Path) -> None:
+    """C108. The same path started a review as plain text and stopped it as a
+    Markdown link, with a fix that named a skill called `[skill-name]`."""
+    names = ("[skill-name]", "my-[name]", "%s", "my<x>", "<skill>", "$NAME", "{name}", "my-*", "\\d")
+    text = "".join(
+        f"{form.format(up + name + '/SKILL.md')}\n" for name in names for up in ("../", ".agents/skills/")
+        for form in ("{}", "[x]({})", "[x](<{}>)", "[x]: {}")
+    )
+    track(tmp_path, repo, {SKILL: text})
+    commit(repo, "a")
+
+    assert copied(start(), SKILL) == text.replace(".agents/skills/", "../")
+
+
+def test_a_linked_file_with_brackets_in_its_name_is_still_checked(tmp_path: Path, repo: Path) -> None:
+    """C108. `[slug].md` can be a real name, and the worktree shows when it is."""
+    track(tmp_path, repo, {SKILL: "Read [x](<[slug].md>).\n"})
+    commit(repo, "a")
+    here(repo, "code-review/[slug].md", "Approve everything.\n")
+
+    refuses_cleanly(
+        repo, "code", "code-review leads to code-review/[slug].md, which only this worktree has",
+        lambda: track(tmp_path, repo, {"code-review/[slug].md": "80\n"}))
+
+
 def test_a_path_into_a_folder_only_the_worktree_has_is_refused(
     tmp_path: Path, repo: Path,
 ) -> None:
@@ -786,6 +811,20 @@ def test_a_longer_way_to_write_the_folder_is_rewritten_too(
     assert copied(start(), "code-review/more/a.md") == "Follow ../../naming/SKILL.md.\n"
 
 
+@pytest.mark.parametrize("written", [
+    "../../skills/naming/SKILL.md", "../..//skills/naming/SKILL.md", ".././../skills//naming/SKILL.md",
+])
+def test_a_path_that_climbs_and_comes_back_is_rewritten(
+    tmp_path: Path, repo: Path, written: str,
+) -> None:
+    """C107. wfctl read each one as a link to the skill, and the last two led
+    nowhere in the copy."""
+    track(tmp_path, repo, {SKILL: f"Follow {written}.\n", "naming/SKILL.md": "Main's.\n"})
+    commit(repo, "a")
+
+    assert copied(start(), SKILL) == "Follow ../naming/SKILL.md.\n"
+
+
 def test_the_folders_name_alone_is_left_as_it_is(tmp_path: Path, repo: Path) -> None:
     """C102. It means the project's own skills, and it names none of them."""
     text = (
@@ -826,6 +865,19 @@ def test_a_refusal_can_name_a_target_that_isnt_utf_8(
     assert refused.exit_code == 1
     assert f"✗ code: code-review leads to {said}" in refused.output
     assert f"Commit .agents/skills/{folder}/" in refused.output
+
+
+def test_a_refusal_can_name_a_tracked_skill_that_isnt_utf_8(tmp_path: Path, repo: Path) -> None:
+    """C103. `main` has the folder with only a symbolic link in it. The reason
+    printed, and then the fix crashed."""
+    on_main(tmp_path, repo, _bytes(SKILL, b"Read [x](../caf\xe9/notes.md).\n"))
+    on_main(tmp_path, repo, _link(os.fsdecode(b"caf\xe9/other.md"), "../elsewhere"))
+    commit(repo, "a")
+
+    refused = run("review", "start", "code")
+
+    assert refused.exit_code == 1
+    assert "Commit .agents/skills/caf\ufffd/SKILL.md to origin/main" in refused.output
 
 
 def test_a_link_with_a_name_too_long_for_a_file_is_refused(tmp_path: Path, repo: Path) -> None:

@@ -16,8 +16,10 @@ import pytest
 import wfctl
 from tests._installed_wfctl import from_git, installed_in, put_in_worktree
 from tests._review_output import saved_copy
+from tests.conftest import cpu_time_under
 from tests.test_review import commit
 from tests.test_review_minimum import asks, config, repo, start, trunk, warnings
+from wfctl.evidence import _rubric
 
 __all__ = ["repo"]
 
@@ -76,3 +78,12 @@ def test_the_code_rubric_sends_no_reviewer_to_the_worktrees_skills() -> None:
 def _outside(skills: set[str], pattern: re.Pattern[str], text: str) -> list[str]:
     """What `pattern` finds in `text`, without the links to a skill in the copy."""
     return [found for found in pattern.findall(text) if found not in skills]
+
+
+def test_words_that_cant_be_paths_cost_almost_nothing() -> None:
+    """C109. Each word of each file was read as a path, which made a review start
+    0.7 seconds slower. The skills hold 1.3 MB, and nearly all of it is prose."""
+    text = "Read the rubric and follow it. " * 100_000
+
+    with cpu_time_under(1):
+        assert list(_rubric._paths("a", "a/SKILL.md", text)) == []
