@@ -93,6 +93,9 @@ class Prepared:
     start: str
     # None when no check depends on the objective, or it's left out on purpose.
     objective_found: bool | None
+    # Read before any session starts, since a session can write in the
+    # repository of an attempt after it. None when it couldn't be read.
+    instructions: str | None
 
     @property
     def invalid(self) -> str | None:
@@ -189,7 +192,7 @@ def prepare(
         wrong += _wrong(target, repository, tested)
         ready.append(Prepared(
             target, attempt, repository, repository.starting_hash(target.variant.sessions),
-            _objective_found(target.variant, repository),
+            _objective_found(target.variant, repository), _instructions_before(repository),
         ))
     if wrong:
         raise RunStopped("\n".join(wrong))
@@ -371,10 +374,7 @@ def _save_start(one: Prepared, planned: Planned, run: SavedRun) -> str | None:
     """Written before the first session, so a run that's killed can't read as one
     that cost nothing. Gives the reason when it can't be written."""
     given = identity(one)
-    instructions = None
-    # `_attempt` finds the same problem, and says that nothing was set up.
-    with suppress(Exception):
-        instructions = _instructions(one.repository).removeprefix("sha256:")
+    instructions = one.instructions.removeprefix("sha256:") if one.instructions else None
     try:
         _record.save(run.folder, _record.started(
             _recorded(run), planned, at=_record_time(), start=one.start, prompts=_hash_of(given["prompts"]),
@@ -574,10 +574,13 @@ def _attempt(
     repository, sessions = one.repository, one.target.variant.sessions
     objective = one.target.variant.objective
     with _setting_up():
+        instructions = _instructions(repository)
+        if instructions != one.instructions:
+            raise AttemptError("an earlier session changed which instructions this attempt says it has")
         attempt = SavedAttempt.create(run.folder_of(planned), {
             **identity(one), "attempt": planned.attempt,
             "planned": sum(other.name == planned.name for other in run.planned),
-            "wfctl_commit": run.record["commit"], "instructions": _instructions(repository),
+            "wfctl_commit": run.record["commit"], "instructions": instructions,
             "model": settings.model, "effort": settings.effort,
             "caps": [session.cap for session in sessions],
             "objective": {"place": objective.place, "where": objective.where,
@@ -643,6 +646,13 @@ def _setting_up() -> Iterator[None]:
         raise
     except Exception:
         raise _NotSetUp from None
+
+
+def _instructions_before(repository: Repository) -> str | None:
+    # `_attempt` finds the same problem, and says that nothing was set up.
+    with suppress(Exception):
+        return _instructions(repository)
+    return None
 
 
 def _instructions(repository: Repository) -> str:
