@@ -435,8 +435,8 @@ def _tables(name: str, project: dict, rows: list[dict], since: str) -> str:
     conflicts = [r for r in rows if r.get("records_only_in_other_copies")]
     lines += ["- final, but with no agent logs, so left out of the figures: "
               f"{sum(r['status'] == 'final' and not r.get('tokens_output') for r in rows)}",
-              f"- final, but some usage couldn't be read: "
-              f"{sum(r.get('usage') == 'partial' for r in rows)}",
+              "- final, but some usage couldn't be read: "
+              f"{sum(r['usage'] == 'partial' for r in final)}",
               f"- with more than one copy: {sum(r['copies'] > 1 for r in rows)}",
               f"- where another copy holds records the chosen one lacks: {len(conflicts)}",
               *(f"  - {r['branch']}: {r['records_only_in_other_copies']}" for r in conflicts),
