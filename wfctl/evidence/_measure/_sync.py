@@ -1,5 +1,6 @@
 """Send this project's measurements to the private repository the user names
-(`measurements-stay-private`).
+(`measurements-stay-private`). Live scenario results go the same way, using
+`send_private_files`.
 
 The setting is `measurement_repo` in the main checkout's manifest: the path of
 a clone. `_publish` commits and pushes without using the clone's files. With no
@@ -11,7 +12,7 @@ import os
 import re
 import subprocess
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 from urllib.parse import unquote
@@ -121,31 +122,48 @@ def sync_measurements(repo_root: Path, state_repos: Sequence[str]) -> SyncResult
     It never raises. A removal runs it after the measurement is saved here, so
     nothing it meets may stop the removal.
     """
-    try:
-        return _sync(repo_root, state_repos)
-    except MeasurementRepoRefused as exc:
-        return SyncResult("refused", _without_login(str(exc)))
-    except (Exception, SystemExit) as exc:
-        return SyncResult("failed", _without_login(str(exc) or type(exc).__name__))
+    return _without_raising(lambda: _sync(repo_root, state_repos))
 
 
 def send_private_files(
     repo_root: Path, state_repos: Sequence[str], offer: Callable[[], Mapping[str, _publish.Files]],
     may_replace: Callable[[str, Path, Path | None], bool], subject: Callable[[Sequence[str]], str],
 ) -> SyncResult:
-    """Send other private files where the measurements go. It sends nothing yet."""
-    return SyncResult("unset")
+    """Send other private files where the measurements go, after the same checks.
+    `_publish.publish` says what `offer`, `may_replace`, and `subject` do. It
+    never raises."""
+    def send() -> SyncResult:
+        repo = private_repo(repo_root, state_repos)
+        return SyncResult("unset") if repo is None else _push(repo, offer, may_replace, subject)
+
+    return _without_raising(send)
+
+
+def _without_raising(send: Callable[[], SyncResult]) -> SyncResult:
+    try:
+        return send()
+    except MeasurementRepoRefused as exc:
+        return SyncResult("refused", _without_login(str(exc)))
+    except (Exception, SystemExit) as exc:
+        return SyncResult("failed", _without_login(str(exc) or type(exc).__name__))
+
+
+def _push(repo: Path, offer: Callable[[], Mapping[str, _publish.Files]],
+          may_replace: Callable[[str, Path, Path | None], bool], subject: Callable[[Sequence[str]], str]) -> SyncResult:
+    try:
+        sent = _publish.publish(repo, offer, may_replace, subject)
+    except _publish.Failed as exc:
+        return SyncResult("failed", _without_login(str(exc)))
+    return SyncResult("sent" if sent else "current", sent=sent)
 
 
 def private_repo(repo_root: Path, state_repos: Sequence[str]) -> Path | None:
-    """The private repository, once it passed every check. It checks nothing yet."""
-    return None
-
-
-def _sync(repo_root: Path, state_repos: Sequence[str]) -> SyncResult:
+    """The private repository, once it passed every check, or None when the user
+    named none. Raises `MeasurementRepoRefused` with the reason. It sends
+    nothing, so a command can say beforehand where files would go."""
     repo = measurement_repo(repo_root)
     if repo is None:
-        return SyncResult("unset")
+        return None
     # Git's hooks set these. A sync started from one would work in the
     # repository that the hook runs for.
     location = inherited_git_location()
@@ -155,7 +173,14 @@ def _sync(repo_root: Path, state_repos: Sequence[str]) -> SyncResult:
     # change after the path was saved.
     problem = _problem(repo, repo_root, state_repos)
     if problem:
-        raise MeasurementRepoRefused(f"{repo}: {problem}")
+        raise MeasurementRepoRefused(_without_login(f"{repo}: {problem}"))
+    return repo
+
+
+def _sync(repo_root: Path, state_repos: Sequence[str]) -> SyncResult:
+    repo = private_repo(repo_root, state_repos)
+    if repo is None:
+        return SyncResult("unset")
     project = project_name(repo_root)
     here = checkout_id(repo_root)
     folders = {f"{_FOLDER}/{project}/{branch}": folder for branch, folder in _measurement_folders(project)}
@@ -190,14 +215,8 @@ def _sync(repo_root: Path, state_repos: Sequence[str]) -> SyncResult:
                 f"delete only {', '.join(first)}, and {last} from {there} there, commit, and push")
         return why is None
 
-    def result(state: Literal["sent", "current", "failed"], reason: str = "", sent: int = 0) -> SyncResult:
-        return SyncResult(state, _without_login(reason), sent, tuple(skipped), tuple(unready.items()))
-
-    try:
-        sent = _publish.publish(repo, offer, may_replace, _subject)
-    except _publish.Failed as exc:
-        return result("failed", str(exc))
-    return result("sent" if sent else "current", sent=sent)
+    result = _push(repo, offer, may_replace, _subject)
+    return replace(result, skipped=tuple(skipped), unready=tuple(unready.items()))
 
 
 def _subject(folders: Sequence[str]) -> str:

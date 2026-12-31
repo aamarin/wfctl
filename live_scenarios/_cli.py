@@ -110,6 +110,7 @@ def _recheck(name: str) -> int:
     print("\n".join([*unread, *(changed or ([] if unread else ["No result changed."])), ""]))
     print(_results.report(run))
     _summarize(run)
+    _send()
     # An earlier pass isn't one that the current checks gave.
     return _results.exit_code(_results.judge_run(run)) or (2 if unread else 0)
 
@@ -225,7 +226,14 @@ def _run(args: argparse.Namespace) -> int:
     _summarize(run, new=True)
     _say("\n".join(_results.report_end(run, results)))
     _say(f"Results: {run.folder}")
+    _send()
     return _results.exit_code(results) if recorded else 2
+
+
+def _send() -> None:
+    """Whether a record could be sent never changes the exit code."""
+    for line in _storage.send():
+        _say(line)
 
 
 def _say(text: str) -> None:
@@ -293,7 +301,7 @@ def _plan(
         "", f"Sessions: {sessions}",
         f"Total cap: ${cap:.2f}, approximate, since a session can finish the request that crosses its cap",
         f"Variants not selected: {', '.join(target.name for target in others) or 'none'}",
-        *notes,
+        *_storage.destinations(), *notes,
     ]
     edited = _runner.uncommitted_edits()
     if edited:

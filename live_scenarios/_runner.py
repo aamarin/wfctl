@@ -301,7 +301,7 @@ def run(
 
 
 def _recorded(run: SavedRun) -> _record.Record:
-    record = _record.load(run)
+    record = _record.load(run.folder)
     if record is None:
         raise AttemptError(f"{run.folder} has no record.json")
     return record
@@ -359,7 +359,7 @@ def _keep(
         if reason is not None:
             record = _record.without_results(
                 record, planned, at=_record_time(), digest=digest, reason=reason, costs=costs)
-        _record.save(run, record)
+        _record.save(run.folder, record)
     except (OSError, AttemptError):
         say(f"The record of {name} couldn't be written, so no later attempt starts. This attempt cost {spent}")
         stops = True
@@ -376,7 +376,7 @@ def _save_start(one: Prepared, planned: Planned, run: SavedRun) -> str | None:
     with suppress(Exception):
         instructions = _instructions(one.repository).removeprefix("sha256:")
     try:
-        _record.save(run, _record.started(
+        _record.save(run.folder, _record.started(
             _recorded(run), planned, at=_record_time(), start=one.start, prompts=_hash_of(given["prompts"]),
             allow=_hash_of(given["allow"]), instructions=instructions, permission_mode=PERMISSION_MODE))
     except (OSError, AttemptError):

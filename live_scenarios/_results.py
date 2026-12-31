@@ -360,7 +360,7 @@ def judge_run(run: SavedRun, current: Current | None = None) -> list[AttemptResu
     """What each planned attempt shows, from its saved findings, or from what
     the `current` checks find in it. Neither one saves anything."""
     cannot = run.record["cannot_run"]
-    record = _record.load(run)
+    record = _record.load(run.folder)
     results = []
     for planned in run.planned:
         try:
@@ -598,7 +598,7 @@ def check_again(run: SavedRun, current: Current, runner_commit: str) -> tuple[li
 
 
 def _check_one(run: SavedRun, planned: Planned, checks: Sequence[Check], runner_commit: str) -> None:
-    record = _record.load(run)
+    record = _record.load(run.folder)
     kept = _record.attempt_of(record, planned) if record else None
     # Evidence that isn't whole is never judged.
     if kept is not None and (kept["ended"] is None or kept["reason"] in NOT_WHOLE):
@@ -612,7 +612,7 @@ def _check_one(run: SavedRun, planned: Planned, checks: Sequence[Check], runner_
         record = _record.looked_again(record, planned, steps=steps, runner_commit=runner_commit)
     _save_new(attempt, steps)
     if record:
-        _record.save(run, record)
+        _record.save(run.folder, record)
 
 
 # Two attempts are the same setup only when they share all of these.
@@ -799,11 +799,10 @@ def _section(run: SavedRun) -> str:
         f"- Checker failures: {sum(check.broken for result in results for check in result.checks)}",
         f"- Earlier failures: {sum(_failed_before(check) for result in results for check in result.checks)}",
         f"- Updated: {datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}", "",
-        "| Scenario | Result | Attempts | Cost |", "| --- | --- | --- | --- |",
+        "| Scenario | Result | Attempts |", "| --- | --- | --- |",
     ]
     for number in dict.fromkeys(result.planned.scenario for result in results):
         own = [result for result in results if result.planned.scenario == number]
         finished = sum(result.finished for result in own)
-        lines.append(f"| {number} | {first_of(result.result for result in own)} | {finished} of {len(own)} finished "
-                     f"| {total(own)} |")
+        lines.append(f"| {number} | {first_of(result.result for result in own)} | {finished} of {len(own)} finished |")
     return "\n".join([*lines, "", ""])

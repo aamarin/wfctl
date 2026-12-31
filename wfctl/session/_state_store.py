@@ -288,6 +288,12 @@ def state_repo(repo_root: Path, branch: str) -> str:
     return os.path.realpath(top.stdout.strip() if top.returncode == 0 else start)
 
 
+def state_repos(repo_root: Path, branch: str) -> list[str]:
+    """The state repository a store for `branch` uses, and the one every branch
+    shares. Nothing private may be sent to either one."""
+    return [state_repo(repo_root, branch), state_repo(repo_root, "")]
+
+
 def _allowed(top: str, allowed: list[str] | list[Path]) -> bool:
     """Whether `top` is one of the allowed folders. Both sides are compared as
     resolved paths and for equality, so `wfctl-old` never passes for `wfctl`."""

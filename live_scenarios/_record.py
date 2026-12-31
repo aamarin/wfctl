@@ -10,9 +10,10 @@ import json
 import re
 from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any
 
-from live_scenarios._attempt import AttemptError, Planned, SavedRun, replace_text
+from live_scenarios._attempt import AttemptError, Planned, replace_text
 
 FORMAT = 1
 
@@ -233,9 +234,9 @@ def read(saved: str) -> Record:
     return record
 
 
-def load(run: SavedRun) -> Record | None:
-    """A run's record, or None for a run that has none."""
-    path = run.folder / "record.json"
+def load(folder: Path) -> Record | None:
+    """The record in a run's folder, or None for a run that has none."""
+    path = folder / "record.json"
     try:
         return read(path.read_text(encoding="utf-8")) if path.exists() else None
     except RecordRefused as refused:
@@ -244,8 +245,35 @@ def load(run: SavedRun) -> Record | None:
         raise AttemptError(f"{path} can't be read") from None
 
 
-def save(run: SavedRun, record: Mapping[str, Any]) -> None:
-    replace_text(run.folder / "record.json", text(record))
+def save(folder: Path, record: Mapping[str, Any]) -> None:
+    replace_text(folder / "record.json", text(record))
+
+
+def adds_to(ours: Mapping[str, Any], theirs: Mapping[str, Any]) -> bool:
+    """Whether `ours` has everything that `theirs` does, so replacing it loses
+    nothing. Something that's empty or unknown there can have a value here."""
+    if any(ours[name] != theirs[name] for name in _RUN):
+        return False
+    rows = {_key(row): row for row in ours["variants"]}
+    return all(_key(row) in rows and _row_adds_to(rows[_key(row)], row) for row in theirs["variants"])
+
+
+def _row_adds_to(ours: Mapping[str, Any], theirs: Mapping[str, Any]) -> bool:
+    if any(ours[name] != theirs[name] for name in _VARIANT):
+        return False
+    attempts = {one["attempt"]: one for one in ours["attempts"]}
+    return all(one["attempt"] in attempts and _attempt_adds_to(attempts[one["attempt"]], one) for one in theirs["attempts"])
+
+
+def _attempt_adds_to(ours: Mapping[str, Any], theirs: Mapping[str, Any]) -> bool:
+    known = theirs["costs"] or []
+    costs = ours["costs"] or []
+    return (
+        all(theirs[name] in (None, ours[name]) for name in (*_START, *_END) if name != "costs")
+        and (not known or len(known) == len(costs))
+        and all(cost in (None, own) for cost, own in zip(known, costs))
+        and all(finding in ours["findings"] for finding in theirs["findings"])
+    )
 
 
 def _said(given: Mapping[str, Any]) -> dict[str, Any]:
