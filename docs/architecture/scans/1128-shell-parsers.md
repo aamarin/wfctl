@@ -130,12 +130,12 @@ The two guard modules hold 3,153 lines of definitions. These counts are upper li
 
 The last five rows are the best case. They depend on four things:
 
-1. #1425 builds what #1418 designs, and it's shown to replace the protection for every command in the last column. Until then, removing those checks isn't safe. Of the 101, the commands themselves can refuse 85. The other 16 write the review settings file directly and never run wfctl, so the review has to ignore a change nobody approved.
+1. #1425 builds what #1418 designs, and it's shown to replace the protection for every command in the last column. Until then, removing those checks isn't safe. Of the 101, the commands themselves can refuse 85. The other 16 change the review settings file directly instead of through a wfctl command, so the review has to ignore a change nobody approved.
 2. The replacement covers every way of starting an approval, including a branch's own copy of wfctl. If it doesn't cover that copy, the guard keeps that check. Fewer than 1,388 lines can go, and the commands can refuse fewer than 85.
 3. Protection from mistakes is enough. #1418 doesn't stop an agent that forges an approval on purpose, and neither does today's guard. #658 covers forged review records.
 4. The guard no longer has to refuse the two commands it was right to refuse on this branch, since the commands themselves would.
 
-All five meet the target of 34. The rule that refuses any command naming an approval is a way to keep some protection while #1418 is adopted. We scored it to see what it costs, and nobody has designed or reviewed it.
+All five meet the target of 34. The rule that refuses any command naming an approval is a way to keep some protection while #1418 is adopted. Nobody has designed or reviewed it, and it costs more than the table shows. The 68 are commands today's guard already refuses, so they can't show what the rule would newly refuse. In the unseen sets, 47 of the 236 harmless commands name an approval, such as in a commit message or a search. Some of them have to be let through under `prompt-approves-person-commands.md`. The 1 newly missed is also a minimum, since the rule matches only plain spellings.
 
 After approvals and settings move, 149 lines of hand-written splitting are left for the worktree and spec folder checks. Connecting `shfmt` takes 207 lines, so a parser would add code at that point instead of removing it. #900 could cut up to 433 more lines.
 
@@ -175,7 +175,7 @@ Two more inputs come from this machine. `mixed.py` reads four of its seven sets 
 
 Run these from the repository:
 
-1. `run_options.sh` scores each design with each parser, and `run_steps.sh` scores the planned changes with no parser. Both use #1499's first rule, and `run_strict.sh` repeats them with the stricter one. `sequencing-1418/independent.py`, beside the kit, scores each check removed on its own, `backstop.py` scores the rule in finding 5 that refuses any command naming an approval, and `missed.py` counts what each of those options newly misses.
+1. `run_options.sh` scores each design with each parser, and `run_steps.sh` scores the planned changes with no parser. Both use #1499's first rule, and `run_strict.sh` repeats them with the stricter one. `sequencing-1418/independent.py`, beside the kit, scores each check removed on its own, `backstop.py` scores the rule in finding 5 that refuses any command naming an approval, `missed.py` counts what each of those options newly misses, and `names.py` counts the harmless commands that name an approval.
 2. `mixed.py <reader>` scores the mixed design and counts newly missed commands. `new_misses.py <reader>` lists the older ones.
 3. `run_guard_tests.sh` runs the guard's tests with each parser.
 4. `lines.py` counts the code each design removes and adds.
