@@ -1,6 +1,6 @@
 """The delivery baseline's own counts, on made-up records. The script takes most
 figures from `summarize` and works out the rest itself, so a rule it applies
-differently gives one delivery two answers. Both cases here did."""
+differently gives one delivery two answers. Each case here did."""
 from __future__ import annotations
 
 import importlib.util
@@ -52,6 +52,11 @@ def verify(hour: int) -> dict:
             "seconds": 3600, "seq": 0, "source": "wfctl"}
 
 
+def mode(hour: int, on: bool) -> dict:
+    return {"kind": "event", "id": f"a{hour}", "ts": at(hour), "event": "mode", "auto_approve": on,
+            "seq": 0, "source": "wfctl"}
+
+
 def commit(hour: int, **fields: object) -> dict:
     sha = f"{hour:040x}"
     return {"kind": "commit", "id": sha, "sha": sha, "ts": at(hour), "corrects": False, "source": "git", **fields}
@@ -85,3 +90,21 @@ def test_a_commit_that_main_was_merged_onto_still_counts(script: ModuleType) -> 
     ), False, MERGE)
 
     assert row["commits_after_review_began"] == 2
+
+
+@pytest.mark.parametrize("events, on", [
+    ([mode(1, True)], True),
+    ([mode(1, True), mode(2, False)], False),
+    ([mode(6, True)], True),
+    ([mode(10, True)], False),
+])
+def test_auto_approve_granted_before_the_enrollment_is_still_on_in_it(
+        script: ModuleType, events: list[dict], on: bool) -> None:
+    """A grant lasts until it's turned off, and the label is often added after
+    it. Leaving out every event before the label read that grant as never given."""
+    row = script._from_records(records(
+        {"kind": "enrollment", "id": "label/a", "ts": at(5), "source": "label", "start": at(5), "end": at(9)},
+        call(6, 10), *events,
+    ), False, MERGE)
+
+    assert row["auto_approve"] is on
