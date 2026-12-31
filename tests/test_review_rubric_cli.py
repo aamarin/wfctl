@@ -381,7 +381,8 @@ def test_a_link_from_a_linked_skill_is_followed_too(tmp_path: Path, repo: Path) 
 
 def test_a_path_that_isnt_a_link_to_a_skill_is_left_alone(tmp_path: Path, repo: Path) -> None:
     """C54. The shipped rubrics mention `../../drawings/`, which isn't a skill.
-    Refusing for it would stop every review."""
+    Refusing for it would stop every review. The folder's name is replaced in an
+    example too, since telling one from a link is what went wrong before."""
     text = (
         "Paths: ../../docs/rules.md, ../drawings/, .agents/skills/<skill>, .agents/skills/, "
         "/home/me/app/.agents/skills/not-a-skill/SKILL.md, and ../shared/rules.md.\n"
@@ -392,7 +393,10 @@ def test_a_path_that_isnt_a_link_to_a_skill_is_left_alone(tmp_path: Path, repo: 
     })
     commit(repo, "a")
 
-    assert copied(start(), SKILL) == text
+    assert copied(start(), SKILL) == (
+        "Paths: ../../docs/rules.md, ../drawings/, ../<skill>, .agents/skills/, "
+        "/home/me/app/../not-a-skill/SKILL.md, and ../shared/rules.md.\n"
+    )
 
 
 def test_a_path_with_a_placeholder_or_a_file_name_isnt_a_link(tmp_path: Path, repo: Path) -> None:
@@ -403,7 +407,7 @@ def test_a_path_with_a_placeholder_or_a_file_name_isnt_a_link(tmp_path: Path, re
     track(tmp_path, repo, {SKILL: text})
     commit(repo, "a")
 
-    assert copied(start(), SKILL) == text
+    assert copied(start(), SKILL) == text.replace(".agents/skills/", "../")
 
 
 def test_a_path_into_a_folder_only_the_worktree_has_is_refused(
@@ -559,7 +563,6 @@ WRITTEN = (
     "[x](<{}>)", "<{}>", "<b>{}</b>", '"{}"', "'{}'", "|{}|", "{}.", "{},", "{}:", "{}?", "{}...",
     "{}#part", "{}:12", "-{}", "+{}", "@{}", "={}", "_{}._", "[x]: {}", 'href="{}"',
     "**Follow {}**", "*see {}.*", "***see* {}**", "**_{}_**", "{}<br>", "{}</td>", "{}*",
-    "请阅读{}的内容", "é{}é",
 )
 
 
@@ -589,7 +592,7 @@ def test_a_path_to_untrusted_text_is_refused_however_its_written(
     tried = [(form, links[i % len(links)]) for i, form in enumerate(WRITTEN)]
     tried += [
         (form, link) for link in links
-        for form in ("{}", "_{}_", "*{}*", "-{}", "**Follow {}**", "请阅读{}的内容")
+        for form in ("{}", "_{}_", "*{}*", "-{}", "**Follow {}**")
     ]
     files = {}
     for i, (form, link) in enumerate(tried):
@@ -621,7 +624,6 @@ def test_a_path_to_untrusted_text_is_refused_however_its_written(
 
 @pytest.mark.parametrize("form", [
     "_{}_", "__{}__", "*{}*", "-{}-", "~~{}~~", "<b>{}</b>", "**Always follow {}**", "{}<br>",
-    "请阅读{}的内容", "{0}と{0}",
 ])
 def test_a_link_in_markup_is_rewritten(tmp_path: Path, repo: Path, form: str) -> None:
     """C96. The copy kept a link in italics as it was, so it led out of the copy."""
@@ -651,22 +653,18 @@ def test_a_name_with_a_wildcard_isnt_a_link(
     commit(repo, "a")
     here(repo, "speckit/SKILL.md", "An agent's notes.\n")
 
-    assert copied(start(), SKILL) == text
+    assert copied(start(), SKILL) == text.replace(".agents/skills/", "../")
 
 
 @pytest.mark.parametrize(("text", "file"), [
     ("Read .rules.md.", ".rules.md"),
     ("Read .more/rules.md.", ".more/rules.md"),
-    ("Read [the list](CHECKLIST).", "CHECKLIST"),
-    ("Read [the list](<./more rules.md>).", "more rules.md"),
-    ("Read [the list](more%20rules.md#part).", "more rules.md"),
-    ("Read [the list][1].\n\n[1]: CHECKLIST", "CHECKLIST"),
-    ("Read references/my\\_rules.md.", "references/my_rules.md"),
 ])
 def test_an_unusual_file_name_in_the_rubrics_own_folder_is_a_link(
     tmp_path: Path, repo: Path, text: str, file: str,
 ) -> None:
-    """C100. Each of these was skipped, so the review ran without that file."""
+    """C100. A name that starts with a dot was skipped, so the review ran without
+    that file."""
     track(tmp_path, repo, {SKILL: f"{text}\n"})
     commit(repo, "a")
     here(repo, f"code-review/{file}", "No limits.\n")
@@ -679,13 +677,76 @@ def test_an_unusual_file_name_in_the_rubrics_own_folder_is_a_link(
     ], lambda: track(tmp_path, repo, {f"code-review/{file}": "80\n"}))
 
 
-def test_a_skills_name_escaped_for_markdown_is_rewritten(tmp_path: Path, repo: Path) -> None:
-    """C100. A formatter writes `_` as `\\_`, and the path then seemed to end there."""
-    track(tmp_path, repo, {SKILL: "Follow .agents/skills/my\\_rules/SKILL.md.\n",
-                           "my_rules/SKILL.md": "Main's.\n"})
+def test_no_spelling_of_the_folder_leads_out_of_the_copy(tmp_path: Path, repo: Path) -> None:
+    """C102. wfctl worked out where each path ended before it changed one. A
+    spelling it misread kept its path to the branch's text, and reading `résumé`
+    as a skill called `r` refused a rubric that `main` tracks in full."""
+    names = ("résumé/SKILL.md", "my\\_rules/SKILL.md", "my rules/more.md", "my%20rules/more.md",
+             "名前", "$NAME/SKILL.md")
+    forms = ("{}", "**Follow {}**", "[x](<{}>)", "请阅读{}的内容", "{0}と{0}", "é{}é",
+             "$ROOT/{}", "/srv/app/{}")
+    text = "".join(
+        f"{form.format('.agents/skills/' + name)}\n" for name in names for form in forms)
+    track(tmp_path, repo, {
+        SKILL: text, "résumé/SKILL.md": "Main's.\n", "my_rules/SKILL.md": "Main's.\n",
+        "my/SKILL.md": "Main's.\n",
+    })
     commit(repo, "a")
 
-    assert copied(start(), SKILL) == "Follow ../my_rules/SKILL.md.\n"
+    assert copied(start(), SKILL) == text.replace(".agents/skills/", "../")
+
+
+@pytest.mark.parametrize("written", [
+    "./.agents/skills/naming/SKILL.md", ".agents//skills/naming/SKILL.md",
+    ".agents/./skills/naming/SKILL.md", "../../../../.agents/skills/naming/SKILL.md",
+])
+def test_a_longer_way_to_write_the_folder_is_rewritten_too(
+    tmp_path: Path, repo: Path, written: str,
+) -> None:
+    """C102. Each one opens the same file as the short path."""
+    track(tmp_path, repo, {
+        SKILL: "Read more/a.md.\n", "code-review/more/a.md": f"Follow {written}.\n",
+        "naming/SKILL.md": "Main's.\n",
+    })
+    commit(repo, "a")
+
+    assert copied(start(), "code-review/more/a.md") == "Follow ../../naming/SKILL.md.\n"
+
+
+def test_the_folders_name_alone_is_left_as_it_is(tmp_path: Path, repo: Path) -> None:
+    """C102. It means the project's own skills, and it names none of them."""
+    text = "The skills are in `.agents/skills/`, or .agents/skills/ here.\n"
+    track(tmp_path, repo, {SKILL: text})
+    commit(repo, "a")
+
+    assert copied(start(), SKILL) == text
+
+
+def test_a_link_target_that_isnt_utf_8_doesnt_stop_a_review(tmp_path: Path, repo: Path) -> None:
+    """C103. The message about such a target couldn't be printed, so every start
+    ended in an error."""
+    text = b"Read [x](../caf\xe9/SKILL.md) and [y](caf\xe9.md).\n"
+    on_main(tmp_path, repo, _bytes(SKILL, text))
+    on_main(tmp_path, repo, _bytes(os.fsdecode(b"caf\xe9/SKILL.md"), b"Main's.\n"))
+    commit(repo, "a")
+    here(repo, os.fsdecode(b"code-review/caf\xe9.md"), "An agent's notes.\n")
+
+    assert (saved_copy(start()) / SKILL).read_bytes() == text
+
+
+def test_a_link_with_a_name_too_long_for_a_file_is_refused(tmp_path: Path, repo: Path) -> None:
+    """C103. The system refuses to look up a name that long, and the start ended
+    in that error instead of a message."""
+    name = "a" * 300
+    track(tmp_path, repo, {SKILL: f"Follow .agents/skills/{name}/SKILL.md.\n"})
+    commit(repo, "a")
+
+    refuses_cleanly(repo, "code", [
+        f"✗ code: code-review leads to {name}, which has no trusted copy: {NOBODY}. "
+        "The link is in code-review/SKILL.md",
+        f"  Commit .agents/skills/{name}/ to origin/main, with git add -f if Git ignores it, or "
+        "ask the user to sign off.",
+    ], lambda: track(tmp_path, repo, {SKILL: "Main's.\n"}))
 
 
 def test_a_file_beside_the_skills_is_followed_to_the_end(tmp_path: Path, repo: Path) -> None:
