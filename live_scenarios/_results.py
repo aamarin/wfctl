@@ -834,12 +834,8 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
     here = where == [HERE, HERE]
     versions = [_versions(run) for run in runs]
     shared = sorted(versions[0].keys() & versions[1].keys(), key=lambda one: max(own[one] for own in versions))
-    if here:
-        judged = [judge_run(run, current) for run in runs]
-    elif shared:
-        judged = [judge_run(run, version=shared[-1]) for run in runs]
-    else:
-        judged = [judge_run(run, current) for run in runs]
+    version = shared[-1] if shared and not here else None
+    judged = [judge_run(run, current, version=version) for run in runs]
     labels = [_sources(results) for results in judged]
     lines = [f"{run.folder.name}: wfctl commit {run.record['commit']}" + (f", {label}" if label else "")
              for run, label in zip(runs, labels, strict=True)]

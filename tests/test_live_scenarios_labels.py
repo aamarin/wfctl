@@ -368,6 +368,35 @@ def test_a_check_unpacks_only_in_the_private_folder(here: Saved, tmp_path: Path)
     assert sorted(path.name for path in here.root.iterdir()) == [BEFORE, AFTER]
 
 
+def test_a_bad_value_keeps_the_cost_without_the_evidence(here: Saved) -> None:
+    """The record says why there's no result, and the evidence isn't needed for that."""
+    run = here.run(BEFORE, "good")
+    edit(run, lambda record: attempts(record)[0].update(
+        {name: None for name in _record._END if name not in ("ended", "costs", "digest")}
+        | {"reason": _record.BAD_FIELD, "findings": []}))
+    delete_evidence(run)
+    code, out = here.says("report", BEFORE)
+    assert code == 2 and "a value in its evidence broke one of the record's rules, so only its cost was recorded" in out
+    assert "Total cost: $0.50" in out
+
+
+def test_changed_evidence_takes_no_recommendation(here: Saved) -> None:
+    """Nobody can read what the check read."""
+    run = here.run(BEFORE, "good")
+    row = json.loads((run.folder / "5-main/1/steps/asked/1.json").read_text())
+    (run.folder / "5-main/1/added").write_text("")
+    code, out = here.says("recommend", f"{BEFORE}/5-main/1", "asked", f"1-{row['id'][:8]}", "pass", "--note", "why")
+    assert code == 2 and f"this attempt takes no recommendation: {CHANGED}" in out
+    assert not (run.folder / "5-main/1/recommendations.jsonl").exists()
+
+
+def test_a_damaged_recommendation_changes_no_result(here: Saved) -> None:
+    run = here.run(BEFORE, "bad")
+    (run.folder / "5-main/1/recommendations.jsonl").write_text("{\n{")
+    code, out = here.says("report", BEFORE)
+    assert code == 1 and f"5-main, attempt 1: fail ({HERE})" in out
+
+
 # A comparison
 
 BOTH, ONE, NEITHER, EDITED = "both", "one", "neither", "one changed"
@@ -445,6 +474,28 @@ def test_a_model_nobody_can_name_is_not_taken_for_the_same_one(
         edit(here.run(name, "good"), lambda record, model=model: attempts(record)[0].update(model_shown=model))
     ended, out = here.says("compare", BEFORE, AFTER)
     assert ended == code and said in out
+
+
+def test_two_dates_of_one_model_are_not_compared(here: Saved) -> None:
+    """A model's name can move to a new version between two runs."""
+    for name, date in ((BEFORE, "20260901"), (AFTER, "20261201")):
+        edit(here.run(name, "good"), lambda record, date=date: attempts(record)[0].update(
+            model_shown=_record.SAME, model_date=date))
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 2 and "the model's date, in the sessions of 5-main" in out
+
+
+def test_a_comparison_says_that_it_left_a_variant_out(here: Saved) -> None:
+    """(A5)"""
+    for name in (BEFORE, AFTER):
+        run = here.run(name, "good")
+        delete_evidence(run)
+        (run.folder / "run.json").unlink()
+        edit(run, lambda record: record["variants"].append(
+            {"scenario": 5, "variant": "from-another-branch", "planned": 1, "cannot_run": None, "attempts": []}))
+    _, out = here.says("compare", BEFORE, AFTER)
+    assert f"this version doesn't know every variant in {BEFORE} or {AFTER}, and leaves those out" in out
+    assert "from-another-branch" not in out
 
 
 def test_setups_are_compared_without_the_evidence(here: Saved) -> None:

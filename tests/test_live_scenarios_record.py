@@ -331,6 +331,12 @@ def test_a_reader_refuses_an_attempt_that_half_ended(attempt: dict[str, Any]) ->
     assert "some of the fields that it gets when it ends" in refusal(as_saved(a_record(attempt)))
 
 
+def test_a_reader_refuses_a_variant_given_twice() -> None:
+    """Only one of the two would be read, so the other could hide a failure."""
+    record = a_record()
+    assert refusal(as_saved({**record, "variants": record["variants"] * 2}))
+
+
 def test_a_reader_refuses_data_beside_the_values() -> None:
     """A field given twice, extra spaces, and a longer number would each get past
     the rules, and each can hold data (C9)."""

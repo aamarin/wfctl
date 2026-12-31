@@ -230,6 +230,29 @@ def test_a_copy_that_has_more_stays(run: Run, notes: Notes, missing: Callable[[A
     assert notes.commits == 2
 
 
+@pytest.mark.parametrize("theirs", [
+    lambda record: json.dumps({**record, "wfctl_commit": "9" * 40}, indent=1) + "\n",
+    lambda record: json.dumps({**record, "variants": [{**record["variants"][0], "planned": 2}]}, indent=1) + "\n",
+    lambda record: json.dumps({**record, "format": 99}),
+], ids=["another commit", "another plan", "a format nobody here reads"])
+def test_a_copy_that_says_something_else_stays(run: Run, notes: Notes, theirs: Callable[[Any], str]) -> None:
+    """Two records with one name aren't the same run, and one nobody here can
+    read could hold results (C15)."""
+    notes.name()
+    run(scenario())
+    git(notes.clone, "pull", "-q", "origin", "main")
+    path = folder_of(run) / "record.json"
+    copy = notes.clone / "live-scenarios/checkout" / folder_of(run).name / "record.json"
+    copy.write_text(theirs(json.loads(path.read_text())))
+    git(notes.clone, "commit", "-qam", "a copy from somewhere else")
+    git(notes.clone, "push", "-q", "origin", "HEAD:main")
+    before = notes.files
+    run.command("recheck", folder_of(run).name)
+    assert notes.files == before
+    assert run.out.splitlines()[-1] == (
+        f"The private repository's copy of {folder_of(run).name} has results this machine doesn't, so it stays")
+
+
 def test_a_result_of_a_check_nobody_here_knows_counts(run: Run, notes: Notes) -> None:
     """It came from another branch, and a copy without it can't replace it (A11)."""
     run(scenario())
