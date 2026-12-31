@@ -705,6 +705,7 @@ the message says how to fix each one:
 | `review` or `review.rounds` in `main`'s `wfctl.json` isn't valid | Fix it on `main` |
 | A group has more than 20 reviewers | Remove some of the ones the branch adds |
 | The rubric, or a skill or file it names, has no trusted copy | Commit it to `main`, or repair the installed wfctl |
+| `main` tracks `.agents`, `.agents/skills`, or a skill as a symbolic link or a submodule | Commit the files themselves to `main` in its place, or sign off |
 | A reviewer that `main` or an override asks for can't run | Install its program, approve an override, or sign off |
 
 A reviewer only the branch asks for is optional. If it can't run, `review start`
