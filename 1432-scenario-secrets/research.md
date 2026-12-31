@@ -16,16 +16,16 @@ The research for the first design, about gitleaks and cleaning, is in this file'
 ## R3. Whether fixed fields are enough
 
 - **Decision**: The fields in `data-model.md`.
-- **Rationale**: On 2026-12-31, we judged the 258 saved examples from the full evidence and from fields like these. Every result, pending review, standing failure, and cost matched. So did 9,900 made-up histories of 2 to 5 rechecks. The largest attempt's check fields took 1.9 KB.
+- **Rationale**: On 2026-12-31, we judged the 258 saved examples from the full evidence and from fields like these. The plan review then found that the list left out whether a check looks for finished work, which no saved example shows, so the data model has it and C16 gets an example. Every result, pending review, standing failure, and cost matched. So did 9,900 made-up histories of 2 to 5 rechecks. The largest attempt's check fields took 1.9 KB.
 
 ## R4. Files the sync can send
 
 - **Decision**: `_publish.publish` as it is. It takes folders of named files, and its `may_replace` argument decides about a copy that differs.
-- **Rationale**: Only `_sync` knows about a measurement's three files. The new function wraps the checks and `publish`, and leaves the three files to `_sync`.
+- **Rationale**: Only `_sync` knows about a measurement's three files. The two new functions hold the checks and the call to `publish`, and leave the three files to `_sync`.
 
 ## R5. Temporary files outside the run's folder
 
-- **Decision**: Python's `tempfile.tempdir` stays inside the run's temporary folder.
+- **Decision**: During a run, Python's `tempfile.tempdir` stays inside the run's temporary folder. For a recheck, a report, or a comparison, it's a folder inside the private folder.
 - **Rationale**: A check unpacks an archive into a temporary folder. A killed runner would otherwise leave that copy in `/tmp`, outside the private folder.
 
 ## R6. Ending a session with the runner

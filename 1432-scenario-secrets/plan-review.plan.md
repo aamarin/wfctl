@@ -1,57 +1,57 @@
-# Implementation Plan: Live scenario results never save a secret
+# Implementation Plan: Live scenario evidence stays private, and only fixed results sync
 
-**Branch**: `1432-scenario-secrets` | **Date**: 2026-12-30 | **Spec**: [spec.md](spec.md)
-**Input**: `spec.md`, `design.md`, and the accepted records `scenario-secrets-removed-first` and `scenario-results-kept-with-state`
+**Branch**: `1432-scenario-secrets` | **Date**: 2026-12-31 | **Spec**: [spec.md](spec.md)
+**Input**: `spec.md`, `design.md`, and the proposed records `scenario-evidence-stays-local` and `scenario-results-from-evidence`
 
 ## Summary
 
-The live scenario runner stops writing attempts straight into the state folder, which a hook pushes. It collects each attempt in a private temporary folder, removes the secrets, searches the clean copy again, and only then stores it. If it can't show that the copy is clean, it stores nothing the session produced.
+The live scenario runner stops cleaning evidence. It writes each attempt straight into wfctl's private folder and leaves it there. Beside it, the runner writes a record with fixed fields, and the measurement sync sends only that record to the private repository the maintainer named.
 
 The work has five parts, in the order they're built:
 
-1. **Find and remove secrets.** A new module finds the known secrets in every form and calls gitleaks for the rest.
-2. **Clean a finished attempt.** A second new module opens every file an attempt saves, writes the clean copy, and searches it again.
-3. **Keep results honest.** A check whose finding changes after a removal waits for the maintainer, on the first look and on every later one.
-4. **Give a session less.** A session gets a short list of variables, an empty home folder, and only the short-lived Claude token.
-5. **Join it up.** The runner checks everything before paying, collects outside the state folder, stores or discards each attempt, and leaves no raw file behind, including after `kill -9`.
+1. **Remove the cleaning.** Delete the search, the cleaning, the state repository's privacy check, and their tests.
+2. **Keep evidence here.** Write each attempt in the private folder, and compute its digest.
+3. **Write the record.** One function checks each field and writes `record.json`.
+4. **Send the record.** The measurement sync gets one function that sends files other than measurements, after the same checks.
+5. **Label results.** Reports and comparisons say what was checked again and what was only recorded.
 
-No live scenario runs until all five are in. Parts 1 to 3 change nothing a run does until part 5 uses them, so they can be reviewed on their own.
+No code starts until the maintainer accepts both records and approves implementation. No live scenario runs until all five parts are merged and the maintainer approves a run.
 
 ## Technical Context
 
 **Language/Version**: Python 3.11 and 3.13, as CI runs
-**Primary Dependencies**: The standard library, plus the programs the runner starts: gitleaks 8.30.1 (new), and `strace`, `git`, and `ps` with `pkill` (already on the machine). wfctl's own dependencies don't change
-**Storage**: Files. Raw and clean copies are in a temporary folder, and stored attempts are in `.live-scenarios` in the state folder
-**Testing**: `pytest` with a stand-in `claude`, `gh`, and Claude login, and the real gitleaks, `git`, and `strace`. No test starts an agent session
+**Primary Dependencies**: The standard library, `wfctl.core` for the private folder, and `wfctl.evidence` for the sync. The programs a run needs are `strace`, `git`, `ps`, and `pkill`. gitleaks is no longer one
+**Storage**: Files. Evidence and records are in the private folder, and a copy of each record is in the private repository
+**Testing**: `pytest` with a stand-in `claude` and Claude login, a local bare repository as the private one, and the real `git` and `strace`. No test starts an agent session or uses the network
 **Target Platform**: Linux, as the runner already requires
-**Project Type**: A developer tool in `live_scenarios/`, which the wheel leaves out
-**Performance Goals**: Cleaning an attempt with 10 MB of opened text takes under 30 seconds, and one gitleaks call has a 120 second limit (research R2)
-**Constraints**: Tests hold no text that a scanner would report, so every made-up secret is built at run time. Messages never show a value
-**Scale/Scope**: One maintainer, 11 scenarios, and about 247 saved examples. Two new modules, five changed ones, and three new test files
+**Project Type**: A developer tool in `live_scenarios/`, which the wheel leaves out, and one function in `wfctl/evidence/`
+**Performance Goals**: None. Nothing is searched, and the digest reads each file once
+**Constraints**: No message shows a value that broke its rule. Made-up secrets are built at run time
+**Scale/Scope**: One maintainer, 12 scenarios, and 258 saved examples
 
 ## Constitution Check
 
-_GATE: Must pass before Phase 0 research. Re-checked after Phase 1 design._
+_GATE: Must pass before implementation._
 
 This repository has no constitution. These gates come from `AGENTS.md` and the accepted records, as Complexity Tracking notes.
 
-- [x] Validation plan exists: `uv run wfctl verify` runs the tests, ruff, mypy, the release note check, and the import check. `test-plan.md` names each new test.
-- [x] Complexity is justified: gitleaks and the cleanup command each have a measured reason under Complexity Tracking.
-- [x] Ownership is stated: the table below names who computes each new value.
-- [x] The threat model was accepted before the code (`security-change-needs-threat-model`). The maintainer accepted it on 2026-12-30.
-- [x] A failing test is committed before the code that makes it pass (`testing-policy`).
-- [x] The change ships nothing to wfctl's users, so its release note is `changes/1432.none.md`.
-- [x] No import between wfctl's contexts changes, since the work is outside `wfctl/`.
+- [x] Validation plan exists: `uv run wfctl verify`, and `test-plan.md` names each test.
+- [x] Complexity is justified: the change removes about 1,250 lines of production code and adds 300 to 400.
+- [x] Ownership is stated: the table below names who computes each value.
+- [ ] The threat model is accepted before the code (`security-change-needs-threat-model`). `scenario-evidence-stays-local` waits for the maintainer.
+- [x] A failing test is committed before the code that makes it pass (`testing-policy`). Deleting code and its tests needs none.
+- [x] The change ships nothing a wfctl user notices, so its release note stays `changes/1432.none.md`, with new text.
+- [x] No import between wfctl's contexts changes. The new function stays in `evidence`, and `live_scenarios/` isn't a context.
 
 ### Ownership
 
 | Value | Computed by | Why nothing else can |
 | --- | --- | --- |
-| What the known secrets are | `_secrets.py`, from the maintainer's machine | The agent under test must not learn them, and a saved file can't hold them |
-| Whether an attempt is clean | `_cleaning.py`, from the clean copy on the disk | The pass that removed the secrets can't check itself |
-| Whether a removal changed a finding | `_look.py`, while both copies exist | The raw files are deleted afterward |
-| Whether an attempt started | `run.json`, written by `_runner.py` before the first session | A killed runner can't write it later |
-| Whether a repository is private | GitHub | An address doesn't show it |
+| Whether a value belongs in the record | `_record.py`, from the rules in `data-model.md` | The agent under test wrote what's being kept out |
+| Whether a folder is safe for evidence | `open_private_folder` in `wfctl.core` | It already decides this for reviews and measurements |
+| Whether a repository can hold a record | `_problem` in the measurement sync, once the maintainer named it | A second check could disagree with it |
+| Whether evidence changed | `_evidence.py`, from the digest in the record | The evidence can't vouch for itself |
+| Which label a result gets | `_results.py`, each time it prints | A saved label would be wrong once the evidence is deleted |
 
 ## Project Structure
 
@@ -66,178 +66,125 @@ This repository has no constitution. These gates come from `AGENTS.md` and the a
 ├── data-model.md
 ├── quickstart.md
 ├── test-plan.md
-├── contracts/
-│   ├── cli.md
-│   └── scanner.md
-└── scans/clarify.md
+├── tasks.md
+├── delivery.md
+└── contracts/cli.md
 ```
 
 ### Source Code (repository root)
 
 ```text
 live_scenarios/
-├── _secrets.py                 # new: known secrets, their forms, the gitleaks call
-├── _cleaning.py                # new: open, clean, search again, and store
-├── gitleaks.toml               # new: turns on gitleaks' default rules, and nothing else
-├── _look.py                    # compares two looks, applies the rule to a later one, and names `no login`
-├── _results.py                 # reads `attempts` in run.json, and uses the later-look rule
-├── _attempt.py                 # `SavedRun` records a start and a reason
-├── _starts.py                  # shares `joined`, and `RECORDER` gets `--kill-on-exit` and `-s 131072`
-├── _runner.py                  # checks before paying, collects, stores, and cleans up
-├── _cli.py                     # names the destination, and searches a recommendation
-├── fixtures/_repository.py     # the allowed variables and the empty home folder
+├── _cleaning.py, _secrets.py, _destination.py, gitleaks.toml    # deleted
+├── _login.py                   # new: the session's token, kept from _secrets.py
+├── _record.py                  # new: the fields, their rules, the writer, and the reader
+├── _evidence.py                # new: the private folder, the digest, and the labels' first half
+├── _attempt.py                 # archives keep every file again
+├── _look.py                    # loses the comparison of raw and clean results
+├── _results.py                 # labels, and a comparison from records
+├── _runner.py                  # writes evidence in place, and the record after each attempt
+├── _cli.py                     # the plan's new lines, and the send
 └── README.md
+wfctl/evidence/_measure/_sync.py    # one new function, over the checks it already makes
 tests/
-├── test_live_scenarios_secrets.py     # new: part 1
-├── test_live_scenarios_cleaning.py    # new: parts 2 and 3
-├── test_live_scenarios_storing.py     # new: parts 4 and 5
-└── live_scenarios_support.py          # stand-ins for `gh` and the login file
-.github/workflows/ci.yml        # installs gitleaks in the `test` job
+├── test_live_scenarios_secrets.py, test_live_scenarios_cleaning.py    # deleted
+├── test_live_scenarios_storing.py      # keeps the sessions, kills, logins, and costs
+├── test_live_scenarios_record.py       # new: parts 2, 3, and 5
+├── test_live_scenarios_sending.py      # new: part 4 for the runner
+└── test_measure_sync.py                # one new test for the shared checks
+.github/workflows/ci.yml        # no longer installs gitleaks and xxd
 changes/1432.none.md
 ```
 
-**Structure Decision**: The two new modules are the ones `design.md` names. The new tests get files of their own, because #1346's branch edits the existing ones.
+**Structure Decision**: `_record.py` is the only module that writes a file that syncs, so a reviewer reads one file to see what can leave the machine.
 
 ## Phase 0: Research
 
-`research.md` holds 13 decisions. These four shape the code most:
+`research.md` holds 6 decisions. These two shape the code most:
 
-1. gitleaks runs once for each pass, in an empty folder, with its own settings file and only `PATH` in its environment (R1). Three other setups each hid a token.
-2. A value gitleaks finds is treated as a known secret from then on, so its encoded copies are removed too (R3).
-3. `git cat-file` exits 0 on a damaged object, so the pass reads its error output (R5).
-4. Every temporary file goes inside the run's folder, since a check's unpacked archive in `/tmp` would outlive a killed runner (R9).
+1. The runner reuses the measurement sync, not the state repository (R1). `measurements-stay-private` keeps measurements out of the state repository.
+2. Evidence sits beside the projects' folders in the private folder, not inside one (R2). The measurement sync searches inside.
 
 ## Phase 1: Design
 
-### Part 1: `_secrets.py`
+### Part 1: Remove the cleaning
 
-1. `Known` holds the names and values, built from the three sources in research R8. Its `repr` shows only the names, so a traceback can't show a value.
-2. `forms(value)` gives each form in the data model. A base64 or hexadecimal form is also found when line breaks split it, and the whole run becomes one marker. The `base64` command starts a new line every 76 characters, and `xxd -p` every 60, so a Claude login never fits on one line. A line break is a newline, a carriage return, or either one as JSON escapes it. In a trial, this found a made-up login in every output of both commands and changed none of the saved examples.
-3. `search(texts)` joins the texts, calls gitleaks once, and adds our own pattern for a Claude login, which it also looks for in decoded base64. It raises `SearchFailed` for every result that `contracts/scanner.md` doesn't call finished.
-4. `check_scanner()` runs the test before each attempt.
-5. `session_token()` gives the token, or the reason there isn't one. A token from `CLAUDE_CODE_OAUTH_TOKEN` has no known end, so only one from the login file is checked for the hour.
-6. Once the whole values are removed, each piece of a login is removed too. A piece is 16 or more characters in a row, as they appear in the login. The marker is the login's own.
-   1. A login here is a value from Claude's login file, the GitHub login, or the Claude token the session gets. Other variables keep the whole-value rule, since one can hold ordinary text such as a path.
-   2. The limit is 16 because the fixed start of a Claude login, `sk-ant-oat01-`, has 13 characters. An ordinary mention of the format stays.
-   3. The rule is part of the same search, so it also applies to Git history, to the second search, and to a recommendation.
+1. Delete `_cleaning.py`, `_destination.py`, `gitleaks.toml`, `tests/test_live_scenarios_cleaning.py`, and `tests/test_live_scenarios_secrets.py`. Move `session_token`, `claude_login_file`, `NoLogin`, and what they need to `_login.py`. Move the two tests that keep a real login out of the test suite to `tests/test_live_scenarios_storing.py`.
+2. In `_look.py`, delete `changed_by_removal` and `look_again`, and call `look` again. In `_attempt.py`, delete `_REBUILT` and its use in `pack`, and give `git_environment` and `git_objects` back to `GitData`, their only caller.
+3. In `_runner.py`, delete the clean copy, the known secrets, and `.partial`. In `_cli.py`, delete the scanner and destination checks, and the search of a note.
+4. Remove gitleaks and `xxd` from `ci.yml`.
+5. Copy no fix or test from the deleted code into the parts below. Security run 008's findings are recorded as applied against this part's commit, each with the deleted file as its evidence.
 
-### Part 2: `_cleaning.py`
+### Part 2: Evidence
 
-1. `opened(folder)` walks every file on the disk and gives each text with its place, as `contracts/scanner.md` lists. It raises `Unreadable` for a file it can't open.
-2. `clean(raw, to, known)` collects what gitleaks finds, then stops with `secret in history` if any secret is in a place that can't be changed. Otherwise, it writes the clean copy and replaces the IDs of the files it changed (R6). A file in `versions/` is named by its Git ID, so it's renamed to its new one. `clean` returns the names it removed and the full list of known secrets, including each value gitleaks found.
-3. `verify(folder, known)` opens the clean copy from the start and searches it again, with the list `clean` returned.
-4. `store(clean, to)` copies to `.partial` in the run's folder and renames it. If that fails, it deletes `.partial`.
-5. The pass's own `git cat-file` call uses the environment `GitData._git` uses today, so a repository the agent configured can't start a program. Git reads the loose objects and the packs under `objects/`. The pass searches every other file there as bytes, including a pack's `.idx` and `.keep` files and what's in `info/`. A leftover that Git doesn't list, such as `tmp_obj_*`, is decompressed first, and keeps the attempt from being stored if that fails.
-6. gitleaks and `git cat-file` each start in a session of their own. Otherwise, Ctrl-C in the terminal would end them too, and a paid attempt would be lost.
+1. `_evidence.folder(run)` gives `private_root() / ".live-scenarios" / project_name / run`, and calls `open_private_folder` and `record_checkout` before the first session. A refusal prints wfctl's message and hint, and no session starts.
+2. The runner saves each file there as the session runs, as it did before this branch.
+3. `digest(attempt)` follows `data-model.md`. The runner computes it once the last session and the first checks are done.
+4. The session's home, with its login, stays in the temporary folder. The cleanup command deletes only that folder now, and still ends the session.
 
-### Part 3: `_look.py` and `_results.py`
+### Part 3: The record
 
-1. `changed_by_removal(raw, clean)` compares two looks and gives the findings to save, as the data model describes.
-2. `look_again(attempt, checks)` applies the same rule against the first saved steps. `check_again` and `judge` both call it, so `recheck` and `compare` can't disagree.
-3. A failure that was already saved still counts, as `scenario-results-kept-with-state` says. If a changed check later finds a pass in an attempt with a removal, the report shows the failure and lists the check as review pending.
-4. `judge` reads the run's `attempts` to say whether a missing attempt started, why it wasn't stored, and what it cost.
+1. `_record.py` lists each field with one rule. `written(run)` builds the record field by field from the runner's own values. A value from Claude Code, such as the model or a stop reason, is only ever compared with a list or a pattern.
+2. A value that breaks its rule turns the attempt into `bad field` and its validated cost. The runner names the field and never the value.
+3. `read(text)` applies the same rules, and refuses a field that isn't listed.
+4. The runner writes the record when an attempt starts, when it ends, and after a recheck. It writes a temporary file and renames it.
 
-### Part 4: `fixtures/_repository.py`
+### Part 4: Sending
 
-1. `_DROPPED` and `_KEPT` are replaced by the list in `design.md`.
-2. Each session gets a home folder of its own, `homes/<n>/` in the attempt's folder, and it starts empty. The messages of one session share it, since `--resume` reads the transcript there. Build commands use `homes/build/`, so nothing they leave reaches a session.
-3. Only `_message` adds the Claude token, so no build command and no wfctl call gets it.
-4. `_own_settings`, which finds subagent transcripts and the maintainer's own skills, reads the session's home.
+1. `wfctl/evidence/_measure/_sync.py` gets `send_beside_measurements(repo_root, state_repos, offer, may_replace, subject)`. It holds the checks that `_sync` makes today: the setting, Git's hook variables, and `_problem`. `_sync` calls it too, so measurements and records can't be checked differently. It returns the same `SyncResult` and never raises.
+2. The runner offers each run's `record.json` under `live-scenarios/<project>/<run>/`. It offers only runs that this checkout alone marked, as measurements do.
+3. `may_replace` reads both copies, and allows it only if every start, result, and cost in the private repository's copy is also in ours.
+4. The runner calls it after a run and after a recheck, and prints one line, as `contracts/cli.md` says.
+5. `report` and `compare` look for a run here first, and then in the clone's files. They never fetch.
 
-### Part 5: `_runner.py` and `_cli.py`
+### Part 5: Labels
 
-Before the first session, the run checks the programs, the scanner, the login, and the push addresses, and prints the plan. Then, for each attempt:
-
-1. Check the scanner and the token again. If either fails, stop the run.
-2. Write `started` to `run.json`. If that fails, stop the run.
-3. Run the sessions, and collect in `raw/`. Read the known secrets before and after each one. If the token is too short for a later session, end the attempt there. It goes through the steps below as one that stopped early, with `no login` as the reason it stopped, and then the run stops. `_look.STOPS` gets that reason, and `no setup` from the table below.
-4. Save `outcome.json` in `raw/`, and run the checks on it. The text of a refused call and of an error is saved whole. Today, the runner cuts both to 200 characters first, and a cut inside a secret leaves a piece that no search finds. `_results` and `_look` now shorten that text only when they show it.
-5. Clean, run the checks on the clean copy, and save the findings and `removed` there.
-6. Verify, and then store.
-7. Make the attempt's folders writable, since a session can leave a read-only one, and delete them.
-
-A failure in steps 3 to 6 deletes `.partial`, stores nothing, and records one reason. The handler covers every exception and prints only the reason, since an error's text can quote a file. These are the failures while the sessions run:
-
-| Failure in step 3 | Reason | Then |
-| --- | --- | --- |
-| The first session can't be set up | `not set up` | The run goes on, as today |
-| A later session can't be set up | None. The attempt is stored as one that stopped early, with `no setup` as the reason it stopped | The run goes on, as today |
-| The watcher or the transcript can't save a file | `broke off` | The run goes on, as today |
-| A login file can't be read after a session | `search failed` | The run stops |
-
-`broke off` is a new reason: part of the evidence was lost. The attempt isn't stored, because a check could read missing evidence as something the agent didn't do. When a later session can't be set up, nothing is lost, since the earlier session's evidence is complete. `scenario-results-kept-with-state` keeps such an attempt. The cost is the total of the sessions that reported one, or unknown if a session that started didn't.
-
-The program record keeps up to 131,072 characters of each argument instead of 65,536. Linux allows no longer argument, so `strace` never cuts one in the middle of a secret.
-
-The cleanup command starts before the first session. It's `sh` in a session of its own, waiting on a pipe from the runner. When the pipe closes, it does three things, over and over for at least 2 seconds:
-
-1. End any `strace` whose command line names the temporary folder. With `--kill-on-exit`, the kernel then ends every program that `strace` follows, including the ones in groups of their own.
-2. Make the temporary folder and `.partial` writable.
-3. Delete both.
-
-It stops once both are gone, or after a minute. Python doesn't pass the pipe to other programs, so a running session can't hold it open.
-
-`design.md` had the kernel end the session, through `setpriv`. That doesn't work with the runner's `-DD` option, which makes the session and `strace` separate processes: in 5 of 5 kills, the session's programs kept running. We keep `-DD`, since it's what lets the runner stop a session without cutting its record off. In 12 of 12 kills with the steps above, nothing was left, including a read-only folder and programs started with `setsid`. `setpriv` isn't needed anymore.
-
-`recommend` searches the note before it saves it.
-
-### What this replaces in the other planning files
-
-The plan review of 2026-12-30 led to these changes. Where another file differs, this plan is right:
-
-| File | What it says | What applies |
-| --- | --- | --- |
-| `research.md` R10, `contracts/cli.md` | `setpriv` ends the session, and the run needs it | The cleanup command ends it, and the run needs `pkill` |
-| `research.md` R6 | Replaces old IDs in text files | It also renames files in `versions/` |
-| `data-model.md`, the temporary folder | One `home/` for each attempt | `homes/<n>/` for each session, and `homes/build/` |
-| `data-model.md`, Reasons | Five reasons | Also `broke off`, which reads as "part of the attempt's evidence was lost" |
-| `design.md`, Publication boundaries and Interruption and cleanup | Five reasons, and `setpriv` ends the session | Also `broke off`, and the cleanup command ends the session |
-| `data-model.md`, Known secret | Only whole values are removed | Pieces of a login with 16 or more characters are removed too, and so are base64 and hexadecimal forms with line breaks inside them |
-| `data-model.md`, `outcome.json` | Only `removed` is new | `stopped` can also be `no login` or `no setup` |
+1. `_results.py` works out the label from the evidence and the digest. For evidence that matches, it runs today's checks, and saves nothing unless the command is `recheck`.
+2. `compare` follows the table in `design.md`. It finds the newest version of the checks that both records have.
+3. The summary in the spec folder loses its cost.
 
 ### Design records
 
-`docs/architecture/design/1432-clean-finished-attempt.md` decides that an attempt is cleaned once, after its last session. Part 2 follows it.
+`scenario-evidence-stays-local` replaces `scenario-secrets-removed-first`, and `scenario-results-from-evidence` replaces `scenario-results-kept-with-state`. `design/1432-clean-finished-attempt.md` is rejected.
 
 ### Order of the work
 
-1. Merge `main` (R13), and add gitleaks to CI. The maintainer is asked before gitleaks is installed on their machine (R12).
-2. Part 1, then part 2. Parts 3 and 4 don't depend on them or on each other.
-3. Part 5, and then the README and the release note.
-
-Each part commits its failing tests first.
+1. Part 1 first, so nobody maintains code that's about to go. The runner has no safe place for evidence until part 2, and no live scenario can run in between.
+2. Parts 2 to 5 in order, each with its failing tests first.
+3. The README, the release note, and nothing for #1490, which already has its own copy of the gitleaks rules.
 
 ## Risks
 
-1. **A real session may need a variable or a file we removed.** No offline test can show this. The first paid run does, and it needs its own approval.
-2. **An attempt can be lost to a file the pass can't open**, such as a `.zip` the agent made. The scenarios don't ask for one, and the run's record gives the reason.
-3. **A piece of a login can be left where text was cut.** Claude Code shortens very long output itself, and a session that's ended partway can leave half a line. The runner removes a piece of a known login if it has 16 or more characters. A shorter piece can stay, and so can an encoded piece or a piece of a secret the runner doesn't know. The README says so.
-4. **#1346's branch edits `README.md` and the runner's tests.** Whichever merges second has to resolve the README.
+1. **A field that holds text by mistake.** This is the one way session text could sync. The test puts a made-up secret in every field Claude Code reports, and `_record.py` is short enough to review whole.
+2. **A credential stays in local evidence.** The maintainer accepted this on 2026-12-31. The README explains it.
+3. **The maintainer names a public repository.** wfctl can't tell. `measurements-stay-private` accepts the same risk.
+4. **The change to the measurement sync breaks measurements.** Its own tests have to pass unchanged.
+5. **A real session may need a variable we removed.** Only the first live run shows this, and it needs its own approval.
+6. **Losing the machine loses the evidence.** The README and the record say so.
 
 ## Complexity Tracking
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 | --- | --- | --- |
 | Gates come from `AGENTS.md` and the accepted records | This repository has no `.specify/memory/constitution.md` | A gate from another project would check rules this one doesn't have |
-| gitleaks, a new program the runner needs | Common token formats that we have no known value for | Our own list found 41 of 211 samples |
-| Our own search beside gitleaks | Known secrets in every form | gitleaks found 18 of 65 known secrets and never the Claude login |
-| A cleanup command in a separate process | `kill -9` leaves raw credentials on the disk and the session running | Deleting leftovers at the next run could leave them for weeks. Having the kernel end the session failed in 5 of 5 kills |
+| A record beside `run.json` | `run.json` holds the text of a build error and a local path | Checking `run.json` before each send would have to recognize text, which is what failed |
+| A change in `wfctl/evidence/` | The sync's checks are private to it | Copying them would be a second privacy check |
+| A cleanup command in a separate process | `kill -9` leaves a login on the disk and a session running | Deleting leftovers at the next run could leave them for weeks |
 
 ## Open for the maintainer
 
-- **PR-027:** whether a cut piece of a login can be stored, or the runner has to remove it too. `test-plan.md` § Escalations has the question as E1.
-  - Answered by the maintainer: "Include the proposed protection for truncated credentials of 16 or more characters and its regression tests." (Claude Code conversation, 2026-12-30.) Part 1 has the rule.
+1. Accept both records.
+2. Approve implementation, and the review rounds it needs. All 8 security rounds are used.
 
 ## Reassessment
 
 ### Delivery
 
-The second plan review found 11 problems, and fixes from the first round caused two of the material ones: PR-032 and PR-036. That's why the whole delivery was reassessed before the next fix.
+This plan replaces the plan of 2026-12-30 as a redesign, after security run 008 met the maintainer's stop condition.
 
-1. **The criteria:** all four have planned tests. No code exists yet, so none is met.
-2. **The design:** it still fits. The reviewers found no part to remove, and the cleanup command held in their 65 kills.
-3. **Who owns each rule:** no owner changes. PR-036 came from a new rule for something `scenario-results-kept-with-state` already decides, so the fix goes back to that record's rule.
-4. **The size:** the test plan is long because each protection in the threat model needs a test that fails without it. No case covers something the issue doesn't ask for.
-5. **The scope:** it stays as agreed.
+1. **What failed:** the first design assumed that a search could recognize every realistic secret in an agent's output. Eight security rounds showed that it can't.
+2. **What was agreed:** no credential leaves the machine, and results can still be compared and checked again. The new design meets the first part by not sending text, so nothing has to be recognized.
+3. **What's given up:** a backup of the evidence, and checking it on another machine.
+4. **What would reopen this:** a field in the record that can hold a session's text, or a need to check evidence on more than one machine.
 
-Choice: continue, with the design as it is.
+Choice: redesign, approved by the maintainer on 2026-12-31.

@@ -22,13 +22,13 @@
 
 **Grouping pattern**: Single issue. No new issue is needed.
 
-**Test plan obligations**: PR 1 carries O1 to O14. O14 stays open after the merge, since only the first live run can show it.
+**Test plan obligations**: PR 1 carries O1 to O19. O14 stays open after the merge, since only the first live run can show it.
 
 ## Parallelization Waves
 
 | Wave | Mode | Tasks | Gate / Notes |
 |------|------|-------|-------------|
-| 0 | Sequential | T101 → T105 | Waits for the accepted records and the maintainer's yes to implementation |
+| 0 | Sequential | T101 → T105 | Waits for a plan review with no BLOCKER open. The maintainer accepted the records and approved the tasks on 2026-12-31 |
 | 1 | Sequential | T106 → T110 | T110 is the gate |
 | 2 | Sequential | T111 → T115 | T115 is the gate |
 | 3 | Sequential | T116 → T118 | T118 is the gate |

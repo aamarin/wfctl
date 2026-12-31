@@ -115,7 +115,7 @@ Evidence:
 The record:
 
 - **FR-008**: The record MUST hold only the fields in `data-model.md`, and the runner MUST check each value against its rule before writing it.
-- **FR-009**: If a value breaks its rule, the record MUST keep only a predefined reason and the validated cost for that attempt, and the runner MUST say so without quoting the value.
+- **FR-009**: If a value breaks its rule, the record MUST keep only a predefined reason and the validated cost for that attempt, and the runner MUST say so without quoting the value. If a recheck finds the value, the record MUST stay as it was.
 - **FR-010**: The runner MUST write nothing in the state folder.
 - **FR-011**: The runner MUST check a record it reads from the private repository by the same rules, and refuse one that breaks them.
 
@@ -139,6 +139,11 @@ Before and after a session:
 - **FR-021**: If the runner is killed, its session MUST end and its temporary folder MUST be deleted without another command. The evidence saved so far MUST stay.
 - **FR-022**: The record MUST show each attempt that started, and a report MUST NOT say that one of them never started.
 - **FR-023**: The plan MUST say where evidence goes, whether a record will be sent, and warn if `CLAUDE_CODE_OAUTH_TOKEN` is set.
+- **FR-025**: The record MUST hold everything a result depends on, so a deleted or cut-off file of quotes changes no result.
+- **FR-026**: A name the reader doesn't know MUST NOT make a record unreadable, MUST NOT be printed, and MUST NOT let its attempt read as a pass.
+- **FR-027**: Only one program at a time MUST write a run's record. A run that's still going MUST NOT be sent or checked again.
+- **FR-028**: An attempt whose evidence is incomplete, or that never ended, MUST NOT count, in a report or after a recheck.
+- **FR-029**: The runner MUST refuse a model or an effort the record can't hold, before the first session.
 - **FR-024**: The README MUST say where evidence is kept, that nothing is removed from it, that nothing deletes it and how the maintainer can, what a lost machine loses, that a credential in it stays readable by any program under the same account, and what to do about one.
 
 ## Key Entities _(include if feature involves data)_

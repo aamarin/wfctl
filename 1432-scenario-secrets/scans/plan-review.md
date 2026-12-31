@@ -129,3 +129,51 @@
 - **PR-040, MINOR, open.** The rule for cut logins could treat a web address in Claude's login file as a login. Nobody has shown that the file holds one. The fix for PR-027 caused it.
 - **PR-038, BLOCKER, fixed.** Fixed by `plan.md` Part 1, item 2, which now finds base64 and hexadecimal forms split by line breaks. The testing reviewer's trial found the made-up login in all 1,452 outputs.
 - **PR-001 to PR-037, fixed.** Unchanged since the last review.
+
+## Review 2026-12-31T04:27Z
+
+- Verdict: unsatisfied
+- Reviewed: plan.md 3991a15ce1026164ad52eca5a772f0ed939e0a27, spec.md 6abe044b1dde12eb5143ef874f6120b6fd49b244, design.md 12e7aaac853c6ddf4f8ba8fccdba8333ddd30322, research.md 874ddbd6ff1a6de44d9217de7ddc8739ab64a754, data-model.md 0d16214918ef06bf374e8fb534c9b2db2fd2c1fe, quickstart.md e22b6980cd6363fdb255da805293e3508d86fad0, agreed-scope.md de7903bad01cfa1988726050fa56fa857591c78a, testing-review.md 17c25feef80a04db4c010de537357547e95ce1e8, contracts/cli.md 6c896a04c20d7d9101c8cef1902cd8d77b1351b8, contracts/scanner.md absent, docs/architecture/scenario-evidence-stays-local.md 202c9234ae9dc44e7f8923e07fe0c1b6da62e424, docs/architecture/scenario-results-from-evidence.md b64e69a55029366b3240bd9123ddebd74f384ec9, docs/architecture/measurements-stay-private.md 0fd242f3eab562c655e4611eadc634a5cb0e2c3a, docs/architecture/design/1432-clean-finished-attempt.md 8fb1da8c1b95e131f4d41532ecd576b52006eaa9, docs/architecture/security-change-needs-threat-model.md 58068e67722e9e3867845671684dc44a966f967d, docs/architecture/testing-policy.md bca40e56c003a79802cd74d70cfe1add7656ed4b, docs/architecture/contexts-are-packages.md ea2417c58f3a66d5876039016768e3656040a9c4, test-plan.md (planned part) fd0cbb852fd7f1963020acb4bfdb98dc7b36ab87, .specify/memory/constitution.md absent, plan-review.plan.md 5941dce89e9574075f8634b716a2972441f4ddb1 (base)
+- Review type: re-review
+- Open: BLOCKER 5 · MAJOR 16 · MINOR 8 · Fixed since the earlier review: 3
+- Detail: /home/pfms/wfctl-specs/1432-scenario-secrets/plan-review.md
+- Reason: changed-input
+- From fixes: 2
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Outstanding (PR-055, PR-057, PR-060, PR-063, PR-066) |
+| Architecture and boundaries | Outstanding (PR-056, PR-061) |
+| Adversarial implementation and verification | Outstanding (PR-058, PR-059, PR-062, PR-064, PR-065) |
+| Testing adequacy | Outstanding (PR-025, PR-033, PR-042 to PR-054) |
+| Security and reliability | Outstanding (PR-067, PR-068) |
+
+### Findings
+
+- **PR-042, BLOCKER, open.** C22 keeps a test that kills nothing and contradicts C17. Carried from TR-029. Stands because no case in `test-plan.md` shows it yet.
+- **PR-043, BLOCKER, open.** No case shows that a report with the evidence here runs today's checks. Carried from TR-030. Stands because no case in `test-plan.md` shows it yet.
+- **PR-044, BLOCKER, open.** No case reads a valid record on a machine without the evidence. Carried from TR-031. Stands because no case in `test-plan.md` shows it yet.
+- **PR-045, BLOCKER, open.** No case sends a record that changed after it was sent. Carried from TR-032. Stands because no case in `test-plan.md` shows it yet.
+- **PR-046, BLOCKER, open.** Nothing covers an attempt with missing evidence. Carried from TR-033. Stands because no case in `test-plan.md` shows it yet.
+- **PR-047, MAJOR, open.** C8 doesn't check the message or a failure partway through a run. Carried from TR-034. Stands because no case in `test-plan.md` shows it yet.
+- **PR-048, MAJOR, open.** C2 has no check that quotes the secret and doesn't say that the record was sent. Carried from TR-035. Stands because no case in `test-plan.md` shows it yet.
+- **PR-049, MAJOR, open.** C2 doesn't show that the runner writes nothing in the state folder. Carried from TR-036. Stands because no case in `test-plan.md` shows it yet.
+- **PR-050, MAJOR, open.** C11 leaves out two of the sync's checks. Carried from TR-037. Stands because no case in `test-plan.md` shows it yet.
+- **PR-051, MAJOR, open.** C19's expected results contradict design.md. Carried from TR-038. Stands because no case in `test-plan.md` shows it yet.
+- **PR-052, MAJOR, open.** C18 and C19 leave out changed evidence in a comparison and the labels. Carried from TR-039. Stands because no case in `test-plan.md` shows it yet.
+- **PR-053, MAJOR, open.** No case compares records whose setup or model differs. Carried from TR-040. Stands because no case in `test-plan.md` shows it yet.
+- **PR-054, MAJOR, open.** C23 keeps login tests that expect the first design's behavior. Carried from TR-041. Stands because no case in `test-plan.md` shows it yet.
+- **PR-055, MAJOR, open.** Old records can't be read once a check or a known failure leaves the code. Stands because the planning files don't settle it yet.
+- **PR-056, MAJOR, open.** The record and the steps folder both hold the history, and nothing says which one counts. Stands because the planning files don't settle it yet.
+- **PR-057, MAJOR, open.** Deleting evidence as the design says to stops its record from ever being sent. Stands because the planning files don't settle it yet.
+- **PR-058, MAJOR, open.** The data model has no form for an attempt that started and never ended. Stands because the planning files don't settle it yet.
+- **PR-059, MAJOR, open.** A record that's sent while its run is going can block the finished one. Stands because the planning files don't settle it yet.
+- **PR-060, MAJOR, open.** The record leaves out a field that a result depends on. Stands because the planning files don't settle it yet.
+- **PR-061, MAJOR, open.** The plan's one new function can't give the lines the command has to print. Stands because the planning files don't settle it yet.
+- **PR-062, MAJOR, open.** Two families of repeated findings have no reassessment of their own. Stands because the planning files don't settle it yet.
+- **PR-025, PR-033, and PR-063 to PR-068, MINOR, open.** Each one is in the report with its evidence. PR-025 and PR-033 were fixed in the first design's plan, and the new test plan has the same gaps.
+- **PR-039, PR-040, and PR-041, fixed.** The redesign replaced the cases and the rule they were about.
+- **The other findings from PR-001 to PR-038, fixed.** Unchanged since the last review, or replaced with the first design.

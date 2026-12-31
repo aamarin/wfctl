@@ -38,7 +38,7 @@ The evidence sits beside the projects' private folders and not inside one. The m
 3. If the repository passes, the sync commits the records on the remote's latest version and pushes that commit.
 4. If no repository is named, or the sync refuses or fails, the record stays on this machine. The runner says which one happened. The run still counts, and its exit code doesn't change.
 
-The next run or recheck sends anything that's missing. The sync doesn't replace a copy that has results this machine doesn't.
+The next run or recheck sends anything that's missing, except a run that's still going. The sync doesn't replace a copy that has results this machine doesn't.
 
 wfctl can't tell whether a repository is private on every Git host. Naming it is the maintainer's statement that it is, as `measurements-stay-private.md` says. The runner adds no check of its own.
 
@@ -46,7 +46,7 @@ To read a record from another machine, the maintainer runs `git pull` in the clo
 
 ## Recorded and checked again
 
-`docs/architecture/scenario-results-from-evidence.md` has the three labels and the rules for comparing. The digest covers the files a session left. It leaves out the check results and recommendations, since a recheck adds to those.
+`docs/architecture/scenario-results-from-evidence.md` has the three labels and the rules for comparing. The digest covers the files a session left. It leaves out the checks' quotes and the recommendations, since a recheck adds to those. The record holds what each check found, so no result depends on them.
 
 | Evidence on this machine | Checks | What compare does |
 | --- | --- | --- |
@@ -54,10 +54,12 @@ To read a record from another machine, the maintainer runs `git pull` in the clo
 | One or neither | Both runs have results from the same version | Compares those results, and labels them recorded |
 | One or neither | No version in common | Shows each run's results, compares nothing, and names the run to recheck |
 
+Changed evidence counts as missing here.
+
 ## Keeping and losing evidence
 
 1. Nothing deletes evidence. #1190's seven transcripts took 5.3 MB. An attempt also has archives, and we haven't measured a full one.
-2. The maintainer can delete a run's evidence at any time by deleting everything in its folder except `record.json`. Its results then read as recorded.
+2. The maintainer can delete a run's evidence at any time by deleting its attempts' folders (using `rm -r <run>/*/`). The record stays, with the mark that lets it be sent, and its results then read as recorded.
 3. If the machine is lost, so is the evidence. The results and costs survive only if their record was sent.
 4. There's no backup of the evidence. If the maintainer copies the folder to another machine by hand, the digest makes it usable there.
 5. A baseline worth keeping should be checked again before its machine is retired.
@@ -93,7 +95,7 @@ These go too:
 
 These stay: the list of variables, the empty home, the short-lived login, the cleanup after a killed runner, and the cost of a run that died.
 
-The new code is the record's writer and reader, the folder, the digest, the labels, and one function that lets the existing sync send a record. My estimate is 300 to 400 lines of production code and 550 to 650 lines of tests.
+The new code is the record's writer and reader, the folder, the lock, the digest, the labels, and two functions that let the existing sync check a repository and send a record. My estimate is 400 to 500 lines of production code and 700 to 850 lines of tests.
 
 ## The outstanding findings
 
@@ -101,12 +103,12 @@ Security run 008 left six findings, and each one is about code or README text th
 
 The details are in the private review reports. One risk behind them doesn't disappear. It becomes an accepted one: a credential can stay in the local evidence, and it no longer leaves the machine.
 
-## Decisions that stay open
+## What's still unknown
 
-1. Whether naming a repository is enough proof that it's private. This design follows #1384, where it is.
-2. How many review rounds the replacement gets, since all 8 security rounds are used.
-3. We haven't measured the size of a full attempt's evidence.
-4. No test shows that a real session works with the short list of variables and the empty home. Only a live run can.
+`plan.md` § Open for the maintainer has the maintainer's decisions. Two facts are still unknown:
+
+1. We haven't measured the size of a full attempt's evidence.
+2. No test shows that a real session works with the short list of variables and the empty home. Only a live run can.
 
 ## Out of scope
 
@@ -119,3 +121,4 @@ The details are in the private review reports. One risk behind them doesn't disa
 
 - `docs/architecture/design/1432-clean-finished-attempt.md` is rejected, since nothing is cleaned.
 - The replacement needs no new record at this level. It reuses the private folder and the sync that measurements have.
+- `docs/architecture/design/1245-checks-read-saved-attempts.md` now lets one module import wfctl, for storage only.

@@ -22,6 +22,8 @@ A repository that's missing or refused doesn't stop a run.
 | No Claude token, or less than an hour left | To sign in again |
 | Claude's login file can't be read | The file's path, and none of its text |
 | `strace` or `pkill` is missing | How to install it |
+| `--model` isn't a full Claude model ID, or `--effort` isn't a known level | What it takes |
+| A run with this name exists | That a run never replaces another one |
 
 ## After a run or a recheck
 
@@ -35,6 +37,15 @@ A repository that's missing or refused doesn't stop a run.
 
 None of these changes the exit code.
 
+| What happened | The line |
+| --- | --- |
+| The record couldn't be written | `The record of <name> couldn't be written, so no later attempt starts. This attempt cost <cost>` |
+| A recheck of a run that's still going | `<run> is still going. Check it again once it ends` |
+
+Both give the exit code 2.
+
 ## Reports
+
+A report runs today's checks on evidence that's here and saves nothing. An attempt that never ended reads `it started and never ended`. When the record has checks this version doesn't know, the report says how many it left out.
 
 Each result has `checked again here`, `recorded <date>, checks <commit>`, or `evidence changed, recorded <date>`. A report that has only the record says that the quoted evidence isn't on this machine.
