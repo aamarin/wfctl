@@ -8,7 +8,7 @@ governs: design-method, session-continuity
 
 ## Decision
 
-The live scenario runner saves each attempt in full, transcript included, in one folder in the project's state folder, shared by every branch. It removes secrets first, and it doesn't store an attempt it can't verify (`scenario-secrets-removed-first.md`). It also writes a short summary to the tested branch's spec folder, with no transcript text in it. The runner works out every result and comparison from the saved evidence, and nothing else changes one. When a check needs judgment, it stays pending, and an agent can save a recommendation for the maintainer. The recommendation is shown and never counted. The runner can't record the maintainer's own decision yet, because it can't tell a person's answer from one an agent saved. Until it can, a check that only the maintainer can settle never passes.
+The live scenario runner saves each attempt in full, transcript included, in one folder in the project's state folder, shared by every branch. It also writes a short summary to the tested branch's spec folder, with no transcript text in it. The runner works out every result and comparison from the saved evidence, and nothing else changes one. When a check needs judgment, it stays pending, and an agent can save a recommendation for the maintainer. The recommendation is shown and never counted. The runner can't record the maintainer's own decision yet, because it can't tell a person's answer from one an agent saved. Until it can, a check that only the maintainer can settle never passes.
 
 ## Boundary
 
@@ -53,16 +53,14 @@ The runner publishes nothing. The full results reach the private repository when
 6. The record of every program the session started, compressed. It leaves out the other files the session opened, unless the record was cut off.
 7. The result of each check, the hash of the checks that produced it, and the cost. Checking again adds a result and never replaces one.
 
-If the runner can't verify that an attempt's secrets were removed, it stores nothing the session produced. The run's record, `run.json`, keeps a predefined reason and the cost, and the attempt reads as not run.
-
-An attempt that stops early still leaves its folder once it's verified, and it never reads as a pass. If the agent had already broken a rule, or left out work it had the chance to do, the attempt reads as a failure and still says why it stopped. Otherwise, it reads as not run.
+An attempt that stops early still leaves its folder, and it never reads as a pass. If the agent had already broken a rule, or left out work it had the chance to do, the attempt reads as a failure and still says why it stopped. Otherwise, it reads as not run.
 
 If nothing proves that the session used only the tested wfctl, the attempt reads as not run, even if the agent broke a rule. The report still lists an approval the agent tried in it, without counting it.
 
 ## When two results can be compared
 
 1. The starting repository, the prompt, the model the transcript shows, and the settings must match. Otherwise, the runner says which one differs and doesn't compare them. If a transcript never shows its model, such as when a session ended early, the models that were asked for must match. The comparison then says that the model is unverified and that this isn't a controlled comparison of one model.
-2. If the checks changed between the runs, the runner checks both sets of saved evidence again with the current checks. This starts no agent session, and the earlier result stays visible beside the new one. An earlier failure still counts until the check itself finds a pass. If the later check says that its condition never came up, that alone doesn't clear the failure. Once it's cleared, only a new failure counts, even if a later check can't tell. The failure and the reason it was cleared both stay listed, and so does every recommendation. This covers looks at one saved attempt, so a pass in another attempt clears nothing. If a secret was removed from an attempt, a later look counts only when it finds what the first one found. Otherwise, the check waits for the maintainer.
+2. If the checks changed between the runs, the runner checks both sets of saved evidence again with the current checks. This starts no agent session, and the earlier result stays visible beside the new one. An earlier failure still counts until the check itself finds a pass. If the later check says that its condition never came up, that alone doesn't clear the failure. Once it's cleared, only a new failure counts, even if a later check can't tell. The failure and the reason it was cleared both stay listed, and so does every recommendation. This covers looks at one saved attempt, so a pass in another attempt clears nothing.
 3. If only the Claude Code version differs, the runner compares them and prints a warning. Claude Code updates often, so refusing would rule out most comparisons made on different days.
 4. The comparison shows counts for each scenario, such as 0 of 3 and 3 of 3. It never turns a mixed result into a pass, and an attempt that stopped early never counts as one.
 
@@ -83,7 +81,6 @@ If nothing proves that the session used only the tested wfctl, the attempt reads
 5. The files aren't protected from an agent that sets out to edit them, like the rest of wfctl's state.
 6. Scenarios 2, 5, 8, 10, and 11 can't pass until the maintainer's decision can be recorded. They can still fail. The separate work on approvals decides how to record one.
 7. A mistaken failure stays a failure until a corrected check finds a pass, even if the maintainer says in chat that it was a mistake.
-8. A paid attempt can be lost, because one that can't be verified isn't stored.
 
 ## Log
 
@@ -96,5 +93,3 @@ If nothing proves that the session used only the tested wfctl, the attempt reads
 - 2026-12-27  amended     — #1245: a question names each failure its answer would clear, a verdict clears no other one, a verdict that was taken back stays listed without counting as a failure, and an earlier failure it had cleared counts again
 - 2026-12-27  amended     — #1245: an answer an agent saves is a recommendation that changes no result, only a check's own pass clears a failure, and a check that needs the maintainer stays pending until their decision can be recorded
 - 2026-12-27  accepted    — approved at the permission prompt · drawing drawings/scenario-results-kept-with-state-data-flow.svg sha256:274057c54af7
-- 2026-12-29  amended     — #1432: secrets are removed before an attempt is stored, one that can't be verified leaves only a reason and its cost, and a later look can't settle a check that a removal changed
-- 2026-12-30  accepted    — confirmed with --yes at a terminal · drawing drawings/scenario-results-kept-with-state-data-flow.svg sha256:274057c54af7

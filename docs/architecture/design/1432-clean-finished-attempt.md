@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: rejected
 governs: design-method, session-continuity
 ---
 
@@ -80,3 +80,4 @@ The change this absorbs is a new kind of file. In the baseline, that takes one m
 - 2026-12-29  proposed  — #1432: one pass covers files the runner doesn't write
 - 2026-12-30  proposed  — #1432: output that can't be searched is left out instead of read as a person would
 - 2026-12-31  proposed  — #1432: a search that skipped the text fails, and so does a pack with another index
+- 2026-12-31  rejected  — #1432: evidence stays on the machine that made it, so nothing is cleaned (`scenario-evidence-stays-local.md`)

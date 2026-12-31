@@ -42,10 +42,8 @@
     </marker>
   </defs>
   <rect x="0" y="0" width="1060" height="640" rx="8" class="bg"/>
-  <rect x="240" y="20" width="800" height="270" rx="8" class="group"/>
-  <text x="252" y="40" class="name">This machine only</text>
-  <rect x="240" y="370" width="800" height="100" rx="8" class="group"/>
-  <text x="252" y="390" class="name">State folder, synced</text>
+  <rect x="240" y="20" width="800" height="450" rx="8" class="group"/>
+  <text x="252" y="40" class="name">This machine</text>
   <rect x="20" y="70" width="150" height="50" rx="6" class="box"/>
   <text x="95" y="100" text-anchor="middle" class="name">your environment</text>
   <rect x="20" y="220" width="150" height="50" rx="6" class="box"/>
@@ -64,8 +62,10 @@
   <text x="945" y="250" text-anchor="middle" class="name">another program</text>
   <rect x="580" y="400" width="180" height="50" rx="6" class="box"/>
   <text x="670" y="430" text-anchor="middle" class="name">fixed-field record</text>
-  <rect x="580" y="540" width="180" height="50" rx="6" class="box"/>
-  <text x="670" y="570" text-anchor="middle" class="name">state repository</text>
+  <rect x="640" y="540" width="160" height="50" rx="6" class="box"/>
+  <text x="720" y="570" text-anchor="middle" class="name">private repository</text>
+  <rect x="240" y="540" width="180" height="50" rx="6" class="box"/>
+  <text x="330" y="563" text-anchor="middle" class="name"><tspan x="330">state repository</tspan><tspan x="330" dy="1.3em">or spec store</tspan></text>
   <rect x="870" y="540" width="150" height="50" rx="6" class="box"/>
   <text x="945" y="570" text-anchor="middle" class="name">another machine</text>
   <path d="M170,95 H268" class="edge" marker-end="url(#arrow)"/>
@@ -73,11 +73,11 @@
   <circle cx="192" cy="95" r="12" class="threat-caught"/>
   <text x="192" y="99" text-anchor="middle" class="threat-code">I1</text>
   <circle cx="226" cy="95" r="12" class="threat-accepted"/>
-  <text x="226" y="99" text-anchor="middle" class="threat-code">I12</text>
+  <text x="226" y="99" text-anchor="middle" class="threat-code">I15</text>
   <path d="M95,220 V170 H300 V122" class="edge" marker-end="url(#arrow)"/>
   <text x="148" y="162" text-anchor="middle" class="label">opened by path</text>
   <circle cx="215" cy="170" r="12" class="threat-accepted"/>
-  <text x="215" y="174" text-anchor="middle" class="threat-code">I10</text>
+  <text x="215" y="174" text-anchor="middle" class="threat-code">I13</text>
   <path d="M380,220 V122" class="edge" marker-end="url(#arrow)"/>
   <text x="366" y="192" text-anchor="end" class="label">ends the session</text>
   <circle cx="380" cy="160" r="12" class="threat-caught"/>
@@ -95,7 +95,7 @@
   <path d="M740,120 V170 H945 V218" class="edge" marker-end="url(#arrow)"/>
   <text x="835" y="162" text-anchor="middle" class="label">copies evidence</text>
   <circle cx="895" cy="170" r="12" class="threat-accepted"/>
-  <text x="895" y="174" text-anchor="middle" class="threat-code">I11</text>
+  <text x="895" y="174" text-anchor="middle" class="threat-code">I14</text>
   <path d="M660,120 V218" class="edge" marker-end="url(#arrow)"/>
   <text x="640" y="174" text-anchor="end" class="label">same digest</text>
   <circle cx="660" cy="139" r="12" class="threat-caught"/>
@@ -114,18 +114,32 @@
   <text x="670" y="346" text-anchor="middle" class="threat-code">I5</text>
   <rect x="659" y="359" width="22" height="22" class="threat-let-through"/>
   <text x="670" y="374" text-anchor="middle" class="threat-code">L1</text>
-  <path d="M670,450 V538" class="edge later" marker-end="url(#arrow)"/>
-  <text x="692" y="508" text-anchor="start" class="label">next sync</text>
-  <circle cx="670" cy="494" r="12" class="threat-accepted"/>
-  <text x="670" y="498" text-anchor="middle" class="threat-code">I13</text>
-  <path d="M760,565 H868" class="edge later" marker-end="url(#arrow)"/>
-  <text x="815" y="532" text-anchor="middle" class="label">recorded result</text>
-  <circle cx="815" cy="565" r="12" class="threat-caught"/>
-  <text x="815" y="569" text-anchor="middle" class="threat-code">T2</text>
+  <path d="M720,450 V538" class="edge later" marker-end="url(#arrow)"/>
+  <text x="742" y="508" text-anchor="start" class="label">sends the record</text>
+  <circle cx="720" cy="494" r="12" class="threat-accepted"/>
+  <text x="720" y="498" text-anchor="middle" class="threat-code">I16</text>
+  <path d="M800,565 H868" class="edge later" marker-end="url(#arrow)"/>
+  <text x="834" y="532" text-anchor="middle" class="label">recorded result</text>
+  <circle cx="830" cy="565" r="12" class="threat-caught"/>
+  <text x="830" y="569" text-anchor="middle" class="threat-code">T2</text>
   <path d="M420,110 H470 V425 H566" class="refused-edge"/>
   <text x="573" y="430" text-anchor="middle" class="refused-label">✗</text>
   <text x="458" y="335" text-anchor="end" class="refused-label">session text in a field</text>
   <circle cx="470" cy="300" r="12" class="threat-caught"/>
   <text x="470" y="304" text-anchor="middle" class="threat-code">I2</text>
-  <text x="20" y="620" class="caption">Evidence stays on the machine that ran it, and the synced record holds only fixed fields.</text>
+  <path d="M610,450 V565 H434" class="refused-edge"/>
+  <text x="427" y="570" text-anchor="middle" class="refused-label">✗</text>
+  <text x="598" y="508" text-anchor="end" class="refused-label">costs where they can be public</text>
+  <circle cx="470" cy="565" r="12" class="threat-caught"/>
+  <text x="470" y="569" text-anchor="middle" class="threat-code">I10</text>
+  <circle cx="510" cy="565" r="12" class="threat-caught"/>
+  <text x="510" y="569" text-anchor="middle" class="threat-code">I11</text>
+  <circle cx="550" cy="565" r="12" class="threat-caught"/>
+  <text x="550" y="569" text-anchor="middle" class="threat-code">I12</text>
+  <path d="M760,425 H868" class="edge" marker-end="url(#arrow)"/>
+  <rect x="870" y="400" width="150" height="50" rx="6" class="box"/>
+  <text x="945" y="423" text-anchor="middle" class="name"><tspan x="945">no repository:</tspan><tspan x="945" dy="1.3em">stays here</tspan></text>
+  <rect x="804" y="414" width="22" height="22" class="threat-let-through"/>
+  <text x="815" y="429" text-anchor="middle" class="threat-code">L2</text>
+  <text x="20" y="620" class="caption">Evidence stays on the machine that ran it, and only the record goes to the private repository.</text>
 </svg>
