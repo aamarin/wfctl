@@ -155,9 +155,10 @@ def scratch_with_test_init(scratch: Path) -> Path:
 def test_a_modified_test_init_selects_the_whole_suite(
     scratch_with_test_init: Path, also_changed: list[str],
 ) -> None:
-    """#1486. Every test module loads `tests/__init__.py`, and it sets where the
-    tests keep their state. A change to it alone passed the light run with no
-    tests run, and one beside a module ran only the tests named for that module."""
+    """#1486. Importing any test module runs `tests/__init__.py` first, so a
+    mistake there can break them all. A change to it alone passed the light run
+    with no tests run, and one beside a module ran only the tests named for that
+    module."""
     _change(scratch_with_test_init, "tests/__init__.py", *also_changed)
     assert _selected(scratch_with_test_init) == ["whole suite"]
 
