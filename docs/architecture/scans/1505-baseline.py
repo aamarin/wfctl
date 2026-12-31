@@ -7,9 +7,9 @@ Usage, from a wfctl checkout:
 `freeze` lists each project's merged pull requests, copies every measurement
 found for them into OUT/inputs, and writes OUT/manifest.json with a checksum
 for each copy. `report` reads only the manifest, those copies, and Git objects
-named by commit ID, so two runs over one OUT give the same bytes. It writes one
-rows file and one tables file for each project, and never adds two projects
-together.
+named by commit ID, so two runs over one OUT with the same wfctl give the same
+bytes. It writes one rows file and one tables file for each project, and never
+adds two projects together.
 
 Keep CONFIG and OUT in private storage. Measurements hold the time of every
 prompt, and a project named in CONFIG can be private.
@@ -27,7 +27,7 @@ CONFIG is a JSON object. `projects` maps a name to:
    `guidance`, `doc`, and `source`.
 
 `since` and `skip_folders`, a pattern for measurement folders to leave out,
-apply to every project.
+apply to every project. An empty pattern leaves nothing out.
 
 Summaries. The saved summaries were written by several wfctl versions with
 different counting rules. So `report` rebuilds each one from its saved records
@@ -37,6 +37,11 @@ Copies. A branch can have several measurements. The one taken at the merged
 commit wins. If none was, the one with the latest cutoff is used, and the
 delivery counts as `final` only when it missed no commit but merges of the
 trunk.
+
+Findings. Two reviewers can raise one defect under different labels, and a later
+run can raise it again. So a defect counts once, in the first run where any
+reviewer called it material. A run whose findings were never recorded can't show
+that it found nothing, so it's counted apart from the runs that did.
 """
 from __future__ import annotations
 
@@ -58,6 +63,9 @@ from wfctl.evidence._measure._summary import summarize
 # A label at or above these counts as material. It's the reviewer's label, not
 # a judgment that the finding mattered.
 MATERIAL = {"blocker", "critical", "high", "medium", "major", "warning"}
+# Both words mean the finding was fixed. `accepted` was fixed for another reason
+# than the one the reviewer gave.
+FIXED = {"applied", "accepted"}
 # A restart types its own prompt this many seconds after it sends its keys.
 RESTART_SECONDS = 3
 LONG_WAIT = 2 * 3600
@@ -71,6 +79,10 @@ def git(repo: str, *args: str) -> str:
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def skipped(pattern: str, name: str) -> bool:
+    return bool(pattern and re.search(pattern, name))
 
 
 def when(ts: str) -> datetime:
@@ -91,7 +103,7 @@ def freeze(config_path: Path, out: Path) -> None:
         for root in project["measurements"]:
             for summary in sorted(Path(root).rglob("measurement.json")):
                 folder = summary.parent
-                if ".git" in folder.parts or re.search(config["skip_folders"], str(folder)):
+                if ".git" in folder.parts or skipped(config["skip_folders"], str(folder)):
                     continue
                 saved = json.loads(summary.read_text())
                 records = folder / "measurement-records.jsonl"
@@ -123,7 +135,7 @@ def _merges(project: dict, since: str) -> list[dict]:
     for line in lines:
         sha, parents, merged, subject = line.split("\t", 3)
         named = re.match(r"Merge pull request #(\d+) from [^/]+/(.+)$", subject)
-        if not named or re.search(project["skip_branches"], named.group(2)):
+        if not named or skipped(project["skip_branches"], named.group(2)):
             continue
         base, head = parents.split()
         found.append({"merge": sha, "base": base, "head": head, "merged": merged,
@@ -231,15 +243,15 @@ def _from_records(records, shared: bool, merge: dict) -> dict:  # type: ignore[n
 
     runs = [r for r in summary["reviews"] if r["kind"] == "run" and r["group"] in PANEL]
     done = [r for r in runs if r["ended"] == "completed"]
-    findings = [f for f in by_kind["finding"] if f["group"] in PANEL and not f.get("same_as")]
+    known = {r["name"] for r in done if r["dispositions"]["availability"] != "unavailable"}
+    defects = _defects([f for f in by_kind["finding"] if f["group"] in PANEL])
+    material = [m for m in map(_first_material, defects) if m]
+    raised = {m["name"] for m in material}
+    fixed = {m["name"] for m in material if m["fixed"]}
     first = {g: min((r["run"] for r in done if r["group"] == g), default=None) for g in PANEL}
-    material = [f for f in findings if f.get("severity") in MATERIAL]
-    later = [f for f in material if first[f["group"]] is not None and f["run"] > first[f["group"]]]
-
+    later = [m for m in material if first[m["group"]] is not None and m["run"] > first[m["group"]]]
     # A repeat is any completed run of a group after its first on the branch.
-    repeats = {g: sorted(r["run"] for r in done if r["group"] == g)[1:] for g in PANEL}
-    raised = {(f["group"], f["run"]) for f in material}
-    fixed = {(f["group"], f["run"]) for f in material if f.get("disposition") == "applied"}
+    repeats = {g: {r["name"] for r in done if r["group"] == g and r["run"] > first[g]} for g in PANEL}
 
     started = [when(r["started"]) for r in by_kind["review-run"] if r["group"] in PANEL and r.get("started")]
     ended = [when(r["completed"]) for r in by_kind["review-run"] if r["group"] in PANEL and r.get("completed")]
@@ -265,6 +277,7 @@ def _from_records(records, shared: bool, merge: dict) -> dict:  # type: ignore[n
         "waiting_hours": _in_hours(sum(waits)) if calls else None,
         "waiting_hours_long": _in_hours(sum(w for w in waits if w >= LONG_WAIT)) if calls else None,
         "panel_hours": _in_hours(values["review_time"]),
+        "usage": summary["values"]["tokens.output"]["availability"],
         "tokens_output": values["tokens.output"], "tokens_cache_read": values["tokens.cache_read"],
         "tokens_cache_write": values["tokens.cache_write"], "calls": values["calls"],
         "stage_output": {s: stage.get(s, {}).get("output", 0) for s in
@@ -275,23 +288,23 @@ def _from_records(records, shared: bool, merge: dict) -> dict:  # type: ignore[n
         "prompts_person": len(person) - len(typed) if calls else None,
         "prompts_restart": len(typed) if calls else None,
         "prompts_other": len(by_kind["prompt"]) - len(person) if calls else None,
-        "authorizations": sum(e["event"] == "review-authorize" for e in events),
-        "sign_offs": sum(e["event"] in ("review-sign-off", "sign-off") for e in events),
+        "authorizations": len(summary["outcome"]["authorizations"]),
+        "sign_offs": sum(e["by"] == "person" for e in summary["outcome"]["sign_offs"]),
         "auto_approve": any(e.get("auto_approve") for e in events if e["event"] == "mode"),
         "runs_completed": {g: sum(r["group"] == g for r in done) for g in PANEL},
         "runs_unfinished": len(runs) - len(done),
-        "runs_no_material": sum(1 for r in done if not any(
-            f["group"] == r["group"] and f["run"] == r["run"] for f in material)),
-        "repeat_runs": {g: len(repeats[g]) for g in PANEL},
-        "repeat_runs_material": {g: sum((g, n) in raised for n in repeats[g]) for g in PANEL},
-        "repeat_runs_fixed": {g: sum((g, n) in fixed for n in repeats[g]) for g in PANEL},
+        "runs_recorded": len(known), "runs_no_material": len(known - raised),
+        "repeat_runs": {g: len(repeats[g] & known) for g in PANEL},
+        "repeat_runs_unrecorded": {g: len(repeats[g] - known) for g in PANEL},
+        "repeat_runs_material": {g: len(repeats[g] & known & raised) for g in PANEL},
+        "repeat_runs_fixed": {g: len(repeats[g] & known & fixed) for g in PANEL},
         "reviewers_per_run": statistics.median([len(r["reviewers"]) for r in done]) if done else None,
         "plan_rounds": sum(r["review"] == "plan-review" for r in summary["rounds"]),
         "testing_rounds": sum(r["review"] == "testing-review" for r in summary["rounds"]),
         "rounds_unknown_owner": summary["ownership"]["unknown"]["rounds"],
-        "findings_new": len(findings), "findings_material": len(material),
+        "findings_new": len(defects), "findings_material": len(material),
         "material_first_run": len(material) - len(later), "material_later_runs": len(later),
-        "material_applied": sum(f.get("disposition") == "applied" for f in material),
+        "material_applied": sum(m["fixed"] for m in material),
         "commits_after_review_began": (sum(when(c["ts"]) > review_from and not c.get("merges")
                                            for c in by_kind["commit"]) if review_from else None),
         "verify_full": sum(e.get("verify_kind") != "light" for e in verify),
@@ -303,6 +316,30 @@ def _from_records(records, shared: bool, merge: dict) -> dict:  # type: ignore[n
         "wfctl": sorted({i["version"] for i in summary["identity"]["installs"] if i.get("version")}),
         "skills": (summary["identity"]["skills"].get("value") or "")[:12],
     }
+
+
+def _defects(findings: list[dict]) -> list[list[dict]]:
+    """The findings grouped by the defect they raise, following `same_as`."""
+    by_id = {f["id"]: f for f in findings}
+    grouped = defaultdict(list)
+    for finding in findings:
+        root, seen = finding, {finding["id"]}
+        while root.get("same_as") in by_id and root["same_as"] not in seen:
+            seen.add(root["same_as"])
+            root = by_id[root["same_as"]]
+        grouped[root["id"]].append(finding)
+    return list(grouped.values())
+
+
+def _first_material(defect: list[dict]) -> dict | None:
+    """The first run that called the defect material, and whether that run's
+    finding was fixed. No link crosses from one group to the other."""
+    runs = [(f["group"], f["run"]) for f in defect if f.get("severity") in MATERIAL]
+    if not runs:
+        return None
+    group, run = min(runs)
+    return {"group": group, "run": run, "name": f"{group} {run}",
+            "fixed": any(f.get("disposition") in FIXED for f in defect if (f["group"], f["run"]) == (group, run))}
 
 
 def _family(model: str | None) -> str:
@@ -398,6 +435,8 @@ def _tables(name: str, project: dict, rows: list[dict], since: str) -> str:
     conflicts = [r for r in rows if r.get("records_only_in_other_copies")]
     lines += ["- final, but with no agent logs, so left out of the figures: "
               f"{sum(r['status'] == 'final' and not r.get('tokens_output') for r in rows)}",
+              f"- final, but some usage couldn't be read: "
+              f"{sum(r.get('usage') == 'partial' for r in rows)}",
               f"- with more than one copy: {sum(r['copies'] > 1 for r in rows)}",
               f"- where another copy holds records the chosen one lacks: {len(conflicts)}",
               *(f"  - {r['branch']}: {r['records_only_in_other_copies']}" for r in conflicts),
@@ -417,11 +456,13 @@ def _tables(name: str, project: dict, rows: list[dict], since: str) -> str:
         whole = sum(counted.values()) or 1
         lines += [f"{title}:", "", *(f"- {k}: {n / whole:.1%}" for k, n in counted.most_common()), ""]
     runs = sum(sum(r["runs_completed"].values()) for r in final)
-    lines += [f"- Panel runs completed: {runs}, of which {sum(r['runs_no_material'] for r in final)} "
-              "raised no new material finding",
-              *(f"- Repeat {g} runs: {_across(final, 'repeat_runs', g)}, of which "
+    recorded = sum(r["runs_recorded"] for r in final)
+    lines += [f"- Panel runs completed: {runs}. {recorded} have recorded findings, and "
+              f"{sum(r['runs_no_material'] for r in final)} of those raised no new material finding",
+              *(f"- Repeat {g} runs with recorded findings: {_across(final, 'repeat_runs', g)}, of which "
                 f"{_across(final, 'repeat_runs_material', g)} raised a new material finding and "
-                f"{_across(final, 'repeat_runs_fixed', g)} led to a fix for one" for g in PANEL),
+                f"{_across(final, 'repeat_runs_fixed', g)} led to a fix for one. "
+                f"Not recorded: {_across(final, 'repeat_runs_unrecorded', g)}" for g in PANEL),
               f"- Panel runs never completed: {sum(r['runs_unfinished'] for r in final)}",
               f"- Verify runs that failed: {sum(r['verify_failed'] for r in final)} of "
               f"{sum(r['verify_full'] + r['verify_light'] for r in final)}",

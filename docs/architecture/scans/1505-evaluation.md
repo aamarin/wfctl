@@ -10,7 +10,7 @@ This file holds only the wfctl totals the maintainer approved for publication. P
 
 - Verdict: satisfied
 - Scope: pull requests merged to wfctl's `main` from 2026-12-15T00:00Z through commit 69602266, merged 2026-12-31T01:08:45Z. Release pull requests are left out.
-- Method: `docs/architecture/scans/1505-baseline.py` copies the measurements into a private folder with a checksum for each. It then reads only those copies and Git commits named by ID, and rebuilds every summary with one version of wfctl's counting rules.
+- Method: `docs/architecture/scans/1505-baseline.py` copies the measurements into a private folder with a checksum for each. It then reads only those copies and Git commits named by ID, and rebuilds every summary with one version of wfctl's counting rules, `classify 4`, from wfctl at commit 69602266.
 - Detail: the maintainer keeps the full report, the frozen inputs, and the output privately.
 
 ### Coverage
@@ -46,7 +46,7 @@ We rejected combining the copies, since no wfctl run produced the combined resul
 | Verification | 3.4% |
 | Can't be placed in a stage | 14.8% |
 
-The shares cover all 61 measured deliveries added together, so a large delivery counts for more than a small one.
+The shares cover all 61 measured deliveries added together, so a large delivery counts for more than a small one. For 3 of the 61, some agent log lines couldn't be read, so their tokens may be undercounted.
 
 We rejected reading this as proof that review costs too much. The shares show where the tokens went, not what a missed defect would have cost.
 
@@ -54,14 +54,16 @@ We rejected reading this as proof that review costs too much. The shares show wh
 
 A repeat review is any completed run of a review group after its first on the branch.
 
-| Group | Repeat runs | Raised a new material finding | Led to a fix for one |
-| --- | --- | --- | --- |
-| Code | 197 | 119 (60%) | 88 (45%) |
-| Security | 220 | 32 (15%) | 30 (14%) |
+| Group | Repeat runs with recorded findings | Raised a new material finding | Led to a fix for one | Findings not recorded |
+| --- | --- | --- | --- | --- |
+| Code | 183 | 122 (67%) | 89 (49%) | 14 |
+| Security | 208 | 36 (17%) | 35 (17%) | 12 |
 
-"Material" is the reviewer's own label: blocker or warning in a code review, and medium or higher in a security review. Nobody checked independently that each finding mattered. #1038 asks for that check, so this definition departs from it.
+The runs in the last column are Unknown. Their findings were never recorded, which doesn't mean they found nothing, so the percentages leave them out.
 
-We rejected dropping repeat security reviews altogether, since 30 of them led to a fix. #873 is working out how much review each change needs. Any rule it proposes for skipping a repeat should be tested against those 30 runs first.
+"Material" is the reviewer's own label: blocker or warning in a code review, and medium or higher in a security review. When several reviewers or runs raise the same defect, it counts once, in the first run where any reviewer called it material. Nobody checked independently that each finding mattered. #1038 asks for that check, so this definition departs from it.
+
+We rejected dropping repeat security reviews altogether, since 35 of them led to a fix. #873 is working out how much review each change needs. Any rule it proposes for skipping a repeat should be tested against those 35 runs first.
 
 ## Limits
 
