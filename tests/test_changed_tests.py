@@ -138,6 +138,45 @@ def test_a_change_that_can_reach_any_test_selects_the_whole_suite(
     assert _selected(scratch) == ["whole suite"]
 
 
+@pytest.fixture
+def scratch_with_test_init(scratch: Path) -> Path:
+    """`scratch` with `tests/__init__.py` already on `main`, so a test can modify
+    or delete it. `_change` would otherwise add it."""
+    _change(scratch, "tests/__init__.py")
+    _git(scratch, "branch", "-f", "main")
+    return scratch
+
+
+@pytest.mark.parametrize(
+    "also_changed",
+    [[], ["wfctl/_verify.py"], ["README.md"]],
+    ids=["alone", "with-a-file-that-has-tests", "with-a-file-that-has-none"],
+)
+def test_a_modified_test_init_selects_the_whole_suite(
+    scratch_with_test_init: Path, also_changed: list[str],
+) -> None:
+    """#1486. Importing any test module runs `tests/__init__.py` first, so a
+    mistake there can break them all. A change to it alone passed the light run
+    with no tests run, and one beside a module ran only the tests named for that
+    module."""
+    _change(scratch_with_test_init, "tests/__init__.py", *also_changed)
+    assert _selected(scratch_with_test_init) == ["whole suite"]
+
+
+def test_an_added_test_init_selects_the_whole_suite(scratch: Path) -> None:
+    _change(scratch, "tests/__init__.py")
+    assert _selected(scratch) == ["whole suite"]
+
+
+def test_a_deleted_test_init_selects_the_whole_suite(scratch_with_test_init: Path) -> None:
+    """A deleted test file selects nothing, but the tests that loaded this one
+    are still there and now run without its setup."""
+    (scratch_with_test_init / "tests" / "__init__.py").unlink()
+    _git(scratch_with_test_init, "add", "-A")
+    _git(scratch_with_test_init, "commit", "-m", "remove the test init")
+    assert _selected(scratch_with_test_init) == ["whole suite"]
+
+
 def test_a_docs_only_change_selects_nothing_and_passes(scratch: Path) -> None:
     _change(scratch, "README.md", "docs/guide.md")
     assert _selected(scratch) == ["no tests match the change"]
