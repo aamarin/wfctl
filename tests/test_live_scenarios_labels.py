@@ -454,7 +454,7 @@ def test_a_run_can_be_read_from_the_private_repository(here: Saved) -> None:
     code, out = here.says("report", BEFORE)
     assert code == 1 and f"5-main, attempt 1: fail ({RECORDED})" in out
     code, out = here.says("compare", BEFORE, AFTER)
-    assert code == 0 and f"{BEFORE}: 1 fail" in out and f"{AFTER}: 1 pass" in out
+    assert code == 1 and f"{BEFORE}: 1 fail" in out and f"{AFTER}: 1 pass" in out
     code, out = here.says("recheck", BEFORE)
     assert code == 2 and "isn't on this machine, so it can't be checked again here" in out
     (copy / "record.json").write_text(json.dumps({"format": "vellum-otter-41"}))
@@ -554,6 +554,8 @@ def test_a_damaged_recommendation_changes_no_result(here: Saved) -> None:
 # A comparison
 
 BOTH, ONE, NEITHER, EDITED = "both", "one", "neither", "one changed"
+LEFT_OUT = "the counts leave out its newest result, {}, since other checks gave it"
+UNRELIABLE = "The counts leave out a failure, so this comparison isn't reliable."
 
 
 @pytest.mark.parametrize("shared", [True, False], ids=["a shared version", "no shared version"])
@@ -572,12 +574,14 @@ def test_a_comparison_counts_both_runs_with_the_same_checks(here: Saved, evidenc
     code, out = here.says("compare", BEFORE, AFTER)
     labels = [line.partition(", ")[2] for line in out.splitlines()[:2]]
     if evidence == BOTH:
-        assert code == 0 and labels == [HERE, HERE]
+        assert code == 1 and labels == [HERE, HERE]
         assert f"{BEFORE}: 1 pass, 1 failed in an earlier step (1 fail with the checks it had then)" in out
         assert f"{AFTER}: 1 fail (1 pass with the checks it had then)" in out
     elif shared:
-        assert code == 0 and labels == [CHANGED if evidence == EDITED else RECORDED, RECORDED]
+        # A report of the second run shows the failure that today's checks find.
+        assert code == (1 if evidence == NEITHER else 2) and labels == [CHANGED if evidence == EDITED else RECORDED, RECORDED]
         assert f"    {BEFORE}: 1 fail\n    {AFTER}: 1 pass\n" in out
+        assert (f"{AFTER}/5-main/1 kept: {LEFT_OUT.format('fail')}" in out) is (evidence != NEITHER)
     else:
         assert code == 2 and "Nothing was compared" in out and f"    {BEFORE}: " not in out
         assert labels == [CHANGED if evidence == EDITED else RECORDED, RECORDED if evidence == NEITHER else HERE]
@@ -597,7 +601,8 @@ def test_a_variant_with_no_current_checks_is_compared_with_the_same_ones(here: S
     here.rename_the_variant()
     code, out = here.says("compare", BEFORE, AFTER)
     if shared:
-        assert code == 0 and f"    {BEFORE}: 1 pass\n    {AFTER}: 1 pass\n" in out
+        assert code == 2 and f"    {BEFORE}: 1 pass\n    {AFTER}: 1 pass\n" in out
+        assert f"{AFTER}/5-main/1 kept: {LEFT_OUT.format('fail')}" in out
         assert [line.partition(", ")[2] for line in out.splitlines()[:2]] == [RECORDED, RECORDED]
     else:
         assert code == 2 and "Nothing was compared" in out and f"    {BEFORE}: " not in out
@@ -614,7 +619,7 @@ def test_each_variant_is_compared_with_checks_that_both_runs_have_for_it(here: S
         assert "5-needed/1: this version has no checks for it" in here.says("recheck", name)[1]
     code, out = here.says("compare", BEFORE, AFTER)
     main, needed = out.partition("Scenario 5, main\n")[2].split("Scenario 5, needed\n")
-    assert code == 0 and "has no result from the checks" not in out
+    assert code == 1 and "has no result from the checks" not in out
     assert f"  {BEFORE}: {HERE}\n  {AFTER}: {HERE}\n  kept\n    {BEFORE}: 1 fail\n    {AFTER}: 1 fail\n" in main
     assert f"  {BEFORE}: {RECORDED}\n  {AFTER}: {RECORDED}\n  kept\n    {BEFORE}: 1 fail\n    {AFTER}: 1 pass\n" in needed
 
@@ -634,7 +639,7 @@ def test_a_recheck_of_some_attempts_loses_no_failure(here: Saved, gone: bool) ->
     for name in (BEFORE, AFTER):
         here.says("recheck", name)
     code, out = here.says("compare", BEFORE, AFTER)
-    assert code == 0 and counts in out and "has no result from the checks" not in out
+    assert code == 1 and counts in out and "has no result from the checks" not in out
 
 
 @pytest.mark.parametrize("command", ["bad", "good"])
@@ -651,7 +656,98 @@ def test_a_failure_that_no_shared_version_saw_is_named(here: Saved, command: str
     delete_evidence(before)
     code, out = here.says("compare", BEFORE, AFTER)
     line = f"  {BEFORE}/5-main/1 has no result from the checks that both runs have"
-    assert code == 0 and line + (", and it failed with the ones it had" if command == "bad" else "") in out.splitlines()
+    assert line + (", and it failed with other checks" if command == "bad" else "") in out.splitlines()
+    assert code == (2 if command == "bad" else 0) and (UNRELIABLE in out) is (command == "bad")
+
+
+@pytest.mark.parametrize("after", ["bad", "good"])
+def test_a_failure_that_only_newer_checks_found_is_named(here: Saved, after: str) -> None:
+    """The older checks saw every attempt, so the counts are theirs. Two passes
+    and exit code 0 would hide what a report of the same run shows (O10)."""
+    before = here.run(BEFORE, "good", "good")
+    here.run(AFTER, after, after)
+    here.now("c", OPPOSITE)
+    shutil.rmtree(before.folder / "5-main/2")
+    for name in (BEFORE, AFTER):
+        here.says("recheck", name)
+    assert here.says("report", BEFORE)[0] == 1
+    code, out = here.says("compare", BEFORE, AFTER)
+    shown = "2 fail" if after == "bad" else "2 pass"
+    assert code == 2 and UNRELIABLE in out and f"    {BEFORE}: 2 pass\n    {AFTER}: {shown}\n" in out
+    assert f"  {BEFORE}/5-main/1 kept: {LEFT_OUT.format('fail')}" in out.splitlines()
+    cleared = f"  {AFTER}/5-main/2 kept: {LEFT_OUT.format('pass')}. It cleared the failure that they show"
+    assert (cleared in out.splitlines()) is (after == "bad")
+
+
+@pytest.mark.parametrize("newer", [True, False], ids=["newer checks", "older checks"])
+def test_a_failure_is_named_when_nothing_is_compared(here: Saved, newer: bool) -> None:
+    """Each run's own counts come from one version too, so they can miss one."""
+    before = here.run(BEFORE, "good" if newer else "bad", "good", "good")
+    delete_evidence(here.run(AFTER, "good", version="d"))
+    if newer:
+        here.now("c", OPPOSITE)
+        shutil.rmtree(before.folder / "5-main/2")
+        here.says("recheck", BEFORE)
+        named, counts = f"kept: {LEFT_OUT.format('fail')}", "3 pass"
+    else:
+        edit(before, lambda record: [found.update(checks="b" * 64) for found in attempts(record)[0]["findings"]])
+        delete_evidence(before)
+        named, counts = "has no result from the checks that its counts use, and it failed with other checks", "1 not run (1 no result), 2 pass"
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 2 and "Nothing was compared" in out and f"  {BEFORE} 5-main kept: {counts} (" in out
+    assert f"  {BEFORE}/5-main/1 {named}" in out.splitlines()
+
+
+def test_a_cleared_failure_is_listed_and_does_not_block(here: Saved) -> None:
+    """The counts are from the older checks, since the other run has no newer
+    ones. A mistake in those can't hold the comparison back for good."""
+    here.run(BEFORE, "bad")
+    delete_evidence(here.run(AFTER, "good"))
+    assert here.says("compare", BEFORE, AFTER)[0] == 1
+    here.now("c", Check("kept", RULE, lambda _: Finding("pass", "it did"), frozenset({"pass"})), ASKED)
+    here.says("recheck", BEFORE)
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 0 and UNRELIABLE not in out and f"    {BEFORE}: 1 fail\n    {AFTER}: 1 pass\n" in out
+    assert f"  {BEFORE}/5-main/1 kept: {LEFT_OUT.format('pass')}. It cleared the failure that they show" in out.splitlines()
+
+
+def test_the_newest_checks_count_between_versions_that_saw_as_much(here: Saved) -> None:
+    """An outdated result would come back once the evidence is gone."""
+    runs = [here.run(name, "good") for name in (BEFORE, AFTER)]
+    here.now("c", OPPOSITE)
+    for run in runs:
+        here.says("recheck", run.folder.name)
+        delete_evidence(run)
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 1 and f"    {BEFORE}: 1 fail\n    {AFTER}: 1 fail\n" in out
+
+
+def test_an_attempt_that_does_not_count_has_no_say_in_the_version(here: Saved) -> None:
+    """The older checks saw one attempt more, and nothing counts that one."""
+    before = here.run(BEFORE, "good", "good")
+    here.run(AFTER, "good", "good")
+    edit(before, lambda record: attempts(record)[0].update(invalid="setup"))
+    shutil.rmtree(before.folder / "5-main/1")
+    here.now("c", OPPOSITE)
+    for name in (BEFORE, AFTER):
+        here.says("recheck", name)
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 1 and f"    {BEFORE}: 1 fail, 1 not run (1 stopped)\n    {AFTER}: 2 fail\n" in out
+
+
+def test_a_question_about_an_unreadable_failure_takes_no_recommendation(here: Saved) -> None:
+    """The newest step asks whether an earlier failure was a mistake, and the
+    quote of that failure is what's gone."""
+    run = here.run(BEFORE, "bad")
+    here.now("c", Check("kept", RULE, lambda _: Finding("not reached", "it never came up"), frozenset({"not reached"})))
+    here.says("recheck", BEFORE)
+    (run.folder / "5-main/1/steps/kept/1.json").unlink()
+    step = json.loads((run.folder / "5-main/1/steps/kept/2.json").read_text())
+    _, out = here.says("report", BEFORE)
+    assert "Nobody can answer it here" in out and "live_scenarios recommend" not in out
+    code, out = here.says("recommend", f"{BEFORE}/5-main/1", "kept", f"2-{step['id'][:8]}", "no-chance", "--note", "why")
+    assert code == 2 and "this attempt takes no recommendation about kept: the quoted evidence isn't on this machine" in out
+    assert not (run.folder / "5-main/1/recommendations.jsonl").exists()
 
 
 def test_results_that_are_not_compared_come_from_one_version_too(here: Saved) -> None:
@@ -722,7 +818,7 @@ def test_a_run_with_one_changed_attempt_can_still_be_checked_again(here: Saved) 
         assert f"To compare them, check {name} again on this machine." in out
         here.says("recheck", name)
     code, out = here.says("compare", BEFORE, AFTER)
-    assert code == 0 and f"{BEFORE}/5-main/1 has no result from the checks that both runs have" in out
+    assert code == 1 and f"{BEFORE}/5-main/1 has no result from the checks that both runs have" in out
     assert f"    {BEFORE}: 1 fail, 1 not run (1 no result)\n    {AFTER}: 2 pass\n" in out
 
 
@@ -750,13 +846,13 @@ def test_every_run_without_today_s_checks_is_named(here: Saved, place: str) -> N
         (before.folder / "5-main/1/added").write_text("")
     code, out = here.says("compare", BEFORE, AFTER)
     if place == "here":
-        assert code == 0 and "again" not in out.partition("\n\n")[2]
+        assert code == 1 and "again" not in out.partition("\n\n")[2]
         return
     assert code == 2 and f"To compare them, check {AFTER} again on this machine." in out
     assert f"check {BEFORE} again" not in out
     here.says("recheck", AFTER)
     code, out = here.says("compare", BEFORE, AFTER)
-    assert code == 0 and f"    {BEFORE}: 1 fail\n    {AFTER}: 1 pass\n" in out
+    assert code == 1 and f"    {BEFORE}: 1 fail\n    {AFTER}: 1 pass\n" in out
 
 
 @pytest.mark.parametrize("gone", [True, False])
@@ -795,7 +891,9 @@ def test_a_newer_result_in_one_run_is_left_out(here: Saved) -> None:
     here.says("recheck", AFTER)
     delete_evidence(after)
     code, out = here.says("compare", BEFORE, AFTER)
-    assert code == 0 and f"    {BEFORE}: 1 fail\n    {AFTER}: 1 pass\n" in out and "new-name" not in out
+    named, counts = out.split("Scenario 5, main\n")
+    assert code == 2 and f"    {BEFORE}: 1 fail\n    {AFTER}: 1 pass\n" in counts and "new-name" not in counts
+    assert all(f"{AFTER}/5-main/1 {check}: {LEFT_OUT.format('fail')}" in named for check in ("kept", "new-name"))
     assert out.splitlines()[1].endswith(f", {RECORDED}")
 
 
@@ -847,8 +945,8 @@ def test_a_comparison_says_that_it_left_a_variant_out(here: Saved) -> None:
         (run.folder / "run.json").unlink()
         edit(run, lambda record: record["variants"].append(
             {"scenario": 5, "variant": "from-another-branch", "planned": 1, "cannot_run": None, "attempts": []}))
-    _, out = here.says("compare", BEFORE, AFTER)
-    assert f"this version doesn't know every variant in {BEFORE} or {AFTER}, and leaves those out" in out
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 2 and f"this version doesn't know every variant in {BEFORE} or {AFTER}, and leaves those out" in out
     assert "from-another-branch" not in out
 
 

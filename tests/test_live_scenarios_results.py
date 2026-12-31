@@ -732,7 +732,7 @@ def test_a_comparison_counts_each_check_under_its_own_commit(
 ) -> None:
     finished_run(tmp_path, BEFORE, "bad", "bad", "bad", ended={"refused": [refused("rule", True)]})
     finished_run(tmp_path, AFTER, "good", "good", "good")
-    assert command("compare", BEFORE, AFTER) == 0
+    assert command("compare", BEFORE, AFTER) == 1
     assert capsys.readouterr().out == f"""\
 {BEFORE}: wfctl commit {"1" * 40}, checked again here
 {AFTER}: wfctl commit {"2" * 40}, checked again here
@@ -750,7 +750,7 @@ Some of these wait for the maintainer. To see what to read, run:
   uv run python -m live_scenarios recheck {BEFORE}
   uv run python -m live_scenarios recheck {AFTER}
 """
-    assert command("compare", AFTER, BEFORE) == 0
+    assert command("compare", AFTER, BEFORE) == 1
     swapped = capsys.readouterr().out
     assert f"  kept\n    {AFTER}: 3 pass\n    {BEFORE}: 3 fail\n" in swapped
 
@@ -790,7 +790,7 @@ def test_an_attempt_that_never_named_its_model_can_be_compared(
     """An attempt that ended early has only the name that was asked for."""
     finished_run(tmp_path, BEFORE, "bad", "bad", ended={"model": None})
     finished_run(tmp_path, AFTER, "good", "good")
-    assert command("compare", BEFORE, AFTER) == 0
+    assert command("compare", BEFORE, AFTER) == 1
 
 
 def test_a_change_to_anything_the_checks_use_is_another_version(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -901,7 +901,7 @@ def test_another_claude_code_version_is_only_a_warning(
 ) -> None:
     finished_run(tmp_path, BEFORE, "bad")
     finished_run(tmp_path, AFTER, "good", claude_version="2.2.0 (Claude Code)")
-    assert command("compare", BEFORE, AFTER) == 0
+    assert command("compare", BEFORE, AFTER) == 1
     out = capsys.readouterr().out
     assert "Warning: the Claude Code versions differ: 2.1.259, and 2.2.0" in out
     assert f"    {AFTER}: 1 pass" in out
@@ -915,7 +915,7 @@ def test_a_comparison_counts_both_runs_with_the_current_check(
     runs = [finished_run(tmp_path, BEFORE, "bad"), finished_run(tmp_path, AFTER, "good")]
     current("b", Check("kept", RULE, _first_command_is("bad"), frozenset({"pass", "fail"})), ASKED)
     before = [{path: path.read_bytes() for path in run.folder.rglob("*") if path.is_file()} for run in runs]
-    assert command("compare", BEFORE, AFTER) == 0
+    assert command("compare", BEFORE, AFTER) == 1
     out = capsys.readouterr().out
     assert f"    {BEFORE}: 1 pass, 1 failed in an earlier step (1 fail with the checks it had then)" in out
     assert f"    {AFTER}: 1 fail (1 pass with the checks it had then)" in out
