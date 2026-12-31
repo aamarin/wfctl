@@ -678,7 +678,13 @@ reason. We kept it a failure rather than falling back to the default groups,
 since a silent fallback would drop a custom group's requirement. To recover,
 the maintainer opens the fixing PR from their own terminal, removes `review`
 from the ruleset's required checks with `-X PUT`, merges the fix, and applies
-the ruleset again.
+the ruleset again. A sign-off isn't part of these steps, since it reads the same
+key and refuses too.
+
+An invalid `review.rounds` on `main` is easier to recover from. `wfctl review
+start` refuses on every branch, but a sign-off and the `review` check don't read
+that value from `main`, so the maintainer signs off on the fixing PR and merges
+it as usual.
 
 ## Safety
 

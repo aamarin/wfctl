@@ -160,3 +160,27 @@ def test_the_other_commands_still_work_in_a_clone_wfctl_cant_trust(
     source.write_text(report(git(repo, "rev-parse", "HEAD")))
     relayed = run("relay", "c1", "--reason", "write denied", "--from", str(source))
     assert relayed.exit_code == 0, relayed.output
+
+
+@pytest.mark.parametrize(("broken", "signs_off"), [
+    ({"rounds": "four"}, True),
+    ([], False),
+])
+def test_the_recovery_from_mains_broken_settings_is_the_documented_one(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch, broken: object, signs_off: bool,
+) -> None:
+    """The steps under "Releasing" in `AGENTS.md`. With an invalid round limit, a
+    sign-off lets the fixing PR through. With a broken `review` key, the sign-off
+    refuses too and the check fails even on the PR that fixes it, so the
+    maintainer takes the check off the ruleset for that merge."""
+    monkeypatch.setattr("wfctl.cli._at_terminal", lambda: True)
+    trunk(tmp_path, repo, json.dumps({"review": broken}))
+    git(repo, "merge", "-q", "--no-edit", "origin/main")
+    head = commit(repo, "wfctl.json", json.dumps({"review": {"rounds": 4}}))
+    assert run("review", "start", "code").exit_code == 1
+
+    signed = run("review", "sign-off", input=f"{head[:7]}\n")
+    checked = run("check", "reviews", "--base", "main")
+
+    assert (signed.exit_code == 0) is signs_off, signed.output
+    assert (checked.exit_code == 0) is signs_off, checked.output
