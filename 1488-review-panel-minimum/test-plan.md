@@ -251,15 +251,10 @@ None.
 
 Verdict: gaps
 
-- TR-025 (MAJOR) No case breaks a skill the rubric links to, so nothing shows that `review start` refuses when the package can't supply it.
-- TR-026 (MAJOR) C76 leaves out two metadata failures: no metadata for the running wfctl, and a valid `direct_url.json` that was changed.
-- TR-027 (MAJOR) No case records the source or the editable folder through a symbolic link, and `data-model.md` compares paths after following them.
-- TR-028 (MAJOR) No case shows that the reinstall command fits a pip install, or names the commit wfctl was installed from.
-- TR-029 (MAJOR) Nothing checks that the release note says what FR-021 requires.
-- TR-030 (MINOR) C24 can be read as naming the branch under review as the trunk, and C71 can't pass in that clone.
-- TR-031 (MINOR) C77 doesn't say that the copy is checked, and leaves `Fails before` blank.
+- TR-032 (MAJOR) C75 never uses the checkout itself as the source, as `uv tool install .` records it, so code that refuses only a folder inside the checkout would pass.
+- TR-033 (MINOR) C78 doesn't clearly check the repair command for a wfctl built from the branch's commit, and naming that commit would install the same build again.
 
-Reviewed: test-plan.md (planned part) 331c1c9efb5ec112417839e034cfd0b78419fee9 on 2026-12-31T00:44Z
+Reviewed: test-plan.md (planned part) 0661d6b766f31934b017704704299d2f976d4d7b on 2026-12-31T01:53Z
 
 ## Open clarifications
 

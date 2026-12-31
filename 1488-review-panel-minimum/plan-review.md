@@ -7,8 +7,8 @@ Review type: re-review
 
 | Artifact | Content identity | Role |
 | --- | --- | --- |
-| plan.md | 055a036b720c83c69ad1dac1b5a9365496ad5cd0 | technical strategy |
-| spec.md | 5e8fc47ac6a9365ca0b568d051b7687c4aae7a5b | requirements |
+| plan.md | 349642a487aee04a824bf16a2dc2795202d47058 | technical strategy |
+| spec.md | 65cda9afbcbfc6cdec12283caa6d3e555f6fa04c | requirements |
 | .specify/memory/constitution.md | absent | constitution |
 | design.md | ffb4d2c4d15ebe951ab8cb94d97c087cc5ecef20 | design-record index |
 | docs/architecture/design/1488-minimum-before-overrides.md | 5cb99aad56ff0287fdf59ad85f32210dd2cba1ee | design record |
@@ -20,37 +20,50 @@ Review type: re-review
 | docs/architecture/design/1154-override-applied-once.md | 3c7b02108202c4f40661e01de2f2687f7b2fecdb | proposed design record |
 | docs/architecture/design/1175-review-folders-value.md | 13441f8a7da21535a355cefefaee3d9080a18e0e | accepted design record |
 | docs/architecture/design/install-origin-parsed-once.md | 5f765c1dbbd4cb6be04f31a98d3b7cd825438f27 | proposed design record |
-| research.md | 458640c02cd8034ba49214ee575a525cd4211924 | planning evidence |
-| data-model.md | 0dc7cb7c221436b5774fdafbae2be5d859c3e33b | data model |
-| contracts/cli.md | 7e0abfc6499f60dbafb2020cd73d4100b1bd3e2e | command output contract |
-| quickstart.md | 58cb963b47866d4a2002057fc15c2e404d6b06e4 | walkthroughs |
+| research.md | 54cceff80b9cf37593c7a24ee56bee81e38adab8 | planning evidence |
+| data-model.md | 62a0c3ab9312dce5e4a660008a7ccbbd491b351b | data model |
+| contracts/cli.md | 0cb322e7c29a53a483009bc532acf6758cffa14a | command output contract |
+| quickstart.md | 3bcae1ba16f35d590aace5c4b25539a60ddcbf1e | walkthroughs |
 | agreed-scope.md | f7a5e3b53677ee180a2f5ca64f69363929309f00 | agreed issue text |
-| test-plan.md (planned part) | 331c1c9efb5ec112417839e034cfd0b78419fee9 | test plan |
-| testing-review.md | 047200b585fb4b621feb2b6ebb3a02895d266af9 | testing review |
-| plan-review.plan.md | 9e9c852cd7810d80724c997cd2c367541806add9 | base of this re-review |
+| test-plan.md (planned part) | 0661d6b766f31934b017704704299d2f976d4d7b | test plan |
+| testing-review.md | ceaa345c3219cfb5226fbbb84ba2217662801612 | testing review |
+| plan-review.plan.md | 055a036b720c83c69ad1dac1b5a9365496ad5cd0 | base of this re-review |
 
 ## Review scope
 
-- Lenses: requirements and traceability, architecture and boundaries, adversarial implementation and verification, scope and simplicity
-- Conditional lenses: security and reliability ran, since the change is a security control with a threat model. Dependency and feasibility ran for pip, uv, and git, which the new package rule depends on
-- Changed since the earlier report: `plan.md`, `spec.md`, `design.md`, `research.md`, `data-model.md`, `contracts/cli.md`, `quickstart.md`, `agreed-scope.md`, the planned part of `test-plan.md`, `testing-review.md`, `review-panel-from-trunk`, and `1488-run-saves-trusted-skills`. Each was read in full, and the whole of `plan.md` was reviewed against it. `install-origin-parsed-once` is a new input, since the plan extends the module it describes
-- Existing code inspected: `wfctl/install/_provenance.py`, `wfctl/install/_bundle.py`, `wfctl/_review.py` (trunk lookup, `trunk_rounds`, `is_commit`, `_availability`, `start`, `method`), `wfctl/_review_config.py`, `wfctl/evidence/_overrides.py`, `wfctl/evidence/_folders.py`, `wfctl/session/_reports.py`, `offline_git` in `wfctl/core/_paths.py`, and `_declared_groups_or_exit` and `review_start_cmd` in `wfctl/cli.py`
-- Code run: wfctl was installed from this branch with pip 26.3.1 and uv 0.13.12 in throwaway environments. Each install was then broken and repaired with the commands in `contracts/cli.md`. PR-051 to PR-053 give the results. The two override commands for a group with one model were also run through `change_overrides`, and they work
+- Limit: the maintainer limited this round to the check on the installed wfctl package, its tests, and its recovery instructions, and it's the last planning round
+- Reviewed: FR-010 for a skill the package ships and can't supply, FR-021, FR-022, and User Story 4 scenarios 4 and 5 in `spec.md`; "When the installed package can supply a skill" in `data-model.md`; R10 and its commands in `contracts/cli.md`; R14 in `research.md`; "wfctl installed inside the checkout" in `quickstart.md`; the lines of `plan.md` about these and its new `## Reassessment` text; and O17, O38, O54 to O58, C24, C29, C47, and C71 to C78 in `test-plan.md`
+- Not reviewed again: every other part of those files, the accepted architecture, and its accepted limits (T21, T22, T23, and an editable install outside the checkout). PR-001 to PR-043 are carried as they stood. Their text, and any locations they cite, weren't checked again
+- Unchanged since the earlier report, by identity: `design.md`, `agreed-scope.md`, and every record in the table. Only `review-panel-from-trunk`, `1488-run-saves-trusted-skills`, and `install-origin-parsed-once` were read again
+- PR-044 to PR-054: the evidence and the finding describe the documents as the earlier review read them. The response line says what fixed each one
+- Lenses: requirements and traceability, architecture and boundaries, adversarial implementation and verification, scope and simplicity, all within the limit
+- Conditional lenses: security and reliability ran, since the package check is part of a security control. Dependency and feasibility ran for pip, uv, and git
+- Existing code inspected: `wfctl/install/_provenance.py`, `trunk_refs` and `is_commit` in `wfctl/_review.py`, and `offline_git` in `wfctl/core/_paths.py`
+- Code run, with uv 0.13.12 and Python 3.13 in a throwaway folder with its own uv cache, and with a local clone of wfctl in place of the GitHub address:
+  1. The commands for a damaged record repaired a pip install with no `RECORD`, and a uv install whose `direct_url.json` isn't valid
+  2. The command for a changed file repaired a uv project's `.venv`, and a later `uv run` kept the repaired file, even with the same edit in uv's cache
+  3. Four editable installs with a damaged `direct_url.json` were reinstalled. One failed (PR-057)
+- Not checked: running `is_commit` inside `offline_git` in a partial clone. A hook refused the command, so PR-053 is judged from the documents and the code
 - `wfctl scope check`: the issue matches the agreed scope, and 16 of 16 agreed criteria have an obligation in the test plan
 - Reviewers: one agent ran every lens in sequence. It didn't write the plan
-- Not filed: in `spec.md`, FR-011 starts on the same line as the end of FR-010, so it doesn't show as its own item. A line break fixes it
 
 ## Summary
 
 BLOCKER: 0
-MAJOR: 5
-MINOR: 6
+MAJOR: 1
+MINOR: 2
 
-No BLOCKER findings identified in this review. All 43 earlier findings are fixed. Seven of the 11 open findings carry gaps the testing review found in the test plan (PR-044 to PR-050). The other four are about the new rule for the installed package (PR-051 to PR-054). In PR-051, the reinstall command `review start` prints fails for two kinds of broken install.
+No BLOCKER findings identified in this review. PR-044 to PR-054 are all fixed, so all 54 earlier findings are now fixed. Three new findings are open:
 
-Earlier fixes led to all 11. PR-049 comes from the fix for PR-025, which added C71. The other ten come from the maintainer's new package rule, which followed from PR-042.
+1. PR-055 (MAJOR) carries TR-032. No case uses the checkout itself as the package's source, which is what `uv tool install .` records.
+2. PR-056 (MINOR) carries TR-033. No case clearly checks the command printed for a wfctl built from the branch's commit.
+3. PR-057 (MINOR) is a repair command that fails for one rare install.
 
-Three `Repeats` families have three or more fixed findings: PR-008, PR-009, and PR-019. `plan.md` § Reassessment has a subsection for each, with the five answers and a choice. It also says that a new finding of the PR-009 or PR-019 kind in this round goes to the maintainer. PR-045, PR-047, PR-048, and PR-050 repeat the first kind, and PR-051 repeats the second.
+A failing test written first can settle each of them during implementation.
+
+Two of the three come from fixes made after the last round. PR-056 comes from the fix for PR-047, and PR-057 from the fixes for PR-045 and PR-051. PR-055 was already there in the last round, and neither review reported it.
+
+Three `Repeats` families have three or more fixed findings: PR-008, PR-009, and PR-019. `plan.md` § Reassessment has a subsection for each, with the five answers and a choice. PR-055 and PR-056 repeat the PR-009 kind, and PR-057 repeats the PR-019 kind. The plan says the maintainer decides about any gap this round still finds.
 
 ## Findings
 
@@ -651,15 +664,15 @@ Three `Repeats` families have three or more fixed findings: PR-008, PR-009, and 
 
 - Priority: MAJOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-025
+  - `testing-review.md` TR-025, now fixed
   - `test-plan.md` § Obligations O38 and O57, and § Cases C52 and C76
   - `spec.md` FR-010
   - `data-model.md` § Which text is a link to a skill: "If the package ships the skill and can't supply it, and the trunk doesn't track it, any path to it is a link with no trusted copy"
 - Finding: C76 breaks a file of the rubric, or of "a skill the rubric doesn't lead to". C52 and C53 cover a linked skill that nobody ships. No case covers a linked skill that the package ships and can't supply. The fix for PR-042 added this rule.
 - Why it matters: Code that leaves the changed skill out of the copy and applies only the table's rows passes every case. If the worktree has no copy, it ignores a `../` link to that skill, and the review starts with instructions missing. Otherwise, it prints R11's message and tells the user to commit the skill instead of reinstalling wfctl.
-- Suggested response: Add a setup to C76 that changes a file of a linked skill. The link is a `../` path that doesn't end in `SKILL.md`, and the worktree has no copy. Check R10's reason, and that the message names the rubric, the skill, and the file with the link.
+- Suggested response: Fixed. C76 now changes a file in a linked skill, with that link form and no copy in the worktree. It checks R10's reason and that the message names the rubric, the skill, and the file with the link. O38 lists C76.
 - Corroborated by: testing review, security and reliability
 - Repeats: PR-001 (linked skill with no trusted copy has no case)
 
@@ -667,15 +680,15 @@ Three `Repeats` families have three or more fixed findings: PR-008, PR-009, and 
 
 - Priority: MAJOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-026
+  - `testing-review.md` TR-026, now fixed
   - `test-plan.md` § Obligations O57, and § Cases C76
   - `data-model.md` § When the installed package can supply a skill: "There's no metadata for the wfctl that's running", and "`direct_url.json` doesn't match its own hash there"
   - `wfctl/install/_provenance.py` `read`, which calls `distribution("wfctl")`
 - Finding: No case has a running wfctl with no metadata of its own, or a valid `direct_url.json` that was changed after the install. The fix for PR-042 added both rules.
 - Why it matters: `read` finds the metadata by name and doesn't check that it belongs to the running code. Code that keeps that lookup can judge one copy of wfctl by another copy's metadata. Code that never compares the hash of `direct_url.json` passes too, and the check for a package built from the branch depends on that file.
-- Suggested response: Add both to C76. Use a package folder with no metadata, once alone and once beside the metadata of a wfctl installed somewhere else. Then change the URL in a valid `direct_url.json` and leave `RECORD` as it is.
+- Suggested response: Fixed. C76 has both, including a running package with no metadata while another wfctl on Python's path has it. `data-model.md` now says when metadata belongs to the wfctl that's running.
 - Corroborated by: testing review. This review read `read`
 - Repeats: PR-034 (case leaves out part of the outcome)
 
@@ -683,29 +696,29 @@ Three `Repeats` families have three or more fixed findings: PR-008, PR-009, and 
 
 - Priority: MAJOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-027
+  - `testing-review.md` TR-027, now fixed
   - `test-plan.md` § Cases C29 and C75, and § Failure families, P1
   - `data-model.md` § When the installed package can supply a skill: "Paths are compared after symbolic links are followed"
 - Finding: C29 and C75 test a folder inside the checkout and one outside it, and never a path that goes through a symbolic link. The fix for PR-042 added this rule.
 - Why it matters: Git returns the checkout's real path, and `direct_url.json` can hold the path the user typed. If wfctl compares the two as text, a wfctl built from the checkout looks as if it came from somewhere else. It then supplies the branch's rubric with no warning (T18).
-- Suggested response: Record the source through a symbolic link to the checkout in one setup of C75, and the editable folder in one setup of C29. Both refuse. Name both cases in the P1 row.
+- Suggested response: Fixed. C29 and C75 each name the folder through a symbolic link outside the checkout, and both refuse. The P1 row names both.
 - Corroborated by: testing review, security and reliability
 
 ### PR-047: TR-028, no case checks which reinstall command is printed
 
 - Priority: MAJOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-028
+  - `testing-review.md` TR-028, now fixed
   - `test-plan.md` § Obligations O56 and O57, § Cases C72, C75, and C76, and the sentence after the "Refuses cleanly" list: "item 5 restores the package's files and metadata as the printed command would"
   - `contracts/cli.md` § R9 to R12, items 2 and 3 under the reinstall command
   - `quickstart.md` § wfctl installed inside the checkout, steps 1 and 2
 - Finding: The contract gives the command a pip form and a uv form, and sometimes a commit. C75 and C76 don't say which installer or source the package has, and their helper restores the files itself. C72 doesn't say which form it runs. The fix for PR-042 added these commands.
 - Why it matters: Code that always prints the uv command with the default address passes. A user who installed wfctl with pip may not have uv. A project that pins a commit would be moved to another version.
-- Suggested response: Have C76 change a file in an install made by pip and in one made by uv, each with a commit in its metadata, and check the exact command. In C72, run the printed command for a pip install too.
+- Suggested response: Fixed. C78 checks the exact commands for each installer, and the third walkthrough, which C72 runs, repairs a pip install and a uv install as printed. A narrower gap in C78 is a separate finding, PR-056.
 - Corroborated by: testing review, dependency and feasibility. PR-051 shows two printed commands that fail
 - Repeats: PR-034 (case leaves out part of the outcome)
 
@@ -713,14 +726,14 @@ Three `Repeats` families have three or more fixed findings: PR-008, PR-009, and 
 
 - Priority: MAJOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-029
+  - `testing-review.md` TR-029, now fixed
   - `spec.md` FR-021: "`docs/reference.md` and the release note MUST say when an installed wfctl can't supply the rubrics, and MUST give the command that reinstalls it"
   - `test-plan.md` § Obligations O55, § Cases C73, and § Completion criteria
 - Finding: O55 and C73 cover only `docs/reference.md`. `uv run wfctl verify` checks that the branch adds a note, not what it says. The fix for PR-042 added FR-021.
 - Why it matters: The release note is where a user learns, before upgrading, that a review can now refuse to start. Every case and criterion passes with a note that leaves this out.
-- Suggested response: Have C47 also read `changes/1488.change.md` and check both points. A permanent test wouldn't work, since the release removes the note.
+- Suggested response: Fixed. C47 reads `changes/1488.change.md` for both points, O55 covers the release note, and the completion criteria require C47.
 - Corroborated by: testing review, requirements and traceability
 - Repeats: PR-034 (case leaves out part of the outcome)
 
@@ -728,28 +741,28 @@ Three `Repeats` families have three or more fixed findings: PR-008, PR-009, and 
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-030
+  - `testing-review.md` TR-030, now fixed
   - `test-plan.md` § Cases C24 and C71
   - `wfctl/_review.py` `trunk_refs`, which refuses with "the trunk branch is {local}, the branch under review"
 - Finding: C24 says "the branch's `trunk` names its own local branch", which can mean the branch under review. `review groups` and `relay` already refuse in that clone, and C71 expects them to work. The fix for PR-025 added C71.
 - Why it matters: The author could remove a refusal that has to stay so that C71 passes.
-- Suggested response: Have C24 say that `trunk` names another local branch, not the one under review.
+- Suggested response: Fixed. C24 says `trunk` names "another local branch, not the one under review".
 - Corroborated by: testing review. This review read `trunk_refs`
 
 ### PR-050: TR-031, C77 doesn't check the copy's text and leaves `Fails before` blank
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-031
+  - `testing-review.md` TR-031, now fixed
   - `test-plan.md` § Obligations O58, and § Cases C77
   - `wfctl/_review.py` `method`, which already records the version
 - Finding: O58 says the older wfctl supplies the rubric. C77 doesn't say that the saved copy is checked, and isn't marked `yes`. The fix for PR-042 added this case.
 - Why it matters: A test that checks only the start and the version passes today. It doesn't show that the older package supplied the rubric.
-- Suggested response: Say that the copy holds the older package's text, and mark C77 `yes`.
+- Suggested response: Fixed. C77 checks that the saved copy holds the older package's text, and is marked `yes`.
 - Corroborated by: testing review
 - Repeats: PR-034 (case leaves out part of the outcome)
 
@@ -757,7 +770,7 @@ Three `Repeats` families have three or more fixed findings: PR-008, PR-009, and 
 
 - Priority: MINOR
 - Category: Requirement / Plan Mismatch
-- Status: open
+- Status: fixed
 - Evidence:
   - `contracts/cli.md` § Refusals of `wfctl review start`, rule 3: "wfctl prints a fix only if it works in that situation"
   - `contracts/cli.md` § R9 to R12, the reinstall command and items 2 and 3 under it
@@ -770,7 +783,7 @@ Three `Repeats` families have three or more fixed findings: PR-008, PR-009, and 
   2. **uv, with a `direct_url.json` that isn't valid.** `uv pip install --reinstall-package wfctl --no-cache` exits 2 with "Failed to read metadata from", and leaves the file as it is.
   3. **No `RECORD`, and the source is a commit on the branch.** The metadata check comes first, and item 3 then puts "the commit wfctl was installed from" in the address. That reinstalls the branch's own build, so the next start refuses with the reason about the commit.
 - Why it matters: The user runs the printed command and still can't start a review. The planned tests don't show it, because their helper restores the files itself, and C72 breaks only a file.
-- Suggested response: Print a command that works for each reason. For a pip install with no `RECORD`, use `--ignore-installed`. For a `direct_url.json` that isn't valid, have the user delete that file first, and test that the uv command then works. Name the original commit only if it passes the source check. Run each form once before the contract is final.
+- Suggested response: Fixed for all three. The message for a damaged record deletes the metadata folder first, and names a commit only for a changed or missing file. This review ran the first two repairs again, and both worked. An editable install can still get a command that fails, which is a separate finding, PR-057.
 - Corroborated by: dependency and feasibility, adversarial implementation and verification
 - Repeats: PR-043 (refusal gives a fix that can't work)
 
@@ -778,7 +791,7 @@ Three `Repeats` families have three or more fixed findings: PR-008, PR-009, and 
 
 - Priority: MINOR
 - Category: Missing Information
-- Status: open
+- Status: fixed
 - Evidence:
   - `data-model.md` § When the installed package can supply a skill: "The source is a folder or file inside the checkout, or a commit that this repository has and the trunk doesn't"
   - `test-plan.md` § Cases C75: the review starts when the source is "a commit on the trunk, a commit this repository doesn't have"
@@ -787,14 +800,14 @@ Three `Repeats` families have three or more fixed findings: PR-008, PR-009, and 
   - An install from a Git repository at `vendor/wfctl` in a throwaway checkout. Its `direct_url.json` had a `file://` address inside the checkout and a commit the outer repository doesn't have
 - Finding: A package installed from a local Git address has both a folder and a commit in its metadata. The first half of the rule refuses the `vendor/wfctl` install, since its folder is inside the checkout. C75 accepts it, since this repository doesn't have the commit. The two also disagree about `git+file://<checkout>` at a commit on the trunk. The fix for PR-042 added this rule.
 - Why it matters: Code that follows C75 accepts a rubric from a repository the agent can commit to, inside the checkout. This isn't one of the four accepted limits. It takes a nested repository, a commit in it, and an install from its full local path, so an ordinary install doesn't reach it. That's why this is MINOR.
-- Suggested response: Say that a local Git address counts as inside the checkout when its repository is a nested one there. For the checkout's own repository, only the commit decides. Add the nested repository to C75.
+- Suggested response: Fixed. `data-model.md` says a repository in a folder inside the checkout counts as inside it, whatever the commit is, and only the commit decides for the checkout's own repository. C75 has both.
 - Corroborated by: security and reliability, adversarial implementation and verification
 
 ### PR-053: The commit check can use the network in a partial clone
 
 - Priority: MINOR
 - Category: Requirement / Plan Mismatch
-- Status: open
+- Status: fixed
 - Evidence:
   - `spec.md` FR-022: the package can supply the copy "without network access"
   - `data-model.md` § When the installed package can supply a skill: "neither needs the network"
@@ -803,39 +816,92 @@ Three `Repeats` families have three or more fixed findings: PR-008, PR-009, and 
   - A throwaway clone made with `--filter=blob:none`, where `git cat-file -e` on a commit it doesn't have ran `git fetch origin` twice
 - Finding: To check the source, wfctl asks whether this repository has the commit wfctl was installed from. In most projects it doesn't. In a partial clone, Git then tries to download the commit from `origin`. The fix for PR-042 added this check.
 - Why it matters: Every `review start` in such a clone contacts `origin`, and can wait or ask for a login. C74 wouldn't show it, since its repository isn't a partial clone, and an error raised for Python's network calls doesn't stop Git.
-- Suggested response: Say that this check runs with Git's downloads off, as `offline_git` does, and add a partial clone to C74.
+- Suggested response: Fixed. `data-model.md` says the check runs inside `offline_git`, and that a commit Git can't find that way is one this repository doesn't have. C74 has a partial clone and checks that Git never contacts `origin`.
 - Corroborated by: dependency and feasibility
 
 ### PR-054: The plan doesn't say how wfctl knows which installer was used
 
 - Priority: MINOR
 - Category: Missing Information
-- Status: open
+- Status: fixed
 - Evidence:
   - `contracts/cli.md` § R9 to R12: "If pip installed this wfctl, the command is `<python> -m pip install …`"
   - `data-model.md` § When the installed package can supply a skill: "wfctl reads two files that pip and uv write at install", which are `direct_url.json` and `RECORD`
   - `plan.md` § Source Code: `_provenance.py` "also returns the package's folder, its files' saved hashes, and the source's path"
 - Finding: Neither file names the installer. pip and uv write it to a third file, `INSTALLER`, which no planning document mentions. The documents also don't say which command prints when the metadata is gone, or when another tool installed wfctl. The fix for PR-042 added the two forms.
 - Why it matters: The implementer has to work out the source of this value. If it's guessed wrong, a user who has only pip gets a uv command.
-- Suggested response: Name `INSTALLER` in `data-model.md` and in the `_provenance.py` line of `plan.md`. Say which command prints when wfctl can't tell.
+- Suggested response: Fixed. `data-model.md` names `INSTALLER`, `plan.md` lists it for `_provenance.py`, and `contracts/cli.md` says which command prints when wfctl can't tell. C78 checks it.
 - Corroborated by: adversarial implementation and verification
 
+### PR-055: TR-032, no case uses the checkout itself as the package's source
+
+- Priority: MAJOR
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `testing-review.md` TR-032
+  - `test-plan.md` § Cases C75, whose five sources are a folder inside the checkout, the same folder through a symbolic link, a wheel inside it, a commit, and a Git repository in `vendor/wfctl`. C29 covers only editable installs, and C72 uses `vendor/wfctl`
+  - `spec.md` FR-022: "if its metadata names the checkout, a folder or file inside it"
+  - `data-model.md` § When the installed package can supply a skill, the third row of the table: "The source is a folder or file inside the checkout"
+  - `review-panel-from-trunk` T18, whose example is `uv tool install .`
+  - `research.md` R14, where the first three rows of the first table have the source "The checkout"
+- Finding: The most direct way to build wfctl from the branch records the checkout's own folder. No case has that source. `data-model.md` says "inside the checkout", which can be read as leaving out the checkout itself, and only `spec.md` names both.
+- Why it matters: Code that checks only for a folder below the checkout passes every planned case. It then accepts `uv tool install .` and gives the reviewers the branch's rubric with no warning, which is T18. It happens only when the checkout holds wfctl's source and the trunk doesn't track the skill. wfctl's own repository tracks all its skills, so there it takes a skill the trunk doesn't have yet. A fork that ignores its skills would also reach it.
+- Suggested response: Add the checkout itself to C75 as a sixth source, and see it fail first. Give that checkout a path with a space, so the test also shows that the address in `direct_url.json` is decoded. R10's text for this reason ends "at vendor/wfctl", so choose the words for the checkout itself when the test is written.
+- Corroborated by: testing review, security and reliability
+- Repeats: PR-050 (case leaves out part of the outcome)
+
+### PR-056: TR-033, no case clearly checks the command for a wfctl built from the branch's commit
+
+- Priority: MINOR
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `testing-review.md` TR-033
+  - `test-plan.md` § Cases C78: "For a source in the checkout, the address names no commit"
+  - `test-plan.md` § Cases C75, which has a commit on the branch, and the "Refuses cleanly" helper, which restores the package without running the commands
+  - `contracts/cli.md` § R9 to R12, item 4: for a reason where the metadata "names the branch's own build", the address names no commit
+- Finding: "A source in the checkout" can be read as a folder or file, and not as the branch's commit. The fix for PR-047 added C78 with these words.
+- Why it matters: That is the one reason about the checkout where the metadata does give a commit. Code that names it prints a command that installs the branch's build again, and the next start refuses for the same reason. The contract is clear, so this takes a mistake in the code that no case catches.
+- Suggested response: Have C78 say "for each of the three reasons about the checkout", and name the branch's commit as one of them.
+- Corroborated by: testing review
+- Repeats: PR-050 (case leaves out part of the outcome)
+
+### PR-057: The repair command fails for an editable uv install whose `direct_url.json` isn't valid
+
+- Priority: MINOR
+- Category: Requirement / Plan Mismatch
+- Status: open
+- Evidence:
+  - `data-model.md` § When the installed package can supply a skill: metadata belongs to the running wfctl "if its folder is beside the package's folder, or if it describes an editable install and the folder it names holds the running package"
+  - `contracts/cli.md` § R9 to R12, item 2: "The `rm` line prints only if the running wfctl has a metadata folder"
+  - `contracts/cli.md` § Refusals of `wfctl review start`, rule 3: "wfctl prints a fix only if it works in that situation"
+  - `research.md` R14, "A damaged install record", which doesn't say any of the 24 installs was editable
+  - A uv editable install in a throwaway environment, with text that isn't JSON in `direct_url.json`. The printed uv command exited 2 with "Failed to read metadata from", and the editable install stayed in place
+- Finding: An editable install's metadata folder isn't beside the package, and only `direct_url.json` ties the two together. When that file isn't valid, the rule says the running wfctl has no metadata folder. The message then leaves out the `rm` line, and uv fails on the folder that's still there. The fixes for PR-045 and PR-051 added the two rules. The same install made by pip was repaired, and so were both installs with no `direct_url.json`.
+- Why it matters: The user runs the printed command and still can't start a review. uv's error names the folder, so the user has a clue. It takes an editable wfctl, a damaged file, and a trunk that doesn't track the skill, so few users would meet it. The review refuses either way.
+- Suggested response: Print the `rm` line for any wfctl metadata folder in the environment the command installs into, whether or not it belongs to the running package. Add this install to C78, and see it fail first.
+- Corroborated by: dependency and feasibility
+- Repeats: PR-051 (refusal gives a fix that can't work)
+
 ## Requirement-to-plan trace
+
+This round read FR-010, FR-021, FR-022, SC-002, and SC-004 for the installed package only. The other rows keep the earlier review's result.
 
 | Requirement / criterion | Plan location | Review note |
 | --- | --- | --- |
 | FR-001, FR-002, FR-003 | plan.md § Order of work, step 1 | covered |
 | FR-004, FR-005 | plan.md § Order of work, step 2 | covered |
 | FR-006, FR-008, FR-015, FR-020 | plan.md § Order of work, step 1 | covered |
-| FR-007 | plan.md § Order of work, step 1 | covered, with PR-049 |
+| FR-007 | plan.md § Order of work, step 1 | covered |
 | FR-009, FR-011, FR-012, FR-013, FR-016 | plan.md § Order of work, step 3 | covered |
-| FR-010 | plan.md § Order of work, step 3 | PR-044 |
+| FR-010 | plan.md § Order of work, step 3 | covered |
 | FR-014, FR-018 | plan.md § Order of work, step 2 | covered |
 | FR-017, FR-019 | plan.md § Order of work, step 4 | covered |
-| FR-021 | plan.md § Order of work, step 4 | PR-048, PR-050 |
-| FR-022 | plan.md § Order of work, step 3 | PR-044, PR-045, PR-046, PR-047, PR-051, PR-052, PR-053, PR-054 |
+| FR-021 | plan.md § Order of work, step 4 | covered |
+| FR-022 | plan.md § Order of work, step 3 | PR-055, PR-056, PR-057 |
 | SC-001, SC-003 | plan.md § Order of work, steps 1 and 2 | covered |
-| SC-002 | plan.md § Order of work, step 3 | PR-044, PR-045, PR-046 |
+| SC-002 | plan.md § Order of work, step 3 | PR-055 |
 | SC-004 | research.md R9 and R14 | covered by C40 and C74 |
 | SC-005 | plan.md § Performance Goals | covered by C38 |
 
@@ -843,7 +909,9 @@ Three `Repeats` families have three or more fixed findings: PR-008, PR-009, and 
 
 - pip and uv save a hash for `direct_url.json` and for every skill file. Installs with both confirmed it. pip also lists compiled files with no hash, as `research.md` R14 says, and uv lists none.
 - An editable install saves no hashes for the skills. The `.venv` of this worktree confirmed it. Its `RECORD` lists only the metadata and the import hook.
-- wfctl can tell that metadata belongs to the running code. Today it looks the metadata up by name. PR-045 covers this.
+- wfctl can tell that metadata belongs to the running code. `data-model.md` now gives the rule, and C76 tests it. PR-057 is the one install where the rule leads to a command that fails.
+- The printed command fixes the install, and not uv's cache. In a throwaway project, a new environment made after the repair got the changed file again from the cache. wfctl would refuse there too, and the same command repairs that environment. This isn't a finding, since the command works each time. `uv cache clean wfctl` would end it, and `docs/reference.md` could say so.
+- An editable install is recognized from `direct_url.json` before that file is checked against its hash. An agent that marks a normal install outside the checkout as editable skips the hash check for a changed rubric file. It takes two deliberate edits, like T23, and #658 covers that agent, so this isn't a finding. The editable uv install in this worktree's `.venv` has the hash of `direct_url.json` in its `RECORD`, so checking it in both cases would close this.
 - A reviewer follows a `../` link from the file that holds it. The spec and the design record both state this, and only a live scenario can check it. That run needs the maintainer's agreement first.
 - The worktree's file has the same bytes as the trunk's when nobody edited it. That's false in a repository that tracks its skills and checks them out with other line endings. There, the warning would print on every review. wfctl's own defaults don't cause it.
 - The four limits the maintainer accepted are an older wfctl (T21), a package built into a folder outside the checkout (T22), a file changed together with its hash (T23), and an editable install outside the checkout. The plan agrees with all four, and nothing in it depends on #658's isolated mode.

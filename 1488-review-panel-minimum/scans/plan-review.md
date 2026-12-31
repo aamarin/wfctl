@@ -90,3 +90,31 @@
 - **PR-053, MINOR, open.** In a partial clone, the commit check makes Git contact `origin`. Stands because FR-022 says no network.
 - **PR-054, MINOR, open.** No document says how wfctl knows which installer was used. Stands because neither file it reads names the installer.
 - **PR-023 to PR-043, fixed.** `plan-review.md` says what fixed each one.
+
+## Review 2026-12-31T02:01Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 349642a487aee04a824bf16a2dc2795202d47058, spec.md 65cda9afbcbfc6cdec12283caa6d3e555f6fa04c, .specify/memory/constitution.md absent, design.md ffb4d2c4d15ebe951ab8cb94d97c087cc5ecef20, docs/architecture/design/1488-minimum-before-overrides.md 5cb99aad56ff0287fdf59ad85f32210dd2cba1ee, docs/architecture/design/1488-run-saves-trusted-skills.md e2a244422ebeaa5242d615dad269d56c5bbad7fd, docs/architecture/review-panel-from-trunk.md 4ca47b08b9e3d18d378a5169b926bc7a90159a40, docs/architecture/review-commands-from-trunk.md 943c104e9b83e3870bf595b1ed3d9906331a88d5, docs/architecture/local-review-overrides.md 16309318b1c290e733d6abbf33aec7b6af7c99e1, docs/architecture/testing-policy.md bca40e56c003a79802cd74d70cfe1add7656ed4b, docs/architecture/design/1154-override-applied-once.md 3c7b02108202c4f40661e01de2f2687f7b2fecdb, docs/architecture/design/1175-review-folders-value.md 13441f8a7da21535a355cefefaee3d9080a18e0e, docs/architecture/design/install-origin-parsed-once.md 5f765c1dbbd4cb6be04f31a98d3b7cd825438f27, research.md 54cceff80b9cf37593c7a24ee56bee81e38adab8, data-model.md 62a0c3ab9312dce5e4a660008a7ccbbd491b351b, contracts/cli.md 0cb322e7c29a53a483009bc532acf6758cffa14a, quickstart.md 3bcae1ba16f35d590aace5c4b25539a60ddcbf1e, agreed-scope.md f7a5e3b53677ee180a2f5ca64f69363929309f00, test-plan.md (planned part) 0661d6b766f31934b017704704299d2f976d4d7b, testing-review.md ceaa345c3219cfb5226fbbb84ba2217662801612, plan-review.plan.md 055a036b720c83c69ad1dac1b5a9365496ad5cd0 (base)
+- Review type: re-review, limited by the maintainer to the check on the installed wfctl package, its tests, and its recovery instructions
+- Open: BLOCKER 0 · MAJOR 1 · MINOR 2 · Fixed since the earlier review: 11
+- Detail: /home/pfms/wfctl-specs/1488-review-panel-minimum/plan-review.md
+- Reason: correction
+- From fixes: 11
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Clear |
+| Architecture and boundaries | Clear |
+| Adversarial implementation and verification | Outstanding (PR-057) |
+| Testing adequacy | Outstanding (PR-055 and PR-056, carried from TR-032 and TR-033) |
+| Security and reliability | Outstanding (PR-055) |
+
+### Findings
+
+- **PR-055, MAJOR, open.** No case uses the checkout itself as the package's source, which is what `uv tool install .` records. Stands because C75 names only folders and files below the checkout.
+- **PR-056, MINOR, open.** C78 doesn't clearly cover a wfctl built from the branch's commit. Stands because "a source in the checkout" can be read as a folder.
+- **PR-057, MINOR, open.** The printed command fails for an editable uv install whose `direct_url.json` isn't valid. Stands because the `rm` line doesn't print for that install.
+- **PR-044 to PR-054, fixed.** `plan-review.md` says what fixed each one.
