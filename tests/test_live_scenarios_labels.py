@@ -209,9 +209,14 @@ def test_a_deleted_quote_with_no_checks_takes_no_recommendation(here: Saved) -> 
     run = here.run(BEFORE, "good")
     here.rename_the_variant()
     assert " recommend " in here.says("report", BEFORE)[1]
-    (run.folder / "5-main/1/steps/asked/1.json").unlink()
+    quote = run.folder / "5-main/1/steps/asked/1.json"
+    step = f"1-{json.loads(quote.read_text())['id'][:8]}"
+    quote.unlink()
     _, out = here.says("report", BEFORE)
     assert " recommend " not in out and "Nobody can answer it here" in out
+    code, out = here.says("recommend", f"{BEFORE}/5-main/1", "asked", step, "pass", "--note", "why")
+    assert code == 2 and "this attempt takes no recommendation about asked: the quoted evidence isn't on this machine" in out
+    assert not (run.folder / "5-main/1/recommendations.jsonl").exists()
 
 
 def test_a_recheck_saves_a_quote_that_was_deleted(here: Saved) -> None:
@@ -614,6 +619,46 @@ def test_each_variant_is_compared_with_checks_that_both_runs_have_for_it(here: S
     assert f"  {BEFORE}: {RECORDED}\n  {AFTER}: {RECORDED}\n  kept\n    {BEFORE}: 1 fail\n    {AFTER}: 1 pass\n" in needed
 
 
+@pytest.mark.parametrize("gone", [True, False], ids=["gone", "changed"])
+def test_a_recheck_of_some_attempts_loses_no_failure(here: Saved, gone: bool) -> None:
+    """The newest checks saw one attempt less, and it's the one that failed (O10)."""
+    before = here.run(BEFORE, "bad", "good")
+    here.run(AFTER, "good", "good")
+    here.now("c", KEPT, ASKED)
+    if gone:
+        shutil.rmtree(before.folder / "5-main/1")
+    else:
+        (before.folder / "5-main/1/added").write_text("")
+    counts = f"  kept\n    {BEFORE}: 1 fail, 1 pass\n    {AFTER}: 2 pass\n"
+    assert counts in here.says("compare", BEFORE, AFTER)[1]
+    for name in (BEFORE, AFTER):
+        here.says("recheck", name)
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 0 and counts in out and "has no result from the checks" not in out
+
+
+def test_results_that_are_not_compared_come_from_one_version_too(here: Saved) -> None:
+    """Today's checks would add a pass that the version in the label never gave."""
+    before = here.run(BEFORE, "bad", "bad")
+    delete_evidence(here.run(AFTER, "good", version="b"))
+    here.now("c", OPPOSITE)
+    shutil.rmtree(before.folder / "5-main/1")
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 2 and f"  {BEFORE} 5-main kept: 2 fail ({RECORDED})" in out
+
+
+@pytest.mark.parametrize("both", [True, False])
+def test_a_variant_with_no_results_is_not_compared(here: Saved, both: bool) -> None:
+    """An empty scenario and exit code 0 would read as no difference."""
+    for name in (BEFORE, AFTER)[:2 if both else 1]:
+        edit(here.run(name, "good"), _started_only)
+    if not both:
+        here.run(AFTER, "good")
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 2 and "Scenario 5, main" not in out
+    assert f"{BEFORE} has no result of 5-main in its record, so there's nothing to compare." in out
+
+
 def test_a_variant_that_cannot_be_compared_is_named_beside_the_others(here: Saved) -> None:
     """The command can't exit 0 when it left one out."""
     here.run_two(BEFORE, main="good", needed="bad")
@@ -661,7 +706,7 @@ def test_a_run_with_one_changed_attempt_can_still_be_checked_again(here: Saved) 
         here.says("recheck", name)
     code, out = here.says("compare", BEFORE, AFTER)
     assert code == 0 and f"{BEFORE}/5-main/1 has no result from the checks that both runs have" in out
-    assert re.search(rf"    {BEFORE}: 1 fail, 1 not run.*\n    {AFTER}: 2 pass\n", out)
+    assert f"    {BEFORE}: 1 fail, 1 not run (1 no result)\n    {AFTER}: 2 pass\n" in out
 
 
 def test_a_run_with_nothing_to_compare_gets_no_advice_to_check_it_again(here: Saved) -> None:
@@ -672,7 +717,7 @@ def test_a_run_with_nothing_to_compare_gets_no_advice_to_check_it_again(here: Sa
         | {"reason": _record.BROKE_OFF, "findings": []}))
     delete_evidence(here.run(AFTER, "good"))
     code, out = here.says("compare", BEFORE, AFTER)
-    assert code == 2 and f"{BEFORE} has no attempt of 5-main with a result, so there's nothing to compare." in out
+    assert code == 2 and f"{BEFORE} has no result of 5-main in its record, so there's nothing to compare." in out
     assert "To compare them" not in out
 
 
