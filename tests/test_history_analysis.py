@@ -696,6 +696,22 @@ def test_a_correction_mentions_copies_when_it_takes_an_entry_out() -> None:
     assert [name for name, text in (("SKILL.md", takes_out), ("README.md", guide)) if not re.search(r"\b(copy|copies)\b", text)] == []
 
 
+def test_the_correction_example_can_be_filled_in_from_the_evidence_file() -> None:
+    """The example once asked for a commit message, which the evidence file doesn't
+    hold. A developer with only that file couldn't take out guidance that came
+    from a colleague's decision."""
+    page = SKILL.read_text(encoding="utf-8").split("\n### The evidence file\n")[1].split("\n### ")[0]
+    assert "**Decisions:**" in page, "the guide sends the developer to this section"
+    assert "put the numbers of its decisions" in page
+
+    guide = GUIDE.read_text(encoding="utf-8").split("\n## Correct your personal coding skill\n")[1].split("\n## ")[0]
+    [example] = re.findall(r"^```text\n(.*?)^```$", guide, re.MULTILINE | re.DOTALL)
+    assert re.findall(r"<[^>]+>", example) == ["<number>"]
+    assert "decision <number> in the evidence file" in example
+    [where] = [line for line in guide.splitlines() if "`<number>`" in line]
+    assert re.findall(r'"([^"]+)"', where) == ["Decisions"]
+
+
 @pytest.mark.parametrize("page", [SKILL, GUIDE], ids=lambda page: page.name)
 def test_the_pages_use_one_name_for_what_a_scan_writes(page: Path) -> None:
     """The file was once called a coding profile, and readers took that for

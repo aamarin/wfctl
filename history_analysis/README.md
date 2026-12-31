@@ -56,14 +56,16 @@ Give it only `SKILL.md`. It doesn't need the evidence file.
 
 ## Correct your personal coding skill
 
-If you find out that a decision behind an entry wasn't yours, start the history analysis skill again with both files:
+If you find out that a decision behind an entry wasn't yours, start the history analysis skill again with a message like this one. Use the paths to your own two files:
 
 ```text
 Follow ~/wfctl/history_analysis/SKILL.md to correct my personal coding skill.
 The skill is ~/.local/share/history-analysis/2027-01-15/personal-coding-skill/SKILL.md.
 The evidence is ~/.local/share/history-analysis/2027-01-15/evidence/evidence.md.
-A colleague made the decision about "<its commit message>", not me.
+A colleague made decision <number> in the evidence file, not me.
 ```
+
+To find `<number>`, open the evidence file and look for the decision under "Decisions". Each one is listed there with its number and a few words about the choice. Copy the number as the file writes it, such as `5` or `D4`. If more than one decision wasn't yours, name each one, since one commit can hold several.
 
 The agent takes out every entry that rested on that decision right away. It then asks whether it can read your repositories again, so it can check the decisions that are left. An entry comes back only after you approve its text.
 
@@ -76,5 +78,5 @@ If you copied `SKILL.md` somewhere else, replace that copy, or delete it if the 
 - **It can't see all of a merge.** It finds a choice that's in neither side. If you took one side whole, the report doesn't show it.
 - **It can't see what isn't on your machine.** It reports a shallow or partial clone, and it can't detect a branch that nobody fetched.
 - **It doesn't remember earlier scans.** Something you turned down in one scan can come up in the next.
-- **Nobody has tried a correction in a new session.** Our planned check corrects the skill in the session that wrote it, which still remembers the decisions. A later session has only the two files, so check its work closely.
+- **Nobody has tried a correction on real history.** On made-up history, we've tried corrections in a new session, which doesn't remember the scan. Each time, the agent took out the preference that rested on the decision we named and the description that explained it, and it changed nothing else in `SKILL.md`. We stopped at the questions it asked next, so those trials don't show an entry coming back. Check its work closely.
 - **We've developed it only on made-up repositories, with Claude Code on Linux.** Nobody has measured whether a personal coding skill makes code better.
