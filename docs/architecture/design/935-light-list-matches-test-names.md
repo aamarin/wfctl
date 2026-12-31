@@ -77,8 +77,8 @@ by name:
 3. A module `wfctl/<path>/_<name>.py` or `wfctl/<name>.py`, or a script
    `.github/scripts/<name>.py`, runs `tests/test_<name>.py` and
    `tests/test_<name>_*.py`.
-4. A change to `tests/conftest.py`, `pyproject.toml`, or `uv.lock` runs the
-   whole suite, since it can change any test.
+4. A change to `tests/__init__.py`, `tests/conftest.py`, `pyproject.toml`, or
+   `uv.lock` runs the whole suite, since it can change any test.
 5. Any other file selects no tests.
 
 The script then runs pytest on the files it selected, or exits 0 when it
@@ -128,7 +128,8 @@ a skill's text, which the baseline misses and the decision catches.
 
 - A test runs the script against a branch that changes only a `SKILL.md`, and
   checks that it selects that skill's test files.
-- A test checks that a change to `tests/conftest.py` selects the whole suite.
+- A test checks that a change to `tests/__init__.py` or `tests/conftest.py`
+  selects the whole suite.
 - A test checks that a branch changing only docs selects no tests and exits 0.
 - On #935's own review rounds, `wfctl timings` shows each light run taking
   under a minute.
@@ -137,3 +138,5 @@ a skill's text, which the baseline misses and the decision catches.
 
 - 2026-12-02  proposed  — wfctl's own `verify_light` list needs a way to pick
   tests, and testmon misses skill-text changes (#935)
+- 2026-12-31  amended   — #1486: rule 4 adds `tests/__init__.py`, which every
+  test module loads and the light list skipped
