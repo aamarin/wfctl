@@ -118,24 +118,26 @@ Startup matters because the guard starts a new process for every shell command i
 
 The two guard modules hold 3,153 lines of definitions. These counts are upper limits, since we traced which code each design uses and didn't build any of them.
 
-| Option | Removes at most | Adds | Harmless refused, of 68 | Newly missed by the guard, of the 188 unseen |
-| --- | --- | --- | --- | --- |
-| Replace only the word splitting with `shfmt` | 201 lines | 79 lines of shared code and 128 to connect it | 64 | 0 |
-| Mixed design with `shfmt` | 1,619 lines | 556 lines and a dependency | 30 | 1 |
-| Approvals enforce themselves | 467 lines that nothing else uses, plus shared code we didn't count | Nothing in the guard. #1418's own cost isn't known | 22 | 76 |
-| Approvals and settings enforce themselves | 1,388 lines | The same | 20 | 101 |
-| The same, and the guard recognizes reads of the spec folder | 1,388 lines | Not designed | 9, estimated | 101 |
-| Approvals enforce themselves, and the guard refuses any command that names one | Not counted | One rule | 25 | 1 |
-| The same, and settings enforce themselves | Not counted | One rule | 23 | 26 |
+The table counts harmless refusals in two sets. The 68 are all commands today's guard refuses, so they can't show what an option would newly refuse. The 236 harmless commands in the three unseen sets can, and today's guard refuses 65 of them. Agents wrote those sets to test the guard, so they aren't an everyday mix.
+
+| Option | Removes at most | Adds | Harmless refused, of 68 | Harmless refused, of the 236 unseen | Newly missed by the guard, of the 188 unseen |
+| --- | --- | --- | --- | --- | --- |
+| Replace only the word splitting with `shfmt` | 201 lines | 79 lines of shared code and 128 to connect it | 64 | 66 | 0 |
+| Mixed design with `shfmt` | 1,619 lines | 556 lines and a dependency | 30 | 35 | 1 |
+| Approvals enforce themselves | 467 lines that nothing else uses, plus shared code we didn't count | Nothing in the guard. We don't know what #1425's replacement will cost | 22 | 30 | 76 |
+| Approvals and settings enforce themselves | 1,388 lines | The same | 20 | 27 | 101 |
+| The same, and the guard recognizes reads of the spec folder | 1,388 lines | Not designed | 9, estimated | 27, estimated | 101 |
+| Approvals enforce themselves, and the guard refuses any command that names one | Not counted | One rule | 25 | 77 | 1 |
+| The same, and settings enforce themselves | Not counted | One rule | 23 | 74 | 26 |
 
 The last five rows are the best case. They depend on four things:
 
 1. #1425 builds what #1418 designs, and it's shown to replace the protection for every command in the last column. Until then, removing those checks isn't safe. Of the 101, the commands themselves can refuse 85. The other 16 change the review settings file directly instead of through a wfctl command, so the review has to ignore a change nobody approved.
 2. The replacement covers every way of starting an approval, including a branch's own copy of wfctl. If it doesn't cover that copy, the guard keeps that check. Fewer than 1,388 lines can go, and the commands can refuse fewer than 85.
 3. Protection from mistakes is enough. #1418 doesn't stop an agent that forges an approval on purpose, and neither does today's guard. #658 covers forged review records.
-4. The guard no longer has to refuse the two commands it was right to refuse on this branch, since the commands themselves would.
+4. In the first three of these rows, the guard no longer has to refuse the two commands it was right to refuse on this branch, since the commands themselves would.
 
-All five meet the target of 34. The rule that refuses any command naming an approval is a way to keep some protection while #1418 is adopted. Nobody has designed or reviewed it, and it costs more than the table shows. The 68 are commands today's guard already refuses, so they can't show what the rule would newly refuse. In the unseen sets, 47 of the 236 harmless commands name an approval, such as in a commit message or a search. Some of them have to be let through under `prompt-approves-person-commands.md`. The 1 newly missed is also a minimum, since the rule matches only plain spellings.
+All five meet the target of 34. The rule that refuses any command naming an approval would keep some protection while the replacement is built, but nobody has designed or reviewed it. With approvals moved, it refuses 77 of the 236 unseen harmless commands, more than today's guard does. Today's guard lets 13 of those 77 through, such as a commit message or a search that names an approval. `prompt-approves-person-commands.md` requires the guard to allow commit messages and searches like these. The 1 newly missed is also a minimum, since the rule matches only plain spellings.
 
 After approvals and settings move, 149 lines of hand-written splitting are left for the worktree and spec folder checks. Connecting `shfmt` takes 207 lines, so a parser would add code at that point instead of removing it. #900 could cut up to 433 more lines.
 
@@ -175,7 +177,7 @@ Two more inputs come from this machine. `mixed.py` reads four of its seven sets 
 
 Run these from the repository:
 
-1. `run_options.sh` scores each design with each parser, and `run_steps.sh` scores the planned changes with no parser. Both use #1499's first rule, and `run_strict.sh` repeats them with the stricter one. `sequencing-1418/independent.py`, beside the kit, scores each check removed on its own, `backstop.py` scores the rule in finding 5 that refuses any command naming an approval, `missed.py` counts what each of those options newly misses, and `names.py` counts the harmless commands that name an approval.
+1. `run_options.sh` scores each design with each parser, and `run_steps.sh` scores the planned changes with no parser. Both use #1499's first rule, and `run_strict.sh` repeats them with the stricter one. `sequencing-1418/independent.py`, beside the kit, scores each check removed on its own, `backstop.py` scores the rule in finding 5 that refuses any command naming an approval, `missed.py` counts what each of those options newly misses and how many unseen harmless commands it refuses, and `names.py` counts the harmless commands that name an approval.
 2. `mixed.py <reader>` scores the mixed design and counts newly missed commands. `new_misses.py <reader>` lists the older ones.
 3. `run_guard_tests.sh` runs the guard's tests with each parser.
 4. `lines.py` counts the code each design removes and adds.
