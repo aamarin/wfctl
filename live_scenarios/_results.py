@@ -466,6 +466,8 @@ def _cost(attempt: SavedAttempt | None) -> Cost:
 
 
 def _sum(costs: Sequence[float | None]) -> Cost:
+    # The same limits as the record's, so the total stays when the evidence goes.
+    costs = _record.rounded(costs)
     return Cost(sum(cost for cost in costs if cost is not None), costs.count(None))
 
 
@@ -481,9 +483,10 @@ def _evidence(run: SavedRun, planned: Planned, kept: Mapping[str, Any] | None) -
         attempt = run.attempt(planned)
         return attempt, bool(whole and attempt and kept and attempt.digest() != kept["digest"])
     except (OSError, AttemptError):
-        if not whole:
+        # Without a digest, the record already says why there's no result.
+        if kept is None:
             raise
-        return None, True
+        return None, whole
 
 
 def judge_run(
