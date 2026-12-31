@@ -1,3 +1,3 @@
 # `spec` does not apply
 
-No behavior change: this adds an evaluation, its drawing, and a release note, and nothing a user runs changes. No significant design decision: the evaluation recommends using what Claude Code already has, and wfctl gains no component, dependency, or contract. No ownership change: both proposed records were withdrawn, and the evaluation only says which issue covers which work.
+No behavior change: this corrects the evaluation report and its drawing with the dry run's results, and adds the steps that already worked to the history analysis guide, so nothing wfctl or the analysis skill does changes. No significant design decision: the steps use what Claude Code, cp, find, and diff already do, as the maintainer accepted on 2026-12-31, and wfctl gains no component, dependency, or contract. No ownership change: the developer still approves the text and runs the check, and nothing moves between components.
