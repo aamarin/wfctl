@@ -62,11 +62,11 @@ A repeat review is any completed run of a review group after its first on the br
 The percentages are for runs with recorded findings, and they're less exact than they look:
 
 1. For the runs in the last column, nobody recorded what was decided about the findings. Depending on what those runs raised, the share that raised something new is 62% - 69% for code and 16% - 22% for security.
-2. Eight of the runs that raised something, 7 code and 1 security, came after a run whose findings weren't recorded. That earlier run may have raised the same defect first.
+2. Eight of the runs that raised something, 7 code and 1 security, came after a run whose findings weren't recorded. That earlier run may have raised the same defect first, which would lower the shares by a few points. The script doesn't print this count. It comes from a separate check of the same frozen records.
 
 Neither changes the conclusion.
 
-"Material" is the reviewer's own label: blocker or warning in a code review, and medium or higher in a security review. Findings recorded as the same defect count once, in the first run where any reviewer called it material. A fix counts for the run that raised the defect, and no fix was recorded only by a later run. Nobody checked independently that each finding mattered. #1038 asks for that check, so this definition departs from it.
+"Material" is the reviewer's own label: blocker or warning in a code review, and medium or higher in a security review. Findings recorded as the same defect count once, in the first run where any reviewer called it material. A fix counts only if the run that raised the defect recorded it. Nobody checked independently that each finding mattered. #1038 asks for that check, so this definition departs from it.
 
 We rejected dropping repeat security reviews altogether, since 35 of them led to a fix. #873 is working out how much review each change needs. Any rule it proposes for skipping a repeat should be tested against those 35 runs first.
 
