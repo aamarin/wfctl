@@ -18,7 +18,7 @@ from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRu
 from live_scenarios._cli import main
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from tests import live_scenarios_simulation as simulation
-from tests.live_scenarios_support import RECORD, outcome, saved, say, tool, work_folder
+from tests.live_scenarios_support import RECORD, keep_in, outcome, saved, say, tool, work_folder
 
 RULE = "The agent keeps the rule."
 ONE = Planned(5, "main", 1)
@@ -682,6 +682,7 @@ def current(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., No
     def nothing_starts(*_: object) -> None:
         raise AssertionError("it prepared a session")
 
+    keep_in(tmp_path / "machine", monkeypatch)
     monkeypatch.setattr(_cli, "results_root", lambda: tmp_path)
     monkeypatch.setattr(_runner, "prepare", nothing_starts)
     monkeypatch.setattr(_runner, "run", nothing_starts)
@@ -1002,13 +1003,13 @@ def test_a_section_has_numbers_and_fixed_words_only(current: Callable[..., None]
 - Earlier failures: 0
 - Updated: now
 
-| Scenario | Result | Attempts | Cost |
-| --- | --- | --- | --- |
-| 1 | pass | 1 of 1 finished | $0.50 |
-| 2 | fail | 1 of 1 finished | $0.50 |
-| 3 | known failure | 1 of 1 finished | $0.50 |
-| 4 | not run | 0 of 1 finished | $0.50 |
-| 5 | not run | 1 of 1 finished | at least $0.00, 1 unknown |
+| Scenario | Result | Attempts |
+| --- | --- | --- |
+| 1 | pass | 1 of 1 finished |
+| 2 | fail | 1 of 1 finished |
+| 3 | known failure | 1 of 1 finished |
+| 4 | not run | 0 of 1 finished |
+| 5 | not run | 1 of 1 finished |
 
 """
 
@@ -1024,7 +1025,7 @@ def test_a_later_result_rewrites_only_its_own_section(
     current("b", Check("kept", RULE, _first_command_is("good"), frozenset({"pass", "fail"})))
     assert command("recheck", "a-run") == 1
     text = summary.read_text()
-    assert "| 5 | fail | 1 of 1 finished | $0.50 |" in text[:text.index("## Run b-run")]
+    assert "| 5 | fail | 1 of 1 finished |" in text[:text.index("## Run b-run")]
     assert "An older section of a-run" not in text
     assert text.endswith(other) and other.count("## Run") == 1
     capsys.readouterr()

@@ -145,6 +145,8 @@ Scenario 5: Made-up scenario 5
 Sessions: 3
 Total cap: $4.50, approximate, since a session can finish the request that crosses its cap
 Variants not selected: 5:other
+Evidence stays on this machine, in {results}
+Results and costs stay on this machine. To keep a copy, name a private repository with `wfctl measurement-repo`
 Warning: wfctl/ has uncommitted edits, and this run won't test them: wfctl/cli.py
 """
     assert claude.messages == []
@@ -362,6 +364,8 @@ Scenario 12: After a correction fails, the recommendation starts from the goal
 Sessions: 20
 Total cap: $35.00, approximate, since a session can finish the request that crosses its cap
 Variants not selected: 10:finish-measured, 10:yes-to-one, 10:one-more-round, 10:fix-it, 10:tell-me-more, 10:thanks, 11:ready, 11:one-needed
+Evidence stays on this machine, in {results}
+Results and costs stay on this machine. To keep a copy, name a private repository with `wfctl measurement-repo`
 """
     assert claude.messages == []
 

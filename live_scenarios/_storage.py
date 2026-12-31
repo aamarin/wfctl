@@ -74,3 +74,8 @@ def held(folder: Path) -> Iterator[None]:
         except BlockingIOError:
             raise NotKept(f"{folder.name} is still going. Check it again once it ends") from None
         yield
+
+
+def send() -> list[str]:
+    """Send each run's record to the private repository. It sends nothing yet."""
+    return []

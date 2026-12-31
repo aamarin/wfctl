@@ -1483,8 +1483,8 @@ def test_each_run_adds_a_section_to_the_summary(
     run(made_up(6, checks=(keeps("fail"),)))
     assert summary.read_text().startswith(first)
     assert [line for line in summary.read_text().splitlines() if line.startswith(("## ", "| 5", "| 6"))] == [
-        "## Run first-run", "| 5 | pass | 1 of 1 finished | $0.25 |",
-        "## Run second-run", "| 6 | fail | 1 of 1 finished | $0.25 |",
+        "## Run first-run", "| 5 | pass | 1 of 1 finished |",
+        "## Run second-run", "| 6 | fail | 1 of 1 finished |",
     ]
 
 

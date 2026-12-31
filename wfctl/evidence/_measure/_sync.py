@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -127,6 +127,19 @@ def sync_measurements(repo_root: Path, state_repos: Sequence[str]) -> SyncResult
         return SyncResult("refused", _without_login(str(exc)))
     except (Exception, SystemExit) as exc:
         return SyncResult("failed", _without_login(str(exc) or type(exc).__name__))
+
+
+def send_private_files(
+    repo_root: Path, state_repos: Sequence[str], offer: Callable[[], Mapping[str, _publish.Files]],
+    may_replace: Callable[[str, Path, Path | None], bool], subject: Callable[[Sequence[str]], str],
+) -> SyncResult:
+    """Send other private files where the measurements go. It sends nothing yet."""
+    return SyncResult("unset")
+
+
+def private_repo(repo_root: Path, state_repos: Sequence[str]) -> Path | None:
+    """The private repository, once it passed every check. It checks nothing yet."""
+    return None
 
 
 def _sync(repo_root: Path, state_repos: Sequence[str]) -> SyncResult:
