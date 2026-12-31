@@ -87,6 +87,12 @@ def _allowed_options() -> list[tuple[str, ...]]:
     return [tuple(shlex.split(option.replace("<format>", "fuller").replace("<number>", "1"))) for option in listed]
 
 
+def _names(reader: Reader) -> set[str]:
+    """Every name in the history, listed with the options the page gives for it."""
+    [options] = re.findall(r"To list the names, .*? run `log` with (.*?), and no path", SKILL.read_text(encoding="utf-8"))
+    return set(reader.log(*(shlex.split(option)[0] for option in re.findall(r"`([^`]+)`", options)), "--format=").split())
+
+
 def _where(repo: Path, commit: str) -> str:
     refs = git(repo, "for-each-ref", "--contains", commit, "--format=%(refname:lstrip=2)").split()
     return "main" if "main" in refs else " ".join(refs)
@@ -575,13 +581,39 @@ def test_only_a_file_that_never_existed_gives_an_empty_answer(tmp_path: Path) ->
     git(tmp_path, "branch", "-q", "-d", "side")
 
     reader = Reader(tmp_path)
-    names = set(reader.log("--format=", "-m", "--name-only").split())
+    names = _names(reader)
     assert names == {"CONTRIBUTING.md", "ruff.toml", "black.toml", "notes.txt"}
     for pattern in ("*.toml", "CONTRIBUTING*"):
         assert reader.log("-m", path=pattern) == "", "a pattern finds nothing and reports no error"
     assert all(reader.log("-m", path=name) for name in names)
     assert reader.log("-m", path="setup.cfg") == ""
     assert reader.log(path="black.toml") == "", "`-m` is what finds a file that a merge dropped"
+
+
+def test_a_partial_clone_still_lists_every_name(tmp_path: Path) -> None:
+    """Git compares content to find a renamed file. When a partial clone left
+    that content out, `log` stopped partway, and an agent that read the list as
+    complete would have decided that an older file never existed."""
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    origin, clone = tmp_path / "origin", tmp_path / "clone"
+    origin.mkdir()
+    git(origin, "init", "-q", "-b", "main")
+    git(origin, "config", "uploadpack.allowFilter", "true")
+    lines = "".join(f"price_{number} = {number}\n" for number in range(20))
+    for subject, files in (("Start", {"ruff.toml": "line-length = 90\n", "prices.py": lines}), ("Rename", {"costs.py": f"{lines}more = 1\n"})):
+        for path in origin.glob("[a-z]*"):
+            path.unlink()
+        for name, text in files.items():
+            (origin / name).write_text(text, encoding="utf-8")
+        git(origin, "add", "-A")
+        git(origin, "commit", "-q", "-m", subject, env=who)
+    git(tmp_path, "clone", "-q", "--no-checkout", "--filter=blob:none", origin.as_uri(), str(clone))
+
+    try:
+        listed = _names(Reader(clone))
+    except RuntimeError as error:
+        listed = {str(error).strip()}
+    assert listed == {"ruff.toml", "prices.py", "costs.py"}
 
 
 def test_the_check_for_git_variables_comes_before_any_question() -> None:
