@@ -300,6 +300,13 @@ def result_of(steps: Sequence[Mapping[str, Any]], recommendations: Sequence[Mapp
     )
 
 
+def _quote_gone(check: CheckResult) -> bool:
+    """Whether a quote that the question is about isn't here. If the newest step
+    never came to its condition, the question is about the earlier failures."""
+    return check.step["evidence"] == NO_QUOTE or (
+        check.step["found"] == "not reached" and any(failure.reason == NO_QUOTE for failure in check.standing))
+
+
 class RecommendationRefused(Exception):
     """There's no question here that it could be about."""
 
@@ -318,7 +325,7 @@ def recommend(result: AttemptResult, attempt: SavedAttempt, check: str, step: st
     if check not in shown:
         raise RecommendationRefused(f"no check is called {check}. This attempt's checks are: {', '.join(shown)}")
     one = shown[check]
-    if one.step["evidence"] == NO_QUOTE:
+    if _quote_gone(one):
         raise RecommendationRefused(f"this attempt takes no recommendation about {check}: {NO_QUOTE}")
     if one.broken:
         raise RecommendationRefused(f"{check} broke, so there's nothing to judge: {one.step['evidence']}")
@@ -708,7 +715,7 @@ def _pending(run: SavedRun, result: AttemptResult, check: CheckResult) -> list[s
     elif counted:
         beside = [f"    {'an earlier failure still counts' if len(check.standing) == 1 else 'earlier failures still count'}: {counted}"]
     # Nobody can read a quote that's gone, and only a current check can find it again.
-    if result.recorded or step["evidence"] == NO_QUOTE:
+    if result.recorded or _quote_gone(check):
         last = "    Nobody can answer it here, since the evidence is changed or isn't on this machine."
     elif step.get("unsaved"):
         last = f"    To save this result first: uv run python -m live_scenarios recheck {run.folder.name}"
