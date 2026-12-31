@@ -26,7 +26,7 @@ when this drawing stops matching it. See **Staleness** below.
    │ _verify 245     _shape 260                                   │
    │ _change 199     _stall 137       _declared 302               │
    │ _plan_review 114   _completion 150   _spec_store 1072        │
-   │ _sections 206  _review_config 687  _review 3349              │
+   │ _sections 206  _review_config 687  _review 3350              │
    │ _review_gate 723  _review_notes 312  _design_exceptions 333  │
    │ _record_gate 110   _contract 490                             │
    │ ┌ install/ ────────────────────────────────────────────────┐ │
@@ -55,7 +55,7 @@ when this drawing stops matching it. See **Staleness** below.
    │ │ _junit 82   _corrections 308   _brief 411  _cap_facts 109│ │
    │ │ _findings 861   _rounds 616   _folders 379               │ │
    │ │ _deliveries 731   _plan_corrections 476                  │ │
-   │ │ _kept_heads 595   _scope 603   _rubric 682               │ │
+   │ │ _kept_heads 595   _scope 603   _rubric 712               │ │
    │ └──────────────────────────────────────────────────────────┘ │
    │ ┌ tracker/ ────────────────────────────────────────────────┐ │
    │ │ tracker 66   _tracker 497                                │ │

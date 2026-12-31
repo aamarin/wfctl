@@ -15,11 +15,12 @@ import hashlib
 import posixpath
 import re
 import subprocess
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple, Protocol
+from urllib.parse import unquote
 
 from wfctl import core
 from wfctl._review import ReviewError
@@ -151,7 +152,7 @@ def resolve_rubric(
         if said := _difference(sources.here / name, sources.copy[name]):
             differs.append(name)
             warnings.append(
-                f"{group}: this worktree{said.format(name)}, so reviewers are given the "
+                f"{group}: this worktree{said.format(_shown(name))}, so reviewers are given the "
                 "trusted copy"
             )
     return Rubric(
@@ -345,8 +346,8 @@ class _Sources:
                 for link in filter(None, map(self._meant, _paths(skill, where, text))):
                     if refused := self._link_refusal(link):
                         what = (
-                            f"{link.target}, which {refused.why}" if refused.rank == _FILE_MISSING
-                            else f"{link.skill}, which has no trusted copy: {refused.why}"
+                            f"{_shown(link.target)}, which {refused.why}" if refused.rank == _FILE_MISSING
+                            else f"{_shown(link.skill)}, which has no trusted copy: {refused.why}"
                         )
                         found.append((
                             refused, f"{rubric} leads to {what}. The link is in {_shown(where)}",
@@ -362,13 +363,15 @@ class _Sources:
         return direct
 
     def _meant(self, readings: list[_Link]) -> _Link | None:
-        """Which of the links a path can be is the one it means: one to a file
-        that exists, then one to a skill that does, then one that names a skill."""
+        """Which of the links a path can be is the one it means: one to something
+        that exists, then one that names a skill, then one into a skill's folder."""
         checks: tuple[Callable[[_Link], bool], ...] = (
-            self._holds, lambda link: self._has(link.skill), lambda link: link.names_a_skill)
+            self._holds, lambda link: link.names_a_skill, lambda link: self._has(link.skill))
         return next((link for check in checks for link in readings if check(link)), None)
 
     def _holds(self, link: _Link) -> bool:
+        if not link.path:
+            return self._has(link.skill)
         tracked = self.tracked.get(link.skill)
         return (
             link.path in self.copy.get(link.skill, {})
@@ -421,7 +424,7 @@ class _Sources:
         slash = "" if _exists(path) and path.is_file() else "/"
         return _Refused(
             _NOBODY_HAS, f"{self.ref} doesn't track it, and wfctl doesn't ship it",
-            f"Commit {SKILLS}/{skill}{slash} to {self.ref}, with git add -f if Git ignores it, or "
+            f"Commit {SKILLS}/{_shown(skill)}{slash} to {self.ref}, with git add -f if Git ignores it, or "
             "ask the user to sign off.",
         )
 
@@ -450,7 +453,7 @@ class _Sources:
         root = tracked.root if tracked else SKILLS
         return _Refused(
             _FILE_MISSING, "only this worktree has",
-            f"Commit {root}/{link.skill}/ to {self.ref} with that file in it, or remove the link "
+            f"Commit {root}/{_shown(link.skill)}/ to {self.ref} with that file in it, or remove the link "
             "there, or ask the user to sign off.",
         )
 
@@ -553,14 +556,21 @@ def _git(repo_root: Path, *args: str, given: bytes = b"") -> bytes:
 # The worktree's skills folder, with any `../` or `./` before it. Not when only
 # punctuation follows, since `.agents/skills/` alone means the project's own skills.
 _FOLDER = re.compile(
-    r"(?:(?<![./])(?:\.{1,2}/+)+)?\.agents/+(?:\./+)*skills/+(?![`'\")\],.;:]*(?:\s|\Z))")
+    r"(?:(?<![./])(?:\.{1,2}/+)+)?\.agents/+(?:\./+)*skills/+"
+    r"(?!(?:[`'\")\],.;:_|]|\*\*)*(?:\s|\Z|</))")
 # A run of characters that a path is usually written with. The one after it can
 # show that the path goes on, as in `my-*`.
 _PATH = re.compile(r"[\w./@+-]+")
 _GOES_ON = tuple("*{<$[%\\")
+# Where a Markdown link goes. Its end is marked, so any name there can be read.
+# One that starts with `https:` or the like leads out of the project.
+_TARGET = re.compile(
+    r"(?:\]\(|^ *\[[^\]\n]+\]:)[ \t]*(?![A-Za-z][\w+.-]*:)(?:<([^<>\n]+)>|([^\s()<>]+))", re.MULTILINE)
 # How wfctl names a skill. `.agents/skills/<name>` names one even when nobody has
 # it. A project can use any other name, so there a file or a folder has to exist.
 _NAME = re.compile(r"[a-z0-9]+(?:-+[a-z0-9]+)*")
+# `\\_` is how Markdown writes a `_` that isn't italics.
+_ESCAPED = re.compile(r"\\([_.@+-])")
 # What a name can hold that can also be markup around it, as in `_name_`.
 _MARKUP = "_@+-"
 
@@ -601,23 +611,39 @@ def _paths(skill: str, where: str, text: str) -> Iterator[list[_Link]]:
     This only decides whether to refuse or warn. A path it can't read is still
     kept away from the worktree, since `_rewritten` doesn't depend on it.
     """
-    here = posixpath.dirname(where)
+    text = _ESCAPED.sub(r"\1", text)
+    for quoted, bare in _TARGET.findall(text):
+        target = unquote(re.split(r"[#?]", quoted or bare)[0], errors="surrogateescape")
+        if not target or any(c in target for c in "*{$"):
+            continue
+        for base in _bases(skill, where, target):
+            if link := _link(base, f"./{target}", False):
+                yield [link]
     for found in _PATH.finditer(text):
         # What follows leaves the name in doubt, so it's a link only when a skill
         # has it. A `-` before a wildcard is never markup.
         in_doubt = text.startswith(_GOES_ON, found.end())
         readings = _readings(found.group(), "_@+" if in_doubt else _MARKUP)
-        # `references/limits.md` is read from the file's folder and from the
-        # skill's, since skills write it both ways.
-        for base in dict.fromkeys((here, skill if "/" in where else here)):
+        for base in _bases(skill, where, readings[-1]):
             links = [link for each in readings if (link := _link(base, each, in_doubt))]
             if links:
                 yield links
 
 
+def _bases(skill: str, where: str, written: str) -> Iterable[str]:
+    """The folders a path is read from. `references/limits.md` is read from the
+    file's folder and from the skill's, since skills write it both ways."""
+    here = posixpath.dirname(where)
+    climbs = posixpath.normpath(written).startswith("../")
+    return dict.fromkeys((here, here if climbs or "/" not in where else skill))
+
+
 def _readings(written: str, at_the_end: str) -> list[str]:
     """What a path's text can name, the longest first: `_limits.md_` can be a name,
-    or `limits.md` in italics. Markdown puts at most three such characters on a side."""
+    or `limits.md` in italics. Markdown puts at most three such characters on a side.
+    One before `../` or `.agents/` is never part of the name."""
+    if (start := written.lstrip(_MARKUP)).startswith(("./", "../", ".agents/")):
+        written = start
     ends = [written.rstrip(".")]
     while len(ends) < 4 and ends[-1].endswith(tuple(at_the_end)):
         ends.append(ends[-1][:-1].rstrip("."))
@@ -643,7 +669,9 @@ def _link(base: str, written: str, in_doubt: bool) -> _Link | None:
         if not landed.startswith(f"{SKILLS}/"):
             return None
     name, _, path = landed.removeprefix(f"{SKILLS}/").partition("/")
-    return _Link(name, path, from_worktree and not in_doubt)
+    # `.agents/skills/my-skill/` and anything after it show that the name is whole.
+    whole = path or written.endswith("/")
+    return _Link(name, path, from_worktree and bool(whole or not in_doubt))
 
 
 def _text(data: bytes) -> str | None:
@@ -679,4 +707,6 @@ def _rewritten(where: str, data: bytes) -> bytes:
     if text is None:
         return data
     up = "../" * where.count("/")
+    # A path can also climb to `.agents/` and come back, as `../../skills/x` does.
+    text = re.sub(rf"(?<![./])(?:\./+)*{re.escape(up)}\.\./skills/+", lambda _: up, text)
     return _bytes(_FOLDER.sub(lambda _: up, text))
