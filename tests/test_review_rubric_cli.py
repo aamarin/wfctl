@@ -558,6 +558,8 @@ WRITTEN = (
     "{}", "`{}`", "*{}*", "**{}**", "_{}_", "__{}__", "***{}***", "~~{}~~", "({})", "[x]({})",
     "[x](<{}>)", "<{}>", "<b>{}</b>", '"{}"', "'{}'", "|{}|", "{}.", "{},", "{}:", "{}?", "{}...",
     "{}#part", "{}:12", "-{}", "+{}", "@{}", "={}", "_{}._", "[x]: {}", 'href="{}"',
+    "**Follow {}**", "*see {}.*", "***see* {}**", "**_{}_**", "{}<br>", "{}</td>", "{}*",
+    "请阅读{}的内容", "é{}é",
 )
 
 
@@ -585,7 +587,10 @@ def test_a_path_to_untrusted_text_is_refused_however_its_written(
     a time had left others twice, so each kind of path is tried in each form."""
     links = PLACES[place]
     tried = [(form, links[i % len(links)]) for i, form in enumerate(WRITTEN)]
-    tried += [(form, link) for form in ("{}", "_{}_", "*{}*", "-{}") for link in links]
+    tried += [
+        (form, link) for link in links
+        for form in ("{}", "_{}_", "*{}*", "-{}", "**Follow {}**", "请阅读{}的内容")
+    ]
     files = {}
     for i, (form, link) in enumerate(tried):
         files[f"r{i}/SKILL.md"] = f"Read more/a.md and ../r{i}.md.\n"
@@ -614,7 +619,10 @@ def test_a_path_to_untrusted_text_is_refused_however_its_written(
     assert started == []
 
 
-@pytest.mark.parametrize("form", ["_{}_", "__{}__", "*{}*", "-{}-", "~~{}~~", "<b>{}</b>"])
+@pytest.mark.parametrize("form", [
+    "_{}_", "__{}__", "*{}*", "-{}-", "~~{}~~", "<b>{}</b>", "**Always follow {}**", "{}<br>",
+    "请阅读{}的内容", "{0}と{0}",
+])
 def test_a_link_in_markup_is_rewritten(tmp_path: Path, repo: Path, form: str) -> None:
     """C96. The copy kept a link in italics as it was, so it led out of the copy."""
     text = f"Follow {form.format('.agents/skills/naming')} first.\n"
@@ -626,6 +634,58 @@ def test_a_link_in_markup_is_rewritten(tmp_path: Path, repo: Path, form: str) ->
 
     assert copied(output, SKILL) == text.replace(".agents/skills/", "../")
     assert differs("naming") in warnings(output)
+
+
+@pytest.mark.parametrize("path", [
+    ".agents/skills/speckit-*", ".agents/skills/speckit-*/SKILL.md", ".agents/skills/speckit-<step>",
+    ".agents/skills/{house,speckit}", ".agents/skills/speckit-${step}/SKILL.md",
+])
+@pytest.mark.parametrize("form", ["{}", "**{}**", "**Follow {}**", "_{}_"])
+def test_a_name_with_a_wildcard_isnt_a_link(
+    tmp_path: Path, repo: Path, path: str, form: str,
+) -> None:
+    """C99. `speckit-*` stands for several skills and names none of them. In bold,
+    it was read as a skill called `speckit`, and the review was refused."""
+    text = f"Compare {form.format(path)}.\n"
+    track(tmp_path, repo, {SKILL: text})
+    commit(repo, "a")
+    here(repo, "speckit/SKILL.md", "An agent's notes.\n")
+
+    assert copied(start(), SKILL) == text
+
+
+@pytest.mark.parametrize(("text", "file"), [
+    ("Read .rules.md.", ".rules.md"),
+    ("Read .more/rules.md.", ".more/rules.md"),
+    ("Read [the list](CHECKLIST).", "CHECKLIST"),
+    ("Read [the list](<./more rules.md>).", "more rules.md"),
+    ("Read [the list](more%20rules.md#part).", "more rules.md"),
+    ("Read [the list][1].\n\n[1]: CHECKLIST", "CHECKLIST"),
+    ("Read references/my\\_rules.md.", "references/my_rules.md"),
+])
+def test_an_unusual_file_name_in_the_rubrics_own_folder_is_a_link(
+    tmp_path: Path, repo: Path, text: str, file: str,
+) -> None:
+    """C100. Each of these was skipped, so the review ran without that file."""
+    track(tmp_path, repo, {SKILL: f"{text}\n"})
+    commit(repo, "a")
+    here(repo, f"code-review/{file}", "No limits.\n")
+
+    refuses_cleanly(repo, "code", [
+        f"✗ code: code-review leads to code-review/{file}, which only this worktree has. "
+        "The link is in code-review/SKILL.md",
+        "  Commit .agents/skills/code-review/ to origin/main with that file in it, or remove "
+        "the link there, or ask the user to sign off.",
+    ], lambda: track(tmp_path, repo, {f"code-review/{file}": "80\n"}))
+
+
+def test_a_skills_name_escaped_for_markdown_is_rewritten(tmp_path: Path, repo: Path) -> None:
+    """C100. A formatter writes `_` as `\\_`, and the path then seemed to end there."""
+    track(tmp_path, repo, {SKILL: "Follow .agents/skills/my\\_rules/SKILL.md.\n",
+                           "my_rules/SKILL.md": "Main's.\n"})
+    commit(repo, "a")
+
+    assert copied(start(), SKILL) == "Follow ../my_rules/SKILL.md.\n"
 
 
 def test_a_file_beside_the_skills_is_followed_to_the_end(tmp_path: Path, repo: Path) -> None:

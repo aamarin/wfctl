@@ -277,6 +277,17 @@ def test_the_panel_sends_its_reviewers_to_the_saved_rubric(start: str, end: str)
     assert "Skill named `code-review`" in section
 
 
+def test_the_dispatch_list_keeps_reviewers_out_of_the_worktrees_skills() -> None:
+    """C101. wfctl rewrites the links it can recognize. This covers a path written
+    in a way it can't, such as an absolute one."""
+    text = " ".join(_dispatch_list().split())
+
+    assert (
+        "Open every skill the rubric names from the folder that holds the rubric's own, and "
+        "never from the worktree's `.agents/skills`"
+    ) in text
+
+
 def test_the_dispatch_list_says_how_to_load_a_plugins_rubric() -> None:
     """wfctl has no copy of a plugin's rubric, so its line names a skill and not a
     path. A reviewer told only to read a path would find nothing there (C37)."""
