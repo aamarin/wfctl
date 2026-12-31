@@ -705,7 +705,8 @@ def _pending(run: SavedRun, result: AttemptResult, check: CheckResult) -> list[s
         asked = f"{mistakes}? {counted}. Since then, {asked}"
     elif counted:
         beside = [f"    {'an earlier failure still counts' if len(check.standing) == 1 else 'earlier failures still count'}: {counted}"]
-    if result.recorded:
+    # Nobody can read a quote that's gone, and only a current check can find it again.
+    if result.recorded or step["evidence"] == NO_QUOTE:
         last = "    Nobody can answer it here, since the evidence is changed or isn't on this machine."
     elif step.get("unsaved"):
         last = f"    To save this result first: uv run python -m live_scenarios recheck {run.folder.name}"
