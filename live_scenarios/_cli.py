@@ -10,11 +10,12 @@ import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from live_scenarios import _results, _runner
+from live_scenarios import _results, _runner, _storage
 from live_scenarios._attempt import AttemptError, SavedRun
 from live_scenarios._model import Check, validate
 from live_scenarios._runner import Prepared, RunStopped, Target
 from live_scenarios._starts import RECORDER
+from live_scenarios._storage import results_root
 from live_scenarios.scenarios import SCENARIOS
 
 DEFAULT_MODEL = "claude-sonnet-5-6"
@@ -64,20 +65,6 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def results_root() -> Path:
-    """Where runs are saved. The checkout's own wfctl says where the project's
-    state is, since that depends on settings only wfctl reads."""
-    # The folder of a branch such as `feature/x` is two levels down, so this asks
-    # for one that's always directly in the project's folder.
-    try:
-        asked = subprocess.run([WFCTL, "state-dir", "--branch", "main"], capture_output=True, text=True)
-    except OSError as error:
-        raise RunStopped(f"wfctl can't name the state folder: {error}") from error
-    if asked.returncode != 0:
-        raise RunStopped(f"wfctl can't name the state folder: {(asked.stderr or asked.stdout).strip()}")
-    return Path(asked.stdout.strip()).parent / ".live-scenarios"
-
-
 def summary_path() -> Path | None:
     """The summary in this branch's spec folder, or None when wfctl names no
     folder. Each run's record keeps the path, so a later command finds it."""
@@ -115,8 +102,11 @@ def _report(name: str) -> int:
 
 
 def _recheck(name: str) -> int:
-    run = _saved_run(name)
-    changed, unread = _results.check_again(run, _current())
+    folder = _saved_run(name).folder
+    with _storage.held(folder):
+        # Read again, since a run can have ended after the first time.
+        run = SavedRun(folder)
+        changed, unread = _results.check_again(run, _current())
     print("\n".join([*unread, *(changed or ([] if unread else ["No result changed."])), ""]))
     print(_results.report(run))
     _summarize(run)
@@ -196,8 +186,10 @@ def _run(args: argparse.Namespace) -> int:
         if shutil.which(program) is None:
             raise RunStopped(f"{program} isn't installed. {why}")
     problem = _runner.cannot_start()
-    if args.start and problem:
-        raise RunStopped(problem)
+    if args.start:
+        if problem:
+            raise RunStopped(problem)
+        _storage.open_root()
     commit = _runner.resolve(args.rev)
     work, before = Path(tempfile.mkdtemp(prefix="live-scenarios-")), tempfile.tempdir
     cleanup = None
@@ -215,7 +207,8 @@ def _run(args: argparse.Namespace) -> int:
         _runner.grant(ready, tested)
         run = _start(selected, others, cannot, commit, args)
         cleanup = _runner.Cleanup(work)
-        _runner.run(ready, run, _runner.Settings(args.model, args.effort), _say)
+        with _storage.held(run.folder):
+            _runner.run(ready, run, _runner.Settings(args.model, args.effort), _say)
     finally:
         tempfile.tempdir = before
         if cleanup is None:
@@ -238,21 +231,16 @@ def _start(
     selected: Sequence[Target], others: Sequence[Target], cannot: Mapping[str, str], commit: str,
     args: argparse.Namespace,
 ) -> SavedRun:
-    folder, summary = results_root() / _runner.run_name(commit), summary_path()
-    try:
-        return SavedRun.create(folder, {
-            "commit": commit, "model": args.model, "effort": args.effort,
-            "summary": str(summary) if summary else None,
-            "planned": [
-                {"scenario": target.scenario.number, "variant": target.variant.name, "attempt": attempt}
-                for target in selected for attempt in range(1, args.repeat + 1)
-            ],
-            "not_selected": [target.name for target in others], "cannot_run": dict(cannot),
-        })
-    except FileExistsError as error:
-        raise RunStopped(f"{folder} exists, and a run never replaces another one") from error
-    except OSError as error:
-        raise RunStopped(f"the run's folder, {folder}, can't be made: {error}") from error
+    summary = summary_path()
+    return _storage.create(_runner.run_name(commit), {
+        "commit": commit, "model": args.model, "effort": args.effort,
+        "summary": str(summary) if summary else None,
+        "planned": [
+            {"scenario": target.scenario.number, "variant": target.variant.name, "attempt": attempt}
+            for target in selected for attempt in range(1, args.repeat + 1)
+        ],
+        "not_selected": [target.name for target in others], "cannot_run": dict(cannot),
+    })
 
 
 def _plan(
@@ -321,6 +309,6 @@ def main(argv: list[str] | None = None) -> int:
                 return _recommend(args)
             case _:
                 return _run(args)
-    except (RunStopped, AttemptError) as stopped:
+    except (RunStopped, AttemptError, _storage.NotKept) as stopped:
         print(stopped, file=sys.stderr)
         return 2

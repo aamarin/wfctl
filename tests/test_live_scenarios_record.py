@@ -12,24 +12,19 @@ from pathlib import Path
 
 import pytest
 
-from live_scenarios import _cli, _runner, _storage
+from live_scenarios import _runner, _storage
 from live_scenarios._attempt import SavedAttempt
 from live_scenarios._model import Check, Finding
 from tests.fixtures.measure.builders import write_measurement
-from tests.live_scenarios_support import Run, keep_in, made_up, passes, scenario, set_up, turn
+from tests.live_scenarios_support import Run, made_up, passes, scenario, set_up, turn
 from tests.test_measure_sync import sent_to, set_private_repo, with_remote
 from wfctl.core import private_dir, record_checkout
 from wfctl.evidence import sync_measurements
 
-RESULTS_ROOT = _cli.results_root
-
 
 @pytest.fixture
 def run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Run:
-    made = Run(tmp_path, *set_up(tmp_path, monkeypatch), monkeypatch, capsys)
-    keep_in(tmp_path, monkeypatch)
-    monkeypatch.setattr(_cli, "results_root", RESULTS_ROOT)
-    return made
+    return Run(tmp_path, *set_up(tmp_path, monkeypatch), monkeypatch, capsys)
 
 
 @pytest.fixture

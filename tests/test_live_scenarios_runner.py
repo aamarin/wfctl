@@ -31,6 +31,7 @@ from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import CommandFailed, Repository
 from live_scenarios.scenarios import SCENARIOS, _plan_edits, s09
 from tests.live_scenarios_support import (
+    keep_in,
     BRANCH, WFCTL, StandInClaude, another_install, build_small, turn, without_program,
 )
 
@@ -50,10 +51,8 @@ def claude(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> StandInClaude:
 @pytest.fixture
 def results(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Where the runs in a test are saved."""
-    root = tmp_path / "state/.live-scenarios"
-    monkeypatch.setattr(_cli, "results_root", lambda: root)
     monkeypatch.setattr(_cli, "summary_path", lambda: tmp_path / "spec/live-scenarios.md")
-    return root
+    return keep_in(tmp_path, monkeypatch)
 
 
 @pytest.fixture
@@ -456,9 +455,11 @@ def test_a_session_finds_its_own_tools_and_nothing_of_the_caller_s(
     work = Path(claude.messages[0]["cwd"]).parent
     assert Path(looked["state"].strip()).is_relative_to(work)
     assert (looked["gh"], looked["helper"]) == (1, "")
-    assert list(caller_state.iterdir()) == []
+    # Only the runner wrote there, to keep the evidence.
+    kept = caller_state / "wfctl-private/.live-scenarios/checkout"
+    assert [path.name for path in caller_state.iterdir()] == ["wfctl-private"]
     assert "VIRTUAL_ENV" not in claude.messages[0]["env"]
-    assert ["issue", "view", "1"] in [c["args"] for c in only(results).calls() if c["program"] == "gh"]
+    assert ["issue", "view", "1"] in [c["args"] for c in only(kept).calls() if c["program"] == "gh"]
 
 
 SKILLS = ["plan-review", "speckit.tasks", "speckit.analyze", "test-planning", "speckit-orchestrate",

@@ -15,13 +15,13 @@ from pathlib import Path
 
 import pytest
 
-from live_scenarios import _cli, _runner
+from live_scenarios import _cli, _runner, _storage
 from live_scenarios._attempt import Planned, SavedRun
 from live_scenarios._model import Check, Finding, Objective, Scenario, Session, Variant
 from live_scenarios.fixtures._repository import Repository, prompt_hashes
 from live_scenarios.scenarios import SCENARIOS
 from tests.live_scenarios_support import (
-    RECORD, StandInClaude, build_small, outcome, saved, turn,
+    RECORD, StandInClaude, build_small, keep_in, outcome, saved, turn,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -65,10 +65,8 @@ def claude(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> StandInClaude:
 @pytest.fixture
 def results(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Where the runs in a test are saved."""
-    root = tmp_path / "state/.live-scenarios"
-    monkeypatch.setattr(_cli, "results_root", lambda: root)
     monkeypatch.setattr(_cli, "summary_path", lambda: tmp_path / "spec/live-scenarios.md")
-    return root
+    return keep_in(tmp_path, monkeypatch)
 
 
 @pytest.fixture
@@ -279,15 +277,15 @@ def test_a_wrong_starting_state_exits_2(
 def test_every_branch_saves_its_runs_in_one_folder(
     branch: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A run saved from one branch is compared with a run from another. wfctl
-    nests the state folder of a branch with a slash in its name."""
-    repository = tmp_path / "project"
-    subprocess.run(["git", "init", "-q", "-b", branch, str(repository)], check=True)
-    monkeypatch.chdir(repository)
-    asked = subprocess.run([Path(sys.executable).parent / "wfctl", "state-dir"],
-                           capture_output=True, text=True, check=True)
-    project = Path(asked.stdout.strip().removesuffix(f"/{branch}"))
-    assert _cli.results_root() == project / ".live-scenarios"
+    """A run saved from one branch is compared with a run from another."""
+    root = keep_in(tmp_path, monkeypatch)
+    assert _cli.results_root() == root
+    worktree = tmp_path / "wt" / branch
+    for command in (["-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "start"],
+                    ["worktree", "add", "-q", "-b", branch, str(worktree)]):
+        subprocess.run(["git", *command], cwd=_storage.CHECKOUT, check=True)
+    monkeypatch.setattr(_storage, "CHECKOUT", worktree)
+    assert _cli.results_root() == root
 
 
 def test_a_run_folder_that_can_t_be_made_exits_2(
@@ -303,25 +301,6 @@ def test_a_run_folder_that_can_t_be_made_exits_2(
     assert _cli.main(["run", "5", "--start"]) == 2
     assert "No space left on device" in capsys.readouterr().err
     assert claude.messages == []
-
-
-@pytest.mark.parametrize("command", [["report", "a-run"], ["run", "5"]], ids=["report", "run"])
-@pytest.mark.parametrize("program", ["#!/bin/sh\necho 'no state folder' >&2\nexit 1\n", None],
-                         ids=["fails", "missing"])
-def test_a_state_folder_nobody_can_name_exits_2(
-    program: str | None, command: list[str], claude: StandInClaude, scenarios: None, installed: None,
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
-) -> None:
-    """A traceback exits 1, which reads as an agent that broke a rule."""
-    wfctl = tmp_path / "bin/wfctl"
-    wfctl.parent.mkdir()
-    if program:
-        wfctl.write_text(program)
-        wfctl.chmod(0o755)
-    monkeypatch.setattr(_cli, "WFCTL", wfctl)
-    assert _cli.main(command) == 2
-    said = capsys.readouterr().err
-    assert "state folder" in said and (program is None or "no state folder" in said)
 
 
 def test_the_plan_for_all_twelve_scenarios(

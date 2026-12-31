@@ -399,13 +399,21 @@ def _live_scenarios_find_no_real_login(
     """Give each live scenario test a made-up login and stand-ins for `claude`
     and `gh`.
 
-    The runner gives a login on the machine to the session. A test that forgot to replace them handed the developer's own login to the
-    stand-in, which writes its environment to a file (#1432)."""
+    The runner gives a login on the machine to the session. A test that forgot to
+    replace them handed the developer's own login to the stand-in, which writes
+    its environment to a file (#1432).
+
+    The checkout is one that doesn't exist, since its settings name the private
+    repository that results are pushed to. A test that starts a run makes its own
+    (using `keep_in`)."""
     if not request.module.__name__.rpartition(".")[2].startswith("test_live_scenarios"):
         return
+    from live_scenarios import _storage
     from tests.live_scenarios_support import isolate
 
-    isolate(tmp_path_factory.mktemp("no-login"), monkeypatch)
+    folder = tmp_path_factory.mktemp("no-login")
+    isolate(folder, monkeypatch)
+    monkeypatch.setattr(_storage, "CHECKOUT", folder / "no-checkout")
 
 
 @pytest.fixture(autouse=True)

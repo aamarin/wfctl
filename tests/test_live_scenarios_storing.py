@@ -240,7 +240,7 @@ def test_a_killed_runner_leaves_the_evidence_and_no_program_or_login(tmp_path: P
     assert _running(tmp_path) == []
     assert list((tmp_path / "temporary").iterdir()) == []
     time.sleep(0.3)
-    results = tmp_path / "state/.live-scenarios"
+    results = tmp_path / "state/wfctl-private/.live-scenarios/checkout"
     found = list(results.glob("*/5-main/1/session-1.jsonl"))
     assert len(found) == 1 and "a session said this" in found[0].read_text()
 

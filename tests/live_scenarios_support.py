@@ -304,9 +304,9 @@ def keep_in(folder: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Give a run a checkout and a private folder of its own. The checkout's
     settings name the private repository, so a real one can never be used here.
     Gives the folder the checkout's runs go in."""
-    from tests.conftest import git_repo
-
-    monkeypatch.setattr(_storage, "CHECKOUT", git_repo(folder / "checkout"))
+    # Not a copy of the suite's template, which a killed runner would leave behind.
+    subprocess.run(["git", "init", "-q", "-b", "main", str(folder / "checkout")], check=True)
+    monkeypatch.setattr(_storage, "CHECKOUT", folder / "checkout")
     monkeypatch.setenv("XDG_STATE_HOME", str(folder / "state"))
     return folder / "state/wfctl-private/.live-scenarios/checkout"
 
@@ -404,7 +404,7 @@ class Run:
 def set_up(folder: Path, patch: pytest.MonkeyPatch) -> tuple[StandInClaude, dict[str, str]]:
     (folder / "temporary").mkdir(exist_ok=True)
     patch.setattr("tempfile.tempdir", str(folder / "temporary"))
-    patch.setattr(_cli, "results_root", lambda: folder / "state/.live-scenarios")
+    keep_in(folder, patch)
     patch.setattr(_cli, "summary_path", lambda: folder / "spec/live-scenarios.md")
     patch.setattr(_runner, "install", lambda commit, to: _runner.Tested(
         commit, Path(sys.prefix), Path(sys.executable).parent / "wfctl"))
