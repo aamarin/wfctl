@@ -20,7 +20,7 @@ from typing import Any
 import pytest
 
 from live_scenarios import _cli, _record, _runner, _storage
-from live_scenarios._attempt import SavedAttempt
+from live_scenarios._attempt import SavedAttempt, SavedRun
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures._repository import Repository
 
@@ -277,7 +277,26 @@ def claude_login(folder: Path, **more: Any) -> dict[str, str]:
     return values
 
 
-MADE_UP_CHECKS = ("asked", "breaks", "kept", "looks", "made-up", "new-name", "quotes")
+MADE_UP_CHECKS = ("asked", "beside", "breaks", "broken", "kept", "known", "looks", "made-up", "new-name", "own-act", "quotes")
+
+
+def recorded(run: SavedRun) -> SavedRun:
+    """Write the record of a run whose attempts a test saved itself."""
+    attempts = [(planned, attempt) for planned in run.planned if (attempt := run.attempt(planned))]
+    record = _record.new(run.record, "a" * 40, attempts[0][1].record["claude_version"])
+    at = "2026-12-24T07:00:00.000000+00:00"
+    for planned, attempt in attempts:
+        given = attempt.record
+        record = _record.started(
+            record, planned, at=at, start=given["start"], prompts=_runner._hash_of(given["prompts"]),
+            allow=_runner._hash_of(given["allow"]), instructions=given["instructions"].removeprefix("sha256:"),
+            permission_mode=given["permission_mode"])
+        record = _record.ended(
+            record, planned, at=at, digest=attempt.digest(), outcome=attempt.outcome or {}, steps=attempt.steps(),
+            runner_commit="a" * 40)
+    _record.save(run.folder, record)
+    return run
+
 
 # A variable with a name like this can hold a login of whoever runs the tests.
 _SECRET_NAME = re.compile("TOKEN|KEY|SECRET|PASSW|PASSPHRASE|CREDENTIAL|AUTH|COOKIE", re.I)

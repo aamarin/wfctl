@@ -5,6 +5,7 @@ Every session is the stand-in `claude`, and every login is made up.
 from __future__ import annotations
 
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -245,13 +246,13 @@ def test_a_killed_runner_leaves_the_evidence_and_no_program_or_login(tmp_path: P
     assert len(found) == 1 and "a session said this" in found[0].read_text()
 
 
-def test_an_attempt_whose_evidence_is_gone_says_that_it_started(run: Run) -> None:
+def test_an_attempt_whose_evidence_is_gone_keeps_its_result(run: Run) -> None:
     """"It never started" would hide a session somebody paid for."""
     run(scenario())
     folder = next(run.results.iterdir())
     shutil.rmtree(folder / "5-main")
-    run.command("report", folder.name)
-    assert "it started, and its evidence isn't here" in run.out and "never started" not in run.out
+    assert run.command("report", folder.name) == 0
+    assert re.search(r"5-main, attempt 1: pass \(recorded \d{4}-\d\d-\d\d, checks [0-9a-f]{12}\)", run.out)
     assert "Total cost: $0.25" in run.out
 
 

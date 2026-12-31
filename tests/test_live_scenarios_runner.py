@@ -13,7 +13,6 @@ import signal
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 from collections.abc import Callable
 from contextlib import suppress
@@ -2106,31 +2105,12 @@ def test_a_known_failure_hides_no_check_that_broke_later(again: Callable[..., tu
     assert ended == 2
 
 
-def test_a_step_that_was_edited_is_an_error(again: Callable[..., tuple[int, str]], results: Path) -> None:
+def test_a_step_that_was_edited_changes_no_result(again: Callable[..., tuple[int, str]], results: Path) -> None:
+    """The record has the result, and the file has only its quote."""
     again("a", finds("fail"))
     (step,) = results.glob("*/*/*/steps/made-up/1.json")
     step.write_text(step.read_text().replace('"fail"', '"pass"'))
-    code = _cli.main(["report", next(results.iterdir()).name])
-    assert code == 2
-
-
-def test_steps_saved_at_the_same_moment_replace_nothing(again: Callable[..., tuple[int, str]], results: Path) -> None:
-    """Two rechecks can run at once, and Git doesn't keep a file's time."""
-    again("a", finds("pass"))
-    attempt = only(results)
-    (first,) = attempt.steps()["made-up"]
-    writers = [threading.Thread(target=attempt.save_step, args=("made-up", {**first, "evidence": f"n{n}"}))
-               for n in range(8)]
-    for writer in writers:
-        writer.start()
-    for writer in writers:
-        writer.join()
-    folder = attempt.folder / "steps/made-up"
-    assert sorted(int(path.stem) for path in folder.glob("*.json")) == list(range(1, 10))
-    (folder / ".cut-off").write_text("{")
-    for number in range(1, 10):
-        os.utime(folder / f"{number}.json", (1000 - number, 1000 - number))
-    assert [step["number"] for step in attempt.steps()["made-up"]] == list(range(1, 10))
+    assert _cli.main(["report", next(results.iterdir()).name]) == 1
 
 
 # Comparing two runs

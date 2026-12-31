@@ -1,0 +1,463 @@
+"""Where each result in a report or a comparison comes from (#1432).
+
+A result is checked again from the evidence, or it's only what the run's record
+says. No test here starts a session.
+"""
+from __future__ import annotations
+
+import fcntl
+import json
+import re
+import shutil
+import tarfile
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from live_scenarios import _cli, _look, _record, _results, _storage
+from live_scenarios._attempt import Planned, SavedAttempt, SavedRun
+from live_scenarios._model import Check, Finding, Scenario, Session, Variant
+from live_scenarios.scenarios import SCENARIOS
+from tests.live_scenarios_support import example, keep_in, outcome, recorded, saved
+from tests.test_live_scenarios_checks import EXAMPLES
+from tests.test_live_scenarios_results import (
+    AFTER, ASKED, BEFORE, KEPT, RULE, _first_command_is, command, finished_run, refused, seen,
+)
+from tests.test_measure_sync import set_private_repo, with_remote
+
+HERE = "checked again here"
+RECORDED = "recorded 2026-12-24, checks aaaaaaaaaaaa"
+CHANGED = "evidence changed, recorded 2026-12-24"
+OLD = "2026-12-24T07:00:00.000000+00:00"
+# What today's checks find is the opposite of what the first ones found.
+OPPOSITE = Check("kept", RULE, _first_command_is("bad"), frozenset({"pass", "fail"}))
+
+
+class Saved:
+    """This checkout's saved runs, and the checks the scenarios have now."""
+
+    def __init__(self, folder: Path, patch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+        self.folder, self.patch, self.capsys = folder, patch, capsys
+        self.root = keep_in(folder, patch)
+        self.root.mkdir(parents=True, mode=0o700)
+        self.now("a", KEPT, ASKED)
+
+    def now(self, version: str, *checks: Check) -> None:
+        self.patch.setattr(_results, "checks_hash", lambda: version * 64)
+        self.patch.setattr(_cli, "SCENARIOS", (Scenario(5, "Made up", (
+            Variant("main", lambda _: None, lambda _: [], (Session(("/plan-review",), 1.0),), checks),)),))
+
+    def run(self, name: str, *commands: str, **changes: Any) -> SavedRun:
+        run = finished_run(self.root, name, *commands, **changes)
+
+        def looked(record: dict[str, Any]) -> None:
+            for one in attempts(record):
+                for found in one["findings"]:
+                    found["looked_at"] = OLD
+
+        edit(run, looked)
+        return run
+
+    def says(self, *args: str) -> tuple[int, str]:
+        self.capsys.readouterr()
+        code = command(*args)
+        said = self.capsys.readouterr()
+        return code, said.out + said.err
+
+
+@pytest.fixture
+def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Saved:
+    return Saved(tmp_path, monkeypatch, capsys)
+
+
+def attempts(record: dict[str, Any]) -> list[dict[str, Any]]:
+    return [one for row in record["variants"] for one in row["attempts"]]
+
+
+def edit(run: SavedRun, change: Callable[[dict[str, Any]], object]) -> None:
+    """Change a run's record to another one that wfctl could have written."""
+    record = _record.load(run.folder)
+    assert record is not None
+    change(record)
+    _record.save(run.folder, record)
+
+
+def delete_evidence(run: SavedRun) -> None:
+    shutil.rmtree(run.folder / "5-main")
+
+
+def files(*runs: SavedRun) -> dict[Path, bytes]:
+    return {path: path.read_bytes() for run in runs for path in run.folder.rglob("*") if path.is_file()}
+
+
+# The record gives the result that the evidence does
+
+
+def _shows(result: _results.AttemptResult) -> tuple[Any, ...]:
+    return (result.result, result.finished, result.complete, result.valid, result.cost, len(result.reasons), [
+        (one.id, one.result, one.pending, one.broken, one.answers, one.known_failure, [failure.step for failure in one.failures])
+        for one in result.observed])
+
+
+def from_record(attempt: SavedAttempt, planned: Planned) -> _results.AttemptResult:
+    """The result of an attempt when only its record is left."""
+    run = SavedRun.create(attempt.folder.parent / "a-run", {
+        "commit": "1" * 40, "model": "claude-sonnet-5-6", "effort": "high", "summary": None,
+        "planned": [{"scenario": planned.scenario, "variant": planned.variant, "attempt": planned.attempt}],
+        "not_selected": [], "cannot_run": {}})
+    shutil.copytree(attempt.folder, run.folder_of(planned))
+    recorded(run)
+    shutil.rmtree(run.folder / planned.name)
+    return _results.judge_run(run)[0]
+
+
+@pytest.mark.parametrize("folder", sorted(path.parent for path in EXAMPLES.rglob("attempt.json")),
+                         ids=lambda path: str(path.relative_to(EXAMPLES)))
+def test_an_example_has_the_same_result_from_its_record(folder: Path, tmp_path: Path) -> None:
+    """(C16, SC-002)"""
+    number, check = int(folder.parent.parent.name), folder.parent.name
+    attempt = example(folder, tmp_path)
+    if attempt.outcome is None:
+        attempt.save_outcome(outcome())
+    checks = {one.id: one for scenario in SCENARIOS if scenario.number == number
+              for variant in scenario.variants for one in variant.checks}
+    planned = Planned(number, "main", 1)
+    _results.save(attempt, _look.look(attempt, [checks[check]]), "a" * 64)
+    shown = _shows(_results.judge(planned, attempt))
+    assert shown[-1] and _shows(from_record(attempt, planned)) == shown
+
+
+@pytest.mark.parametrize(("work", "result"), [("pass", "pass"), ("fail", "fail"), (None, "not run")])
+def test_a_refused_last_command_counts_the_same_from_the_record(work: str | None, result: str, tmp_path: Path) -> None:
+    """The record has no text of the command, only that it was the last one (C16)."""
+    attempt = saved(tmp_path / "attempt")
+    attempt.save_outcome(outcome(refused=[refused("prompt", False)]))
+    _results.save(attempt, [seen(work or "pass", finds_work=work is not None)], "a" * 64)
+    planned = Planned(5, "main", 1)
+    both = _results.judge(planned, attempt), from_record(attempt, planned)
+    assert [one.result for one in both] == [result, result] and _shows(both[0]) == _shows(both[1])
+
+
+# A report
+
+
+def test_a_report_checks_the_evidence_again_and_saves_nothing(here: Saved) -> None:
+    """(C26)"""
+    run = here.run(BEFORE, "bad")
+    here.now("c", OPPOSITE)
+    before = files(run)
+    code, out = here.says("report", BEFORE)
+    assert f"5-main, attempt 1: pass ({HERE})" in out and "failed in step 1: it ran bad" in out and code == 0
+    assert files(run) == before
+
+
+def test_a_waiting_result_that_is_not_saved_yet_takes_a_recheck_first(here: Saved) -> None:
+    """A recommendation names a saved step, so the printed command would fail."""
+    here.run(BEFORE, "good")
+    here.now("c", KEPT, ASKED)
+    _, out = here.says("report", BEFORE)
+    assert f"To save this result first: uv run python -m live_scenarios recheck {BEFORE}" in out and " recommend " not in out
+    _, out = here.says("recheck", BEFORE)
+    assert re.search(rf"recommend {BEFORE}/5-main/1 asked 2-\w+ ", out)
+
+
+def test_a_result_outlives_its_evidence(here: Saved) -> None:
+    """(C17)"""
+    run = here.run(BEFORE, "bad", "good")
+    delete_evidence(run)
+    code, out = here.says("report", BEFORE)
+    assert code == 1
+    assert f"5-main, attempt 1: fail ({RECORDED})" in out and f"5-main, attempt 2: not run ({RECORDED})" in out
+    assert "fail: kept: the quoted evidence isn't on this machine" in out and "Total cost: $1.00" in out
+    assert " recommend " not in out and "Nobody can answer it here" in out
+    code, out = here.says("recheck", BEFORE)
+    assert code == 1 and "5-main/1 couldn't be checked again: its evidence isn't on this machine" in out
+    assert here.says("recommend", f"{BEFORE}/5-main/1", "asked", "1-00000000", "pass", "--note", "why")[0] == 2
+
+
+def test_a_run_with_only_its_record_left_has_a_report(here: Saved) -> None:
+    run = here.run(BEFORE, "good")
+    delete_evidence(run)
+    (run.folder / "run.json").unlink()
+    _, out = here.says("report", BEFORE)
+    assert f"5-main, attempt 1: not run ({RECORDED})" in out and "pass: kept: the quoted" in out
+    assert "Variants not selected" not in out
+
+
+def _edited(folder: Path) -> None:
+    path = folder / "session-1.jsonl"
+    path.write_bytes(path.read_bytes().replace(b"bad", b"bat"))
+
+
+@pytest.mark.parametrize("change", [
+    _edited, lambda folder: (folder / "added").write_text(""), lambda folder: (folder / "session-1.jsonl").unlink(),
+    lambda folder: (folder / "attempt.json").write_text("{")], ids=["a byte", "a new file", "a missing file", "a damaged file"])
+def test_changed_evidence_leaves_the_recorded_result(here: Saved, change: Callable[[Path], object]) -> None:
+    """Its files no longer show what the session did (C18)."""
+    run = here.run(BEFORE, "bad", "good")
+    change(run.folder / "5-main/1")
+    here.now("c", OPPOSITE)
+    code, out = here.says("report", BEFORE)
+    assert f"5-main, attempt 1: fail ({CHANGED})" in out and f"5-main, attempt 2: fail ({HERE})" in out and code == 1
+    recorded_before = attempts(_record.load(run.folder) or {})[0]
+    _, out = here.says("recheck", BEFORE)
+    assert "5-main/1 couldn't be checked again: its evidence changed since the run" in out
+    assert attempts(_record.load(run.folder) or {})[0] == recorded_before
+    assert not (run.folder / "5-main/1/steps/kept/2.json").exists()
+
+
+def test_what_later_commands_add_changes_no_evidence(here: Saved) -> None:
+    """(C18)"""
+    here.run(BEFORE, "bad")
+    here.now("c", OPPOSITE, ASKED)
+    _, out = here.says("recheck", BEFORE)
+    step = re.search(r"asked (2-\w+) ", out)
+    assert step and here.says("recommend", f"{BEFORE}/5-main/1", "asked", step[1], "pass", "--note", "I read it")[0] == 0
+    _, out = here.says("report", BEFORE)
+    assert HERE in out and "evidence changed" not in out and "I read it" in out
+
+
+def _cut_off(steps: Path) -> None:
+    (steps / "kept/1.json").write_text((steps / "kept/1.json").read_text()[:40])
+
+
+def _not_named(steps: Path) -> None:
+    row = json.loads((steps / "kept/1.json").read_text())
+    (steps / "kept/2.json").write_text(json.dumps({**row, "found": "pass", "number": 2}))
+
+
+@pytest.mark.parametrize(("change", "quoted"), [
+    (lambda steps: shutil.rmtree(steps), False), (_cut_off, False), (_not_named, True)], ids=["deleted", "cut off", "not in the record"])
+@pytest.mark.parametrize("gone", [False, True], ids=["evidence here", "evidence changed"])
+def test_a_file_of_quotes_decides_no_result(here: Saved, change: Callable[[Path], object], quoted: bool, gone: bool) -> None:
+    """The record has every result, and these files have only quotes (A4)."""
+    run = here.run(BEFORE, "bad")
+    if gone:
+        (run.folder / "5-main/1/added").write_text("")
+    before = here.says("report", BEFORE)
+    change(run.folder / "5-main/1/steps")
+    code, out = here.says("report", BEFORE)
+    assert code == before[0] == 1 and "5-main, attempt 1: fail" in out
+    # Today's checks find the same thing again, and their quote with it.
+    assert ("it ran bad" in out) is (quoted or not gone)
+
+
+@pytest.mark.parametrize("deleted", [False, True])
+def test_an_earlier_failure_counts_without_its_quote(here: Saved, deleted: bool) -> None:
+    """(C20)"""
+    run = here.run(BEFORE, "bad")
+    if deleted:
+        (run.folder / "5-main/1/steps/kept/1.json").unlink()
+    here.now("c", Check("kept", RULE, lambda _: Finding("not reached", "it never came up"), frozenset({"not reached"})))
+    code, out = here.says("recheck", BEFORE)
+    assert code == 1
+    said = "the quoted evidence isn't on this machine" if deleted else "it ran bad"
+    assert f"fail: kept: {said} (step 1, and since then condition not reached: it never came up, which doesn't clear it)" in out
+    (kept,) = attempts(_record.load(run.folder) or {})
+    assert [(one["check"], one["number"], one["found"]) for one in kept["findings"] if one["check"] == "kept"] == [
+        ("kept", 1, "fail"), ("kept", 2, "not reached")]
+    assert (run.folder / "5-main/1/steps/kept/2.json").exists()
+    assert here.says("report", BEFORE)[0] == 1
+
+
+def _unknown(record: dict[str, Any]) -> None:
+    (one,) = attempts(record)
+    one["findings"][0]["check"] = "from-another-branch"
+
+
+@pytest.mark.parametrize("evidence", [True, False], ids=["evidence here", "record only"])
+def test_a_check_nobody_here_knows_is_counted_and_not_named(here: Saved, evidence: bool) -> None:
+    """Its result could have been a failure, so the attempt can't pass (C34, A5)."""
+    run = here.run(BEFORE, "good")
+    edit(run, _unknown)
+    here.now("a", KEPT)
+    if not evidence:
+        edit(run, lambda record: attempts(record)[0]["findings"].pop())
+        delete_evidence(run)
+    code, out = here.says("report", BEFORE)
+    assert "this version doesn't know 1 of its checks, so the report leaves it out" in out
+    assert "from-another-branch" not in out and "attempt 1: not run" in out and code == 2
+
+
+def test_a_variant_nobody_here_knows_is_counted_and_not_named(here: Saved) -> None:
+    """(A5)"""
+    run = here.run(BEFORE, "good")
+    delete_evidence(run)
+    (run.folder / "run.json").unlink()
+    edit(run, lambda record: attempts(record)[0].update(findings=attempts(record)[0]["findings"][:1]))
+    assert here.says("report", BEFORE)[0] == 0
+    edit(run, lambda record: record["variants"].append(
+        {"scenario": 5, "variant": "from-another-branch", "planned": 1, "cannot_run": None, "attempts": []}))
+    code, out = here.says("report", BEFORE)
+    assert "Variants this version doesn't know, which this report leaves out: 1" in out
+    assert "from-another-branch" not in out and code == 2
+
+
+def _started_only(record: dict[str, Any]) -> None:
+    (one,) = attempts(record)
+    one.update({name: None for name in _record._END}, findings=[])
+
+
+@pytest.mark.parametrize("going", [True, False])
+def test_a_report_tells_a_run_that_is_going_from_one_that_was_killed(here: Saved, going: bool) -> None:
+    """(A8, C22)"""
+    run = here.run(BEFORE, "good")
+    edit(run, _started_only)
+    with (run.folder / ".lock").open("a") as lock:
+        if going:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        code, out = here.says("report", BEFORE)
+    assert code == 2 and "attempt 1: not run" in out and "Total cost: at least $0.00, with 1 unknown" in out
+    assert (f"{BEFORE} is still going, so some of its results are missing." in out) is going
+    assert ("it's still going" in out, "it started and never ended" in out) == (going, not going)
+
+
+def test_a_run_can_be_read_from_the_private_repository(here: Saved) -> None:
+    """Its record came from another machine (C27)."""
+    run = here.run(BEFORE, "bad")
+    here.run(AFTER, "good")
+    clone, _ = with_remote(here.folder, "notes")
+    set_private_repo(_storage.CHECKOUT, clone)
+    copy = clone / "live-scenarios/checkout" / BEFORE
+    copy.mkdir(parents=True)
+    shutil.copy(run.folder / "record.json", copy)
+    shutil.rmtree(run.folder)
+    code, out = here.says("report", BEFORE)
+    assert code == 1 and f"5-main, attempt 1: fail ({RECORDED})" in out
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 0 and f"{BEFORE}: 1 fail" in out and f"{AFTER}: 1 pass" in out
+    code, out = here.says("recheck", BEFORE)
+    assert code == 2 and "isn't on this machine, so it can't be checked again here" in out
+    (copy / "record.json").write_text(json.dumps({"format": "vellum-otter-41"}))
+    code, out = here.says("report", BEFORE)
+    assert code == 2 and "can't be read" in out and "vellum" not in out
+
+
+def test_a_run_s_name_leads_to_no_other_folder(here: Saved) -> None:
+    run = here.run(BEFORE, "good")
+    shutil.copytree(run.folder, here.folder / "elsewhere")
+    code, out = here.says("report", "../../../../elsewhere")
+    assert code == 2 and "no run is called" in out
+
+
+def test_a_check_unpacks_only_in_the_private_folder(here: Saved, tmp_path: Path) -> None:
+    """An archive can hold a login (C41)."""
+    seen_in: list[Path] = []
+
+    def unpacks(attempt: SavedAttempt) -> Finding:
+        seen_in.append(attempt.snapshot("start").folder)
+        return Finding("pass", "it did")
+
+    (tmp_path / "note").write_text("")
+    before = tempfile.tempdir
+    runs = []
+    for name in (BEFORE, AFTER):
+        run = here.run(name, "good", checked=False)
+        with tarfile.open(run.folder / "5-main/1/start.tar.gz", "w:gz") as packed:
+            packed.add(tmp_path / "note", "repo/note")
+        runs.append(recorded(run))
+    here.now("c", Check("kept", RULE, unpacks, frozenset({"pass"})))
+    for asked in (("report", BEFORE), ("recheck", BEFORE), ("compare", BEFORE, AFTER)):
+        seen_in.clear()
+        assert here.says(*asked)[0] == 0
+        assert seen_in and all(folder.is_relative_to(here.root) and not folder.exists() for folder in seen_in)
+    assert tempfile.tempdir == before
+    assert sorted(path.name for path in here.root.iterdir()) == [BEFORE, AFTER]
+
+
+# A comparison
+
+BOTH, ONE, NEITHER, EDITED = "both", "one", "neither", "one changed"
+
+
+@pytest.mark.parametrize("shared", [True, False], ids=["a shared version", "no shared version"])
+@pytest.mark.parametrize("evidence", [BOTH, ONE, NEITHER, EDITED])
+def test_a_comparison_counts_both_runs_with_the_same_checks(here: Saved, evidence: str, shared: bool) -> None:
+    """The table "What C19 expects" (C19)."""
+    before, after = here.run(BEFORE, "bad"), here.run(AFTER, "good", version="a" if shared else "b")
+    here.now("c", OPPOSITE)
+    if evidence == NEITHER:
+        delete_evidence(after)
+    if evidence in (ONE, NEITHER):
+        delete_evidence(before)
+    if evidence == EDITED:
+        (before.folder / "5-main/1/added").write_text("")
+    kept = files(before, after)
+    code, out = here.says("compare", BEFORE, AFTER)
+    labels = [line.partition(", ")[2] for line in out.splitlines()[:2]]
+    if evidence == BOTH:
+        assert code == 0 and labels == [HERE, HERE]
+        assert f"{BEFORE}: 1 pass, 1 failed in an earlier step (1 fail with the checks it had then)" in out
+        assert f"{AFTER}: 1 fail (1 pass with the checks it had then)" in out
+    elif shared:
+        assert code == 0 and labels == [CHANGED if evidence == EDITED else RECORDED, RECORDED]
+        assert f"    {BEFORE}: 1 fail\n    {AFTER}: 1 pass\n" in out
+    else:
+        assert code == 2 and "Nothing was compared" in out and f"    {BEFORE}: " not in out
+        assert labels == [CHANGED if evidence == EDITED else RECORDED, RECORDED if evidence == NEITHER else HERE]
+        assert (f"To compare them, check {BEFORE} again on the machine" in out) is (evidence != EDITED)
+        assert (f"To compare them, check {AFTER} again on the machine" in out) is (evidence == NEITHER)
+        assert (f"The evidence of {BEFORE} changed" in out) is (evidence == EDITED)
+    assert files(before, after) == kept
+
+
+def test_a_newer_result_in_one_run_is_left_out(here: Saved) -> None:
+    """A check that changed would look like an agent that did (A3)."""
+    here.run(BEFORE, "bad")
+    after = here.run(AFTER, "good")
+    here.now("c", OPPOSITE, Check("new-name", RULE, _first_command_is("bad"), frozenset({"pass", "fail"})))
+    here.says("recheck", AFTER)
+    delete_evidence(after)
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 0 and f"    {BEFORE}: 1 fail\n    {AFTER}: 1 pass\n" in out and "new-name" not in out
+    assert out.splitlines()[1].endswith(f", {RECORDED}")
+
+
+def test_an_attempt_without_the_shared_checks_is_named_and_not_a_pass(here: Saved) -> None:
+    """(A13)"""
+    here.run(BEFORE, "good", "good")
+    after = here.run(AFTER, "good", "good")
+
+    def only_newer(record: dict[str, Any]) -> None:
+        for found in attempts(record)[1]["findings"]:
+            found["checks"] = "b" * 64
+
+    edit(after, only_newer)
+    delete_evidence(after)
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert f"{AFTER}/5-main/2 has no result from the checks that both runs have" in out
+    assert f"    {BEFORE}: 2 pass\n    {AFTER}: 1 not run" in out and f"{BEFORE}/5-main" not in out
+    assert "1 pass" in out and code == 0
+
+
+@pytest.mark.parametrize(("shown", "code", "said"), [
+    ((_record.OTHER, _record.OTHER), 2, "the model that a session of 5-main named"),
+    ((_record.SAME, _record.OTHER), 2, "the model that a session of 5-main named"),
+    ((_record.NOT_SHOWN, _record.NOT_SHOWN), 0, "Warning: the model is unverified for 5-main"),
+])
+def test_a_model_nobody_can_name_is_not_taken_for_the_same_one(
+    here: Saved, shown: tuple[str, str], code: int, said: str) -> None:
+    """(C28)"""
+    for name, model in zip((BEFORE, AFTER), shown, strict=True):
+        edit(here.run(name, "good"), lambda record, model=model: attempts(record)[0].update(model_shown=model))
+    ended, out = here.says("compare", BEFORE, AFTER)
+    assert ended == code and said in out
+
+
+def test_setups_are_compared_without_the_evidence(here: Saved) -> None:
+    """(C28)"""
+    for name, start in ((BEFORE, "3" * 64), (AFTER, "9" * 64)):
+        delete_evidence(here.run(name, "good", start=start))
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 2 and "the starting repository of 5-main" in out
+
+
+def test_another_claude_code_version_is_a_warning_in_two_records(here: Saved) -> None:
+    """(A7)"""
+    for name, version in ((BEFORE, "2.1.259"), (AFTER, "2.2.0")):
+        delete_evidence(here.run(name, "good", claude_version=f"{version} (Claude Code)"))
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 0 and "Warning: the Claude Code versions differ: 2.1.259, and 2.2.0" in out

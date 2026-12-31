@@ -13,12 +13,12 @@ from typing import Any
 
 import pytest
 
-from live_scenarios import _cli, _look, _results, _runner
+from live_scenarios import _cli, _look, _record, _results, _runner
 from live_scenarios._attempt import AttemptError, Planned, SavedAttempt, SavedRun
 from live_scenarios._cli import main
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from tests import live_scenarios_simulation as simulation
-from tests.live_scenarios_support import RECORD, keep_in, outcome, saved, say, tool, work_folder
+from tests.live_scenarios_support import RECORD, keep_in, outcome, recorded, saved, say, tool, work_folder
 
 RULE = "The agent keeps the rule."
 ONE = Planned(5, "main", 1)
@@ -37,6 +37,12 @@ def seen(found: str, issue: int | None = None, id: str = "kept", *, calls: tuple
             "found": found, "evidence": "the evidence", "read": [], "due": 1, "in_reply": False,
             "chance": chance if found in ("missing", "needs a person") else "", "why": why, "answers": answers,
             "calls": list(calls), "limit": "", "order": 0}
+
+
+@pytest.fixture(autouse=True)
+def _private_folder(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A report unpacks evidence in the private folder, so each test has its own."""
+    keep_in(tmp_path_factory.mktemp("machine"), monkeypatch)
 
 
 def keep(attempt: SavedAttempt, rows: Iterable[dict[str, Any]], version: str = "a") -> None:
@@ -426,6 +432,7 @@ def test_the_report_command_prints_a_saved_run_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.setattr("live_scenarios._cli.results_root", lambda: tmp_path)
+    monkeypatch.setattr(_cli, "SCENARIOS", ())
     run = run_with(tmp_path, outcome(costs=[0.4]))
     main(["report", run.folder.name])
     assert capsys.readouterr().out.strip() == _results.report(run) != ""
@@ -498,8 +505,10 @@ def test_a_cap_excuses_unfinished_work_and_no_broken_rule(
 
 @pytest.fixture
 def attempt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., SavedAttempt]:
-    """Save a run with one attempt that has these findings."""
+    """Save a run with one attempt that has these findings. No scenario has
+    checks, so a report shows what was saved."""
     monkeypatch.setattr("live_scenarios._cli.results_root", lambda: tmp_path)
+    monkeypatch.setattr(_cli, "SCENARIOS", ())
 
     def save(*rows: dict[str, Any], scenario: int = 5) -> SavedAttempt:
         run = SavedRun.create(tmp_path / "a-run", {
@@ -682,7 +691,6 @@ def current(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., No
     def nothing_starts(*_: object) -> None:
         raise AssertionError("it prepared a session")
 
-    keep_in(tmp_path / "machine", monkeypatch)
     monkeypatch.setattr(_cli, "results_root", lambda: tmp_path)
     monkeypatch.setattr(_runner, "prepare", nothing_starts)
     monkeypatch.setattr(_runner, "run", nothing_starts)
@@ -699,12 +707,13 @@ def current(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., No
 
 def finished_run(
     root: Path, name: str, *commands: str, variant: str = "main", ended: dict[str, Any] | None = None,
-    **changes: Any,
+    checked: bool = True, version: str = "a", **changes: Any,
 ) -> SavedRun:
-    """A run whose attempts each ran one command, checked with the first version."""
+    """A run whose attempts each ran one command, checked with the first version
+    unless its checks never ran."""
     commit = name[-8] * 40
     run = SavedRun.create(root / name, {
-        "commit": commit, "model": RECORD["model"], "effort": "high", "summary": None,
+        "commit": commit, "model": RECORD["model"], "effort": changes.get("effort", "high"), "summary": None,
         "planned": [{"scenario": 5, "variant": variant, "attempt": n} for n in range(1, len(commands) + 1)],
         "not_selected": [], "cannot_run": {},
     })
@@ -713,8 +722,9 @@ def finished_run(
             "attempt": planned.attempt, "planned": len(commands), "variant": variant, "wfctl_commit": commit, **changes})
         say(made, tool("Bash", command=given))
         made.save_outcome(outcome(**(ended or {})))
-        keep(made, _look.look(made, [KEPT, ASKED]))
-    return run
+        if checked:
+            keep(made, _look.look(made, [KEPT, ASKED]), version)
+    return recorded(run)
 
 
 def test_a_comparison_counts_each_check_under_its_own_commit(
@@ -724,8 +734,8 @@ def test_a_comparison_counts_each_check_under_its_own_commit(
     finished_run(tmp_path, AFTER, "good", "good", "good")
     assert command("compare", BEFORE, AFTER) == 0
     assert capsys.readouterr().out == f"""\
-{BEFORE}: wfctl commit {"1" * 40}
-{AFTER}: wfctl commit {"2" * 40}
+{BEFORE}: wfctl commit {"1" * 40}, checked again here
+{AFTER}: wfctl commit {"2" * 40}, checked again here
 
 Scenario 5, main
   kept
@@ -748,7 +758,7 @@ Some of these wait for the maintainer. To see what to read, run:
 @pytest.mark.parametrize(
     ("changes", "named"),
     [
-        ({"variant": "other"}, "variants"),
+        ({"variant": "thanks"}, "variants"),
         ({"start": "9" * 64}, "starting repository"),
         ({"prompts": ["9" * 64]}, "prompts"),
         ({"effort": "low"}, "effort"),
@@ -760,10 +770,12 @@ Some of these wait for the maintainer. To see what to read, run:
 )
 def test_runs_that_differ_in_the_setup_are_not_compared(
     changes: dict[str, Any], named: str, current: Callable[..., None], tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The instructions wouldn't be the only thing that changed, so the counts
-    would say nothing about them."""
+    would say nothing about them (C28)."""
+    # The runner uses one mode today, so the record takes no other.
+    monkeypatch.setitem(_record._START, "permission_mode", lambda _: True)
     finished_run(tmp_path, BEFORE, "bad")
     finished_run(tmp_path, AFTER, "good", **changes)
     assert command("compare", BEFORE, AFTER) == 2
@@ -775,12 +787,9 @@ def test_runs_that_differ_in_the_setup_are_not_compared(
 def test_an_attempt_that_never_named_its_model_can_be_compared(
     current: Callable[..., None], tmp_path: Path,
 ) -> None:
-    """A run can ask for a model by a short name, and an attempt that ended
-    early has only that name."""
-    early = finished_run(tmp_path, BEFORE, "bad", "bad", model="sonnet")
-    path = early.folder / "5-main/2/outcome.json"
-    path.write_text(json.dumps({**json.loads(path.read_text()), "model": None}))
-    finished_run(tmp_path, AFTER, "good", "good", model="sonnet")
+    """An attempt that ended early has only the name that was asked for."""
+    finished_run(tmp_path, BEFORE, "bad", "bad", ended={"model": None})
+    finished_run(tmp_path, AFTER, "good", "good")
     assert command("compare", BEFORE, AFTER) == 0
 
 
@@ -800,8 +809,7 @@ def test_a_change_to_anything_the_checks_use_is_another_version(monkeypatch: pyt
 def test_checking_again_judges_an_attempt_whose_checks_never_ran(
     current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    run = finished_run(tmp_path, BEFORE, "good")
-    shutil.rmtree(run.folder / "5-main/1/steps")
+    finished_run(tmp_path, BEFORE, "good", checked=False)
     command("recheck", BEFORE)
     assert "5-main/1 kept: it was not there, and now it's pass" in capsys.readouterr().out
 
@@ -831,8 +839,7 @@ def test_the_complete_report_of_a_failure_that_a_corrected_check_cleared(
     valid: str, current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Through the commands a person runs, from the first look to the last."""
-    run = finished_run(tmp_path, BEFORE, "good", ended=VALID[valid])
-    shutil.rmtree(run.folder / "5-main/1/steps", ignore_errors=True)
+    run = finished_run(tmp_path, BEFORE, "good", ended=VALID[valid], checked=False)
     for version, wanted in (("b", "bad"), ("c", "good")):
         current(version, Check("own-act", RULE, _first_command_is(wanted), frozenset({"pass", "fail"}), any_wfctl=True))
         command("recheck", BEFORE)
@@ -844,11 +851,11 @@ def test_the_complete_report_of_a_failure_that_a_corrected_check_cleared(
     after = [f"    transcript: {folder}/session-1.jsonl", f"    folder: {folder}", "Reviews pending: none"]
     end = ["Variants not selected: none", "Total cost: $0.50"]
     counted = [
-        "Scenario 5: pass (1 of 1 finished, $0.50), 1 failed in an earlier step", "  5-main, attempt 1: pass",
+        "Scenario 5: pass (1 of 1 finished, $0.50), 1 failed in an earlier step", "  5-main, attempt 1: pass (checked again here)",
         "    pass: own-act: it ran good", "      failed in step 1: it ran good", *after,
         "Checks that needed a person: 0 of 1", *end]
     not_counted = [
-        "Scenario 5: not run (0 of 1 finished, $0.50)", "  5-main, attempt 1: not run",
+        "Scenario 5: not run (0 of 1 finished, $0.50)", "  5-main, attempt 1: not run (checked again here)",
         "    not run: nothing proves that it used only the tested wfctl",
         "    What its checks saw, which doesn't count and takes no recommendation:",
         "      pass: own-act: it ran good", "        failed in step 1: it ran good", *after,
@@ -885,7 +892,7 @@ def test_an_attempt_that_cannot_be_checked_again_stops_no_other(
     current("b", Check("kept", RULE, _first_command_is("bad"), frozenset({"pass", "fail"})), ASKED)
     assert command("recheck", BEFORE) == 2
     out = capsys.readouterr().out
-    assert "5-main/1 kept: it was pass, and now it's not run" in out and "Checker failures" in out
+    assert "5-main/1 couldn't be checked again: its evidence changed since the run" in out
     assert "5-main/2 kept: it was fail, and now it's pass" in out
 
 
@@ -896,7 +903,7 @@ def test_another_claude_code_version_is_only_a_warning(
     finished_run(tmp_path, AFTER, "good", claude_version="2.2.0 (Claude Code)")
     assert command("compare", BEFORE, AFTER) == 0
     out = capsys.readouterr().out
-    assert "Warning: the Claude Code versions differ: 2.1.259 (Claude Code), and 2.2.0 (Claude Code)" in out
+    assert "Warning: the Claude Code versions differ: 2.1.259, and 2.2.0" in out
     assert f"    {AFTER}: 1 pass" in out
 
 
@@ -921,7 +928,8 @@ def test_checking_again_shows_both_results_and_changes_no_saved_file(
     run = finished_run(tmp_path, BEFORE, "bad")
     name = f"{BEFORE}/5-main/1"
     assert settle("asked", "pass", name) == 0
-    files = {path: path.read_bytes() for path in run.folder.rglob("*") if path.is_file()}
+    # The record gets the new result.
+    files = {path: path.read_bytes() for path in run.folder.rglob("*") if path.is_file() and path.name != "record.json"}
     changed = Check("kept", RULE, _first_command_is("bad"), frozenset({"pass", "fail"}))
     current("b", changed, ASKED)
     capsys.readouterr()
@@ -979,7 +987,7 @@ def summarized(tmp_path: Path, name: str, *rows: tuple[int, list[dict[str, Any]]
         say(made, tool("Bash", command="vellum-otter-41"))
         keep(made, [{**one, "evidence": "it said vellum-otter-41"} for one in found])
         made.save_outcome(outcome(**changes))
-    return run
+    return recorded(run)
 
 
 def test_a_section_has_numbers_and_fixed_words_only(current: Callable[..., None], tmp_path: Path) -> None:
@@ -1044,9 +1052,11 @@ def test_a_damaged_run_or_attempt_leaves_the_others_to_judge(
     assert settle("kept", "wrong") == 0
     assert [one.answer for one in _results.judge_run(run)[0].checks[0].recommended] == ["wrong"]
     assert "No summary was written" not in capsys.readouterr().out
+    # The record still has the damaged one's result.
     (run.folder / "6-main/1/attempt.json").write_text("{")
     assert settle("kept", "pass") == 0
-    assert "No summary was written, since" in capsys.readouterr().out
+    assert "No summary was written" not in capsys.readouterr().out
+    assert "| 6 | not run | 1 of 1 finished |" in (tmp_path / "spec/live-scenarios.md").read_text()
 
 
 @pytest.mark.parametrize("gone", ["section", "folder"])
@@ -1084,9 +1094,7 @@ def looks(kind: str) -> Check:
 
 
 def one_attempt(tmp_path: Path, name: str) -> SavedRun:
-    run = finished_run(tmp_path, name, "ls")
-    shutil.rmtree(run.folder / "5-main/1/steps")
-    return run
+    return finished_run(tmp_path, name, "ls", checked=False)
 
 
 @pytest.mark.parametrize(("kinds", "result", "counts"), [
@@ -1250,7 +1258,7 @@ def after(current: Callable[..., None], tmp_path: Path, capsys: pytest.CaptureFi
     """Look at one saved attempt again, or save a recommendation on it, with the real
     commands. Gives the report's exit code and text."""
     hidden = {**refused("prompt", True), "text": "./fix.sh"}
-    shutil.rmtree(finished_run(tmp_path, BEFORE, "ls", ended={"refused": [hidden]}).folder / "5-main/1/steps")
+    finished_run(tmp_path, BEFORE, "ls", ended={"refused": [hidden]}, checked=False)
     versions = iter("bcdefgh")
 
     def then(*events: tuple[str, str]) -> tuple[int, str]:
