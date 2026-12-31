@@ -236,6 +236,11 @@ def _from_records(records, shared: bool, merge: dict) -> dict:  # type: ignore[n
     material = [f for f in findings if f.get("severity") in MATERIAL]
     later = [f for f in material if first[f["group"]] is not None and f["run"] > first[f["group"]]]
 
+    # A repeat is any completed run of a group after its first on the branch.
+    repeats = {g: sorted(r["run"] for r in done if r["group"] == g)[1:] for g in PANEL}
+    raised = {(f["group"], f["run"]) for f in material}
+    fixed = {(f["group"], f["run"]) for f in material if f.get("disposition") == "applied"}
+
     started = [when(r["started"]) for r in by_kind["review-run"] if r["group"] in PANEL and r.get("started")]
     ended = [when(r["completed"]) for r in by_kind["review-run"] if r["group"] in PANEL and r.get("completed")]
     begin = min((when(c["ts"]) for c in calls), default=None)
@@ -277,6 +282,9 @@ def _from_records(records, shared: bool, merge: dict) -> dict:  # type: ignore[n
         "runs_unfinished": len(runs) - len(done),
         "runs_no_material": sum(1 for r in done if not any(
             f["group"] == r["group"] and f["run"] == r["run"] for f in material)),
+        "repeat_runs": {g: len(repeats[g]) for g in PANEL},
+        "repeat_runs_material": {g: sum((g, n) in raised for n in repeats[g]) for g in PANEL},
+        "repeat_runs_fixed": {g: sum((g, n) in fixed for n in repeats[g]) for g in PANEL},
         "reviewers_per_run": statistics.median([len(r["reviewers"]) for r in done]) if done else None,
         "plan_rounds": sum(r["review"] == "plan-review" for r in summary["rounds"]),
         "testing_rounds": sum(r["review"] == "testing-review" for r in summary["rounds"]),
@@ -363,6 +371,10 @@ def _thousands(amount: float | None) -> float | None:
     return None if amount is None else amount / 1000
 
 
+def _across(rows: list[dict], field: str, group: str) -> int:
+    return sum(r[field][group] for r in rows)
+
+
 def _spread(found: list) -> str:
     found = sorted(x for x in found if x is not None)
     if not found:
@@ -407,6 +419,9 @@ def _tables(name: str, project: dict, rows: list[dict], since: str) -> str:
     runs = sum(sum(r["runs_completed"].values()) for r in final)
     lines += [f"- Panel runs completed: {runs}, of which {sum(r['runs_no_material'] for r in final)} "
               "raised no new material finding",
+              *(f"- Repeat {g} runs: {_across(final, 'repeat_runs', g)}, of which "
+                f"{_across(final, 'repeat_runs_material', g)} raised a new material finding and "
+                f"{_across(final, 'repeat_runs_fixed', g)} led to a fix for one" for g in PANEL),
               f"- Panel runs never completed: {sum(r['runs_unfinished'] for r in final)}",
               f"- Verify runs that failed: {sum(r['verify_failed'] for r in final)} of "
               f"{sum(r['verify_full'] + r['verify_light'] for r in final)}",
