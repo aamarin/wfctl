@@ -1728,8 +1728,9 @@ class RequiredReviewerMissing(ReviewError):
         steps = [f"{override} {model} -c 0 -b"]
         # wfctl refuses an override that leaves a group with no reviewers, so
         # the replacement joins first. Until the second command runs, the group
-        # holds both models, and the two have to fit its limit.
-        if not any(r["state"] == "expected" for r in reviewers):
+        # holds both models, and the two have to fit its limit. Another model
+        # that's missing too still keeps the group from being empty.
+        if len(mine) == len(reviewers):
             room = _review_config.MAX_COUNT - len(reviewers)
             steps.insert(0, f"{override} {_review_config.CLAUDE} -c {min(len(mine), room)} -b")
             if not room:
