@@ -159,8 +159,8 @@ says what each part holds.
 
       `wfctl review start` reads the trunk's name the same way, and refuses
       when it can't. Look it up yourself all the same, since an older wfctl
-      used the branch's own setting there. A reviewer shouldn't take the location of
-      the bar from the branch it's judging.
+      used the branch's own setting there. A reviewer shouldn't take the
+      location of the bar from the branch it's judging.
 
       If the remote can't be reached, or a fetch fails, such as in a
       read-only sandbox, use the first of `refs/remotes/origin/main`,

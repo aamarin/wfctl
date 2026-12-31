@@ -212,10 +212,9 @@ change the model on your own. Pass each `⚠` override line on to the user too,
 since an override can mean a smaller panel than the repository asked for.
 
 Launch one reviewer per id `review start` printed, and give each one only four
-values: its id, the path on the `run:` line, the reports folder, and the value on
-the `rubric:` line. Don't give
-a reviewer a commit range or a trunk branch to build one from. `run.json`
-already holds the commits, and a range built with `git diff` or `git log`
+values: its id, the path on the `run:` line, the reports folder, and the value
+on the `rubric:` line. Don't give a reviewer a commit range or a trunk branch to
+build one from. `run.json` already holds the commits, and a range built with `git diff` or `git log`
 includes merge commits and the commits a merge brought in from the trunk, which
 wfctl leaves out.
 
@@ -233,8 +232,8 @@ Every dispatch instruction carries these seven:
   with the files it links to. Don't look for the group's skill anywhere else,
   since the branch can edit the worktree's copy. If the line gives
   `<plugin>:<skill>` instead of a path, load that skill from the plugin by its
-  full name. Don't
-  invoke a Skill named `code-review`, or a Skill with any group's skill name.
+  full name. Don't invoke a Skill named `code-review`, or a Skill with any
+  group's skill name.
   The path matters because a host can ship its own command under the same
   name, and a reviewer that uses the Skill tool gets the host's command
   instead of this rubric. Claude Code's built-in `/code-review` is a different
