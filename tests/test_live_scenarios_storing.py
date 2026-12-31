@@ -5,8 +5,8 @@ Every session is the stand-in `claude`, and every login is made up.
 from __future__ import annotations
 
 import json
-import re
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -16,13 +16,13 @@ from typing import Any
 
 import pytest
 
-from live_scenarios import _cli, _runner
+from live_scenarios import _cli, _record, _runner
 from live_scenarios._attempt import SavedAttempt
 from live_scenarios._login import claude_login_file, session_token
 from live_scenarios._model import Check, Finding, Session
 from live_scenarios.fixtures._repository import CommandFailed, Repository
 from tests.live_scenarios_support import (
-    SECRET, TWO, Run, build_small, isolate, made_up, scenario, set_up, turn, without_program,
+    SECRET, TWO, Run, build_small, isolate, keep_in, made_up, scenario, set_up, turn, without_program,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -202,6 +202,13 @@ if {step == "session"}:
     if step == "between sessions":
         real = _runner._save_state
         patch.setattr(_runner, "_save_state", lambda attempt, name, *rest: pause() if name == "after-1" else real(attempt, name, *rest))
+    if step == "setup":
+        patch.setattr(_runner, "prepare", pause)
+    if step == "the record":
+        # The new record is written beside the earlier one, which it's about to replace.
+        whole = Path.replace
+        patch.setattr(Path, "replace", lambda path, to: pause() if (
+            path.name == "record.json.partial" and '"finished": true' in path.read_text()) else whole(path, to))
     if step == "deletion":
         patch.setattr(_runner, "delete", pause)
     patch.setattr(_cli, "SCENARIOS", (scenario(5, *TWO, checks=(Check("made-up", "A rule.", reads, frozenset({"pass"})),)),))
@@ -226,10 +233,14 @@ def _running(folder: Path) -> list[str]:
     return [line for line in listed.splitlines() if str(folder / "temporary") in line and line.split()[1][0] != "Z"]
 
 
-@pytest.mark.parametrize("step", ["session", "between sessions", "a check", "deletion"])
-def test_a_killed_runner_leaves_the_evidence_and_no_program_or_login(tmp_path: Path, step: str) -> None:
+@pytest.mark.parametrize("step", ["session", "between sessions", "a check", "the record", "deletion"])
+def test_a_killed_runner_leaves_the_evidence_and_no_program_or_login(
+    tmp_path: Path, step: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
     """Nothing else would end the session, which goes on spending, or delete the
-    login. What the session said so far was paid for, so it stays (C21)."""
+    login. What the session said so far was paid for, so it stays (C21). A report
+    can't read the attempt as one that passed or cost nothing, unless its result
+    was recorded before the kill (C22, A1)."""
     runner = _start(tmp_path, step)
     assert _running(tmp_path) and list((tmp_path / "temporary").iterdir())
     runner.kill()
@@ -244,6 +255,34 @@ def test_a_killed_runner_leaves_the_evidence_and_no_program_or_login(tmp_path: P
     results = tmp_path / "state/wfctl-private/.live-scenarios/checkout"
     found = list(results.glob("*/5-main/1/session-1.jsonl"))
     assert len(found) == 1 and "a session said this" in found[0].read_text()
+
+    keep_in(tmp_path, monkeypatch)
+    monkeypatch.setattr(_record, "CHECKS", (*_record.CHECKS, "made-up"))
+    monkeypatch.setattr(_cli, "SCENARIOS", (scenario(5, *TWO),))
+    (kept,) = results.iterdir()
+    record = (kept / "record.json").read_bytes()
+    code = _cli.main(["report", kept.name])
+    out = capsys.readouterr().out
+    if step == "deletion":
+        assert code == 0 and "5-main, attempt 1: pass (checked again here)" in out and "Total cost: $0.50" in out
+        return
+    assert code == 2 and "attempt 1: not run" in out and "it started and never ended" in out
+    assert "Total cost: at least $0.00, with 1 unknown" in out
+    assert _cli.main(["recheck", kept.name]) == 2
+    assert (kept / "record.json").read_bytes() == record
+
+
+def test_a_runner_killed_during_setup_leaves_no_temporary_file(tmp_path: Path) -> None:
+    """Random kills found this, since the cleanup command used to start later."""
+    runner = _start(tmp_path, "setup")
+    assert list((tmp_path / "temporary").iterdir())
+    runner.kill()
+    runner.wait()
+    for _ in range(100):
+        if not list((tmp_path / "temporary").iterdir()):
+            break
+        time.sleep(0.1)
+    assert list((tmp_path / "temporary").iterdir()) == []
 
 
 def test_an_attempt_whose_evidence_is_gone_keeps_its_result(run: Run) -> None:
