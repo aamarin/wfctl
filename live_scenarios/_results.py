@@ -182,8 +182,8 @@ def _with_new(
         if not own or own[-1]["id"] != step["id"]:
             own.append({**step, "number": len(own) + 1, "unsaved": True})
         elif own[-1]["evidence"] == NO_QUOTE:
-            # The check just found the quote that the deleted file had.
-            own[-1] = {**one, **own[-1], **{name: one[name] for name in _QUOTED}}
+            # The check just found the quote that the deleted file had, so it's saved again.
+            own[-1] = {**step, **{name: own[-1][name] for name in ("number", "at", "order")}, "unsaved": True}
     return found
 
 
