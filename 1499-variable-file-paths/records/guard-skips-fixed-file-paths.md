@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: rejected
 diagram: data-flow
 governs: worktree-guard, evidence-and-derivation
 supersedes: guard-reads-fixed-file-names
@@ -208,3 +208,4 @@ is different, since the shell keeps it whatever the variable holds.
 ## Log
 
 - 2026-12-31  proposed    — #1499: the earlier rule let through commands its record didn't list, so the user chose a stricter one
+- 2026-12-31  rejected    — #1499: the second plan review found that this rule also let an approval command through, so the maintainer stopped the work. The guard is unchanged

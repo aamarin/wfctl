@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: retired
 diagram: data-flow
 governs: worktree-guard, evidence-and-derivation
 ---
@@ -172,3 +172,4 @@ is different, since the shell keeps it whatever the variable holds.
 
 - 2026-12-30  proposed    — #1499: the guard refused commands that list three files through a variable
 - 2026-12-30  accepted    — approved at the permission prompt · drawing drawings/guard-reads-fixed-file-names-data-flow.svg sha256:844aa1a6332e
+- 2026-12-31  retired     — #1499: the maintainer stopped the work before any code was written, after both plan reviews found a way past the rule. It never took effect and has no successor

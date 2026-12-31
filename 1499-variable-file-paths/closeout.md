@@ -60,7 +60,9 @@ Run these only with a stand-in for `wfctl`, never the real command.
 
 ## A slow check in today's code
 
-PR-013 found that the guard's `_word` function rereads the command for each path once a long list is allowed. A list of 100 paths takes about 0.01 s of CPU, 1,000 takes 0.8 s, and 2,000 takes 3.3 s. We measured it with the stricter rule on. The code is in today's guard, and nobody has filed it as an issue.
+PR-013 found that the guard's `_word` function rereads the command for each path once a long list is allowed. A list of 100 paths takes about 0.01 s of CPU, 1,000 takes 0.8 s, and 2,000 takes 3.3 s. We measured it with the stricter rule on.
+
+Today's guard has the same problem. We timed it on 2026-12-31, and 2,000 full paths in this worktree take about 17 s of CPU. 100 paths take under 0.1 s, so ordinary commands aren't affected. `research.md` section R6 has the figures. The maintainer decided on 2026-12-31 that it needs no issue of its own for now.
 
 ## Limits
 
@@ -76,7 +78,7 @@ PR-013 found that the guard's `_word` function rereads the command for each path
 | `spec.md`, `design.md`, `plan.md`, `research.md` | The stricter rule as planned |
 | `test-plan.md`, `testing-review.md` | The planned tests, and their review |
 | `plan-review.md`, `scans/plan-review.md`, `findings/` | Both reviews. The 11 findings from the second one stay open, since the work stopped. |
-| `records/` | Copies of both architecture records and their drawings, from commit 23886bdf |
+| `records/` | Copies of both architecture records and their drawings, from commit f134ba17. The first is retired and the second is rejected, and neither is on `main`. |
 | `design-checks/nested/` | The scripts for the stricter rule |
 | `design-checks/strict/`, and the scripts directly in `design-checks/` | The scripts for the earlier versions. Some need paths that no longer exist. |
 

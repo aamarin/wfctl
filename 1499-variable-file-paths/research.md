@@ -43,3 +43,19 @@
   4. The scoring script: `design-checks/nested/score_trial.py` in this branch's state folder.
 - **Rationale**: the baseline and the sets come from private sessions. `wfctl state-dir` prints this branch's state folder, and the other two sit beside it.
 - **Limit**: one baseline command names #1128's worktree, whose PR has merged. The measurement needs that worktree to exist, so take it before a cleanup removes it. If it's gone, the count from this worktree is one higher, and the PR says so.
+
+## R6. Long file lists slow today's guard
+
+The guard takes much longer on a very long list of files, because doubling the list takes about four times as long. The second plan review found this as PR-013, with the stricter rule on. We timed today's guard at 23886bdf on 2026-12-31, and it has the same problem without that rule:
+
+| Form of the path | 100 paths | 1,000 paths | 2,000 paths |
+| --- | --- | --- | --- |
+| Through a variable, such as `$K/f1.txt` | 0.03 s | 0.94 s | 3.59 s |
+| Relative | 0.01 s | 1.14 s | 4.09 s |
+| Full path outside any worktree | 0.03 s | 1.56 s | 7.37 s |
+| Full path in the agent's own worktree | 0.06 s | 5.42 s | 17.08 s |
+
+- **Cause**: for each path, the `_word` function in `wfctl/guard/_guard.py` rereads the command from its start. `refusal` calls it once per path.
+- **Effect**: an agent waits longer before a command with thousands of paths runs. Ordinary commands are far shorter, so they aren't affected.
+- **Decision**: the maintainer decided on 2026-12-31 that this needs no issue of its own for now.
+- **Limits**: each figure is CPU time from a single run, on a machine that other sessions were using. We only gave the commands to the guard, and didn't run them. We didn't check what Claude Code does if the guard runs past the host's time limit for a hook.
