@@ -678,7 +678,7 @@ def test_a_saved_skill_can_be_copied_without_its_evidence(tmp_path: Path) -> Non
 
     guide = GUIDE.read_text(encoding="utf-8")
     given = re.findall(r"~/(\.local/share/[^\s`]+?)[.,]?(?=[\s`]|$)", guide)
-    assert len(given) == 3
+    assert len(given) == 4
     assert [path for path in given if not (tmp_path / path).exists()] == []
     [listed] = re.findall(r"^\| `([^`]+/SKILL\.md)` \|", guide, re.MULTILINE)
     [step] = [step for step in MAIN_STEPS if "doesn't exist yet" in step]

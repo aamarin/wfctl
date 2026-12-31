@@ -46,13 +46,46 @@ Your personal coding skill says which entries your history showed and which are 
 
 ## Give your personal coding skill to a coding agent
 
-Agents don't load it by themselves. Tell the agent where it is when you give it work:
+Agents don't load it by themselves. In Claude Code, you choose the sessions that have it.
+
+**Make two copies.** Claude Code loads the private copy and can edit it. The approved copy shows whether anything changed. Replace the dated folder with your own scan's:
+
+```bash
+mkdir -m 700 ~/coding-skill
+mkdir -p ~/coding-skill/approved/.claude/skills
+cp -r ~/.local/share/history-analysis/2027-01-15/personal-coding-skill ~/coding-skill/approved/.claude/skills/
+cp -r ~/coding-skill/approved ~/coding-skill/private
+```
+
+**Check the copies before each session.** Go on only if this prints `OK to start`:
+
+```bash
+test ! ~/coding-skill/approved -ef ~/coding-skill/private &&
+test -z "$(find ~/coding-skill/approved ~/coding-skill/private \( -type l -o -type f -links +1 \))" &&
+diff -r --no-dereference ~/coding-skill/approved ~/coding-skill/private && echo "OK to start"
+```
+
+It confirms that the copies are separate and have the same content. It can't notice a change made during a session.
+
+**Start Claude Code in your project with the private copy:**
+
+```bash
+claude --add-dir ~/coding-skill/private
+```
+
+If Claude Code asks whether to trust the folder, pick "Yes, add it". "No, start without it" is selected at first, so pressing Enter right away leaves the skill out. Then type `/personal-coding-skill` before you design, write, or refactor code, and again after `/clear` or a restart.
+
+To work without the skill, start Claude Code without `--add-dir`.
+
+If you approve a new version, or the check doesn't print `OK to start`, delete `~/coding-skill` and make both copies again. Never copy anything back from the private copy, since an agent can write there.
+
+**For another agent,** tell it where the file is when you give it work:
 
 ```text
 Follow the preferences in <path to SKILL.md> where they apply.
 ```
 
-Give it only `SKILL.md`. It doesn't need the evidence file.
+Give an agent only `SKILL.md`. It doesn't need the evidence file.
 
 ## Correct your personal coding skill
 
@@ -69,7 +102,7 @@ To find `<number>`, open the evidence file and look for the decision under "Deci
 
 The agent takes out every entry that rested on that decision right away. It then asks whether it can read your repositories again, so it can check the decisions that are left. An entry comes back only after you approve its text.
 
-If you copied `SKILL.md` somewhere else, replace that copy, or delete it if the agent deleted the file. Agents that read the old copy still follow the entry that was taken out.
+If you made the two copies for Claude Code, delete `~/coding-skill` and make them again. If you copied `SKILL.md` anywhere else, replace that copy. If the agent deleted the file, only delete the copies. Agents that read the old copy still follow the entry that was taken out.
 
 ## Limits
 
