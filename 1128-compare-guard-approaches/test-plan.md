@@ -113,4 +113,4 @@ The first assessment found 5 gaps, TR-001 to TR-005, after the comparisons had r
 
 ## Implementation
 
-Pending: implementation hasn't started.
+The second PR adds one research file and one release note, so it has no cases to write. The code review group confirmed the exemption at 01980963, and the maintainer confirms it at the PR.
