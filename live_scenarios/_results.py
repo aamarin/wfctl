@@ -852,18 +852,37 @@ def _versions(run: SavedRun, name: str) -> dict[str, tuple[int, str]]:
                 looked[one["checks"]] = max(looked.get(one["checks"], ""), one["looked_at"])
         for version, at in looked.items():
             attempts, last = found.get(version, (0, ""))
-            found[version] = attempts + 1, max(last, at)
+            # Nothing counts an invalid attempt, so it has no say in the version.
+            found[version] = (attempts, last) if attempt["invalid"] else (attempts + 1, max(last, at))
     return found
 
 
 def _shared_version(runs: Sequence[SavedRun], name: str) -> str | None:
     """The version of the checks that gave a variant results in the most attempts,
-    among those that every one of these runs has. The newest one counts only
-    between equals. It can have seen fewer attempts than an older one, and a
-    failure in one it never saw would drop out."""
+    among those that every one of these runs has, and the newest between equals.
+    Any one version can miss what another found, so `_uncounted` names that."""
     given = [_versions(run, name) for run in runs]
     return max(set(given[0]).intersection(*given[1:]), default=None, key=lambda one: (
-        sum(own[one][0] for own in given), max(own[one][1] for own in given)))
+        sum(own[one][0] for own in given), max(own[one][1] for own in given), one))
+
+
+def _uncounted(
+    run: SavedRun, name: str, counted: Iterable[AttemptResult], newest: Iterable[AttemptResult], checks: str,
+) -> Iterator[tuple[str, bool]]:
+    """What a report of this run shows for a variant and its counts don't, and
+    whether each one is a failure that still stands."""
+    for result, last in zip(counted, newest, strict=True):
+        where = f"  {run.folder.name}/{name}/{result.planned.attempt}"
+        if result.recorded and not result.observed:
+            failed = ", and it failed with other checks" if last.result in (FAIL, KNOWN) else ""
+            yield f"{where} has no result from the checks that {checks}{failed}", last.result == FAIL
+            continue
+        shown = {one.id: one.result for one in (*result.checks, *result.gone)}
+        for one in (*last.checks, *last.gone):
+            if one.result != shown.get(one.id):
+                cleared = one.result == PASS and shown.get(one.id) in (FAIL, KNOWN)
+                yield (f"{where} {one.id}: the counts leave out its newest result, {one.result}, since other checks gave it"
+                       + (". It cleared the failure that they show" if cleared else ""), one.result == FAIL)
 
 
 def _sources(results: Iterable[AttemptResult]) -> str:
@@ -878,7 +897,9 @@ def _sources(results: Iterable[AttemptResult]) -> str:
 
 def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
     """How often each check passed in two runs that share a setup, and the exit
-    code. Each variant is counted with the same version of the checks in both, so
+    code: 2 if the counts can't be relied on, 1 if a failure still stands, and 0
+    otherwise. A failure that a report of either run shows is always counted or
+    named here. Each variant is counted with the same version of the checks in both, so
     a check that changed between them can't look like an agent that did. That's
     today's version if the variant still has checks and all its evidence is here,
     and one that both have for it if not. Variants are settled one at a
@@ -888,12 +909,15 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
     here = {name for name, both in counted.items() if name in current and all(_all_here(own) for own in both)}
     versions = {name: version for name in names if name not in here and (version := _shared_version(runs, name))}
     left_out = [name for name in names if name not in here and name not in versions]
-    now = []
+    now, latest = [], []
     for at, run in enumerate(runs):
         # What isn't compared still needs one version for all of a run's attempts.
         own = {name: version for name in left_out if not (name in current and _all_here(counted[name][at]))
                and (version := _shared_version([run], name))}
-        now.append(_by_variant(judge_run(run, current, versions=versions | own)))
+        used = versions | own
+        latest.append(_by_variant(judge_run(run, current)))
+        then = _by_variant(judge_run(run, versions=used)) if used else {}
+        now.append({name: then[name] if name in used else own_latest for name, own_latest in latest[at].items()})
     saved = [_by_variant(judge_run(run)) for run in runs]
     sources = [{name: _sources(own[name]) for name in names} for own in now]
     # One label is enough for a run whose variants all have the same one.
@@ -903,10 +927,12 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
         label = max(source.values()) if same else ""
         lines.append(f"{run.folder.name}: wfctl commit {run.record['commit']}" + (f", {label}" if label else ""))
     lines += _warnings(runs)
-    lines += [f"  {run.folder.name}/{name}/{result.planned.attempt} has no result from the checks that both runs have"
-              + (", and it failed with the ones it had" if had.result in (FAIL, KNOWN) else "")
-              for run, own, then in zip(runs, now, saved, strict=True) for name in versions
-              for result, had in zip(own[name], then[name], strict=True) if result.recorded and not result.observed]
+    uncounted = [one for run, own, newest in zip(runs, now, latest, strict=True) for name in names if name not in here
+                 for one in _uncounted(run, name, own[name], newest[name], "both runs have" if name in versions else "its counts use")]
+    lines += [line for line, _ in uncounted]
+    unreliable = any(failed for _, failed in uncounted)
+    if unreliable:
+        lines.append("The counts leave out a failure, so this comparison isn't reliable.")
     broken, pending = [], set()
     for name in names:
         if name in left_out:
@@ -938,7 +964,9 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
     if pending:
         lines += ["", "Some of these wait for the maintainer. To see what to read, run:",
                   *(f"  uv run python -m live_scenarios recheck {run.folder.name}" for run in runs if run.folder.name in pending)]
-    return "\n".join(_printed(lines)), 2 if broken or left_out else 0
+    unknown = any(run.record.get("unknown") for run in runs)
+    failed = any(result.result == FAIL for own in latest for results in own.values() for result in results)
+    return "\n".join(_printed(lines)), 2 if broken or left_out or unreliable or unknown else 1 if failed else 0
 
 
 def _every_check(runs: Iterable[Mapping[str, Sequence[AttemptResult]]], name: str) -> Iterable[CheckResult]:
