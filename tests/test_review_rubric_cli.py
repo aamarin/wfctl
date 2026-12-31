@@ -385,7 +385,8 @@ def test_a_path_that_isnt_a_link_to_a_skill_is_left_alone(tmp_path: Path, repo: 
     example too, since telling one from a link is what went wrong before."""
     text = (
         "Paths: ../../docs/rules.md, ../drawings/, .agents/skills/<skill>, .agents/skills/, "
-        "/home/me/app/.agents/skills/not-a-skill/SKILL.md, and ../shared/rules.md.\n"
+        "/home/me/app/.agents/skills/not-a-skill/SKILL.md, ../shared/rules.md, and "
+        "[docs](../../docs/more.md).\n"
     )
     track(tmp_path, repo, {
         SKILL: text, "code-review/references/more.md": "Run ../scripts/check.sh.\n",
@@ -395,7 +396,8 @@ def test_a_path_that_isnt_a_link_to_a_skill_is_left_alone(tmp_path: Path, repo: 
 
     assert copied(start(), SKILL) == (
         "Paths: ../../docs/rules.md, ../drawings/, ../<skill>, .agents/skills/, "
-        "/home/me/app/../not-a-skill/SKILL.md, and ../shared/rules.md.\n"
+        "/home/me/app/../not-a-skill/SKILL.md, ../shared/rules.md, and "
+        "[docs](../../docs/more.md).\n"
     )
 
 
