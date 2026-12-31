@@ -345,7 +345,8 @@ def _keep(
         reason = _record.NOT_WRITTEN
     except Exception:
         reason = _record.BROKE_OFF
-    cost = _total(costs)
+    # As the report shows it, where a cost the record can't hold is unknown.
+    cost = _total(_record.rounded(costs))
     spent = "unknown" if cost is None else f"${cost:.2f}"
     if reason is not None:
         say(f"{name} doesn't count: {_results.NOT_WHOLE[reason]}. Cost: {spent}. What was saved is in {folder}")
@@ -379,7 +380,9 @@ def _save_start(one: Prepared, planned: Planned, run: SavedRun) -> str | None:
         _record.save(run.folder, _record.started(
             _recorded(run), planned, at=_record_time(), start=one.start, prompts=_hash_of(given["prompts"]),
             allow=_hash_of(given["allow"]), instructions=instructions, permission_mode=PERMISSION_MODE))
-    except (OSError, AttemptError, _record.RecordRefused):
+    except _record.RecordRefused as refused:
+        return str(refused)
+    except (OSError, AttemptError):
         return f"{run.folder / 'record.json'} can't be written"
     return None
 
