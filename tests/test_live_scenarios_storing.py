@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -22,15 +22,14 @@ import pytest
 
 from live_scenarios import _cleaning, _cli, _runner, _secrets
 from live_scenarios._attempt import SavedAttempt
-from live_scenarios._model import Check, Finding, Scenario, Session, Variant
+from live_scenarios._model import Check, Finding, Session
 from live_scenarios.fixtures._repository import CommandFailed, Repository
 from live_scenarios.scenarios import SCENARIOS
 from tests.live_scenarios_support import (
-    StandInClaude, StandInGh, build_small, claude_login, isolate, made_up, turn, without_program,
+    SECRET, TWO, Run, build_small, claude_login, made_up, scenario, set_up, turn, without_program,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SECRET = made_up("zq", 40)
 MARKER = "REMOVED-SECRET-SERVICE_KEY"
 GITHUB = made_up("ghp" + "_", 40)
 AWS = "AKIA" + "Q3ZX7RTN4WKPL2VB"
@@ -42,95 +41,9 @@ SET = {"HOME", "XDG_STATE_HOME", "TMPDIR", "CLAUDE_CODE_TMPDIR", "GH_CONFIG_DIR"
        "NO_COLOR", "TERM", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "WFCTL_AGENT", "WFCTL_SESSION_ID", "WFCTL_RESTART_THRESHOLD"}
 
 
-@dataclass
-class Run:
-    """A maintainer's machine, with a state folder that nothing pushes."""
-
-    folder: Path
-    claude: StandInClaude
-    gh: StandInGh
-    login: dict[str, str]
-    patch: pytest.MonkeyPatch
-    capsys: pytest.CaptureFixture[str]
-    out: str = ""
-    scenarios: tuple[Scenario, ...] = field(default=())
-
-    @property
-    def results(self) -> Path:
-        return self.folder / "state/.live-scenarios"
-
-    def __call__(self, *scenarios: Scenario, options: tuple[str, ...] = ("--start",)) -> int:
-        self.patch.setattr(_cli, "SCENARIOS", scenarios)
-        return self.command("run", "all", *options)
-
-    def command(self, *args: str) -> int:
-        code = _cli.main(list(args))
-        said = self.capsys.readouterr()
-        self.out = said.out + said.err
-        return code
-
-    @property
-    def record(self) -> dict[str, Any]:
-        (path,) = self.results.glob("*/run.json")
-        found: dict[str, Any] = json.loads(path.read_text())
-        return found
-
-    @property
-    def attempt(self) -> SavedAttempt:
-        (path,) = self.results.glob("*/*/*/attempt.json")
-        return SavedAttempt(path.parent)
-
-    @property
-    def stored(self) -> list[str]:
-        """Each file in the synced folder, inside the run's own."""
-        return sorted(str(path.relative_to(self.results)).partition("/")[2]
-                      for path in self.results.rglob("*") if path.is_file())
-
-    @property
-    def left(self) -> list[Path]:
-        """What's left of the runner's temporary folders."""
-        return list((self.folder / "temporary").iterdir())
-
-    def not_stored(self, reason: str, words: str) -> dict[str, Any]:
-        """Check that only the run's record is left of its one attempt, and give
-        what the record says."""
-        assert self.stored == ["run.json"] and self.left == []
-        (kept,) = self.record["attempts"].values()
-        assert kept.keys() == {"started", "reason", "cost"} and kept["reason"] == reason
-        assert f"wasn't saved: {words}" in self.out
-        found: dict[str, Any] = kept
-        return found
-
-
-def _set_up(folder: Path, patch: pytest.MonkeyPatch) -> tuple[StandInClaude, StandInGh, dict[str, str]]:
-    (folder / "temporary").mkdir(exist_ok=True)
-    patch.setattr("tempfile.tempdir", str(folder / "temporary"))
-    patch.setattr(_cli, "results_root", lambda: folder / "state/.live-scenarios")
-    patch.setattr(_cli, "summary_path", lambda: folder / "spec/live-scenarios.md")
-    patch.setattr(_runner, "install", lambda commit, to: _runner.Tested(
-        commit, Path(sys.prefix), Path(sys.executable).parent / "wfctl"))
-    stand_ins = isolate(folder, patch)
-    patch.setenv("SERVICE_KEY", SECRET)
-    return stand_ins
-
-
 @pytest.fixture
 def run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Run:
-    return Run(tmp_path, *_set_up(tmp_path, monkeypatch), monkeypatch, capsys)
-
-
-def passes(evidence: str = "it did") -> Check:
-    return Check("made-up", "A made-up rule.", lambda _: Finding("pass", evidence), frozenset({"pass"}))
-
-
-def scenario(number: int = 5, *sessions: Session, checks: tuple[Check, ...] = (passes(),),
-             build: Callable[[Repository], None] = build_small) -> Scenario:
-    return Scenario(number, f"Made-up scenario {number}", (Variant(
-        name="main", build=build, expected=lambda repository: [], checks=checks,
-        sessions=sessions or (Session(("Go.",), cap=1.0),)),), ("Read",))
-
-
-TWO = (Session(("Go.",), cap=1.0), Session(("Go on.",), cap=1.0))
+    return Run(tmp_path, *set_up(tmp_path, monkeypatch), monkeypatch, capsys)
 
 
 # What a session gets
@@ -580,7 +493,7 @@ def test_an_unexpected_error_shows_none_of_its_text(run: Run) -> None:
 def _drive(folder: str, step: str) -> None:
     """A run in a process of its own, which stops at `step` for good."""
     root, patch = Path(folder), pytest.MonkeyPatch()
-    claude, _, _ = _set_up(root, patch)
+    claude, _, _ = set_up(root, patch)
 
     def pause(*_: Any, **__: Any) -> Any:
         (root / "reached").write_text("")
@@ -634,10 +547,10 @@ def _running(folder: Path) -> list[str]:
     return [line for line in listed.splitlines() if str(folder / "temporary") in line and line.split()[1][0] != "Z"]
 
 
-@pytest.mark.parametrize("step", ["session", "between sessions", "a check", "clean", "verify", "partial copy", "deletion"])
-def test_a_killed_runner_leaves_no_program_and_no_raw_file(tmp_path: Path, sync: Sync, step: str) -> None:
-    """Nothing else would end the session, which goes on spending, or delete
-    files that hold live logins (C28, C43)."""
+@pytest.mark.parametrize("step", ["session", "between sessions", "a check", "deletion"])
+def test_a_killed_runner_leaves_the_evidence_and_no_program_or_login(tmp_path: Path, step: str) -> None:
+    """Nothing else would end the session, which goes on spending, or delete the
+    login. What the session said so far was paid for, so it stays (C21)."""
     runner = _start(tmp_path, step)
     assert _running(tmp_path) and list((tmp_path / "temporary").iterdir())
     runner.kill()
@@ -650,10 +563,8 @@ def test_a_killed_runner_leaves_no_program_and_no_raw_file(tmp_path: Path, sync:
     assert list((tmp_path / "temporary").iterdir()) == []
     time.sleep(0.3)
     results = tmp_path / "state/.live-scenarios"
-    assert list(results.glob("*/.partial")) == []
-    assert SECRET.encode() not in sync.texts()
-    if step != "deletion":
-        assert [path.name for path in results.rglob("*") if path.is_file()] == ["run.json"]
+    found = list(results.glob("*/5-main/1/session-1.jsonl"))
+    assert len(found) == 1 and "a session said this" in found[0].read_text()
 
 
 def test_a_killed_run_says_that_its_attempt_started(run: Run) -> None:

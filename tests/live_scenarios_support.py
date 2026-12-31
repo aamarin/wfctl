@@ -9,15 +9,18 @@ import string
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from contextlib import suppress
+from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from live_scenarios import _cli, _runner
 from live_scenarios._attempt import SavedAttempt
+from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios._secrets import _SECRET_NAME
 from live_scenarios.fixtures._repository import Repository
 
@@ -361,3 +364,93 @@ def _build(repository: Repository) -> None:
     repository.begin({"README.md": "# ledger\n"}, BRANCH)
     repository.add_issue(9001, "Export transactions to CSV", "Users need a spreadsheet.")
     repository.write(f"specs/{BRANCH}/plan.md", "# Plan\n")
+
+
+SECRET = made_up("zq", 40)
+
+
+@dataclass
+class Run:
+    """A maintainer's machine, with a state folder that nothing pushes."""
+
+    folder: Path
+    claude: StandInClaude
+    gh: StandInGh
+    login: dict[str, str]
+    patch: pytest.MonkeyPatch
+    capsys: pytest.CaptureFixture[str]
+    out: str = ""
+    scenarios: tuple[Scenario, ...] = field(default=())
+
+    @property
+    def results(self) -> Path:
+        return self.folder / "state/.live-scenarios"
+
+    def __call__(self, *scenarios: Scenario, options: tuple[str, ...] = ("--start",)) -> int:
+        self.patch.setattr(_cli, "SCENARIOS", scenarios)
+        return self.command("run", "all", *options)
+
+    def command(self, *args: str) -> int:
+        code = _cli.main(list(args))
+        said = self.capsys.readouterr()
+        self.out = said.out + said.err
+        return code
+
+    @property
+    def record(self) -> dict[str, Any]:
+        (path,) = self.results.glob("*/run.json")
+        found: dict[str, Any] = json.loads(path.read_text())
+        return found
+
+    @property
+    def attempt(self) -> SavedAttempt:
+        found = list(self.results.glob("*/*/*/attempt.json"))
+        assert len(found) == 1, self.out
+        return SavedAttempt(found[0].parent)
+
+    @property
+    def stored(self) -> list[str]:
+        """Each file in the synced folder, inside the run's own."""
+        return sorted(str(path.relative_to(self.results)).partition("/")[2]
+                      for path in self.results.rglob("*") if path.is_file())
+
+    @property
+    def left(self) -> list[Path]:
+        """What's left of the runner's temporary folders."""
+        return list((self.folder / "temporary").iterdir())
+
+    def not_stored(self, reason: str, words: str) -> dict[str, Any]:
+        """Check that only the run's record is left of its one attempt, and give
+        what the record says."""
+        assert self.stored == ["run.json"] and self.left == []
+        (kept,) = self.record["attempts"].values()
+        assert kept.keys() == {"started", "reason", "cost"} and kept["reason"] == reason
+        assert f"wasn't saved: {words}" in self.out
+        found: dict[str, Any] = kept
+        return found
+
+
+def set_up(folder: Path, patch: pytest.MonkeyPatch) -> tuple[StandInClaude, StandInGh, dict[str, str]]:
+    (folder / "temporary").mkdir(exist_ok=True)
+    patch.setattr("tempfile.tempdir", str(folder / "temporary"))
+    patch.setattr(_cli, "results_root", lambda: folder / "state/.live-scenarios")
+    patch.setattr(_cli, "summary_path", lambda: folder / "spec/live-scenarios.md")
+    patch.setattr(_runner, "install", lambda commit, to: _runner.Tested(
+        commit, Path(sys.prefix), Path(sys.executable).parent / "wfctl"))
+    stand_ins = isolate(folder, patch)
+    patch.setenv("SERVICE_KEY", SECRET)
+    return stand_ins
+
+
+def passes(evidence: str = "it did") -> Check:
+    return Check("made-up", "A made-up rule.", lambda _: Finding("pass", evidence), frozenset({"pass"}))
+
+
+def scenario(number: int = 5, *sessions: Session, checks: tuple[Check, ...] = (passes(),),
+             build: Callable[[Repository], None] = build_small) -> Scenario:
+    return Scenario(number, f"Made-up scenario {number}", (Variant(
+        name="main", build=build, expected=lambda repository: [], checks=checks,
+        sessions=sessions or (Session(("Go.",), cap=1.0),)),), ("Read",))
+
+
+TWO = (Session(("Go.",), cap=1.0), Session(("Go on.",), cap=1.0))
