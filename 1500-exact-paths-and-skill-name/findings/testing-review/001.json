@@ -1,0 +1,59 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-31T18:04:21Z",
+  "reports": {
+    "testing-review.md": "a147a355709b8b15a03281a81073848ceac3588bc8c59e8f02dec1d190f97ead"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/001/TR-001",
+      "finding": "TR-001",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "test",
+        "ref": "tests/test_history_analysis.py::test_only_a_file_that_never_existed_gives_an_empty_answer"
+      },
+      "commits": [
+        "f3ea690fa163fd96c8382f2b7df87e7f4d70a8af"
+      ],
+      "material": "yes",
+      "material_of": "d0b176e2fa60b28f442dbc9d9db1f018c042c6df"
+    },
+    {
+      "id": "testing-review.md/001/TR-002",
+      "finding": "TR-002",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "test",
+        "ref": "tests/test_history_analysis.py::test_a_saved_skill_can_be_copied_without_its_evidence"
+      },
+      "commits": [
+        "f3ea690fa163fd96c8382f2b7df87e7f4d70a8af"
+      ],
+      "material": "yes",
+      "material_of": "7128b35b2407efdf90e906caab6942263fd13a55"
+    },
+    {
+      "id": "testing-review.md/001/TR-003",
+      "finding": "TR-003",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "1d155735c6360cb6715eb1d1e087df73492ac25a"
+    },
+    {
+      "id": "testing-review.md/001/TR-004",
+      "finding": "TR-004",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "c94ae04b5cd5cb916de0ac4a9e98aa2819040ed7"
+    }
+  ]
+}

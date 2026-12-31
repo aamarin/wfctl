@@ -1,0 +1,87 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 2,
+  "recorded_at": "2026-12-31T18:17:52Z",
+  "reports": {
+    "testing-review.md": "2e7d47ea5b430be25fd2e5f6432d7c7b5d92e4dce00b8e2d177be678ac8d6eb5"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/002/TR-001",
+      "finding": "TR-001",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-001"
+    },
+    {
+      "id": "testing-review.md/002/TR-002",
+      "finding": "TR-002",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-002"
+    },
+    {
+      "id": "testing-review.md/002/TR-003",
+      "finding": "TR-003",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-003"
+    },
+    {
+      "id": "testing-review.md/002/TR-004",
+      "finding": "TR-004",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-004"
+    },
+    {
+      "id": "testing-review.md/002/TR-005",
+      "finding": "TR-005",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "test",
+        "ref": "tests/test_history_analysis.py::test_a_correction_mentions_copies_when_it_takes_an_entry_out"
+      },
+      "commits": [
+        "e15288e32e7da82004df1d564fe58e72396b57a6"
+      ],
+      "material": "yes",
+      "material_of": "f3562f1a3e52497a35c5eb10463c85415e133916"
+    },
+    {
+      "id": "testing-review.md/002/TR-006",
+      "finding": "TR-006",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "test",
+        "ref": "tests/test_history_analysis.py::test_a_correction_mentions_copies_when_it_takes_an_entry_out"
+      },
+      "commits": [
+        "e15288e32e7da82004df1d564fe58e72396b57a6"
+      ],
+      "material": "no",
+      "material_of": "0b3f4468bf16387bf8c4303a7acdefda1727e94a"
+    },
+    {
+      "id": "testing-review.md/002/TR-007",
+      "finding": "TR-007",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "exceptions/spec.md"
+      },
+      "commits": [
+        "e15288e32e7da82004df1d564fe58e72396b57a6"
+      ],
+      "material": "no",
+      "material_of": "45929e90726031e9e39bd5ddfed8fa4c95e5c019"
+    }
+  ]
+}
