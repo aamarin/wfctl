@@ -20,6 +20,7 @@ from tests.history_analysis_example import (
     COMMON,
     DISTINCTIVE,
     EXPECTED,
+    MAIN_STEPS,
     PATTERNS,
     PROGRAMS,
     Example,
@@ -30,6 +31,7 @@ from tests.history_analysis_example import (
 
 REPOSITORY = Path(__file__).resolve().parent.parent
 SKILL = REPOSITORY / "history_analysis" / "SKILL.md"
+GUIDE = REPOSITORY / "history_analysis" / "README.md"
 RULES = REPOSITORY / "docs" / "architecture" / "scans" / "1371-evaluation.md"
 
 
@@ -521,6 +523,115 @@ def test_a_file_name_selects_only_that_file(tmp_path: Path) -> None:
     for path, name in [*((name, name) for name in names), ("folder", "folder/b.txt")]:
         assert reader.log("--format=%s", path=path).splitlines() == ["Change them all", f"Add {name}"], path
         assert reader.show(everything, "--format=", "--name-only", path=path).splitlines() == [name], path
+
+
+def test_a_shell_that_changes_how_git_reads_paths_does_not_stop_a_read(tmp_path: Path) -> None:
+    """Git refuses `--literal-pathspecs` when either variable is on, and exits
+    with an error for every read that names a path. An agent would have listed
+    commits it can read as unreadable."""
+    git(tmp_path, "init", "-q", "-b", "main")
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+    for name in ("a[1].txt", "a1.txt", "A[1].txt"):
+        (tmp_path / name).write_text(f"{name}\n", encoding="utf-8")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "Add three files", env=who)
+    commit = git(tmp_path, "rev-parse", "HEAD").strip()
+
+    refused, read = [], []
+    for names in (("GIT_GLOB_PATHSPECS",), ("GIT_ICASE_PATHSPECS",), ("GIT_GLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")):
+        reader = Reader(tmp_path, dict.fromkeys(names, "1"))
+        for way in (reader.log, lambda *options, path: reader.show(commit, *options, path=path)):
+            try:
+                read.append(way("--format=", "--name-only", path="a[1].txt").split())
+            except RuntimeError as error:
+                refused.append((names, str(error).strip()))
+    assert refused == []
+    assert read == [["a[1].txt"]] * 6, "the variables still don't change which file a name selects"
+
+
+def test_only_a_file_that_never_existed_gives_an_empty_answer(tmp_path: Path) -> None:
+    """An agent that looked for a formatter's settings with `'*.toml'` got no
+    output and no error, and could take the formatter's choices for the
+    developer's own. An exact name gave the same empty answer when a merge had
+    dropped the file, unless `log` also had `-m`."""
+    git(tmp_path, "init", "-q", "-b", "main")
+    who = {f"GIT_{role}_{part}": "ines@example.test" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+
+    def commit(subject: str, **files: str | None) -> None:
+        for name, text in files.items():
+            path = tmp_path / name.replace("_", ".")
+            path.unlink() if text is None else path.write_text(text, encoding="utf-8")
+        git(tmp_path, "add", "-A")
+        git(tmp_path, "commit", "-q", "-m", subject, env=who)
+
+    commit("Start", CONTRIBUTING_md="Use short names.\n", ruff_toml="line-length = 90\n")
+    commit("Delete the settings", ruff_toml=None)
+    git(tmp_path, "checkout", "-q", "-b", "side")
+    commit("Try another formatter", black_toml="line-length = 80\n")
+    commit("Give up on it", black_toml=None)
+    git(tmp_path, "checkout", "-q", "main")
+    commit("Go on", notes_txt="later\n")
+    git(tmp_path, "merge", "-q", "--no-edit", "side", env=who)
+    git(tmp_path, "branch", "-q", "-d", "side")
+
+    reader = Reader(tmp_path)
+    names = set(reader.log("--format=", "-m", "--name-only").split())
+    assert names == {"CONTRIBUTING.md", "ruff.toml", "black.toml", "notes.txt"}
+    for pattern in ("*.toml", "CONTRIBUTING*"):
+        assert reader.log("-m", path=pattern) == "", "a pattern finds nothing and reports no error"
+    assert all(reader.log("-m", path=name) for name in names)
+    assert reader.log("-m", path="setup.cfg") == ""
+    assert reader.log(path="black.toml") == "", "`-m` is what finds a file that a merge dropped"
+
+
+def test_the_check_for_git_variables_comes_before_any_question() -> None:
+    """The check once ran in step 2. A developer whose shell had `GIT_DIR` set
+    answered every question in step 1, and then had to start over."""
+    page = SKILL.read_text(encoding="utf-8")
+    assert page.index(_page_block("env |")) < page.index("\n## Step 1. ")
+
+
+def _saves(home: Path) -> Path:
+    """Save a file in `home` with the page's own commands, and return it."""
+    page = SKILL.read_text(encoding="utf-8")
+    [folders] = [block for block in re.findall(r"^```bash\n(.*?)^```$", page, re.MULTILINE | re.DOTALL) if "mkdir -m 700" in block]
+    [copy] = [block for block in re.findall(r"^ +```bash\n(.*?)^ +```$", page, re.MULTILINE | re.DOTALL) if "SKILL.md" in block]
+    env = os.environ | {"HOME": str(home)}
+    subprocess.run(["bash", "-ec", folders], env=env, check=True)
+    [evidence] = home.rglob("evidence")
+    (evidence / "draft.md").write_text(re.findall(r"^```markdown\n(---\n.*?)^```$", page, re.MULTILINE | re.DOTALL)[0], encoding="utf-8")
+    (evidence / "evidence.md").write_text("private\n", encoding="utf-8")
+    subprocess.run(["bash", "-ec", copy], env=env, check=True)
+    [saved] = home.rglob("SKILL.md")
+    return saved
+
+
+def test_a_saved_skill_can_be_copied_without_its_evidence(tmp_path: Path) -> None:
+    """Some agents load a skill only when its folder has the skill's name, so a
+    developer copies the folder and not the file. The evidence names colleagues
+    and private projects, and it has to stay behind."""
+    saved = _saves(tmp_path)
+    [name] = re.findall(r"^name: (.+)$", saved.read_text(encoding="utf-8"), re.MULTILINE)
+    assert saved.parent.name == name == "personal-coding-skill"
+    assert [path.name for path in saved.parent.iterdir()] == ["SKILL.md"]
+    assert saved.parent.parent.stat().st_mode & 0o777 == 0o700, "only the developer's account can open it"
+
+    guide = GUIDE.read_text(encoding="utf-8")
+    given = re.findall(r"~/(\.local/share/[^\s`]+?)[.,]?(?=[\s`]|$)", guide)
+    assert len(given) == 3
+    assert [path for path in given if not (tmp_path / path).exists()] == []
+    [listed] = re.findall(r"^\| `([^`]+/SKILL\.md)` \|", guide, re.MULTILINE)
+    [step] = [step for step in MAIN_STEPS if "doesn't exist yet" in step]
+    [checked] = re.findall(r"\S+/SKILL\.md", step)
+    assert {listed, checked} == {str(saved.relative_to(saved.parent.parent))}, "a check for another path always passes"
+
+
+@pytest.mark.parametrize("page", [SKILL, GUIDE], ids=lambda page: page.name)
+def test_the_pages_use_one_name_for_what_a_scan_writes(page: Path) -> None:
+    """The file was once called a coding profile, and readers took that for
+    something other than a skill. The page also gives the saved file its name
+    and heading, so an old word here ends up in a developer's own file."""
+    assert re.findall(r"(?i).*profile.*", page.read_text(encoding="utf-8")) == []
 
 
 def test_every_name_in_the_history_is_searched_for(tmp_path: Path) -> None:
