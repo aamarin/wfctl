@@ -480,6 +480,41 @@ def test_a_token_is_found_anywhere_in_a_long_encoded_line(lead: str) -> None:
     assert set(tokens) - {secret.value for secret in search([encoded])} == set()
 
 
+# These rules match only when a space, a quote, or the end follows the token.
+_LETTERS = made_up("", 200)
+ENDED = {
+    "npm": "npm" + "_" + _LETTERS[:36].lower(), "Stripe": "sk" + "_live_" + _LETTERS[:24],
+    "Anthropic": "sk-ant-" + "api03-" + _LETTERS[:93] + "AA", "Hugging Face": "hf" + "_" + re.sub("[0-9]", "q", _LETTERS[:34]),
+    "OpenAI": "sk-" + _LETTERS[:20] + "T3Blbk" + "FJ" + _LETTERS[20:40],
+}
+
+
+@pytest.mark.parametrize("text", [
+    "https://user:{}@host/repo", "Client({}) failed", "it tried {}, then stopped", "The value is {}.", "It is **{}** here", "It is _{}_ here",
+    "<b>{}</b>", "https://host/x?t={}&y=1", "A=1\0T={}\0B=2\0", "[{}]", "{}: refused", "{}|x", "{}é", "{}/x", "{}",
+])
+@pytest.mark.parametrize("token", ENDED.values(), ids=ENDED)
+def test_a_token_is_found_whatever_comes_after_it(token: str, text: str) -> None:
+    """gitleaks missed 32 of 50 tokens with a sign such as `@` or a comma after
+    them, and the search still counted as clean."""
+    found = search([text.format(token)])
+    assert token not in Known(found).remove(text.format(token))[0]
+
+
+def test_each_token_is_reported_once() -> None:
+    """The search gives gitleaks each long word a second time, on its own line."""
+    assert [secret.value for secret in search([f"use {GITHUB} and {ENDED['npm']} here"])].count(GITHUB) == 1
+
+
+@pytest.mark.parametrize("start", ["", "An ordinary first line.\n"], ids=["at once", "after a line"])
+def test_no_place_for_an_archives_mark_turns_the_search_off(start: str) -> None:
+    """gitleaks takes a text with `ustar` at byte 257 for an archive, skips all
+    of it, and calls the search finished."""
+    for before in range(200, 262):
+        text = start.ljust(before, "x") + f"ustar\nuse {GITHUB}\n"
+        assert [secret.value for secret in search([text])] == [GITHUB], before
+
+
 @pytest.mark.parametrize("start", ["MZ ", "%PDF-1.7 ", "BZh "])
 def test_text_that_starts_like_a_program_is_searched_too(start: str) -> None:
     """gitleaks skips all its input when the first bytes look like a file
@@ -560,6 +595,8 @@ def test_nothing_around_the_runner_can_hide_a_token(
     pytest.param("print('[{\"RuleID\": \"x\", \"Sec')", id="is cut off"),
     pytest.param("print('{}')", id="gives no list"),
     pytest.param("print('[{\"RuleID\": \"x\"}]')", id="gives a finding with no value"),
+    pytest.param("print('[]')", id="skips the text"),
+    pytest.param("print('[{\"RuleID\": \"x\", \"Secret\": \"another-value\"}]')", id="reports only something else"),
     pytest.param("time.sleep(60)", id="never answers"),
     pytest.param(None, id="is missing"),
 ])
@@ -578,3 +615,34 @@ def test_a_search_that_did_not_finish_is_never_an_empty_answer(
     with pytest.raises(SearchFailed) as raised:
         search([LOGIN])
     assert LOGIN not in str(raised.value)
+
+
+def _scanner(folder: Path, monkeypatch: pytest.MonkeyPatch, change: str) -> None:
+    """Put a program in front of gitleaks that changes what it reads or reports."""
+    real, program = shutil.which("gitleaks"), folder / "gitleaks"
+    program.write_text(
+        f"#!{sys.executable}\nimport json, subprocess, sys\ndata = sys.stdin.buffer.read()\nkept = lambda one: True\n{change}\n"
+        f"ran = subprocess.run([{real!r}, *sys.argv[1:]], input=data, capture_output=True, check=True)\n"
+        "print(json.dumps([one for one in json.loads(ran.stdout) if kept(one)]))\n")
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
+
+
+@pytest.mark.parametrize("change", [
+    "data = data[:len(data) // 2]", "data = b'x' * 257 + b'ustar' + data", "data = b''",
+], ids=["reads half", "takes it for an archive", "reads nothing"])
+def test_a_skipped_text_is_a_failed_search(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str) -> None:
+    """gitleaks exits 0 and reports nothing for a text it skipped, the same as
+    for a clean one. A made-up token at the end tells the two apart."""
+    assert search(["ordinary text"]) == []
+    _scanner(tmp_path, monkeypatch, change)
+    with pytest.raises(SearchFailed):
+        search(["ordinary text"])
+
+
+def test_a_finished_search_can_still_miss_a_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The made-up token shows only that gitleaks read to the end. So a finished
+    search never replaces the exact search for the values the runner knows."""
+    _scanner(tmp_path, monkeypatch, "kept = lambda one: one['Secret'] != " + repr(GITHUB))
+    assert search([f"use {GITHUB}"]) == []
+    assert search(["use q7Zx2RtN9wKpL4vBu1Hs"]) == []

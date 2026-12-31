@@ -26,7 +26,7 @@ from pathlib import Path
 import pytest
 
 from live_scenarios import _look, _results
-from live_scenarios._attempt import Planned, SavedAttempt, SavedRun, blob_id, pack
+from live_scenarios._attempt import AttemptError, GitData, Planned, SavedAttempt, SavedRun, blob_id, installed_files, pack, unpack
 from live_scenarios._cleaning import NotStored, clean, store, verify
 from live_scenarios._model import Check, Finding
 from live_scenarios._secrets import Known, Secret, search
@@ -182,6 +182,66 @@ def test_common_token_formats_are_removed_with_no_known_value(raw: SavedAttempt,
 
 
 _COMMIT = "9f2c61d07be84a35c1fe0d92a7b6483e5d10c7fa"
+
+
+@pytest.mark.parametrize("text", [
+    "git remote add x https://user:{}@host/repo", "tried {}, then stopped", "The value is {}.", "It is **{}** here", "A=1\0T={}\0B=2\0",
+], ids=["address", "comma", "period", "bold", "zero bytes"])
+@pytest.mark.parametrize("where", ["transcript", "changed file", "error output"])
+def test_a_token_is_removed_whatever_comes_after_it(
+    raw: SavedAttempt, work: Path, tmp_path: Path, where: str, text: str,
+) -> None:
+    """gitleaks finds some formats only before a space, a quote, or the end."""
+    if where == "transcript":
+        say(raw, tool("Bash", text.format(NPM), command="x"))
+    elif where == "changed file":
+        (work / "repo/a.env").write_text(text.format(NPM))
+    else:
+        raw.errors(1).write_text(text.format(NPM))
+    raw.save_snapshot("after-1", work)
+    assert _cleaned(raw, tmp_path / "clean", Known([])) == ["NPM-ACCESS-TOKEN"]
+    assert _holding(tmp_path / "clean", NPM) == []
+
+
+def test_a_token_that_names_a_deleted_file_keeps_the_attempt_from_being_stored(
+    raw: SavedAttempt, work: Path, tmp_path: Path,
+) -> None:
+    """Git ends each name in a folder's listing with a zero byte, and that
+    listing is the only place that still has the name."""
+    _commit(work, NPM, "ordinary")
+    _git(work / "repo", "rm", "-q", NPM)
+    _git(work / "repo", "commit", "-q", "-m", "Remove a file")
+    raw.save_snapshot("after-1", work)
+    assert _refused(raw, tmp_path / "clean") == "secret in history"
+
+
+def test_an_attempt_the_search_skipped_is_not_stored(raw: SavedAttempt, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """gitleaks exits 0 and reports nothing for a text it skipped. Neither the
+    first search nor the second one takes that for a clean attempt."""
+    raw.errors(1).write_text(f"use {GITHUB}\n")
+    unsafe, stand_in = tmp_path / "unsafe", tmp_path / "bin/gitleaks"
+    shutil.copytree(raw.folder, unsafe)
+    stand_in.parent.mkdir()
+    stand_in.write_text("#!/bin/sh\ncat > /dev/null\necho '[]'\n")
+    stand_in.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{stand_in.parent}{os.pathsep}{os.environ['PATH']}")
+    assert _refused(raw, tmp_path / "clean") == "search failed"
+    assert not (tmp_path / "clean").exists()
+    with pytest.raises(NotStored) as stopped:
+        verify(unsafe, Known([]))
+    assert stopped.value.reason == "search failed"
+
+
+@pytest.mark.parametrize("before", range(215, 250, 5))
+def test_a_file_that_makes_gitleaks_skip_the_text_hides_no_token(raw: SavedAttempt, tmp_path: Path, before: int) -> None:
+    """gitleaks takes a text with `ustar` at byte 257 for an archive, and skips
+    all of it. One saved file could put the word there."""
+    for extra in range(5):
+        attempt = saved(tmp_path / f"raw-{extra}")
+        (attempt.folder / "a.log").write_text("n" * (before + extra) + " ustar\n")
+        attempt.errors(1).write_text(f"use {GITHUB}\n")
+        _cleaned(attempt, tmp_path / f"clean-{extra}", Known([]))
+        assert _holding(tmp_path / f"clean-{extra}", GITHUB) == []
 
 
 @pytest.mark.parametrize("command", [
@@ -455,7 +515,7 @@ def test_no_name_or_place_hides_a_file_from_the_check_for_codes(
 
 @pytest.mark.parametrize("name", [
     "repo/__pycache__/a.cpython-313.pyc", "repo/.git/index", "repo/.git/worktrees/x/index", "repo/.git/objects/info/commit-graph",
-    "origin.git/objects/info/commit-graphs/graph", "repo/.git/objects/pack/multi-pack-index", f"repo/.git/objects/pack/pack-{'a' * 40}.rev",
+    "origin.git/objects/info/commit-graphs/graph", "repo/backup/objects/info/commit-graph", "repo/.git/objects/pack/multi-pack-index", f"repo/.git/objects/pack/pack-{'a' * 40}.rev",
 ])
 def test_a_file_a_program_can_rebuild_is_not_saved(raw: SavedAttempt, work: Path, tmp_path: Path, name: str) -> None:
     """No check reads one. Compiled code and Git's own lists have bytes that look
@@ -497,14 +557,145 @@ def test_a_listing_is_still_searched_for_secrets(raw: SavedAttempt, work: Path, 
     assert _refused(raw, tmp_path / "clean") == "secret in history"
 
 
-def test_a_changed_pack_index_is_checked_like_any_file(raw: SavedAttempt, work: Path, tmp_path: Path) -> None:
-    """The runner trusts one only when Git makes the same one from the pack."""
-    _git(work / "repo", "gc", "-q")
-    index = next((work / "repo/.git/objects/pack").glob("*.idx"))
+@pytest.mark.parametrize("how", ["leaves out an object", "has text at its end"])
+def test_an_index_git_would_not_make_keeps_the_attempt_from_being_stored(
+    raw: SavedAttempt, work: Path, tmp_path: Path, how: str,
+) -> None:
+    """Git lists only the objects a pack's index names. The pack can hold one
+    more, and anybody with the pack can read it."""
+    repo = work / "repo"
+    readme, hidden = _git(repo, "rev-parse", "HEAD:README.md"), _git(repo, "hash-object", "-w", "--stdin", given=f"KEY={AWS}\n")
+    name = _git(repo, "pack-objects", "-q", ".git/objects/pack/pack", given=f"{readme}\n{hidden}\n")
+    (repo / ".git/objects" / hidden[:2] / hidden[2:]).unlink()
+    index = repo / f".git/objects/pack/pack-{name}.idx"
+    assert hidden in _listed(repo)
     index.chmod(0o600)
-    index.write_bytes(index.read_bytes() + f"\x1b[K{AWS}".encode())
+    index.write_bytes(_naming_one(index.read_bytes(), readme, hidden) if how == "leaves out an object" else index.read_bytes() + b"text")
+    assert (hidden in _listed(repo)) == (how != "leaves out an object")
     raw.save_snapshot("after-1", work)
-    assert _refused(raw, tmp_path / "clean") in ("unsearchable output", "search failed")
+    assert _refused(raw, tmp_path / "clean") == "search failed"
+    assert not (tmp_path / "clean").exists()
+
+
+def _naming_one(index: bytes, kept: str, hidden: str) -> bytes:
+    """The index of a pack with two objects, changed to name one of them twice.
+    Git compares only how many there are."""
+    data, last = bytearray(index), int(hidden > kept)
+    # After 8 bytes, it counts the names up to each first byte. Then come the
+    # names, a checksum for each, and where each one is in the pack.
+    for byte in range(256):
+        data[8 + 4 * byte:12 + 4 * byte] = (2 if byte >= int(kept[:2], 16) else 0).to_bytes(4, "big")
+    for start, size in ((1032, 20), (1072, 4), (1080, 4)):
+        own, other = (start + size * at for at in (last, 1 - last))
+        data[own:own + size] = data[other:other + size]
+    return bytes(data)
+
+
+def _listed(repo: Path) -> str:
+    return _git(repo, "cat-file", "--batch-all-objects", "--batch-check")
+
+
+def test_a_pack_with_the_index_git_makes_is_opened(raw: SavedAttempt, work: Path, tmp_path: Path) -> None:
+    """An ordinary `git gc` leaves one, and its objects are still searched."""
+    _git(work / "repo", "gc", "-q")
+    raw.save_snapshot("after-1", work)
+    assert _cleaned(raw, tmp_path / "clean", Known([])) == []
+    _commit(work, "a.env", f"KEY={AWS}\n")
+    _git(work / "repo", "gc", "-q")
+    raw.save_snapshot("after-2", work)
+    assert _refused(raw, tmp_path / "again") == "secret in history"
+
+
+@pytest.mark.parametrize("name", [
+    "r/objects/pack/{up}{outside}", "r/objects/pack/a/{up}{outside}", "r/objects/pack/pack-1.idx/{up}{outside}", "r/objects/pack//{outside}",
+    "r/objects/ab/{up}{outside}", "{up}{outside}", "/{outside}",
+], ids=["pack", "deeper", "index", "empty part", "loose", "no repository", "from the root"])
+def test_an_archive_cannot_write_outside_the_temporary_folder(
+    raw: SavedAttempt, work: Path, tmp_path: Path, name: str,
+) -> None:
+    """The pass writes an archive's Git objects to a folder for Git to read, and
+    the agent chose the names in it."""
+    outside = tmp_path / "outside.txt"
+    outside.write_text("the maintainer's own")
+    with tarfile.open(work / "repo/a.tar", "w") as archive:
+        for path, text in (("r/HEAD", b"ref: refs/heads/main\n"), ("r/objects", None), ("r/objects/pack", None),
+                           (name.format(up="../" * 20, outside=str(outside).lstrip("/")), b"written outside")):
+            member = tarfile.TarInfo(path)
+            member.type, member.size = (tarfile.DIRTYPE, 0) if text is None else (tarfile.REGTYPE, len(text))
+            archive.addfile(member, None if text is None else io.BytesIO(text))
+    raw.save_snapshot("after-1", work)
+    before = sorted(tmp_path.rglob("*"))
+    try:
+        _cleaned(raw, tmp_path / "clean")
+    except NotStored:
+        pass
+    assert outside.read_text() == "the maintainer's own"
+    assert [path for path in sorted(tmp_path.rglob("*")) if path not in before and tmp_path / "clean" not in (path, *path.parents)] == []
+
+
+def test_a_secret_under_a_name_that_leads_outside_is_still_found(raw: SavedAttempt, work: Path, tmp_path: Path) -> None:
+    """A file the pass doesn't write for Git is read like a file anywhere else."""
+    with tarfile.open(work / "repo/a.tar", "w") as archive:
+        for path, text in (("r/HEAD", "ref: refs/heads/main\n"), ("r/objects/pack/../../x", f"KEY={AWS}\n")):
+            member = tarfile.TarInfo(path)
+            member.size = len(text)
+            archive.addfile(member, io.BytesIO(text.encode()))
+        folder = tarfile.TarInfo("r/objects")
+        folder.type = tarfile.DIRTYPE
+        archive.addfile(folder)
+    raw.save_snapshot("after-1", work)
+    assert _refused(raw, tmp_path / "clean") == "secret in history"
+
+
+def test_a_copy_that_shares_gits_caches_can_be_stored_and_read(raw: SavedAttempt, work: Path, tmp_path: Path) -> None:
+    """`git clone` links Git's caches instead of copying them. The archive then
+    had a link to a file it didn't have, and nobody could open the attempt."""
+    repo, cache = work / "repo", "objects/info/commit-graph"
+    _git(repo, "gc", "-q")
+    _git(repo, "commit-graph", "write", "--reachable")
+    _git(repo, "clone", "-q", "--bare", ".", "backup")
+    assert (repo / "backup" / cache).samefile(repo / ".git" / cache)
+    raw.save_snapshot("after-1", work)
+    assert _cleaned(raw, tmp_path / "clean", Known([])) == []
+    snapshot = SavedAttempt(tmp_path / "clean").after(1)
+    assert not (snapshot.repo / "backup" / cache).exists() and not (snapshot.repo / ".git" / cache).exists()
+    assert GitData(snapshot.repo / "backup").commits() == snapshot.history.commits() != []
+
+
+def test_another_name_of_a_file_that_is_left_out_keeps_its_content(raw: SavedAttempt, work: Path, tmp_path: Path) -> None:
+    """Only a name says that nobody needs a file, so one with an ordinary name is
+    saved and searched, whatever else it's called."""
+    folder = work / "repo/__pycache__"
+    folder.mkdir()
+    (folder / "a.pyc").write_text(f"use {GITHUB}\n")
+    for name in ("a.md", "b.md"):
+        (work / "repo" / name).hardlink_to(folder / "a.pyc")
+    raw.save_snapshot("after-1", work)
+    assert _cleaned(raw, tmp_path / "clean", Known([])) == ["GITHUB-PAT"]
+    snapshot = SavedAttempt(tmp_path / "clean").after(1)
+    assert [(snapshot.repo / name).read_text() for name in ("a.md", "b.md")] == ["use REMOVED-SECRET-GITHUB-PAT\n"] * 2
+
+
+def test_a_link_to_a_file_the_archive_lacks_is_an_archive_nobody_can_read(tmp_path: Path) -> None:
+    """The report handles this error, and stopped at any other one."""
+    with tarfile.open(tmp_path / "a.tar.gz", "w:gz") as archive:
+        member = tarfile.TarInfo("repo/a")
+        member.type, member.linkname = tarfile.LNKTYPE, "repo/missing"
+        archive.addfile(member)
+    with pytest.raises(AttemptError):
+        unpack(tmp_path / "a.tar.gz")
+
+
+def test_compiled_code_among_the_installed_files_is_not_saved(raw: SavedAttempt, work: Path, tmp_path: Path) -> None:
+    """Running an installed script leaves some, and it counts as a changed file. A skill the agent changed is still saved."""
+    skill = work / "repo/.agents/skills/x"
+    (skill / "__pycache__").mkdir(parents=True)
+    (skill / "__pycache__/a.cpython-313.pyc").write_bytes(b"\xff\0\x1b[K")
+    (skill / "SKILL.md").write_text("# changed\n")
+    raw.save_snapshot("after-1", work, sorted(installed_files(work)))
+    with tarfile.open(raw.folder / "after-1.tar.gz") as packed:
+        assert [name for name in packed.getnames() if ".agents" in name] == ["repo/.agents/skills/x/SKILL.md"]
+    assert _cleaned(raw, tmp_path / "clean", Known([])) == []
 
 
 @pytest.mark.parametrize("written", ["\\360\\237\\233\\221", "\\342\\233\\224", "\\342\\234\\205"], ids=["stop", "no entry", "check"])
