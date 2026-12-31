@@ -19,7 +19,7 @@ from typing import Any
 
 import pytest
 
-from live_scenarios import _cli, _runner, _storage
+from live_scenarios import _cli, _record, _runner, _storage
 from live_scenarios._attempt import SavedAttempt
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from live_scenarios.fixtures._repository import Repository
@@ -277,6 +277,8 @@ def claude_login(folder: Path, **more: Any) -> dict[str, str]:
     return values
 
 
+MADE_UP_CHECKS = ("asked", "breaks", "kept", "looks", "made-up", "new-name", "quotes")
+
 # A variable with a name like this can hold a login of whoever runs the tests.
 _SECRET_NAME = re.compile("TOKEN|KEY|SECRET|PASSW|PASSPHRASE|CREDENTIAL|AUTH|COOKIE", re.I)
 
@@ -284,6 +286,8 @@ _SECRET_NAME = re.compile("TOKEN|KEY|SECRET|PASSW|PASSPHRASE|CREDENTIAL|AUTH|COO
 def isolate(folder: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[StandInClaude, dict[str, str]]:
     """Give a run the stand-ins and a made-up login, and none of the logins of
     whoever runs the tests."""
+    # The record refuses a check that isn't listed, and these are the tests' own.
+    monkeypatch.setattr(_record, "CHECKS", (*_record.CHECKS, *MADE_UP_CHECKS))
     for name in list(os.environ):
         if _SECRET_NAME.search(name) or name.startswith(("CLAUDE", "GH_")):
             monkeypatch.delenv(name)
@@ -381,6 +385,17 @@ class Run:
         return found
 
     @property
+    def recorded(self) -> dict[str, dict[str, Any]]:
+        """What `record.json` says of each attempt that started, such as
+        `5-main/1`."""
+        (path,) = self.results.glob("*/run.json")
+        path = path.with_name("record.json")
+        assert path.exists(), "the run has no record"
+        record = _record.read(path.read_text())
+        return {f"{row['scenario']}-{row['variant']}/{one['attempt']}": one
+                for row in record["variants"] for one in row["attempts"]}
+
+    @property
     def attempt(self) -> SavedAttempt:
         found = list(self.results.glob("*/*/*/attempt.json"))
         assert len(found) == 1, self.out
@@ -394,11 +409,10 @@ class Run:
     def not_whole(self, reason: str, words: str) -> dict[str, Any]:
         """Check that the run says why its one attempt doesn't count, and give
         what its record says."""
-        (kept,) = self.record["attempts"].values()
-        assert kept.keys() == {"started", "reason", "cost"} and kept["reason"] == reason
+        (kept,) = self.recorded.values()
+        assert kept["reason"] == reason and kept["ended"]
         assert f"doesn't count: {words}" in self.out and self.left == []
-        found: dict[str, Any] = kept
-        return found
+        return kept
 
 
 def set_up(folder: Path, patch: pytest.MonkeyPatch) -> tuple[StandInClaude, dict[str, str]]:

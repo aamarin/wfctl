@@ -399,7 +399,7 @@ def test_a_message_is_not_sent_with_nothing_left_to_spend(
 
 @pytest.mark.parametrize(
     ("options", "model", "effort"),
-    [((), "claude-sonnet-5-6", "high"), (("--model", "another", "--effort", "low"), "another", "low")],
+    [((), "claude-sonnet-5-6", "high"), (("--model", "claude-another", "--effort", "low"), "claude-another", "low")],
 )
 def test_every_message_has_the_settings_a_run_promises(
     options: tuple[str, ...], model: str, effort: str, run: Callable[..., int],
@@ -2162,19 +2162,19 @@ NAMED: dict[str, Any] = {}
 
 def test_a_check_that_breaks_in_both_runs_is_never_silent(two: Callable[..., tuple[int, str]]) -> None:
     """The comparison printed nothing for it, and exited 0."""
-    code, out = two((finds("pass"), NAMED, "m"), (breaks(), NAMED, "m"))
+    code, out = two((finds("pass"), NAMED, "claude-m"), (breaks(), NAMED, "claude-m"))
     assert code == 2
     assert "made-up" in out and out.count("KeyError: 'entries'") == 2
 
 
 def test_a_comparison_still_counts_a_failure_whose_check_broke(two: Callable[..., tuple[int, str]]) -> None:
-    code, out = two((finds("fail"), NAMED, "m"), (breaks(), NAMED, "m"))
+    code, out = two((finds("fail"), NAMED, "claude-m"), (breaks(), NAMED, "claude-m"))
     assert code == 2
     assert "first: 1 fail" in out and "second: 1 not run (1 checker failure)" in out
 
 
 def test_a_recommendation_changes_no_comparison(two: Callable[..., tuple[int, str]], capsys: pytest.CaptureFixture[str]) -> None:
-    two((finds("needs a person"), NAMED, "m"), (finds("needs a person"), NAMED, "m"))
+    two((finds("needs a person"), NAMED, "claude-m"), (finds("needs a person"), NAMED, "claude-m"))
     _cli.main(["compare", "first", "second"])
     before = capsys.readouterr().out
     assert "first: 1 not run (1 review pending)" in before
@@ -2190,13 +2190,13 @@ def test_a_recommendation_changes_no_comparison(two: Callable[..., tuple[int, st
 
 def test_a_pass_in_a_session_that_stopped_is_no_success(two: Callable[..., tuple[int, str]]) -> None:
     """FR-017: only a pass in an attempt that finished counts as a pass."""
-    _, out = two((finds("pass"), {"end": "cap"}, "m"), (finds("pass"), NAMED, "m"))
+    _, out = two((finds("pass"), {"end": "cap"}, "claude-m"), (finds("pass"), NAMED, "claude-m"))
     assert "first: 1 not run (1 stopped)" in out and "second: 1 pass" in out
 
 
 @pytest.mark.parametrize(
     ("asked", "code", "says"),
-    [(("sonnet", "sonnet"), 0, True), (("sonnet", "opus"), 2, False)], ids=["same-name", "different-names"],
+    [(("claude-a", "claude-a"), 0, True), (("claude-a", "claude-b"), 2, False)], ids=["same-name", "different-names"],
 )
 def test_a_model_nobody_confirmed_is_called_that(
     asked: tuple[str, str], code: int, says: bool, claude: StandInClaude, two: Callable[..., tuple[int, str]],
@@ -2211,7 +2211,7 @@ def test_a_model_nobody_confirmed_is_called_that(
 
 
 def test_two_confirmed_models_that_match_get_no_mark(two: Callable[..., tuple[int, str]]) -> None:
-    code, out = two((finds("pass"), NAMED, "m"), (finds("pass"), NAMED, "m"))
+    code, out = two((finds("pass"), NAMED, "claude-m"), (finds("pass"), NAMED, "claude-m"))
     assert code == 0 and "unverified" not in out
 
 

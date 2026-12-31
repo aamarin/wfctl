@@ -352,6 +352,9 @@ class SavedAttempt:
         path = self.folder / "outcome.json"
         return _json(path) if path.exists() else None
 
+    def digest(self) -> str:
+        return ""
+
     def steps(self) -> dict[str, list[dict[str, Any]]]:
         """What each check found, in order. Its number gives the order, since
         Git doesn't keep a file's time."""

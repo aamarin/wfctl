@@ -90,7 +90,7 @@ def test_only_a_valid_cost_is_kept(run: Run, cost: Any, kept: float | None) -> N
     """The session writes it, so it could hold any text (C8)."""
     run.claude.will({**turn(), "cost": cost})
     run(scenario())
-    assert (run.attempt.outcome or {})["costs"] == [kept]
+    assert (run.attempt.outcome or {})["costs"] == [kept] == run.recorded["5-main/1"]["costs"]
     assert ("Total cost: $0.25" if kept else "Total cost: at least $0.00, with 1 unknown") in run.out
     assert "a session said this" not in run.out + json.dumps(run.record)
 
@@ -107,14 +107,14 @@ def test_the_cost_is_unknown_when_a_later_message_breaks(run: Run) -> None:
 
     run.patch.setattr(_runner, "_message", breaks)
     run(scenario(5, Session(("Go.", "Go on."), cap=1.0)))
-    assert run.not_whole("not written", "its evidence couldn't be written")["cost"] is None
+    assert run.not_whole("not written", "its evidence couldn't be written")["costs"] == [None]
 
 
 def test_a_first_session_that_cannot_be_set_up_says_so(run: Run) -> None:
     _refuse_session(run, 1)
     assert run(scenario(5), scenario(6)) == 2
     assert "Scenario 6: pass" in run.out and SECRET not in run.out
-    assert run.record["attempts"]["5-main/1"]["reason"] == "not set up"
+    assert run.recorded["5-main/1"]["reason"] == "not set up"
     assert "5:main doesn't count: its first session couldn't be set up. Cost: $0.00" in run.out
 
 
@@ -153,7 +153,7 @@ def test_an_attempt_that_lost_evidence_says_so(run: Run) -> None:
     run.claude.will(turn(SAID), turn())
     run(scenario(5), scenario(6))
     assert "Scenario 6: pass" in run.out and "a session said this" not in run.out
-    assert run.record["attempts"]["5-main/1"]["reason"] == "not written"
+    assert run.recorded["5-main/1"]["reason"] == "not written"
     assert "5:main doesn't count: its evidence couldn't be written" in run.out
 
 
@@ -245,14 +245,14 @@ def test_a_killed_runner_leaves_the_evidence_and_no_program_or_login(tmp_path: P
     assert len(found) == 1 and "a session said this" in found[0].read_text()
 
 
-def test_a_killed_run_says_that_its_attempt_started(run: Run) -> None:
+def test_an_attempt_whose_evidence_is_gone_says_that_it_started(run: Run) -> None:
     """"It never started" would hide a session somebody paid for."""
     run(scenario())
     folder = next(run.results.iterdir())
     shutil.rmtree(folder / "5-main")
     run.command("report", folder.name)
     assert "it started, and its evidence isn't here" in run.out and "never started" not in run.out
-    assert "Total cost: at least $0.00, with 1 unknown" in run.out
+    assert "Total cost: $0.25" in run.out
 
 
 @pytest.mark.parametrize("end", ["success", "interrupted"])
@@ -315,7 +315,7 @@ def test_a_login_that_runs_low_starts_no_later_attempt(run: Run) -> None:
     """Each later attempt would be paid for and then stopped by its login."""
     run.claude.will(turn(_lasts(run, 59)))
     assert run(scenario(), options=("--start", "--repeat", "3")) == 2
-    assert len(run.claude.messages) == 1 and run.record["attempts"].keys() == {"5-main/1"}
+    assert len(run.claude.messages) == 1 and run.recorded.keys() == {"5-main/1"}
     assert run.attempt.outcome and run.left == []
     assert "it never started" in run.out
 
@@ -327,7 +327,7 @@ def test_a_login_that_runs_low_between_sessions_keeps_the_first_ones_evidence(ru
     assert len(run.claude.messages) == 1
     outcome = run.attempt.outcome or {}
     assert outcome["stopped"] == {"kind": "no login"} and outcome["ended"] == [1] and not outcome["finished"]
-    assert "6-main/1" not in run.record["attempts"]
+    assert "6-main/1" not in run.recorded
 
 
 @pytest.mark.parametrize("damage", ["damaged", "no permission"])
