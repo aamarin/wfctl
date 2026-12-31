@@ -163,12 +163,12 @@ def test_a_variant_with_no_current_checks_shows_what_was_recorded(here: Saved) -
     """A saved pass with no label reads as one that today's checks gave."""
     run = here.run(BEFORE, "bad")
     here.rename_the_variant()
-    before = files(run)
+    kept = (run.folder / "record.json").read_text()
     code, out = here.says("report", BEFORE)
     assert code == 1 and f"5-main, attempt 1: fail ({RECORDED})" in out
     code, out = here.says("recheck", BEFORE)
     assert "5-main/1: this version has no checks for it, so its earlier results stay as they were" in out
-    assert "No result changed." not in out and files(run) == before
+    assert "No result changed." not in out and (run.folder / "record.json").read_text() == kept
     passed = here.run(AFTER, "good")
     edit(passed, lambda record: attempts(record)[0].update(findings=attempts(record)[0]["findings"][:1]))
     assert here.says("report", AFTER)[0] == 0

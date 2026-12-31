@@ -876,11 +876,13 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
                                           f"{one.step['evidence']}{stands}")
                         if one.id == check.id and one.pending:
                             pending.add(run.folder.name)
-        refused = [_refused(run, name) if here else [] for run in runs]
+        refused = [_refused(run, name) if where == [HERE, HERE] else [] for run in runs]
         for at, run in enumerate(runs):
             only = [text for text in refused[at] if text not in refused[1 - at]]
             if only:
                 lines.append(f"  Refused only in {run.folder.name}: {', '.join(f'`{text}`' for text in only)}")
+    if where != [HERE, HERE]:
+        lines += ["", "The commands refused in only one run aren't listed, since that needs the evidence of both runs."]
     if broken:
         lines += ["", "Checker failures. These are the runner's own, and not the agent's:", *broken]
     if pending and here:
