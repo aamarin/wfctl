@@ -89,6 +89,7 @@ The developer gives a coding agent the profile for new work. The agent applies a
 - A clone is shallow, or a branch was never fetched. The report names the shallow clone, and says that a missing branch can't be detected.
 - A partial clone left out some content. Git would download it when a command needs it, so the skill blocks the download and reports each commit it can't read.
 - A repository's settings name a program for Git to run, such as one that compares or merges files. The skill never lets Git run it. If a change can't be shown without it, the report says so.
+- The developer's shell sets a variable that ties Git to one repository, such as `GIT_DIR`. The scan stops before it asks the developer anything, names each variable that's set, and asks for a new session without them.
 - A change was made while resolving a merge, so an ordinary log doesn't show it.
 - The history is too long to open every commit. The report says which ones weren't opened and why.
 - A reason was given only in a pull request's description or comments, which Git doesn't hold. It's a gap. If the developer gives the reason now, it's kept as today's explanation, and it doesn't make an accepted suggestion count.
