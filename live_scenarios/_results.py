@@ -921,12 +921,13 @@ def _not_compared(
     lines.append("")
     if without:
         return [*lines, f"This version has no checks for {', '.join(without)}, so check both runs again with one that does."]
-    for run, place in zip(runs, where, strict=True):
-        if place == GONE:
-            lines.append(f"To compare them, check {run.folder.name} again on the machine that has its evidence.")
-        elif place == CHANGED:
-            lines.append(f"The evidence of {run.folder.name} changed, so it can't be checked again.")
-    return lines
+    # Two runs can be compared once both have today's checks.
+    behind = [(run.folder.name, place) for run, place in zip(runs, where, strict=True) if checks_hash() not in _versions(run)]
+    stuck = [f"The evidence of {name} changed, so it can't be checked again." for name, place in behind if place == CHANGED]
+    return lines + (stuck or [
+        f"To compare them, check {name} again on "
+        + ("this machine." if place == HERE else "the machine that has its evidence, with this version of the checks.")
+        for name, place in behind])
 
 
 def _counts(results: Iterable[AttemptResult], check: str) -> str:
