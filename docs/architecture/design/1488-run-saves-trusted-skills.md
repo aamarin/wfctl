@@ -35,7 +35,7 @@ Save only the rubric's own folder. The reviewer follows the rubric's links from 
 
 1. It copies each skill the installed wfctl package can supply. `review-panel-from-trunk` says when the package can. wfctl checks the hash of the same bytes it copies, and leaves out a skill that fails.
 2. It replaces each skill the trunk tracks with the trunk's copy, from `.agents/skills/`. If the trunk doesn't have the skill there, wfctl looks in `wfctl/agents/skills/`, where wfctl's own repository keeps its skills. It reads the files with `git cat-file`, so nothing in the worktree can change their text.
-3. In the copy, it rewrites each `.agents/skills/<skill>` link as the matching `../` link, so no link leads back to the worktree. The rewrite depends only on the file's place in the folder, so two runs with the same skills save the same bytes.
+3. In the copy, it replaces the folder's name `.agents/skills/` with the matching `../` path wherever a name follows it, so no such path leads back to the worktree. It doesn't work out where the path ends or whether it's a link. The rewrite depends only on the file's place in the folder, so two runs with the same skills save the same bytes.
 
 wfctl then follows the links from the rubric to each skill they reach, until it finds no new one. If the rubric or any skill it reaches isn't in the copy, `review start` refuses. It also refuses if the trunk tracks one of them, or the skills folder itself, as a symbolic link, so the package's text never stands in for a skill the trunk tracks.
 
@@ -71,6 +71,7 @@ The decision removes the arrow from the reviewer to the worktree's skills. When 
 - **Copy only the skills the rubric links to.** We didn't choose it because following every link still copies 840 KB of 1.3 MB, and a skill named without a path would be left out with no error.
 - **Save one copy per distinct content and share it between runs.** It uses less disk. We didn't choose it because one edit to the shared copy would affect every later run, so each run would have to check it again.
 - **Tell reviewers to read `.agents/skills/` paths from the copy.** It needs no rewrite. We didn't choose it because a reviewer that misses the instruction reads the branch's text, and nothing would show it.
+- **Work out where each path ends, and rewrite only links.** An example path would keep its text. We built it and dropped it, because plain text doesn't always show where a path ends. After three corrections it still refused a link to a skill named `résumé`, and each spelling it misread led to the worktree.
 - **Check only the rubric's own links.** It reads fewer files. We didn't choose it because a second link could still lead to a skill only the worktree has, with no warning.
 - **Treat every `../` path into the skills folder as a skill.** It's a simpler rule. We didn't choose it because the mentions of `../../drawings/` would make wfctl refuse every review.
 - **Check the package once, before copying anything.** It's one result for the whole package. We didn't choose it because one changed file would stop reviews that never read it, including in a repository whose trunk tracks every skill.
@@ -88,7 +89,11 @@ The saved text isn't byte for byte the trusted text, because its links are rewri
 
 If a project's own rubric leads to a skill the project hasn't committed to the trunk, that review can't start until it does. The message names the file that holds the link.
 
-wfctl can't recognize every way to write a path. It doesn't check or rewrite an absolute path, one that starts with a variable, or a skill whose name has a space in it. It also doesn't check a file with no extension, or one with a space in its name, unless a Markdown link leads to it. For these, the panel skill tells each reviewer to open skills only from the saved copy, and nothing checks that they did.
+wfctl refuses only for a plainly written path. It can miss one with a space or an escaped character in it, one with no space around it in a language that uses none, a wildcard, and a file with no extension. If such a path leads to a skill or file with no trusted copy, the review starts and the reviewer finds nothing there. The panel skill tells the reviewer to report that.
+
+An absolute path to the project's own folder is broken by the replacement, so it leads nowhere. A path held in a variable, or the folder's name with no skill after it, isn't changed. For these, the panel skill tells each reviewer to open skills only from the saved copy, and nothing checks that they did.
+
+An example path in the copy, such as `.agents/skills/<skill>`, reads as `../<skill>`.
 
 ## Verification
 
@@ -107,3 +112,4 @@ wfctl can't recognize every way to write a path. It doesn't check or rewrite an 
 - 2026-12-30  proposed  — revised after plan review round 1. wfctl follows links to the end, and the record says which text is a link, how the worktree is compared, and what happens with a symbolic link. The run record's path is relative
 - 2026-12-31  proposed  — revised after plan review round 2 and the maintainer's change to `review-panel-from-trunk`. A normal install supplies skills wherever it is, and wfctl checks each skill against the install metadata. The report check names the command that counts reports
 - 2026-12-31  proposed  — revised after code review round 1 and security review rounds 2 and 3. A link can also be a plain path to a file in the skill's own folder, and a linked file or a skills folder that has no trusted copy stops the review
+- 2026-12-31  proposed  — revised after code review round 2. wfctl replaces the folder's name everywhere and no longer works out where a path ends first, so a spelling it can't read never leads to the worktree
