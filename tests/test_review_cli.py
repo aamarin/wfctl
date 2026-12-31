@@ -15,6 +15,7 @@ from typer.testing import CliRunner, Result
 
 from tests.conftest import BRANCH_ID
 from tests._cap_message import instructions, without_facts
+from tests._review_refusals import refuses_cleanly
 from tests.test_review import commit, git, push_to_main, report, review_repo
 from wfctl.cli import app
 from wfctl.core import private_dir, resolve_agent_dir, resolve_round_dir
@@ -444,10 +445,22 @@ def test_start_refuses_when_the_trunks_file_cannot_be_read(tmp_path: Path, repo:
     declare_on_main(tmp_path, repo, "{not json")
     commit(repo, "a")
 
-    result = run("review", "start", "security")
+    refuses_cleanly(
+        repo, "security", "✗ wfctl.json at origin/main: not valid JSON (",
+        lambda: declare_on_main(tmp_path, repo, "{}"),
+    )
 
-    assert result.exit_code == 1
-    assert "✗ wfctl.json at origin/main: not valid JSON (" in result.output
+
+def test_start_refuses_a_trunk_whose_review_key_is_a_list(tmp_path: Path, repo: Path) -> None:
+    """The file is valid JSON, so only the check of the key itself can tell the
+    user which file to fix."""
+    declare_on_main(tmp_path, repo, json.dumps({"review": []}))
+    commit(repo, "a")
+
+    refuses_cleanly(
+        repo, "security", ["✗ wfctl.json at origin/main: review must be an object"],
+        lambda: declare_on_main(tmp_path, repo, "{}"),
+    )
 
 
 def test_start_warns_when_the_branch_names_a_different_trunk(repo: Path) -> None:

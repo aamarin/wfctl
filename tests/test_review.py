@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._installed_wfctl import install, installed_in, put_in_worktree
 from tests.conftest import BRANCH_ID, give_id
 from wfctl import _review, _review_config
 
@@ -41,7 +42,13 @@ def review_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     `origin/HEAD` is set by hand because a clone of an empty bare repository
     doesn't record it, and `trunk_branch` reads it first. `-b main` is explicit
     since CI sets `init.defaultBranch master`.
+
+    A release of wfctl stands in for the running one, and its skills are in the
+    repository's ignored `.agents/skills/`, since `review start` reads its rubric
+    from the first and compares it with the second.
     """
+    from wfctl import install as running
+
     origin = tmp_path / "origin.git"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
     repo = tmp_path / "work"
@@ -57,6 +64,10 @@ def review_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for name in ("WFCTL_BRANCH", "WFCTL_STATE_DIR", "WFCTL_REPO_ROOT", "WFCTL_SPEC_DIR"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
+    made = install(monkeypatch, installed_in(tmp_path).site, bundle=running.BUNDLE_ROOT)
+    with (repo / ".git" / "info" / "exclude").open("a") as ignored:
+        ignored.write(".agents/\n")
+    put_in_worktree(repo, made)
     return repo
 
 
