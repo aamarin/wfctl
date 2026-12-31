@@ -107,7 +107,7 @@ class Rubric:
         digest = hashlib.sha256()
         for name in sorted(self.files):
             data = self.files[name]
-            digest.update(f"{name}\0{len(data)}\0".encode() + data)
+            digest.update(_bytes(f"{name}\0{len(data)}\0") + data)
         return {
             "source": self.source,
             "path": f"rubric/{self._path}",

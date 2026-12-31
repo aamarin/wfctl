@@ -1930,6 +1930,9 @@ def start(
                     group, model, required[model], commands_ref, reviewers,
                 )
 
+        # Hashed before the tally, so a copy wfctl can't hash costs no round.
+        given = rubric.record() if rubric is not None else None
+
         # Before the run folder, so a start that fails partway still costs the
         # round it would have used. The tally numbers every round on the issue,
         # so it takes the total and not the count in the window. The delivery
@@ -1995,7 +1998,7 @@ def start(
         if rubric is not None:
             # Before `run.json` for the reason the brief is.
             rubric.save(folders.rubric_dir(group.name, number))
-            record["rubric"] = rubric.record()
+            record["rubric"] = given
         if issue is not None and delivery is not None:
             # A file of its own, since `run.json` is read by older versions. It
             # goes first for the reason the brief does.
