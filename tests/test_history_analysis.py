@@ -706,7 +706,8 @@ def test_the_correction_example_can_be_filled_in_from_the_evidence_file() -> Non
 
     guide = GUIDE.read_text(encoding="utf-8").split("\n## Correct your personal coding skill\n")[1].split("\n## ")[0]
     [example] = re.findall(r"^```text\n(.*?)^```$", guide, re.MULTILINE | re.DOTALL)
-    assert re.findall(r"\S+ <[^>]+>", example) == ["decision <number>"]
+    assert re.findall(r"<[^>]+>", example) == ["<number>"]
+    assert "decision <number> in the evidence file" in example
     [where] = [line for line in guide.splitlines() if "`<number>`" in line]
     assert re.findall(r'"([^"]+)"', where) == ["Decisions"]
 

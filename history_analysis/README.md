@@ -65,7 +65,7 @@ The evidence is ~/.local/share/history-analysis/2027-01-15/evidence/evidence.md.
 A colleague made decision <number> in the evidence file, not me.
 ```
 
-To find `<number>`, open the evidence file and look for the decision under "Decisions". Each one is listed there with its number and a few words about the choice. Copy the number as the file writes it, such as `5` or `D4`.
+To find `<number>`, open the evidence file and look for the decision under "Decisions". Each one is listed there with its number and a few words about the choice. Copy the number as the file writes it, such as `5` or `D4`. If more than one decision wasn't yours, name each one, since one commit can hold several.
 
 The agent takes out every entry that rested on that decision right away. It then asks whether it can read your repositories again, so it can check the decisions that are left. An entry comes back only after you approve its text.
 
