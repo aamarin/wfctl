@@ -363,7 +363,7 @@ def _keep(
             record = _record.without_results(
                 record, planned, at=_record_time(), digest=digest, reason=reason, costs=costs)
         _record.save(run.folder, record)
-    except (OSError, AttemptError):
+    except (OSError, AttemptError, _record.RecordRefused):
         say(f"The record of {name} couldn't be written, so no later attempt starts. This attempt cost {spent}")
         stops = True
     delete(one.repository.root)
@@ -379,7 +379,7 @@ def _save_start(one: Prepared, planned: Planned, run: SavedRun) -> str | None:
         _record.save(run.folder, _record.started(
             _recorded(run), planned, at=_record_time(), start=one.start, prompts=_hash_of(given["prompts"]),
             allow=_hash_of(given["allow"]), instructions=instructions, permission_mode=PERMISSION_MODE))
-    except (OSError, AttemptError):
+    except (OSError, AttemptError, _record.RecordRefused):
         return f"{run.folder / 'record.json'} can't be written"
     return None
 
