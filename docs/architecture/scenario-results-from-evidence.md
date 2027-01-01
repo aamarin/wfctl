@@ -81,8 +81,8 @@ If wfctl can't establish that a comparison is valid, it explains why and stops. 
 
 1. The starting repository, the prompt, the model, and the settings must match. Otherwise, the runner says which one differs. If only the Claude Code version differs, the runner compares the runs and prints a warning. Claude Code updates often, so refusing would rule out most comparisons made on different days.
 2. Every attempt in both runs must have a decided result that today's checks gave from its complete evidence on this machine. These attempts don't qualify:
-   1. One whose evidence is missing, changed, or incomplete, or whose run has no record.
-   2. One that never started, never ended, stopped early, or had an invalid setup.
+   1. One whose evidence is missing, changed, or incomplete, whose run has no record, or that has a value the record refused.
+   2. One that never started, never ended, stopped early, or had an invalid setup, or one where Claude Code refused a command and nothing after it succeeded.
    3. One whose sessions never named their model.
    4. One with a check that broke, a check this version doesn't know, or a failure that only earlier checks found. That includes a failure of a check that was removed, and one that today's version of the check can't confirm or clear.
    5. One that's undecided, because a check waits for the maintainer or its condition never came up. A failure that today's checks found decides an attempt even if another check is open. However, a known failure doesn't decide an attempt that also waits for the maintainer, since their answer could still be a failure nobody expected.
@@ -118,4 +118,4 @@ Checking a run again starts no agent session, and the earlier result stays visib
 - 2027-01-01  amended     — #1432: a comparison uses the results that each run's report shows, and no longer looks for an older version of the checks that both runs have
 - 2027-01-01  amended     — #1432: a comparison stops unless today's checks decided every attempt from its complete evidence, and undetected edits to a finding's number or ID are an accepted limit
 - 2027-01-01  amended     — #1432: a failure that only older checks found stops a comparison, and deliberate edits to saved evidence and results are an accepted limit, including by the agent being tested
-- 2027-01-01  amended     — #1432: a known failure doesn't decide an attempt that also waits for the maintainer, which the runner already applied
+- 2027-01-01  amended     — #1432: a known failure doesn't decide an attempt that also waits for the maintainer, and the list of attempts that don't qualify names two more. The runner already applied all of it

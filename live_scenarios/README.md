@@ -194,11 +194,12 @@ It counts how often each check passed in each run, and lists the commands refuse
 
 If wfctl can't show that a comparison is valid, it says why, exits 2, and prints no counts. First, the two runs can't differ in anything but the commit, such as the model or a starting repository. A different version of Claude Code is only a warning, and there's no warning if neither run recorded its version. Then every attempt in both runs needs all of these:
 
-1. Its complete evidence is on this machine, unchanged.
-2. It ran to its end, and its setup was valid.
+1. Its complete evidence is on this machine, unchanged, and no value in it broke a rule of the record.
+2. It ran to its end, and its setup was valid. An attempt also doesn't qualify if Claude Code refused a command and nothing after it succeeded.
 3. Its sessions named the model they used.
 4. This version of wfctl knows all of its checks. An attempt that failed a check that was removed doesn't qualify.
-5. Today's checks decided it. An attempt that waits for your review, or whose condition never came up, isn't decided. A failure that today's checks found decides an attempt even if another check is still open. However, a known failure doesn't decide an attempt that also waits for your review. Neither does a failure that only an earlier check found, even though a report still shows it.
+5. None of its checks broke, and none has a failure that only an earlier check found, even though a report still shows that failure.
+6. Today's checks decided it. An attempt that waits for your review, or whose condition never came up, isn't decided unless today's checks also found a failure. However, a known failure doesn't decide an attempt that waits for your review.
 
 One attempt that doesn't qualify stops the whole comparison, and the command names each one. A recorded result never stands in for evidence. To see each run by itself, use `report`, which still shows recorded results with their label.
 
