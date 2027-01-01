@@ -678,12 +678,97 @@ def test_a_saved_skill_can_be_copied_without_its_evidence(tmp_path: Path) -> Non
 
     guide = GUIDE.read_text(encoding="utf-8")
     given = re.findall(r"~/(\.local/share/[^\s`]+?)[.,]?(?=[\s`]|$)", guide)
-    assert len(given) == 3
+    assert len(given) == 4
     assert [path for path in given if not (tmp_path / path).exists()] == []
     [listed] = re.findall(r"^\| `([^`]+/SKILL\.md)` \|", guide, re.MULTILINE)
     [step] = [step for step in MAIN_STEPS if "doesn't exist yet" in step]
     [checked] = re.findall(r"\S+/SKILL\.md", step)
     assert {listed, checked} == {str(saved.relative_to(saved.parent.parent))}, "a check for another path always passes"
+
+
+class Copies:
+    """The two copies a developer makes, with the guide's own commands."""
+
+    def __init__(self, home: Path) -> None:
+        section = GUIDE.read_text(encoding="utf-8").split("\n## Give your personal coding skill to a coding agent\n")[1].split("\n## ")[0]
+        blocks = re.findall(r"^```bash\n(.*?)^```$", section, re.MULTILINE | re.DOTALL)
+        assert [block for block in blocks if "OK to start" in block], "the guide gives no check to run before a session"
+        self._make, self._check = blocks[:2]
+        [self.source] = re.findall(r"~/\.local/share/\S+", self._make)
+        self.home = home
+
+    def run(self, script: str) -> str:
+        return subprocess.run(["bash", "-c", script], env=os.environ | {"HOME": str(self.home)}, capture_output=True, text=True).stdout
+
+    def make(self, source: str | None = None) -> None:
+        """Without `-e`, since a pasted block keeps going after a command fails."""
+        self.run(self._make.replace(self.source, source or self.source))
+
+    def match(self, private: str = "~/coding-skill/private") -> bool:
+        return self.run(self._check.replace("~/coding-skill/private", private)) == "OK to start\n"
+
+
+def test_the_guides_copies_can_be_checked_and_made_again(tmp_path: Path) -> None:
+    """A developer who changes the skill deletes both copies and makes them
+    again. `cp -r` onto a folder that's still there copies into it instead."""
+    saved = _saves(tmp_path)
+    copies = Copies(tmp_path)
+    copies.make()
+    assert copies.match()
+    assert (tmp_path / "coding-skill").stat().st_mode & 0o777 == 0o700, "only the developer's account can open them"
+
+    saved.write_text(saved.read_text(encoding="utf-8") + "\nA revision.\n", encoding="utf-8")
+    shutil.rmtree(tmp_path / "coding-skill")
+    copies.make()
+    assert copies.match()
+    [copy] = (tmp_path / "coding-skill" / "private").rglob("SKILL.md")
+    assert copy.read_bytes() == saved.read_bytes()
+
+
+@pytest.mark.parametrize("old", [False, True], ids=["no old copies", "old copies"])
+@pytest.mark.parametrize("source", ["right path", "mistyped path", "path one level short", "no file there"])
+def test_the_check_passes_only_after_new_copies_from_the_right_path(tmp_path: Path, source: str, old: bool) -> None:
+    """The copy can go wrong in two ways at once: a wrong path, and old copies
+    nobody deleted. Fixing one state at a time kept letting another through. The
+    worst was a path one level short, which put the evidence file in the folder
+    that Claude Code loads, and the check still passed."""
+    saved = _saves(tmp_path)
+    copies = Copies(tmp_path)
+    if old:
+        copies.make()
+        saved.write_text(saved.read_text(encoding="utf-8") + "\nA revision.\n", encoding="utf-8")
+    if source == "no file there":
+        saved.unlink()
+    copies.make({"mistyped path": copies.source.replace("2027", "2O27"), "path one level short": copies.source.rsplit("/", 1)[0]}.get(source))
+    assert copies.match() == (source == "right path" and not old)
+    assert {path.name for path in (tmp_path / "coding-skill").rglob("*") if path.is_file()} <= {"SKILL.md"}
+
+
+@pytest.mark.parametrize(
+    ("change", "private"),
+    [
+        pytest.param("echo edited >> private/$skill", None, id="an edited file"),
+        pytest.param("mkdir private/.claude/skills/other && touch private/.claude/skills/other/SKILL.md", None, id="a second skill"),
+        pytest.param("rm private/$skill", None, id="a missing file"),
+        pytest.param("rm -r private", None, id="no private folder"),
+        pytest.param('ln -sf "$PWD/approved/$skill" private/$skill', None, id="a symbolic link to the approved file"),
+        pytest.param("ln -f approved/$skill private/$skill", None, id="a hard link to the approved file"),
+        pytest.param("mv private other && ln -s other private", None, id="the private folder is a link"),
+        pytest.param("mv approved other && ln -s other approved", None, id="the approved folder is a link"),
+        pytest.param(":", "~/coding-skill/approved", id="the approved folder given twice"),
+        pytest.param("ln -s coding-skill ../linked", "~/linked/approved", id="the approved folder through a linked parent"),
+    ],
+)
+def test_the_guides_check_fails_when_the_copies_are_not_separate_and_equal(tmp_path: Path, change: str, private: str | None) -> None:
+    """The first check was a plain `diff -r`, which follows links. A private copy
+    that linked to the approved file passed, and an edit then changed both."""
+    _saves(tmp_path)
+    copies = Copies(tmp_path)
+    copies.make()
+    assert copies.match(), "the copies match until this test changes them"
+    done = copies.run(f"set -e; cd ~/coding-skill; skill=.claude/skills/personal-coding-skill/SKILL.md; {change}; echo changed")
+    assert done == "changed\n"
+    assert not copies.match(private or "~/coding-skill/private")
 
 
 def test_a_correction_mentions_copies_when_it_takes_an_entry_out() -> None:
@@ -694,6 +779,22 @@ def test_a_correction_mentions_copies_when_it_takes_an_entry_out() -> None:
     [takes_out] = [line for line in correction.splitlines() if line.startswith("2. ")]
     guide = GUIDE.read_text(encoding="utf-8").split("\n## Correct your personal coding skill\n")[1].split("\n## ")[0]
     assert [name for name, text in (("SKILL.md", takes_out), ("README.md", guide)) if not re.search(r"\b(copy|copies)\b", text)] == []
+
+
+def test_the_correction_example_can_be_filled_in_from_the_evidence_file() -> None:
+    """The example once asked for a commit message, which the evidence file doesn't
+    hold. A developer with only that file couldn't take out guidance that came
+    from a colleague's decision."""
+    page = SKILL.read_text(encoding="utf-8").split("\n### The evidence file\n")[1].split("\n### ")[0]
+    assert "**Decisions:**" in page, "the guide sends the developer to this section"
+    assert "put the numbers of its decisions" in page
+
+    guide = GUIDE.read_text(encoding="utf-8").split("\n## Correct your personal coding skill\n")[1].split("\n## ")[0]
+    [example] = re.findall(r"^```text\n(.*?)^```$", guide, re.MULTILINE | re.DOTALL)
+    assert re.findall(r"<[^>]+>", example) == ["<number>"]
+    assert "decision <number> in the evidence file" in example
+    [where] = [line for line in guide.splitlines() if "`<number>`" in line]
+    assert re.findall(r'"([^"]+)"', where) == ["Decisions"]
 
 
 @pytest.mark.parametrize("page", [SKILL, GUIDE], ids=lambda page: page.name)
