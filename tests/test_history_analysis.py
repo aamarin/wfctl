@@ -694,14 +694,15 @@ class Copies:
         blocks = re.findall(r"^```bash\n(.*?)^```$", section, re.MULTILINE | re.DOTALL)
         assert [block for block in blocks if "OK to start" in block], "the guide gives no check to run before a session"
         self._make, self._check = blocks[:2]
+        [self.source] = re.findall(r"~/\.local/share/\S+", self._make)
         self.home = home
 
     def run(self, script: str) -> str:
         return subprocess.run(["bash", "-c", script], env=os.environ | {"HOME": str(self.home)}, capture_output=True, text=True).stdout
 
-    def make(self) -> None:
+    def make(self, source: str | None = None) -> None:
         """Without `-e`, since a pasted block keeps going after a command fails."""
-        self.run(self._make)
+        self.run(self._make.replace(self.source, source or self.source))
 
     def match(self, private: str = "~/coding-skill/private") -> bool:
         return self.run(self._check.replace("~/coding-skill/private", private)) == "OK to start\n"
@@ -725,21 +726,22 @@ def test_the_guides_copies_can_be_checked_and_made_again(tmp_path: Path) -> None
 
 
 @pytest.mark.parametrize("old", [False, True], ids=["no old copies", "old copies"])
-@pytest.mark.parametrize("found", [True, False], ids=["right path", "wrong path"])
-def test_the_check_passes_only_after_fresh_copies_from_the_right_path(tmp_path: Path, old: bool, found: bool) -> None:
-    """Two mistakes are easy: mistyping the scan's folder, and not deleting the
-    old copies. Each fix for one let the other through. With no `&&`, a wrong path
-    left two empty copies that matched. With one, it left the old copies, which
-    matched too."""
+@pytest.mark.parametrize("source", ["right path", "mistyped path", "path one level short", "no file there"])
+def test_the_check_passes_only_after_new_copies_from_the_right_path(tmp_path: Path, source: str, old: bool) -> None:
+    """The copy can go wrong in two ways at once: a wrong path, and old copies
+    nobody deleted. Fixing one state at a time kept letting another through. The
+    worst was a path one level short, which put the evidence file in the folder
+    that Claude Code loads, and the check still passed."""
     saved = _saves(tmp_path)
     copies = Copies(tmp_path)
     if old:
         copies.make()
         saved.write_text(saved.read_text(encoding="utf-8") + "\nA revision.\n", encoding="utf-8")
-    if not found:
-        saved.parent.rename(saved.parent.with_name("elsewhere"))
-    copies.make()
-    assert copies.match() == (found and not old)
+    if source == "no file there":
+        saved.unlink()
+    copies.make({"mistyped path": copies.source.replace("2027", "2O27"), "path one level short": copies.source.rsplit("/", 1)[0]}.get(source))
+    assert copies.match() == (source == "right path" and not old)
+    assert {path.name for path in (tmp_path / "coding-skill").rglob("*") if path.is_file()} <= {"SKILL.md"}
 
 
 @pytest.mark.parametrize(
