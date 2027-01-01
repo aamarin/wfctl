@@ -700,7 +700,8 @@ class Copies:
         return subprocess.run(["bash", "-c", script], env=os.environ | {"HOME": str(self.home)}, capture_output=True, text=True).stdout
 
     def make(self) -> None:
-        subprocess.run(["bash", "-ec", self._make], env=os.environ | {"HOME": str(self.home)}, check=True)
+        """Without `-e`, since a pasted block keeps going after a command fails."""
+        subprocess.run(["bash", "-c", self._make], env=os.environ | {"HOME": str(self.home)}, check=True)
 
     def match(self, private: str = "~/coding-skill/private") -> bool:
         return self.run(self._check.replace("~/coding-skill/private", private)) == "OK to start\n"
@@ -721,6 +722,15 @@ def test_the_guides_copies_can_be_checked_and_made_again(tmp_path: Path) -> None
     assert copies.match()
     [copy] = (tmp_path / "coding-skill" / "private").rglob("SKILL.md")
     assert copy.read_bytes() == saved.read_bytes()
+
+
+def test_copies_made_from_a_wrong_path_do_not_pass_the_check(tmp_path: Path) -> None:
+    """With a mistyped scan folder, the third command failed and the fourth still
+    ran. Both copies were then empty, so they matched, and the check passed."""
+    copies = Copies(tmp_path)
+    with pytest.raises(subprocess.CalledProcessError):
+        copies.make()
+    assert not copies.match()
 
 
 @pytest.mark.parametrize(
