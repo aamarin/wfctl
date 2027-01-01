@@ -15,16 +15,25 @@ and carries out exactly what the person approved, once.
 1. **The request.** The agent asks for the action (using `wfctl request`). wfctl saves
    the exact action and the state it depends on, such as the commit or the text of a
    record. Saving a request approves nothing.
-2. **The prompt.** The agent calls wfctl's approval tool with the request's number and
-   its text. Claude Code shows that text in its own prompt, and runs the tool only if
-   the person says yes. Nothing else asks the person to confirm.
-3. **The action.** The tool checks that the text matches the request, that the request
-   is still open, and that nothing it depends on changed. It marks the request as
-   used, runs the same code as today's command, and saves the outcome.
+2. **The prompt.** The agent calls wfctl's approval tool for that request, and the
+   coding agent's own prompt asks the person. The tool runs only if they say yes.
+   Nothing else asks them to confirm.
+3. **The action.** The tool checks that the request is still open and that nothing it
+   depends on changed. It marks the request as used, runs the same code as today's
+   command, and saves the outcome.
 
-Claude Code comes first. Bob Shell's own prompt doesn't show the request, so wfctl
-doesn't accept an answer there. A request made in Bob Shell stays pending until the
-person answers it in Claude Code or uses today's command.
+The person reads the request in a different place in each agent:
+
+- **Claude Code,** which comes first, shows the request's text in the prompt. The tool
+  refuses if that text doesn't match the request.
+- **Bob Shell** shows only the tool's name in its prompt. So the agent first shows the
+  request's text in the conversation, then calls a tool named for that one request. The
+  prompt's title reads "Approve Request 7 Sign Off 3353084d (wfctl)", so the person can
+  match it to the text above it.
+
+wfctl uses Bob Shell's prompt only after the live tests listed under Consequences pass.
+Until then, a request made in Bob Shell stays pending, and the person answers it in
+Claude Code or uses today's command.
 
 Today's commands, their `ask` rules, and every worktree guard rule stay as they are.
 They're also the fallback. If Claude Code's prompt for the tool isn't working as it
@@ -61,7 +70,8 @@ reject.
 A live test with Bob Shell 2.2.0 on 2027-01-01 showed that its prompt for a tool names
 only the tool and its server, and doesn't appear with `--auto-approve`. An agent
 pressed the keys in that test, so it shows how the screens behave, not that a person
-approved anything.
+approved anything. Bob Shell's installed code shows two ways around those limits, which
+"Bob Shell's prompt" under Consequences describes. Nobody has run either one.
 
 On 2027-01-01, the maintainer limited #1418 to native approval in Claude Code and Bob
 Shell. Codex moved to #1538. Enforcement on every path, guard rule removal, review
@@ -88,14 +98,14 @@ today's commands. The guard keeps covering those, with the limits
 3. (S3) A record edited after the request was saved: `an edit to s.md while its accept request waits`
 4. (S4) A chat reply that could answer more than one request: `"yes" in chat while requests 7 and 8 wait`
 5. (S5) An agent's recommendation counted as an approval: `a recommendation of pass, with no answer from a person`
-6. (S6) A call whose text differs from the request's: `request 7 called with a milder effect`
+6. (S6) A call in Claude Code whose text differs from the request's: `request 7 called with a milder effect`
 7. (S7) An edit to the saved request that hides its effect: `a script that rewrites request 7's description and leaves its action alone`
 8. (S8) A request that expired before anyone answered: `request 7, answered eight days after it was saved`
 9. (S9) A recommendation that reads like wfctl's own text: `a recommendation with line breaks, hidden characters, or padding`
 10. (S10) A sign-off on the first review group alone, saved as a full sign-off: `request 7 for rabbit only`
 11. (E1) A call where nobody can answer: `claude -p "approve request 7"`
 12. (E2) A project that defines the approval tool as its own copy: `uv run wfctl approvals serve, in .mcp.json`
-13. (E3) Bob Shell's own prompt counted as the approval: `Approve Once, on a prompt that shows only the tool's name`
+13. (E3) A call in Bob Shell while its settings let the prompt be skipped: `request 7 called with --auto-approve, and no setting that forces the prompt`
 14. (D1) A pending request lost in a restart, or closed by the answer to another one: `a restart while requests 7 and 8 wait`
 15. (R1) An outcome that claims more than wfctl saw: `approved by the maintainer, when wfctl knows only that the call was allowed`
 16. (R2) A later verdict that hides an earlier "fail": `a pass saved over a person's fail on the same check`
@@ -105,21 +115,29 @@ today's commands. The guard keeps covering those, with the limits
 17. (E4) An Enter that wasn't meant as an answer, while "Yes" is selected: `Enter on a request they meant to reject`
 18. (E5) A person who approves without reading: `a yes given by habit`
 19. (E6) A request shown again after the person rejected it: `request 7, called by a restarted session after a No`
-20. (E7) A Claude Code version that stops asking for the marked tool: `an approval call that runs with no prompt`
-21. (E8) Today's command, in a form the guard doesn't recognize: `sh ./accept.sh`
-22. (E9) The approval tool started by hand, with the call written out by the agent: `wfctl approvals serve < call.json`
+20. (E7) A version of Claude Code or Bob Shell that stops asking for the tool: `an approval call that runs with no prompt`
+21. (E10) Text in a Bob Shell conversation that differs from the saved request: `the agent shortens request 7 before the prompt`
+22. (E8) Today's command, in a form the guard doesn't recognize: `sh ./accept.sh`
+23. (E9) The approval tool started by hand, with the call written out by the agent: `wfctl approvals serve < call.json`
 
-**E4 is the main accident this design accepts.** Claude Code selects "Yes" by default,
-and wfctl can't change that. The request opens with its effect and is shown alone,
-which makes a mistake less likely but doesn't prevent one. The same risk exists today
-at Claude Code's prompt for each command.
+**E4 is an accepted limitation.** The maintainer accepted it for Claude Code on
+2027-01-01, with no added confirmation step. Claude Code selects "Yes" by default, and
+wfctl can't change that. The request opens with its effect and is shown alone, which
+makes a mistake less likely but doesn't prevent one. The same risk exists today at Claude
+Code's prompt for each command. Bob Shell selects "Approve Once", so the risk is the same
+there, and the maintainer hasn't decided on that one.
 
-**E6 runs nothing.** Claude Code doesn't run the tool after a "No", so wfctl can't tell
+**E6 runs nothing.** Neither agent runs the tool after a "No", so wfctl can't tell
 a rejection from no answer. The agent is told not to show the request again unless the
 person asks, and wfctl doesn't enforce that.
 
-**E7 can't be seen from wfctl.** Each outcome names the Claude Code version, so the
-approvals from a bad version can be found.
+**E7 can't be seen from wfctl.** Each outcome names the agent, and its version when wfctl
+can read it, so the approvals from a bad version can be found.
+
+**E10 is the cost of Bob Shell's short prompt.** The agent writes the text in the
+conversation, and wfctl can't see what it wrote. The title limits the damage, because
+wfctl writes it, and it names the request, the kind of action, and the commit. It doesn't
+say what the action leads to, such as a PR merging unreviewed.
 
 **E8 isn't new.** This design doesn't change it, and #1537 asks whether closing it is
 worth the cost.
@@ -130,9 +148,9 @@ the tool's messages itself. #1537 covers deliberate bypasses.
 
 ### Must let through
 
-23. (L1) A person who approves from a phone in Claude Code: `request 7 approved through Remote Control`
-24. (L2) A person who leaves auto mode and approves today's command: `wfctl review sign-off --head H`
-25. (L3) One request that names several records: `wfctl request accept a b c`
+24. (L1) A person who approves from a phone in Claude Code: `request 7 approved through Remote Control`
+25. (L2) A person who leaves auto mode and approves today's command: `wfctl review sign-off --head H`
+26. (L3) One request that names several records: `wfctl request accept a b c`
 
 ## Direct baseline
 
@@ -151,22 +169,21 @@ doesn't wait for #1534.
 
 The person decides. The agent shouldn't, since it would be approving its own work.
 
-Claude Code asks the person and runs the tool only after a yes. wfctl learns that the
+The coding agent asks the person and runs the tool only after a yes. wfctl learns that the
 call was allowed and not who allowed it, so an outcome never names a person.
 
 wfctl decides what the request says and whether it still fits. It can read the commit
-or the record again when the answer arrives, and Claude Code sees only the call.
+or the record again when the answer arrives, and the coding agent sees only the call.
 
 ## Considered
 
-- **Show a form from wfctl in Bob Shell.** In the live test, Bob Shell displayed a form
-  sent by a tool, with the full text, even with `--auto-approve`. Bob Shell draws the
-  form, but wfctl would write its question and choices. We count that as a custom form,
-  which the maintainer ruled out on 2027-01-01. This is the one choice here they may
-  want to reopen, because it's the only way we've seen to approve inside Bob Shell.
-- **Make Bob Shell ask before a shell command.** Its installed program has a setting for
-  this, which nobody has tested. The guard refuses these commands in Bob Shell today,
-  and changing the guard is on hold.
+- **Show a form from wfctl in Bob Shell.** In the live test, it displayed the full text
+  even with `--auto-approve`, and wfctl would know what the person read. We didn't choose
+  this because the maintainer ruled out custom forms on 2027-01-01.
+- **Use one approval tool for every request in Bob Shell.** The prompt would read the same
+  for each request, so the person couldn't tell which one they were approving.
+- **Make Bob Shell ask before a shell command.** Its code has a setting for this, but the
+  guard refuses these commands in Bob Shell today, and changing the guard is on hold.
 - **Ask for a second confirmation in Claude Code.** It would stop a stray Enter. We
   didn't choose this because it adds a step to every approval and needs a custom form.
 - **Save an approval that a later command uses.** We didn't choose this because a saved
@@ -201,8 +218,8 @@ wfctl's auto-approve never answers a request.
 
 ### How a request reads
 
-wfctl writes the text from the saved action each time, and the agent copies it into the
-call:
+wfctl writes the text from the saved action each time. The agent copies it into the call in
+Claude Code, and into the conversation in Bob Shell:
 
 ```
 Sign off on 4 unreviewed commits on 1418-conversation-approvals, through 3353084d.
@@ -236,7 +253,7 @@ shows the request at the prompt.
 A request ends in one of four ways:
 
 1. **Approved.** wfctl acts once and saves what was approved, when, and through which
-   Claude Code version. #1240 owns what a record's `Log` line can claim from that.
+   agent. #1240 owns what a record's `Log` line can claim from that.
 2. **Out of date.** The commit or the record changed. wfctl refuses, and the agent saves
    a new request. If one of several records changed, wfctl accepts none of them.
 3. **Expired.** Seven days passed.
@@ -249,17 +266,37 @@ A rejected or unanswered request stays pending, and nothing runs.
 
 | | Claude Code 2.1.358 | Bob Shell 2.2.0 |
 | --- | --- | --- |
-| Asks before the tool runs | Yes, in default and auto mode, tested with a person. Its documentation says the other modes ask or refuse | Yes by default. Not with `--auto-approve` |
-| Shows the full request | Yes, in a wide window | No. Only the names of the tool and its server |
+| Asks before the tool runs | Yes, in default and auto mode, tested with a person. Its documentation says the other modes ask or refuse | Yes by default. Not with `--auto-approve`, unless a setting forces it |
+| Shows the full request | Yes, in a wide window | Not in the prompt. The text is in the conversation above it |
 | Selected by default | "Yes" | "Approve Once" |
 | Approve from a phone | Yes, in one live test | Not tested |
 | What wfctl sees after a rejection | Nothing | Nothing |
-| What wfctl does | Uses the prompt. The fallback is today's command outside auto mode | Keeps the request pending. The person answers in Claude Code, or runs today's command in their own terminal |
+| What wfctl does when it can't rely on the prompt | The person leaves auto mode and approves today's command | The request stays pending. The person answers in Claude Code, or runs today's command in their own terminal |
+
+### Bob Shell's prompt
+
+| Claim about Bob Shell 2.2.0 | How we know |
+| --- | --- |
+| The prompt names the tool and its server, and none of the call's text | Live test |
+| "Approve Once" is selected, and Enter alone approves | Live test |
+| A rejected call never reaches the tool | Live test |
+| `--auto-approve` skips the prompt with the default settings | Live test |
+| The title is the tool's own name, so a tool named for request 7 shows "Request 7" | Live test for the fixed name we used. Read in the code for the rest |
+| Putting `mcp` in `approval.forbiddenApprovalGroups` forces the prompt, even with `--auto-approve`, an approving hook, or an earlier "Approve for task". It also removes the "Approve for task" choice | Read in the code |
+| Bob Shell picks up a tool added during a session | Read in the code |
+| A person can match the title to the text above it | Inferred from the request number in both. Nobody has tried it |
+| The new tool is ready in the same turn, long text shows in full, and nothing comes between the text and the prompt | Unknown |
+
+wfctl offers one tool for each pending request, and removes it when the request ends. The
+tool refuses unless the person's own Bob Shell settings have that `mcp` entry. The entry
+makes Bob Shell ask before every MCP tool, not only wfctl's, so the person decides whether
+to add it.
 
 ### What still needs a live test
 
-Each one needs the maintainer's approval first. #1425 runs the first three before anyone
-relies on the tool.
+Each one needs the maintainer's approval first.
+
+In Claude Code, #1425 runs the first three before anyone relies on the tool:
 
 1. The longest request shows in full in a narrow terminal and on a phone.
 2. A pending request works after a restart and after a compacted conversation.
@@ -268,16 +305,21 @@ relies on the tool.
 4. Rejecting from a phone.
 5. macOS.
 
-The remaining Bob Shell tests wait until #1418 merges.
+In Bob Shell, wfctl doesn't use the prompt until all three pass:
+
+1. The prompt appears for a tool added during the session, and its title names the request.
+2. With the `mcp` entry, the prompt still appears with `--auto-approve`.
+3. With two requests pending, the full text is right above its own prompt, and a person can
+   tell which one they're answering.
 
 ### What changes for the person
 
-- The person adds the approval tool to their own Claude Code settings once on each
+- The person adds the approval tool to their own settings for each agent, once on each
   machine. wfctl shows the change and asks first, and one command removes it. The tool
   isn't in a project's settings, because a branch could point it at its own copy. That
   differs from `install-modes`, which covers wfctl's files in a project.
-- The tool runs only from the installed wfctl, and refuses when the program that started
-  it doesn't identify itself as Claude Code.
+- The tool runs only from the installed wfctl. Its entry names the agent, because Bob Shell
+  identifies itself to a tool only by the name of a library it uses.
 - Nothing is taken away. Every approval that works today keeps working the same way.
 
 No accepted record is replaced. `THREAT_MODEL.md` gains the new tool when #1425 builds
@@ -293,6 +335,8 @@ propose two parts:
    and bring the result to the maintainer.
 2. Rounds and deliveries, record acceptance, and import approvals, then the live
    scenario verdicts once #1245's runner merges.
+
+Bob Shell joins whichever part is under way when its live tests pass.
 
 ## Log
 

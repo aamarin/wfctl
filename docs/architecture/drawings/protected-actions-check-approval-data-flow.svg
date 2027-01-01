@@ -82,6 +82,8 @@
   <text x="560" y="79" text-anchor="middle" class="threat-code">S6</text>
   <circle cx="590" cy="75" r="11" class="threat-accepted"/>
   <text x="590" y="79" text-anchor="middle" class="threat-code">E6</text>
+  <circle cx="620" cy="75" r="11" class="threat-accepted"/>
+  <text x="620" y="79" text-anchor="middle" class="threat-code">E10</text>
   <path d="M640,185 H798" class="edge later" marker-end="url(#arrow)"/>
   <text x="719" y="164" text-anchor="middle" class="label">still the one shown</text>
   <circle cx="658" cy="185" r="11" class="threat-caught"/>
