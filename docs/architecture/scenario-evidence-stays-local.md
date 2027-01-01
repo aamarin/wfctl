@@ -110,3 +110,4 @@ The runner owns "does this value belong in the record?" The agent under test sho
 - 2027-01-01  amended     — #1432: T3 also covers an edit to a finding's number or ID, and a lost machine ends comparisons with its runs
 - 2027-01-01  amended     — #1432: the maintainer accepted deliberate edits to saved evidence and records as a limit, including by the agent being tested and including a short credential in a hash field
 - 2027-01-01  amended     — #1432: the decision names the three values a record copies from Claude Code, and says what each field can hold and where each hash and ID comes from
+- 2027-01-01  accepted    — approved at the permission prompt · drawing drawings/scenario-evidence-stays-local-data-flow.svg sha256:2aff3b00f1de
