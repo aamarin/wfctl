@@ -110,7 +110,8 @@ If the reader can't open the spec, the text of AC1 at r7 is unknown, and so is w
 | The conversion fails and is rolled back | AC2 stays open. The failed run stays on record |
 | A second run passes, but on the release before PR #31 | AC2 stays open, since it's the wrong revision |
 | A third run passes on the intended release, and the totals match | AC2 is verified. AC1 is unchanged |
-| #32 is closed with no link to a run | AC2 is unknown. Closing the issue isn't evidence |
+| The concurrency test passes too, and the maintainer has agreed on #30 to compare only active accounts | Both criteria are verified, AC2 against its changed text. The change and who approved it are on #30, so the maintainer can close it |
+| Instead, #32 is closed with no link to a run | AC2 is unknown. Closing the issue isn't evidence |
 | Sam has no access to production | The run is blocked on access, and whoever grants it is the next to act |
 
 ### C. A first deployment

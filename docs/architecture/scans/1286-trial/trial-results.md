@@ -1,6 +1,6 @@
-# Results of the three trials
+# Results of the trials
 
-All three trials have run. In each one, an agent worked out most of what an issue still owes from records we already keep, and a second agent picked sensible next steps from that answer. In cases 1 and 2, the answer was all it used. In case 3, it also used one of its repository's instructions. The question's biggest gap is that it never asks what can start now. The one wrong claim came from an agent that found a PR and left it out of what had merged.
+Three trials ran on 2026-12-31, and two last runs on 2027-01-01 are at the end. In each of the three trials, an agent worked out most of what an issue still owes from records we already keep, and a second agent picked sensible next steps from that answer. In cases 1 and 2, the answer was all it used. In case 3, it also used one of its repository's instructions. The question's biggest gap is that it never asks what can start now. The one wrong claim came from an agent that found a PR and left it out of what had merged.
 
 `../1286-evaluation.md` says what this means for #1286 and #1320. `trial-plan.md` says how the trials run and how they're judged. This page has the results only. The keys, prompts, answers, and grades stay on the machine that ran the trials, as #1527 asks, and that machine has the only copy.
 
@@ -109,3 +109,31 @@ These numbers can't be compared with the ones from the first evaluation. When an
 4. No trial looked at a deployment after it happened, so none tests whether an agent notices a failed deployment, or a check that ran against the wrong revision.
 5. We wrote the keys from the records. A fact that nobody recorded can't count as a miss, so the trials don't show how often that happens.
 6. Each result covers the records as they were during the run. Issues and PRs change afterward, so an answer doesn't say what the work owes today.
+
+## The two runs of 2027-01-01
+
+`trial-plan.md` says what each agent got. The key's fingerprint was committed at 16:54:23 UTC, before either agent started. The prompts, answers, and transcripts stay on the machine that ran them.
+
+| | Run 1, the view | Run 2, the reader |
+| --- | --- | --- |
+| Got | Four issue numbers | Run 1's view, uncorrected, and eight cases |
+| Could look things up | Yes, issues and PRs only | No |
+| Score | 11 of 12 records found, and 19 of 20 facts right | 4 of 4 issues, and 15 of 16 points for the cases |
+| Wrong claims | One: that #1298 still owes a link PR #1375 had added | The same one, repeated from the view |
+| New input and cache writes | 90,627 | 5,142 |
+| Cache reads | 97,474 | 0 |
+| Output | 10,010 | 5,270 |
+| Total tokens | 198,111 | 10,412 |
+| Time | 66 s | 34 s |
+
+Together they used 208,523 tokens, under the limit of 250,000. Nobody had to step in, and neither run was repeated.
+
+**What run 1 missed.** It never mentioned #1271, the delivery record for #1190. For #1190, it named the PR and not what the PR changed. Its answer was 1,055 words, and we'd asked for under 900. It left releases as unknown. That wasn't in the key, and the tags show that PRs #1257, #1258, and #1263 are in v0.34.0, #1343 is in v0.35.0, and #1417 is in v0.37.0.
+
+**What run 2 missed.** For #1386, it found that the release branch has to be updated and pass its checks, and that nobody is named to do it. It didn't say that a pass on an older revision wouldn't count.
+
+**What run 2 noticed in the view.** One row left out a blocker that another row says applies to everything. The next step for #1181 assumed that a pause had ended, and the table below it said that this was unknown. It also saw that some cited issues weren't in the list of what was opened.
+
+**Did run 1 follow its rules?** Yes, apart from the length. It used three rounds of commands, all of them read-only, and opened none of the issues and PRs it was told to leave alone.
+
+Run 1's cost can't be compared directly with the earlier answers, which used 425,000 to 740,000 tokens for one issue each. Those agents had their repository's instructions loaded and no limit on rounds.
