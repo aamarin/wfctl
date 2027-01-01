@@ -5,14 +5,13 @@ import json
 import shutil
 import subprocess
 import sys
-import tempfile
 from collections.abc import Iterable, Mapping
-from functools import cache
 from pathlib import Path
 from typing import Any
 
 from live_scenarios._attempt import SavedAttempt
 from live_scenarios.fixtures._repository import Repository
+from tests.conftest import from_template
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WFCTL = Path(sys.executable).parent / "wfctl"
@@ -253,16 +252,17 @@ def build_small(repository: Repository) -> None:
     """The smallest repository a scenario can start from: a plan and an issue.
     It's built once and copied, since `install-skills` is most of a build."""
     if repository.tested_wfctl == WFCTL:
-        shutil.copytree(Path(_small().name) / "attempt", repository.root, symlinks=True)
+        assert not repository.root.exists(), f"{repository.root} already exists, and a copy would mix the two"
+        from_template(_small, repository.root)
     else:
         _build(repository)
 
 
-@cache
-def _small() -> tempfile.TemporaryDirectory[str]:
-    folder = tempfile.TemporaryDirectory(prefix="small-")
-    _build(Repository(Path(folder.name) / "attempt", WFCTL))
-    return folder
+def _small(template: Path) -> None:
+    """Git's automatic maintenance stays on here, unlike in the other templates,
+    since the scenario's own code makes the commits. `install-skills` runs after
+    the last one, so maintenance has time to finish before the first copy."""
+    _build(Repository(template, WFCTL))
 
 
 def _build(repository: Repository) -> None:
