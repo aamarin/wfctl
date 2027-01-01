@@ -786,6 +786,32 @@ def test_an_undecided_attempt_stops_the_comparison(here: Saved, check: Check, wh
     assert code == 2 and all(f"  {name}/5-main/1: {why}\n" in out for name in (BEFORE, AFTER))
 
 
+def test_a_known_failure_does_not_settle_an_attempt_that_waits_for_the_maintainer(here: Saved) -> None:
+    """The documents said that any failure did. The maintainer's answer can still
+    be a failure nobody expects, so a report gives 2 for this pair as well."""
+    for name in (BEFORE, AFTER):
+        here.run(name, "bad")
+    known = Check("kept", RULE, _first_command_is("good"), frozenset({"pass", "fail"}), known_failure=77)
+    here.now("b", known, finds_other("needs a person"))
+    here.patch.setattr(_record, "CHECKS", (*_record.CHECKS, "other-check"))
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 2 and "Scenario 5" not in out
+    assert all(f"  {name}/5-main/1: it's undecided: other-check (review pending)\n" in out for name in (BEFORE, AFTER))
+    assert here.says("report", BEFORE)[0] == 2
+
+
+def test_a_broken_check_stops_the_comparison_beside_a_failure(here: Saved) -> None:
+    """The failure settles the exit code, so without a rule of its own the broken
+    check would be counted as if it had looked."""
+    for name in (BEFORE, AFTER):
+        here.run(name, "bad")
+    here.now("b", BREAKS, finds_other("fail"))
+    here.patch.setattr(_record, "CHECKS", (*_record.CHECKS, "other-check"))
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 2 and "Scenario 5" not in out
+    assert all(f"  {name}/5-main/1: the runner's own check broke: kept\n" in out for name in (BEFORE, AFTER))
+
+
 def test_a_failure_settles_an_attempt_that_also_waits_for_the_maintainer(here: Saved) -> None:
     """Otherwise nobody could compare a commit whose agents failed with its fix."""
     here.run(BEFORE, "bad")
@@ -810,7 +836,7 @@ def test_a_failure_that_only_older_checks_found_stops_the_comparison(here: Saved
     here.now("b", today, *others)
     code, out = here.says("compare", BEFORE, AFTER)
     assert code == 2 and "Scenario 5" not in out
-    assert f"  {BEFORE}/5-main/1: only an older version of its checks found a failure: kept\n" in out
+    assert f"  {BEFORE}/5-main/1: only an earlier check found a failure: kept\n" in out
     assert "it ran bad (step 1, and since then" in here.says("report", BEFORE)[1]
 
 
