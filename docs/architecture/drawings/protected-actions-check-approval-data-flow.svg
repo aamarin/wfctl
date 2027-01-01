@@ -104,8 +104,10 @@
   <text x="1032" y="189" text-anchor="middle" class="threat-code">E16</text>
   <path d="M1155,320 V212" class="edge" marker-end="url(#arrow)"/>
   <text x="1172" y="270" class="label">approves</text>
-  <rect x="1145" y="288" width="20" height="20" class="threat-let-through"/>
-  <text x="1155" y="302" text-anchor="middle" class="threat-code">L1</text>
+  <rect x="1133" y="288" width="20" height="20" class="threat-let-through"/>
+  <text x="1143" y="302" text-anchor="middle" class="threat-code">L1</text>
+  <rect x="1158" y="288" width="20" height="20" class="threat-let-through"/>
+  <text x="1168" y="302" text-anchor="middle" class="threat-code">L2</text>
   <circle cx="1155" cy="270" r="11" class="threat-accepted"/>
   <text x="1155" y="274" text-anchor="middle" class="threat-code">E25</text>
   <circle cx="1155" cy="242" r="11" class="threat-accepted"/>
@@ -130,18 +132,6 @@
   <text x="748" y="559" text-anchor="middle" class="threat-code">S14</text>
   <circle cx="776" cy="555" r="11" class="threat-accepted"/>
   <text x="776" y="559" text-anchor="middle" class="threat-code">T6</text>
-  <path d="M640,345 H798" class="edge" marker-end="url(#arrow)"/>
-  <text x="719" y="334" text-anchor="middle" class="label">acts once</text>
-  <path d="M620,210 V318" class="edge later" marker-end="url(#arrow)"/>
-  <text x="630" y="240" class="label">the same request</text>
-  <path d="M1155,370 V470 H600 V372" class="edge" marker-end="url(#arrow)"/>
-  <text x="1040" y="461" text-anchor="middle" class="label">types approve or reject, and the number</text>
-  <circle cx="640" cy="470" r="11" class="threat-caught"/>
-  <text x="640" y="474" text-anchor="middle" class="threat-code">E8</text>
-  <circle cx="670" cy="470" r="11" class="threat-accepted"/>
-  <text x="670" y="474" text-anchor="middle" class="threat-code">E26</text>
-  <rect x="690" y="460" width="20" height="20" class="threat-let-through"/>
-  <text x="700" y="474" text-anchor="middle" class="threat-code">L2</text>
   <path d="M150,370 V415 H510 V372" class="edge" marker-end="url(#arrow)"/>
   <text x="282" y="406" text-anchor="middle" class="label">reads, names, or turns protection on</text>
   <rect x="400" y="405" width="20" height="20" class="threat-let-through"/>
@@ -179,11 +169,11 @@
   <circle cx="342" cy="345" r="11" class="threat-caught"/>
   <text x="342" y="349" text-anchor="middle" class="threat-code">E7</text>
   <circle cx="366" cy="345" r="11" class="threat-caught"/>
-  <text x="366" y="349" text-anchor="middle" class="threat-code">E11</text>
+  <text x="366" y="349" text-anchor="middle" class="threat-code">E8</text>
   <circle cx="390" cy="345" r="11" class="threat-caught"/>
-  <text x="390" y="349" text-anchor="middle" class="threat-code">E21</text>
+  <text x="390" y="349" text-anchor="middle" class="threat-code">E11</text>
   <circle cx="414" cy="345" r="11" class="threat-caught"/>
-  <text x="414" y="349" text-anchor="middle" class="threat-code">S15</text>
+  <text x="414" y="349" text-anchor="middle" class="threat-code">E21</text>
   <circle cx="438" cy="345" r="11" class="threat-accepted"/>
   <text x="438" y="349" text-anchor="middle" class="threat-code">E13</text>
   <path d="M100,370 V555 H466" class="refused-edge"/>
@@ -205,7 +195,9 @@
   <text x="304" y="559" text-anchor="middle" class="threat-code">T9</text>
   <circle cx="333" cy="555" r="11" class="threat-caught"/>
   <text x="333" y="559" text-anchor="middle" class="threat-code">T10</text>
-  <circle cx="362" cy="555" r="11" class="threat-accepted"/>
-  <text x="362" y="559" text-anchor="middle" class="threat-code">T8</text>
+  <circle cx="362" cy="555" r="11" class="threat-caught"/>
+  <text x="362" y="559" text-anchor="middle" class="threat-code">S15</text>
+  <circle cx="391" cy="555" r="11" class="threat-accepted"/>
+  <text x="391" y="559" text-anchor="middle" class="threat-code">T8</text>
   <text x="20" y="652" class="caption">A protected action runs only after a person answers its request, and a change with no receipt doesn't count.</text>
 </svg>
