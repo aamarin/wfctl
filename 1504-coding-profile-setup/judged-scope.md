@@ -74,10 +74,35 @@ The first line fails if both paths lead to the same folder. The second fails if 
 - [ ] They can confirm, change, reject, or defer each inferred preference. A guess about how they think is marked as a guess, and anything they don't answer isn't saved. Verified by #1438's runs on made-up history and by #1305's run.
 - [ ] The approved preferences produce a standard `SKILL.md`, saved only after the developer approves its exact text. Verified by checking the file against the Agent Skills format.
 - [ ] They can copy the skill to another machine by hand and use it there. Verified by one copy.
-- [ ] They can invoke it in a project they choose with what Claude Code already has, with their normal settings. Verified by the dry run.
+- [x] They can invoke it in a project they choose with what Claude Code already has, with their normal settings. Verified by the dry run.
 - [ ] The agent follows the approved preferences, and the project's rules win where the two conflict. Verified by the evaluation's trials and one session in the chosen project.
-- [ ] They can run a session without the skill, and another project isn't affected. Verified by the dry run.
+- [x] They can run a session without the skill, and another project isn't affected. Verified by the dry run.
 - [ ] No skill text, evidence, or path appears in this repository, the project that uses the skill, the spec folder, or the state folder. Verified by searching them after the dry run and after the first real session.
+
+### What's left
+
+**This issue is waiting for #1305 to produce the approved skill.** [The guide](https://github.com/aamarin/wfctl/blob/main/history_analysis/README.md#give-your-personal-coding-skill-to-a-coding-agent) for using it merged in #1531. We tried its steps with a made-up skill, and nobody has used a real one yet. Six criteria are left, in this order:
+
+| Criterion | What will show it | Depends on | Owner |
+| --- | --- | --- | --- |
+| Run the analysis by following its guide | The first run, and the maintainer's comparison of its steps with the guide | The maintainer's authorization of the run. #1305 recommends finishing #1529 first, and the maintainer hasn't decided that yet | #1305 |
+| Confirm, change, reject, or defer each preference | The same run | The analysis | #1305 |
+| A standard `SKILL.md`, saved after its exact text is approved | The same run | The confirmed preferences | #1305 |
+| Copy the skill to another machine and use it there | One copy | The approved skill, and a private repository to copy it through | #1504 |
+| The agent follows the preferences, and the project's rules win | One session in the chosen project | The copy, and the maintainer's authorization to turn on the real skill | #1504 |
+| Nothing private is left behind | A search after that session | The session | #1504 |
+
+Once #1305 reports an approved skill, and the maintainer authorizes using it:
+
+1. On the machine with the project, get the skill from the private repository, and read its `SKILL.md` again.
+2. Follow [the guide](https://github.com/aamarin/wfctl/blob/main/history_analysis/README.md#give-your-personal-coding-skill-to-a-coding-agent) to make the two copies, check them, and start a session with the skill.
+3. Give the agent a normal task from that project where at least one preference applies. The maintainer says whether the result follows it.
+4. Check that the agent still followed the project's own rules, above all where a preference conflicts with one. If nothing in the task conflicts, the report says so.
+5. Run the check again after the session. Then search this repository, the project, the spec folder, and the state folder for the skill's text and paths.
+
+If the developer confirms no preference, there's no skill to use, and this issue waits for another run.
+
+**Limits we're leaving as they are.** Nobody has tried the copy to another machine. The check can't notice a change made during a session, which #1513 covers. The manual steps change again only for a material privacy, security, or functional problem.
 
 The original criteria that moved:
 
@@ -109,4 +134,6 @@ The original criteria that moved:
 2026-12-31: the maintainer picked wfctl itself for the first dry run with a made-up skill, and asked for a stronger check of the two folders before it. The check now also finds links between them. No acceptance criterion changed.
 
 2027-01-01: the links now point at the evaluation and the drawing in #1531, which use the stronger check. No requirement, criterion, or limit changed.
+
+2027-01-01: #1531 merged, and the two criteria that the dry run verifies are checked. The maintainer made using the real skill the priority, and "What's left" now lists each remaining criterion with its dependency and owner. No requirement, criterion, or limit changed.
 
