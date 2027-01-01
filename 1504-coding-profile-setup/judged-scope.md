@@ -6,13 +6,13 @@ A developer has a personal coding skill that captures the engineering judgment t
 
 ## Context
 
-The history analysis skill (#1438) can write a personal coding skill, but nobody has yet taken one from a real history to a working session. [The evaluation](https://github.com/aamarin/wfctl/blob/1325d757ce4bc57602df5e57de70fb8c8bc1d0b0/docs/architecture/scans/1504-evaluation.md) found that existing tools are enough to do that by hand. In its trials, agents followed a made-up skill in 12 of 12 runs, and in none of the 5 runs without it. In 3 of the 12, nothing mentioned the skill, and Claude chose it by itself.
+The history analysis skill (#1438) can write a personal coding skill, but nobody has yet taken one from a real history to a working session. [The evaluation](https://github.com/aamarin/wfctl/blob/7f75a49b51efdd4e3761c79438919ee4968098d4/docs/architecture/scans/1504-evaluation.md) found that existing tools are enough to do that by hand. In its trials, agents followed a made-up skill in 12 of 12 runs, and in none of the 5 runs without it. In 3 of the 12, nothing mentioned the skill, and Claude chose it by itself.
 
 Whether the skill makes code easier to maintain is a separate question, and #1518 covers it. **Delivery doesn't wait for that answer.**
 
 ## Visualization
 
-![The developer approves each version, and existing tools install and load it.](https://raw.githubusercontent.com/aamarin/wfctl/1325d757ce4bc57602df5e57de70fb8c8bc1d0b0/docs/architecture/drawings/1504-personal-coding-skill-sequence.svg)
+![The developer approves each version, and existing tools install and load it.](https://raw.githubusercontent.com/aamarin/wfctl/7f75a49b51efdd4e3761c79438919ee4968098d4/docs/architecture/drawings/1504-personal-coding-skill-sequence.svg)
 
 ## Scope
 
@@ -63,7 +63,7 @@ test -z "$(find <approved folder> <private folder> \( -type l -o -type f -links 
 diff -r --no-dereference <approved folder> <private folder> && echo "OK to start"
 ```
 
-The first line fails if both paths lead to the same folder. The second fails if either folder is a link, or holds a symbolic or hard link. The third fails if any file differs, is missing, or was added. Start the session only if the command prints `OK to start`, which means every line succeeded. This replaces the plain `diff -r` in the evaluation, which follows links and can miss a private copy that points at the approved one.
+The first line fails if both paths lead to the same folder. The second fails if either folder is a link, or holds a symbolic or hard link. The third fails if any file differs, is missing, or was added. Start the session only if the command prints `OK to start`, which means every line succeeded. The evaluation uses the same check. It replaced a plain `diff -r`, which follows links and can miss a private copy that points at the approved one.
 
 - Verified: with the maintainer's own settings, agents followed a made-up skill in 3 of 3 runs (2026-12-31).
 - Verified: #1505's baseline ended on 2026-12-31, before any personal coding skill was in use.
@@ -107,3 +107,6 @@ The original criteria that moved:
 2026-12-31: the maintainer named PFMS as the project for the dry run and the first use. Turning on the real skill there still needs its own yes ([comment](https://github.com/aamarin/wfctl/issues/1504#issuecomment-8264725024)).
 
 2026-12-31: the maintainer picked wfctl itself for the first dry run with a made-up skill, and asked for a stronger check of the two folders before it. The check now also finds links between them. No acceptance criterion changed.
+
+2027-01-01: the links now point at the evaluation and the drawing in #1531, which use the stronger check. No requirement, criterion, or limit changed.
+
