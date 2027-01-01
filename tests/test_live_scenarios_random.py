@@ -14,6 +14,7 @@ import os
 import random
 import re
 import shutil
+from collections import Counter
 from typing import Any
 
 import pytest
@@ -23,7 +24,7 @@ from live_scenarios._attempt import SavedAttempt, SavedRun
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from tests.live_scenarios_support import outcome, recorded, saved, say, tool
 from tests.test_live_scenarios_labels import OPPOSITE, Saved, edit, here
-from tests.test_live_scenarios_results import AFTER, ASKED, BEFORE, KEPT, RULE, _first_command_is
+from tests.test_live_scenarios_results import AFTER, ASKED, BEFORE, KEPT, RULE, _first_command_is, refused
 
 __all__ = ["here"]
 
@@ -39,10 +40,13 @@ def _breaks(_: SavedAttempt) -> Finding:
 
 
 # What one version of a check can find: what the agent did, the opposite, that
-# its condition never came up, or nothing, since it broke.
+# its condition never came up, a question for the maintainer, or nothing, since
+# it broke. One also shows that an agent whose last command was refused was done.
 KINDS = (KEPT, KEPT, OPPOSITE, OPPOSITE, Check("kept", RULE, _breaks, frozenset({"pass"})),
          Check("kept", RULE, lambda _: Finding("not reached", "it never came up"), frozenset({"not reached"})),
-         Check("kept", RULE, _first_command_is("good"), frozenset({"pass", "fail"}), known_failure=77))
+         Check("kept", RULE, _first_command_is("good"), frozenset({"pass", "fail"}), known_failure=77),
+         Check("kept", RULE, lambda _: Finding("needs a person", "look"), frozenset({"needs a person"})),
+         Check("kept", RULE, _first_command_is("good"), frozenset({"pass", "fail", "missing"})))
 VERSIONS = "abcd"
 
 
@@ -59,7 +63,8 @@ def _run(here: Saved, name: str, checks: dict[str, Check], rng: random.Random) -
         made = saved(run.folder_of(planned), variant=planned.variant, attempt=planned.attempt, planned=2, wfctl_commit=commit)
         say(made, tool("Bash", command=rng.choice(["good", "bad"])))
         setup = states[planned.variant, planned.attempt] == "setup"
-        made.save_outcome(outcome(invalid={"kind": "setup", "detail": "made up"}) if setup else outcome())
+        stuck = {"refused": [refused("prompt", False)]} if rng.random() < 0.15 else {}
+        made.save_outcome(outcome(invalid={"kind": "setup", "detail": "made up"}) if setup else outcome(**stuck))
         first = rng.choice("ab")
         _results.save(made, _look.look(made, [checks[first], ASKED]), first * 64)
     recorded(run)
@@ -113,10 +118,34 @@ def _now(out: str) -> str:
     return re.sub(r" \((?:[^()]|\([^()]*\))* with the checks it had then\)", "", out)
 
 
-def _counted_as_failed(out: str, run: str, name: str) -> int:
+_LINE = re.compile(r"(fail|known failure|pass|not run): (kept|asked)(?: \(#\d+\))?: (?:(condition not reached|review pending|checker failure): )?")
+
+
+def _shows(found: set[str]) -> dict[str, tuple[str, str]]:
+    """What a report says that each check of an attempt found, and why it's open."""
+    return {line[2]: (line[1], line[3] or "") for line in map(_LINE.match, found) if line}
+
+
+def _settled(result: _results.AttemptResult, found: set[str]) -> set[str]:
+    """The checks that a report gives a result that counts. Any reason of the
+    attempt's own means that only a failure does, and none if it's invalid."""
+    own = any(line.startswith("not run: ") and not _LINE.match(line) for line in found)
+    counts = () if not result.valid else ("fail", "known failure") if own else ("fail", "known failure", "pass")
+    return {check for check, (shown, _) in _shows(found).items() if shown in counts}
+
+
+def _counted(out: str, run: str, name: str, check: str) -> Counter[tuple[str, str]]:
+    """How many attempts a comparison counts for each result and reason."""
     block = out.partition(f"Scenario 5, {name[2:]}\n")[2].partition("\n\n")[0]
-    counts = re.search(rf"  kept(?: \(#77\))?\n(?:    .*\n)?    {run}: (.*)", block) or re.search(rf"^  {run} {name} kept: (.*)$", out, re.M)
-    return sum(map(int, re.findall(r"(\d+) (?:known failure|fail(?!ed))", counts[1]))) if counts else 0
+    block = re.split(rf"^  {check}(?: \(#\d+\))?\n", block, maxsplit=1, flags=re.M)[-1] if block else ""
+    line = re.search(rf"^    {run}: (.*)", block, re.M) or re.search(rf"^  {run} {name} {check}: (.*)", out, re.M)
+    counts: Counter[tuple[str, str]] = Counter()
+    for number, shown, why in re.findall(r"(\d+) (known failure|fail(?!ed)|pass|not run)(?: \(([^)]*)\))?", line[1] if line else ""):
+        if shown == "not run":
+            counts.update({(shown, cause): int(n) for n, cause in re.findall(r"(\d+) ([^,]+)", why)})
+        else:
+            counts[shown, ""] = int(number)
+    return counts
 
 
 @pytest.mark.parametrize("seed", range(PAIRS))
@@ -135,27 +164,36 @@ def test_a_comparison_shows_every_failure_that_a_report_does(here: Saved, seed: 
         assert code == 2
         return
     failed = unsettled = False
+    settled: dict[str, list[set[str]]] = {"5-main": [], "5-needed": []}
     for run in runs:
         reported, report = here.says("report", run.folder.name)
         results = _results.judge_run(run, _cli._current())
         assert (reported == 1) is any(result.result == _results.FAIL for result in results)
         failed |= reported == 1
-        only_counted = dict.fromkeys(("5-main", "5-needed"), 0)
+        only_counted = {(name, check): Counter[tuple[str, str]]() for name in settled for check in ("kept", "asked")}
+        for own in settled.values():
+            own.append(set())
         for result in results:
-            attempt = f"{result.planned.name}, attempt {result.planned.attempt}: "
+            name = result.planned.name
+            attempt = f"{name}, attempt {result.planned.attempt}: "
             in_report, in_full = _said_of(report, f"  {attempt}"), _said_of(out, f"  {run.folder.name}/{attempt}")
+            settled[name][-1] |= _settled(result, in_report)
             if in_full:
                 assert in_full == in_report, out
             else:
                 # The counts have room for one result of each check, and no more.
-                assert len(in_report) == 2 and not any(" in step " in line for line in in_report), out
-                only_counted[result.planned.name] += result.result in (_results.FAIL, _results.KNOWN)
+                shows = _shows(in_report)
+                assert len(in_report) == len(shows) == 2, out
+                for check, shown in shows.items():
+                    only_counted[name, check][shown] += 1
             broken = [one for one in result.checks if one.broken]
-            assert all(f"  {run.folder.name}/{result.planned.name}/{result.planned.attempt} {one.id}: {one.step['evidence']}" in out
+            assert all(f"  {run.folder.name}/{name}/{result.planned.attempt} {one.id}: {one.step['evidence']}" in out
                        for one in broken), out
             unsettled |= bool(broken) or result.valid and "doesn't know" in str(result.reasons)
-        for name, number in only_counted.items():
-            assert _counted_as_failed(_now(out), run.folder.name, name) >= number, out
+        for (name, check), expected in only_counted.items():
+            assert expected <= _counted(_now(out), run.folder.name, name, check), out
+    # A success needs a check in each variant that both runs settled.
+    unsettled |= any(not both[0] & both[1] for both in settled.values())
     # The counts themselves can come from a check that broke.
     unsettled |= "checker failure" in _now(out)
     assert code != 0 or not failed, out

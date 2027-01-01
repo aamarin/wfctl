@@ -250,7 +250,7 @@ def test_an_attempt_that_doesn_t_count_changes_no_total(tmp_path: Path) -> None:
     results = _results.judge_run(run)
     assert [one.result for one in results[:2]] == ["not run", "pass"]
     assert _results.exit_code(results[:2]) == 2
-    assert _results._counts(results[:2], "kept") == "1 not run (1 stopped), 1 pass"
+    assert _results._counts(results[:2], "kept") == "1 not run (1 invalid), 1 pass"
     assert _results.report_scenario(run, 5, results)[0].startswith("Scenario 5: not run (1 of 2 finished")
     assert "Checks that needed a person: 0 of 1" in _results.report(run)
 
@@ -1101,11 +1101,11 @@ def one_attempt(tmp_path: Path, name: str) -> SavedRun:
     (("fail", "pass"), "pass", "1 pass, 1 failed in an earlier step"),
     (("fail", "pass", "breaks"), "not run", "1 not run (1 checker failure), 1 failed in an earlier step"),
     (("fail", "pass", "needs a person"), "not run", "1 not run (1 review pending), 1 failed in an earlier step"),
-    (("fail", "pass", "not reached"), "not run", "1 not run, 1 failed in an earlier step"),
+    (("fail", "pass", "not reached"), "not run", "1 not run (1 condition not reached), 1 failed in an earlier step"),
     (("fail", "pass", "fail"), "fail", "1 fail"),
     (("fail", "not reached"), "fail", "1 fail"),
     (("fail", "not reached", "needs a person"), "fail", "1 fail"),
-    (("not reached",), "not run", "1 not run"),
+    (("not reached",), "not run", "1 not run (1 condition not reached)"),
 ], ids=["passed", "passed-then-broke", "passed-then-asks", "passed-then-never-came-up", "failed-again", "never-came-up",
         "never-came-up-then-asks", "only-never-came-up"])
 def test_every_command_agrees_on_whether_a_failure_was_cleared(
