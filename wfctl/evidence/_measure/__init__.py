@@ -40,6 +40,8 @@ if TYPE_CHECKING:
         MeasurementRepoRefused,
         SyncResult,
         measurement_repo,
+        private_repo,
+        send_private_files,
         set_measurement_repo,
         sync_measurements,
     )
@@ -48,6 +50,7 @@ _LAZY = {"Collected": "._collect", "collect": "._collect", "measured_folder": ".
          "collect_if_enrolled": "._collect", "UnknownFormat": "._records",
          "compact": "._render", "NotSaved": "._saved", "save_measurement": "._saved",
          "MeasurementRepoRefused": "._sync", "SyncResult": "._sync", "measurement_repo": "._sync",
+         "private_repo": "._sync", "send_private_files": "._sync",
          "set_measurement_repo": "._sync", "sync_measurements": "._sync"}
 
 
@@ -62,4 +65,5 @@ def __getattr__(name: str) -> object:
 
 __all__ = ["AgentReader", "Collected", "MeasurementRepoRefused", "NotSaved", "READERS", "SyncResult",
            "UnknownFormat", "collect", "collect_if_enrolled", "compact", "measured_folder",
-           "measurement_repo", "save_measurement", "set_measurement_repo", "sync_measurements"]
+           "measurement_repo", "private_repo", "save_measurement", "send_private_files", "set_measurement_repo",
+           "sync_measurements"]

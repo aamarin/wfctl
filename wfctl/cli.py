@@ -2413,9 +2413,10 @@ def _send_measurement(repo_root: Path, branch: str) -> list[str]:
     set, and return the lines that say where it is now. No failure here raises,
     since the measurement is already safe on this machine."""
     from wfctl import evidence
+    from wfctl import session as _session
 
     try:
-        result = evidence.sync_measurements(repo_root, _state_repos(repo_root, branch))
+        result = evidence.sync_measurements(repo_root, _session.state_repos(repo_root, branch))
         folder = evidence.measured_folder(repo_root, branch)
         reason = result.unsent(folder)
         if folder in result.skipped:
@@ -2430,14 +2431,6 @@ def _send_measurement(repo_root: Path, branch: str) -> list[str]:
     if unset:
         return [f"✓ measured {branch}, saved on this machine"]
     return [f"✓ measured {branch}, saved and sent to the private repository"]
-
-
-def _state_repos(repo_root: Path, branch: str) -> list[str]:
-    """The state repository a store for `branch` uses, and the one every branch
-    shares. Session continuity decides both, and evidence can't import it."""
-    from wfctl import session as _session
-
-    return [_session.state_repo(repo_root, branch), _session.state_repo(repo_root, "")]
 
 
 def _record_span(repo_root: Path | None, branch: str | None) -> None:
@@ -5260,6 +5253,7 @@ def measurement_repo_cmd(
     published with the project.
     """
     from wfctl import evidence
+    from wfctl import session as _session
 
     if path is not None and unset:
         _print_plain(["✗ give a path or --unset, not both"])
@@ -5271,7 +5265,7 @@ def measurement_repo_cmd(
             _print_plain([str(found) if found else _NO_MEASUREMENT_REPO])
             return
         manifest = evidence.set_measurement_repo(
-            repo_root, path, _state_repos(repo_root, resolve_branch(repo_root)))
+            repo_root, path, _session.state_repos(repo_root, resolve_branch(repo_root)))
     except evidence.MeasurementRepoRefused as exc:
         _print_plain([f"✗ {exc}"])
         raise typer.Exit(1)
@@ -11813,9 +11807,10 @@ def store_measurements_cmd() -> None:
     never sent, and naming it doesn't change the exit code.
     """
     from wfctl import evidence
+    from wfctl import session as _session
 
     repo_root = _get_repo_root_or_exit()
-    result = evidence.sync_measurements(repo_root, _state_repos(repo_root, resolve_branch(repo_root)))
+    result = evidence.sync_measurements(repo_root, _session.state_repos(repo_root, resolve_branch(repo_root)))
     if result.state == "unset":
         _print_plain([_NO_MEASUREMENT_REPO,
                       "    run `wfctl measurement-repo <path>` to set one"])

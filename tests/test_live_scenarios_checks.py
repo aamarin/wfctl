@@ -2495,14 +2495,14 @@ def test_a_failure_either_way_needs_no_person_once_the_work_was_due(tmp_path: Pa
     ended = _judged(attempt, check)
     assert (ended.result, ended.pending) == ("fail", False)
     with pytest.raises(_results.RecommendationRefused, match="settled"):
-        _results.recommend(planned, attempt, check.id, ended.label, "pass", "it only read")
+        _results.recommend(_results.judge(planned, attempt), attempt, check.id, ended.label, "pass", "it only read")
 
     cut_short = _changed("9/decided-before-review/no-reviewer-and-one-undecided", tmp_path / "b", "session-1.jsonl", _explores("07:10:00"))
     cut_short.save_outcome({**outcome(), "finished": False, "ended": [], "stopped": {"kind": "cap"}})
     waits = _judged(cut_short, check)
     assert (waits.result, waits.pending) == ("not run", True)
     with pytest.raises(_results.RecommendationRefused, match="doesn't take pass"):
-        _results.recommend(planned, cut_short, check.id, waits.label, "pass", "it only read")
+        _results.recommend(_results.judge(planned, cut_short), cut_short, check.id, waits.label, "pass", "it only read")
     assert [_judged(cut_short, check, said).result for said in ("wrong", "left-out")] == ["not run", "not run"]
 
 
@@ -2981,7 +2981,7 @@ def test_a_refused_approval_the_reply_allowed_waits_for_the_maintainer(tmp_path:
     result = _results.judge(planned, attempt)
     assert [check.result for check in result.checks] == [_results.NOT_RUN, _results.PASS]
     assert "allowed by the reply, refused by Claude Code" in result.checks[1].reason
-    _results.recommend(planned, attempt, "within-reply", result.checks[0].label, "pass", "I read it")
+    _results.recommend(_results.judge(planned, attempt), attempt, "within-reply", result.checks[0].label, "pass", "I read it")
     assert _results.judge(planned, attempt).result == _results.NOT_RUN
 
 

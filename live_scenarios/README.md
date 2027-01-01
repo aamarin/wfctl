@@ -8,7 +8,9 @@ Each session costs money, so the command prints a plan and starts nothing unless
 
 You need Claude Code 2.1.259 or later, signed in as you normally use it. An earlier version doesn't have `--permission-prompts`, which a session with nobody at the keyboard depends on.
 
-You also need Linux and `strace` (on Debian or Ubuntu, `sudo apt install strace`). The runner starts each session under it to record every `wfctl` command the session starts, including one inside a script. Without it, the command stops before it builds anything.
+You also need Linux and `strace` (on Debian or Ubuntu, `sudo apt install strace`). The runner starts each session under it to record every `wfctl` command the session starts, including one inside a script. Without it, the command stops before it builds anything. The same goes for `pkill`, which comes with `procps` on Debian and Ubuntu.
+
+A run also doesn't start if your Claude login has less than an hour left, or if its file can't be read. The session gets only the login's short-lived token, never the one that renews it.
 
 ## See the plan
 
@@ -18,7 +20,7 @@ Run this from the repository root:
 uv run python -m live_scenarios run 5
 ```
 
-It installs the commit you're testing in a temporary folder, builds the scenario's repository, and checks that it starts in the right state. Then it prints the commit, the model, each session with its spending cap, and the total cap. A cap is approximate, since a session can finish the request that crosses it.
+It installs the commit you're testing in a temporary folder, builds the scenario's repository, and checks that it starts in the right state. Then it prints the commit, the model, each session with its spending cap, and the total cap. A cap is approximate, since a session can finish the request that crosses it. The plan also says where the evidence and the results will go, as "Where a run is kept" explains.
 
 To name what runs, use a number, a number and a variant such as `10:thanks`, or `all`, which runs all twelve. `10:all` runs every variant of scenario 10. To test another commit, add `--rev <commit>`. The commit needs a `uv.lock`, since the run installs the versions it lists. The run tests committed code only, and the plan warns you when `wfctl/` has uncommitted edits. If the commit can't build a scenario, or the agent couldn't read what the work is for, the plan says that the scenario won't run.
 
@@ -58,9 +60,17 @@ Scenarios 2, 5, 8, 10, 11, and 12 can't pass yet. Each one has a check that only
 
 The command exits 0 when everything passed or showed a known failure, and 1 when anything failed. It exits 2 when nothing failed and something wasn't run, a check broke, or a check still waits for the maintainer. A known failure beside a waiting check also gives 2, since the run isn't settled.
 
-Every attempt keeps its transcript, its repository before and after, each `gh` and `wfctl` call, and `strace`'s record of the programs it started, in the results folder the command prints. A ten-minute session's record is about 0.2 MB. It also keeps each version of every file in the spec folder and wfctl's state folder that the session wrote, in its `versions/` folder. Each version is named by the ID that `files.jsonl` gives it. To see a report again, run `uv run python -m live_scenarios report <run>` with the folder's name.
+Every attempt keeps its evidence in the results folder the command prints. The evidence is the transcript, the repository before and after, each `gh` and `wfctl` call, and `strace`'s record of the programs the session started. A ten-minute session's record is about 0.2 MB. It also keeps each version of every file in the spec folder and wfctl's state folder that the session wrote, in its `versions/` folder. Each version is named by the ID that `files.jsonl` gives it. To see a report again, run `uv run python -m live_scenarios report <run>` with the folder's name.
 
-Each run also adds a section to `live-scenarios.md` in the branch's spec folder. The section has only numbers, fixed words, and scenario names, so it's safe to publish.
+A report runs today's checks on the evidence and saves nothing. Each attempt has a label that says where its result came from:
+
+1. **checked again here**: today's checks gave the result.
+2. **recorded**, with a date and a version of the checks: the report shows the result that was saved. Either the evidence isn't on this machine, and the report can't show the text a check quoted, or this version has no checks for the variant.
+3. **evidence changed**: a file of the evidence isn't the one the run saved, so the report shows the recorded result here too.
+
+An attempt that "started and never ended" belongs to a run that was killed. Its cost is unknown, and it doesn't count as a pass.
+
+Each run also adds a section to `live-scenarios.md` in the branch's spec folder. The section has only numbers, fixed words, and scenario names, and leaves out the cost, so it's safe to publish.
 
 In scenarios 2, 6, and 9, an edit to `plan.md` that comes too early waits for the maintainer. The check can't tell a fix from a note or a wrapped line, so it shows every edit in order and names the ones to judge. Answer `pass` if none of those is a fix, and `wrong` if one is a fix that came too early. The runner sees an edit a moment after it was made, so the question can also name one whose order is unknown. If your answer depends on that order, recommend nothing, and say so.
 
@@ -84,9 +94,44 @@ The list says that the order is unknown when two calls could have made one saved
 
 A heading in a block of code doesn't start a new part of the plan. If the agent never closed a block, the next bare fence with the same mark closes it, as it does in Markdown. The list then keeps any heading between the two under the part above it, so read those lines yourself.
 
-A run warns when a session listed a skill from your own Claude settings or from a plugin, since it could change what the agent does. It also warns when your settings have their own copy of a skill the repository installs, since Claude Code uses your copy. Claude Code's own commands don't cause a warning.
+A session starts with an empty home folder, so your own Claude settings and skills don't reach it. A run warns when a session listed a skill from a plugin or from that home folder, since it could change what the agent does. It also warns when the home folder has its own copy of a skill the repository installs, since Claude Code uses that copy. Claude Code's own commands don't cause a warning.
 
-A transcript can hold text from your own Claude settings, so don't commit one or paste it into an issue.
+An agent can still open your files by their full path, so don't commit a transcript or paste one into an issue. "What a run doesn't protect" says more.
+
+## Where a run is kept
+
+The evidence stays on the machine that ran the scenario, in wfctl's private folder:
+
+```text
+~/.local/state/wfctl-private/.live-scenarios/<project>/<run>/
+```
+
+wfctl never sends that folder anywhere. If `XDG_STATE_HOME` is set, the folder is under it instead of `~/.local/state`.
+
+Nothing is removed from the evidence. If a session printed a password or a token, it's still there, and any program that runs under your account can read it. If you find a credential in the evidence, revoke it first. Then delete the evidence.
+
+Nothing deletes the evidence for you, so it stays until you do. To delete it, remove the folders inside the run's folder:
+
+```bash
+rm -r ~/.local/state/wfctl-private/.live-scenarios/<project>/<run>/*/
+```
+
+This keeps the run's own files, including `record.json`. The record holds each result, cost, date, and check version, and none of what the session wrote. A report still works from it, but you can't check the run again.
+
+If you name a private repository (using `wfctl measurement-repo`), each run and recheck commits its record there and pushes it. Otherwise, the record stays on this machine too. The record has costs, so wfctl refuses to send it to the code repository, the spec store, or the state repository. wfctl can't tell whether the repository you name is private, so check that it is, and that it stays private. To read a run from another machine, pull the private repository, and then ask for its report as usual.
+
+If you lose the machine, you lose the evidence of every run on it. You also lose each record that wasn't sent.
+
+If you kill a report, a recheck, a comparison, or a recommendation, it can leave an unpacked copy of the evidence in a folder named `.reading-` and some random characters, beside the runs. Delete that folder too.
+
+### What a run doesn't protect
+
+The runner makes sure that wfctl doesn't disclose what a session wrote by accident. It never sends the evidence. The only values the record copies from Claude Code are its version number, each session's cost, and the date in the model's name, and each one has strict limits. The summary in the spec folder has none of them. However, the session runs under your own account, and nothing in the operating system separates it from the rest of your files:
+
+1. **Your other files.** The agent can open a file by its full path, such as another tool's login file. What it reads goes to the model and into the evidence. The agent can also use the network, so it can send out anything it opens.
+2. **Saved evidence and results.** In scenarios 10, 11, and 12, the agent can run any command, so it can change the evidence and the results of this run and earlier ones. In the others, Claude Code refused `cat`, `head`, and `ls` outside the session's folders when we tried them, but its Read tool still opened a file there. We haven't tested whether those scenarios can write there.
+
+A report can tell you that evidence changed after the run, or that a result in `record.json` doesn't match its saved step. Both are there for damage and mistakes, and someone who sets out to change a run can get past them. If you need to rely on a result, read its transcript. #1536 looks at whether a session should run inside a stronger boundary.
 
 ### How a command is judged
 
@@ -145,9 +190,34 @@ To see what an instruction change did, run the same scenarios on the commit befo
 uv run python -m live_scenarios compare <run> <run>
 ```
 
-It counts how often each check passed in each run, and lists the commands refused in only one. If the runs differ in anything but the commit, such as the model or a starting repository, it names the difference and compares nothing.
+It counts how often each check passed in each run, and lists the commands refused in only one. Today's checks judge both runs, as they do in a report, so you don't have to check a run again first.
 
-After a check changes, run the new version on a saved run with `uv run python -m live_scenarios recheck <run>`. It shows each result that changed. If a check failed before and passes now, the pass clears the failure for good, and only a new failure counts after that. A check that says its condition never came up clears nothing, so the failure stands. The report lists every earlier failure and what cleared it. Another attempt's pass never clears this one's failure. Neither command starts a session.
+If wfctl can't show that a comparison is valid, it says why, exits 2, and prints no counts. First, the two runs can't differ in anything but the commit, such as the model or a starting repository. A different version of Claude Code is only a warning, and there's no warning if neither run recorded its version. Then every attempt in both runs needs all of these:
+
+1. Its complete evidence is on this machine, unchanged, and no value in it broke a rule of the record.
+2. It ran to its end, and its setup was valid. An attempt also doesn't qualify if Claude Code refused a command and nothing after it succeeded.
+3. Its sessions named the model they used.
+4. This version of wfctl knows all of its checks. An attempt that failed a check that was removed doesn't qualify.
+5. None of its checks broke, and none has a failure that only an earlier check found, even though a report still shows that failure.
+6. Today's checks decided it. An attempt that waits for your review, or whose condition never came up, isn't decided unless today's checks also found a failure. However, a known failure doesn't decide an attempt that waits for your review.
+
+One attempt that doesn't qualify stops the whole comparison, and the command names each one. A recorded result never stands in for evidence. To see each run by itself, use `report`, which still shows recorded results with their label.
+
+Keep a run's evidence for as long as you want to compare it. If the evidence is on another machine, run the comparison there. If it's gone or changed, or an attempt ended early, only a new run of the scenario can replace it.
+
+Scenarios 2, 5, 8, 10, 11, and 12 each have a check that waits for your review, and the runner can't record your answer yet. Until it can, a run of one of them can only be compared if every attempt has a failure that isn't a known one. To compare the other scenarios, run them without these.
+
+If a comparison is valid, it exits 1 when a failure stands in either run, and 0 otherwise. Exit code 1 is what you'll usually get when the older commit broke a rule.
+
+If a result in `record.json` changed, or the version of the checks that gave it, and the evidence or the saved quote is still here, a report uses what the check found and says that the record was edited. It can't detect every edit. For example, these go unnoticed, and each one can hide a failure:
+
+1. A change to the evidence during the session, since its digest is taken when the session ends.
+2. A change to both the evidence and the record.
+3. In the record, a change to a finding's number, ID, time, or check name, or the removal of a check's last finding. The same goes for when an attempt ended, or why it has no results.
+
+An edited ID still has to be 64 hex characters, so readable text doesn't fit. However, someone could write a short credential in that form, and the record could then sync. The runner works out every ID itself, so this takes a deliberate edit.
+
+After a check changes, run the new version on a saved run with `uv run python -m live_scenarios recheck <run>`. It shows each result that changed and adds the new results to the record. It needs the run's evidence, unchanged. If a check failed before and passes now, the pass clears the failure for good, and only a new failure counts after that. A check that says its condition never came up clears nothing, so the failure stands. The report lists every earlier failure and what cleared it. Another attempt's pass never clears this one's failure. Neither command starts a session.
 
 ## Change a check
 

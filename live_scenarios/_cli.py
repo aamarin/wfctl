@@ -10,16 +10,23 @@ import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from live_scenarios import _results, _runner
+from live_scenarios import _record, _results, _runner, _storage
 from live_scenarios._attempt import AttemptError, SavedRun
 from live_scenarios._model import Check, validate
 from live_scenarios._runner import Prepared, RunStopped, Target
 from live_scenarios._starts import RECORDER
+from live_scenarios._storage import results_root
 from live_scenarios.scenarios import SCENARIOS
 
 DEFAULT_MODEL = "claude-sonnet-5-6"
 DEFAULT_EFFORT = "high"
 WFCTL = Path(sys.executable).parent / "wfctl"
+# Each program a run needs, with what it's for and how to install it.
+_PROGRAMS = {
+    RECORDER[0]: "A run uses it to record each wfctl command a session starts, and it's for Linux only. "
+                 "On Debian or Ubuntu, install it with: sudo apt install strace",
+    "pkill": "It ends the session if the runner is killed. On Debian or Ubuntu, install it with: sudo apt install procps",
+}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -58,20 +65,6 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def results_root() -> Path:
-    """Where runs are saved. The checkout's own wfctl says where the project's
-    state is, since that depends on settings only wfctl reads."""
-    # The folder of a branch such as `feature/x` is two levels down, so this asks
-    # for one that's always directly in the project's folder.
-    try:
-        asked = subprocess.run([WFCTL, "state-dir", "--branch", "main"], capture_output=True, text=True)
-    except OSError as error:
-        raise RunStopped(f"wfctl can't name the state folder: {error}") from error
-    if asked.returncode != 0:
-        raise RunStopped(f"wfctl can't name the state folder: {(asked.stderr or asked.stdout).strip()}")
-    return Path(asked.stdout.strip()).parent / ".live-scenarios"
-
-
 def summary_path() -> Path | None:
     """The summary in this branch's spec folder, or None when wfctl names no
     folder. Each run's record keeps the path, so a later command finds it."""
@@ -89,12 +82,35 @@ def _summarize(run: SavedRun, *, new: bool = False) -> None:
         _say(said)
 
 
-def _saved_run(name: str) -> SavedRun:
-    root = results_root()
-    if not (root / name / "run.json").exists():
-        saved = sorted(path.parent.name for path in root.glob("*/run.json"))
-        raise RunStopped(f"no run is called {name}. The saved runs are: {', '.join(saved) or 'none'}")
-    return SavedRun(root / name)
+def _local_run(name: str) -> SavedRun | None:
+    folder = results_root() / name
+    if Path(name).name != name or not folder.is_dir():
+        return None
+    # The maintainer can delete the evidence and keep the record.
+    keeps = [kind for file, kind in (("run.json", SavedRun), ("record.json", _record.RecordedRun)) if (folder / file).exists()]
+    return keeps[0](folder) if keeps else None
+
+
+def _saved_run(name: str, *, here: bool = False) -> SavedRun:
+    """A run on this machine, or one whose record is in the private repository's
+    clone. Only a run that's `here` can be checked again."""
+    run = _local_run(name)
+    if run is not None:
+        return run
+    synced = _storage.synced(name) if Path(name).name == name else None
+    if synced and here:
+        raise RunStopped(f"the evidence of {name} isn't on this machine, so it can't be checked again here")
+    if synced:
+        return _record.RecordedRun(synced)
+    saved = sorted({path.parent.name for file in ("run.json", "record.json") for path in results_root().glob(f"*/{file}")})
+    raise RunStopped(f"no run is called {name}. The saved runs are: {', '.join(saved) or 'none'}")
+
+
+def _is_going(run: SavedRun) -> bool:
+    going = _storage.is_going(run.folder)
+    if going:
+        _say(f"{run.folder.name} is still going, so some of its results are missing.")
+    return going
 
 
 def _current() -> dict[str, tuple[Check, ...]]:
@@ -102,31 +118,53 @@ def _current() -> dict[str, tuple[Check, ...]]:
             for scenario in SCENARIOS for variant in scenario.variants}
 
 
+def _judged(run: SavedRun) -> list[_results.AttemptResult]:
+    """What a report of this run shows. A comparison reads the same results."""
+    return _results.judge_run(run, _current(), going=_is_going(run))
+
+
 def _report(name: str) -> int:
     run = _saved_run(name)
-    print(_results.report(run))
-    return _results.exit_code(_results.judge_run(run))
+    with _storage.scratch():
+        results = _judged(run)
+        print(_results.report(run, results))
+    return _results.exit_code(results, unknown=run.record.get("unknown", 0))
 
 
 def _recheck(name: str) -> int:
-    run = _saved_run(name)
-    changed, unread = _results.check_again(run, _current())
-    print("\n".join([*unread, *(changed or ([] if unread else ["No result changed."])), ""]))
-    print(_results.report(run))
+    run = _saved_run(name, here=True)
+    with _storage.scratch():
+        with _storage.held(run.folder):
+            changed, unread = _results.check_again(run, _current(), _runner.resolve("HEAD"))
+        print("\n".join([*unread, *(changed or ([] if unread else ["No result changed."])), ""]))
+        results = _results.judge_run(run, _current())
+        print(_results.report(run, results))
     _summarize(run)
+    _send()
     # An earlier pass isn't one that the current checks gave.
-    return _results.exit_code(_results.judge_run(run)) or (2 if unread else 0)
+    return _results.exit_code(results, unknown=run.record.get("unknown", 0)) or (2 if unread else 0)
 
 
 def _compare(names: Sequence[str]) -> int:
     runs = [_saved_run(name) for name in names]
     differ = _results.differences(runs)
     if differ:
-        print("\n".join(["These runs can't be compared:", *(f"  {one}" for one in differ)]), file=sys.stderr)
-        return 2
-    said, code = _results.compare(runs, _current())
-    print(said)
-    return code
+        return _cannot_compare("these differ:", differ)
+    with _storage.scratch():
+        reported = [_judged(run) for run in runs]
+        stops = _results.not_comparable(runs, reported, _current())
+        if stops:
+            return _cannot_compare(
+                "every attempt needs a result that today's checks gave from its complete evidence:", stops,
+                "To see each run by itself, use `report`. If evidence is on another machine, run the comparison there. "
+                "If nobody can recover it, only a new run of the scenario can replace it.")
+        print(_results.compare(runs, reported))
+    return _results.exit_code([result for results in reported for result in results])
+
+
+def _cannot_compare(since: str, why: Sequence[str], *after: str) -> int:
+    print("\n".join([f"These runs can't be compared, since {since}", *(f"  {one}" for one in why), *after]), file=sys.stderr)
+    return 2
 
 
 def _recommend(args: argparse.Namespace) -> int:
@@ -140,12 +178,14 @@ def _recommend(args: argparse.Namespace) -> int:
         print(f"no attempt is called {args.attempt}. The saved attempts are: {', '.join(every) or 'none'}",
               file=sys.stderr)
         return 2
-    try:
-        _results.recommend(planned, attempt, args.check, args.step, args.answer, args.note)
-    except _results.RecommendationRefused as refused:
-        print(refused, file=sys.stderr)
-        return 2
-    print("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
+    with _storage.scratch():
+        try:
+            result = next(one for one in _results.judge_run(run) if one.planned == planned)
+            _results.recommend(result, attempt, args.check, args.step, args.answer, args.note)
+        except _results.RecommendationRefused as refused:
+            print(refused, file=sys.stderr)
+            return 2
+        print("\n".join(_results.report_scenario(run, planned.scenario, _results.judge_run(run))))
     _summarize(run)
     return 0
 
@@ -186,33 +226,53 @@ def _run(args: argparse.Namespace) -> int:
     selected, others = _targets(args.targets)
     validate(SCENARIOS)
     _runner.check_caps(selected)
-    if shutil.which(RECORDER[0]) is None:
-        raise RunStopped(f"{RECORDER[0]} isn't installed. A run uses it to record each wfctl command a session starts, "
-                         "and it's for Linux only. On Debian or Ubuntu, install it with: sudo apt install strace")
+    # A run's record couldn't hold another one, so its results would be lost.
+    if not _record.can_hold("model", args.model):
+        raise RunStopped("--model needs a full name: claude- and then small letters, digits, and hyphens, "
+                         "up to 64 characters in all")
+    if not _record.can_hold("effort", args.effort):
+        raise RunStopped(f"--effort needs one of: {', '.join(_record.EFFORTS)}")
+    for program, why in _PROGRAMS.items():
+        if shutil.which(program) is None:
+            raise RunStopped(f"{program} isn't installed. {why}")
+    problem = _runner.cannot_start()
+    if args.start:
+        if problem:
+            raise RunStopped(problem)
+        _storage.open_root()
     commit = _runner.resolve(args.rev)
-    work = Path(tempfile.mkdtemp(prefix="live-scenarios-"))
+    work, before = Path(tempfile.mkdtemp(prefix="live-scenarios-")), tempfile.tempdir
+    cleanup = _runner.Cleanup(work)
     try:
+        # A check unpacks archives into temporary folders, and nothing would
+        # delete one that's anywhere else after a kill.
+        (work / "tmp").mkdir()
+        tempfile.tempdir = str(work / "tmp")
         tested = _runner.install(commit, work / "wfctl")
         # A plan needs one of each, and only a started run needs the others.
         ready, cannot = _runner.prepare(selected, tested, work / "attempts", args.repeat if args.start else 1)
-        _say(_plan(selected, others, ready, cannot, commit, args))
+        _say(_plan(selected, others, ready, cannot, commit, args, [f"This run can't start: {problem}"] if problem else []))
         if not args.start:
-            shutil.rmtree(work)
             return 0
         _runner.grant(ready, tested)
-        run = _start(selected, others, cannot, commit, args)
-        unsaved = _runner.run(ready, run, _runner.Settings(args.model, args.effort), _say)
-    except RunStopped:
-        shutil.rmtree(work)
-        raise
-    # What couldn't be saved exists only there.
-    if not unsaved:
-        shutil.rmtree(work)
+        run = _start(selected, others, ready, cannot, commit, args)
+        with _storage.held(run.folder):
+            recorded = _runner.run(ready, run, _runner.Settings(args.model, args.effort), _say)
+    finally:
+        tempfile.tempdir = before
+        cleanup.finish()
     results = _results.judge_run(run)
     _summarize(run, new=True)
     _say("\n".join(_results.report_end(run, results)))
     _say(f"Results: {run.folder}")
-    return _results.exit_code(results)
+    _send()
+    return _results.exit_code(results) if recorded else 2
+
+
+def _send() -> None:
+    """Whether a record could be sent never changes the exit code."""
+    for line in _storage.send():
+        _say(line)
 
 
 def _say(text: str) -> None:
@@ -221,29 +281,30 @@ def _say(text: str) -> None:
 
 
 def _start(
-    selected: Sequence[Target], others: Sequence[Target], cannot: Mapping[str, str], commit: str,
-    args: argparse.Namespace,
+    selected: Sequence[Target], others: Sequence[Target], ready: Sequence[Prepared], cannot: Mapping[str, str],
+    commit: str, args: argparse.Namespace,
 ) -> SavedRun:
-    folder, summary = results_root() / _runner.run_name(commit), summary_path()
+    summary = summary_path()
+    plan = {
+        "commit": commit, "model": args.model, "effort": args.effort,
+        "summary": str(summary) if summary else None,
+        "planned": [
+            {"scenario": target.scenario.number, "variant": target.variant.name, "attempt": attempt}
+            for target in selected for attempt in range(1, args.repeat + 1)
+        ],
+        "not_selected": [target.name for target in others], "cannot_run": dict(cannot),
+    }
+    version = _runner.agent_version(ready[0].repository) if ready else None
     try:
-        return SavedRun.create(folder, {
-            "commit": commit, "model": args.model, "effort": args.effort,
-            "summary": str(summary) if summary else None,
-            "planned": [
-                {"scenario": target.scenario.number, "variant": target.variant.name, "attempt": attempt}
-                for target in selected for attempt in range(1, args.repeat + 1)
-            ],
-            "not_selected": [target.name for target in others], "cannot_run": dict(cannot),
-        })
-    except FileExistsError as error:
-        raise RunStopped(f"{folder} exists, and a run never replaces another one") from error
-    except OSError as error:
-        raise RunStopped(f"the run's folder, {folder}, can't be made: {error}") from error
+        record = _record.new(plan, _runner.resolve("HEAD"), version)
+    except _record.RecordRefused as refused:
+        raise RunStopped(f"this run can't be recorded: {refused}") from refused
+    return _storage.create(_runner.run_name(commit), plan, record)
 
 
 def _plan(
     selected: Sequence[Target], others: Sequence[Target], ready: Sequence[Prepared],
-    cannot: Mapping[str, str], commit: str, args: argparse.Namespace,
+    cannot: Mapping[str, str], commit: str, args: argparse.Namespace, notes: Sequence[str],
 ) -> str:
     """What the maintainer says yes to, so it names everything a run costs."""
     lines = [
@@ -279,6 +340,7 @@ def _plan(
         "", f"Sessions: {sessions}",
         f"Total cap: ${cap:.2f}, approximate, since a session can finish the request that crosses its cap",
         f"Variants not selected: {', '.join(target.name for target in others) or 'none'}",
+        *_storage.destinations(), *notes,
     ]
     edited = _runner.uncommitted_edits()
     if edited:
@@ -306,6 +368,6 @@ def main(argv: list[str] | None = None) -> int:
                 return _recommend(args)
             case _:
                 return _run(args)
-    except (RunStopped, AttemptError) as stopped:
+    except (RunStopped, AttemptError, _storage.NotKept) as stopped:
         print(stopped, file=sys.stderr)
         return 2

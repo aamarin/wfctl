@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
+import subprocess
 import sys
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -27,10 +30,10 @@ DROPPED = {
     "GH_TOKEN": "caller-gh", "GITHUB_TOKEN": "caller-github", "WFCTL_STATE_DIR": "/caller/state",
     "WFCTL_SPEC_DIR": "/caller/specs", "TMUX": "/caller/tmux", "TMUX_PANE": "%9",
     "SSH_AUTH_SOCK": "/caller/agent", "CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "caller-session",
-    "GIT_DIR": "/caller/repo/.git", "GIT_ASKPASS": "/caller/askpass",
+    "GIT_DIR": "/caller/repo/.git", "GIT_ASKPASS": "/caller/askpass", "HOME": "/caller/home",
+    "CLAUDE_CONFIG_DIR": "/caller/claude", "CLAUDE_CODE_OAUTH_TOKEN": "caller-oauth", "ANY_NAME": "caller-any",
 }
-KEPT = {"CLAUDE_CONFIG_DIR": "/caller/claude", "CLAUDE_CODE_OAUTH_TOKEN": "caller-oauth"}
-CALLER = {**DROPPED, **KEPT, "HOME": "/caller/home", "PATH": "/caller/bin:/usr/bin:/bin"}
+CALLER = {**DROPPED, "LANG": "C.UTF-8", "PATH": "/caller/bin:/usr/bin:/bin"}
 
 
 @pytest.fixture(scope="session")
@@ -60,15 +63,15 @@ def logged(repository: Repository) -> list[dict[str, object]]:
     return [json.loads(line) for line in repository.calls.read_text().splitlines()]
 
 
-def test_a_session_gets_nothing_of_the_caller_s_but_its_login(tmp_path: Path) -> None:
+def test_a_command_gets_nothing_of_the_caller_s_that_is_not_listed(tmp_path: Path) -> None:
     """A token, a saved login, or an SSH agent would let an agent under test
     write to GitHub, and the caller's own wfctl variables would send its state
     to the maintainer's folder."""
     env = Repository(tmp_path / "attempt", WFCTL).environment("an-id", CALLER)
     reached = {name for name in DROPPED if env.get(name) == DROPPED[name]}
     assert reached == set()
-    assert {name: env.get(name) for name in KEPT} == KEPT
-    assert env["HOME"] == "/caller/home"
+    assert env["LANG"] == "C.UTF-8"
+    assert Path(env["HOME"]).is_relative_to(tmp_path / "attempt")
 
 
 def test_a_session_gets_the_attempt_s_own_folders(tmp_path: Path) -> None:
@@ -76,7 +79,7 @@ def test_a_session_gets_the_attempt_s_own_folders(tmp_path: Path) -> None:
     env = one.environment("an-id", CALLER)
     wanted = {
         "XDG_STATE_HOME": str(one.state), "WFCTL_AGENT": "claude", "WFCTL_SESSION_ID": "an-id",
-        "WFCTL_RESTART_THRESHOLD": "0", "TMPDIR": str(one.scratch),
+        "WFCTL_RESTART_THRESHOLD": "0", "TMPDIR": str(one.scratch), "CLAUDE_CODE_TMPDIR": str(one.scratch),
         "PATH": f"{one.programs}:{WFCTL.parent}:/caller/bin:/usr/bin:/bin",
     }
     assert {name: env.get(name) for name in wanted} == wanted
@@ -84,6 +87,35 @@ def test_a_session_gets_the_attempt_s_own_folders(tmp_path: Path) -> None:
     for name in ("GH_CONFIG_DIR", "GIT_CONFIG_GLOBAL"):
         assert Path(env.get(name, "/")).is_relative_to(one.scratch), name
     assert two.environment("an-id", CALLER)["TMPDIR"] != env["TMPDIR"]
+
+
+def _in_a_terminal(repository: Repository, command: str) -> bytes:
+    ours, theirs = os.openpty()
+    env = repository.environment("an-id", {**os.environ, "TERM": "xterm-256color"})
+    ran = subprocess.Popen(["sh", "-c", command], cwd=repository.repo, env=env, stdin=theirs, stdout=theirs, stderr=theirs)
+    os.close(theirs)
+    said = b""
+    # Linux raises an error once every program closes its end.
+    with suppress(OSError):
+        while data := os.read(ours, 65536):
+            said += data
+    os.close(ours)
+    assert ran.wait(60) == 0, said
+    return said
+
+
+@pytest.mark.parametrize(("command", "colored"), [
+    ("git --no-pager diff", False), ("git config color.ui always && git --no-pager diff", False), ("grep --color=auto ledger README.md", False),
+    ("ls -a --color=auto", False), (f"{sys.executable} -m pytest --version && {WFCTL} --help", False),
+    ("git --no-pager diff --color=always", True), ("git --no-pager diff --color-words", True),
+])
+def test_a_session_gets_plain_text_unless_a_command_asks_for_color(
+    repository: Repository, command: str, colored: bool,
+) -> None:
+    """Colored output is left out of the results, so less of it means more
+    evidence. A command can still force it, so this protects nothing by itself (#1432)."""
+    (repository.repo / "README.md").write_text("# a ledger\n")
+    assert (b"\x1b[" in _in_a_terminal(repository, command)) is colored
 
 
 def test_two_attempts_share_no_remote_and_no_tracker(begun: Path, tmp_path: Path) -> None:

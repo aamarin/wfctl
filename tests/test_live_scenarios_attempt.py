@@ -256,6 +256,17 @@ def test_a_link_out_of_an_archive_is_listed_and_not_unpacked(tmp_path: Path) -> 
     assert sorted(os.listdir(start.repo)) == ["inside", "plan.md"]
 
 
+def test_an_archive_with_a_link_to_a_missing_member_is_an_error(tmp_path: Path) -> None:
+    """The archive leaves out the installed files, so a hard link to one of them
+    leads nowhere. Only this error keeps the other attempts readable."""
+    attempt = saved(tmp_path / "1")
+    linked = member("repo/plan.md", "repo/.agents/missing")
+    linked.type = tarfile.LNKTYPE
+    archive_with(attempt, linked)
+    with pytest.raises(AttemptError, match="can't be read"):
+        attempt.start
+
+
 def test_a_snapshot_has_an_installed_file_only_when_a_session_changed_it(tmp_path: Path) -> None:
     """The installed skills are the same in every archive, and `attempt.json`
     says which ones they were."""
