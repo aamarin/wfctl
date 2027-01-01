@@ -1,8 +1,10 @@
 """What a run's `record.json` can hold.
 
-It's the only file of a run that leaves this machine, so no field in it can hold
-text from a session. Each field has one rule, and the writer and the reader both
-check it. No message here repeats a value that broke its rule.
+It's the only file of a run that leaves this machine, so the writer copies no
+text from a session into it. Each field has one rule, and the writer and the
+reader both check it. A rule can't tell a hash from a key written as hex, so the
+runner works out every hash itself. No message here repeats a value that broke
+its rule.
 """
 from __future__ import annotations
 

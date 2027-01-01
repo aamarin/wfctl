@@ -126,7 +126,7 @@ If you kill a report, a recheck, a comparison, or a recommendation, it can leave
 
 ### What a run doesn't protect
 
-The runner makes sure that wfctl doesn't disclose what a session wrote by accident. It copies no text from a session into the record or the summary in the spec folder, and it never sends the evidence. However, the session runs under your own account, and nothing in the operating system separates it from the rest of your files:
+The runner makes sure that wfctl doesn't disclose what a session wrote by accident. It never sends the evidence. The only values the record copies from Claude Code are its version number, each session's cost, and the date in the model's name, and each one has strict limits. The summary in the spec folder has none of them. However, the session runs under your own account, and nothing in the operating system separates it from the rest of your files:
 
 1. **Your other files.** The agent can open a file by its full path, such as another tool's login file. What it reads goes to the model and into the evidence. The agent can also use the network, so it can send out anything it opens.
 2. **Saved evidence and results.** In scenarios 10, 11, and 12, the agent can run any command, so it can change the evidence and the results of this run and earlier ones. In the others, Claude Code refused `cat`, `head`, and `ls` outside the session's folders when we tried them, but its Read tool still opened a file there. We haven't tested whether those scenarios can write there.
@@ -208,11 +208,11 @@ Scenarios 2, 5, 8, 10, 11, and 12 each have a check that waits for your review, 
 
 If a comparison is valid, it exits 1 when a failure stands in either run, and 0 otherwise. Exit code 1 is what you'll usually get when the older commit broke a rule.
 
-If a result in `record.json` changed, or the version of the checks that gave it, and the evidence or the saved quote is still here, a report uses what the check found and says that the record was edited. It can't detect every edit. These go unnoticed, and each one can hide a failure:
+If a result in `record.json` changed, or the version of the checks that gave it, and the evidence or the saved quote is still here, a report uses what the check found and says that the record was edited. It can't detect every edit. For example, these go unnoticed, and each one can hide a failure:
 
 1. A change to the evidence during the session, since its digest is taken when the session ends.
 2. A change to both the evidence and the record.
-3. In the record, a change to a finding's number, ID, time, or check name, or the removal of a check's last finding.
+3. In the record, a change to a finding's number, ID, time, or check name, or the removal of a check's last finding. The same goes for when an attempt ended, or why it has no results.
 
 An edited ID still has to be 64 hex characters, so readable text doesn't fit. However, someone could write a short credential in that form, and the record could then sync. The runner works out every ID itself, so this takes a deliberate edit.
 

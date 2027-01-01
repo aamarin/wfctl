@@ -9,7 +9,7 @@ supersedes: scenario-secrets-removed-first
 
 ## Decision
 
-The live scenario runner keeps each attempt's full, unmodified evidence in wfctl's private folder on the machine that ran it. Beside it, the runner saves one record for each run, and every field in the record is a number within limits, a hash, a date, or a name from a list in the runner's code. The runner works out each value itself and never copies text from a session into one. The record is the only file that syncs, and it goes only to the private repository the maintainer already named for measurements (`measurements-stay-private.md`). If no repository is named, or wfctl refuses it, the record stays on the machine.
+The live scenario runner keeps each attempt's full, unmodified evidence in wfctl's private folder on the machine that ran it. Beside it, the runner saves one record for each run, and every field in the record is a number within limits, a hash, a date, or a name from a list in the runner's code. The runner works out every hash and ID itself. The only values it copies from Claude Code are its version number, each session's cost, rounded to 4 decimals, and the date in the model's name. It keeps one only if it's within limits. The record is the only file that syncs, and it goes only to the private repository the maintainer already named for measurements (`measurements-stay-private.md`). If no repository is named, or wfctl refuses it, the record stays on the machine.
 
 ## Boundary
 
@@ -63,7 +63,7 @@ It doesn't protect the evidence or the record from programs that run under the m
 5. (T3) An agent, including the one being tested, or a person that sets out to change saved evidence or a record: `python rewrite.py <evidence> <record>`
 6. (D1) A lost machine or a deleted folder, which takes the evidence with it: `rm -r <evidence>`
 
-For I13, only the maintainer's account can read the folder, and the credential is already in a file that account can read. What the agent reads also goes to the model, and the agent can use the network, so it can send out anything it opens. The README says to replace a credential that shows up in the evidence. For I14, #866 covers an agent that prints secrets, and #1490 covers other writes to the state folder. For I15, the plan warns before the run starts. I16 is the limit `measurements-stay-private.md` already accepts, and the record holds results and costs but nothing a session wrote. T3 is the limit `scenario-results-from-evidence.md` accepts. It can hide a failure. It can also put a short credential in a record that syncs, since a hash field takes any 40 or 64 hex characters. Both take a deliberate edit, because the runner works out every number, hash, and ID itself. For D1, the recorded results survive only if a private repository is named and the record was sent.
+For I13, only the maintainer's account can read the folder, and the credential is already in a file that account can read. What the agent reads also goes to the model, and the agent can use the network, so it can send out anything it opens. The README says to replace a credential that shows up in the evidence. For I14, #866 covers an agent that prints secrets, and #1490 covers other writes to the state folder. For I15, the plan warns before the run starts. I16 is the limit `measurements-stay-private.md` already accepts, and the record holds results and costs but nothing a session wrote. T3 is the limit `scenario-results-from-evidence.md` accepts. It can hide a failure. It can also put a short credential in a record that syncs, since a hash field takes any 40 or 64 hex characters. Both take a deliberate edit, because the runner works out every hash, ID, and finding number itself. For D1, the recorded results survive only if a private repository is named and the record was sent.
 
 ### Must let through
 
@@ -90,7 +90,7 @@ The runner owns "does this value belong in the record?" The agent under test sho
 - **Remove only the logins the runner knows.** This covers the likeliest credentials. We didn't choose this because removing one still changes files, hashes, and Git objects, which is where most of the complexity was.
 - **Send the record through the state repository.** It syncs on its own, and other machines already have it. We didn't choose this because `measurements-stay-private.md` keeps measurements out of it, and a script the maintainer runs pushes it with no check by wfctl.
 - **Ask GitHub whether the repository is private before each send.** This branch had such a check for the state repository. We didn't choose this because it works on one Git host only, and it would be a second privacy check beside the one measurements use.
-- **Search the record with gitleaks too.** We didn't choose this because the runner never copies a session's text into a field, so the search would add a dependency and find nothing. It also couldn't tell a key written as hex from a hash.
+- **Search the record with gitleaks too.** We didn't choose this because the runner copies only a cost and a date from a session, so the search would add a dependency and find nothing. It also couldn't tell a key written as hex from a hash.
 
 ## Consequences
 
