@@ -9,7 +9,7 @@ supersedes: scenario-secrets-removed-first
 
 ## Decision
 
-The live scenario runner keeps each attempt's full, unmodified evidence in wfctl's private folder on the machine that ran it. Beside it, the runner saves one record for each run, and every field in the record is a number within limits, a hash, a date, or a name from a list in the runner's code. No field can hold text from a session. The record is the only file that syncs, and it goes only to the private repository the maintainer already named for measurements (`measurements-stay-private.md`). If no repository is named, or wfctl refuses it, the record stays on the machine.
+The live scenario runner keeps each attempt's full, unmodified evidence in wfctl's private folder on the machine that ran it. Beside it, the runner saves one record for each run, and every field in the record is a number within limits, a hash, a date, or a name from a list in the runner's code. The runner works out each value itself and never copies text from a session into one. The record is the only file that syncs, and it goes only to the private repository the maintainer already named for measurements (`measurements-stay-private.md`). If no repository is named, or wfctl refuses it, the record stays on the machine.
 
 ## Boundary
 
@@ -27,13 +27,15 @@ A record holds costs and times, so it's a private measurement. `measurements-sta
 
 The runner's other protections stay. A session gets only the listed variables from your environment, and a cleanup command ends it if the runner is killed.
 
+wfctl is responsible for what its own collection, storage, and sync disclose by accident. The session still runs under the maintainer's account, so the operating system doesn't separate the agent being tested from the maintainer's other files, the evidence, or the network. In a trial on 2027-01-01 with a stand-in for the model and made-up files, a session of scenarios 10 to 12 had read and write access to saved evidence and results. A session of scenarios 1 to 9 could still open a login file with its Read tool. #1536 looks at whether a boundary around the session is worth building.
+
 ## Threat model
 
 ### Defends against
 
 Text from a session that leaves the machine through a record, whether an agent printed it, a program in the session wrote it into Claude Code's output, or a person quoted it in a note. It also covers a record or its costs going to a place that can be public, a private folder that would sync, a runner that's killed, and a result that claims more than its evidence shows.
 
-It doesn't protect the evidence from other programs that run under the maintainer's own account.
+It doesn't protect the evidence or the record from programs that run under the maintainer's own account, and the agent being tested is one of them.
 
 ### Must keep catching
 
@@ -58,10 +60,10 @@ It doesn't protect the evidence from other programs that run under the maintaine
 2. (I14) Another program under the maintainer's account that reads evidence, or copies it somewhere else: `cp -r <evidence> <state folder>`
 3. (I15) A Claude login the maintainer set, which has no known end and can stay in the evidence: `export CLAUDE_CODE_OAUTH_TOKEN=<token>`
 4. (I16) A private repository that the maintainer named and that is public, or becomes public later: `gh repo edit --visibility public`
-5. (T3) An agent that sets out to rewrite both the evidence and the record, or a finding's number or ID in the record: `python rewrite.py <evidence> <record>`
+5. (T3) An agent, including the one being tested, or a person that sets out to change saved evidence or a record: `python rewrite.py <evidence> <record>`
 6. (D1) A lost machine or a deleted folder, which takes the evidence with it: `rm -r <evidence>`
 
-For I13, only the maintainer's account can read the folder, and the credential is already in a file that account can read. The README says to replace a credential that shows up there. For I14, #866 covers an agent that prints secrets, and #1490 covers other writes to the state folder. For I15, the plan warns before the run starts. I16 is the limit `measurements-stay-private.md` already accepts, and the record holds results and costs but nothing a session wrote. T3 is the limit `scenario-results-from-evidence.md` accepts. It can hide a failure, and it can't carry session text out, since a number has to count up from 1 and an ID has to be a hash. For D1, the recorded results survive only if a private repository is named and the record was sent.
+For I13, only the maintainer's account can read the folder, and the credential is already in a file that account can read. What the agent reads also goes to the model, and the agent can use the network, so it can send out anything it opens. The README says to replace a credential that shows up in the evidence. For I14, #866 covers an agent that prints secrets, and #1490 covers other writes to the state folder. For I15, the plan warns before the run starts. I16 is the limit `measurements-stay-private.md` already accepts, and the record holds results and costs but nothing a session wrote. T3 is the limit `scenario-results-from-evidence.md` accepts. It can hide a failure. It can also put a short credential in a record that syncs, since a hash field takes any 40 or 64 hex characters. Both take a deliberate edit, because the runner works out every number, hash, and ID itself. For D1, the recorded results survive only if a private repository is named and the record was sent.
 
 ### Must let through
 
@@ -88,7 +90,7 @@ The runner owns "does this value belong in the record?" The agent under test sho
 - **Remove only the logins the runner knows.** This covers the likeliest credentials. We didn't choose this because removing one still changes files, hashes, and Git objects, which is where most of the complexity was.
 - **Send the record through the state repository.** It syncs on its own, and other machines already have it. We didn't choose this because `measurements-stay-private.md` keeps measurements out of it, and a script the maintainer runs pushes it with no check by wfctl.
 - **Ask GitHub whether the repository is private before each send.** This branch had such a check for the state repository. We didn't choose this because it works on one Git host only, and it would be a second privacy check beside the one measurements use.
-- **Search the record with gitleaks too.** We didn't choose this because no field can hold a token, so the search would add a dependency and find nothing.
+- **Search the record with gitleaks too.** We didn't choose this because the runner never copies a session's text into a field, so the search would add a dependency and find nothing. It also couldn't tell a key written as hex from a hash.
 
 ## Consequences
 
@@ -99,9 +101,11 @@ The runner owns "does this value belong in the record?" The agent under test sho
 5. No attempt is lost because its text can't be searched, and the runner no longer needs gitleaks.
 6. A credential an agent exposed stays readable on this disk, by any program that runs under the maintainer's account, until the maintainer deletes the run's folder.
 7. Nothing deletes old evidence, and the files aren't encrypted. The maintainer can delete a run's evidence at any time and keep its record.
+8. The record is only as trustworthy as the programs that run under the maintainer's account. Someone who has to rely on a result reads its transcript.
 
 ## Log
 
 - 2026-12-31  proposed    — #1432: the maintainer approved keeping full evidence on one machine and syncing only fixed results, through the protection measurements already have
 - 2026-12-31  accepted    — approved at the permission prompt · drawing drawings/scenario-evidence-stays-local-data-flow.svg sha256:2aff3b00f1de
 - 2027-01-01  amended     — #1432: T3 also covers an edit to a finding's number or ID, and a lost machine ends comparisons with its runs
+- 2027-01-01  amended     — #1432: the maintainer accepted deliberate edits to saved evidence and records as a limit, including by the agent being tested and including a short credential in a hash field

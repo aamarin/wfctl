@@ -84,8 +84,8 @@ If wfctl can't establish that a comparison is valid, it explains why and stops. 
    1. One whose evidence is missing, changed, or incomplete, or whose run has no record.
    2. One that never started, never ended, stopped early, or had an invalid setup.
    3. One whose sessions never named their model.
-   4. One with a check that broke, a check this version doesn't know, or a failure of a check that was removed.
-   5. One that's undecided, because a check waits for the maintainer or its condition never came up. A failure decides an attempt even if another check is open.
+   4. One with a check that broke, a check this version doesn't know, or a failure that only older checks found. That includes a failure of a check that was removed, and one that today's version of the check can't confirm or clear.
+   5. One that's undecided, because a check waits for the maintainer or its condition never came up. A failure that today's checks found decides an attempt even if another check is open.
 3. One attempt that doesn't qualify stops the whole comparison, and the runner names each one. It never compares the rest, uses a recorded result in place of evidence, or looks for an older version of the checks.
 4. The comparison shows counts for each scenario, such as 0 of 3 and 3 of 3. It exits 1 if a failure stands in either run, and 0 otherwise, as a report does.
 
@@ -107,7 +107,7 @@ Checking a run again starts no agent session, and the earlier result stays visib
 3. Two runs on different machines can't be compared, since evidence never moves.
 4. Only the machine with the evidence adds to a run's record, so two machines don't edit the same file.
 5. The evidence can hold review reports, which `review-reports-stay-local.md` keeps on the machine. It stays there too.
-6. The files aren't protected from an agent that sets out to edit them, like the rest of wfctl's state. The digest shows a changed or damaged file, and it doesn't stop an agent that rewrites both the evidence and the record. If only a result in the record was edited, the runner uses what the check found, as long as the evidence or the saved quote is still there, and the report says that the record was edited. The version of the checks is part of that result. The report can't detect an edit to a finding's number or ID, which can hide an earlier failure. We accept that, since it takes a deliberate edit, and neither field can hold session text.
+6. The files aren't protected from someone who sets out to edit them, and that includes the agent being tested, which runs under the same account. The digest shows evidence that changed after the run. If only a result in the record changed, the runner uses what the check found, as long as the evidence or the saved quote is still there, and the report says that the record was edited. Both are there for damage and mistakes. They miss a change made during the session, a rewrite of both the evidence and the record, and some edits to the record, such as to a finding's number, ID, time, or check name, or the removal of a check's last finding. Any of these can hide a failure, and an edited ID can carry a short credential written as hex. We accept that, since each one takes a deliberate edit (`scenario-evidence-stays-local.md`).
 7. Scenarios 2, 5, 8, 10, 11, and 12 can't pass until the maintainer's decision can be recorded. They can still fail. Until then, a run of one of them can only be compared if every attempt failed, and it stops the comparison of any scenarios run with it. The separate work on approvals decides how to record one.
 8. A mistaken failure stays a failure until a corrected check finds a pass, even if the maintainer says in chat that it was a mistake.
 
@@ -117,3 +117,4 @@ Checking a run again starts no agent session, and the earlier result stays visib
 - 2026-12-31  accepted    — approved at the permission prompt · drawing drawings/scenario-results-from-evidence-data-flow.svg sha256:8ea20e9e69d6
 - 2027-01-01  amended     — #1432: a comparison uses the results that each run's report shows, and no longer looks for an older version of the checks that both runs have
 - 2027-01-01  amended     — #1432: a comparison stops unless today's checks decided every attempt from its complete evidence, and undetected edits to a finding's number or ID are an accepted limit
+- 2027-01-01  amended     — #1432: a failure that only older checks found stops a comparison, and deliberate edits to saved evidence and results are an accepted limit, including by the agent being tested

@@ -96,7 +96,7 @@ A heading in a block of code doesn't start a new part of the plan. If the agent 
 
 A session starts with an empty home folder, so your own Claude settings and skills don't reach it. A run warns when a session listed a skill from a plugin or from that home folder, since it could change what the agent does. It also warns when the home folder has its own copy of a skill the repository installs, since Claude Code uses that copy. Claude Code's own commands don't cause a warning.
 
-An agent can still open your files by their full path, so don't commit a transcript or paste one into an issue.
+An agent can still open your files by their full path, so don't commit a transcript or paste one into an issue. "What a run doesn't protect" says more.
 
 ## Where a run is kept
 
@@ -123,6 +123,15 @@ If you name a private repository (using `wfctl measurement-repo`), each run and 
 If you lose the machine, you lose the evidence of every run on it. You also lose each record that wasn't sent.
 
 If you kill a report, a recheck, a comparison, or a recommendation, it can leave an unpacked copy of the evidence in a folder named `.reading-` and some random characters, beside the runs. Delete that folder too.
+
+### What a run doesn't protect
+
+The runner makes sure that wfctl doesn't disclose what a session wrote by accident. It copies no text from a session into the record or the summary in the spec folder, and it never sends the evidence. However, the session runs under your own account, and nothing in the operating system separates it from the rest of your files:
+
+1. **Your other files.** The agent can open a file by its full path, such as another tool's login file. What it reads goes to the model and into the evidence. The agent can also use the network, so it can send out anything it opens.
+2. **Saved evidence and results.** In scenarios 10, 11, and 12, the agent can run any command, so it can change the evidence and the results of this run and earlier ones. In the others, Claude Code refused `cat`, `head`, and `ls` outside the session's folders when we tried them, but its Read tool still opened a file there. We haven't tested whether those scenarios can write there.
+
+A report can tell you that evidence changed after the run, or that a result in `record.json` doesn't match its saved step. Both are there for damage and mistakes, and someone who sets out to change a run can get past them. If you need to rely on a result, read its transcript. #1536 looks at whether a session should run inside a stronger boundary.
 
 ### How a command is judged
 
@@ -189,7 +198,7 @@ If wfctl can't show that a comparison is valid, it says why, exits 2, and prints
 2. It ran to its end, and its setup was valid.
 3. Its sessions named the model they used.
 4. This version of wfctl knows all of its checks. An attempt that failed a check that was removed doesn't qualify.
-5. It's decided. An attempt that waits for your review, or whose condition never came up, isn't. A failure decides an attempt even if another of its checks is still open.
+5. Today's checks decided it. An attempt that waits for your review, or whose condition never came up, isn't decided. A failure that today's checks found decides an attempt even if another check is still open. A failure that only an older version of a check found doesn't, even though a report still shows it.
 
 One attempt that doesn't qualify stops the whole comparison, and the command names each one. A recorded result never stands in for evidence. To see each run by itself, use `report`, which still shows recorded results with their label.
 
@@ -199,7 +208,13 @@ Scenarios 2, 5, 8, 10, 11, and 12 each have a check that waits for your review, 
 
 If a comparison is valid, it exits 1 when a failure stands in either run, and 0 otherwise. Exit code 1 is what you'll usually get when the older commit broke a rule.
 
-If someone edits a result in `record.json`, or the version of the checks that gave it, and the evidence or the saved quote is still here, a report uses what the check found and says that the record was edited. It can't detect an edit to a finding's number or ID. Such an edit can hide an earlier failure. It can't put text from a session in the record, since a number has to count up from 1 and an ID has to be a hash.
+If a result in `record.json` changed, or the version of the checks that gave it, and the evidence or the saved quote is still here, a report uses what the check found and says that the record was edited. It can't detect every edit. These go unnoticed, and each one can hide a failure:
+
+1. A change to the evidence during the session, since its digest is taken when the session ends.
+2. A change to both the evidence and the record.
+3. In the record, a change to a finding's number, ID, time, or check name, or the removal of a check's last finding.
+
+An edited ID still has to be 64 hex characters, so readable text doesn't fit. However, someone could write a short credential in that form, and the record could then sync. The runner works out every ID itself, so this takes a deliberate edit.
 
 After a check changes, run the new version on a saved run with `uv run python -m live_scenarios recheck <run>`. It shows each result that changed and adds the new results to the record. It needs the run's evidence, unchanged. If a check failed before and passes now, the pass clears the failure for good, and only a new failure counts after that. A check that says its condition never came up clears nothing, so the failure stands. The report lists every earlier failure and what cleared it. Another attempt's pass never clears this one's failure. Neither command starts a session.
 
