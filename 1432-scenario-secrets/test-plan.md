@@ -7,16 +7,16 @@ Depth: full
 
 | Input | Identity |
 | --- | --- |
-| design.md | 5981c806ae26db040b605f4554ccb248c2bd96d4 |
-| spec.md | 9ef89fcd4131d3c4015733963b9ec3f584f4fb75 |
+| design.md | b448a0143cac82eb3bf2a13154bc7cf94662447c |
+| spec.md | 8cc6e0c9af82286969d0d23bc2bae27ff681f517 |
 | plan.md | 95ee4046de356cd884d920bb997188357037a2bd |
 | research.md | a0d49a18b607aa2fe947533143022c3f4d646836 |
-| data-model.md | e8084d04362ddf9966afd7b0148969d902b214f8 |
+| data-model.md | 8cb3ba8e169057cb5b28b44d140d77fa34f9d59f |
 | quickstart.md | e22b6980cd6363fdb255da805293e3508d86fad0 |
-| contracts/cli.md | 1f8fe688cb65b49997af9a58a7bc901edae718af |
-| agreed-scope.md | de7903bad01cfa1988726050fa56fa857591c78a |
-| docs/architecture/scenario-evidence-stays-local.md | 202c9234ae9dc44e7f8923e07fe0c1b6da62e424 |
-| docs/architecture/scenario-results-from-evidence.md | b64e69a55029366b3240bd9123ddebd74f384ec9 |
+| contracts/cli.md | 38f62856a5f65f96601ea38b67f4c96502c88a9f |
+| agreed-scope.md | 5180053ab2927ffb64ec83977b71d54706769655 |
+| docs/architecture/scenario-evidence-stays-local.md | 0edb5084ba1eefa59f0058200c8aec25c2810c6e |
+| docs/architecture/scenario-results-from-evidence.md | a03de5041e6b40f5f051f8b69bff0cfc1cdc9d0b |
 | docs/architecture/measurements-stay-private.md | 0fd242f3eab562c655e4611eadc634a5cb0e2c3a |
 | docs/architecture/security-change-needs-threat-model.md | 58068e67722e9e3867845671684dc44a966f967d |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
@@ -35,7 +35,7 @@ This plan replaces the one for the first design. No case tests a search for secr
 | ID | Source | Expected outcome | Level | Disposition | Cases |
 | --- | --- | --- | --- | --- | --- |
 | O1 | AC1, FR-001, FR-002, FR-003, I1 | A session gets the listed variables and no others, an empty home, and only the short-lived login. A build command has no login | integration | planned | C1 |
-| O2 | AC2, FR-004, FR-008, FR-010, FR-011, I2, I3, I5, I6, SC-001 | A secret in anything a session wrote, in any field Claude Code reports, or in a note is in the private folder and nowhere else. The runner writes nothing in the state folder | integration | planned | C2, C7, C9, C44 |
+| O2 | AC2, FR-004, FR-008, FR-010, FR-011, I2, I3, I5, I6, SC-001 | A secret in anything a session wrote, in any field Claude Code reports, or in a note is in the private folder and nowhere else. No hash or ID in a record comes from a session. The runner writes nothing in the state folder | integration | planned | C2, C7, C9, C44, C45 |
 | O3 | AC5, FR-005, FR-006, I7, I8 | Evidence is where only the user's account can read it and no sync looks. No session starts if the folder is refused | integration | planned | C3, C4, C5, C43 |
 | O4 | AC3, FR-009, I4 | A value that breaks its rule leaves a predefined reason and the validated cost, the runner names the field and not the value, and other attempts keep their results | integration | planned | C8, C29, C38 |
 | O5 | FR-004, FR-007 | Evidence is saved exactly as the session left it | integration | planned | C6 |
@@ -43,10 +43,10 @@ This plan replaces the one for the first design. No case tests a search for secr
 | O7 | AC7, FR-013, L2 | With no repository, a refused one, or a failed send, the record stays here, and the result and exit code don't change | integration | planned | C13, C17 |
 | O8 | AC7, FR-015, I12 | The public summary has no cost | unit | planned | C14 |
 | O9 | AC6, FR-016, FR-017, T1, L1, SC-002 | Each result has the right label with the evidence present, missing, and changed. A result that's checked again comes from today's checks, and a record alone gives the recorded result on any machine | integration | planned | C16, C17, C18, C26, C27 |
-| O10 | AC6, FR-018, FR-019, FR-025, T2 | Results from different checks or different setups are never compared, and neither a recheck nor a deleted file removes a result | integration | planned | C19, C20, C28, C38 |
+| O10 | AC6, FR-018, FR-019, FR-025, T2 | Two runs are compared only when their setups match and today's checks gave a decided result of every attempt from its complete evidence on this machine. Otherwise, the command says why, exits 2, and prints no counts. Neither a recheck nor a deleted file removes a result | integration | planned | C19, C20, C28, C38 |
 | O11 | FR-021, FR-022, I9, SC-003 | After a kill, no session is running and no login file is left. The evidence saved so far stays, and the report says that the attempt started | integration | planned | C21, C22, C37 |
 | O12 | FR-020, FR-023, FR-029 | No session starts with a login that's missing, unreadable, or about to end, or with a model or effort the record can't hold. The plan says where evidence and records go | integration | planned | C23, C36, C42 |
-| O13 | AC4, FR-024 | The README covers retention, removal, a lost machine, and readable credentials | walkthrough | planned | C24 |
+| O13 | AC4, FR-024 | The README covers retention, removal, a lost machine, readable credentials, and what a run doesn't protect | walkthrough | planned | C24 |
 | O14 | spec.md, Assumptions | A real session works with only the listed variables and the short-lived token | end-to-end | planned | C25 |
 | O15 | FR-009, FR-028, data-model.md § Why an attempt has no full evidence, spec.md § Edge Cases | An attempt whose evidence is incomplete keeps its files, its reason, and its cost, and never counts. A record that can't be written stops the run | integration | planned | C32, C33 |
 | O16 | FR-026 | A name the reader doesn't know leaves the record readable, isn't printed, and never lets an attempt pass | unit | planned | C34, C35 |
@@ -78,16 +78,16 @@ All made-up secrets are built at run time. No case starts an agent session or us
 | C16 | new: every saved example gives the same result, pending reviews, and cost from its record as from its evidence. A new example, whose last command was refused and whose work all passed, passes both ways | O9 | yes |
 | C17 | new: a run that was never sent has its evidence deleted the way the README says. A report shows the recorded result with its date and checks, and says that quotes aren't here. Once a repository is named, a recheck of another run sends it | O7, O9 | yes |
 | C18 | new: one changed byte, one added file, and one removed file each show the label for changed evidence beside the recorded result. A recheck of that attempt is refused. A recommendation or a recheck's own files don't count as a change | O9 | yes |
-| C19 | new: `compare` gives the result in "What C19 expects" for each of its rows, with the label of each side | O10 | yes |
+| C19 | new: `compare` gives the result in "What C19 expects" for each of its rows, whichever run the attempt is in | O10 | yes |
 | C20 | new: a recheck after a check changed keeps the earlier result in the record, and an earlier failure still counts. With that failure's file in `steps/` deleted, it still counts, and the report says its quote isn't there | O10 | yes |
 | C21 | tests/test_live_scenarios_storing.py::test_a_killed_runner_leaves_no_program_and_no_raw_file, changed: the steps are a session, between sessions, a check, while the record is written, and the deletion. The evidence stays, and the temporary folder and the login go | O11 | yes |
 | C22 | new, in place of tests/test_live_scenarios_storing.py::test_a_killed_run_says_that_its_attempt_started, whose files C17 covers now: a report on each run that C21 killed says that the attempt started, that its cost is unknown, and that it isn't a pass. A recheck changes nothing | O11 | yes |
 | C23 | the login tests in "What happens to the login tests", as listed there | O12 | |
-| C24 | walkthrough: read the README against FR-024 and the record's threat model, and run its command for deleting evidence on a made-up run | O13 | |
+| C24 | walkthrough: read the README against FR-024, AC4's list of what a run doesn't protect, and the record's threat model, and run its command for deleting evidence on a made-up run | O13 | |
 | C25 | walkthrough: the first live run, once the maintainer approves it | O14 | |
 | C26 | new: a check changes after a run, and a report with the evidence here gives the new check's result, labeled as checked again here. No saved file changes | O9 | yes |
-| C27 | new: the private repository's clone has a good record, and the private folder has nothing for that run. A report gives the recorded result, its date, and its checks, and a comparison uses it | O9 | yes |
-| C28 | new: two records that differ in the starting repository, the prompts, the allowed tools, the effort, the permission mode, or the model aren't compared, and the runner names the one that differs. Two that both have `other` as the model aren't compared, and two that have `not shown` are, with a warning | O10 | yes |
+| C27 | new: the private repository's clone has a good record, and the private folder has nothing for that run. A report gives the recorded result, its date, and its checks, and a comparison stops, since the evidence is elsewhere | O9 | yes |
+| C28 | new: two records that differ in the starting repository, the prompts, the allowed tools, the effort, the permission mode, or the model aren't compared, and the runner names the one that differs. Two that both have `other` as the model aren't compared, and neither are two that have `not shown` | O10 | yes |
 | C29 | new: the second of three attempts has a bad field. The runner prints the contract's line with the field and without the value. The record has that attempt's reason and cost and the other two results, and a report from the evidence still judges all three | O4 | yes |
 | C30 | new, in `tests/test_measure_sync.py`: each repository that file's tests refuse is refused for a measurement and for a record, with the same reason | O6 | yes |
 | C31 | new: a run is sent, and a recheck with a changed check sends it again. The private repository's copy has both results. A copy with an unknown cost is replaced by one where it's known | O6 | yes |
@@ -104,19 +104,19 @@ All made-up secrets are built at run time. No case starts an agent session or us
 | C42 | new: `--model opus`, a model over 64 characters, and `--effort hgih` each stop the run before a session | O12 | yes |
 | C43 | new: a run whose folder exists already is refused, and the files in it don't change | O3 | |
 | C44 | new: a `record.json` edited to hold text isn't sent, and the runner says which run it left out without quoting the text | O2 | yes |
+| C45 | tests/test_live_scenarios_sending.py::test_a_key_that_would_fit_a_field_is_not_sent: a session repeats a made-up key of 40 and of 64 hex characters everywhere it can write, and a check quotes it. The key isn't in the record or the private repository | O2 | |
 
 ### What C19 expects
 
-| Evidence here | The two runs' results | Result | Labels |
-| --- | --- | --- | --- |
-| Both | Share a version of the checks | Compares what today's checks find | Checked again here, both |
-| Both | Share none | The same | Checked again here, both |
-| One | Share a version | Compares that version's results for both | Recorded, both |
-| One | Share none | Compares nothing, and names the run to check again | Each run's own |
-| Neither | Share a version | Compares that version's results for both | Recorded, both |
-| Neither | Share none | Compares nothing, and names both runs | Recorded, both |
-| Both, and one changed | Share a version | The same as one | Recorded, and evidence changed |
-| Both, and one changed | Share none | Compares nothing, and names the changed run | Each run's own |
+| The two runs | Result |
+| --- | --- |
+| The setups match, and today's checks decided every attempt in both from its complete evidence | Compares them, and exits 1 if a failure stands, or 0 |
+| The setups differ | Names each difference, prints no counts, and exits 2 |
+| An attempt in either run has evidence that's gone, changed, or incomplete, or no record | Names the attempt and the reason, prints no counts, and exits 2 |
+| An attempt in either run never started, never ended, stopped early, had an invalid setup, or never named its model | The same |
+| An attempt in either run has a broken or unknown check, or failed a removed one | The same |
+| An attempt in either run is undecided. One with a failure that today's checks found is decided, even beside an open check. One with only a known failure beside a check that waits for the maintainer isn't, and neither is one whose failure only earlier checks found | The same |
+| A variant has no checks in this version, or this version doesn't know it | The same, for the whole comparison |
 
 ### What happens to the login tests
 
@@ -308,7 +308,29 @@ On 2027-01-01, the maintainer approved a comparison that uses only the results e
 
 Rows above that name an older version both runs share, or what its counts leave out, describe tests that were rewritten for this rule or removed with the code they covered. 1,500 random pairs passed at 5ab31dfb.
 
+Later on 2027-01-01, the maintainer retired every comparison without complete evidence, so the table above no longer describes `compare`. O10, C19, C27, C28, and "What C19 expects" were updated to match, after the code:
+
+| What a test shows | Fails at | Passes at |
+| --- | --- | --- |
+| C19, C27, C28, T2, every reason an attempt doesn't qualify stops the comparison, in either run | 792aa196 | 9994cfe1 |
+| C19, one variant or attempt that doesn't qualify stops the rest | 792aa196 | 9994cfe1 |
+| C19, a failure decides an attempt that has an open check | already held | 137139de, 9994cfe1 |
+| T1, an edited version of the checks changes no result | 792aa196 | 9994cfe1 |
+| T2, today's checks judge both runs, even after a look with a wrong clock | 792aa196 | 9994cfe1 |
+| C19, random pairs of runs: what both reports show decides whether they're compared, and every count matches them | 792aa196 | 9994cfe1 |
+
+Rows above that compare recorded results, some of the variants, or an older version of the checks describe tests that were removed with that code. 1,500 random pairs passed at 9994cfe1, and half of them had to be compared. Each of the 11 conditions was also removed in turn, and at least one test failed each time.
+
 The deleted quote test in c6ddcff5's row expected the wrong time at first, so it passes only with the correction in the commit after c6ddcff5.
+
+Later on 2027-01-01, the maintainer agreed to the reworded issue, which limits the goal to accidental disclosure. These rows are for its criteria 2, 4, and 6:
+
+| Case | Before the code | After |
+| --- | --- | --- |
+| C45 | can't fail before: the runner already worked out these values itself | passes at b82b63a2 |
+| C19, a failure that only an earlier check found stops the comparison | failed at 4298bdea | passes at b82b63a2 |
+| C19, a known failure beside a check that waits for the maintainer stops the comparison | can't fail before: the code already stopped. It failed with the rule taken out | passes at b82b63a2 |
+| C19, a broken check beside a failure stops the comparison | can't fail before: the code already stopped. It failed with the rule taken out | passes at b82b63a2 |
 
 ### What still holds from the first design
 
@@ -318,7 +340,7 @@ The deleted quote test in c6ddcff5's row expected the wrong time at first, so it
 
 ### The walkthrough and what stays open
 
-1. **C24:** on 2026-12-31, we read the README against FR-024 and the threat model in `scenario-evidence-stays-local`. Each point has its text under "Where a run is kept". The command for deleting evidence removed only the attempts of a made-up run, and kept `run.json`, `record.json`, and `.lock`.
+1. **C24:** on 2026-12-31, we read the README against FR-024 and the threat model in `scenario-evidence-stays-local`. Each point has its text under "Where a run is kept". The command for deleting evidence removed only the attempts of a made-up run, and kept `run.json`, `record.json`, and `.lock`. On 2027-01-01, at eb81d72c, we read it again against the reworded criterion 4. "What a run doesn't protect" covers what the agent can open, send out, and change, and "Compare two commits" lists which edits go unnoticed.
 2. **C25 is open.** Only a real session can show that Claude Code works with the listed variables, the empty home folder, and the short-lived token. It needs the maintainer's yes, and the PR body says so.
 
 ### Gap analysis

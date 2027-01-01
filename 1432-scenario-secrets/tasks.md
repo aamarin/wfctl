@@ -67,7 +67,7 @@ On 2026-12-31, the maintainer approved adding the 13 findings of the last plan r
 - [x] T122 [O13] Rewrite `live_scenarios/README.md`: delete the sections on what's removed and what can get through, and add what FR-024 lists. Verify with C24
 - [x] T123 Rewrite `changes/1432.none.md`
 - [x] T124 [O14] Say under `Implementation` in `test-plan.md` that C25 is open, for the PR body to repeat
-- [ ] T125 Run `quickstart.md`, `uv run wfctl verify`, and `uv run wfctl doctor` — merge gate
+- [x] T125 Run `quickstart.md`, `uv run wfctl verify`, and `uv run wfctl doctor` — merge gate
 
 ## Dependencies & Execution Order
 

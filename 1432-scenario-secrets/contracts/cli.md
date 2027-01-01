@@ -68,40 +68,37 @@ Each result has one of these labels:
 
 ## Comparisons
 
-A comparison takes the results that a report of each run shows, and works out none of its own. It decides only whether they can be compared, and adds them up. It saves nothing.
-
-Each variant is compared by itself, when one version of the checks gave every result that counts in both runs. If a run's variants have different labels, each scenario shows its own label for each run. If a variant can't be compared, the other variants still are, and each run's own results for it have a line for each version of the checks.
+A comparison takes the results that a report of each run shows, and works out none of its own. It saves nothing. First, it checks that the setups match and that every attempt in both runs qualifies. Then it counts the results.
 
 The exit codes are:
 
-1. 0: the counts can be relied on, and no failure stands in either run.
-2. 1: the counts can be relied on, and a failure stands.
-3. 2: the counts can't be relied on. A variant couldn't be compared, no check of a variant has a result in both runs, a check broke, an attempt's files can't be read, or this version doesn't know a variant or a check.
+1. 0: the comparison is valid, and no failure stands in either run.
+2. 1: the comparison is valid, and a failure stands.
+3. 2: wfctl can't establish that the comparison is valid. It prints the reasons to the error output, and no counts.
 
-A check has a result when it passed, failed, or gave a known failure in an attempt that counts. A check whose condition never came up, or that waits for the maintainer, has none. A removed check is never counted, and its failure still gives the exit code 1. Beside a check with a result in both runs, an open one doesn't change the exit code, and neither does a known failure or a cleared one.
+A failure that today's checks found decides an attempt even if another check is open. The open check then counts as `not run`, with its reason. However, a known failure doesn't decide an attempt that also waits for the maintainer, so that pair stops the comparison. A report also gives 2 when an attempt has a check this version doesn't know beside a known failure.
 
-A report also gives 2 when an attempt has a check this version doesn't know beside a known failure.
-
-| What happened | The line |
+| What stops it | The line |
 | --- | --- |
 | The setups differ | `These runs can't be compared, since these differ:` and each difference |
-| No variant can be compared | `Nothing was compared, since that takes results from one version of the checks in both runs. Each run's own results:` and those results |
-| Some variants can't be compared | `<variants> was not compared, since that takes results from one version of the checks in both runs. Each run's own results:` and those results. Each step below then starts with `<variant>: ` if there's more than one |
-| What to do next, if a run has no result for the variant | `<run> has no result of <variant> that counts, so there's nothing to compare.` An invalid attempt's results don't count |
-| What to do next, if an attempt's evidence changed and other checks gave its result | `The evidence of <run> changed, so it can't be checked again.` and `Compare them from a checkout of wfctl at <commit>, since its checks gave the recorded results.` For a run whose evidence is elsewhere, `To compare them, check <run> again on the machine that has its evidence, from a checkout of wfctl at <commit>.` comes between them |
-| What to do next, if changed attempts have results from different checks | `The results left came from different versions of the checks, so nothing can make these runs comparable.` |
-| What to do next, if the variant has no checks in this version | `This version has no checks for <variant>, so compare them with one that does.` If the recorded results came from different checks, `To compare them, check <run> again on the machine that has its evidence, with the same version.` follows for each run |
-| What to do next, for each run whose evidence isn't here | `To compare them, check <run> again on the machine that has its evidence, with this version of the checks.` |
-| One version of the checks gave every recorded result | `You can also compare them from a checkout of wfctl at <commit>, since its checks gave the recorded results.`, without `also` if the variant has no checks here |
-| An attempt has more to say than one result of each check: an earlier failure, whether or not it was cleared, a reason it stopped or doesn't count, or a check this version doesn't know | `The counts can't show all of these attempts. A report says:` and what a report says of the attempt, in the same words and without the recommendations |
-| No check has a result in one of the runs | `<run> has no attempt at <variant> that shows a result, so its counts compare nothing` |
-| Each run has a result, and no check has one in both | `No check of <variant> has a result in both runs, so its counts compare nothing` |
+| An attempt doesn't qualify | `These runs can't be compared, since every attempt needs a result that today's checks gave from its complete evidence:`, then `<run>/<variant>/<attempt>: <reason>` for each one, and what to do |
+| The reason, for missing or changed evidence | `its evidence isn't on this machine`, `its evidence changed since the run`, or `its run has no record, so nothing shows whether its evidence changed` |
+| The reason, for an attempt that isn't complete | What a report gives after `not run:`, such as `it started and never ended`, `invalid setup`, or `this version doesn't know <n> of its checks` |
+| The reason, for a value the record refused | `a value in its evidence broke one of the record's rules` |
+| The reason, for a model nobody can confirm | `its sessions never named the model they used` |
+| The reason, for the checks | `this version has no checks for its variant`, `it failed a check that no longer exists: <checks>`, `only an earlier check found a failure: <checks>`, or `the runner's own check broke: <checks>` |
+| The reason, for an undecided attempt | `it's undecided: <check> (<why it's open>)` |
+| A variant this version doesn't know | `<run>: this version doesn't know every variant in it` |
+
+Scenarios 2, 5, 8, 10, 11, and 12 need the maintainer's judgment, and the runner can't record it. Run them separately from scenarios you want to compare, since one undecided attempt stops the comparison of its whole run. The maintainer accepted this limit on 2027-01-01, and it stays until somebody needs the capability.
+
+| In a valid comparison | The line |
+| --- | --- |
 | A check has a limit, such as what it can't see | The limit, once, under the check's counts |
-| A check waits for the maintainer | `Some of these wait for the maintainer. To see what to read, run:` and a `recheck` command, or a `report` command if the evidence isn't here |
-| A check broke | `Checker failures. These are the runner's own, and not the agent's:` and each one |
-| The evidence of an attempt that counts is gone or changed | `The commands refused in only one run aren't listed, since that needs the evidence of both runs.` |
-| Only the Claude Code versions differ | `Warning: the Claude Code versions differ: <version>, and <version>` |
+| An earlier failure was cleared, and the check doesn't fail now | `<n> failed in an earlier step`, after the counts. Only a report lists the earlier failures of a check that fails now or was removed |
+| A command was refused in only one run | `Refused only in <run>:` and the commands |
+| Only the Claude Code versions differ | `Warning: the Claude Code versions differ: <version>, and <version>`. If neither run recorded its version, there's no warning |
 
 ## An edited record
 
-If a result in the record isn't the one the check gave, and the evidence or the saved quote is here, a report, a recheck, and a comparison use what the check gave. Under the check, they print `the record gives another result for step <n>, so it was edited, and that result doesn't count`.
+If a result in the record, or the version of the checks that gave it, isn't what the saved step has, and the evidence or the saved quote is here, a report, a recheck, and a comparison use the saved one. Under the check, a report and a recheck print `the record gives another result for step <n>, so it was edited, and that result doesn't count`.

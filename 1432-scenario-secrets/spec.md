@@ -5,7 +5,7 @@
 **Status**: Draft, revised 2026-12-31
 **Input**: `design.md`, approved by the maintainer on 2026-12-31, and issue #1432
 
-A maintainer can run a live scenario without a password, token, or key from their machine leaving it. The full evidence stays in a private folder on the machine that ran the scenario. Only a record with fixed fields syncs, and it goes only to the private repository that measurements already use.
+A maintainer can run a live scenario without wfctl disclosing a password, token, or key by accident when it collects, stores, or syncs what the session did. The full evidence stays in a private folder on the machine that ran the scenario. Only a record with fixed fields syncs, and it goes only to the private repository that measurements already use.
 
 ## Clarifications
 
@@ -24,7 +24,7 @@ A maintainer can run a live scenario without a password, token, or key from thei
 
 ## User Scenarios & Testing _(mandatory)_
 
-### User Story 1 - Nothing a session wrote leaves the machine (Priority: P1)
+### User Story 1 - wfctl sends nothing a session wrote off the machine (Priority: P1)
 
 The maintainer starts a run. The agent under test prints a token. The token is in the evidence on this machine, and nowhere else.
 
@@ -67,7 +67,7 @@ The maintainer reads a report and knows whether each result comes from the evide
 1. **Given** the evidence on this machine, **When** the maintainer runs a report, **Then** each result reads as checked again.
 2. **Given** only a record, **When** the maintainer runs a report, **Then** each result reads as recorded, with its date and the version of the checks.
 3. **Given** evidence that changed after the run, **When** the maintainer runs a recheck, **Then** that attempt is refused, and its recorded result still shows.
-4. **Given** two runs whose results come from different checks, and evidence for only one of them, **When** the maintainer compares them, **Then** nothing is compared, and the runner names the run to check again.
+4. **Given** two runs, and one attempt whose evidence is missing, changed, or incomplete, or whose result today's checks didn't decide, **When** the maintainer compares them, **Then** nothing is compared, and the runner names the attempt and the reason and exits 2.
 
 ### User Story 4 - A failure leaves no session and no login behind (Priority: P2)
 
@@ -128,9 +128,9 @@ The private repository:
 
 Results:
 
-- **FR-016**: A report and a comparison MUST label each result as checked again here, recorded, or recorded with changed evidence.
+- **FR-016**: A report MUST label each result as checked again here, recorded, or recorded with changed evidence.
 - **FR-017**: A recheck MUST be refused for an attempt whose evidence doesn't match its digest.
-- **FR-018**: The runner MUST NOT compare results that came from different versions of the checks.
+- **FR-018**: The runner MUST compare two runs only when their setups match and today's checks gave a decided result of every attempt from its complete evidence on this machine. Otherwise, it MUST say why, exit 2, and print no counts. A recorded result MUST NOT stand in for evidence.
 - **FR-019**: A recheck MUST add to the record and never replace an earlier result.
 
 Before and after a session:
@@ -144,7 +144,7 @@ Before and after a session:
 - **FR-027**: Only one program at a time MUST write a run's record. A run that's still going MUST NOT be sent or checked again.
 - **FR-028**: An attempt whose evidence is incomplete, or that never ended, MUST NOT count, in a report or after a recheck.
 - **FR-029**: The runner MUST refuse a model or an effort the record can't hold, before the first session.
-- **FR-024**: The README MUST say where evidence is kept, that nothing is removed from it, that nothing deletes it and how the maintainer can, what a lost machine loses, that a credential in it stays readable by any program under the same account, and what to do about one.
+- **FR-024**: The README MUST say where evidence is kept, that nothing is removed from it, that nothing deletes it and how the maintainer can, what a lost machine loses, that a credential in it stays readable by any program under the same account, and what to do about one. It MUST also say what a run doesn't protect: what the agent being tested can open, send out, and change, and which changes to saved evidence and results go unnoticed.
 
 ## Key Entities _(include if feature involves data)_
 

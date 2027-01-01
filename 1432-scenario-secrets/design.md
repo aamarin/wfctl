@@ -42,19 +42,13 @@ The next run or recheck sends anything that's missing, except a run that's still
 
 wfctl can't tell whether a repository is private on every Git host. Naming it is the maintainer's statement that it is, as `measurements-stay-private.md` says. The runner adds no check of its own.
 
-To read a record from another machine, the maintainer runs `git pull` in the clone. `report` and `compare` then read it from there, and check every field by the same rules as when it was written.
+To read a record from another machine, the maintainer runs `git pull` in the clone. `report` then reads it from there, and checks every field by the same rules as when it was written.
 
 ## Recorded and checked again
 
 `docs/architecture/scenario-results-from-evidence.md` has the three labels and the rules for comparing. The digest covers the files a session left. It leaves out the checks' quotes and the recommendations, since a recheck adds to those. The record holds what each check found, so no result depends on them.
 
-| Evidence on this machine | Checks | What compare does |
-| --- | --- | --- |
-| Both runs | Any | Runs today's checks on both, and compares the counts |
-| One or neither | Both runs have results from the same version | Compares those results, and labels them recorded |
-| One or neither | No version in common | Shows each run's results, compares nothing, and names the run to recheck |
-
-Changed evidence counts as missing here.
+A comparison needs the complete evidence of every attempt in both runs on this machine, and a decided result of each one from today's checks. Otherwise, it says why, exits 2, and compares nothing. The maintainer chose this on 2027-01-01 over comparing recorded results, since each way to compare without evidence needed its own rules, and reviews kept finding cases they missed.
 
 ## Keeping and losing evidence
 
