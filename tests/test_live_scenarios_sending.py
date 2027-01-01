@@ -6,6 +6,7 @@ every session is the stand-in `claude`.
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import subprocess
 from collections.abc import Callable
@@ -15,7 +16,8 @@ from typing import Any
 
 import pytest
 
-from live_scenarios import _record, _storage
+from live_scenarios import _record, _results, _storage
+from live_scenarios._attempt import step_id
 from live_scenarios._model import Check, Finding
 from tests.live_scenarios_support import Run, passes, scenario, set_up, turn
 from tests.test_live_scenarios_record import ASKS, LEAKS, SECRET, breaks, says
@@ -102,6 +104,42 @@ def test_no_text_from_a_session_is_in_the_private_repository(run: Run, notes: No
         every = subprocess.run(["git", "-C", str(repository), "cat-file", "--batch-all-objects", "--batch"],
                                check=True, capture_output=True).stdout
         assert b"live scenarios: store" in every and SECRET.encode() not in every
+
+
+@pytest.mark.parametrize("length", [40, 64], ids=["as long as a commit", "as long as an ID"])
+def test_a_key_that_would_fit_a_field_is_not_sent(run: Run, notes: Notes, length: int) -> None:
+    """A field that holds a hash would take a key written in the same form, so
+    its rule can't refuse one. The runner has to work out each value itself, and
+    take none from what the session wrote or a check quoted (C2)."""
+    notes.name()
+    (run.folder / "spec").mkdir()
+    key = hashlib.sha256(b"a made-up key").hexdigest()[:length]
+    run.claude.will(turn(LEAKS.replace(SECRET, key) + f'''
+emit({{"type": "system", "subtype": "init", "model": "{key}", "claude_code_version": "{key}", "uuid": "{key}", "id": "{key}"}})
+tool("Write", "{key}", file_path="{key}", id="{key}", number="{key}", checks="{key}")
+pathlib.Path("{key}").write_text("{key}")
+'''))
+    seen = Finding("needs a person", key, limit=key, calls=(key,))
+    asks = Check("quotes", key, lambda _: seen, frozenset({"needs a person"}), needs_verdict=True)
+    run(scenario(checks=(asks, passes(key))))
+    name = folder_of(run).name
+    (shown,) = run.attempt.steps()["quotes"]
+    assert run.command("recommend", f"{name}/5-main/1", "quotes", f"1-{shown['id'][:8]}", "pass", "--note", key) == 0
+    run.command("recheck", name)
+
+    assert key in json.dumps(shown)
+    sent = _record.read(notes.files[f"{name}/record.json"])
+    (attempt,) = sent["variants"][0]["attempts"]
+    assert attempt["reason"] is None and attempt["digest"] == run.attempt.digest()
+    for found in attempt["findings"]:
+        (step,) = run.attempt.steps()[found["check"]]
+        assert (found["number"], found["id"]) == (1, step_id(run.attempt.record, step))
+        assert found["checks"] == _results.checks_hash()
+    for repository in (notes.clone, notes.remote):
+        every = subprocess.run(["git", "-C", str(repository), "cat-file", "--batch-all-objects", "--batch"],
+                               check=True, capture_output=True).stdout
+        assert b"live scenarios: store" in every and key.encode() not in every
+    assert key not in (run.folder / "spec/live-scenarios.md").read_text()
 
 
 def _owner(run: Run, which: str) -> Path:
