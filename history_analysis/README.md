@@ -54,15 +54,15 @@ First, read the `SKILL.md` you're about to copy, and confirm that it's the text 
 
 ```bash
 mkdir -m 700 ~/coding-skill
-mkdir -p ~/coding-skill/approved/.claude/skills
-cp -r ~/.local/share/history-analysis/2027-01-15/personal-coding-skill ~/coding-skill/approved/.claude/skills/ ||
-  rm -r ~/coding-skill/approved
+mkdir -p ~/coding-skill/approved/.claude/skills/personal-coding-skill
+cp ~/.local/share/history-analysis/2027-01-15/personal-coding-skill/SKILL.md ~/coding-skill/approved/.claude/skills/personal-coding-skill/SKILL.md ||
+  rm -rf ~/coding-skill/approved
 cp -r ~/coding-skill/approved ~/coding-skill/private
 ```
 
-If the third command can't copy the skill, such as when the path is wrong, it removes the approved copy, so the check below fails. Delete `~/coding-skill` and start again.
+The third command copies only `SKILL.md`. If it can't, such as when the path is wrong, it removes the approved copy, so the check below fails. Delete `~/coding-skill` and start again.
 
-On another machine, copy the `personal-coding-skill` folder there first, such as through a private repository you own. Then read its `SKILL.md` as above, and use that folder in the third command.
+On another machine, copy the `personal-coding-skill` folder there first, such as through a private repository you own. Then read its `SKILL.md` as above, and use that file's path in the third command.
 
 **Check the copies before each session.** Go on only if this prints `OK to start`:
 
