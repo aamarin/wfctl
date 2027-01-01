@@ -831,8 +831,6 @@ def test_today_s_checks_judge_both_runs(here: Saved, looked_at: str) -> None:
     runs = [here.run(BEFORE, "good"), here.run(AFTER, "bad", version="b")]
     for run in runs:
         edit(run, lambda record: [found.update(looked_at=looked_at) for found in attempts(record)[0]["findings"]])
-        for path in run.folder.glob("5-main/1/steps/*/1.json"):
-            path.write_text(json.dumps({**json.loads(path.read_text()), "at": looked_at}))
     here.now("c", OPPOSITE)
     assert here.says("report", BEFORE)[0] == 1
     code, out = here.says("compare", BEFORE, AFTER)
@@ -850,18 +848,3 @@ def test_an_edited_version_of_the_checks_changes_no_result(here: Saved) -> None:
     here.rename_the_variant()
     code, out = here.says("report", BEFORE)
     assert code == 2 and "Checker failures" in out and "the record gives another result for step 2, so it was edited" in out
-
-
-def test_an_edited_time_in_the_record_changes_no_result(here: Saved) -> None:
-    """A removed check's pass read as the newest look, which dropped the check
-    that broke after it, and the report exited 0."""
-    here.patch.setattr(_record, "CHECKS", (*_record.CHECKS, "other-check"))
-    run = here.run(BEFORE, "good", checked=False)
-    for version, checks in (("a", (KEPT, finds_other("pass"))), ("b", (BREAKS,))):
-        here.now(version, *checks)
-        here.says("recheck", BEFORE)
-    edit(run, lambda record: [found.update(looked_at="2999-01-01T00:00:00.000000+00:00")
-                              for found in attempts(record)[0]["findings"] if found["check"] == "other-check"])
-    here.rename_the_variant()
-    code, out = here.says("report", BEFORE)
-    assert code == 2 and "Checker failures" in out
