@@ -10,8 +10,11 @@ supersedes: prompt-approves-person-commands
 ## Decision
 
 The agent runs today's approval commands, and the person approves each run at the
-coding agent's own prompt. This already works in Claude Code. It now works in Bob Shell
-too, and the design adds no new command, tool, or form.
+coding agent's own prompt. This already works in Claude Code. It extends to interactive
+Bob Shell sessions, and the design adds no new command, tool, or form.
+
+The changes below take effect when #1425 ships them. Until then, wfctl refuses these
+commands in Bob Shell, and accepting a record doesn't name its version.
 
 The commands are `wfctl arch accept`, `wfctl review sign-off`, `wfctl review authorize`,
 and `wfctl arch approve-imports`. Each approval has three steps:
@@ -26,15 +29,17 @@ and `wfctl arch approve-imports`. Each approval has three steps:
 
 Four things change from `prompt-approves-person-commands`, which this record replaces:
 
-1. **Bob Shell can ask.** The worktree guard and the four commands accept Bob Shell when
-   the person's own settings list all four in `askCommands`, the commands Bob Shell always
-   asks about. Without them, both refuse, as they do today.
+1. **Bob Shell can ask, in an interactive session.** The worktree guard and the four
+   commands accept Bob Shell when two things are true. The person's own settings list all
+   four commands in `askCommands`, which an interactive session always asks about. And
+   wfctl can tell that the session is interactive, as E13 - E15 below describe. If either
+   one is missing, both refuse.
 2. **Accepting a record names its version.** When an agent runs it, `wfctl arch accept`
-   requires `--head <sha>`, as a sign-off and an import approval already do. It refuses if
-   the branch is at another commit, or if the record or its drawing has uncommitted
-   changes.
+   requires `--head <sha>`, as a sign-off and an import approval already do. It refuses
+   without it, if the branch is at another commit, or if the record or its drawing has
+   uncommitted changes.
 3. **Setup covers Bob Shell.** `install-skills --agent bob` adds the four entries after the
-   person says yes, and keeps the permission settings already in force.
+   person says yes at a terminal, and keeps the permission settings already in force.
 4. **The skills put the explanation first**, as step 1 describes.
 
 The guard's matching doesn't change. It lets through only the plain commands it lets
@@ -46,6 +51,10 @@ tests whether Claude Code's `ask` rules now work in auto mode. The maintainer de
 to change from that result, and nothing else is built for it first.
 
 If a prompt can't be relied on, the person runs the same command in their own terminal.
+
+Bob Shell stays refused until every live check below passes. If one fails, or Bob Shell
+can't reliably tell these sessions apart, it stays refused until the maintainer
+reassesses. We won't build an approval system of our own to replace its prompt.
 
 ## Boundary
 
@@ -71,6 +80,12 @@ the test shows how Bob Shell behaves, not that a person approved anything:
 3. The prompt showed the whole command, right below the explanation the agent had printed.
 4. The rejected call didn't run.
 
+That test covered only the interactive screen. From its code, Bob Shell 2.2.0 reads
+`askCommands` in two kinds of session: the interactive screen, and one that another program
+drives through the Agent Client Protocol (ACP), where that program gives the answer. An
+unattended run (using `bob -p` or `bob run`) never reads the list. Nobody has run the last
+two cases.
+
 Earlier drafts of this record added saved requests, an approval tool, and a shared
 approval command. On 2027-01-01, the maintainer chose today's commands instead. They
 already do most of what the acceptance criteria ask, and "What #1418 asked for" under
@@ -88,14 +103,14 @@ runs.
 The prompt is the check. The guard's job is to make sure the prompt appears, by refusing
 every form the agent's rule wouldn't match.
 
-It doesn't defend against an agent that hides the command on purpose or pretends to be
-another agent. #1537 covers deliberate circumvention.
+It doesn't defend against an agent that hides the command on purpose, or pretends to be
+the person or another agent. #1537 covers deliberate circumvention.
 
 ### Must keep catching
 
 Every form under "Must keep catching" in `prompt-approves-person-commands` stays refused,
 for all four commands and in both agents, except item 16. That item refused every plain
-command in Bob Shell, and E5 and E6 replace it.
+command in Bob Shell, and E5, E6, and E13 - E15 replace it.
 
 1. (E1) A wrapped, chained, or redirected command: `bash -c "wfctl arch accept s --head H"`
 2. (E2) The branch's own copy of wfctl, which the agent may have edited: `uv run wfctl review sign-off --head H`
@@ -104,22 +119,46 @@ command in Bob Shell, and E5 and E6 replace it.
 5. (E5) A plain command in Bob Shell when its entry is missing: `wfctl review sign-off --head H, with no askCommands entry`
 6. (E6) A Bob Shell entry in the project's settings alone, where Bob Shell doesn't read it: `askCommands in .bob/settings.json`
 7. (E7) A plain command in an agent wfctl doesn't know will ask, with no terminal: `wfctl arch accept s --head H, in Codex`
-8. (S1) A commit added after the person saw the command: `wfctl review sign-off --head H, when the branch is at K`
-9. (S2) A record or drawing edited after the person saw the command: `wfctl arch accept s --head H, when s.md has changed since H`
-10. (S3) A "yes" in chat: `"yes" in chat while two approvals wait`
-11. (S4) The same new delivery opened twice: `wfctl review authorize delivery 2, when delivery 2 is open`
+8. (E13) A plain command in an unattended Bob Shell run, with its entries in place: `wfctl review sign-off --head H, in bob -p`
+9. (E14) A plain command in a Bob Shell session another program drives, with its entries in place: `wfctl review sign-off --head H, in bob acp`
+10. (E15) A plain command in Bob Shell when a marker is missing or the version hasn't been checked: `wfctl review sign-off --head H, with no BOB_SUPERVISED`
+11. (E16) Setup changing the person's own Bob Shell settings with nobody asked: `wfctl install-skills --yes --agent bob`
+12. (S1) A commit added after the person saw the command: `wfctl review sign-off --head H, when the branch is at K`
+13. (S2) A record or drawing edited after the person saw the command: `wfctl arch accept s --head H, when s.md has changed since H`
+14. (S8) An accept that names no version, when an agent runs it: `wfctl arch accept s`
+15. (S3) A "yes" in chat: `"yes" in chat while two approvals wait`
+16. (S4) The same new delivery opened twice: `wfctl review authorize delivery 2, when delivery 2 is open`
+
+**E13 - E15.** Bob Shell 2.2.0 sets two variables that the agent's commands and the guard's
+hook both inherit. `BOB_SESSION` says the session is Bob Shell. `BOB_SUPERVISED=1` says it
+was started as the interactive screen, at a terminal. wfctl needs both, and refuses if
+either is missing, so an unattended run and a session another program drives are refused
+alike. That holds even if a person would have answered in the other program.
+
+We read this in Bob Shell's code. The documentation we checked, which is what ships with it
+and two of its public pages, doesn't mention either variable, so a new version could change
+them. wfctl accepts only the versions that passed the live checks, and refuses any other.
+The variables show how the session was started, not who answered the prompt.
+
+E5, E13, E14, and E15 are each tested at the guard and at the command on its own, so one
+can't hide a gap in the other.
+
+**E16.** `settings-edit-asks-first` covers the project's settings files and lets install
+create a missing one without asking. The person's own Bob Shell settings apply to every
+project, so here both changing and creating the file need a yes at a terminal. `--yes` isn't
+that yes. With no terminal, setup leaves the file byte-identical and says what it skipped.
 
 ### Accepts
 
-12. (E8) An Enter that wasn't meant as an answer, while the prompt has yes selected: `Enter on a command they meant to reject`
-13. (E9) A person who approves without reading: `a yes given by habit`
-14. (E10) A form neither the prompt nor the guard reads, such as a script: `sh ./accept.sh`
-15. (E11) Another agent started from Claude Code or Bob Shell, which looks like the one that started it: `wfctl arch accept s --head H, in an agent started from Bob Shell`
-16. (E12) A version of Claude Code or Bob Shell that stops asking: `wfctl review sign-off --head H, run with no prompt`
-17. (S5) The same extra rounds approved twice: `wfctl review authorize rounds 2 --delivery 2 --reason x, run twice`
-18. (S6) An explanation that leaves out or misstates what follows: `"this only tidies up the review", before a sign-off`
-19. (S7) A command shown again after the person rejected it: `the same sign-off, run again after a No`
-20. (R1) A record's `Log` that claims a prompt wfctl never saw: `approved at the permission prompt`
+17. (E8) An Enter that wasn't meant as an answer, while the prompt has yes selected: `Enter on a command they meant to reject`
+18. (E9) A person who approves without reading: `a yes given by habit`
+19. (E10) A form neither the prompt nor the guard reads, such as a script: `sh ./accept.sh`
+20. (E11) Another agent started from Claude Code or Bob Shell, which looks like the one that started it: `wfctl arch accept s --head H, in an agent started from Bob Shell`
+21. (E12) A version of Claude Code or Bob Shell that stops asking: `wfctl review sign-off --head H, run with no prompt`
+22. (S5) The same extra rounds approved twice: `wfctl review authorize rounds 2 --delivery 2 --reason x, run twice`
+23. (S6) An explanation that leaves out or misstates what follows: `"this only tidies up the review", before a sign-off`
+24. (S7) A command shown again after the person rejected it: `the same sign-off, run again after a No`
+25. (R1) A record's `Log` that claims a prompt wfctl never saw: `approved at the permission prompt`
 
 **E8 and E9.** The maintainer accepted the stray Enter in both agents on 2027-01-01, with no
 added confirmation. Claude Code selects "Yes" and Bob Shell selects "Approve Once", and
@@ -130,9 +169,9 @@ the same gap. It covers items 1 - 7 under "Accepts" in `prompt-approves-person-c
 From its code, Bob Shell doesn't read a script's contents, so with `--auto-approve` on, a
 script holding one of these commands would run with no prompt. Nobody has run that case.
 
-**E11.** wfctl tells which agent it's in from a variable that agent sets, and every process
-it starts inherits the variable. If both agents' variables are set, wfctl needs both
-agents' protections in place.
+**E11.** wfctl tells which agent it's in from variables that agent sets, and every process
+it starts inherits them. If both agents' variables are set, wfctl needs both agents'
+protections in place.
 
 **E12.** wfctl can check that the entry or rule is there, not that a prompt appeared. The
 live checks below show whether it does in the versions we test.
@@ -149,15 +188,17 @@ skills tell the agent not to run the command again unless the person asks.
 
 ### Must let through
 
-Every form under "Must let through" in `prompt-approves-person-commands` still runs, such
-as a commit message that only names a command.
+The guard still lets through every form under "Must let through" in
+`prompt-approves-person-commands`, such as a commit message that only names a command. That
+list is about the guard. It includes `wfctl arch accept s`, which the command now refuses
+when an agent runs it, as S8 says.
 
-21. (L1) A plain command in a Claude Code mode that asks: `wfctl review sign-off --head H`
-22. (L2) A plain command in Bob Shell with its entries in place, with `--auto-approve` on or off: `wfctl arch accept s --head H`
-23. (L3) Several records in one approval: `wfctl arch accept a b c --head H`
-24. (L4) A plain command while wfctl's auto-approve is on, since the prompt still waits: `wfctl review authorize delivery 2 --reason x`
-25. (L5) A command that only names one of the four: `grep -rn "wfctl review sign-off" wfctl/`
-26. (L6) The person's own terminal: `wfctl arch accept s --yes`
+26. (L1) A plain command in a Claude Code mode that asks: `wfctl review sign-off --head H`
+27. (L2) A plain command in an interactive Bob Shell session with its entries in place, with `--auto-approve` on or off: `wfctl arch accept s --head H`
+28. (L3) Several records in one approval: `wfctl arch accept a b c --head H`
+29. (L4) A plain command while wfctl's auto-approve is on, since the prompt still waits: `wfctl review authorize delivery 2 --reason x`
+30. (L5) A command that only names one of the four: `grep -rn "wfctl review sign-off" wfctl/`
+31. (L6) The person's own terminal: `wfctl arch accept s --yes`
 
 ## Direct baseline
 
@@ -218,7 +259,7 @@ An unattended run stops when its next step is one that waits. Otherwise, it goes
 | | Claude Code 2.1.358 | Bob Shell 2.2.0 |
 | --- | --- | --- |
 | What makes it ask | An `ask` rule in the project's settings | An `askCommands` entry in the person's own settings |
-| Asks before the command runs | Yes outside auto mode. In auto mode, it has run one without asking (#833) | Yes, with `--auto-approve` on, in a live test with a made-up command |
+| Asks before the command runs | Yes outside auto mode. In auto mode, it has run one without asking (#833) | Yes in an interactive session with `--auto-approve` on, in a live test with a made-up command. From its code, not in an unattended run |
 | Shows the exact command | Yes | Yes, in the same test |
 | Selected by default | "Yes" | "Approve Once" |
 | Approve from a phone | It worked for a marked tool in one live test. Nobody has tested it for these commands | Not tested |
@@ -230,12 +271,19 @@ for these commands, and the commands still need a terminal there.
 ### Setup in Bob Shell
 
 From Bob Shell's code, a list in the person's settings replaces its built-in one, which
-holds commands such as `git push` and `rm -rf`. To keep what's in force, setup does one of
-two things:
+holds commands such as `git push` and `rm -rf`. The same setting also holds the commands
+Bob Shell runs without asking and the ones it refuses. To keep what's in force, setup does
+one of three things:
 
-1. If the person has a list, it adds the four entries and leaves the rest alone.
-2. If they don't, it writes Bob Shell's built-in lists along with the entries. That
-   includes the commands Bob Shell runs without asking, since the same setting holds them.
+1. If the person has an `askCommands` list, it adds the four entries and leaves the rest
+   alone.
+2. If they have the setting but no `askCommands`, it writes Bob Shell's built-in ask list
+   along with the four entries. It leaves their other lists alone.
+3. If they don't have the setting, it writes all of Bob Shell's built-in lists along with
+   the four entries.
+
+Setup never adds a command to a list the person already has of what runs without asking, and
+never removes one they refuse.
 
 wfctl knows the built-in lists only for the versions we've checked. In any other version,
 setup changes nothing and shows the person what to add. After that, a change Bob Shell
@@ -247,15 +295,19 @@ in place and says so, since another project may need them.
 ### What still needs a live test
 
 Each one needs the maintainer's approval first. In Bob Shell, #1425 runs these with the real
-commands and a person answering, and all of them must pass before anyone relies on it:
+commands, and all of them must pass before wfctl accepts Bob Shell:
 
-1. Each of the four commands asks with `--auto-approve` on, runs after a yes, and doesn't
-   run after a no.
-2. The commands refuse when an entry is missing.
-3. After setup, Bob Shell still asks for its built-in commands and the person's own, and
-   runs everything else as before, with `--auto-approve` on and off.
-4. Nothing is approved in a run with nobody there (using `bob -p`).
-5. The explanation is still visible above the prompt in a narrow terminal.
+1. In an interactive session, each of the four commands shows Bob Shell's own prompt with
+   `--auto-approve` on, runs after a person's yes, and doesn't run after a no.
+2. Nothing is approved in an unattended run (using `bob -p` and `bob run`).
+3. Nothing is approved in a session another program drives (using `bob acp`), even when that
+   program answers yes.
+4. The guard and the command each refuse when an entry or a marker is missing, or the
+   version hasn't been checked. Each one is tested with the other out of the way.
+5. Setup keeps the person's existing permission settings, in each of its three cases.
+   Afterward, Bob Shell still asks for its built-in commands and the person's own, and runs
+   everything else as before, with `--auto-approve` on and off.
+6. The explanation is still visible above the prompt in a narrow terminal.
 
 In Claude Code, #1534 tests auto mode, including from a phone. Rejecting from a phone also
 still needs a test.
@@ -283,7 +335,8 @@ this record:
 
 1. `--head` for `wfctl arch accept`, and the skills' explanation step. This helps Claude
    Code right away.
-2. Bob Shell: the guard, the four commands, setup, and the live checks.
+2. Bob Shell: the guard, the four commands, setup, and the live checks. wfctl starts
+   accepting Bob Shell only after the checks pass.
 
 Live scenario verdicts, which are in #1425's scope today, become a separate change.
 
@@ -295,3 +348,4 @@ adds Bob Shell.
 
 - 2026-12-31  proposed    — #1418 level 2. A person approves each protected command at the coding agent's own prompt. Rewritten on 2027-01-01 around today's commands, and Bob Shell joins Claude Code
 - 2027-01-01  accepted    — approved at the permission prompt · drawing drawings/protected-actions-check-approval-data-flow.svg sha256:42f0160f19f1
+- 2027-01-01  amended     — #1418 security review. Bob Shell approvals need an interactive session and stay refused until the live checks pass. Setup asks at a terminal and never loosens the person's lists, and an agent's accept without `--head` is refused
