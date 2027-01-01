@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 590" width="1300" height="590" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1310 510" width="1310" height="510" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
   <style>
     .bg { fill: #ffffff; }
     .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
@@ -41,105 +41,95 @@
       <path d="M0,0 L10,5 L0,10 z" class="head-red"/>
     </marker>
   </defs>
-  <rect x="0" y="0" width="1300" height="590" rx="8" class="bg"/>
-  <rect x="20" y="34" width="180" height="506" class="group"/>
+  <rect x="0" y="0" width="1310" height="510" rx="8" class="bg"/>
+  <rect x="20" y="34" width="180" height="426" class="group"/>
   <text x="28" y="26" class="name">Agent</text>
-  <rect x="440" y="34" width="550" height="506" class="group"/>
+  <rect x="440" y="34" width="550" height="426" class="group"/>
   <text x="448" y="26" class="name">wfctl</text>
-  <rect x="1030" y="34" width="250" height="506" class="group"/>
+  <rect x="1030" y="34" width="262" height="426" class="group"/>
   <text x="1038" y="26" class="name">Agent host and the person</text>
-  <rect x="40" y="260" width="140" height="50" rx="6" class="box"/>
-  <text x="110" y="290" text-anchor="middle" class="name">agent</text>
-  <rect x="470" y="160" width="170" height="50" rx="6" class="box"/>
-  <text x="555" y="190" text-anchor="middle" class="name">pending request</text>
-  <rect x="800" y="160" width="170" height="50" rx="6" class="box"/>
-  <text x="885" y="190" text-anchor="middle" class="name">approval call</text>
-  <rect x="470" y="320" width="170" height="50" rx="6" class="box"/>
-  <text x="555" y="350" text-anchor="middle" class="name">saved outcome</text>
-  <rect x="800" y="320" width="170" height="50" rx="6" class="box"/>
-  <text x="885" y="350" text-anchor="middle" class="name">protected action</text>
-  <rect x="800" y="460" width="170" height="50" rx="6" class="box"/>
-  <text x="885" y="490" text-anchor="middle" class="name">today's command</text>
-  <rect x="1060" y="160" width="190" height="50" rx="6" class="box"/>
-  <text x="1155" y="190" text-anchor="middle" class="name">host's prompt</text>
-  <rect x="1060" y="320" width="190" height="50" rx="6" class="box"/>
-  <text x="1155" y="350" text-anchor="middle" class="name">person</text>
-  <path d="M100,260 V185 H468" class="edge" marker-end="url(#arrow)"/>
-  <text x="285" y="176" text-anchor="middle" class="label">saves a request</text>
-  <circle cx="420" cy="185" r="11" class="threat-caught"/>
-  <text x="420" y="189" text-anchor="middle" class="threat-code">S9</text>
-  <circle cx="100" cy="222" r="11" class="threat-caught"/>
-  <text x="100" y="226" text-anchor="middle" class="threat-code">D1</text>
-  <path d="M60,260 V75 H1155 V158" class="edge" marker-end="url(#arrow)"/>
-  <text x="300" y="66" text-anchor="middle" class="label">asks to run the approval call</text>
-  <circle cx="470" cy="75" r="11" class="threat-caught"/>
-  <text x="470" y="79" text-anchor="middle" class="threat-code">E1</text>
-  <circle cx="500" cy="75" r="11" class="threat-caught"/>
-  <text x="500" y="79" text-anchor="middle" class="threat-code">E2</text>
-  <circle cx="530" cy="75" r="11" class="threat-caught"/>
-  <text x="530" y="79" text-anchor="middle" class="threat-code">E3</text>
-  <circle cx="560" cy="75" r="11" class="threat-caught"/>
-  <text x="560" y="79" text-anchor="middle" class="threat-code">S6</text>
-  <circle cx="590" cy="75" r="11" class="threat-accepted"/>
-  <text x="590" y="79" text-anchor="middle" class="threat-code">E6</text>
-  <path d="M640,185 H798" class="edge later" marker-end="url(#arrow)"/>
-  <text x="719" y="164" text-anchor="middle" class="label">still the one shown</text>
-  <circle cx="658" cy="185" r="11" class="threat-caught"/>
-  <text x="658" y="189" text-anchor="middle" class="threat-code">S1</text>
-  <circle cx="687" cy="185" r="11" class="threat-caught"/>
-  <text x="687" y="189" text-anchor="middle" class="threat-code">S2</text>
-  <circle cx="716" cy="185" r="11" class="threat-caught"/>
-  <text x="716" y="189" text-anchor="middle" class="threat-code">S3</text>
-  <circle cx="745" cy="185" r="11" class="threat-caught"/>
-  <text x="745" y="189" text-anchor="middle" class="threat-code">S7</text>
-  <circle cx="774" cy="185" r="11" class="threat-caught"/>
-  <text x="774" y="189" text-anchor="middle" class="threat-code">S8</text>
-  <path d="M1060,185 H972" class="edge" marker-end="url(#arrow)"/>
-  <text x="1016" y="164" text-anchor="middle" class="label">after a yes</text>
-  <circle cx="1018" cy="185" r="11" class="threat-accepted"/>
-  <text x="1018" y="189" text-anchor="middle" class="threat-code">E7</text>
-  <path d="M1155,320 V212" class="edge" marker-end="url(#arrow)"/>
-  <text x="1172" y="270" class="label">answers</text>
-  <rect x="1145" y="288" width="20" height="20" class="threat-let-through"/>
-  <text x="1155" y="302" text-anchor="middle" class="threat-code">L1</text>
+  <rect x="40" y="240" width="140" height="50" rx="6" class="box"/>
+  <text x="110" y="270" text-anchor="middle" class="name">agent</text>
+  <rect x="470" y="140" width="170" height="50" rx="6" class="box"/>
+  <text x="555" y="170" text-anchor="middle" class="name">worktree guard</text>
+  <rect x="800" y="300" width="170" height="50" rx="6" class="box"/>
+  <text x="885" y="330" text-anchor="middle" class="name">approval command</text>
+  <rect x="470" y="300" width="170" height="50" rx="6" class="box"/>
+  <text x="555" y="330" text-anchor="middle" class="name">record or review note</text>
+  <rect x="1060" y="140" width="190" height="50" rx="6" class="box"/>
+  <text x="1155" y="170" text-anchor="middle" class="name">host's prompt</text>
+  <rect x="1060" y="300" width="190" height="50" rx="6" class="box"/>
+  <text x="1155" y="330" text-anchor="middle" class="name">person</text>
+  <path d="M60,240 V85 H1272 V325 H1252" class="edge" marker-end="url(#arrow)"/>
+  <text x="260" y="76" text-anchor="middle" class="label">explains the action and its effect first</text>
+  <circle cx="560" cy="85" r="11" class="threat-accepted"/>
+  <text x="560" y="89" text-anchor="middle" class="threat-code">S6</text>
+  <circle cx="594" cy="85" r="11" class="threat-accepted"/>
+  <text x="594" y="89" text-anchor="middle" class="threat-code">S7</text>
+  <path d="M120,240 V165 H468" class="edge" marker-end="url(#arrow)"/>
+  <text x="285" y="146" text-anchor="middle" class="label">runs the command</text>
+  <circle cx="215" cy="165" r="11" class="threat-caught"/>
+  <text x="215" y="169" text-anchor="middle" class="threat-code">E1</text>
+  <circle cx="249" cy="165" r="11" class="threat-caught"/>
+  <text x="249" y="169" text-anchor="middle" class="threat-code">E2</text>
+  <circle cx="283" cy="165" r="11" class="threat-caught"/>
+  <text x="283" y="169" text-anchor="middle" class="threat-code">E3</text>
+  <circle cx="317" cy="165" r="11" class="threat-caught"/>
+  <text x="317" y="169" text-anchor="middle" class="threat-code">E4</text>
+  <circle cx="351" cy="165" r="11" class="threat-caught"/>
+  <text x="351" y="169" text-anchor="middle" class="threat-code">E5</text>
+  <circle cx="385" cy="165" r="11" class="threat-caught"/>
+  <text x="385" y="169" text-anchor="middle" class="threat-code">E6</text>
+  <rect x="415" y="155" width="20" height="20" class="threat-let-through"/>
+  <text x="425" y="169" text-anchor="middle" class="threat-code">L5</text>
+  <path d="M640,165 H1058" class="edge" marker-end="url(#arrow)"/>
+  <text x="850" y="146" text-anchor="middle" class="label">only a plain form</text>
+  <rect x="750" y="155" width="20" height="20" class="threat-let-through"/>
+  <text x="760" y="169" text-anchor="middle" class="threat-code">L1</text>
+  <rect x="784" y="155" width="20" height="20" class="threat-let-through"/>
+  <text x="794" y="169" text-anchor="middle" class="threat-code">L2</text>
+  <rect x="818" y="155" width="20" height="20" class="threat-let-through"/>
+  <text x="828" y="169" text-anchor="middle" class="threat-code">L3</text>
+  <rect x="852" y="155" width="20" height="20" class="threat-let-through"/>
+  <text x="862" y="169" text-anchor="middle" class="threat-code">L4</text>
+  <path d="M1155,300 V192" class="edge" marker-end="url(#arrow)"/>
+  <text x="1172" y="250" class="label">answers</text>
   <circle cx="1155" cy="270" r="11" class="threat-accepted"/>
-  <text x="1155" y="274" text-anchor="middle" class="threat-code">E4</text>
-  <circle cx="1155" cy="242" r="11" class="threat-accepted"/>
-  <text x="1155" y="246" text-anchor="middle" class="threat-code">E5</text>
-  <path d="M885,210 V318" class="edge" marker-end="url(#arrow)"/>
-  <text x="902" y="290" class="label">acts once</text>
-  <rect x="875" y="246" width="20" height="20" class="threat-let-through"/>
-  <text x="885" y="260" text-anchor="middle" class="threat-code">L3</text>
-  <path d="M800,345 H642" class="edge" marker-end="url(#arrow)"/>
-  <text x="720" y="326" text-anchor="middle" class="label">saves what it saw</text>
-  <circle cx="680" cy="345" r="11" class="threat-caught"/>
-  <text x="680" y="349" text-anchor="middle" class="threat-code">S10</text>
-  <circle cx="716" cy="345" r="11" class="threat-caught"/>
-  <text x="716" y="349" text-anchor="middle" class="threat-code">R1</text>
-  <circle cx="752" cy="345" r="11" class="threat-caught"/>
-  <text x="752" y="349" text-anchor="middle" class="threat-code">R2</text>
-  <path d="M885,460 V372" class="edge" marker-end="url(#arrow)"/>
-  <text x="902" y="420" class="label">acts</text>
-  <path d="M1155,370 V485 H972" class="edge" marker-end="url(#arrow)"/>
-  <text x="1062" y="476" text-anchor="middle" class="label">fallback, outside auto mode</text>
-  <rect x="1145" y="415" width="20" height="20" class="threat-let-through"/>
-  <text x="1155" y="429" text-anchor="middle" class="threat-code">L2</text>
-  <path d="M100,310 V485 H798" class="edge" marker-end="url(#arrow)"/>
-  <text x="285" y="476" text-anchor="middle" class="label">runs it in a form the guard misses</text>
-  <circle cx="600" cy="485" r="11" class="threat-accepted"/>
-  <text x="600" y="489" text-anchor="middle" class="threat-code">E8</text>
-  <path d="M180,285 H840 V212" class="edge" marker-end="url(#arrow)"/>
-  <text x="310" y="276" text-anchor="middle" class="label">runs it where nothing asks</text>
-  <circle cx="700" cy="285" r="11" class="threat-accepted"/>
-  <text x="700" y="289" text-anchor="middle" class="threat-code">E9</text>
-  <circle cx="730" cy="285" r="11" class="threat-accepted"/>
-  <text x="730" y="289" text-anchor="middle" class="threat-code">E10</text>
-  <path d="M150,260 V238 H555 V213" class="refused-edge"/>
-  <text x="568" y="228" text-anchor="middle" class="refused-label">✗</text>
-  <text x="285" y="229" text-anchor="middle" class="refused-label">a chat reply or a recommendation</text>
-  <circle cx="430" cy="238" r="11" class="threat-caught"/>
-  <text x="430" y="242" text-anchor="middle" class="threat-code">S4</text>
-  <circle cx="462" cy="238" r="11" class="threat-caught"/>
-  <text x="462" y="242" text-anchor="middle" class="threat-code">S5</text>
-  <text x="20" y="572" class="caption">A person answers a saved request at the agent's own prompt, and wfctl acts once on exactly that request.</text>
+  <text x="1155" y="274" text-anchor="middle" class="threat-code">E8</text>
+  <circle cx="1155" cy="234" r="11" class="threat-accepted"/>
+  <text x="1155" y="238" text-anchor="middle" class="threat-code">E9</text>
+  <path d="M1090,190 V255 H885 V298" class="edge" marker-end="url(#arrow)"/>
+  <text x="985" y="236" text-anchor="middle" class="label">after a yes</text>
+  <circle cx="950" cy="255" r="11" class="threat-accepted"/>
+  <text x="950" y="259" text-anchor="middle" class="threat-code">E12</text>
+  <circle cx="984" cy="255" r="11" class="threat-accepted"/>
+  <text x="984" y="259" text-anchor="middle" class="threat-code">S5</text>
+  <path d="M800,325 H642" class="edge" marker-end="url(#arrow)"/>
+  <text x="720" y="306" text-anchor="middle" class="label">checks, then acts</text>
+  <circle cx="668" cy="325" r="11" class="threat-caught"/>
+  <text x="668" y="329" text-anchor="middle" class="threat-code">S1</text>
+  <circle cx="700" cy="325" r="11" class="threat-caught"/>
+  <text x="700" y="329" text-anchor="middle" class="threat-code">S2</text>
+  <circle cx="732" cy="325" r="11" class="threat-caught"/>
+  <text x="732" y="329" text-anchor="middle" class="threat-code">S4</text>
+  <circle cx="764" cy="325" r="11" class="threat-accepted"/>
+  <text x="764" y="329" text-anchor="middle" class="threat-code">R1</text>
+  <path d="M1060,325 H972" class="edge" marker-end="url(#arrow)"/>
+  <text x="1016" y="306" text-anchor="middle" class="label">own terminal</text>
+  <rect x="1006" y="315" width="20" height="20" class="threat-let-through"/>
+  <text x="1016" y="329" text-anchor="middle" class="threat-code">L6</text>
+  <path d="M110,290 V420 H885 V352" class="edge" marker-end="url(#arrow)"/>
+  <text x="290" y="411" text-anchor="middle" class="label">runs it where nothing asks</text>
+  <circle cx="560" cy="420" r="11" class="threat-caught"/>
+  <text x="560" y="424" text-anchor="middle" class="threat-code">E7</text>
+  <circle cx="594" cy="420" r="11" class="threat-accepted"/>
+  <text x="594" y="424" text-anchor="middle" class="threat-code">E10</text>
+  <circle cx="628" cy="420" r="11" class="threat-accepted"/>
+  <text x="628" y="424" text-anchor="middle" class="threat-code">E11</text>
+  <path d="M180,265 H745" class="refused-edge"/>
+  <text x="760" y="270" text-anchor="middle" class="refused-label">✗</text>
+  <text x="300" y="256" text-anchor="middle" class="refused-label">a yes in chat</text>
+  <circle cx="560" cy="265" r="11" class="threat-caught"/>
+  <text x="560" y="269" text-anchor="middle" class="threat-code">S3</text>
+  <text x="20" y="492" class="caption">The guard lets only a plain command reach the agent's own prompt, and the command acts after the person's yes.</text>
 </svg>
