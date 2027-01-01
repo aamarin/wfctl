@@ -1,5 +1,7 @@
 # Why #1499 stopped, and what #1128 and #1418 can use from it
 
+> **Correction, 2027-01-01.** The maintainer [narrowed #1418](https://github.com/aamarin/wfctl/issues/1418#issuecomment-8286391902) after this was written, so it no longer replaces the guard's approval rules. #1537 holds that question, and it's deferred. This means the figures below for step 4 (20, 9, 22, and 11 of 68) describe work that nobody has planned. The measurements and the test forms still apply, and #1128 still tracks the harmless refusals.
+
 The maintainer stopped #1499 on 2026-12-31, before any code was written. The worktree guard is unchanged. #1499 tried to let an agent list files through a variable, as in `cat $K/a.txt $K/b.txt $K/c.txt`, without the guard mistaking the paths for an approval command.
 
 The plan review ran twice, and each time it found a way for the new rule to let an approval command through without asking the maintainer. The maintainer had already agreed that a second gap would stop the work.
