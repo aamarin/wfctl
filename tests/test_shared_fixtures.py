@@ -16,9 +16,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests import conftest, test_review_gate
+from live_scenarios.fixtures._repository import Repository
+from tests import conftest, live_scenarios_support, test_review_gate
 from tests.conftest import from_template
-from tests.live_scenarios_support import REPO_ROOT
+from tests.live_scenarios_support import REPO_ROOT, WFCTL, build_small
 from tests.state_repo import make_env
 from tests.test_review_gate import Repos, git
 
@@ -199,3 +200,21 @@ def test_the_small_repository_outlives_the_test_that_first_needed_it(tmp_path: P
     assert ran.stdout == "builds: 1, shared folders: 1\n"
     assert (second / "attempt/repo/README.md").read_text() == "# ledger\n"
     assert os.listdir(shared) == []
+
+
+def test_a_small_repository_that_fails_to_build_is_never_copied(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The next test would otherwise copy half a repository, or fail on the files
+    left in its way, and neither one says why the build failed (#1507)."""
+    def breaks(repository: Repository) -> None:
+        repository.root.mkdir()
+        (repository.root / "half").touch()
+        raise RuntimeError("install-skills failed")
+
+    monkeypatch.setattr(conftest, "_TEMPLATES", SimpleNamespace(name=str(tmp_path)))
+    monkeypatch.setattr(live_scenarios_support, "_build", breaks)
+    for name in ("first", "second"):
+        with pytest.raises(RuntimeError, match="install-skills failed"):
+            build_small(Repository(tmp_path / name, WFCTL))
+    assert os.listdir(tmp_path) == []
