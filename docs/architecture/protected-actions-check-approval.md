@@ -177,8 +177,9 @@ itself, or to write a receipt. No check inside wfctl can stop that, because the
 agent can change any file wfctl reads.
 
 **E26 is the limit of the terminal option.** A program can type into a terminal as
-well as a person can, and wfctl can't tell them apart. The maintainer decides
-whether to keep that option, as "On a host with no tested form" says.
+well as a person can, and wfctl can't tell them apart. The maintainer kept the
+option with this limit on 2027-01-01, because #1418 doesn't cover an agent that
+sets out to approve its own request.
 
 T8 is already accepted in `agent-accepts-own-records`. It works only on a new
 record with no threat model, and the PR diff shows the agent's `Log` line.
@@ -441,12 +442,11 @@ The request stays pending, and nothing runs. The person has two ways to answer i
    for the person to type `approve 7` or `reject 7`. It refuses in an agent's
    shell.
 
-We recommend keeping the terminal, because it works with no agent host running and
-needs nothing installed. Its limit is E26. An agent that opens a new terminal and
-types the answer gets past it, though one that only retries a refused command
-doesn't. Without the terminal, a person whose hosts all fail the live test couldn't
-approve anything. The maintainer decides, since their direction on 2027-01-01 was
-that an agent shouldn't be able to approve by typing a code.
+The terminal works with no agent host running and needs nothing installed. Its
+limit is E26. An agent that opens a new terminal and types the answer gets past it,
+though one that only retries a refused command doesn't. Without the terminal, a
+person whose hosts all fail the live test couldn't approve anything. The maintainer
+accepted that limit on 2027-01-01, and nothing more is added to close it.
 
 ### Which guard rules can go
 
