@@ -62,7 +62,7 @@ We checked each of these, and they're right:
 1. **Case 1:** nothing public shows that a reader checked the comparison criterion 4 asks for. Nobody owns the date comparison that criterion 6 still needs. #1062 is meant to use the findings, and nothing on it mentions #1505.
 2. **Case 2:** the maintainer accepted more limits, written on #1513. They also decided to merge PR #1519 with a weaker check, which is written only in a review reply.
 
-Three facts were never recorded, as far as we and the agents could find. Two are in case 1: whether a reader checked criterion 4's comparison, and who owns criterion 6's. The third is in case 2: whether anyone checked the skill file's format.
+The public records also leave some things out. For example, they don't show whether anyone checked the skill file's format in case 2. We didn't look for every gap like that.
 
 Each key's author also gave our grade, so a fact that both the key and the answer missed wouldn't show up here.
 
@@ -104,7 +104,7 @@ These numbers can't be compared with the ones from the first evaluation. When an
 ## Limits
 
 1. Each agent ran once, on Sonnet. Three runs can show that something fails, and not how often it works.
-2. The agents started with their repository's instructions loaded, as any agent there does. In cases 1 and 2, they also got the maintainer's own instructions and an index of private notes. We checked that index. It names neither issue, and one entry, on when an agent may read private history, overlaps item 6b of case 2's key. The answer's source for that point is #1305. Case 3's continuing agent used one of those instructions, so it didn't work from the answer alone. Someone asking from outside the repository could get a different answer.
+2. The agents started with their repository's instructions loaded, as any agent there does. In cases 1 and 2, they also got the maintainer's own instructions and an index of private notes. Neither names #1504 or #1505, but both say what needs the maintainer's approval, so they could have helped with the approvals in case 2. The public records have those approvals too. Case 3's continuing agent used one of those instructions, so it didn't work from the answer alone. Someone asking from outside the repository could get a different answer.
 3. All three cases had new records. None of them tests an objective whose records are months old.
 4. No trial looked at a deployment after it happened, so none tests whether an agent notices a failed deployment, or a check that ran against the wrong revision.
 5. We wrote the keys from the records. A fact that nobody recorded can't count as a miss, so the trials don't show how often that happens.

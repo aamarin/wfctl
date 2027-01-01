@@ -8,7 +8,7 @@ Rows A to H below come from the handoff, which was written before the work start
 
 - Verdict: inconclusive
 - Scope: five wfctl deliveries (#1147, #1245, #1278, #1346, and #1384), five deliveries in a private project, the cases named in both issues, and six agent sessions that read or summarized public records. Three later trials cover #1505, #1504, and one more private delivery.
-- Ran against: `main` at 69602266 for the first round and 3353084d for the three later trials, and the issues and PRs as they were on 2026-12-31.
+- Ran against: `main` at 69602266 for the first round and 3353084d for the two public later trials, and the issues and PRs as they were on 2026-12-31.
 - Detail: `docs/architecture/scans/1286-trial/`, holding the first round's two answer keys, the drafted section, the instructions its writer got, and the prompt and answer of each agent that answered. `trial-results.md` there has the three later trials, beside the keys and answers of the two public ones.
 
 **We recommend asking an agent a fixed question when you want to know what's left, and building nothing yet.** The agent reads the issue, its PRs, the follow-up issues, the repository's own documents about the work, and the release tags. The question is below. It adds no section, command, gate, or saved state.
@@ -184,13 +184,13 @@ The maintainer accepted a plan on 2026-12-31, and its first step was to use the 
 | Option | Recommendation | Why |
 | --- | --- | --- |
 | Keep asking on demand | Yes, with the changed question | It found most of what was left on four issues, and it costs nothing until someone asks |
-| Improve how development and review record evidence | Not now | We've seen only a few facts that nobody recorded: the one in finding 7, and three that `trial-results.md` lists. The trials weren't built to find more, so this could change |
+| Improve how development and review record evidence | Not now | Finding 7 has the one case we know of where a missing record hid work that was owed. The trials weren't built to find more, so this could change |
 | Add limited support for collecting evidence across deliveries | Not now | The one PR that an answer left out had been found, so collecting PRs wouldn't have helped |
 | Leave how it's shown to #1157 | Yes | No trial compared several pieces of work, so nothing here says what a view should look like |
 
 So the next steps are:
 
-1. **Use the changed question by hand the next time you need to know what's left.** An objective that takes several PRs is the best test, since that's where the question made its one wrong claim.
+1. **Use the changed question by hand the next time you need to know what's left.** An objective that takes several PRs is the best test, since that's where an answer made the one wrong claim.
 2. **If that answer finds every PR and says what can start now, propose one page that ships the question with wfctl.** That needs its own issue and the maintainer's approval.
 3. **If it leaves out a PR again, check whether the agent found it.** If it didn't, look at limited support for collecting the PRs of one objective, which also needs its own issue and the maintainer's approval. If it did, change the question.
 4. **If an answer is wrong because a fact was never recorded, fix where that fact gets written.**
