@@ -4,6 +4,8 @@ Learn a developer's confirmed preferences from repositories they authorize
 
 Run the history analysis skill (#1438) once on repositories the developer authorizes, and save the guidance they confirm as a private personal coding skill. #1504 then puts that skill to use.
 
+The purpose is #1302's: to help coding agents produce software that the developer can independently understand, maintain, debug, and extend, including when AI services are unavailable.
+
 ## Context
 
 Parent epic: #1302. The analysis has only run on made-up history so far. The earlier text of this issue limited the run to public projects. The maintainer has since decided that a private repository can be the source, as long as the developer authorizes it explicitly. #1302's rules already allow that.
@@ -17,7 +19,7 @@ No drawing: [#1504's sequence](https://github.com/aamarin/wfctl/blob/1325d757ce4
 Covers, in this order:
 
 1. **A procedure.** The smallest set of steps to run the analysis on the machine that holds the repository. Preparing it needs no access to that repository.
-2. **One list of decisions for the maintainer:** the source, what reaches the model, retention, cost, and the success criterion.
+2. **One list of authorizations for the maintainer:** the source, the model, where it's processed, retention, subscription usage, and privacy. The limits and success criteria are already decided below.
 3. **The run,** only after the maintainer authorizes it.
 
 Start small, with one to three repositories, public or private. Scan the full history inside the approved scope. No cutoff date or solo-project requirement applies. #1371's rules decide which choices are the developer's own.
@@ -27,7 +29,7 @@ Doesn't cover:
 - putting the skill to use in a project (#1504), or measuring whether it helps (#1518)
 - extra infrastructure for collecting or isolating history (#1461)
 
-Dependencies: #1500 lands first, since it fixes the analysis skill's reading rules. #1371 and #1438 are done.
+Dependencies: #1500 and #1521 land before the run. The first fixes the analysis skill's reading rules, and the second fixes the guide's correction example. #1371 and #1438 are done. A date range (#1522) doesn't delay the run.
 
 ## Decisions and constraints
 
@@ -51,15 +53,22 @@ What we checked on 2026-12-31:
 - Verified: with Remote Control connected, the transcript is also stored on Anthropic's servers to sync it between devices (same page).
 - Assumed: the clone of wfctl on that machine includes #1500's fix. Checking the clone's commit before the run settles it.
 
-**Proposed, and the maintainer decides before the run:**
+**How the run is judged,** decided by the maintainer on 2026-12-31:
 
-- **Success criterion.** Each accepted rule traces to confirmed decisions, its scope, and its exceptions, and is shown working on a fresh example. There's no minimum number of rules, and no claim of novelty, productivity, or a proven mental model.
-- **Evidence threshold.** A candidate needs at least three independent decisions with a real alternative each time, and the project's own rules can't already explain it. We found no validated threshold, so the report says how the result changes with a looser one.
-- **Effort limit.** At most 15 candidates, and about three hours of the developer's time: one to list the sources and confirm which code they wrote, and up to two to review the findings. At the limit, report what's known and mark the rest deferred.
+- **Three outcomes are reported separately:**
+  1. **Analysis completed.** It followed the approved method, stayed in the authorized scope, and reported its findings and limits accurately. It can succeed even if the developer confirms nothing, and the evidence bar isn't lowered to produce a preference.
+  2. **Personal coding skill accepted.** It produced a private `SKILL.md` with only confirmed guidance. Each rule traces to confirmed decisions, its scope, and its exceptions, and is shown working on fresh examples, including exceptions where they apply. The developer reads the complete skill, approves it, and says whether it represents their preferences and is valuable enough to use. If nothing qualifies, or they don't find it useful enough, this outcome is unmet. There's no minimum number of rules, and no claim of novelty, productivity, or a proven mental model.
+  3. **Easier to maintain.** Not measured here. #1518 covers it separately, at a lower priority.
+- **Evidence threshold.** A candidate needs at least three independent decisions with a real alternative each time, and the project's own rules can't already explain it. Three is provisional. It makes a pattern eligible for review and doesn't show that the preference is valid. The report says what a threshold of two would have added.
+- **Effort limit.** The developer reviews at most 15 candidates, in about three hours. The limit covers their review and not the scan, which still covers the full authorized history. The rest is reported as deferred.
+- **What comes first.** Mental models and problem decomposition, naming and domain vocabulary, domain modeling, responsibilities and dependencies, abstraction, tolerance for complexity, and reasoning and trade-offs. Lasting preferences are kept apart from past practices, framework limits, and project constraints.
+- **Who decides.** The agent judges the evidence, establishes who made each decision, shows counterexamples and uncertainty, and recommends. The developer decides whether a preference and its reasoning represent them, whether it still applies, what to accept, change, reject, or defer, and whether the skill is useful enough. No score, threshold, or independent review replaces that. An independent review checks only the evidence and whether the method was followed.
+- **Removal test.** After the run, a new session corrects a copy of the skill and its evidence. Guidance that lost its support comes out, unrelated guidance stays, and the originals don't change.
+- The run uses Opus 5.6 at medium effort.
 
 ## Acceptance criteria
 
-- [ ] The procedure runs the analysis on the machine that holds the repository, and says what the model receives, where it's processed, and how long it's kept. Verified by following it on a made-up repository.
+- [ ] The procedure runs the analysis on the machine that holds the repository, and says what the model receives, where it's processed, how long it's kept, and which sessions send it, including the removal test. Verified by following it on a made-up repository.
 - [ ] No real history is read before the maintainer authorizes the source, the use, the model, and the cost. Verified by the dated authorization.
 - [ ] Record the approved scope and actual coverage, including missing history and Unknown attribution. Keep evaluation tasks out of the source evidence.
 - [ ] Review each candidate with the developer. Distinguish confirmed decisions, developer explanations, and hypotheses. Include contrary examples, changed preferences, and exceptions.
@@ -67,14 +76,19 @@ What we checked on 2026-12-31:
 - [ ] Reconcile accepted, narrowed, rejected, deferred, and Unknown findings with the private evidence. Save only developer-approved guidance in a dated private `SKILL.md`. Demonstrate its use on a fresh example if any rule qualifies.
 - [ ] The skill holds no name, email address, repository name, path, commit identifier, or source excerpt from the history. Verified by searching it for each one, and by the developer reading it.
 - [ ] Nothing private from the run appears in a public place. Verified by reading what's staged, stored, or posted.
-- [ ] Report effort and limitations. Leave measuring the benefit to #1518.
+- [ ] A new session checks the evidence and whether the method was followed, and doesn't judge the preferences. Verified by its report.
+- [ ] The developer reads the complete skill after trying it on fresh examples, and says whether it represents them and whether they'd use it. Verified by their two answers.
+- [ ] The removal test takes out the guidance that lost its support, keeps the rest, and leaves the original skill and evidence unchanged. Verified by comparing the copies with the originals.
+- [ ] Report the three outcomes separately, with effort and limitations. Leave measuring the benefit to #1518.
 
 ## References
 
 - #1371: the rules for what counts as evidence, and [the limits it hands to this run](https://github.com/aamarin/wfctl/issues/1305#issuecomment-8189973669).
-- #1438: the analysis skill. [Nobody has tried a correction in a new session](https://github.com/aamarin/wfctl/issues/1305#issuecomment-8227756118), and this run can settle that.
+- #1438: the analysis skill. [Nobody has tried a correction in a new session on real history](https://github.com/aamarin/wfctl/issues/1305#issuecomment-8227756118), and the removal test checks that.
 - #1504: puts the approved skill to use.
 
 ## Changes since filing
 
 2026-12-31: explicitly authorized private repositories are allowed. The issue now starts with a procedure and one list of decisions, and four criteria were added about running on the developer's machine, authorization, and privacy. The earlier criteria are kept ([comment](https://github.com/aamarin/wfctl/issues/1305#issuecomment-8262873088)).
+
+2026-12-31: the maintainer approved the limits, the success criteria, and the removal test. The proposed success criterion became three separate outcomes, the division of decisions was added, #1521 became a dependency, and three criteria were added. No criterion was dropped, and no real run is authorized ([comment](https://github.com/aamarin/wfctl/issues/1305#issuecomment-8264724653)).
