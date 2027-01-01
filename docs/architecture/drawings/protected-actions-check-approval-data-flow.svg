@@ -53,7 +53,7 @@
   <rect x="470" y="160" width="170" height="50" rx="6" class="box"/>
   <text x="555" y="190" text-anchor="middle" class="name">pending request</text>
   <rect x="800" y="160" width="170" height="50" rx="6" class="box"/>
-  <text x="885" y="190" text-anchor="middle" class="name">approval tool</text>
+  <text x="885" y="190" text-anchor="middle" class="name">approval call</text>
   <rect x="470" y="320" width="170" height="50" rx="6" class="box"/>
   <text x="555" y="350" text-anchor="middle" class="name">saved outcome</text>
   <rect x="800" y="320" width="170" height="50" rx="6" class="box"/>
@@ -71,7 +71,7 @@
   <circle cx="100" cy="222" r="11" class="threat-caught"/>
   <text x="100" y="226" text-anchor="middle" class="threat-code">D1</text>
   <path d="M60,260 V75 H1155 V158" class="edge" marker-end="url(#arrow)"/>
-  <text x="300" y="66" text-anchor="middle" class="label">calls the approval tool</text>
+  <text x="300" y="66" text-anchor="middle" class="label">asks to run the approval call</text>
   <circle cx="470" cy="75" r="11" class="threat-caught"/>
   <text x="470" y="79" text-anchor="middle" class="threat-code">E1</text>
   <circle cx="500" cy="75" r="11" class="threat-caught"/>
@@ -82,8 +82,6 @@
   <text x="560" y="79" text-anchor="middle" class="threat-code">S6</text>
   <circle cx="590" cy="75" r="11" class="threat-accepted"/>
   <text x="590" y="79" text-anchor="middle" class="threat-code">E6</text>
-  <circle cx="620" cy="75" r="11" class="threat-accepted"/>
-  <text x="620" y="79" text-anchor="middle" class="threat-code">E10</text>
   <path d="M640,185 H798" class="edge later" marker-end="url(#arrow)"/>
   <text x="719" y="164" text-anchor="middle" class="label">still the one shown</text>
   <circle cx="658" cy="185" r="11" class="threat-caught"/>
@@ -131,9 +129,11 @@
   <circle cx="600" cy="485" r="11" class="threat-accepted"/>
   <text x="600" y="489" text-anchor="middle" class="threat-code">E8</text>
   <path d="M180,285 H840 V212" class="edge" marker-end="url(#arrow)"/>
-  <text x="310" y="276" text-anchor="middle" class="label">starts the tool by hand</text>
-  <circle cx="714" cy="285" r="11" class="threat-accepted"/>
-  <text x="714" y="289" text-anchor="middle" class="threat-code">E9</text>
+  <text x="310" y="276" text-anchor="middle" class="label">runs it where nothing asks</text>
+  <circle cx="700" cy="285" r="11" class="threat-accepted"/>
+  <text x="700" y="289" text-anchor="middle" class="threat-code">E9</text>
+  <circle cx="730" cy="285" r="11" class="threat-accepted"/>
+  <text x="730" y="289" text-anchor="middle" class="threat-code">E10</text>
   <path d="M150,260 V238 H555 V213" class="refused-edge"/>
   <text x="568" y="228" text-anchor="middle" class="refused-label">✗</text>
   <text x="285" y="229" text-anchor="middle" class="refused-label">a chat reply or a recommendation</text>
