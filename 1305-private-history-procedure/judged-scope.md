@@ -4,6 +4,14 @@ Learn a developer's confirmed preferences from repositories they authorize
 
 Run the history analysis skill (#1438) once on repositories the developer authorizes, and save the guidance they confirm as a private personal coding skill. #1504 then puts that skill to use.
 
+The skill covers three dimensions of how the developer works:
+
+1. **Personal coding style:** naming, vocabulary, code organization, readability, formatting, and other conventions.
+2. **Mental models:** how they think about a problem, model the domain, break down complexity, and assign responsibilities.
+3. **Engineering judgment:** how they weigh alternatives, manage dependencies, and decide when an abstraction or added complexity is justified.
+
+Cosmetic conventions are valid preferences, but they don't meet this goal alone.
+
 The purpose is #1302's: to help coding agents produce software that the developer can independently understand, maintain, debug, and extend, including when AI services are unavailable.
 
 ## Context
@@ -29,7 +37,11 @@ Doesn't cover:
 - putting the skill to use in a project (#1504), or measuring whether it helps (#1518)
 - extra infrastructure for collecting or isolating history (#1461)
 
-Dependencies: #1500 and #1521 land before the run. The first fixes the analysis skill's reading rules, and the second fixes the guide's correction example. #1371 and #1438 are done. A date range (#1522) doesn't delay the run.
+Dependencies: #1500 and #1521 land before the run. The first fixes the analysis skill's reading rules, and the second fixes the guide's correction example. #1371 and #1438 are done. Nothing else has to land first.
+
+**Before the run, the maintainer measures the repository on their own machine** and shares only the totals. If one session can reasonably hold the history, the run uses the analysis skill as it is. If it can't, this issue names the specific limit before any work on batches resumes. There's no fixed size limit.
+
+These are deferred, and none of them blocks the run: batches (#1529), a date range (#1522), installing and updating skills (#1513), guided setup (#1517), loading the skill automatically (#1442), and measuring the benefit (#1518).
 
 ## Decisions and constraints
 
@@ -61,7 +73,7 @@ What we checked on 2026-12-31:
   3. **Easier to maintain.** Not measured here. #1518 covers it separately, at a lower priority.
 - **Evidence threshold.** A candidate needs at least three independent decisions with a real alternative each time, and the project's own rules can't already explain it. Three is provisional. It makes a pattern eligible for review and doesn't show that the preference is valid. The report says what a threshold of two would have added.
 - **Effort limit.** The developer reviews at most 15 candidates, in about three hours. The limit covers their review and not the scan, which still covers the full authorized history. The rest is reported as deferred.
-- **What comes first.** Mental models and problem decomposition, naming and domain vocabulary, domain modeling, responsibilities and dependencies, abstraction, tolerance for complexity, and reasoning and trade-offs. Lasting preferences are kept apart from past practices, framework limits, and project constraints.
+- **What comes first.** All three dimensions are covered, and mental models and engineering judgment come before coding style. Within them, the order is mental models and problem decomposition, naming and domain vocabulary, domain modeling, responsibilities and dependencies, abstraction, tolerance for complexity, and reasoning and trade-offs. Lasting preferences are kept apart from past practices, framework limits, and project constraints.
 - **Who decides.** The agent judges the evidence, establishes who made each decision, shows counterexamples and uncertainty, and recommends. The developer decides whether a preference and its reasoning represent them, whether it still applies, what to accept, change, reject, or defer, and whether the skill is useful enough. No score, threshold, or independent review replaces that. An independent review checks only the evidence and whether the method was followed.
 - **Removal test.** After the run, a new session corrects a copy of the skill and its evidence. Guidance that lost its support comes out, unrelated guidance stays, and the originals don't change.
 - The run uses Opus 5.6 at medium effort.
@@ -72,7 +84,7 @@ What we checked on 2026-12-31:
 - [ ] No real history is read before the maintainer authorizes the source, the use, the model, and the cost. Verified by the dated authorization.
 - [ ] Record the approved scope and actual coverage, including missing history and Unknown attribution. Keep evaluation tasks out of the source evidence.
 - [ ] Review each candidate with the developer. Distinguish confirmed decisions, developer explanations, and hypotheses. Include contrary examples, changed preferences, and exceptions.
-- [ ] Report what was learned about naming, domain modeling, abstraction, and complexity where supported. State where evidence was insufficient. Keep cosmetic conventions separate.
+- [ ] Report what was learned about naming, domain modeling, abstraction, and complexity where supported. State where evidence was insufficient. Show cosmetic conventions in their own group.
 - [ ] Reconcile accepted, narrowed, rejected, deferred, and Unknown findings with the private evidence. Save only developer-approved guidance in a dated private `SKILL.md`. Demonstrate its use on a fresh example if any rule qualifies.
 - [ ] The skill holds no name, email address, repository name, path, commit identifier, or source excerpt from the history. Verified by searching it for each one, and by the developer reading it.
 - [ ] Nothing private from the run appears in a public place. Verified by reading what's staged, stored, or posted.
@@ -92,3 +104,6 @@ What we checked on 2026-12-31:
 2026-12-31: explicitly authorized private repositories are allowed. The issue now starts with a procedure and one list of decisions, and four criteria were added about running on the developer's machine, authorization, and privacy. The earlier criteria are kept ([comment](https://github.com/aamarin/wfctl/issues/1305#issuecomment-8262873088)).
 
 2026-12-31: the maintainer approved the limits, the success criteria, and the removal test. The proposed success criterion became three separate outcomes, the division of decisions was added, #1521 became a dependency, and three criteria were added. No criterion was dropped, and no real run is authorized ([comment](https://github.com/aamarin/wfctl/issues/1305#issuecomment-8264724653)).
+
+2027-01-01: the maintainer narrowed the immediate delivery. #1529 is deferred and no longer blocks the run, the repository is measured first, and the goal names the three dimensions. Cosmetic conventions can now be confirmed, in their own group. No criterion was dropped, and no real run is authorized.
+
