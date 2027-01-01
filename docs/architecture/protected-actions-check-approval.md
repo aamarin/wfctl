@@ -284,3 +284,4 @@ since wfctl still treats it that way.
 - 2027-01-01  amended     — #1418 security review. Bob Shell approvals need an interactive session and stay refused until the live checks pass. Setup asks at a terminal and never loosens the person's lists, and an agent's accept without `--head` is refused
 - 2027-01-01  accepted    — approved at the permission prompt · drawing drawings/protected-actions-check-approval-data-flow.svg sha256:3a133d2a1569
 - 2027-01-01  amended     — #1418 code review. Bob Shell support is removed, because wfctl can't reliably tell whether a person will be asked there. It stays refused, and the record says when to reconsider. Also says what the dry run needs, what a sign-off adds, and which documents #1425 updates
+- 2027-01-01  accepted    — approved at the permission prompt · drawing drawings/protected-actions-check-approval-data-flow.svg sha256:f1827fabcb52
