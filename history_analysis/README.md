@@ -48,7 +48,9 @@ Your personal coding skill says which entries your history showed and which are 
 
 Agents don't load it by themselves. In Claude Code, you choose the sessions that have it.
 
-**Make two copies.** Claude Code loads the private copy and can edit it. The approved copy shows whether anything changed. Replace the dated folder with your own scan's:
+**Make two copies.** Claude Code loads the private copy and can edit it. The approved copy shows whether anything changed.
+
+First, read the `SKILL.md` you're about to copy, and confirm that it's the text you approved. Do this every time you make the copies, since the check below compares them only with each other. Then run these commands, with your own scan's folder in place of the dated one:
 
 ```bash
 mkdir -m 700 ~/coding-skill
@@ -57,7 +59,7 @@ cp -r ~/.local/share/history-analysis/2027-01-15/personal-coding-skill ~/coding-
 cp -r ~/coding-skill/approved ~/coding-skill/private
 ```
 
-On another machine, copy the `personal-coding-skill` folder there first, such as through a private repository you own. Read its `SKILL.md` to confirm that it's the text you approved, and use that folder in the third command.
+On another machine, copy the `personal-coding-skill` folder there first, such as through a private repository you own. Then read its `SKILL.md` as above, and use that folder in the third command.
 
 **Check the copies before each session.** Go on only if this prints `OK to start`:
 
@@ -79,7 +81,7 @@ Claude Code asks whether to trust the folder, and your answer covers only that s
 
 To work without the skill, start Claude Code without `--add-dir`.
 
-If you approve a new version, or the check doesn't print `OK to start`, delete `~/coding-skill` and make both copies again. Never copy anything back from the private copy, since an agent can write there.
+If you approve a new version, or the check doesn't print `OK to start`, delete `~/coding-skill` and make both copies again, starting with reading the file. Never copy anything back from the private copy, since an agent can write there.
 
 **For another agent,** tell it where the file is when you give it work:
 
