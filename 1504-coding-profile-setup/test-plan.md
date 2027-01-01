@@ -89,7 +89,7 @@ Reviewed: test-plan.md (planned part) 425ecdbddc971daead5d0fe10c835dffc553c32c o
 
 ## Open clarifications
 
-None.
+- E1 answered: the maintainer: this PR can go ahead with AC1 - AC4, AC6, and AC8 open. The PR documents each one's dependencies and owner, and #1504 stays open (this branch's session, 2027-01-01)
 
 ## Implementation
 
