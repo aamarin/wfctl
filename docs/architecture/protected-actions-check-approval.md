@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: worktree-guard, architecture-records, install-and-drift, evidence-and-derivation, agent-host
 supersedes: prompt-approves-person-commands
@@ -294,3 +294,4 @@ adds Bob Shell.
 ## Log
 
 - 2026-12-31  proposed    — #1418 level 2. A person approves each protected command at the coding agent's own prompt. Rewritten on 2027-01-01 around today's commands, and Bob Shell joins Claude Code
+- 2027-01-01  accepted    — approved at the permission prompt · drawing drawings/protected-actions-check-approval-data-flow.svg sha256:42f0160f19f1
