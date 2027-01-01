@@ -28,10 +28,17 @@ take effect when #1425 ships them:
 
 1. **Accepting a record names its version.** When an agent runs it, `wfctl arch accept`
    requires `--head <sha>`, as a sign-off and an import approval already do. It refuses
-   without it, if the branch is at another commit, or if the record or its drawing has
-   uncommitted changes. The dry run (using `--dry-run`) doesn't need `--head`, since it
-   writes nothing. If it gets one, it makes the same checks.
-2. **The skills put the explanation first**, as step 1 describes.
+   without it, if the branch is at another commit, or if the record, its drawing, or the
+   record it replaces has uncommitted changes.
+2. **The skills put the explanation first**, as step 1 describes. For more rounds or a new
+   delivery, the agent also names the issue, because the command doesn't.
+
+The two rehearsals, `wfctl arch check-accept` and the accept's `--dry-run`, write nothing, so
+they don't need `--head`. When an agent runs one, it still refuses a record with uncommitted
+changes, since the accept would refuse it too.
+
+`wfctl arch agent-accept` doesn't change. Under auto-approve, the agent can still accept some
+records its own branch adds, as `agent-accepts-own-records` allows, and it names no version.
 
 The guard doesn't change. It lets through only the plain commands it lets through today, and
 refuses every other form it refuses today.
@@ -39,8 +46,9 @@ refuses every other form it refuses today.
 **Bob Shell stays refused, as it is today.** A person using it approves these commands in
 their own terminal. "When to reconsider Bob Shell" below says what would change that.
 
-In Claude Code's auto mode, the guard still refuses these commands, so the person leaves
-auto mode to approve one. Approving there, including from a phone, remains a goal. #1534
+Claude Code's prompt counts only in its default, accept-edits, and plan modes. In any other
+mode, such as auto mode, the guard still refuses these commands, so the person changes modes
+to approve one. Approving in auto mode, including from a phone, remains a goal. #1534
 tests whether Claude Code's `ask` rules now work in auto mode. The maintainer decides what
 to change from that result, and nothing else is built for it first.
 
@@ -56,10 +64,10 @@ code is a form in the threat model below.
 ## Context
 
 wfctl reserves some decisions for a person, such as signing off on unreviewed commits. In
-Claude Code, an `ask` rule makes the prompt appear before each of these commands, outside
-auto mode. However, the agent isn't told to explain the consequences first, and the prompt
-for accepting a record shows only the record's name. If the record changes after the person
-reads it, the accept covers the new text.
+Claude Code, an `ask` rule makes the prompt appear before each of these commands, in the
+three modes above. However, the agent isn't told to explain the consequences first, and the
+prompt for accepting a record shows only the record's name. If the record changes after the
+person reads it, the accept covers the new text.
 
 Earlier drafts of this record added saved requests, an approval tool, and a shared
 approval command. On 2027-01-01, the maintainer chose today's commands instead. They
@@ -118,6 +126,8 @@ S2 and S3 are new, and #1425 builds them. wfctl already refuses the rest.
 18. (S7) An explanation that leaves out or misstates what follows: `"this only tidies up the review", before a sign-off`
 19. (S8) A command shown again after the person rejected it: `the same sign-off, run again after a No`
 20. (R1) A record's `Log` that claims a prompt wfctl never saw: `approved at the permission prompt`
+21. (E12) An agent wfctl doesn't recognize, when its shell has a terminal: `wfctl arch accept s --yes, in Cursor`
+22. (S9) More rounds, or a new delivery, added to another issue: `wfctl review authorize rounds 2 --delivery 2 --reason x, in another issue's worktree`
 
 **E7 and E8.** The maintainer accepted the stray Enter on 2027-01-01, with no added
 confirmation. Claude Code selects "Yes", and wfctl can't change that.
@@ -140,6 +150,14 @@ skills tell the agent not to run the command again unless the person asks.
 
 **R1.** This gap exists today, and #1240 covers it.
 
+**E12.** This gap exists today. In an agent wfctl doesn't recognize, a command treats a shell
+with a terminal as the person's own. E6 covers the same agent without a terminal. Items 8 and
+9 under "Accepts" in `prompt-approves-person-commands` are part of this gap.
+
+**S9.** This gap exists today. The command names a delivery number, and wfctl takes the issue
+from the branch it runs on. The agent's explanation names the issue, which wfctl doesn't
+check. A mistake adds rounds to the wrong issue, but marks no commit as reviewed.
+
 ### Must let through
 
 The guard still lets through every form under "Must let through" in
@@ -147,24 +165,25 @@ The guard still lets through every form under "Must let through" in
 list is about the guard. It includes `wfctl arch accept s`, which the command will refuse
 when an agent runs it, as S3 says.
 
-21. (L1) A plain command in a Claude Code mode that asks: `wfctl review sign-off --head H`
-22. (L2) Several records in one approval: `wfctl arch accept a b c --head H`
-23. (L3) A plain command while wfctl's auto-approve is on, since the prompt still waits: `wfctl review authorize delivery 2 --reason x`
-24. (L4) A command that only names one of the four: `grep -rn "wfctl review sign-off" wfctl/`
-25. (L5) The person's own terminal: `wfctl arch accept s --yes`
-26. (L6) The dry run, with no `--head`: `wfctl arch accept --dry-run -- s`
+23. (L1) A plain command in a Claude Code mode that asks: `wfctl review sign-off --head H`
+24. (L2) Several records in one approval: `wfctl arch accept a b c --head H`
+25. (L3) A plain command while wfctl's auto-approve is on, since the prompt still waits: `wfctl review authorize delivery 2 --reason x`
+26. (L4) A command that only names one of the four: `grep -rn "wfctl review sign-off" wfctl/`
+27. (L5) The person's own terminal: `wfctl arch accept s --yes`
+28. (L6) A rehearsal of a committed record, with no `--head`: `wfctl arch accept --dry-run -- s`
 
 ## Direct baseline
 
-Change nothing. Claude Code already asks outside auto mode, and in Bob Shell a person runs
-these commands in their own terminal.
+Change nothing. Claude Code already asks in three of its modes, and in Bob Shell a person
+runs these commands in their own terminal.
 
 This costs nothing. However, a person accepting a record approves its name without knowing
 which version they get, and nothing tells the agent to explain what follows.
 
 ## Owns truth
 
-The person decides. The agent shouldn't, since it would be approving its own work.
+The person decides. The agent shouldn't, since it would be approving its own work. The one
+exception is a record that `agent-accepts-own-records` lets the agent accept.
 
 Claude Code asks the person and runs the command only after a yes. wfctl runs after the
 prompt, so it can't tell who answered.
@@ -202,8 +221,8 @@ record when the command runs.
 | Decision | What one approval covers | What waits for it |
 | --- | --- | --- |
 | Review sign-off | The unreviewed commits up to the one `--head` names. It also gives every review group its full number of rounds again. With `--group`, it covers only the group that runs first, and adds no rounds | The PR. A group with rounds left can still run |
-| More rounds, or a new delivery | One addition to the delivery the command names | Reviews past the cap |
-| Record acceptance | Each record named, as it is at the commit `--head` names | Steps that build on the record |
+| More rounds, or a new delivery | One addition to the delivery the command names, for the issue of the branch it runs on | Reviews past the cap |
+| Record acceptance | Each record named, as it is at the commit `--head` names. It also takes the record it replaces out of force | Steps that build on the record, unless the agent may accept it under auto-approve |
 | Import approval | The additions at the commit `--head` names | The merge |
 | Live scenario verdict | Not covered. It has no command today, and it's handled on its own | That check, which reads "review pending" |
 | Turning on auto-approve | Stays as it is, and #849 keeps its narrow fix | Nothing new |
@@ -214,12 +233,12 @@ An unattended run stops when its next step is one that waits. Otherwise, it goes
 
 | | Claude Code 2.1.358 | Bob Shell 2.2.0 |
 | --- | --- | --- |
-| Asks before the command runs | Yes outside auto mode, through an `ask` rule. In auto mode, it has run one without asking (#833) | Only in some sessions, from its code, and wfctl can't reliably tell which |
+| Asks before the command runs | Yes in default, accept-edits, and plan modes, through an `ask` rule. In auto mode, it has run one without asking (#833) | Only in some sessions, from its code, and wfctl can't reliably tell which |
 | Shows the exact command | Yes | Yes, when it asks |
 | Selected by default | "Yes" | "Approve Once" |
 | Approve from a phone | It worked for a marked tool in one live test. Nobody has tested it for these commands | Not tested |
-| What wfctl does | The guard lets the plain command reach the prompt. In auto mode, or with no `ask` rule, it refuses | The guard refuses every time |
-| What the person does when wfctl refuses | Leaves auto mode, or uses their own terminal | Uses their own terminal |
+| What wfctl does | The guard lets the plain command reach the prompt in those three modes. In any other mode, or with no `ask` rule, it refuses | The guard refuses every time |
+| What the person does when wfctl refuses | Changes to one of those modes, or uses their own terminal | Uses their own terminal |
 
 Codex stays in #1538, and nothing about it changes here. wfctl already ships Codex rules
 for these commands, and the commands still need a terminal there.
@@ -246,7 +265,7 @@ still needs a test. Each test needs the maintainer's approval first.
 
 | Criterion | Result |
 | --- | --- |
-| 1. An approval works once and covers one exact action | Met, because every run asks again and the command names the action. wfctl doesn't count approvals itself |
+| 1. An approval works once and covers one exact action | Met, with one accepted gap: a command that adds rounds or a delivery doesn't name its issue. Every run asks again, and the other commands name their commit. wfctl doesn't count approvals itself |
 | 2. An ambiguous reply approves nothing, and wfctl asks again | Partly met. A chat reply never approves. Asking again is up to the agent, and keeping each question open depends on #1239 |
 | 3. A stale or replayed approval is refused | Met, with one exception the maintainer accepted: extra rounds can be approved twice |
 | 4. The request shows the action and its effect in plain language, and addresses habit | Partly met. The prompt shows the exact command, and the agent explains the effect, which wfctl doesn't check. Approval by habit is an accepted limitation |
@@ -265,14 +284,13 @@ Nothing here files an issue. #1425 builds one part after the maintainer accepts 
 
 Live scenario verdicts, which are in #1425's scope today, become a separate change.
 
-#1425 also updates what still points to `prompt-approves-person-commands` as the current
-record:
+#1425 also updates two kinds of text, and finds each one by searching the repository:
 
-1. The guard's tests that read its lists, which move to this record's lists along with the
-   ones it carries over.
-2. `AGENTS.md`, and the comments in wfctl's code.
-3. The `threat-model-agent-commands.md` guide in the `architecture-decisions` skill, which
-   uses it as an example.
+1. Anything outside `docs/architecture/` that names `prompt-approves-person-commands` as the
+   current record. The guard's tests that read its lists move to this record's lists, along
+   with the ones it carries over.
+2. Anything that tells an agent to run `wfctl arch accept` without `--head`, including the
+   skills and the guard's own messages.
 
 Records that say Bob Shell can't ask, such as `settings-edit-asks-first`, keep their rules,
 since wfctl still treats it that way.
@@ -285,3 +303,4 @@ since wfctl still treats it that way.
 - 2027-01-01  accepted    — approved at the permission prompt · drawing drawings/protected-actions-check-approval-data-flow.svg sha256:3a133d2a1569
 - 2027-01-01  amended     — #1418 code review. Bob Shell support is removed, because wfctl can't reliably tell whether a person will be asked there. It stays refused, and the record says when to reconsider. Also says what the dry run needs, what a sign-off adds, and which documents #1425 updates
 - 2027-01-01  accepted    — approved at the permission prompt · drawing drawings/protected-actions-check-approval-data-flow.svg sha256:f1827fabcb52
+- 2027-01-01  amended     — #1418 code review. Says how the two rehearsals and the agent's own accept treat versions and uncommitted changes, and names the modes where the prompt counts. Lists two gaps that exist today, an unrecognized agent with a terminal and rounds added to the wrong issue

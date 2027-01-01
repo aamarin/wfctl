@@ -102,6 +102,8 @@
   <text x="950" y="259" text-anchor="middle" class="threat-code">E11</text>
   <circle cx="984" cy="255" r="11" class="threat-accepted"/>
   <text x="984" y="259" text-anchor="middle" class="threat-code">S6</text>
+  <circle cx="1018" cy="255" r="11" class="threat-accepted"/>
+  <text x="1018" y="259" text-anchor="middle" class="threat-code">S9</text>
   <path d="M800,325 H642" class="edge" marker-end="url(#arrow)"/>
   <text x="720" y="306" text-anchor="middle" class="label">checks, then acts</text>
   <circle cx="668" cy="325" r="11" class="threat-caught"/>
@@ -126,6 +128,8 @@
   <text x="594" y="424" text-anchor="middle" class="threat-code">E9</text>
   <circle cx="628" cy="420" r="11" class="threat-accepted"/>
   <text x="628" y="424" text-anchor="middle" class="threat-code">E10</text>
+  <circle cx="662" cy="420" r="11" class="threat-accepted"/>
+  <text x="662" y="424" text-anchor="middle" class="threat-code">E12</text>
   <path d="M180,265 H745" class="refused-edge"/>
   <text x="760" y="270" text-anchor="middle" class="refused-label">✗</text>
   <text x="300" y="256" text-anchor="middle" class="refused-label">a yes in chat</text>
