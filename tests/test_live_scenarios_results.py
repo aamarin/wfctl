@@ -1088,8 +1088,8 @@ def one_attempt(tmp_path: Path, name: str) -> SavedRun:
     (("fail", "pass", "needs a person"), "not run", ""),
     (("fail", "pass", "not reached"), "not run", ""),
     (("fail", "pass", "fail"), "fail", "1 fail"),
-    (("fail", "not reached"), "fail", "1 fail"),
-    (("fail", "not reached", "needs a person"), "fail", "1 fail"),
+    (("fail", "not reached"), "fail", ""),
+    (("fail", "not reached", "needs a person"), "fail", ""),
     (("not reached",), "not run", ""),
 ], ids=["passed", "passed-then-broke", "passed-then-asks", "passed-then-never-came-up", "failed-again", "never-came-up",
         "never-came-up-then-asks", "only-never-came-up"])
@@ -1097,6 +1097,8 @@ def test_every_command_agrees_on_whether_a_failure_was_cleared(
     kinds: tuple[str, ...], result: str, counts: str, current: Callable[..., None], tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """A comparison also needs the newest look to settle it, so it stops on a
+    failure that only an earlier look found."""
     run = one_attempt(tmp_path, BEFORE)
     for version, kind in zip("bcd", kinds):
         current(version, looks(kind))
@@ -1107,7 +1109,7 @@ def test_every_command_agrees_on_whether_a_failure_was_cleared(
     assert checked == code == {"fail": 1, "not run": 2, "pass": 0}[result]
     compared = command("compare", BEFORE, BEFORE)
     said = capsys.readouterr()
-    assert compared == code and (f"{BEFORE}: {counts}\n" in said.out if counts else not said.out)
+    assert compared == (code if counts else 2) and (f"{BEFORE}: {counts}\n" in said.out if counts else not said.out)
     assert f"| 5 | {result} |" in _results._section(run)
 
 

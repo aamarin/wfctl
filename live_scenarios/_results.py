@@ -885,7 +885,11 @@ def _stops(result: AttemptResult, kept: Mapping[str, Any] | None, has_checks: bo
     broken = [one.id for one in result.checks if one.broken]
     if broken:
         return f"the runner's own check broke: {', '.join(broken)}"
-    # A failure settles an attempt, whatever its other checks leave open.
+    # A report keeps a failure until the check finds a pass, even if the newest look settled nothing.
+    older = [one.id for one in result.checks if one.result in (FAIL, KNOWN) and one.open]
+    if older:
+        return f"only an older version of its checks found a failure: {', '.join(older)}"
+    # A failure that today's checks found settles an attempt, whatever its other checks leave open.
     if exit_code([result]) == 2:
         return "it's undecided: " + ", ".join(f"{one.id} ({one.open})" for one in result.checks if one.open)
     return ""

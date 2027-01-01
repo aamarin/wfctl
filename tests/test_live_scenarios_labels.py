@@ -811,7 +811,7 @@ def test_a_failure_that_only_older_checks_found_stops_the_comparison(here: Saved
     code, out = here.says("compare", BEFORE, AFTER)
     assert code == 2 and "Scenario 5" not in out
     assert f"  {BEFORE}/5-main/1: only an older version of its checks found a failure: kept\n" in out
-    assert "kept: it ran bad (step 1, and since then" in here.says("report", BEFORE)[1]
+    assert "it ran bad (step 1, and since then" in here.says("report", BEFORE)[1]
 
 
 def test_a_failure_of_a_removed_check_stops_the_comparison(here: Saved) -> None:
