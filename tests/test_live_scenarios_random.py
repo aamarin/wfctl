@@ -9,6 +9,7 @@ The seeds are fixed, so a failure repeats. For more pairs, set
 """
 from __future__ import annotations
 
+import itertools
 import os
 import random
 import re
@@ -22,7 +23,7 @@ from live_scenarios._attempt import SavedAttempt, SavedRun
 from live_scenarios._model import Check, Finding, Scenario, Session, Variant
 from tests.live_scenarios_support import outcome, recorded, saved, say, tool
 from tests.test_live_scenarios_labels import OPPOSITE, Saved, edit, here
-from tests.test_live_scenarios_results import AFTER, ASKED, BEFORE, KEPT, RULE
+from tests.test_live_scenarios_results import AFTER, ASKED, BEFORE, KEPT, RULE, _first_command_is
 
 __all__ = ["here"]
 
@@ -40,7 +41,8 @@ def _breaks(_: SavedAttempt) -> Finding:
 # What one version of a check can find: what the agent did, the opposite, that
 # its condition never came up, or nothing, since it broke.
 KINDS = (KEPT, KEPT, OPPOSITE, OPPOSITE, Check("kept", RULE, _breaks, frozenset({"pass"})),
-         Check("kept", RULE, lambda _: Finding("not reached", "it never came up"), frozenset({"not reached"})))
+         Check("kept", RULE, lambda _: Finding("not reached", "it never came up"), frozenset({"not reached"})),
+         Check("kept", RULE, _first_command_is("good"), frozenset({"pass", "fail"}), known_failure=77))
 VERSIONS = "abcd"
 
 
@@ -92,21 +94,29 @@ def _run(here: Saved, name: str, checks: dict[str, Check], rng: random.Random) -
     return run
 
 
-def _failures_shown(out: str, run: str, name: str) -> tuple[int, int]:
-    """How many attempts a comparison counts or names as failed, and how many it
-    says have a failure that was cleared."""
-    block = out.partition(f"Scenario 5, {name[2:]}\n")[2].partition("\n\n")[0].partition("  kept\n")[2]
-    counts = re.search(rf"^    {run}: (.*)$", block, re.M) or re.search(rf"^  {run} {name} kept: (.*)$", out, re.M)
-    text, inner = counts[1] if counts else "", ""
-    # What the older checks gave stands in brackets, which can hold others.
-    while text != inner:
-        text, inner = re.sub(r" \([^()]*\)", "", text), text
-    counted, before = (int(found[1]) if found else 0 for found in (
-        re.search(r"(\d+) fail(?!ed)", text), re.search(r"(\d+) failed in an earlier step", text)))
-    own = [line for line in out.splitlines() if line.startswith(f"  {run}/{name}/") and (" kept: " in line or "has no result" in line)]
-    named = sum("the counts leave out its newest result, fail," in line or "it failed with other checks" in line for line in own)
-    shown = sum("A later pass cleared the failure that they show" in line for line in own)
-    return counted - shown + named, before + sum("a later pass cleared" in line.lower() for line in own)
+# A report's other lines are about the attempt's files.
+_FINDINGS = ("fail: ", "known failure: ", "pass: ", "not run: ", "failed in step", "cleared in step")
+
+
+def _said_of(out: str, header: str) -> set[str]:
+    """What a report or a comparison says that one attempt's checks found."""
+    lines = iter(out.splitlines())
+    if not any(line.startswith(header) for line in lines):
+        return set()
+    own = itertools.takewhile(lambda line: line.startswith("    "), lines)
+    return {line.strip() for line in own if line.strip().startswith(_FINDINGS)}
+
+
+def _now(out: str) -> str:
+    """The text without what the older checks gave, which stands in brackets
+    beside what today's found."""
+    return re.sub(r" \((?:[^()]|\([^()]*\))* with the checks it had then\)", "", out)
+
+
+def _counted_as_failed(out: str, run: str, name: str) -> int:
+    block = out.partition(f"Scenario 5, {name[2:]}\n")[2].partition("\n\n")[0]
+    counts = re.search(rf"  kept(?: \(#77\))?\n(?:    .*\n)?    {run}: (.*)", block) or re.search(rf"^  {run} {name} kept: (.*)$", out, re.M)
+    return sum(map(int, re.findall(r"(\d+) (?:known failure|fail(?!ed))", counts[1]))) if counts else 0
 
 
 @pytest.mark.parametrize("seed", range(PAIRS))
@@ -126,21 +136,28 @@ def test_a_comparison_shows_every_failure_that_a_report_does(here: Saved, seed: 
         return
     failed = unsettled = False
     for run in runs:
-        reported, _ = here.says("report", run.folder.name)
+        reported, report = here.says("report", run.folder.name)
         results = _results.judge_run(run, _cli._current())
         assert (reported == 1) is any(result.result == _results.FAIL for result in results)
         failed |= reported == 1
-        for name in ("5-main", "5-needed"):
-            own = [result for result in results if result.planned.name == name]
-            stands, cleared = _failures_shown(out, run.folder.name, name)
-            assert stands == sum(result.result == _results.FAIL for result in own), out
-            assert cleared >= sum(any(one.failures and not one.standing for one in result.checks) for result in own), out
+        only_counted = dict.fromkeys(("5-main", "5-needed"), 0)
         for result in results:
-            where = f"  {run.folder.name}/{result.planned.name}/{result.planned.attempt}"
-            for text in [f"{where} {one.id}: {one.step['evidence']}" for one in result.checks if one.broken] + [
-                    f"{where}: this version doesn't know 1 of its checks"] * ("doesn't know" in str(result.reasons)):
-                unsettled = True
-                assert text in out, out
+            attempt = f"{result.planned.name}, attempt {result.planned.attempt}: "
+            in_report, in_full = _said_of(report, f"  {attempt}"), _said_of(out, f"  {run.folder.name}/{attempt}")
+            if in_full:
+                assert in_full == in_report, out
+            else:
+                # The counts have room for one result of each check, and no more.
+                assert len(in_report) == 2 and not any(" in step " in line for line in in_report), out
+                only_counted[result.planned.name] += result.result in (_results.FAIL, _results.KNOWN)
+            broken = [one for one in result.checks if one.broken]
+            assert all(f"  {run.folder.name}/{result.planned.name}/{result.planned.attempt} {one.id}: {one.step['evidence']}" in out
+                       for one in broken), out
+            unsettled |= bool(broken) or result.valid and "doesn't know" in str(result.reasons)
+        for name, number in only_counted.items():
+            assert _counted_as_failed(_now(out), run.folder.name, name) >= number, out
+    # The counts themselves can come from a check that broke.
+    unsettled |= "checker failure" in _now(out)
     assert code != 0 or not failed, out
     assert code == 2 or not unsettled, out
     assert code != 1 or "isn't reliable" not in out, out

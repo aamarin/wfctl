@@ -2176,7 +2176,7 @@ def test_a_pass_in_a_session_that_stopped_is_no_success(two: Callable[..., tuple
 
 @pytest.mark.parametrize(
     ("asked", "code", "says"),
-    [(("claude-a", "claude-a"), 0, True), (("claude-a", "claude-b"), 2, False)], ids=["same-name", "different-names"],
+    [(("claude-a", "claude-a"), 1, True), (("claude-a", "claude-b"), 2, False)], ids=["same-name", "different-names"],
 )
 def test_a_model_nobody_confirmed_is_called_that(
     asked: tuple[str, str], code: int, says: bool, claude: StandInClaude, two: Callable[..., tuple[int, str]],
