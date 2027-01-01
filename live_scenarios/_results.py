@@ -985,8 +985,7 @@ def compare(runs: Sequence[SavedRun], reported: Sequence[Sequence[AttemptResult]
             lines.append(f"  {check.id}" + (f" (#{check.known_failure})" if check.known_failure else ""))
             for run, then, own in zip(runs, saved, now, strict=True):
                 line = f"    {run.folder.name}: {_counts(own[name], check.id)}"
-                if _versions(then[name]) != _versions(own[name]):
-                    line += f" ({_counts(then[name], check.id)} with the checks it had then)"
+                line += _older(then[name], own[name], check.id)
                 lines.append(line)
             # A limit of the check holds for its passes too.
             lines += [f"    {text}" for text in dict.fromkeys(
@@ -1011,6 +1010,18 @@ def compare(runs: Sequence[SavedRun], reported: Sequence[Sequence[AttemptResult]
     unreliable = (left_out or empty or any(result.unreliable for _, result in every)
                   or any(run.record.get("unknown") for run in runs))
     return "\n".join(_printed(lines)), 2 if unreliable else 1 if any(result.result == FAIL for _, result in every) else 0
+
+
+def _older(then: Sequence[AttemptResult], now: Sequence[AttemptResult], check: str) -> str:
+    """What the record gives for a check, if other checks gave it. Nothing counts
+    it, and two versions of the checks are never added up."""
+    versions = list(dict.fromkeys(result.version for result in then if result.version))
+    if set(versions) == _versions(now):
+        return ""
+    if len(versions) < 2:
+        return f" ({_counts(then, check)} with the checks it had then)"
+    each = "; ".join(_counts([result for result in then if result.version == version], check) for version in versions)
+    return f" ({each} with the checks each attempt had then)"
 
 
 def _every_check(runs: Iterable[Mapping[str, Sequence[AttemptResult]]], name: str) -> Iterable[CheckResult]:
