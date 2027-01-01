@@ -888,8 +888,9 @@ def _stops(result: AttemptResult, kept: Mapping[str, Any] | None, has_checks: bo
     # A report keeps a failure until the check finds a pass, even if the newest look settled nothing.
     older = [one.id for one in result.checks if one.result in (FAIL, KNOWN) and one.open]
     if older:
-        return f"only an older version of its checks found a failure: {', '.join(older)}"
+        return f"only an earlier check found a failure: {', '.join(older)}"
     # A failure that today's checks found settles an attempt, whatever its other checks leave open.
+    # A known failure doesn't if one of them waits for the maintainer, and `exit_code` gives 2 for it.
     if exit_code([result]) == 2:
         return "it's undecided: " + ", ".join(f"{one.id} ({one.open})" for one in result.checks if one.open)
     return ""

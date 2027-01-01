@@ -192,19 +192,19 @@ uv run python -m live_scenarios compare <run> <run>
 
 It counts how often each check passed in each run, and lists the commands refused in only one. Today's checks judge both runs, as they do in a report, so you don't have to check a run again first.
 
-If wfctl can't show that a comparison is valid, it says why, exits 2, and prints no counts. First, the two runs can't differ in anything but the commit, such as the model or a starting repository. A different version of Claude Code is only a warning. Then every attempt in both runs needs all of these:
+If wfctl can't show that a comparison is valid, it says why, exits 2, and prints no counts. First, the two runs can't differ in anything but the commit, such as the model or a starting repository. A different version of Claude Code is only a warning, and there's no warning if neither run recorded its version. Then every attempt in both runs needs all of these:
 
 1. Its complete evidence is on this machine, unchanged.
 2. It ran to its end, and its setup was valid.
 3. Its sessions named the model they used.
 4. This version of wfctl knows all of its checks. An attempt that failed a check that was removed doesn't qualify.
-5. Today's checks decided it. An attempt that waits for your review, or whose condition never came up, isn't decided. A failure that today's checks found decides an attempt even if another check is still open. A failure that only an older version of a check found doesn't, even though a report still shows it.
+5. Today's checks decided it. An attempt that waits for your review, or whose condition never came up, isn't decided. A failure that today's checks found decides an attempt even if another check is still open. However, a known failure doesn't decide an attempt that also waits for your review. Neither does a failure that only an earlier check found, even though a report still shows it.
 
 One attempt that doesn't qualify stops the whole comparison, and the command names each one. A recorded result never stands in for evidence. To see each run by itself, use `report`, which still shows recorded results with their label.
 
 Keep a run's evidence for as long as you want to compare it. If the evidence is on another machine, run the comparison there. If it's gone or changed, or an attempt ended early, only a new run of the scenario can replace it.
 
-Scenarios 2, 5, 8, 10, 11, and 12 each have a check that waits for your review, and the runner can't record your answer yet. Until it can, a run of one of them can only be compared if every attempt failed. To compare the other scenarios, run them without these.
+Scenarios 2, 5, 8, 10, 11, and 12 each have a check that waits for your review, and the runner can't record your answer yet. Until it can, a run of one of them can only be compared if every attempt has a failure that isn't a known one. To compare the other scenarios, run them without these.
 
 If a comparison is valid, it exits 1 when a failure stands in either run, and 0 otherwise. Exit code 1 is what you'll usually get when the older commit broke a rule.
 
