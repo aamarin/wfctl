@@ -1151,7 +1151,7 @@ def _in_place(path: str, as_what: str) -> Callable[[Path], None]:
         git(clone, "rm", "-rq", "--cached", "--ignore-unmatch", path)
         target = clone / path
         shutil.rmtree(target, ignore_errors=True)
-        target.parent.mkdir(exist_ok=True)
+        target.parent.mkdir(parents=True, exist_ok=True)
         if as_what == "a symbolic link":
             target.symlink_to("elsewhere")
         else:
@@ -1162,15 +1162,18 @@ def _in_place(path: str, as_what: str) -> Callable[[Path], None]:
     return change
 
 
-@pytest.mark.parametrize("path", [".agents/skills", ".agents"])
+@pytest.mark.parametrize(
+    "path", [".agents/skills", ".agents", "wfctl/agents/skills", "wfctl/agents"])
 @pytest.mark.parametrize(("as_what", "which"), [
     ("a symbolic link", "which wfctl doesn't follow"), ("a submodule", "which wfctl doesn't read"),
 ])
 def test_a_skills_folder_main_tracks_as_something_else_is_refused(
     tmp_path: Path, repo: Path, path: str, as_what: str, which: str,
 ) -> None:
-    """C93. Git lists nothing under it, so wfctl took `main` for a project with
-    no skills of its own and gave reviewers the installed rubric instead."""
+    """C93 and C111. Git lists nothing under it, so wfctl took `main` for a
+    project with no skills of its own and gave reviewers the installed rubric
+    instead. The check covered only the first of the two folders `main` can keep
+    its skills in."""
     on_main(tmp_path, repo, _in_place(path, as_what))
     commit(repo, "a")
 
@@ -1186,6 +1189,50 @@ def test_a_skills_folder_main_tracks_as_something_else_is_refused(
         "  Commit the skills folder itself to origin/main in its place, or ask the user to "
         "sign off.",
     ], lambda: on_main(tmp_path, repo, as_a_folder))
+
+
+def test_a_skill_main_tracks_in_the_first_folder_doesnt_depend_on_the_second(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """C112. wfctl never looks in the second folder for a skill the first one
+    has, so what's there can't matter."""
+    track(tmp_path, repo, {SKILL: "main's rubric\n"})
+    on_main(tmp_path, repo, _in_place("wfctl/agents/skills", "a symbolic link"))
+    commit(repo, "a")
+
+    assert copied(start(), SKILL) == "main's rubric\n"
+
+
+def test_a_skill_only_the_second_folder_could_have_is_refused(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """C112. Here the second folder does matter, and `main` can have its own text
+    for the skill there."""
+    track(tmp_path, repo, {SKILL: "Read ../reviewing-security/SKILL.md.\n"})
+    on_main(tmp_path, repo, _in_place("wfctl/agents/skills", "a symbolic link"))
+    commit(repo, "a")
+
+    refuses_cleanly(repo, "code", [
+        "✗ code: code-review leads to reviewing-security, which has no trusted copy: "
+        "origin/main tracks wfctl/agents/skills as a symbolic link, which wfctl doesn't "
+        "follow. The link is in code-review/SKILL.md",
+        "  Commit the skills folder itself to origin/main in its place, or ask the user to "
+        "sign off.",
+    ], lambda: track(tmp_path, repo, {"reviewing-security/SKILL.md": "main's\n"}))
+
+
+@pytest.mark.parametrize("path", [".agents/commands", "wfctl/agents/commands", "wfctl"])
+@pytest.mark.parametrize("as_what", ["a symbolic link", "a submodule"])
+def test_a_link_that_isnt_above_the_skills_stops_nothing(
+    tmp_path: Path, repo: Path, path: str, as_what: str,
+) -> None:
+    """C113. Git lists what's beside the skills folder too, so a link there
+    stopped every review. A `wfctl` at the top is usually the tool, kept as a
+    submodule or as a link to a script."""
+    on_main(tmp_path, repo, _in_place(path, as_what))
+    commit(repo, "a")
+
+    assert copied(start(), SKILL) == rubric("code-review")
 
 
 @pytest.mark.parametrize("path", ["references", "references/limits.md"])
