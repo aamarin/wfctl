@@ -8,12 +8,12 @@ Rows A to H below come from the handoff, which was written before the work start
 
 - Verdict: inconclusive
 - Scope: five wfctl deliveries (#1147, #1245, #1278, #1346, and #1384), five deliveries in a private project, the cases named in both issues, and six agent sessions that read or summarized public records. Three later trials cover #1505, #1504, and one more private delivery.
-- Ran against: `main` at 69602266, and the issues and PRs as they were on 2026-12-31.
-- Detail: `docs/architecture/scans/1286-trial/`, holding both answer keys, the drafted section, the instructions its writer got, and the prompt and answer of each agent that answered. `trial-results.md` there has the three later trials, and the private case's files aren't included.
+- Ran against: `main` at 69602266 for the first round and 3353084d for the three later trials, and the issues and PRs as they were on 2026-12-31.
+- Detail: `docs/architecture/scans/1286-trial/`, holding the first round's two answer keys, the drafted section, the instructions its writer got, and the prompt and answer of each agent that answered. `trial-results.md` there has the three later trials, beside the keys and answers of the two public ones.
 
 **We recommend asking an agent a fixed question when you want to know what's left, and building nothing yet.** The agent reads the issue, its PRs, the follow-up issues, the repository's own documents about the work, and the release tags. The question is below. It adds no section, command, gate, or saved state.
 
-The question found most of what was left on four issues, including one that still owes production work. It also missed things, and the trials showed three gaps in its wording, so we changed it.
+The question found most of what was left on four issues, including one that still owes production work. It also missed things, and the trials showed two gaps in its wording, so we changed it.
 
 The verdict is `inconclusive` for two reasons. Nobody has tried the changed wording yet. The trials also asked about one issue at a time, and most of the criteria in #1286 and #1320 ask for more than that.
 
@@ -37,7 +37,7 @@ Three results from the first round led to this:
 | H | A real or made-up production rollout, tried with a fresh reader | Resolved in part: one trial used a private case that owes production work. No rollout has been tried after it happened (finding 8) |
 | I | What a reader gets from the issue's text alone, without its comments, with and without the section | Resolved: 16 and 4 of 22 (finding 4) |
 | J | An agent finds the records itself, starting from the number of a closed issue | Resolved: 13 of 13 (finding 5) |
-| K | The fixed question, tried on the next three merges that leave something open | Resolved: it found most of what was left, with three gaps in its wording (finding 8) |
+| K | The fixed question, tried on the next three merges that leave something open | Resolved: it found most of what was left, with two gaps in its wording (finding 8) |
 
 ### Findings
 
@@ -107,7 +107,7 @@ Since PR #1420, `opening-a-change` tells the agent to leave an issue open when a
 
 The fourth case in finding 2 is the example. Only a session handoff says that the maintainer runs the production check by hand, and the question tells the agent not to open a handoff. A fact like that counts as never recorded. That calls for fixing where the fact gets written, and not the question.
 
-#### 8. Three more trials found most of what was left, and showed three gaps in the question
+#### 8. Three more trials found most of what was left, and showed two gaps in the question
 
 | Case | What the issue still owed | Result |
 | --- | --- | --- |
@@ -115,17 +115,20 @@ The fourth case in finding 2 is the example. Only a session handoff says that th
 | 2. #1504, open | Several steps, one of them in a PR that hadn't merged | 15 of 20 from both graders, with one wrong claim |
 | 3. Private | Production work. The details stay private | It kept the stages of a delivery apart, and didn't fully cover what can start now |
 
-Every fact that an answer missed was in the records. Some were read and left out, and one was read and misunderstood. The wording of the question caused the rest:
+We wrote the keys from the records, so these trials can't show how often a fact is never recorded. They show what an agent does with the facts that are there. Most of the misses were facts that the agent read and left out.
 
-1. **It can miss a PR.** It looked only for PRs that name the issue. In case 2, a second PR had delivered part of the same objective without naming it, so the answer said that only one PR had merged.
-2. **It never asks what can start now.** It asked only about production actions and approvals. In case 3, the answer didn't fully cover what can start now and what needs approval first.
-3. **It never asks for records that disagree.** In case 2, a PR and a newer comment said different things. The answer used the newer one without saying so.
+The one wrong claim was of that kind. In case 2, a second PR had delivered part of the same objective without naming the issue. The agent found that PR and cited it as evidence, and still said that only one PR had merged.
+
+The wording of the question caused two gaps:
+
+1. **It never asks what can start now.** It asked about approvals only beside production actions. In case 3, the answer didn't fully cover what can start now and what needs approval first.
+2. **It never asks for records that disagree.** In case 2, a PR and a newer comment said different things. The answer used the newer one without saying so.
 
 In each case, we gave a second agent only the answer, and it picked sensible next steps. In case 3, that agent also used one of its repository's instructions, so that case doesn't show that the answer was enough by itself. A gap in an answer carries over to whoever continues from it.
 
 #### 9. The trials say a lot about carrying work on, and little about a portfolio view
 
-The maintainer wants six things to survive a closed session, a merged PR, and a removed worktree. None of the agents used a handoff or a worktree's notes, so what they found came from records that do survive:
+The maintainer wants six things to survive a closed session, a merged PR, and a removed worktree. The answering agents opened no handoff and no state folder, so what they found came from records that do survive:
 
 | What the maintainer needs to know | What the three trials show |
 | --- | --- |
@@ -134,12 +137,12 @@ The maintainer wants six things to survive a closed session, a merged PR, and a 
 | What's incomplete or unverified | Mostly right. Case 1 left out one untested part |
 | Which limitations were accepted | Accepted and listed problems were kept apart. Case 2 left out two decisions |
 | Who owns the remaining work | Mostly right. Case 1 left out one owner |
-| What can go ahead, and what needs approval | The weakest of the six. The question didn't ask for it, and the gap carried over to the agents that continued |
+| What can go ahead, and what needs approval | The weakest of the six. The question asked about approvals only beside production actions, and never what can start now. The gap carried over to the agents that continued |
 
 That's evidence about picking up one piece of work soon after it merges. A portfolio view still has to establish five things, and no trial tested the first, third, or fourth:
 
 1. **Several pieces of work side by side.** Each trial asked about one issue.
-2. **One criterion that spans several issues and PRs, counted once.** Case 2 is the closest we came, and it missed a PR.
+2. **One criterion that spans several issues and PRs, counted once.** Case 2 is the closest we came, and its answer left a PR out of what had merged.
 3. **What changes when a later check passes or fails.** Each answer describes one moment.
 4. **How it's shown,** from a priority down to its evidence. #1157 owns that.
 5. **What it costs to keep current.** One answer used between 425,000 and 740,000 tokens, mostly cache reads, so asking about every open issue would add up.
@@ -162,7 +165,7 @@ That's evidence about picking up one piece of work soon after it merges. A portf
 >
 > Then answer these, with a source for each:
 >
-> 1. What has merged?
+> 1. What has merged? Include every merged PR that did part of the work, even if it doesn't name the issue.
 > 2. Which acceptance criteria are satisfied? A closed issue or an empty checkbox proves nothing either way, so use the evidence.
 > 3. Which criteria are unverified or only partly met?
 > 4. Which limitations did the maintainer explicitly accept, and when? Keep a problem that's only listed apart from one that was accepted.
@@ -172,7 +175,7 @@ That's evidence about picking up one piece of work soon after it merges. A portf
 >
 > Say "unknown" when the records don't settle something. If two records disagree, say so, and say which one is newer. Put what's left first, keep the whole answer under 500 words, and leave out anything a maintainer wouldn't act on.
 
-Nobody has tried this wording yet. The three later trials used the wording before it, which is at the top of `1286-trial/trial-1-answer.md`. We changed four things after them. The first three close the gaps in finding 8: PRs that don't name the issue, what can start now, and records that disagree. We also raised the limit from 400 words to 500, since the question now asks for more, and all three answers were already close to 400.
+Nobody has tried this wording yet. The three later trials used the wording before it, which is at the top of `1286-trial/trial-1-answer.md`. We changed four things after them. Two are for the gaps in finding 8: what can start now, and records that disagree. The third is for the wrong claim there, so the question now asks twice for PRs that don't name the issue. We also raised the limit from 400 words to 500, since the question now asks for more, and all three answers were already close to 400.
 
 ### What to do next
 
@@ -181,15 +184,15 @@ The maintainer accepted a plan on 2026-12-31, and its first step was to use the 
 | Option | Recommendation | Why |
 | --- | --- | --- |
 | Keep asking on demand | Yes, with the changed question | It found most of what was left on four issues, and it costs nothing until someone asks |
-| Improve how development and review record evidence | Not now | Every fact that an answer missed was in the records. Finding 7 has the one case we know of |
-| Add limited support for collecting evidence across deliveries | Not now | One miss was a PR outside the issue, and the changed wording is the cheaper fix to try first |
+| Improve how development and review record evidence | Not now | We've seen only a few facts that nobody recorded: the one in finding 7, and three that `trial-results.md` lists. The trials weren't built to find more, so this could change |
+| Add limited support for collecting evidence across deliveries | Not now | The one PR that an answer left out had been found, so collecting PRs wouldn't have helped |
 | Leave how it's shown to #1157 | Yes | No trial compared several pieces of work, so nothing here says what a view should look like |
 
 So the next steps are:
 
 1. **Use the changed question by hand the next time you need to know what's left.** An objective that takes several PRs is the best test, since that's where the question made its one wrong claim.
 2. **If that answer finds every PR and says what can start now, propose one page that ships the question with wfctl.** That needs its own issue and the maintainer's approval.
-3. **If it misses a PR again, look at limited support for collecting the PRs of one objective.** That also needs its own issue and the maintainer's approval.
+3. **If it leaves out a PR again, check whether the agent found it.** If it didn't, look at limited support for collecting the PRs of one objective, which also needs its own issue and the maintainer's approval. If it did, change the question.
 4. **If an answer is wrong because a fact was never recorded, fix where that fact gets written.**
 
 We made one suggestion that the maintainer hasn't ruled on: post each answer on the issue it's about, with what it got wrong. If the project is private, keep the answer in a private note instead.
@@ -208,10 +211,10 @@ This covers every criterion in both issues, after all the trials. The numbers fo
 
 | #1286 | Status | Why |
 | --- | --- | --- |
-| 1. Compare the baseline with one view on three cases and a finished control | Outstanding | We tried one of the named issues, #1346, and no finished control |
+| 1. Compare the baseline with one view on three cases and a finished control | Outstanding | We tried none of the three named cases and no finished control. The closest is #1346, which criterion 7 names |
 | 2. Replay an exception, a deferred check, a reopened issue, and a missing link | Partially satisfied | #1384 and #1505 have an accepted exception, and #1386 has the deferred check. We tried no reopened issue or missing link |
 | 3. Drill-down in #1157's prototypes | Outstanding | Not started |
-| 4. A made-up criterion that spans two issues and two PRs | Outstanding | Not started. Case 2 is a real case with a similar shape, and its answer missed a PR |
+| 4. A made-up criterion that spans two issues and two PRs | Outstanding | Not started. Case 2 is a real case with a similar shape, and its answer left a PR out of what had merged |
 | 5. A recommendation for the parent view | Partially satisfied | Findings 8 and 9 say which facts can be recovered and what's still missing. We haven't specified a view |
 | 6. A short scan for the maintainer to review | Fully satisfied | The maintainer accepted PR #1510 as meeting it |
 | 7. Reconstruct #1298 after #1375 and #1346 after #1393 | Outstanding | We tried #1346 only after its third PR. PR #1375 says that #1351 carries C41's rerun, and we didn't replay it |

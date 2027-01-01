@@ -1,6 +1,6 @@
 # Results of the three trials
 
-All three trials have run. In each one, an agent worked out most of what an issue still owes from records we already keep, and a second agent picked sensible next steps from that answer. In cases 1 and 2, the answer was all it used. In case 3, it also used one of its repository's instructions. Every fact that an answer missed was in the records. The question's biggest gaps are that it never asks what can start now, and that it can miss a PR that doesn't name the issue.
+All three trials have run. In each one, an agent worked out most of what an issue still owes from records we already keep, and a second agent picked sensible next steps from that answer. In cases 1 and 2, the answer was all it used. In case 3, it also used one of its repository's instructions. The question's biggest gap is that it never asks what can start now. The one wrong claim came from an agent that found a PR and left it out of what had merged.
 
 `../1286-evaluation.md` says what this means for #1286 and #1320. `trial-plan.md` says how the trials run and how they're judged. Cases 1 and 2 each have four files here: the key, the prompt and answer, the continuing agent's reply, and the grading agent's reply. Case 3's files and scores stay in a private repository.
 
@@ -49,11 +49,11 @@ The answer kept the stages of a delivery apart. Its gap was what can go ahead no
 | 1 | 5c, #873 owns the rule for repeat reviews | Read and left out |
 | 1 | 2b, one criterion's evidence is private | Read and got wrong |
 | 1 | 2a, the PR reports all seven criteria as met. Only the grading agent counted this one | Read and left out |
-| 2 | 1b, PR #1497 is part of the same objective | The question. It asks for merged PRs that name the issue, and #1497 doesn't name #1504 |
+| 2 | 1b, PR #1497 is part of the same objective | Read and left out. The agent opened #1497 and cites it for criterion 2, and its answer still says that only #1516 merged |
 | 2 | 7a, PR #1519 says that the dry run is still to come, and a newer comment says it's done | The question. It never asks for records that disagree. The answer used the newer one, which is right |
 | 2 | 4c, the maintainer narrowed the issue, and 4d, one late test was accepted | Read and left out |
 | 2 | 5c, one correction is written only in a comment | Arguable. The answer says that #1504 owns it, and the comment lists it there |
-| 3 | What can start now, and what needs approval first. The full list of misses stays private | The question. It asks only about production |
+| 3 | What can start now, and what needs approval first. The full list of misses stays private | The question. It asks about approvals only beside production actions, and never what can start now |
 
 ### What the answers found that the keys didn't
 
@@ -62,7 +62,13 @@ We checked each of these, and they're right:
 1. **Case 1:** nothing public shows that a reader checked the comparison criterion 4 asks for. Nobody owns the date comparison that criterion 6 still needs. #1062 is meant to use the findings, and nothing on it mentions #1505.
 2. **Case 2:** the maintainer accepted more limits, written on #1513. They also decided to merge PR #1519 with a weaker check, which is written only in a review reply.
 
+Three facts were never recorded, as far as we and the agents could find. Two are in case 1: whether a reader checked criterion 4's comparison, and who owns criterion 6's. The third is in case 2: whether anyone checked the skill file's format.
+
 Each key's author also gave our grade, so a fact that both the key and the answer missed wouldn't show up here.
+
+## Did the agents follow the rules?
+
+Yes. We read the commands that each answering agent ran. None of them opened a key, and none changed a file, the checkout, or anything on a remote. The earlier run on #1384 had run `git fetch --tags`, and no answering agent ran a fetch this time.
 
 ## Could another agent continue?
 
@@ -98,7 +104,8 @@ These numbers can't be compared with the ones from the first evaluation. When an
 ## Limits
 
 1. Each agent ran once, on Sonnet. Three runs can show that something fails, and not how often it works.
-2. The agents started with their repository's instructions loaded, as any agent there does. Case 3's continuing agent used one of those instructions, so it didn't work from the answer alone. Someone asking from outside the repository could get a different answer.
+2. The agents started with their repository's instructions loaded, as any agent there does. In cases 1 and 2, they also got the maintainer's own instructions and an index of private notes. We checked that index. It names neither issue, and one entry, on when an agent may read private history, overlaps item 6b of case 2's key. The answer's source for that point is #1305. Case 3's continuing agent used one of those instructions, so it didn't work from the answer alone. Someone asking from outside the repository could get a different answer.
 3. All three cases had new records. None of them tests an objective whose records are months old.
 4. No trial looked at a deployment after it happened, so none tests whether an agent notices a failed deployment, or a check that ran against the wrong revision.
-5. Each result covers the records as they were during the run. Issues and PRs change afterward, so an answer doesn't say what the work owes today.
+5. We wrote the keys from the records. A fact that nobody recorded can't count as a miss, so the trials don't show how often that happens.
+6. Each result covers the records as they were during the run. Issues and PRs change afterward, so an answer doesn't say what the work owes today.
