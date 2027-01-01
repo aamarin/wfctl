@@ -197,7 +197,7 @@ pip install git+https://github.com/aamarin/wfctl.git
 
 These install from the default branch, which can include changes merged since the last release. To pin a release, append `@<tag>` to the URL. To upgrade a uv install, run `uv tool install --upgrade git+https://github.com/aamarin/wfctl.git`.
 
-Then install the skills into your project. You run this once per repository:
+Then install the skills into your project. Run it again after each upgrade, in every project that uses wfctl, since an upgrade doesn't change the skills already installed there:
 
 ```bash
 cd your-project

@@ -688,6 +688,10 @@ each setting of the branch that `main`'s replaced. The record shows which
 instructions the run was given. It doesn't show that a reviewer opened or
 followed them.
 
+After you upgrade wfctl, run `wfctl install-skills` in each existing project, and
+in each worktree that's already open. Until you do, the old panel skill still
+sends reviewers to the worktree's copy.
+
 wfctl can't check two kinds of rubric, and the review still runs:
 
 1. **A plugin's rubric,** such as `agent-skills:review`. `review start` warns, and
@@ -705,7 +709,7 @@ the message says how to fix each one:
 | `review` or `review.rounds` in `main`'s `wfctl.json` isn't valid | Fix it on `main` |
 | A group has more than 20 reviewers | Remove some of the ones the branch adds |
 | The rubric, or a skill or file it names, has no trusted copy | Commit it to `main`, or repair the installed wfctl |
-| `main` tracks `.agents`, `.agents/skills`, or a skill as a symbolic link or a submodule | Commit the files themselves to `main` in its place, or sign off |
+| `main` tracks `.agents`, `.agents/skills`, `wfctl/agents`, `wfctl/agents/skills`, or a skill as a symbolic link or a submodule | Commit the files themselves to `main` in its place, or sign off |
 | A reviewer that `main` or an override asks for can't run | Install its program, approve an override, or sign off |
 
 A reviewer only the branch asks for is optional. If it can't run, `review start`
@@ -719,7 +723,8 @@ including the project's own `.venv`. wfctl compares it with the metadata that pi
 and uv save at install, and refuses to use it if:
 
 1. It runs from source files in the checkout under review, as an editable install
-   can.
+   can. The same goes for source files elsewhere if their skills folder links back
+   into the checkout.
 2. It was built from the checkout under review, such as with `uv tool install .`.
 3. It was built from a commit that isn't on the trunk, and this repository has
    that commit.

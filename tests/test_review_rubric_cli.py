@@ -1170,7 +1170,7 @@ def _in_place(path: str, as_what: str) -> Callable[[Path], None]:
 def test_a_skills_folder_main_tracks_as_something_else_is_refused(
     tmp_path: Path, repo: Path, path: str, as_what: str, which: str,
 ) -> None:
-    """C93 and C111. Git lists nothing under it, so wfctl took `main` for a
+    """C93 and C112. Git lists nothing under it, so wfctl took `main` for a
     project with no skills of its own and gave reviewers the installed rubric
     instead. The check covered only the first of the two folders `main` can keep
     its skills in."""
@@ -1194,7 +1194,7 @@ def test_a_skills_folder_main_tracks_as_something_else_is_refused(
 def test_a_skill_main_tracks_in_the_first_folder_doesnt_depend_on_the_second(
     tmp_path: Path, repo: Path,
 ) -> None:
-    """C112. wfctl never looks in the second folder for a skill the first one
+    """C113. wfctl never looks in the second folder for a skill the first one
     has, so what's there can't matter."""
     track(tmp_path, repo, {SKILL: "main's rubric\n"})
     on_main(tmp_path, repo, _in_place("wfctl/agents/skills", "a symbolic link"))
@@ -1206,7 +1206,7 @@ def test_a_skill_main_tracks_in_the_first_folder_doesnt_depend_on_the_second(
 def test_a_skill_only_the_second_folder_could_have_is_refused(
     tmp_path: Path, repo: Path,
 ) -> None:
-    """C112. Here the second folder does matter, and `main` can have its own text
+    """C113. Here the second folder does matter, and `main` can have its own text
     for the skill there."""
     track(tmp_path, repo, {SKILL: "Read ../reviewing-security/SKILL.md.\n"})
     on_main(tmp_path, repo, _in_place("wfctl/agents/skills", "a symbolic link"))
@@ -1226,7 +1226,7 @@ def test_a_skill_only_the_second_folder_could_have_is_refused(
 def test_a_link_that_isnt_above_the_skills_stops_nothing(
     tmp_path: Path, repo: Path, path: str, as_what: str,
 ) -> None:
-    """C113. Git lists what's beside the skills folder too, so a link there
+    """C114. Git lists what's beside the skills folder too, so a link there
     stopped every review. A `wfctl` at the top is usually the tool, kept as a
     submodule or as a link to a script."""
     on_main(tmp_path, repo, _in_place(path, as_what))

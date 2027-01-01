@@ -222,7 +222,7 @@ class _Sources:
         self.trunk = trunk
         self.ref = ref
         self.package = package
-        self.not_a_folder = _not_a_folder(checkout, trunk)
+        self.not_folders = _not_folders(checkout, trunk)
         self.tracked = _tracked_skills(checkout, trunk)
         self.copy: dict[str, dict[str, bytes]] = {
             name: found.files for name, found in self.tracked.items() if found.files
@@ -268,6 +268,12 @@ class _Sources:
             return self._package_refused(self._branch_built, "checkout")
         folder = self._folder / skill
         if self.package.editable:
+            # The source can be outside the checkout and still link here, and then
+            # an edit on the branch changes the text.
+            if (real := folder.resolve()).is_relative_to(self.checkout):
+                return self._package_refused(
+                    f"this wfctl's {skill} comes from the checkout under review, "
+                    f"at {self._place(real)}", "checkout")
             return {
                 p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(folder.rglob("*"))
                 if p.is_file() and not p.is_symlink() and "__pycache__" not in p.parts
@@ -395,13 +401,16 @@ class _Sources:
 
     def _refusal(self, skill: str, *, is_rubric: bool = False) -> _Refused | None:
         """Why `skill`, which the trunk or the package has, can't be used."""
-        if self.not_a_folder:
-            return _Refused(
-                _TRACKED_BADLY, f"{self.ref} tracks {self.not_a_folder}",
-                f"Commit the skills folder itself to {self.ref} in its place, or ask the user to "
-                "sign off.",
-            )
         tracked = self.tracked.get(skill)
+        for root in _TRUNK_FOLDERS:
+            if tracked is not None and tracked.root == root:
+                break
+            if how := self.not_folders.get(root):
+                return _Refused(
+                    _TRACKED_BADLY, f"{self.ref} tracks {how}",
+                    f"Commit the skills folder itself to {self.ref} in its place, or ask the user "
+                    "to sign off.",
+                )
         if tracked is None:
             if skill in self._unusable:
                 return self._unusable[skill]
@@ -474,19 +483,27 @@ def _error(refused: _Refused, message: str) -> NoTrustedCopy:
     return NoTrustedCopy(message, refused.remedy)
 
 
-def _not_a_folder(repo_root: Path, trunk: str) -> str | None:
-    """How the trunk tracks the skills folder, or the one above it, if that's a
-    symbolic link or a submodule. Git lists no skill under either, so the trunk
-    would seem to have none, and wfctl would use the package's text instead."""
-    listed = _git(
-        repo_root, "ls-tree", "-z", "--full-tree", trunk, "--", posixpath.dirname(SKILLS), SKILLS)
+def _not_folders(repo_root: Path, trunk: str) -> dict[str, str]:
+    """How the trunk tracks each of `_TRUNK_FOLDERS`, or the folder above it, if
+    that's a symbolic link or a submodule. Git lists no skill under either, so the
+    trunk would seem to have none, and wfctl would use the package's text instead.
+
+    `wfctl` itself isn't checked. In most projects that have one, it's the tool, as
+    a submodule or a link to a script, and refusing it would stop every review."""
+    checked = {path: root for root in _TRUNK_FOLDERS for path in (posixpath.dirname(root), root)}
+    listed = _git(repo_root, "ls-tree", "-z", "--full-tree", trunk, "--", *checked)
+    found = {}
     for line in filter(None, listed.split(b"\0")):
-        about, _, name = line.partition(b"\t")
+        about, _, raw = line.partition(b"\t")
+        name = raw.decode("utf-8", "surrogateescape")
+        # Git lists what's beside a skills folder too.
+        if name not in checked:
+            continue
         if about.startswith(b"120000"):
-            return f"{name.decode()} as a symbolic link, which wfctl doesn't follow"
-        if about.startswith(b"160000"):
-            return f"{name.decode()} as a submodule, which wfctl doesn't read"
-    return None
+            found[checked[name]] = f"{name} as a symbolic link, which wfctl doesn't follow"
+        elif about.startswith(b"160000"):
+            found[checked[name]] = f"{name} as a submodule, which wfctl doesn't read"
+    return found
 
 
 def _tracked_skills(repo_root: Path, trunk: str) -> dict[str, _Tracked]:
