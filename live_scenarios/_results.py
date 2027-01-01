@@ -9,7 +9,7 @@ import hashlib
 import re
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -600,16 +600,7 @@ def _mixed(attempts: Iterable[AttemptResult]) -> bool:
 
 
 def _report_attempt(run: SavedRun, result: AttemptResult) -> list[str]:
-    lines = [f"  {result.planned.name}, attempt {result.planned.attempt}: {result.result}"
-             + (f" ({result.source})" if result.source else "")]
-    lines += [f"    {NOT_RUN}: {reason}" for reason in result.reasons]
-    if not result.valid and (result.observed or result.observed_gone):
-        lines.append("    What its checks saw, which doesn't count and takes no recommendation:")
-    indent = "    " if result.valid else "      "
-    lines += [f"{indent}{line}" for check in result.observed for line in _report_check(check, result.valid)]
-    if result.observed_gone:
-        lines.append(f"{indent}Checks that no longer exist:")
-        lines += [f"{indent}  {line}" for check in result.observed_gone for line in _report_check(check, result.valid)]
+    lines = _shown(result)
     folder = run.folder_of(result.planned)
     if not folder.exists():
         return lines
@@ -626,6 +617,22 @@ def _report_attempt(run: SavedRun, result: AttemptResult) -> list[str]:
         if reason not in result.reasons:
             lines.append(f"    {reason}")
     return [*lines, *transcripts, f"    folder: {folder}"]
+
+
+def _shown(result: AttemptResult, run: str = "") -> list[str]:
+    """What an attempt shows, without its files. A comparison prints this too, so
+    the two can't say different things."""
+    lines = [f"  {run}{result.planned.name}, attempt {result.planned.attempt}: {result.result}"
+             + (f" ({result.source})" if result.source else "")]
+    lines += [f"    {NOT_RUN}: {reason}" for reason in result.reasons]
+    if not result.valid and (result.observed or result.observed_gone):
+        lines.append("    What its checks saw, which doesn't count and takes no recommendation:")
+    indent = "    " if result.valid else "      "
+    lines += [f"{indent}{line}" for check in result.observed for line in _report_check(check, result.valid)]
+    if result.observed_gone:
+        lines.append(f"{indent}Checks that no longer exist:")
+        lines += [f"{indent}  {line}" for check in result.observed_gone for line in _report_check(check, result.valid)]
+    return lines
 
 
 def _report_check(check: CheckResult, valid: bool) -> list[str]:
@@ -893,26 +900,35 @@ def _uncounted(
     whether each one is a failure that still stands."""
     for result, last in zip(counted, newest, strict=True):
         where = f"  {run.folder.name}/{name}/{result.planned.attempt}"
-        found = (*last.checks, *last.gone)
         if result.recorded and not result.observed:
-            other = (", and it failed with other checks" if last.result in (FAIL, KNOWN)
-                     else ", and a later pass cleared a failure that other checks found" if any(one.failures for one in found) else "")
-            yield f"{where} has no result from the checks that {checks}{other}", last.result == FAIL
+            failed = ", and it failed with other checks" if last.result in (FAIL, KNOWN) else ""
+            yield f"{where} has no result from the checks that {checks}{failed}", last.result == FAIL
             continue
         shown = {one.id: one for one in (*result.checks, *result.gone)}
-        for one in found:
-            then, said = shown.get(one.id), []
+        for one in (*last.checks, *last.gone):
+            then = shown.get(one.id)
             if then is None or then.result != one.result:
-                said.append(f"the counts leave out its newest result, {one.result}, since other checks gave it")
-                if then and then.result in (FAIL, KNOWN) and one.result not in (FAIL, KNOWN):
-                    said.append("A later pass cleared the failure that they show")
-            # The steps have the same numbers in both, since `_up_to` only cuts the last ones.
-            missed = ({failure.step for failure in one.failures} - {failure.step for failure in one.standing}
-                      - {failure.step for failure in (then.failures if then else ())})
-            if missed:
-                said.append(f"{'They also' if said else 'the counts'} leave out a failure that a later pass cleared, since other checks found it")
-            if said:
-                yield f"{where} {one.id}: {'. '.join(said)}", one.result == FAIL
+                cleared = then and then.result in (FAIL, KNOWN) and one.result not in (FAIL, KNOWN)
+                yield (f"{where} {one.id}: the counts leave out its newest result, {one.result}, since other checks gave it"
+                       + (". A later pass cleared the failure that they show" if cleared else ""), one.result == FAIL)
+
+
+def _plain(counted: AttemptResult, last: AttemptResult) -> bool:
+    """Whether the counts show all there is to say of an attempt. Only one that
+    ended well, with the same single result of each check in both, is plain, so
+    anything new that a result can hold gets printed until this says otherwise.
+    A check that broke is listed by itself."""
+    results = [{one.id: one.result for one in own.checks} for own in (counted, last)]
+    return last.complete and not last.gone and results[0] == results[1] and not any(
+        _failed_before(one) for own in (counted, last) for one in own.checks)
+
+
+def _in_full(run: SavedRun, result: AttemptResult) -> list[str]:
+    """What a report says of an attempt, without the recommendations, since those
+    change no comparison."""
+    checks = tuple(replace(one, recommended=()) for one in result.observed)
+    gone = tuple(replace(one, recommended=()) for one in result.observed_gone if one.failures)
+    return _shown(replace(result, observed=checks, observed_gone=gone), f"{run.folder.name}/")
 
 
 def _sources(results: Iterable[AttemptResult]) -> str:
@@ -939,7 +955,8 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
     here = {name for name, both in counted.items() if name in current and all(_all_here(own) for own in both)}
     versions = {name: version for name in names if name not in here and (version := _shared_version(runs, name))}
     left_out = [name for name in names if name not in here and name not in versions]
-    now, latest = [], []
+    now: list[dict[str, list[AttemptResult]]] = []
+    latest: list[dict[str, list[AttemptResult]]] = []
     for at, run in enumerate(runs):
         # What isn't compared still needs one version for all of a run's attempts.
         own = {name: version for name in left_out if not (name in current and _all_here(counted[name][at]))
@@ -960,18 +977,22 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
     uncounted = [one for run, own, newest in zip(runs, now, latest, strict=True) for name in names if name not in here
                  for one in _uncounted(run, name, own[name], newest[name], "both runs have" if name in versions else "its counts use")]
     lines += [line for line, _ in uncounted]
-    unknown = [f"  {run.folder.name}/{name}/{result.planned.attempt}: this version doesn't know {result.unknown} of its checks, "
-               f"so the counts leave {'it' if result.unknown == 1 else 'them'} out"
-               for run, newest in zip(runs, latest, strict=True) for name in names for result in newest[name]
-               if result.unknown and result.valid]
-    lines += unknown
     unreliable = any(failed for _, failed in uncounted)
     if unreliable:
         lines.append("The counts leave out a failure, so this comparison isn't reliable.")
-    broken = [f"  {run.folder.name}/{name}/{result.planned.attempt} {one.id}: {one.step['evidence']}"
-              + (", and an earlier failure stands" if one.standing else "")
-              for name in names for run, newest in zip(runs, latest, strict=True) for result in newest[name]
-              for one in result.checks if one.broken]
+    # A run with nothing to show would read as one that agrees with the other.
+    empty = [f"  {run.folder.name} has no attempt at {name} that shows a result, so its counts compare nothing"
+             for name in names if name not in left_out for run, own in zip(runs, now, strict=True)
+             if not any(result.complete or result.result in (FAIL, KNOWN) for result in own[name])]
+    lines += empty
+    unknown = any(result.unknown and result.valid for own in latest for results in own.values() for result in results)
+    unreliable |= bool(empty) or unknown or any(run.record.get("unknown") for run in runs)
+    # The counted look and the newest one can each have broken.
+    broken = list(dict.fromkeys(
+        f"  {run.folder.name}/{name}/{result.planned.attempt} {one.id}: {one.step['evidence']}"
+        + (", and an earlier failure stands" if one.standing else "")
+        for name in names for run, *both in zip(runs, now, latest, strict=True) for own in both
+        for result in own[name] for one in result.checks if one.broken))
     pending = set()
     for name in names:
         if name in left_out:
@@ -994,12 +1015,16 @@ def compare(runs: Sequence[SavedRun], current: Current) -> tuple[str, int]:
         lines += _refused_in_one(runs, counted[name])
     if left_out:
         lines += _not_compared(runs, left_out, counted, now, sources, current)
+    full = [line for name in names for run, own, newest in zip(runs, now, latest, strict=True)
+            for result, last in zip(own[name], newest[name], strict=True) if not _plain(result, last)
+            for line in _in_full(run, last)]
+    if full:
+        lines += ["", "The counts can't show all of these attempts. A report says:", *full]
     if broken:
         lines += ["", "Checker failures. These are the runner's own, and not the agent's:", *broken]
     if pending:
         lines += ["", "Some of these wait for the maintainer. To see what to read, run:",
                   *(f"  uv run python -m live_scenarios recheck {run.folder.name}" for run in runs if run.folder.name in pending)]
-    unreliable |= bool(unknown) or any(run.record.get("unknown") for run in runs)
     failed = any(result.result == FAIL for own in latest for results in own.values() for result in results)
     return "\n".join(_printed(lines)), 2 if broken or left_out or unreliable else 1 if failed else 0
 
@@ -1052,7 +1077,7 @@ def _next_steps(runs: Sequence[SavedRun], name: str, counted: Sequence[Sequence[
               if not has_checks or checks_hash() not in _versions(run, name)]
     empty = [run for run, places in behind if not places]
     if empty:
-        return [f"{run} has no result of {name} that counts, so there's nothing to compare." for run in empty]
+        return [f"{run} has no result of {name} in its record that counts, so there's nothing to compare." for run in empty]
     stuck = [run for run, places in behind if places == {CHANGED}]
     if stuck:
         return [f"The evidence of {run} changed, so it can't be checked again." for run in stuck]
