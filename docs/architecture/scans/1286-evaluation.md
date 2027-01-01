@@ -11,7 +11,7 @@ Rows A to H below come from the handoff, which was written before the work start
 - Ran against: `main` at 69602266 for the first round and 3353084d for the two public later trials, and the issues and PRs as they were on 2026-12-31. The last two runs read them as they were on 2027-01-01.
 - Detail: `docs/architecture/scans/1286-trial/`, holding the first round's two answer keys, the drafted section, the instructions its writer got, and the prompt and answer of each agent that answered. For the later runs, it has only the plan (`trial-plan.md`), the results (`trial-results.md`), and the worked examples (`worked-examples.md`). Their full evidence stays on the machine that ran them, as #1527 asks. The maintainer approved publishing these findings and totals here.
 
-**The records we already keep are enough to see progress across several deliveries. We recommend adding no tracker, store, command, or dashboard for it.** When you want to know where several issues stand, ask an agent the question below. In the last trial, one agent started from four issue numbers, found 11 of the 12 records in our answer key, and put all four issues in one view. A second agent that had only that view could say what's left and what comes next.
+**The records we already keep are enough to see progress across several deliveries. We recommend against adding a tracker, a store, or a command for it at this time. Whether to build a portfolio dashboard is for #1157 to decide.** When you want to know where several issues stand, ask an agent the question below. In the last trial, one agent started from four issue numbers, found 11 of the 12 records in our answer key, and put all four issues in one view. A second agent that had only that view could say what's left and what comes next.
 
 Check the answer before you act on it. The view had one wrong claim, and the second agent repeated it. The most common gap is in the records themselves: after a merge, they often name nobody to do or check what's left.
 
@@ -181,7 +181,7 @@ The first agent got the numbers #1181, #1190, #1175, and #1413, and nothing else
 Four things follow:
 
 1. **The records are enough, and nothing had to be added to them.** The agent counted #1175's delivery once, although #1270 describes it too. It didn't mention #1271, so the same test for #1190 shows nothing. It kept accepted failures and deferred checks apart from passes, and saw that #1432 blocks every live run. It also saw that #1424 no longer does, which #1245's own table hadn't caught up with.
-2. **A claim that another issue still owes something goes out of date.** The PR that made the claim was right when it merged. The agent needed to look at what #1298 had done since. The question now says to. We made the same mistake by hand: our first draft of the #1298 example called it current, and missed that results it waited for had been published. A reviewer caught it.
+2. **A claim that another issue still owes something goes out of date.** The PR that made the claim was right when it merged. The agent needed to look at what #1298 had done since. The question now says to. We made the same mistake by hand when we tried to keep the #1298 and #1346 examples current, so those now stop at the merge and link to the records.
 3. **The view was weaker on what people got.** For #1190, its summary row names the PR and not what changed, and a later row says only "Gap fixes and count rules". The second agent could only repeat the number. The question now asks for what someone has that they didn't have before.
 4. **The records often name nobody.** In #1386, no record says who checks the release. Across the four issues, the owner is usually an issue and not a person. An agent can report that gap, and can't fill it.
 
@@ -225,9 +225,9 @@ The last trial used a version for four issues at once. It asked for the same fac
 | --- | --- | --- |
 | Ask the question when you need to know | Yes | It worked on one issue and on four at once, and it costs nothing until someone asks |
 | Name who does the work that's left | Yes, as a separate issue | It's the gap that no reader can fill. #1320 already asks planning to name the owner and the expected proof for each criterion that needs a live check |
-| Add a tracker, a store, a command, or a dashboard | No | Nothing we missed was missing for lack of one. The one wrong claim came from a record the agent didn't open |
+| Add a tracker, a store, or a command | Not at this time | Nothing we missed was missing for lack of one. The one wrong claim came from a record the agent didn't open |
 | Automate the checks in the pilot | No | The closing rule and the follow-up issue are written guidance already, and one trial isn't enough to justify a gate. No shared architecture decision is needed, since nothing new is saved or enforced |
-| How the view looks, and drill-down | Leave to #1157 | It has no prototype yet |
+| Whether to build a portfolio dashboard, how it looks, and drill-down | Leave to #1157 | It owns that decision, and it has no prototype yet |
 
 #### What the parent view should show
 
@@ -256,7 +256,7 @@ Two inputs are missing, for review before anyone builds this:
 2. **A required comment after each merge.** Agents already post one in some deliveries. It would miss a decision made later, and nothing here shows that a missing comment led to a wrong decision.
 3. **A `wfctl` command that prints what's left.** Whether a criterion is met is a judgment, and wfctl can't read it from the records. A command could only collect links, which the agent did in 13 commands.
 4. **A gate before the merge.** None of the merges we read would have needed one. The #1147 evaluation read 17 merges, found two issues that closed too early, and proposed no gate either.
-5. **A replay with 16 agent runs.** It would have cost far more than the two runs we did, and most criteria don't need an agent. Without it, we can't show four things: what an agent would have concluded at the merge without knowing what came later, whether an agent updates its view correctly when new evidence arrives, whether a second grader agrees with our scores, and whether a reader does better with the view than with the list of merged PRs. None of them would change the recommendation to add no new system.
+5. **A replay with 16 agent runs.** It would have cost far more than the two runs we did, and most criteria don't need an agent. Without it, we can't show four things: what an agent would have concluded at the merge without knowing what came later, whether an agent updates its view correctly when new evidence arrives, whether a second grader agrees with our scores, and whether a reader does better with the view than with the list of merged PRs. None of them would change the recommendation against a new tracking system at this time.
 
 ### What this leaves open
 
@@ -270,7 +270,7 @@ This covers every criterion in both issues. The numbers follow the order of the 
 | 4. A made-up criterion that spans two issues and two PRs | Met | Examples, case A, in four stages, with an unreadable spec and missing evidence | An agent tried only the third stage |
 | 5. A recommendation for the parent view | Met | "What the parent view should show" | Nobody has built it |
 | 6. A short scan for the maintainer to review | Met | The maintainer accepted PR #1510 as meeting it | None |
-| 7. Reconstruct #1298 after #1375 and #1346 after #1393 | Met | Examples, with C41 counted once, and PR #1441 changing one item | We wrote it after the fact |
+| 7. Reconstruct #1298 after #1375 and #1346 after #1393 | Met | Examples, with C41 counted once. PR #1441 is the one later update shown, and it changes only the gap it fills | We wrote it after the fact. The examples link to each PR for its full list of checks, and they don't follow what came later |
 
 | #1320 | Status | Evidence | What limits it, or what's left |
 | --- | --- | --- | --- |
@@ -282,6 +282,8 @@ This covers every criterion in both issues. The numbers follow the order of the 
 | 6. Record the environment, revision, time, and verifier | Partially met | Examples, "The release record for #1386" | No record says who verified that run. The issue example asks for it from now on |
 | 7. Report misses and recommend what to automate | Met | Findings 8 and 11, and "What to do next" | We saw no unnecessary prompts, in a small number of runs |
 | 8. Replay #1386 | Met | Examples. The second agent found what triggers the check, and that nobody is named to do it | It didn't say that a pass on an older revision wouldn't count. The example does |
+
+**None of this has to be finished before this research merges.** #1286 and #1320 stay open and keep their original criteria, and what's left stays with them.
 
 **What can finish without #1157:** everything but criterion 3 of #1286. The rest of its criterion 1 needs a view that says what people got. The next time someone asks the question on real work can show that, with no new trial. #1320's criterion 4 needs one real filing, repeated, and its criterion 6 needs the next release check to name its verifier.
 
