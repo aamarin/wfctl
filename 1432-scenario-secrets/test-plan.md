@@ -332,6 +332,17 @@ Later on 2027-01-01, the maintainer agreed to the reworded issue, which limits t
 | C19, a known failure beside a check that waits for the maintainer stops the comparison | can't fail before: the code already stopped. It failed with the rule taken out | passes at b82b63a2 |
 | C19, a broken check beside a failure stops the comparison | can't fail before: the code already stopped. It failed with the rule taken out | passes at b82b63a2 |
 
+### Case evidence
+
+Two walkthroughs have no test. The tables above have the evidence of every other case.
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C24 | walkthrough | ran at eb81d72c: the README covers each point of FR-024 and of criterion 4 under "Where a run is kept", "What a run doesn't protect", and "Compare two commits". Its command for deleting evidence, run on a made-up run with two attempts, removed both attempts' folders and kept `run.json`, `record.json`, and `.lock` |
+| C25 | walkthrough | not run. Nothing shows yet that a real session works with the listed variables, the empty home folder, and the short-lived token. The first live run is blocked until this change is merged and the maintainer approves the run. If it fails, no scenario can run, and nothing leaves the machine. Next: the maintainer approves the first live run. Decides: the maintainer |
+
+On 2027-01-01, at eb81d72c, `quickstart.md` passed (195 tests, and the plan names the private folder and the private repository), and so did `wfctl verify` (17,567 tests and the other four checks). `uv run wfctl doctor` showed both skill layers current.
+
 ### What still holds from the first design
 
 1. **Kills:** on 2026-12-31, we killed the runner 30 times at random moments of a run that was still going (SC-003). Each time, every program and temporary file was gone within 2.3 seconds, and the evidence stayed. The first try left temporary files after 3 early kills, before any session or login existed. a6f3536f fixed that, and the 30 kills are from after it.
