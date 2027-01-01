@@ -115,9 +115,15 @@ Each fingerprint was committed before its case ran.
 | 1 | `ea03c1e4593a6676130f2cb102d99383bd2dee40a033469aa9bea057838bbdd2` |
 | 2 | `3ccfcab2e9513fcbcc89b98b4691fbc8c83afac21a851f1e824fd4eab7989c74` |
 | 3 | Kept with the private key |
+| The two runs of 2027-01-01 | `987af03c54f463068735d168fffd9c496b37f6d96c4f4c170d26ccff65acefb4` |
 
 ## Changes to this plan
 
 1. **2026-12-31, before any case was chosen.** The maintainer approved the private project for case 3 and both extra agents for all three trials. We added the six distinctions, the separate token counts, the limits on what a trial may do, and the two conclusions. The private case's scores now stay private too.
 2. **2026-12-31, before the first run.** Each key now stays outside the repository until its run is over, and only its fingerprint is committed. The question tells the agent to search the repository for the issue's number, so a committed key would have turned up in that search. The agent also runs in this checkout, since it no longer holds a key.
 3. **2027-01-01, after all three runs.** The maintainer decided that full trial evidence stays on the machine that ran it, for the public cases too (#1527). The keys, prompts, answers, and grades aren't in this folder or in the private repository, as this plan first said. `trial-results.md` has the results. The maintainer also asked us to go back to the criteria that this plan left outside, and `../1286-evaluation.md` has the plan for those.
+4. **2027-01-01, before the last two runs.** The maintainer turned down a replay with 16 agent runs, and approved two runs on Sonnet with a combined limit of 250,000 tokens. No other run is approved, so nobody reruns or regrades these.
+   1. **Run 1** gets four issue numbers: #1181, #1190, #1175, and #1413, which is finished. It finds the other public records itself and writes one view of all four. It can't see our key. It's told not to open #1147, #1286, #1320, or PRs #1420 and #1510, since they discuss this exercise.
+   2. **Run 2** is a new agent with no tools. It gets run 1's view with no corrections, the made-up cases from `worked-examples.md` without their answers, and #1386 as it stood at its merge. It says what's left, who owns it, who decides, and what happens next.
+   3. **What we judge.** Three things, kept apart: finding the evidence, understanding it across deliveries, and passing it on so someone else can continue.
+   4. **The limit.** A script adds up every model call and stops run 1 before the total leaves too little for run 2. If run 1 stops early, we ask the same agent to answer from what it has read, and the results say so.
