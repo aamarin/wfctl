@@ -158,13 +158,15 @@ Part of #<feature>. Settles: AC<n>, "<the criterion's text>".
 - Runbook: <link, at a fixed revision>
 - Revision that must be live: <tag or commit, and how to confirm it>
 
+Filing this issue grants no access to production and no permission to run anything there. Neither does merging the PR.
+
 ## Can start now
 - [ ] <work that needs no deployment, such as a rehearsal on test data>
 
 ## After the deployment
 Prerequisites: <what must be true first>
 
-1. Preflight, read-only, needs no further approval: <step, and the result you expect>
+1. Preflight, read-only: <step, and the result you expect>. Approval: <who allows it, or why the owner's existing access already does>
 2. Ask <approver> for a yes, and show them the preflight result.
 3. <The action, in order>
 4. <The check, and the result you expect>
@@ -181,5 +183,3 @@ No customer data, passwords, or tokens here. Link to where the evidence is kept.
 
 Sign-off: <who> confirms on #<feature> that AC<n> is met. Closing this issue doesn't meet it.
 ```
-
-Filing this issue grants no access to production, and neither does merging the PR.
