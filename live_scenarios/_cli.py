@@ -118,11 +118,15 @@ def _current() -> dict[str, tuple[Check, ...]]:
             for scenario in SCENARIOS for variant in scenario.variants}
 
 
+def _judged(run: SavedRun) -> list[_results.AttemptResult]:
+    """What a report of this run shows. A comparison reads the same results."""
+    return _results.judge_run(run, _current(), going=_is_going(run))
+
+
 def _report(name: str) -> int:
     run = _saved_run(name)
-    going = _is_going(run)
     with _storage.scratch():
-        results = _results.judge_run(run, _current(), going=going)
+        results = _judged(run)
         print(_results.report(run, results))
     return _results.exit_code(results, unknown=run.record.get("unknown", 0))
 
@@ -147,10 +151,8 @@ def _compare(names: Sequence[str]) -> int:
     if differ:
         print("\n".join(["These runs can't be compared, since these differ:", *(f"  {one}" for one in differ)]), file=sys.stderr)
         return 2
-    for run in runs:
-        _is_going(run)
     with _storage.scratch():
-        said, code = _results.compare(runs, _current())
+        said, code = _results.compare(runs, [_judged(run) for run in runs], _current())
     print(said)
     return code
 

@@ -183,13 +183,27 @@ uv run python -m live_scenarios compare <run> <run>
 
 It counts how often each check passed in each run, and lists the commands refused in only one. The list needs the evidence of both runs, so without it the command says that they aren't listed. If the runs differ in anything but the commit, such as the model or a starting repository, it names the difference and compares nothing. A different version of Claude Code is only a warning.
 
-Each variant is always counted with the same version of the checks in both runs. If the variant still has checks and both runs have its evidence here, that's today's version. Otherwise, it's a version that gave it results in both runs. If there are several, the command uses the one with results for the most attempts, and the newest of those. If there isn't one, the command doesn't compare that variant and says what to do first.
+A comparison counts what a report of each run shows, and never works out a result of its own. If a run's evidence is here, unchanged, today's checks judge it, so you don't have to check it again first. If not, its result is the one that was recorded last.
 
-One version can miss what another one found. For example, a corrected check can find a failure after some of the evidence is gone, and the counts still come from the older checks. Above the counts, the command names each newer result they leave out and why. If a later pass cleared a failure that the counts show, it says that too.
+Each variant is compared by itself, and only when one version of the checks gave every result in both runs. Otherwise, a check that changed would look like an agent that did. If a variant can't be compared, the command shows each run's own results for it, with a line for each version of the checks, and says what to do next:
 
-The counts have room for one result of each check. If there's more to say about an attempt, such as an earlier failure that was cleared or an invalid setup, the command prints what a report says of that attempt below the counts, in the same words. Both commands get each result from the same evaluation, so they always agree on what passed, what failed, and what's still open.
+1. If a run's evidence is on another machine, check the run again there, with the same version of the checks.
+2. If every recorded result came from one older version of the checks, you can run the comparison from a checkout of the commit it names. The older checks then judge the evidence that's here too.
+3. If a run's evidence changed, only the checks that gave its recorded result can be used, so the second step is the only one that works. If both runs have changed evidence from different checks, nothing can make them comparable.
 
-The command exits 0 when the counts can be relied on and no failure stands in either run, and 1 when they can be relied on and one does. That's what you'll usually get when the older commit broke a rule. It exits 2 when you can't rely on the counts, because a variant couldn't be compared, a check broke, no check has a result in both runs, or something was left out: a failure, or a check or variant that this version doesn't know. A check that's still open, because its condition never came up or it waits for your review, isn't a result, so two runs with only open checks give 2. An open check beside a settled one doesn't change the exit code, and neither does a known failure or a cleared one.
+None of these starts a session, so no run has to be paid for again.
+
+The counts have room for one result of each check. If there's more to say about an attempt, such as an earlier failure that was cleared, a failure of a check that was removed, or an invalid setup, the command prints what a report says of that attempt below the counts, in the same words. Beside each count, it also shows what the older checks gave, if a recheck hasn't saved today's results yet.
+
+The command exits 0 when the counts can be relied on and no failure stands in either run, and 1 when they can be relied on and one does. That's what you'll usually get when the older commit broke a rule. It exits 2 when you can't rely on the counts, because of one of these:
+
+1. A variant couldn't be compared.
+2. No check has a result in both runs. A check that's still open, because its condition never came up or it waits for your review, isn't a result. A pass from a check that was removed isn't one either.
+3. A check broke, an attempt's files can't be read, or this version doesn't know a check or a variant.
+
+An open check beside a settled one doesn't change the exit code, and neither does a known failure, a cleared one, or an attempt that stopped early. A report gives 2 for an open check, so a comparison can exit 0 while a report of one of its runs waits for your review.
+
+If someone edits a result in `record.json` and the evidence or the saved quote is still here, a report and a comparison use what the check found, and say that the record was edited.
 
 After a check changes, run the new version on a saved run with `uv run python -m live_scenarios recheck <run>`. It shows each result that changed and adds the new results to the record. It needs the run's evidence, unchanged. If a check failed before and passes now, the pass clears the failure for good, and only a new failure counts after that. A check that says its condition never came up clears nothing, so the failure stands. The report lists every earlier failure and what cleared it. Another attempt's pass never clears this one's failure. Neither command starts a session.
 
