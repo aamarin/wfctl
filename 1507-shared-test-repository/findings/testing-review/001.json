@@ -1,0 +1,67 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 1,
+  "recorded_at": "2027-01-01T06:38:11Z",
+  "reports": {
+    "testing-review.md": "ac90abfb9b7dacc03c38ef8197bf837175d7b8fdd2e15708378497f3d3786112"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/001/TR-001",
+      "finding": "TR-001",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "test",
+        "ref": "tests/test_shared_fixtures.py::test_a_small_repository_that_fails_to_build_is_never_copied"
+      },
+      "commits": [
+        "b121fe673b0906fdfe793ad6d2170f7fa6d061fc"
+      ],
+      "material": "yes",
+      "material_of": "6d310727f5c0cecf6df2cb3093fad7e190dc5561"
+    },
+    {
+      "id": "testing-review.md/001/TR-002",
+      "finding": "TR-002",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "8cc348f57cebd9ae4f8efe8abf14c8698eee2be6"
+    },
+    {
+      "id": "testing-review.md/001/TR-003",
+      "finding": "TR-003",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "test",
+        "ref": "tests/test_shared_fixtures.py::test_the_small_repository_outlives_the_test_that_first_needed_it"
+      },
+      "commits": [
+        "9c519946f9cde457bf30d1f26da7d76f06363a70"
+      ],
+      "material": "no",
+      "material_of": "802803f50a213f5f0b38bc7e30c6bcb3ac25b0cf"
+    },
+    {
+      "id": "testing-review.md/001/TR-004",
+      "finding": "TR-004",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "c100781684cd8415aff3e755209dd40c5cf84170"
+    },
+    {
+      "id": "testing-review.md/001/TR-005",
+      "finding": "TR-005",
+      "severity": "minor",
+      "status": "open",
+      "material": "no",
+      "material_of": "d747711233bec0d109e72d5f3f05bc0fced3f205"
+    }
+  ]
+}
