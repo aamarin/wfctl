@@ -267,16 +267,46 @@ The reviews of the new design found these. Each test was committed before its fi
 | C19, results that aren't compared come from one version of the checks, and a run with no result isn't compared | de9adaa5 | 6389631e |
 | C20, a deleted quote takes no recommendation from the command either | de9adaa5 | 1b691809 |
 | O10, C19, a failure that no shared version saw is named | 106e94bc | 89fdac21 |
-
-On 2026-12-31, we also compared 400 random pairs of made-up runs at 89fdac21, using one reviewer's script. No failure was missing from a comparison when a shared version of the checks had a result for every attempt.
 | O10, C19, a failure that only newer or only older checks found is named, whether or not the runs are compared | 35afa937 | c2dc6125 |
 | C19, a comparison gives 1 when a failure stands in either run, and 2 when its counts can't be relied on | 35afa937, 4ccf5a51 | c2dc6125 |
 | C19, a failure that a later pass cleared stays listed and doesn't change the exit code | 35afa937 | c2dc6125 |
 | C19, the newest version counts between equals, and an invalid attempt has no say | 35afa937, 5146c919 | c2dc6125 |
 | C20, no recommendation about an earlier failure whose quote is gone | 35afa937 | 914a3b1d |
 | C19, random pairs of runs: a comparison shows every failure that a report of either run does | 35afa937, 5146c919 | c2dc6125 |
+| C19, C34, a comparison names a check this version doesn't know, a broken check, and a cleared failure, as a report does | 0f7e4429 | ee5af821 |
+| C19, checks that only an invalid attempt has compare nothing | 0f7e4429 | ee5af821 |
+| C19, C34, an attempt that the counts can't show in full is printed as a report prints it: a cleared failure, a removed check, an invalid setup | f852b269 | 6f08d4b8 |
+| C19, a check that broke in the counted results gives 2 | f852b269 | 6f08d4b8 |
+| C19, a run with no attempt that shows a result compares nothing | f852b269, dec5f4a6 | 6f08d4b8 |
+| C19, random pairs of runs: the counts show all of an attempt, or the comparison prints what a report says of it | f852b269 | 6f08d4b8 |
+| C19, two runs with no check settled in both compare nothing | 24e0b00e | 9c3fefc3 |
+| C19, a newer reason that a check is open is named, and so is an attempt that only one version calls complete | 24e0b00e | 9c3fefc3 |
+| C19, random pairs of runs: every result and reason in a report is counted or printed | 24e0b00e | 9c3fefc3 |
+| C19, a check's limit is said, and a run without a record gets no advice that can't work | 24e0b00e | 9c3fefc3 |
+| T2, C19, a removed check's pass compares nothing, and its failure still stands | 395ef1ef | 9fa0e82d |
+| O10, C19, a run whose attempts have results from two versions isn't compared, and they're never added up | 395ef1ef | 9fa0e82d |
+| C19, evidence that's here needs no recheck first, and a recorded result from today's checks is compared with it | 395ef1ef | 9fa0e82d |
+| C19, each step that the comparison gives works: a recheck on the other machine, or a checkout of the older checks | 395ef1ef | 9fa0e82d |
+| T1, a record edited from a failure to a pass doesn't change a result, for the newest look or an earlier one | 395ef1ef | 9fa0e82d |
+| C34, a report gives 2 for a check it doesn't know, beside a known failure too | 395ef1ef | 9fa0e82d |
+| C19, an attempt nobody can read makes no comparison succeed | 395ef1ef | 9fa0e82d |
+| C19, random pairs of runs, now with checks that are removed, and one version in every count | 395ef1ef | 9fa0e82d |
+| C19, the older counts beside today's stay apart for each version | f8a67bfb | 5ab31dfb |
 
-The maintainer approved the change to the comparison on 2026-12-31, so where the table "What C19 expects" gives 0 and a failure stands, the command now gives 1, or 2 if its counts leave the failure out. The random pairs are supplementary evidence. The suite runs 60 with fixed seeds, and 2,000 passed at 5146c919. An earlier version of that script flagged pairs that we wrongly read as expected, and the named tests above now cover what they showed.
+On 2026-12-31, we also compared 400 random pairs of made-up runs at 89fdac21, using one reviewer's script. No failure was missing from a comparison when a shared version of the checks had a result for every attempt.
+
+The maintainer approved the change to the comparison on 2026-12-31, so where the table "What C19 expects" gives 0 and a failure stands, the command now gives 1, or 2 if its counts leave the failure out. The random pairs are supplementary evidence. The suite runs 60 with fixed seeds, and 1,500 passed at ee5af821, with broken checks, invalid attempts, and unknown checks among them. An earlier version of that script flagged pairs that we wrongly read as expected, and the named tests above now cover what they showed.
+
+On 2027-01-01, the maintainer approved a comparison that uses only the results each report shows. It replaces these rows of "What C19 expects":
+
+| Evidence here | The two runs' results | Result | Labels |
+| --- | --- | --- | --- |
+| One, or both and one changed | The recorded one is from today's checks | Compares them | Recorded or evidence changed, and checked again here |
+| One, or both and one changed | The recorded one is from older checks, whether or not the other run has them too | Compares nothing, and names what to do next | Each run's own |
+| Neither | The newest results are from one version | Compares that version's results | Recorded, both |
+| Neither | The newest results are from different versions | Compares nothing, and names both runs | Recorded, both |
+
+Rows above that name an older version both runs share, or what its counts leave out, describe tests that were rewritten for this rule or removed with the code they covered. 1,500 random pairs passed at 5ab31dfb.
 
 The deleted quote test in c6ddcff5's row expected the wrong time at first, so it passes only with the correction in the commit after c6ddcff5.
 
