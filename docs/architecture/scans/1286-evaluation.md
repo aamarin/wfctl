@@ -2,20 +2,22 @@
 
 This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It asks for the smallest useful way for the maintainer to see what a merged delivery still owes. It covers two issues, so that they don't become two tracking systems: #1286 asks what remains across deliveries, and #1320 asks who owns the rollout and the live checks.
 
-Rows A to H below come from the handoff, which was written before the work started. We added rows I and J after the first trial result, and "Limits" says why. We added row K, findings 8 and 9, and the assessment of every criterion after three more trials on 2026-12-31.
+Rows A to H below come from the handoff, which was written before the work started. We added rows I and J after the first trial result, and "Limits" says why. We added row K, findings 8 and 9, and the assessment of every criterion after three more trials on 2026-12-31. Row L and finding 10 came on 2027-01-01, when the maintainer asked us to go back to the original criteria.
 
 ## Session 2026-12-31
 
 - Verdict: inconclusive
 - Scope: five wfctl deliveries (#1147, #1245, #1278, #1346, and #1384), five deliveries in a private project, the cases named in both issues, and six agent sessions that read or summarized public records. Three later trials cover #1505, #1504, and one more private delivery.
 - Ran against: `main` at 69602266 for the first round and 3353084d for the two public later trials, and the issues and PRs as they were on 2026-12-31.
-- Detail: `docs/architecture/scans/1286-trial/`, holding the first round's two answer keys, the drafted section, the instructions its writer got, and the prompt and answer of each agent that answered. `trial-results.md` there has the three later trials, beside the keys and answers of the two public ones.
+- Detail: `docs/architecture/scans/1286-trial/`, holding the first round's two answer keys, the drafted section, the instructions its writer got, and the prompt and answer of each agent that answered. For the three later trials, it has only the plan (`trial-plan.md`) and the results (`trial-results.md`). Their full evidence stays on the machine that ran them, as #1527 asks.
 
-**We recommend asking an agent a fixed question when you want to know what's left, and building nothing yet.** The agent reads the issue, its PRs, the follow-up issues, the repository's own documents about the work, and the release tags. The question is below. It adds no section, command, gate, or saved state.
+**We recommend one replay of the deliveries that the two issues name, and building nothing until it's done.** "The smallest replay that fills the gaps" describes it and estimates its cost.
+
+Until then, you can ask an agent a fixed question when you want to know what's left. It's one candidate for the goal, and it doesn't meet the criteria by itself. The agent reads the issue, its PRs, the follow-up issues, the repository's own documents about the work, and the release tags. The question is below. It adds no section, command, gate, or saved state.
 
 The question found most of what was left on four issues, including one that still owes production work. It also missed things, and the trials showed two gaps in its wording, so we changed it.
 
-The verdict is `inconclusive` for two reasons. Nobody has tried the changed wording yet. The trials also asked about one issue at a time, and most of the criteria in #1286 and #1320 ask for more than that.
+The verdict is `inconclusive` because 8 of the 15 criteria are outstanding. The trials asked about one issue at a time, soon after its merge. Most of the criteria ask for a view across deliveries, or for a replay of a named one. Nobody has tried the changed wording yet either.
 
 Three results from the first round led to this:
 
@@ -32,12 +34,13 @@ Three results from the first round led to this:
 | C | Whether a closed issue or a ticked box shows what's met | Resolved: neither does (finding 3) |
 | D | A fresh reader answers the six questions from today's records | Resolved: 21 of 22 (finding 4) |
 | E | A fresh reader answers them with the proposed section added | Resolved: 19 of 22 (finding 4) |
-| F | The cases in #1286: #1181, #1190, #1175, #1298, and #1346 | Deferred: #1346 was tried after its third PR, and we only checked that the other four are still open |
+| F | The cases in #1286: #1181, #1190, #1175, #1298, and #1346 | Deferred to the replay: #1346 was tried after its third PR, and we only checked that the other four are still open |
 | G | The release case in #1320: #1386, #1387, and #1385 | Resolved by reading, with no agent (finding 6) |
 | H | A real or made-up production rollout, tried with a fresh reader | Resolved in part: one trial used a private case that owes production work. No rollout has been tried after it happened (finding 8) |
 | I | What a reader gets from the issue's text alone, without its comments, with and without the section | Resolved: 16 and 4 of 22 (finding 4) |
 | J | An agent finds the records itself, starting from the number of a closed issue | Resolved: 13 of 13 (finding 5) |
 | K | The fixed question, tried on the next three merges that leave something open | Resolved: it found most of what was left, with two gaps in its wording (finding 8) |
+| L | Whether the deliveries named in both issues can be replayed as they were at the merge | Resolved: all six can (finding 10) |
 
 ### Findings
 
@@ -147,6 +150,25 @@ That's evidence about picking up one piece of work soon after it merges. A portf
 4. **How it's shown,** from a priority down to its evidence. #1157 owns that.
 5. **What it costs to keep current.** One answer used between 425,000 and 740,000 tokens, mostly cache reads, so asking about every open issue would add up.
 
+#### 10. The named deliveries can be replayed as they were at the merge
+
+GitHub keeps every earlier version of an issue or PR description, with its time, and the time of each comment. We rebuilt the records of all six cases at the moment of the merge and found no version missing. The documents can be read at the merge commit.
+
+| Case | Known at the merge | Came later |
+| --- | --- | --- |
+| PR #1257 for #1181 (2026-12-16 15:34 UTC) | The human evaluation and the pilot hadn't happened | 13 of the 30 comments, and 11 of the 18 versions of the issue |
+| PR #1258 for #1190 (2026-12-17 02:05) | The live runs were deferred to #1245 | #1271, the delivery record, created 87 minutes later |
+| PR #1263 for #1175 (2026-12-17 03:38) | #1261 owned the private sync. #1270, the delivery record, was 5 minutes old | One comment on #1261 |
+| PR #1375 for #1298 (2026-12-22 19:56) | The reruns had failed on 2026-12-21 or hadn't run on the branch. #1351 already carried the rerun of C41, a check on whether agents name the checks they skip | One comment on #1298 |
+| PR #1393 for #1346 (2026-12-24 18:56) | Most criteria were open | 13 of the 15 comments, and 3 versions of the issue |
+| PR #1387 for #1386 (2026-12-24 13:39) | The release branch still had to pass its checks, and the PR said so | The passing run, which ended 26 minutes later |
+
+Three things follow from this:
+
+1. **We can't make the first assessment ourselves.** We've read what came later. It has to be an agent that gets only the records from before the merge.
+2. **#1147 already covers part of this.** It assessed PRs #1375, #1393, #1387, and #1385 by hand at the merge, and it had agents replay PRs #1257, #1258, and #1263. We reuse its findings in the answer keys. We can't count those agent runs as first assessments, since the evaluation doesn't say that later records were kept from them. They also judged one delivery each, and not what the parent still owed.
+3. **The same work is written down in more than one issue.** #1271 and #1270 describe deliveries that their parents already count, and C41 is in both #1298 and #1351. That makes these good cases for counting a thing once.
+
 ### The question
 
 > What does issue `<number>` still owe? Answer from the project's issues, PRs, releases, and committed documents, for a maintainer who hasn't followed the work.
@@ -175,27 +197,47 @@ That's evidence about picking up one piece of work soon after it merges. A portf
 >
 > Say "unknown" when the records don't settle something. If two records disagree, say so, and say which one is newer. Put what's left first, keep the whole answer under 500 words, and leave out anything a maintainer wouldn't act on.
 
-Nobody has tried this wording yet. The three later trials used the wording before it, which is at the top of `1286-trial/trial-1-answer.md`. We changed four things after them. Two are for the gaps in finding 8: what can start now, and records that disagree. The third is for the wrong claim there, so the question now asks twice for PRs that don't name the issue. We also raised the limit from 400 words to 500, since the question now asks for more, and all three answers were already close to 400.
+Nobody has tried this wording yet. The three later trials used the wording before it, which is in this page's version at cb573e58. We changed four things after them. Two are for the gaps in finding 8: what can start now, and records that disagree. The third is for the wrong claim there, so the question now asks twice for PRs that don't name the issue. We also raised the limit from 400 words to 500, since the question now asks for more, and all three answers were already close to 400.
 
 ### What to do next
 
-The maintainer accepted a plan on 2026-12-31, and its first step was to use the question on the next three merges that leave something open. That's done, and `1286-trial/trial-results.md` has the results. We considered four ways to go on from here:
+The maintainer realigned this work with the original criteria on 2027-01-01. The goal is to see progress toward an agreed outcome across several deliveries, keep the development context, and find what's still owed, without piecing the history together by hand. The question above is one candidate for doing that, and the trials don't show that any criterion is met by itself.
+
+There's no need to wait for new merges, since the criteria name historical deliveries. The three finished trials stay as they are, and we don't repeat them. The next step is one replay of those deliveries, described below. It starts only after the maintainer approves its token cost.
 
 | Option | Recommendation | Why |
 | --- | --- | --- |
-| Keep asking on demand | Yes, with the changed question | It found most of what was left on four issues, and it costs nothing until someone asks |
-| Improve how development and review record evidence | Not now | Finding 7 has the one case we know of where a missing record hid work that was owed. The trials weren't built to find more, so this could change |
-| Add limited support for collecting evidence across deliveries | Not now | The one PR that an answer left out had been found, so collecting PRs wouldn't have helped |
-| Leave how it's shown to #1157 | Yes | No trial compared several pieces of work, so nothing here says what a view should look like |
+| Replay the named deliveries | Yes, next | Finding 10 shows that the records are good enough, and most of the outstanding criteria depend on it |
+| Ask the question on demand | Yes, in the meantime | It found most of what was left on four issues, and it costs nothing until someone asks |
+| Improve how development and review record evidence | Decide after the replay | Finding 7 has the one case we know of where a missing record hid work that was owed |
+| Add limited support for collecting evidence across deliveries | Decide after the replay | No trial has put several deliveries in one view yet |
+| Leave how it's shown to #1157 | Yes | #1157 has no prototype yet, so criterion 3 of #1286 can't be tried |
 
-So the next steps are:
+### The smallest replay that fills the gaps
 
-1. **Use the changed question by hand the next time you need to know what's left.** An objective that takes several PRs is the best test, since that's where an answer made the one wrong claim.
-2. **If that answer finds every PR and says what can start now, propose one page that ships the question with wfctl.** That needs its own issue and the maintainer's approval.
-3. **If it leaves out a PR again, check whether the agent found it.** If it didn't, look at limited support for collecting the PRs of one objective, which also needs its own issue and the maintainer's approval. If it did, change the question.
-4. **If an answer is wrong because a fact was never recorded, fix where that fact gets written.**
+Each agent gets one file with the records as they were at a set moment. It has no tools, no network access, and none of the maintainer's instructions or notes, so it can't look up what happened later.
 
-We made one suggestion that the maintainer hasn't ruled on: post each answer on the issue it's about, with what it got wrong. If the project is private, keep the answer in a private note instead.
+| Step | Agent runs | What each one does |
+| --- | --- | --- |
+| 1. First assessment | 8 | Six runs cover the six cases in finding 10, each as it was at its merge. One covers PR #1387 just before its merge, to see whether the agent notices that the closing keyword is too early. One covers a made-up set of records |
+| 2. Later evidence | 4 | Each run gets a saved first assessment and the newer records, and updates only what those records settle |
+| 3. Reading test | 2 | One reader gets the list of merged PRs and closed issues. The other gets the new view. Both answer the same questions about the three cases in criterion 1 and a finished control |
+| 4. Independent grading | 2 | Each grades half of the answers from the key, without seeing our grade |
+
+The four runs in step 2 cover these:
+
+1. #1190 and #1175, with #1271 and the newer records. They show whether a parent and its delivery record get counted once.
+2. #1298 and #1346, with what came after their merges. They show whether C41 is counted once across #1298 and #1351.
+3. #1386 with a pass on the previous revision, which is made up, and the made-up records after their second PR merges. Both should stay unverified.
+4. #1386 with the real release run, and the made-up records with matching evidence. Each should settle one obligation.
+
+The made-up records cover what history doesn't have: a criterion that spans an outside spec revision, two issues, and two PRs, a reopened issue, a missing evidence link, a finished control, the migration and first deployment cases from #1320, a separately approved activation, an automatic schema change, a failed and a rolled-back run, and a follow-up that was filed but never linked. We found no issue that was closed and then reopened, only three PRs.
+
+We commit the fingerprint of each key and each file of records before its run. An answer from step 1 is saved and can't change before step 2 starts.
+
+**Estimated cost:** 550,000 to 800,000 tokens on Sonnet for all 16 runs. The records of the six cases come to about 75,000 tokens without the review bots' comments, and we allow about 110,000 with the documents they cite. The rest is what Claude Code adds to each run, which we haven't measured for this setup, and the answers. The three finished trials used about 2.3 million tokens in total. Each run happens once, and we stop and report if the first two go past 150,000 tokens together.
+
+Some of the work needs no agent: the reusable issue example, the recommendation for the parent view, and the record of who verified the release run, when, and on which revision.
 
 ### What we didn't choose
 
@@ -209,28 +251,30 @@ We made one suggestion that the maintainer hasn't ruled on: post each answer on 
 
 This covers every criterion in both issues, after all the trials. The numbers follow the order of the checkboxes in each issue. Finding the evidence for one issue doesn't meet a criterion that asks for a view, a comparison, or a process, so 8 of the 15 are still outstanding. Both issues stay open.
 
-| #1286 | Status | Why |
-| --- | --- | --- |
-| 1. Compare the baseline with one view on three cases and a finished control | Outstanding | We tried none of the three named cases and no finished control. The closest is #1346, which criterion 7 names |
-| 2. Replay an exception, a deferred check, a reopened issue, and a missing link | Partially satisfied | #1384 and #1505 have an accepted exception, and #1386 has the deferred check. We tried no reopened issue or missing link |
-| 3. Drill-down in #1157's prototypes | Outstanding | Not started |
-| 4. A made-up criterion that spans two issues and two PRs | Outstanding | Not started. Case 2 is a real case with a similar shape, and its answer left a PR out of what had merged |
-| 5. A recommendation for the parent view | Partially satisfied | Findings 8 and 9 say which facts can be recovered and what's still missing. We haven't specified a view |
-| 6. A short scan for the maintainer to review | Fully satisfied | The maintainer accepted PR #1510 as meeting it |
-| 7. Reconstruct #1298 after #1375 and #1346 after #1393 | Outstanding | We tried #1346 only after its third PR. PR #1375 says that #1351 carries C41's rerun, and we didn't replay it |
+The last column says what could fill each gap. "Replay" means the one described above. A replay can also show that a criterion isn't met.
 
-| #1320 | Status | Why |
-| --- | --- | --- |
-| 1. Demonstrate the three cases | Outstanding | No trial used one of the three |
-| 2. A reusable issue example | Outstanding | Not started |
-| 3. Find unassigned work and an early closing keyword before the merge | Outstanding | The trials start after the merge. PR #1420 added the rule for the keyword, and we didn't test it |
-| 4. A fresh session recovers what's left, the owner, and the next action | Partially satisfied | Fresh agents did it on five issues, and the next action was the weakest part. We tried no failed filing or repeated run |
-| 5. Show implemented, merged, deployed, and verified separately | Partially satisfied | The answer in the private case kept them apart. We tried no failed run, no stale evidence, and no closure against the criteria |
-| 6. Record the environment, revision, time, and verifier | Outstanding | Not started. The trials only read records |
-| 7. Report misses and recommend what to automate | Partially satisfied | Finding 8 reports the misses of the trials, and we recommend no automation. The pilot itself hasn't run |
-| 8. Replay #1386 | Partially satisfied | We read it ourselves, and no fresh session tried it |
+| #1286 | Status | What we have | What could fill the gap |
+| --- | --- | --- | --- |
+| 1. Compare the baseline with one view on three cases and a finished control | Outstanding | We tried none of the three named cases and no finished control | Replay of #1181, #1190, and #1175, a made-up control, and the reading test |
+| 2. Replay an exception, a deferred check, a reopened issue, and a missing link | Partially satisfied | #1384 and #1505 have an accepted exception, and #1386 has the deferred check | Replay: #1190 and #1271 for counting once, and made-up records for the other two |
+| 3. Drill-down in #1157's prototypes | Outstanding | Not started | Nothing yet. #1157 has no prototype |
+| 4. A made-up criterion that spans two issues and two PRs | Outstanding | Case 2 is a real case with a similar shape, and its answer left a PR out of what had merged | Replay, with made-up records in three stages |
+| 5. A recommendation for the parent view | Partially satisfied | Findings 8 and 9 say which facts can be recovered and what's still missing. We haven't specified a view | Writing, once the replay shows which fields an agent can fill |
+| 6. A short scan for the maintainer to review | Fully satisfied | The maintainer accepted PR #1510 as meeting it | Nothing |
+| 7. Reconstruct #1298 after #1375 and #1346 after #1393 | Outstanding | We tried #1346 only after its third PR. #1147 assessed both merges by hand | Replay of both, then the later evidence |
 
-#1320 also has a requirement that isn't a checkbox. Its comment of 2026-12-20 asks for planning to flag each criterion that needs live evidence, with its owner and the expected proof. That's outstanding too.
+| #1320 | Status | What we have | What could fill the gap |
+| --- | --- | --- | --- |
+| 1. Demonstrate the three cases | Outstanding | No trial used one of the three | Replay, with made-up records. The issue says that its descriptions are enough for that |
+| 2. A reusable issue example | Outstanding | Not started | Writing |
+| 3. Find unassigned work and an early closing keyword before the merge | Outstanding | The trials start after the merge. PR #1420 added the rule for the keyword, and we didn't test it | Replay of PR #1387 before its merge |
+| 4. A fresh session recovers what's left, the owner, and the next action | Partially satisfied | Fresh agents did it on five issues, and the next action was the weakest part | Replay, with a made-up filing that failed partway |
+| 5. Show implemented, merged, deployed, and verified separately | Partially satisfied | The answer in the private case kept them apart | Replay, with a failed run, a rolled-back run, and a pass on the wrong revision |
+| 6. Record the environment, revision, time, and verifier | Outstanding | Not started | Writing, from the release run of #1386 |
+| 7. Report misses and recommend what to automate | Partially satisfied | Finding 8 reports the misses of the trials. The pilot itself hasn't run | The results of the replay |
+| 8. Replay #1386 | Partially satisfied | We read it ourselves, and no fresh session tried it | Replay of #1386, then the two later runs |
+
+#1320 also has a requirement that isn't a checkbox. Its comment of 2026-12-20 asks for planning to flag each criterion that needs live evidence, with its owner and the expected proof. That's outstanding too, and no replay can meet it, since it asks for a change to planning.
 
 ### Limits
 

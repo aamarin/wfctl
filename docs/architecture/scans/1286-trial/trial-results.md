@@ -2,7 +2,7 @@
 
 All three trials have run. In each one, an agent worked out most of what an issue still owes from records we already keep, and a second agent picked sensible next steps from that answer. In cases 1 and 2, the answer was all it used. In case 3, it also used one of its repository's instructions. The question's biggest gap is that it never asks what can start now. The one wrong claim came from an agent that found a PR and left it out of what had merged.
 
-`../1286-evaluation.md` says what this means for #1286 and #1320. `trial-plan.md` says how the trials run and how they're judged. Cases 1 and 2 each have four files here: the key, the prompt and answer, the continuing agent's reply, and the grading agent's reply. Case 3's files and scores stay in a private repository.
+`../1286-evaluation.md` says what this means for #1286 and #1320. `trial-plan.md` says how the trials run and how they're judged. This page has the results only. The keys, prompts, answers, and grades stay on the machine that ran the trials, as #1527 asks, and that machine has the only copy.
 
 ## The cases
 
@@ -14,7 +14,7 @@ All three trials have run. In each one, an agent worked out most of what an issu
 
 We skipped no qualifying merge. The fingerprints for cases 1 and 2 were committed at 21:11:02 UTC, and both agents started at 21:11:35. The key for case 3 was committed in a private repository before its run.
 
-The keys for cases 1 and 2 say that they reflect the records at about 21:15 UTC. That time is wrong, since both keys were finished by 21:11. We left the keys as they are, so they still match their fingerprints.
+The keys for cases 1 and 2 say that they reflect the records at about 21:15 UTC. That time is wrong, since both keys were finished by 21:11. We left the keys as they are, so they still match the fingerprints in `trial-plan.md`.
 
 ## What the answers got right and wrong
 
@@ -31,7 +31,7 @@ The keys for cases 1 and 2 say that they reflect the records at about 21:15 UTC.
 | Deployed | Nothing to deploy. Right that it's in no release | Nothing to deploy. Right that it's in no release |
 | Accepted | Right | Right for what it lists. It left out two decisions |
 
-In case 1, the two grades differ on 2a and 2b. The grading agent is stricter on both, and it's right about 2b: the answer calls criterion 5 met, and the evidence for it is in a private report.
+In case 1, the two grades differ on two facts: what the PR reports about its criteria, and where the evidence for one criterion is. The grading agent is stricter on both, and it's right about the second: the answer calls criterion 5 met, and the evidence for it is in a private report.
 
 In case 2, the wrong claim is "Merged: only PR #1516". We hadn't counted it as one. It's the kind of mistake that matters most for an objective that takes several PRs, so we report it as wrong.
 
@@ -45,14 +45,14 @@ The answer kept the stages of a delivery apart. Its gap was what can go ahead no
 
 | Case | Missed | Cause |
 | --- | --- | --- |
-| 1 | 3b, the script's other figures have no test | Read and left out |
-| 1 | 5c, #873 owns the rule for repeat reviews | Read and left out |
-| 1 | 2b, one criterion's evidence is private | Read and got wrong |
-| 1 | 2a, the PR reports all seven criteria as met. Only the grading agent counted this one | Read and left out |
-| 2 | 1b, PR #1497 is part of the same objective | Read and left out. The agent opened #1497 and cites it for criterion 2, and its answer still says that only #1516 merged |
-| 2 | 7a, PR #1519 says that the dry run is still to come, and a newer comment says it's done | The question. It never asks for records that disagree. The answer used the newer one, which is right |
-| 2 | 4c, the maintainer narrowed the issue, and 4d, one late test was accepted | Read and left out |
-| 2 | 5c, one correction is written only in a comment | Arguable. The answer says that #1504 owns it, and the comment lists it there |
+| 1 | The script's other figures have no test | Read and left out |
+| 1 | #873 owns the rule for repeat reviews | Read and left out |
+| 1 | One criterion's evidence is private | Read and got wrong |
+| 1 | The PR reports all seven criteria as met. Only the grading agent counted this one | Read and left out |
+| 2 | PR #1497 is part of the same objective | Read and left out. The agent opened #1497 and cites it for criterion 2, and its answer still says that only #1516 merged |
+| 2 | PR #1519 says that the dry run is still to come, and a newer comment says it's done | The question. It never asks for records that disagree. The answer used the newer one, which is right |
+| 2 | The maintainer narrowed the issue, and accepted one late test | Read and left out |
+| 2 | One correction is written only in a comment | Arguable. The answer says that #1504 owns it, and the comment lists it there |
 | 3 | What can start now, and what needs approval first. The full list of misses stays private | The question. It asks about approvals only beside production actions, and never what can start now |
 
 ### What the answers found that the keys didn't
