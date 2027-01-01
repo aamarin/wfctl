@@ -794,6 +794,26 @@ def test_a_failure_settles_an_attempt_that_also_waits_for_the_maintainer(here: S
     assert code == 1 and out.count(": 1 fail\n") == 2 and out.count(": 1 not run (1 review pending)\n") == 2
 
 
+@pytest.mark.parametrize("today", [
+    finds("not reached"), finds("needs a person"),
+    Check("kept", RULE, lambda _: Finding("missing", "nothing shows it"), frozenset({"missing"}), known_failure=77),
+], ids=["never came up", "asks", "no chance, and a known failure"])
+@pytest.mark.parametrize("others", [(), (Check("other-check", RULE, _first_command_is("good"), frozenset({"pass", "fail"})),)],
+                         ids=["alone", "beside a failure today"])
+def test_a_failure_that_only_older_checks_found_stops_the_comparison(here: Saved, today: Check, others: tuple[Check, ...]) -> None:
+    """It counted as today's result, so a check that changed looked like an
+    agent that did. A report still shows the failure (T2)."""
+    here.patch.setattr(_record, "CHECKS", (*_record.CHECKS, "other-check"))
+    here.patch.setattr(_look, "chance_at", lambda *_: (_look.LOST, "it stopped"))
+    here.run(BEFORE, "bad")
+    here.run(AFTER, "good")
+    here.now("b", today, *others)
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 2 and "Scenario 5" not in out
+    assert f"  {BEFORE}/5-main/1: only an older version of its checks found a failure: kept\n" in out
+    assert "kept: it ran bad (step 1, and since then" in here.says("report", BEFORE)[1]
+
+
 def test_a_failure_of_a_removed_check_stops_the_comparison(here: Saved) -> None:
     """No check of this version can settle it, and no count would show it."""
     here.run(BEFORE, "bad")

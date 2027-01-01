@@ -123,6 +123,8 @@ def _attempts(report: str) -> dict[str, tuple[bool, Shown]]:
         ready = given[4] == "checked again here" and not own and "checker failure" not in now and given[3] != "not run"
         ready &= "review pending" not in causes or given[3] == "fail"
         ready &= not re.search(r"^(fail|known failure): ", gone, re.M)
+        # Today's check settled nothing, so the failure is an older version's.
+        ready &= ", and since then " not in now
         found[f"{given[1]}/{given[2]}"] = ready, shown
     return found
 
