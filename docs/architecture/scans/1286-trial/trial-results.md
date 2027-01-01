@@ -118,7 +118,7 @@ These numbers can't be compared with the ones from the first evaluation. When an
 | --- | --- | --- |
 | Got | Four issue numbers | Run 1's view, uncorrected, and eight cases |
 | Could look things up | Yes, issues and PRs only | No |
-| Score | 11 of 12 records found, and 19 of 20 facts right | 4 of 4 issues, and 15 of 16 points for the cases |
+| Score | 11 of 12 records found, and 18 of 20 facts right | 4 of 4 issues, and 15 of 16 points for the cases |
 | Wrong claims | One: that #1298 still owes a link PR #1375 had added | The same one, repeated from the view |
 | New input and cache writes | 90,627 | 5,142 |
 | Cache reads | 97,474 | 0 |
@@ -128,11 +128,11 @@ These numbers can't be compared with the ones from the first evaluation. When an
 
 Together they used 208,523 tokens, under the limit of 250,000. Nobody had to step in, and neither run was repeated.
 
-**What run 1 missed.** It never mentioned #1271, the delivery record for #1190. For #1190, it named the PR and not what the PR changed. Its answer was 1,055 words, and we'd asked for under 900. It left releases as unknown. That wasn't in the key, and the tags show that PRs #1257, #1258, and #1263 are in v0.34.0, #1343 is in v0.35.0, and #1417 is in v0.37.0.
+**What run 1 missed.** It never mentioned #1271, the delivery record for #1190, so nothing shows whether it would have counted that delivery twice. We first gave that point and took it back. It also missed #1265 and #1269, two open follow-ups that #1271 names and our key left out. For #1190, its summary named the PR and not what the PR changed. Its answer was 1,055 words, and we'd asked for under 900. It left releases as unknown. That wasn't in the key, and the tags show that PRs #1257, #1258, and #1263 are in v0.34.0, #1343 is in v0.35.0, and #1417 is in v0.37.0.
 
 **What run 2 missed.** For #1386, it found that the release branch has to be updated and pass its checks, and that nobody is named to do it. It didn't say that a pass on an older revision wouldn't count.
 
-**What run 2 noticed in the view.** One row left out a blocker that another row says applies to everything. The next step for #1181 assumed that a pause had ended, and the table below it said that this was unknown. It also saw that some cited issues weren't in the list of what was opened.
+**What run 2 noticed in the view.** It listed six places. Three examples follow. One row left out a blocker that another row says applies to everything. The next step for #1181 assumed that a pause had ended, and the table below it said that this was unknown. And some cited issues weren't in the list of what was opened.
 
 **Did run 1 follow its rules?** Yes, apart from the length. It used three rounds of commands, all of them read-only, and opened none of the issues and PRs it was told to leave alone.
 

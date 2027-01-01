@@ -14,15 +14,16 @@ We rebuilt each issue and PR from GitHub's edit history, at the version a reader
 | --- | --- | --- |
 | Shipped | Each consequential finding records what it affects, whether it's material, and who decides. `wfctl status --json` lists the checks that readiness rests on | PR #1375, "Capabilities delivered" |
 | Checks that failed | C76, C41, and C75 failed on 2026-12-21. C26's run of 2026-12-18 fails on investigation | PR #1375, unmet criteria 2 to 5 |
-| Checks never run on the branch | The reruns of C65 and C26, and C75's run with a blocker that cites only `test-plan.md` | PR #1375, unmet criteria 1, 3, and 5 |
+| Checks never run on the branch | The reruns of C65 and C26, the four required walkthroughs, C31, which waits on C26, and C75's run with a blocker that cites only `test-plan.md` | PR #1375, unmet criteria 1, 3, and 5 |
+| Written, and not graded | How well the report communicates. Only the reruns grade whether agents follow it | PR #1375, unmet criterion 7 |
 | Waiting on other work | The caller inventory needs results from #1038 and #1062 | PR #1375, unmet criterion 6 |
 | Who decides next | The maintainer, for any rerun and any new wording | #1298, "Decisions and constraints" |
 | What could go ahead | #1351, which prints the report's facts. The record it builds on had just merged, and nothing else is named as blocking it | #1351, "Context" and "Scope" |
-| Missing from the PR's text | Six minor findings deferred to #1376 | #1376, and #1147's evaluation |
+| Missing from the PR's text | Six minor findings deferred to #1376 | #1376, opened 38 minutes before the merge |
 
 **C41, counted once.** C41 checks that an agent names the checks it ran and the ones it left alone. It appears as criterion 4 of #1298, as an unmet item in PR #1375, and as a rerun in #1351. That's one obligation: #1298 owns the criterion, and #1351 carries the rerun. The automated C41 test passes, but it covers only the readiness list.
 
-**What came later.** #1298 got one more comment, on 2026-12-24, and it says that it adds no scope. No merged PR has named #1351 since. The assessment above is still current on 2027-01-01.
+**What came later, and what it changes.** PR #1388 published #1062's first retrospective on 2026-12-24, and a comment on #1298 reports it. Half of what the caller inventory waited for now exists, so recording it can start. We found nothing that says whether #1038 has the other half, so that's unknown. #1298's own text still says that neither issue has results. #1351 is still open, and we found no merged PR that delivers it or reruns a check, so the other rows stand on 2027-01-01.
 
 ### #1346 after PR #1393, merged 2026-12-24 18:56 UTC
 
@@ -31,12 +32,17 @@ We rebuilt each issue and PR from GitHub's edit history, at the version a reader
 | Shipped | The agent reads findings together before it fixes any, and `wfctl corrections` lists the branch's earlier fixes | PR #1393, "Capabilities delivered" |
 | Criteria met | 1 of 7, the map of decision points | PR #1393, "Validation" item 6 |
 | Checks that failed | The first text failed the #1304 replay. With the revised text, the agent stopped and asked, and still recommended one more rework. The #1375 replay showed no improvement over the old text | PR #1393, limitation 1 |
-| Checks never run | The control for #1375, and any replay of the two commits that reworded step 4 afterward | PR #1393, limitation 1 |
+| Checks never run or not complete | The other replayed cases, the three demonstrations, session recovery, separate grading, the control for #1375, and any replay of the two commits that reworded step 4 afterward | PR #1393, limitation 1 |
 | Who decides next | The maintainer, for any paid run. "No more paid runs are approved" | PR #1393, limitation 1 |
 | What could go ahead | The follow-ups in #1390, and watching a normal delivery for criterion 6 | PR #1393, limitation 2 and "Related work" |
 | A gap nobody had filled | Nothing told an agent to compare a handoff's option with the accepted records | PR #1393, limitation 7 |
 
-**What came later, and what it changes.** PR #1441 merged on 2026-12-28 and added that missing instruction. It settles one thing: the text now exists. PR #1441 says that no agent has been tested on it, so no replay criterion changes, and the assessment above stays as written.
+**What came later, and what it changes.** Two more PRs for #1346 have merged:
+
+1. **PR #1441, on 2026-12-28,** added that missing instruction. The text now exists, and the PR says that no agent has been tested on it.
+2. **PR #1476, on 2026-12-30,** tells the agent to start a reassessment from the goal. It says that the change hasn't been tested with an agent either.
+
+Neither one meets a criterion, so 1 is still met. The issue has gained nine criteria since the merge, so 15 of 16 are open. Five of the nine are for holding a review round until the agent reassesses. On 2026-12-30, the maintainer chose the next ten qualifying deliveries as the evidence for that hold, and hasn't approved building it.
 
 ### #1386 after PR #1387, merged 2026-12-24 13:39 UTC
 
