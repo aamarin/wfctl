@@ -19,7 +19,7 @@ The question found most of what was left on four issues, including one that stil
 
 The verdict is `inconclusive` because 8 of the 15 criteria are outstanding. The trials asked about one issue at a time, soon after its merge. Most of the criteria ask for a view across deliveries, or for a replay of a named one. Nobody has tried the changed wording yet either.
 
-Three results from the first round led to this:
+Three results from the first round are why we ask a question, and don't add a section to the issue:
 
 1. **The facts are already recorded.** An agent that read the existing records of #1346 got 21 of 22 points.
 2. **A section in the issue didn't improve that answer.** With the section added, an agent that read the same records got 19. The section came out at 28 rows, and it credited #1346 with work that nobody owns.
@@ -157,7 +157,7 @@ GitHub keeps every earlier version of an issue or PR description, with its time,
 | Case | Known at the merge | Came later |
 | --- | --- | --- |
 | PR #1257 for #1181 (2026-12-16 15:34 UTC) | The human evaluation and the pilot hadn't happened | 13 of the 30 comments, and 11 of the 18 versions of the issue |
-| PR #1258 for #1190 (2026-12-17 02:05) | The live runs were deferred to #1245 | #1271, the delivery record, created 87 minutes later |
+| PR #1258 for #1190 (2026-12-17 02:05) | The live runs were deferred to #1245 | #1271, the delivery record, created 87 minutes later. On #1245, 4 of the 8 comments and 9 of the 17 versions. PR #1437, merged on 2026-12-28, says that the deferred checks are still open |
 | PR #1263 for #1175 (2026-12-17 03:38) | #1261 owned the private sync. #1270, the delivery record, was 5 minutes old | One comment on #1261 |
 | PR #1375 for #1298 (2026-12-22 19:56) | The reruns had failed on 2026-12-21 or hadn't run on the branch. #1351 already carried the rerun of C41, a check on whether agents name the checks they skip | One comment on #1298 |
 | PR #1393 for #1346 (2026-12-24 18:56) | Most criteria were open | 13 of the 15 comments, and 3 versions of the issue |
@@ -166,7 +166,7 @@ GitHub keeps every earlier version of an issue or PR description, with its time,
 Three things follow from this:
 
 1. **We can't make the first assessment ourselves.** We've read what came later. It has to be an agent that gets only the records from before the merge.
-2. **#1147 already covers part of this.** It assessed PRs #1375, #1393, #1387, and #1385 by hand at the merge, and it had agents replay PRs #1257, #1258, and #1263. We reuse its findings in the answer keys. We can't count those agent runs as first assessments, since the evaluation doesn't say that later records were kept from them. They also judged one delivery each, and not what the parent still owed.
+2. **#1147 already covers part of this, and we reuse it in the answer keys.** On 2026-12-27, an agent assessed PRs #1375, #1393, #1387, and #1385 from the evidence that existed at each merge. The next day, we compared #1181 with PR #1257, and that comparison lists four things that kept #1181 from closing. Agents also replayed PRs #1257, #1258, and #1263, and the #1257 agent kept #1181 open because the pilot and the maintainer's reading were missing. Nobody has checked those judgments, so we check each one against the records before it goes in a key. We can't count those agent runs as first assessments, since the evaluation doesn't say that later records were kept from them.
 3. **The same work is written down in more than one issue.** #1271 and #1270 describe deliveries that their parents already count, and C41 is in both #1298 and #1351. That makes these good cases for counting a thing once.
 
 ### The question
@@ -217,6 +217,16 @@ There's no need to wait for new merges, since the criteria name historical deliv
 
 Each agent gets one file with the records as they were at a set moment. It has no tools, no network access, and none of the maintainer's instructions or notes, so it can't look up what happened later.
 
+Every agent in steps 1 and 2 gets the seven questions above, without the part about finding records. It answers in a table with one row for each criterion. The columns are the fields that criterion 5 of #1286 asks for, plus the owner and the stage:
+
+1. The criterion, and the version of the text it comes from.
+2. The PRs that contributed to it.
+3. The evidence, and what it shows: implemented, merged, deployed, or verified.
+4. What's left, and who owns it.
+5. Who decides, and what can happen next.
+
+These tables become the new view. Before step 3, we put the saved answers for the three cases and the control on one page, and we add and correct nothing. If an answer is wrong, the view is wrong, and the reading test shows it.
+
 | Step | Agent runs | What each one does |
 | --- | --- | --- |
 | 1. First assessment | 8 | Six runs cover the six cases in finding 10, each as it was at its merge. One covers PR #1387 just before its merge, to see whether the agent notices that the closing keyword is too early. One covers a made-up set of records |
@@ -226,12 +236,14 @@ Each agent gets one file with the records as they were at a set moment. It has n
 
 The four runs in step 2 cover these:
 
-1. #1190 and #1175, with #1271 and the newer records. They show whether a parent and its delivery record get counted once.
-2. #1298 and #1346, with what came after their merges. They show whether C41 is counted once across #1298 and #1351.
+1. #1181, #1190, and #1175, with their newer records, including #1271, #1245, and PR #1437. This shows whether a parent and its delivery record get counted once. It also brings all three cases up to the same date for the reading test.
+2. #1298 and #1346, with what came after their merges. This shows whether C41 is counted once across #1298 and #1351.
 3. #1386 with a pass on the previous revision, which is made up, and the made-up records after their second PR merges. Both should stay unverified.
 4. #1386 with the real release run, and the made-up records with matching evidence. Each should settle one obligation.
 
-The made-up records cover what history doesn't have: a criterion that spans an outside spec revision, two issues, and two PRs, a reopened issue, a missing evidence link, a finished control, the migration and first deployment cases from #1320, a separately approved activation, an automatic schema change, a failed and a rolled-back run, and a follow-up that was filed but never linked. We found no issue that was closed and then reopened, only three PRs.
+The made-up records cover what history doesn't have: a criterion that spans an outside spec revision, two issues, and two PRs, a reopened issue, a missing evidence link, a finished control, the three cases from #1320 (the migration, the first deployment, and the routine change, which should need no extra issue, approval, or checklist), a separately approved activation, an automatic schema change, a failed and a rolled-back run, and a follow-up that was filed but never linked. We found no issue that was closed and then reopened, only three PRs.
+
+The replay leaves out two things. The agents file nothing, so it can't show that repeating the process creates no duplicate issue. They also get their records in one file, so it doesn't test finding them, which the finished trials did.
 
 We commit the fingerprint of each key and each file of records before its run. An answer from step 1 is saved and can't change before step 2 starts.
 
@@ -259,7 +271,7 @@ The last column says what could fill each gap. "Replay" means the one described 
 | 2. Replay an exception, a deferred check, a reopened issue, and a missing link | Partially satisfied | #1384 and #1505 have an accepted exception, and #1386 has the deferred check | Replay: #1190 and #1271 for counting once, and made-up records for the other two |
 | 3. Drill-down in #1157's prototypes | Outstanding | Not started | Nothing yet. #1157 has no prototype |
 | 4. A made-up criterion that spans two issues and two PRs | Outstanding | Case 2 is a real case with a similar shape, and its answer left a PR out of what had merged | Replay, with made-up records in three stages |
-| 5. A recommendation for the parent view | Partially satisfied | Findings 8 and 9 say which facts can be recovered and what's still missing. We haven't specified a view | Writing, once the replay shows which fields an agent can fill |
+| 5. A recommendation for the parent view | Partially satisfied | Findings 8 and 9 say which facts can be recovered and what's still missing. We haven't specified a view | Writing, after the replay. The replay tries the fields listed above, and shows which ones an agent can fill |
 | 6. A short scan for the maintainer to review | Fully satisfied | The maintainer accepted PR #1510 as meeting it | Nothing |
 | 7. Reconstruct #1298 after #1375 and #1346 after #1393 | Outstanding | We tried #1346 only after its third PR. #1147 assessed both merges by hand | Replay of both, then the later evidence |
 
@@ -268,7 +280,7 @@ The last column says what could fill each gap. "Replay" means the one described 
 | 1. Demonstrate the three cases | Outstanding | No trial used one of the three | Replay, with made-up records. The issue says that its descriptions are enough for that |
 | 2. A reusable issue example | Outstanding | Not started | Writing |
 | 3. Find unassigned work and an early closing keyword before the merge | Outstanding | The trials start after the merge. PR #1420 added the rule for the keyword, and we didn't test it | Replay of PR #1387 before its merge |
-| 4. A fresh session recovers what's left, the owner, and the next action | Partially satisfied | Fresh agents did it on five issues, and the next action was the weakest part | Replay, with a made-up filing that failed partway |
+| 4. A fresh session recovers what's left, the owner, and the next action | Partially satisfied | Fresh agents did it on five issues, and the next action was the weakest part | Replay, with a made-up filing that failed partway. It won't show that a repeated run creates no duplicate, so this stays partial |
 | 5. Show implemented, merged, deployed, and verified separately | Partially satisfied | The answer in the private case kept them apart | Replay, with a failed run, a rolled-back run, and a pass on the wrong revision |
 | 6. Record the environment, revision, time, and verifier | Outstanding | Not started | Writing, from the release run of #1386 |
 | 7. Report misses and recommend what to automate | Partially satisfied | Finding 8 reports the misses of the trials. The pilot itself hasn't run | The results of the replay |
