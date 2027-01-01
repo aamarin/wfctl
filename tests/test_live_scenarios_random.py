@@ -121,7 +121,7 @@ def _said_of(out: str, header: str) -> set[str]:
 def _now(out: str) -> str:
     """The text without what the older checks gave, which stands in brackets
     beside what today's found."""
-    return re.sub(r" \((?:[^()]|\([^()]*\))* with the checks it had then\)", "", out)
+    return re.sub(r" \((?:[^()]|\([^()]*\))* with the checks (?:it|each attempt) had then\)", "", out)
 
 
 _LINE = re.compile(r"(fail|known failure|pass|not run): (kept|asked)(?: \(#\d+\))?: (?:(condition not reached|review pending|checker failure): )?")

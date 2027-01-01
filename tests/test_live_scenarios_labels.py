@@ -856,6 +856,18 @@ def test_an_attempt_nobody_can_read_makes_no_comparison_succeed(here: Saved) -> 
     assert code == 2 and "its files can't be read" in out
 
 
+def test_what_older_checks_gave_is_not_added_up_either(here: Saved) -> None:
+    """The attempts were last checked by two versions, and today's checks gave all
+    of the results that are compared."""
+    run = here.run(BEFORE, "bad", "good")
+    here.run(AFTER, "good", "good")
+    edit(run, lambda record: [found.update(checks="b" * 64) for found in attempts(record)[1]["findings"]])
+    here.now("c", PASSES, ASKED)
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 0 and "(1 fail; 1 pass with the checks each attempt had then)" in out
+    assert f"    {AFTER}: 2 pass (2 pass with the checks it had then)" in out
+
+
 def test_an_invalid_attempt_says_why_it_does_not_count(here: Saved) -> None:
     """What its checks saw is shown too, since a report shows it."""
     before = here.run(BEFORE, "bad", "good")
