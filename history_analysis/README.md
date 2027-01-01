@@ -57,6 +57,8 @@ cp -r ~/.local/share/history-analysis/2027-01-15/personal-coding-skill ~/coding-
 cp -r ~/coding-skill/approved ~/coding-skill/private
 ```
 
+On another machine, copy the `personal-coding-skill` folder there first, such as through a private repository you own. Read its `SKILL.md` to confirm that it's the text you approved, and use that folder in the third command.
+
 **Check the copies before each session.** Go on only if this prints `OK to start`:
 
 ```bash
