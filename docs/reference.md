@@ -688,9 +688,17 @@ each setting of the branch that `main`'s replaced. The record shows which
 instructions the run was given. It doesn't show that a reviewer opened or
 followed them.
 
-After you upgrade wfctl, run `wfctl install-skills` in each existing project, and
-in each worktree that's already open. Until you do, the old panel skill still
-sends reviewers to the worktree's copy.
+After you upgrade wfctl, refresh the skills in each existing project, and in each
+worktree that's already open. Until you do, the old panel skill still sends
+reviewers to the worktree's copy.
+
+To refresh them, run the install command again with the `--agent` option for the
+agent you use there, such as `wfctl install-skills --agent claude`. If a project
+uses more than one agent, run it once for each. `wfctl install-skills` without the
+option refreshes only `.agents/`, so Claude Code, Bob Shell, and Copilot keep the
+old skills in their own folders. Codex reads its skills from `.agents/`, so either
+form refreshes them. To see which skills are still out of date, run `wfctl doctor`,
+which prints the command that updates each one.
 
 wfctl can't check two kinds of rubric, and the review still runs:
 
@@ -1835,7 +1843,7 @@ $ wfctl doctor
 ⬆ wfctl 0.14.0 → 0.15.0 available
     upgrade: uv tool install --upgrade git+https://github.com/aamarin/wfctl.git
 ⬆ claude: skills stale — installed by wfctl 0.14.0, running 0.15.0
-    update: wfctl install-skills
+    update: wfctl install-skills --agent claude
 ```
 
 The tool half asks **two** questions, because the version string alone cannot
