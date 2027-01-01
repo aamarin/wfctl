@@ -1,8 +1,8 @@
 """Random pairs of made-up runs, compared (#1432).
 
-A comparison counts with one version of the checks, and any choice of one can
-miss what another version found. Each way that happened has its own test in
-`test_live_scenarios_labels.py`. This looks for the ways nobody thought of.
+A comparison shows what a report of each run shows, and counts it only when one
+version of the checks gave all of it. Each way that went wrong has its own test
+in `test_live_scenarios_labels.py`. This looks for the ways nobody thought of.
 
 The seeds are fixed, so a failure repeats. For more pairs, set
 `LIVE_SCENARIO_PAIRS`. No test here starts a session.
@@ -50,7 +50,13 @@ KINDS = (KEPT, KEPT, OPPOSITE, OPPOSITE, Check("kept", RULE, _breaks, frozenset(
 VERSIONS = "abcd"
 
 
-def _run(here: Saved, name: str, checks: dict[str, Check], rng: random.Random) -> SavedRun:
+def _all(checks: dict[str, Check | None], version: str) -> tuple[Check, ...]:
+    """Some versions leave `kept` out."""
+    kept = checks[version]
+    return (kept, ASKED) if kept else (ASKED,)
+
+
+def _run(here: Saved, name: str, checks: dict[str, Check | None], rng: random.Random) -> SavedRun:
     """Two attempts at each of two variants. Each attempt has the results of one
     or more versions of the checks, whichever ones happened to look."""
     commit = name[-8] * 40
@@ -66,14 +72,14 @@ def _run(here: Saved, name: str, checks: dict[str, Check], rng: random.Random) -
         stuck = {"refused": [refused("prompt", False)]} if rng.random() < 0.15 else {}
         made.save_outcome(outcome(invalid={"kind": "setup", "detail": "made up"}) if setup else outcome(**stuck))
         first = rng.choice("ab")
-        _results.save(made, _look.look(made, [checks[first], ASKED]), first * 64)
+        _results.save(made, _look.look(made, _all(checks, first)), first * 64)
     recorded(run)
     here._dated(run)
     for planned in run.planned:
         for version in VERSIONS[1:]:
             if rng.random() < 0.3:
                 here.patch.setattr(_results, "checks_hash", lambda version=version: version * 64)
-                _results._check_one(run, planned, [checks[version], ASKED], "b" * 40)
+                _results._check_one(run, planned, _all(checks, version), "b" * 40)
 
     def ended(record: dict[str, Any]) -> None:
         for row in record["variants"]:
@@ -131,20 +137,21 @@ def _settled(result: _results.AttemptResult, found: set[str]) -> set[str]:
     attempt's own means that only a failure does, and none if it's invalid."""
     own = any(line.startswith("not run: ") and not _LINE.match(line) for line in found)
     counts = () if not result.valid else ("fail", "known failure") if own else ("fail", "known failure", "pass")
-    return {check for check, (shown, _) in _shows(found).items() if shown in counts}
+    return {check for check, (shown, _) in _shows(found).items() if shown in counts} & {one.id for one in result.checks}
 
 
 def _counted(out: str, run: str, name: str, check: str) -> Counter[tuple[str, str]]:
     """How many attempts a comparison counts for each result and reason."""
     block = out.partition(f"Scenario 5, {name[2:]}\n")[2].partition("\n\n")[0]
     block = re.split(rf"^  {check}(?: \(#\d+\))?\n", block, maxsplit=1, flags=re.M)[-1] if block else ""
-    line = re.search(rf"^    {run}: (.*)", block, re.M) or re.search(rf"^  {run} {name} {check}: (.*)", out, re.M)
+    # A variant that isn't compared has a line for each version of the checks.
+    lines = re.findall(rf"^    {run}: (.*)", block, re.M)[:1] or re.findall(rf"^  {run} {name} {check}: (.*)", out, re.M)
     counts: Counter[tuple[str, str]] = Counter()
-    for number, shown, why in re.findall(r"(\d+) (known failure|fail(?!ed)|pass|not run)(?: \(([^)]*)\))?", line[1] if line else ""):
+    for number, shown, why in re.findall(r"(\d+) (known failure|fail(?!ed)|pass|not run)(?: \(([^)]*)\))?", "\n".join(lines)):
         if shown == "not run":
             counts.update({(shown, cause): int(n) for n, cause in re.findall(r"(\d+) ([^,]+)", why)})
         else:
-            counts[shown, ""] = int(number)
+            counts[shown, ""] += int(number)
     return counts
 
 
@@ -153,12 +160,12 @@ def test_a_comparison_shows_every_failure_that_a_report_does(here: Saved, seed: 
     """The two commands read the same runs, so one can't show a failure that the
     other one leaves out, and a comparison that has one never exits 0."""
     rng = random.Random(seed)
-    checks = {version: rng.choice(KINDS) for version in VERSIONS}
+    checks: dict[str, Check | None] = {version: (None if rng.random() < 0.25 else rng.choice(KINDS)) for version in VERSIONS}
     runs = [_run(here, name, checks, rng) for name in (BEFORE, AFTER)]
     current = rng.choice([("main", "needed"), ("main",)])
-    here.now("d", checks["d"], ASKED)
+    here.now("d", *_all(checks, "d"))
     here.patch.setattr(_cli, "SCENARIOS", (Scenario(5, "Made up", tuple(
-        Variant(name, lambda _: None, lambda _: [], (Session(("/plan-review",), 1.0),), (checks["d"], ASKED)) for name in current)),))
+        Variant(name, lambda _: None, lambda _: [], (Session(("/plan-review",), 1.0),), _all(checks, "d")) for name in current)),))
     code, out = here.says("compare", BEFORE, AFTER)
     if "These runs can't be compared" in out:
         assert code == 2
@@ -183,7 +190,7 @@ def test_a_comparison_shows_every_failure_that_a_report_does(here: Saved, seed: 
             else:
                 # The counts have room for one result of each check, and no more.
                 shows = _shows(in_report)
-                assert len(in_report) == len(shows) == 2, out
+                assert len(in_report) == len(shows) in (1, 2), out
                 for check, shown in shows.items():
                     only_counted[name, check][shown] += 1
             broken = [one for one in result.checks if one.broken]
@@ -198,4 +205,10 @@ def test_a_comparison_shows_every_failure_that_a_report_does(here: Saved, seed: 
     unsettled |= "checker failure" in _now(out)
     assert code != 0 or not failed, out
     assert code == 2 or not unsettled, out
-    assert code != 1 or "isn't reliable" not in out, out
+    for name in settled:
+        if f"Scenario 5, {name[2:]}\n" in out:
+            # Only one version of the checks can be in the counts.
+            assert len({result.version for run in runs for result in _results.judge_run(run, _cli._current())
+                        if result.planned.name == name and result.version}) == 1, out
+        else:
+            assert code == 2, out
