@@ -9,7 +9,7 @@ import hashlib
 import re
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -146,42 +146,6 @@ def _said(result: str, cause: str) -> str:
 
 
 @dataclass(frozen=True)
-class Verdict:
-    """What one check settles about one attempt, and what it leaves open. A
-    report's result and exit code and every number in a comparison come from
-    these, so the two can't disagree about what counts."""
-
-    id: str
-    result: str
-    # Why it isn't settled, or what the newest step still asks beside a failure.
-    cause: str = ""
-    known_failure: int | None = None
-    # The maintainer still has to decide something.
-    waiting: bool = False
-    broken: bool = False
-    earlier: tuple[Failure, ...] = ()
-    # The check was removed after it failed here.
-    gone: bool = False
-    # The record gave another result for one of its looks.
-    edited: bool = False
-
-    def __str__(self) -> str:
-        return _said(self.result, self.cause)
-
-    @property
-    def settled(self) -> bool:
-        return self.result != NOT_RUN
-
-    @property
-    def brief(self) -> bool:
-        """Whether a count can say all of it. Anything else that's set can't be
-        counted, and that includes a field somebody adds later."""
-        cause = "" if self.settled else self.cause
-        return self == Verdict(
-            self.id, self.result, cause, self.known_failure, waiting=cause == PENDING, broken=cause == CHECK_BROKE)
-
-
-@dataclass(frozen=True)
 class AttemptResult:
     planned: Planned
     # Why it shows nothing, or why it shows less than a finished attempt would.
@@ -201,8 +165,6 @@ class AttemptResult:
     recorded: bool = False
     # How many of its checks this version doesn't know. One could have failed.
     unknown: int = 0
-    # Whether its files couldn't be read, so nobody knows what it shows.
-    unread: bool = False
 
     @property
     def complete(self) -> bool:
@@ -210,45 +172,12 @@ class AttemptResult:
         return not self.reasons
 
     @property
-    def version(self) -> str:
-        """Which checks gave the results that count, or nothing if it has none.
-        All of them come from one version, except a removed check's."""
-        return self.checks[0].step["checks"] if self.checks else ""
-
-    @property
-    def unreliable(self) -> bool:
-        """Whether something other than the agent could hide a failure here. A
-        report and a comparison both give an exit code other than 0 for it."""
-        return self.unread or self.valid and (bool(self.unknown) or any(one.broken for one in self.checks))
-
-    @property
     def result(self) -> str:
-        """The first result in order of any check that counts. A removed check
-        can only add a failure."""
-        return first_of(one.result for one in self.verdicts if not one.gone or one.result in (FAIL, KNOWN))
-
-    @property
-    def verdicts(self) -> tuple[Verdict, ...]:
-        """What each check that counts settles, which a report and a comparison
-        both read. A pass settles nothing in an attempt that isn't complete."""
-        found = []
-        for one, gone in [*((one, False) for one in self.checks), *((one, True) for one in self.gone)]:
-            result, cause = (NOT_RUN, self.cause) if one.result == PASS and not self.complete else (one.result, one.open)
-            found.append(Verdict(one.id, result, cause, one.known_failure, one.pending, one.broken, one.earlier, gone, bool(one.edited)))
-        return tuple(found)
-
-    def verdict(self, check: str) -> Verdict:
-        return next((one for one in self.verdicts if one.id == check), Verdict(check, NOT_RUN, self.cause))
-
-    @property
-    def cause(self) -> str:
-        """Why a check shows nothing here, if the check itself doesn't say."""
-        return ("invalid" if not self.valid else "no result" if self.recorded and not self.observed
-                else "unknown check" if self.unknown else "stopped" if self.reasons else "no result")
-
-    @property
-    def brief(self) -> bool:
-        return self.complete and all(one.brief for one in self.verdicts)
+        """The first result in order of any check that counts. A pass settles
+        nothing in an attempt that isn't complete, and a removed check can only
+        add a failure."""
+        found = [one.result for one in self.checks if self.complete or one.result != PASS]
+        return first_of([*found, *(one.result for one in self.gone if one.result in (FAIL, KNOWN))])
 
     @property
     def checks(self) -> tuple[CheckResult, ...]:
@@ -303,7 +232,7 @@ def _save_new(attempt: SavedAttempt, steps: Steps) -> None:
 _QUOTED = ("evidence", "why", "rule", "read", "limit", "calls")
 # What a look settled. Its ID is a hash of all of it, so a record that has the same
 # ID and another value here was edited.
-_JUDGED = ("found", "chance", "answers", "finds_work", "known_failure")
+_JUDGED = ("checks", "found", "chance", "answers", "finds_work", "known_failure")
 _CHANCES = {LOST: "the agent had no chance to do it", UNCLEAR: "it isn't clear whether the agent had the chance"}
 
 
@@ -523,12 +452,13 @@ def judge(
         ended = _from_outcome(attempt.outcome)
     valid = not ended.invalid
     steps, unknown = _saved_steps(attempt, kept)
+    newest = _version(steps)
     if attempt is not None and not recorded and checks is not None:
-        steps = _with_new(steps, attempt, look(attempt, checks), checks_hash())
+        newest = checks_hash()
+        steps = _with_new(steps, attempt, look(attempt, checks), newest)
     if valid and not steps and not unknown:
         return not_run("its checks haven't run", ended.cost, source)
     recommended = _recommended(attempt, kept)
-    newest = _version(steps)
     results = [result_of(own, [one for one in recommended if one["check"] == check]) for check, own in steps.items()]
     shown = tuple(one for one in results if one.step["checks"] == newest)
     # No current check can settle what these found.
@@ -614,7 +544,7 @@ def judge_run(
                 no_checks=current is not None and checks is None))
         except AttemptError as error:
             results.append(AttemptResult(
-                planned, (f"its files can't be read: {error}",), (), False, Cost(unknown=1), unread=True,
+                planned, (f"its files can't be read: {error}",), (), False, Cost(unknown=1),
             ))
     return results
 
@@ -628,7 +558,7 @@ def exit_code(results: Sequence[AttemptResult], *, unknown: int = 0) -> int:
     gives 2 here and not through its result, since a known failure counts before
     "not run" and would hide it."""
     shown = {result.result for result in results}
-    unsettled = any(result.unreliable or any(one.waiting for one in result.verdicts if not one.gone) for result in results)
+    unsettled = any(result.unknown or any(one.broken or one.pending for one in result.checks) for result in results)
     return 1 if FAIL in shown else 2 if NOT_RUN in shown or unsettled or unknown or not results else 0
 
 
@@ -714,10 +644,9 @@ def _report_attempt(run: SavedRun, result: AttemptResult) -> list[str]:
     return [*lines, *transcripts, f"    folder: {folder}"]
 
 
-def _shown(result: AttemptResult, run: str = "") -> list[str]:
-    """What an attempt shows, without its files. A comparison prints this too, so
-    the two can't say different things."""
-    lines = [f"  {run}{result.planned.name}, attempt {result.planned.attempt}: {result.result}"
+def _shown(result: AttemptResult) -> list[str]:
+    """What an attempt shows, without its files."""
+    lines = [f"  {result.planned.name}, attempt {result.planned.attempt}: {result.result}"
              + (f" ({result.source})" if result.source else "")]
     lines += [f"    {NOT_RUN}: {reason}" for reason in result.reasons]
     if not result.valid and (result.observed or result.observed_gone):
@@ -916,243 +845,94 @@ def differences(runs: Sequence[SavedRun]) -> list[str]:
     return found
 
 
-def _nothing_to_compare(runs: Sequence[SavedRun], name: str, both: Sequence[Sequence[AttemptResult]]) -> list[str]:
-    """Why a variant's counts compare nothing, if no check settled something in
-    both runs. Two runs that left everything open would read as two that agree.
-    A removed check doesn't count, since its results aren't from these checks."""
-    settled = [{one.id for result in own for one in result.verdicts if one.settled and not one.gone} for own in both]
-    if set.intersection(*settled):
-        return []
-    empty = [run.folder.name for run, own in zip(runs, settled, strict=True) if not own]
-    return ([f"  {run} has no attempt at {name} that shows a result, so its counts compare nothing" for run in empty]
-            or [f"  No check of {name} has a result in both runs, so its counts compare nothing"])
+def not_comparable(
+    runs: Sequence[SavedRun], reported: Sequence[Sequence[AttemptResult]], current: Current,
+) -> list[str]:
+    """Why these two runs can't be compared, with a line for each attempt that
+    stops it, or nothing. `reported` is what a report of each run shows. An attempt
+    counts only if today's checks gave its result from its whole evidence, so
+    nothing recorded stands in for evidence, and a check that changed can't look
+    like an agent that did."""
+    found = []
+    for run, results in zip(runs, reported, strict=True):
+        if run.record.get("unknown"):
+            found.append(f"{run.folder.name}: this version doesn't know every variant in it")
+        record = _record.load(run.folder)
+        for result in results:
+            why = _stops(result, _record.attempt_of(record, result.planned) if record else None, result.planned.name in current)
+            if why:
+                found.append(f"{run.folder.name}/{result.planned.name}/{result.planned.attempt}: {why}")
+    return _printed(found)
 
 
-def _in_full(run: SavedRun, result: AttemptResult) -> list[str]:
-    """What a report says of an attempt, without the recommendations, since those
-    change no comparison."""
-    checks = tuple(replace(one, recommended=()) for one in result.observed)
-    gone = tuple(replace(one, recommended=()) for one in result.observed_gone if one.failures)
-    return _shown(replace(result, observed=checks, observed_gone=gone), f"{run.folder.name}/")
-
-
-def _sources(results: Iterable[AttemptResult]) -> str:
-    """Where a group of results comes from. The newest date counts for all of it.
-    An attempt that gives no result says nothing about the others, unless its
-    evidence changed."""
-    sources = [(result.source, result.observed) for result in results if result.source]
-    given = sorted({source for source, observed in sources if observed or source.startswith(CHANGED)}
-                   or {source for source, _ in sources})
-    return next((one for one in given if one.startswith(CHANGED)), given[-1] if given else "")
-
-
-def _versions(results: Iterable[AttemptResult]) -> set[str]:
-    return {result.version for result in results if result.version}
-
-
-def compare(runs: Sequence[SavedRun], reported: Sequence[Sequence[AttemptResult]], current: Current) -> tuple[str, int]:
-    """How often each check passed in two runs that share a setup, and the exit
-    code: 2 if the counts can't be relied on, 1 if a failure still stands, and 0
-    otherwise. `reported` is what a report of each run shows, and nothing here
-    works out a result again. This decides only whether two variants can be
-    compared, which takes one version of the checks for every result in both, and
-    adds them up. So a check that changed can't look like an agent that did."""
-    names = list(dict.fromkeys(planned.name for planned in runs[0].planned))
-    now = [_by_variant(results) for results in reported]
-    # Shown beside the counts when a recheck hasn't saved today's results yet.
-    saved = [_by_variant(judge_run(run)) for run in runs]
-    left_out = [name for name in names if not all(_versions(own[name]) for own in now)
-                or len(set().union(*(_versions(own[name]) for own in now))) > 1]
-    sources = [{name: _sources(own[name]) for name in names} for own in now]
-    # One label is enough for a run whose variants all have the same one.
-    same = all(len({source for source in own.values() if source}) < 2 for own in sources) and not any(
-        len(_versions(own[name])) > 1 for own in now for name in names)
-    lines = []
-    for run, source in zip(runs, sources, strict=True):
-        label = max(source.values()) if same else ""
-        lines.append(f"{run.folder.name}: wfctl commit {run.record['commit']}" + (f", {label}" if label else ""))
-    lines += _warnings(runs)
-    empty = [line for name in names if name not in left_out for line in _nothing_to_compare(runs, name, [own[name] for own in now])]
-    lines += empty
-    for name in names:
-        if name in left_out:
-            continue
-        number, _, variant = name.partition("-")
-        lines += ["", f"Scenario {number}, {variant}"]
-        if not same:
-            lines += [f"  {run.folder.name}: {own[name]}" for run, own in zip(runs, sources, strict=True) if own[name]]
-        for check in _every_check(now, name):
-            lines.append(f"  {check.id}" + (f" (#{check.known_failure})" if check.known_failure else ""))
-            for run, then, own in zip(runs, saved, now, strict=True):
-                line = f"    {run.folder.name}: {_counts(own[name], check.id)}"
-                line += _older(then[name], own[name], check.id)
-                lines.append(line)
-            # A limit of the check holds for its passes too.
-            lines += [f"    {text}" for text in dict.fromkeys(
-                one.step.get("limit") for own in now for result in own[name] for one in result.checks if one.id == check.id) if text]
-        lines += _refused_in_one([_counted(run, name) for run in runs], runs)
-    if left_out:
-        lines += _not_compared(runs, left_out, now, current)
-    every = [(run, result) for run, own in zip(runs, now, strict=True) for name in names for result in own[name]]
-    full = [line for run, result in every if not result.brief for line in _in_full(run, result)]
-    if full:
-        lines += ["", "The counts can't show all of these attempts. A report says:", *full]
-    broken = [f"  {run.folder.name}/{result.planned.name}/{result.planned.attempt} {one.id}: {one.step['evidence']}"
-              + (", and an earlier failure stands" if one.standing else "") for run, result in every for one in result.checks if one.broken]
+def _stops(result: AttemptResult, kept: Mapping[str, Any] | None, has_checks: bool) -> str:
+    """Why one attempt can't be in a comparison, or nothing."""
+    if not has_checks:
+        return "this version has no checks for its variant"
+    if result.recorded:
+        return "its evidence changed since the run" if result.source.startswith(CHANGED) else "its evidence isn't on this machine"
+    if result.reasons:
+        return "; ".join(result.reasons)
+    if kept is None:
+        return "its run has no record, so nothing shows whether its evidence changed"
+    if kept["reason"] is not None:
+        return "a value in its evidence broke one of the record's rules"
+    if kept["model_shown"] not in (_record.SAME, _record.OTHER):
+        return "its sessions never named the model they used"
+    removed = [one.id for one in result.gone if one.result in (FAIL, KNOWN)]
+    if removed:
+        return f"it failed a check that no longer exists: {', '.join(removed)}"
+    broken = [one.id for one in result.checks if one.broken]
     if broken:
-        lines += ["", "Checker failures. These are the runner's own, and not the agent's:", *broken]
-    # Only evidence that's here can be checked again. A report shows what the rest asked.
-    pending = list(dict.fromkeys(
-        f"  uv run python -m live_scenarios {'report' if result.recorded else 'recheck'} {run.folder.name}"
-        for run, result in every if any(one.waiting for one in result.verdicts if not one.gone)))
-    if pending:
-        lines += ["", "Some of these wait for the maintainer. To see what to read, run:", *pending]
-    unreliable = (left_out or empty or any(result.unreliable for _, result in every)
-                  or any(run.record.get("unknown") for run in runs))
-    return "\n".join(_printed(lines)), 2 if unreliable else 1 if any(result.result == FAIL for _, result in every) else 0
+        return f"the runner's own check broke: {', '.join(broken)}"
+    # A failure settles an attempt, whatever its other checks leave open.
+    if exit_code([result]) == 2:
+        return "it's undecided: " + ", ".join(f"{one.id} ({one.open})" for one in result.checks if one.open)
+    return ""
 
 
-def _older(then: Sequence[AttemptResult], now: Sequence[AttemptResult], check: str) -> str:
-    """What the record gives for a check, if other checks gave it. Nothing counts
-    it, and two versions of the checks are never added up."""
-    versions = list(dict.fromkeys(result.version for result in then if result.version))
-    if set(versions) == _versions(now):
-        return ""
-    if len(versions) < 2:
-        return f" ({_counts(then, check)} with the checks it had then)"
-    each = "; ".join(_counts([result for result in then if result.version == version], check) for version in versions)
-    return f" ({each} with the checks each attempt had then)"
-
-
-def _every_check(runs: Iterable[Mapping[str, Sequence[AttemptResult]]], name: str) -> Iterable[CheckResult]:
-    """The checks that the counts are about. A removed one is never counted."""
-    return {check.id: check for results in runs for result in results[name] for check in result.checks}.values()
-
-
-def _warnings(runs: Sequence[SavedRun]) -> list[str]:
-    lines = []
+def compare(runs: Sequence[SavedRun], reported: Sequence[Sequence[AttemptResult]]) -> str:
+    """How often each check passed in two runs that `differences` and
+    `not_comparable` found nothing against. `reported` is what a report of each
+    run shows, and nothing here works out a result again."""
+    lines = [f"{run.folder.name}: wfctl commit {run.record['commit']}" for run in runs]
     versions = [(_record.load(run.folder) or {}).get("claude_version") or "unknown" for run in runs]
     if versions[0] != versions[1]:
         lines.append(f"Warning: the Claude Code versions differ: {versions[0]}, and {versions[1]}")
-    names = dict.fromkeys(planned.name for planned in runs[0].planned)
-    attempts = {name: [_recorded_attempts(run, name) for run in runs] for name in names}
-    unverified = [name for name, both in attempts.items()
-                  if any(not own or any(one["model_shown"] in (None, _record.NOT_SHOWN) for one in own) for own in both)]
-    if unverified:
-        lines.append(f"Warning: the model is unverified for {', '.join(unverified)}, since a session never named it. "
-                     "Only the names that were asked for match, so this isn't a controlled comparison of one model.")
-    unknown = [run.folder.name for run in runs if run.record.get("unknown")]
-    if unknown:
-        lines.append(f"Warning: this version doesn't know every variant in {' or '.join(unknown)}, and leaves those out")
-    return lines
+    by_variant = [_by_variant(results) for results in reported]
+    for name in by_variant[0]:
+        number, _, variant = name.partition("-")
+        lines += ["", f"Scenario {number}, {variant}"]
+        both = [own[name] for own in by_variant]
+        # Today's checks looked at every attempt, so each one has the same checks.
+        for check in both[0][0].checks:
+            lines.append(f"  {check.id}" + (f" (#{check.known_failure})" if check.known_failure else ""))
+            shown = [[one for result in own for one in result.checks if one.id == check.id] for own in both]
+            lines += [f"    {run.folder.name}: {_counts(own)}" for run, own in zip(runs, shown, strict=True)]
+            # A limit of the check holds for its passes too.
+            lines += [f"    {text}" for text in dict.fromkeys(one.step.get("limit") for own in shown for one in own) if text]
+        lines += _refused_in_one(runs, name)
+    return "\n".join(_printed(lines))
 
 
-def _not_compared(
-    runs: Sequence[SavedRun], left_out: Sequence[str], now: Sequence[Mapping[str, Sequence[AttemptResult]]], current: Current,
-) -> list[str]:
-    """Each run's own results for these variants, and what would make them
-    comparable. Results from two versions of the checks are never added up, so a
-    run that has both gets a line for each."""
-    what = "Nothing was"
-    if len(left_out) < len(now[0]):
-        what = f"{', '.join(left_out)} {'was' if len(left_out) == 1 else 'were'} not"
-    lines = ["", f"{what} compared, since that takes results from one version of the checks in both runs. Each run's own results:"]
-    steps: dict[str, None] = {}
-    for name in left_out:
-        for run, own in zip(runs, now, strict=True):
-            for version in dict.fromkeys(result.version for result in own[name] if result.version):
-                results = [result for result in own[name] if result.version == version]
-                source = _sources(results)
-                lines += [f"  {run.folder.name} {name} {check.id}: {_counts(results, check.id)}" + (f" ({source})" if source else "")
-                          for check in _every_check([{name: results}], name)]
-        # Two variants can need different steps.
-        steps |= dict.fromkeys(f"{name}: {step}" if len(left_out) > 1 else step
-                               for step in _next_steps(runs, name, [own[name] for own in now], name in current))
-    return [*lines, "", *steps]
-
-
-def _next_steps(
-    runs: Sequence[SavedRun], name: str, both: Sequence[Sequence[AttemptResult]], has_checks: bool,
-) -> list[str]:
-    """What gives both runs results from the same checks, without a new session.
-    A step that can't work is never given, since following it would lead back to
-    the same message."""
-    empty = [run.folder.name for run, own in zip(runs, both, strict=True) if not _versions(own)]
-    if empty:
-        return [f"{run} has no result of {name} that counts, so there's nothing to compare." for run in empty]
-    # A comparison judges the evidence that's here by itself, with the checks of
-    # the version that runs it. Only a recorded result stays with the checks it has.
-    recorded = [(run, result) for run, own in zip(runs, both, strict=True) for result in own if result.recorded and result.version]
-    changed = [(run, result) for run, result in recorded if result.source.startswith(CHANGED)]
-    lines = [f"The evidence of {run} changed, so it can't be checked again." for run in dict.fromkeys(run.folder.name for run, _ in changed)]
-    if len({result.version for _, result in changed}) > 1:
-        return [*lines, "The results left came from different versions of the checks, so nothing can make these runs comparable."]
-
-    def check_again(version: str, how: str) -> list[str]:
-        gone = dict.fromkeys(run.folder.name for run, result in recorded if result.version != version and (run, result) not in changed)
-        return [f"To compare them, check {run} again on the machine that has its evidence, {how}." for run in gone]
-
-    here = "with this version of the checks"
-    if changed and not (has_checks and changed[0][1].version == checks_hash()):
-        # Only the checks that gave the recorded result can give the others one to compare it with.
-        commit = _commit_of(*changed[0])
-        return [*lines, *check_again(changed[0][1].version, f"from a checkout of wfctl at {commit}"),
-                f"Compare them from a checkout of wfctl at {commit}, since its checks gave the recorded results."]
-    if has_checks:
-        lines = check_again(checks_hash(), here)
-    else:
-        lines = [f"This version has no checks for {name}, so compare them with one that does."]
-    if len({result.version for _, result in recorded}) == 1:
-        lines.append(f"You can {'also ' if has_checks else ''}compare them from a checkout of wfctl at {_commit_of(*recorded[0])}, "
-                     "since its checks gave the recorded results.")
-    elif not has_checks:
-        lines += check_again("", "with the same version")
-    return lines
-
-
-def _commit_of(run: SavedRun, result: AttemptResult) -> str:
-    """The newest commit that had the checks of a recorded result."""
-    kept = _record.attempt_of(_record.load(run.folder) or {"variants": []}, result.planned)
-    looks = [one for one in (kept or {"findings": []})["findings"] if one["checks"] == result.version]
-    return str(max(looks, key=lambda one: one["looked_at"])["runner_commit"][:12])
-
-
-def _counts(results: Iterable[AttemptResult], check: str) -> str:
-    """How many attempts show each result, with each cause of "not run" apart."""
-    shown = [result.verdict(check) for result in results]
+def _counts(shown: Sequence[CheckResult]) -> str:
+    """How many attempts show each result of one check, with each cause of "not
+    run" apart."""
     counts = Counter(one.result for one in shown)
-    causes = Counter(one.cause for one in shown if not one.settled)
+    causes = Counter(one.open for one in shown if one.result == NOT_RUN)
     why = ", ".join(f"{n} {cause}" for cause, n in causes.items())
     said = [f"{counts[one]} {one}" + (f" ({why})" if one == NOT_RUN else "") for one in _ORDER if counts[one]]
     failed_before = sum(bool(one.earlier) for one in shown if one.result in (PASS, NOT_RUN))
     return ", ".join(said) + (f", {failed_before} failed in an earlier step" if failed_before else "")
 
 
-def _counted(run: SavedRun, name: str) -> list[SavedAttempt | None]:
-    """A variant's attempts, without the ones that never ended or whose evidence
-    isn't whole. One whose evidence is changed or gone is None."""
-    found: list[SavedAttempt | None] = []
-    record = _record.load(run.folder)
-    for planned in run.planned:
-        kept = _record.attempt_of(record, planned) if record else None
-        if planned.name != name or kept and (kept["ended"] is None or kept["reason"] in NOT_WHOLE):
-            continue
-        try:
-            attempt, changed = _evidence(run, planned, kept)
-        except AttemptError:
-            attempt, changed = None, True
-        if kept or attempt or changed:
-            found.append(None if changed else attempt)
-    return found
-
-
-def _refused_in_one(counted: Sequence[Sequence[SavedAttempt | None]], runs: Sequence[SavedRun]) -> list[str]:
-    """The commands Claude Code refused in only one run, each once. A list that's
-    missing an attempt could name one that both refused."""
-    if any(one is None for own in counted for one in own):
-        return ["  The commands refused in only one run aren't listed, since that needs the evidence of both runs."]
-    refused = [list(dict.fromkeys(
-        shown_call(call) for one in own if one and one.outcome for call in one.outcome["refused"])) for own in counted]
+def _refused_in_one(runs: Sequence[SavedRun], name: str) -> list[str]:
+    """The commands Claude Code refused in only one run, each once."""
+    refused = []
+    for run in runs:
+        saved = [run.attempt(planned) for planned in run.planned if planned.name == name]
+        refused.append(list(dict.fromkeys(
+            shown_call(call) for one in saved if one and one.outcome for call in one.outcome["refused"])))
     lines = []
     for run, own, other in zip(runs, refused, reversed(refused), strict=True):
         only = [f"`{text}`" for text in own if text not in other]

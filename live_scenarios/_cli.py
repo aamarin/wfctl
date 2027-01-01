@@ -149,12 +149,22 @@ def _compare(names: Sequence[str]) -> int:
     runs = [_saved_run(name) for name in names]
     differ = _results.differences(runs)
     if differ:
-        print("\n".join(["These runs can't be compared, since these differ:", *(f"  {one}" for one in differ)]), file=sys.stderr)
-        return 2
+        return _cannot_compare("these differ:", differ)
     with _storage.scratch():
-        said, code = _results.compare(runs, [_judged(run) for run in runs], _current())
-    print(said)
-    return code
+        reported = [_judged(run) for run in runs]
+        stops = _results.not_comparable(runs, reported, _current())
+        if stops:
+            return _cannot_compare(
+                "every attempt needs a result that today's checks gave from its complete evidence:", stops,
+                "To see each run by itself, use `report`. If evidence is on another machine, run the comparison there. "
+                "If nobody can recover it, only a new run of the scenario can replace it.")
+        print(_results.compare(runs, reported))
+    return _results.exit_code([result for results in reported for result in results])
+
+
+def _cannot_compare(since: str, why: Sequence[str], *after: str) -> int:
+    print("\n".join([f"These runs can't be compared, since {since}", *(f"  {one}" for one in why), *after]), file=sys.stderr)
+    return 2
 
 
 def _recommend(args: argparse.Namespace) -> int:
