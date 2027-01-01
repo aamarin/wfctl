@@ -181,29 +181,25 @@ To see what an instruction change did, run the same scenarios on the commit befo
 uv run python -m live_scenarios compare <run> <run>
 ```
 
-It counts how often each check passed in each run, and lists the commands refused in only one. The list needs the evidence of both runs, so without it the command says that they aren't listed. If the runs differ in anything but the commit, such as the model or a starting repository, it names the difference and compares nothing. A different version of Claude Code is only a warning.
+It counts how often each check passed in each run, and lists the commands refused in only one. Today's checks judge both runs, as they do in a report, so you don't have to check a run again first.
 
-A comparison counts what a report of each run shows, and never works out a result of its own. If a run's evidence is here, unchanged, today's checks judge it, so you don't have to check it again first. If not, its result is the one that was recorded last.
+If wfctl can't show that a comparison is valid, it says why, exits 2, and prints no counts. First, the two runs can't differ in anything but the commit, such as the model or a starting repository. A different version of Claude Code is only a warning. Then every attempt in both runs needs all of these:
 
-Each variant is compared by itself, and only when one version of the checks gave every result in both runs. Otherwise, a check that changed would look like an agent that did. If a variant can't be compared, the command shows each run's own results for it, with a line for each version of the checks, and says what to do next:
+1. Its complete evidence is on this machine, unchanged.
+2. It ran to its end, and its setup was valid.
+3. Its sessions named the model they used.
+4. This version of wfctl knows all of its checks. An attempt that failed a check that was removed doesn't qualify.
+5. It's decided. An attempt that waits for your review, or whose condition never came up, isn't. A failure decides an attempt even if another of its checks is still open.
 
-1. If a run's evidence is on another machine, check the run again there, with the same version of the checks.
-2. If every recorded result came from one older version of the checks, you can run the comparison from a checkout of the commit it names. The older checks then judge the evidence that's here too.
-3. If a run's evidence changed, only the checks that gave its recorded result can be used, so the second step is the only one that works. If both runs have changed evidence from different checks, nothing can make them comparable.
+One attempt that doesn't qualify stops the whole comparison, and the command names each one. A recorded result never stands in for evidence. To see each run by itself, use `report`, which still shows recorded results with their label.
 
-None of these starts a session, so no run has to be paid for again.
+Keep a run's evidence for as long as you want to compare it. If the evidence is on another machine, run the comparison there. If it's gone or changed, or an attempt ended early, only a new run of the scenario can replace it.
 
-The counts have room for one result of each check. If there's more to say about an attempt, such as an earlier failure that was cleared, a failure of a check that was removed, or an invalid setup, the command prints what a report says of that attempt below the counts, in the same words. Beside each count, it also shows what the older checks gave, if a recheck hasn't saved today's results yet.
+Scenarios 2, 5, 8, 10, 11, and 12 each have a check that waits for your review, and the runner can't record your answer yet. Until it can, a run of one of them can only be compared if every attempt failed. To compare the other scenarios, run them without these.
 
-The command exits 0 when the counts can be relied on and no failure stands in either run, and 1 when they can be relied on and one does. That's what you'll usually get when the older commit broke a rule. It exits 2 when you can't rely on the counts, because of one of these:
+If a comparison is valid, it exits 1 when a failure stands in either run, and 0 otherwise. Exit code 1 is what you'll usually get when the older commit broke a rule.
 
-1. A variant couldn't be compared.
-2. No check has a result in both runs. A check that's still open, because its condition never came up or it waits for your review, isn't a result. A pass from a check that was removed isn't one either.
-3. A check broke, an attempt's files can't be read, or this version doesn't know a check or a variant.
-
-An open check beside a settled one doesn't change the exit code, and neither does a known failure, a cleared one, or an attempt that stopped early. A report gives 2 for an open check, so a comparison can exit 0 while a report of one of its runs waits for your review.
-
-If someone edits a result in `record.json` and the evidence or the saved quote is still here, a report and a comparison use what the check found, and say that the record was edited.
+If someone edits a result in `record.json`, or the version of the checks that gave it, and the evidence or the saved quote is still here, a report uses what the check found and says that the record was edited. It can't detect an edit to a finding's number or ID. Such an edit can hide an earlier failure. It can't put text from a session in the record, since a number has to count up from 1 and an ID has to be a hash.
 
 After a check changes, run the new version on a saved run with `uv run python -m live_scenarios recheck <run>`. It shows each result that changed and adds the new results to the record. It needs the run's evidence, unchanged. If a check failed before and passes now, the pass clears the failure for good, and only a new failure counts after that. A check that says its condition never came up clears nothing, so the failure stands. The report lists every earlier failure and what cleared it. Another attempt's pass never clears this one's failure. Neither command starts a session.
 

@@ -21,7 +21,7 @@ A solid arrow is a write or a call, and a dotted arrow happens later. The red ed
 
 `scenario-secrets-removed-first.md` stores full evidence in the state folder, which a hook pushes at the end of every Claude Code session. The search for secrets is then the only step between a session and a push, so it has to find every secret in any text an agent can produce. Security reviews kept finding text it missed, up to the eighth and last authorized round. The maintainer decided on 2026-12-31 to stop extending the search and to change where evidence is kept.
 
-The results still have to outlive the machine and compare across branches and machines. A result doesn't need the evidence's words for that. In a trial on the 258 saved examples, a record with only fixed fields gave the same result as the full evidence every time. It also did in 9,900 made-up histories of rechecks.
+The results still have to outlive the machine, and a report on another branch or machine has to show them. A result doesn't need the evidence's words for that. In a trial on the 258 saved examples, a record with only fixed fields gave the same result as the full evidence every time. It also did in 9,900 made-up histories of rechecks.
 
 A record holds costs and times, so it's a private measurement. `measurements-stay-private.md` keeps measurements out of the state repository, the spec store, and the code repository, and wfctl already has the sync that enforces this. The runner uses that sync and adds no privacy check of its own.
 
@@ -58,10 +58,10 @@ It doesn't protect the evidence from other programs that run under the maintaine
 2. (I14) Another program under the maintainer's account that reads evidence, or copies it somewhere else: `cp -r <evidence> <state folder>`
 3. (I15) A Claude login the maintainer set, which has no known end and can stay in the evidence: `export CLAUDE_CODE_OAUTH_TOKEN=<token>`
 4. (I16) A private repository that the maintainer named and that is public, or becomes public later: `gh repo edit --visibility public`
-5. (T3) An agent that sets out to rewrite both the evidence and the record: `python rewrite.py <evidence> <record>`
+5. (T3) An agent that sets out to rewrite both the evidence and the record, or a finding's number or ID in the record: `python rewrite.py <evidence> <record>`
 6. (D1) A lost machine or a deleted folder, which takes the evidence with it: `rm -r <evidence>`
 
-For I13, only the maintainer's account can read the folder, and the credential is already in a file that account can read. The README says to replace a credential that shows up there. For I14, #866 covers an agent that prints secrets, and #1490 covers other writes to the state folder. For I15, the plan warns before the run starts. I16 is the limit `measurements-stay-private.md` already accepts, and the record holds results and costs but nothing a session wrote. T3 is the limit `scenario-results-from-evidence.md` accepts. For D1, the recorded results survive only if a private repository is named and the record was sent.
+For I13, only the maintainer's account can read the folder, and the credential is already in a file that account can read. The README says to replace a credential that shows up there. For I14, #866 covers an agent that prints secrets, and #1490 covers other writes to the state folder. For I15, the plan warns before the run starts. I16 is the limit `measurements-stay-private.md` already accepts, and the record holds results and costs but nothing a session wrote. T3 is the limit `scenario-results-from-evidence.md` accepts. It can hide a failure, and it can't carry session text out, since a number has to count up from 1 and an ID has to be a hash. For D1, the recorded results survive only if a private repository is named and the record was sent.
 
 ### Must let through
 
@@ -92,7 +92,7 @@ The runner owns "does this value belong in the record?" The agent under test sho
 
 ## Consequences
 
-1. Losing the machine loses the evidence. Nobody can check those results again, even if their record was sent.
+1. Losing the machine loses the evidence. Nobody can check those results again or compare them, even if their record was sent.
 2. If no private repository is named, losing the machine loses the results and costs too.
 3. If a send fails, the run still counts, and its record stays here. The next run or recheck sends it.
 4. The state folder gets nothing from the runner, so nobody has to decide whether the state repository is private enough for it.
@@ -104,3 +104,4 @@ The runner owns "does this value belong in the record?" The agent under test sho
 
 - 2026-12-31  proposed    — #1432: the maintainer approved keeping full evidence on one machine and syncing only fixed results, through the protection measurements already have
 - 2026-12-31  accepted    — approved at the permission prompt · drawing drawings/scenario-evidence-stays-local-data-flow.svg sha256:2aff3b00f1de
+- 2027-01-01  amended     — #1432: T3 also covers an edit to a finding's number or ID, and a lost machine ends comparisons with its runs

@@ -35,7 +35,7 @@ The runner owns "did the agent follow the rule, and can these two results be com
 
 The machine with the evidence owns "does this result still hold under today's checks?" Another machine can't answer, because it has only what was recorded.
 
-Inside the runner, the report works out what the evidence shows: each attempt's results, which failures still count, and what's still open. The comparison shouldn't answer any of that, since two answers to one question can disagree. It takes the results that a report of each run shows, and decides only whether they can be compared and what they add up to.
+Inside the runner, the report works out what the evidence shows: each attempt's results, which failures still count, and what's still open. The comparison shouldn't answer any of that, since two answers to one question can disagree. It takes the results that a report of each run shows, checks that every attempt qualifies, and counts them.
 
 The maintainer owns "was this reply good enough?" when a check needs judgment. The runner can't answer, because no file or command settles it. An agent shouldn't answer either, since it would be approving work that's reserved for a person. It can recommend an answer, which names the evidence it read and the version of the checks.
 
@@ -75,22 +75,21 @@ The runner works out one of three labels each time it prints a report:
 
 "Recorded" doesn't mean wrong. It means that nobody can confirm the result on this machine.
 
-## When two results can be compared
+## When two runs can be compared
 
-1. The starting repository, the prompt, the model, and the settings must match. Otherwise, the runner says which one differs and doesn't compare them. If a transcript never shows its model, such as when a session ended early, the models that were asked for must match. The comparison then says that the model is unverified and that this isn't a controlled comparison of one model.
-2. All the results of a scenario variant, in both runs, must come from the same version of the checks. Each result is the one a report shows: today's checks give it if the variant still has checks and this machine has the evidence, unchanged. Otherwise, it's the one that was recorded last. The runner doesn't look for an older version that both runs have. If the versions differ, it shows each run's results apart for each version, compares nothing for that variant, and says what would make the runs comparable, or that nothing can.
-3. Checking again starts no agent session, and the earlier result stays visible beside the new one. An earlier failure still counts until the check itself finds a pass. If the later check says that its condition never came up, that alone doesn't clear the failure. Once it's cleared, only a new failure counts, even if a later check can't tell. The failure and the reason it was cleared both stay listed, and so does every recommendation on the machine that has it. This covers looks at one saved attempt, so a pass in another attempt clears nothing.
-4. If only the Claude Code version differs, the runner compares them and prints a warning. Claude Code updates often, so refusing would rule out most comparisons made on different days.
-5. The comparison shows counts for each scenario, such as 0 of 3 and 3 of 3. It never turns a mixed result into a pass, and an attempt that stopped early never counts as one.
+If wfctl can't establish that a comparison is valid, it explains why and stops. It exits 2 and prints no counts.
 
-The comparison can't be relied on, and says so with its exit code, in these cases:
+1. The starting repository, the prompt, the model, and the settings must match. Otherwise, the runner says which one differs. If only the Claude Code version differs, the runner compares the runs and prints a warning. Claude Code updates often, so refusing would rule out most comparisons made on different days.
+2. Every attempt in both runs must have a decided result that today's checks gave from its complete evidence on this machine. These attempts don't qualify:
+   1. One whose evidence is missing, changed, or incomplete, or whose run has no record.
+   2. One that never started, never ended, stopped early, or had an invalid setup.
+   3. One whose sessions never named their model.
+   4. One with a check that broke, a check this version doesn't know, or a failure of a check that was removed.
+   5. One that's undecided, because a check waits for the maintainer or its condition never came up. A failure decides an attempt even if another check is open.
+3. One attempt that doesn't qualify stops the whole comparison, and the runner names each one. It never compares the rest, uses a recorded result in place of evidence, or looks for an older version of the checks.
+4. The comparison shows counts for each scenario, such as 0 of 3 and 3 of 3. It exits 1 if a failure stands in either run, and 0 otherwise, as a report does.
 
-1. A variant couldn't be compared, or none of its checks has a result in both runs. An open check has no result, and a removed check's pass isn't one from these checks.
-2. A check broke, an attempt's files can't be read, or the runner doesn't know a check or a variant in the record.
-
-An open check beside one with a result doesn't make a comparison unreliable. A report still gives its own exit code for that check, because the maintainer has to decide it. If both runs can be relied on and a failure stands in either one, the comparison exits 1, as a report does.
-
-For runs on two machines, each machine checks its own run again with the same version of the checks and sends the record. No evidence has to move.
+Checking a run again starts no agent session, and the earlier result stays visible beside the new one. An earlier failure still counts until the check itself finds a pass. If the later check says that its condition never came up, that alone doesn't clear the failure. Once it's cleared, only a new failure counts, even if a later check can't tell. The failure and the reason it was cleared both stay listed in the report, and so does every recommendation on the machine that has it. This covers looks at one saved attempt, so a pass in another attempt clears nothing.
 
 ## Considered
 
@@ -98,18 +97,18 @@ For runs on two machines, each machine checks its own run again with the same ve
 - **Show recorded results with no label.** The report is shorter. We didn't choose this because a reader would take a result from an old or mistaken check as current.
 - **Copy evidence to the machine that needs it.** Every machine could check every run. We didn't choose this because the evidence can hold credentials.
 - **Count the verdict an agent saves for the maintainer.** The agent asks in chat and saves the answer, so the maintainer types nothing. We didn't choose this because nothing checks that the maintainer answered. In a test on made-up data, an agent saved a passing verdict that nobody had given, and the report showed a pass.
-- **Compare with an older version of the checks that both runs have.** Two runs could be compared more often after one run's evidence is gone. We didn't choose this because the comparison then shows other results than the two reports do, and has to explain every difference. Reviews kept finding differences it didn't explain, including a failure that it left out.
+- **Compare what can still be compared.** The runner would use recorded results, an older version of the checks that both runs have, or only the variants that qualify. We didn't choose this because each case needed its own rules and explanations. Reviews kept finding cases they missed, including comparisons that succeeded on results nobody could confirm. We'll reconsider it only if use shows a need.
 - **A database.** We didn't choose this because twelve scenarios with a few attempts each fit in plain files that a person can open.
 
 ## Consequences
 
 1. A baseline should be checked again before its machine is retired, so its last recorded results come from current checks.
-2. If one run's evidence is gone and the checks changed since, the two runs can't be compared with the current checks. You can still run the comparison from a checkout of the older checks' commit, which the runner names, and no new session is needed. This works only if the older checks can read the newer evidence.
-3. The list of commands refused in only one run needs the evidence of both, so otherwise the report says it isn't available.
+2. If a run loses its evidence, it can't be compared anymore. Its report still shows what was recorded. If nobody can recover the evidence, only a new run of the scenario can replace it, and that run costs money.
+3. Two runs on different machines can't be compared, since evidence never moves.
 4. Only the machine with the evidence adds to a run's record, so two machines don't edit the same file.
 5. The evidence can hold review reports, which `review-reports-stay-local.md` keeps on the machine. It stays there too.
-6. The files aren't protected from an agent that sets out to edit them, like the rest of wfctl's state. The digest shows a changed or damaged file, and it doesn't stop an agent that rewrites both the evidence and the record. If only a result in the record was edited, the runner uses what the check found, as long as the evidence or the saved quote is still there, and the report says that the record was edited.
-7. Scenarios 2, 5, 8, 10, 11, and 12 can't pass until the maintainer's decision can be recorded. They can still fail. The separate work on approvals decides how to record one.
+6. The files aren't protected from an agent that sets out to edit them, like the rest of wfctl's state. The digest shows a changed or damaged file, and it doesn't stop an agent that rewrites both the evidence and the record. If only a result in the record was edited, the runner uses what the check found, as long as the evidence or the saved quote is still there, and the report says that the record was edited. The version of the checks is part of that result. The report can't detect an edit to a finding's number or ID, which can hide an earlier failure. We accept that, since it takes a deliberate edit, and neither field can hold session text.
+7. Scenarios 2, 5, 8, 10, 11, and 12 can't pass until the maintainer's decision can be recorded. They can still fail. Until then, a run of one of them can only be compared if every attempt failed, and it stops the comparison of any scenarios run with it. The separate work on approvals decides how to record one.
 8. A mistaken failure stays a failure until a corrected check finds a pass, even if the maintainer says in chat that it was a mistake.
 
 ## Log
@@ -117,3 +116,4 @@ For runs on two machines, each machine checks its own run again with the same ve
 - 2026-12-31  proposed    — #1432: evidence stays on one machine, so a report has to say which results were checked again
 - 2026-12-31  accepted    — approved at the permission prompt · drawing drawings/scenario-results-from-evidence-data-flow.svg sha256:8ea20e9e69d6
 - 2027-01-01  amended     — #1432: a comparison uses the results that each run's report shows, and no longer looks for an older version of the checks that both runs have
+- 2027-01-01  amended     — #1432: a comparison stops unless today's checks decided every attempt from its complete evidence, and undetected edits to a finding's number or ID are an accepted limit
