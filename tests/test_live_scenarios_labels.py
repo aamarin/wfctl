@@ -802,6 +802,16 @@ def test_a_run_that_shows_nothing_compares_nothing(here: Saved) -> None:
     assert code == 2 and f"  {BEFORE} has no attempt at 5-main that shows a result, so its counts compare nothing" in out.splitlines()
 
 
+def test_two_runs_without_a_record_or_an_outcome_compare_nothing(here: Saved) -> None:
+    """The comparison was empty, and exited 0."""
+    for name in (BEFORE, AFTER):
+        run = here.run(name, "good")
+        (run.folder / "record.json").unlink()
+        (run.folder / "5-main/1/outcome.json").unlink()
+    code, out = here.says("compare", BEFORE, AFTER)
+    assert code == 2 and all(f"{name} has no attempt at 5-main that shows a result" in out for name in (BEFORE, AFTER))
+
+
 def test_a_recommendation_is_not_printed_in_full_either(here: Saved) -> None:
     """Only the maintainer's answer changes a result, so nothing here shows an agent's."""
     here.run(BEFORE, "bad")
