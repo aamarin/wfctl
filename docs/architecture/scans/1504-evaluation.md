@@ -177,7 +177,7 @@ Steps 1 and 2 are done. For Claude Code, [the guide](../../../history_analysis/R
 
 6. Start a session with `claude --add-dir <private folder>`, and pick "Yes, add it" when Claude Code asks about the folder. Then type `/personal-coding-skill` before design, coding, or refactoring. Type it again after `/clear` or a session restart.
 
-After an approved revision, delete both folders and repeat steps 4 and 5 with the new text. A session started without `--add-dir` doesn't have the skill.
+After an approved revision, or if the check fails, delete both folders and repeat steps 4 and 5 with the text the developer approved. A session started without `--add-dir` doesn't have the skill.
 
 **#1505's baseline is already in place.** It ended on 2026-12-31, before any personal coding skill was in use. #1500 has merged, so the only work that has to come first is #1305.
 

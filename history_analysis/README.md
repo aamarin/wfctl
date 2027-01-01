@@ -77,7 +77,7 @@ It confirms that the copies are separate and have the same content. It can't not
 claude --add-dir ~/coding-skill/private
 ```
 
-Claude Code asks whether to trust the folder, and your answer covers only that session. Pick "Yes, add it". "No, start without it" is selected at first, so pressing Enter right away leaves the skill out. Then type `/personal-coding-skill` before you design, write, or refactor code, and again after `/clear` or a restart.
+If you haven't already trusted the folder, Claude Code asks about it, and your answer covers only that session. Pick "Yes, add it". "No, start without it" is selected at first, so pressing Enter right away leaves the skill out. Then type `/personal-coding-skill` before you design, write, or refactor code, and again after `/clear` or a restart.
 
 To work without the skill, start Claude Code without `--add-dir`.
 
@@ -115,5 +115,6 @@ If you made the two copies for Claude Code, delete `~/coding-skill` and make the
 - **It can't see all of a merge.** It finds a choice that's in neither side. If you took one side whole, the report doesn't show it.
 - **It can't see what isn't on your machine.** It reports a shallow or partial clone, and it can't detect a branch that nobody fetched.
 - **It doesn't remember earlier scans.** Something you turned down in one scan can come up in the next.
+- **Nobody has tried the copy to another machine.** We've tried the other steps for Claude Code only with a made-up skill.
 - **Nobody has tried a correction on real history.** On made-up history, we've tried corrections in a new session, which doesn't remember the scan. Each time, the agent took out the preference that rested on the decision we named and the description that explained it, and it changed nothing else in `SKILL.md`. We stopped at the questions it asked next, so those trials don't show an entry coming back. Check its work closely.
 - **We've developed it only on made-up repositories, with Claude Code on Linux.** Nobody has measured whether a personal coding skill makes code better.
