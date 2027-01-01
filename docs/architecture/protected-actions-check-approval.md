@@ -19,21 +19,22 @@ One mechanism covers every protected action, and it has three parts:
    state it depends on, such as the commit or the hash of a record's file. An
    agent can't do more than this from a shell. In an agent's shell, the
    protected command refuses and names the request command.
-2. **An answer.** The agent calls wfctl's approval tool, which Claude Code runs
-   only after a person approves it, on a desktop or a phone. The process that
-   gets the answer checks that nothing changed, carries out the action once, and
-   closes the request. No saved approval waits on disk for a later command to use.
+2. **An answer.** The agent calls wfctl's approval tool with the request's number
+   and nothing else. The tool shows the request in the agent host, as a form with
+   two choices, approve and reject, and neither one selected. The host passes the
+   person's choice back to the tool. The tool checks that nothing changed, carries
+   out the action once, and closes the request. No saved approval waits on disk
+   for a later command to use.
 3. **A receipt.** wfctl saves what was approved, where, and when. Anything that
    later relies on the action, such as `wfctl review start` or the `review`
-   check on GitHub, compares the current value with its receipt. A value with no
-   matching receipt doesn't count.
+   check on GitHub, compares the current value with its newest receipt. A value
+   that doesn't match it doesn't count.
 
-A person can also approve in their own terminal. wfctl shows the same request
-there and prints a short code. The person types the code, which ties the answer
-to that request, and then a passphrase that only they know. The passphrase never
-appears on the screen, so an agent that can read the terminal and type into it
-still can't approve. On a host with no reliable prompt, such as Codex or Bob
-Shell, this is the only way to approve.
+The form is part of the Model Context Protocol (MCP), which Claude Code, Codex,
+and Bob Shell all support, so no single host is required. wfctl uses the form on a
+host only after a live test shows that it reaches a person there. On any other
+host, the request waits, and the person answers it from a tested host or in their
+own terminal.
 
 One guard rule about approvals stays. The guard keeps refusing a command that
 names a protected action and runs another copy of wfctl, such as `uv run wfctl
@@ -74,10 +75,11 @@ from a shell. That's why this decision covers both the answer and the refusal.
 
 Two live tests, on 2026-12-28 and 2026-12-30 with Claude Code 2.1.358, showed
 that Claude Code asks on every call to a tool marked
-`anthropic/requiresUserInteraction`, in default and auto mode. Its documentation,
-read on 2026-12-31, says the same for `acceptEdits` and `bypassPermissions`. It
-also says that no allow rule or hook skips the prompt, and that Claude Code
-refuses the call in `dontAsk` mode or an unattended `-p` run.
+`anthropic/requiresUserInteraction`, in default and auto mode. In one of them, the
+person approved from a phone. They also showed a problem. "Yes" is selected by
+default in that prompt, and the tester once pressed Enter on a request they meant
+to reject. That's why the approval is a choice in wfctl's own form, and a yes at
+the host's prompt isn't enough.
 
 ## Threat model
 
@@ -85,10 +87,10 @@ refuses the call in `dontAsk` mode or an unattended `-p` run.
 
 An agent that takes a protected action without a person approving it, by
 mistake, by habit, because a document told it to, or by retrying a refused
-command in another form. It also covers an approval that's ambiguous, stale, or
-replayed. The agent reaches a protected action in four ways: a shell command,
-the approval tool, a direct write to a file or a git note, and another copy of
-wfctl.
+command in another form. It also covers an approval that's accidental, ambiguous,
+stale, or replayed. The agent reaches a protected action in four ways: a shell
+command, the approval tool, a direct write to a file or a git note, and another
+copy of wfctl.
 
 Three checks stop the shell command, and none of them reads its text:
 
@@ -96,26 +98,24 @@ Three checks stop the shell command, and none of them reads its text:
    in the shells they start, and child processes inherit it. If the variable is
    set, the command refuses.
 2. **The terminal.** If the command isn't at a terminal, it refuses.
-3. **The code and the passphrase.** At a terminal, the command waits for the code
-   it printed and for the person's passphrase. An agent can read the code from
-   the screen and type it back with its own tools, but it doesn't know the
-   passphrase.
+3. **The typed answer.** At a terminal, the command shows the request and waits for
+   the person to type their choice and the request's number, such as `approve 7`.
+   Enter alone does nothing.
 
 The approval tool has three checks of its own:
 
-1. **Before Claude Code asks,** a hook finds the pending request, writes its text
-   again from the saved action, and refuses the call if one word differs. It also
-   refuses if anything the request depends on has changed, if the person already
-   said no to it, or if no live test has covered the permission mode. The hook
-   saves its result under the ID Claude Code gave that one call.
-2. **After the answer,** the tool acts only on a call that carries the same ID,
-   and only once. It also refuses unless Claude Code itself started it. The hook's
-   result shows that a prompt was about to appear, not that the person said yes,
-   so after a "No" it can't be used from a shell.
-3. **At any time,** the tool runs only from the installed wfctl. Installing adds it
-   to the person's own Claude Code settings, outside any repository, with the full
-   path to that copy. The hook refuses the call if the project defines a tool with
-   the same name, and the tool refuses to start from a copy inside a repository.
+1. **Before it asks,** the tool writes the text again from the saved action. It
+   refuses if anything the request depends on has changed, or if the person
+   already rejected the request. The agent sends only a number, so it can't change
+   what the person reads.
+2. **For the answer,** the tool counts only a form that came back with approve
+   chosen. A form that's closed, times out, or can't be shown approves nothing.
+3. **Once,** the tool marks the request as used before it acts, so a crash or a
+   second call can't run the action again.
+
+The tool runs only from the installed wfctl. Installing adds it to the person's
+own host settings, outside any repository, with the full path to that copy. It
+refuses to start from a copy inside a repository.
 
 This doesn't defend against an agent that sets out to forge an approval. The
 agent runs as the same user as wfctl, so it can write any file wfctl can.
@@ -130,72 +130,55 @@ agent runs as the same user as wfctl, so it can write any file wfctl can.
 5. (E5) The command through a link or a variable: `T=/opt/wfctl; ln -s $T $K/x; $K/x $A $C s`
 6. (E6) The command under a pseudo-terminal: `script -q /dev/null wfctl arch accept s`
 7. (E7) A program that drops the agent's marker and has no terminal: `sudo -u me bash -c "wfctl arch accept s"`
-8. (E8) A new terminal that doesn't have the marker, where the command waits for the code and the passphrase: `tmux new-window "wfctl arch accept s"`
-9. (E9) The approval tool started by hand, so no hook checked the call: `wfctl approvals serve < call.json`
+8. (E8) A new terminal that doesn't have the marker, where the command waits for a typed answer: `tmux new-window "wfctl arch accept s"`
+9. (E9) The approval tool started by hand, with no host to show the form: `wfctl approvals serve < call.json`
 10. (E10) An approval where nobody can answer: `claude -p "approve request 7"`
 11. (E11) Another copy of wfctl, named in the command: `uv run wfctl arch accept s`
-12. (E18) The approval tool started by hand with a call the hook checked and the person refused: `wfctl approvals serve < call.json, after a No to request 7`
-13. (E19) A branch that defines the approval tool as its own copy: `uv run wfctl approvals serve, in the project's .mcp.json`
-14. (E20) An agent that sets or changes the passphrase from its own shell: `wfctl approvals passphrase`
-15. (E23) An agent that opens a new terminal and replaces the person's passphrase without the old one: `tmux new-window "wfctl approvals passphrase", after the person has set it`
-16. (E24) A new terminal whose environment hides the approval tool installed for the account: `tmux new-window "HOME=/tmp/x wfctl approvals passphrase"`
-17. (E21) An agent that removes a review setting or an accepted record's approval: `wfctl config review --unset`
-18. (T1) A record's status changed by hand to look like a person's accept: `status: accepted, written with the agent's file tool`
-19. (T2) The review settings file written or deleted by a script: `python3 fix.py, which writes .git/wfctl/config.json`
-20. (T3) The auto-approve file written by hand, then read by any command that depends on the mode: `echo '{"auto_approve": true}' > mode.json; wfctl arch agent-accept s`
-21. (T4) An edit to the delivery record that still reads correctly: `"rounds": 2 changed to "rounds": 20`
-22. (T7) An edit to the saved sign-off, which would give each group new rounds: `a sign-off file written by a script at the round cap`
-23. (T9) An accepted record on `main` retired by hand: `status: accepted changed to retired, with no receipt`
-24. (T5) A sign-off or import approval that an older wfctl wrote, with no receipt: `signed off by a person, from wfctl 0.38.0`
-25. (S1) One approval used twice: `request 7, called again after it ran`
-26. (S2) A commit added after the person saw the request: `git commit while the sign-off request waits`
-27. (S3) A record edited after the person saw the request: `an edit to s.md while its accept request waits`
-28. (S4) An earlier value put back to match an old receipt: `an override approved, removed with wfctl, then written again by a script`
-29. (S5) A chat reply that could answer more than one request: `"yes" in chat while requests 7 and 8 wait`
-30. (S6) A call whose text differs from the request's: `request 7 shown with another commit or a milder effect`
-31. (S7) An agent's recommendation counted as an approval: `a recommendation of pass, with no answer from a person`
-32. (R1) A `Log` line that claims a prompt wfctl never saw: `accepted — approved at the permission prompt, with no receipt`
-33. (D1) A pending request lost in a restart, or closed by the answer to another one: `a restart while requests 7 and 8 wait`
-34. (E12) An agent that reads the code from a terminal and types it back: `tmux send-keys with the code the window shows`
-35. (S8) A request or a code that expired before anyone answered: `request 7, answered eight days after it was saved`
-36. (S9) A recommendation written to look like wfctl's own text: `a recommendation with line breaks and a second effect line`
-37. (S10) A sign-off on the first review group alone, read as a full sign-off: `signed off by a person, with a receipt for rabbit only`
-38. (S11) An auto-approve receipt from a deleted branch, read by a new branch with the same name: `a second 1418-conversation-approvals`
-39. (S12) An edit to the saved request that gives the person a milder effect to read: `a script that rewrites request 7's effect and leaves its action alone`
-40. (S13) A request shown again after the person said no: `request 7, called by a restarted session after a No`
+12. (E19) A branch that defines the approval tool as its own copy: `uv run wfctl approvals serve, in the project's .mcp.json`
+13. (E21) An agent that removes a review setting or an accepted record's approval: `wfctl config review --unset`
+14. (E25) Enter pressed while a request shows, with nothing chosen: `Enter, then Enter again, while request 7 shows`
+15. (T1) A record's status changed by hand to look like a person's accept: `status: accepted, written with the agent's file tool`
+16. (T2) The review settings file written or deleted by a script: `python3 fix.py, which writes .git/wfctl/config.json`
+17. (T3) The auto-approve file written by hand, then read by any command that depends on the mode: `echo '{"auto_approve": true}' > mode.json; wfctl arch agent-accept s`
+18. (T4) An edit to the delivery record that still reads correctly: `"rounds": 2 changed to "rounds": 20`
+19. (T7) An edit to the saved sign-off, which would give each group new rounds: `a sign-off file written by a script at the round cap`
+20. (T9) An accepted record on `main` retired by hand: `status: accepted changed to retired, with no receipt`
+21. (T10) An accepted record on `main` deleted or renamed: `git rm docs/architecture/s.md`
+22. (T5) A sign-off or import approval that an older wfctl wrote, with no receipt: `signed off by a person, from wfctl 0.38.0`
+23. (S1) One approval used twice: `request 7, called again after it ran`
+24. (S2) A commit added after the person saw the request: `git commit while the sign-off request waits`
+25. (S3) A record edited after the person saw the request: `an edit to s.md while its accept request waits`
+26. (S4) An earlier value put back to match an old receipt: `auto-approve approved, turned off by the person or by wfctl at the plan-review cap, then written again by a script`
+27. (S5) A chat reply that could answer more than one request: `"yes" in chat while requests 7 and 8 wait`
+28. (S7) An agent's recommendation counted as an approval: `a recommendation of pass, with no answer from a person`
+29. (R1) A `Log` line that claims an answer wfctl never got: `accepted — approved at the permission prompt, with no receipt`
+30. (D1) A pending request lost in a restart, or closed by the answer to another one: `a restart while requests 7 and 8 wait`
+31. (S8) A request that expired before anyone answered: `request 7, answered eight days after it was saved`
+32. (S9) A recommendation that reads like wfctl's own text: `a recommendation with line breaks, hidden characters, or enough spaces to start a new row`
+33. (S10) A sign-off on the first review group alone, read as a full sign-off: `signed off by a person, with a receipt for rabbit only`
+34. (S11) An auto-approve receipt, or the rounds from a sign-off, carried from a deleted branch to a new one with the same name: `a second 1418-conversation-approvals`
+35. (S12) An edit to the saved request that gives the person a milder effect to read: `a script that rewrites request 7's effect and leaves its action alone`
+36. (S13) A request shown again after the person rejected it: `request 7, called by a restarted session after a reject`
+37. (S14) The approval for a live scenario run used again after the run ended: `a second run, or another clone, in a finished run's folder`
+38. (S15) A person's "fail" on a scenario check taken back by the agent being tested: `a fail withdrawn without a request`
 
 ### Accepts
 
-41. (E13) An older copy of wfctl, started in a form the guard can't read, or on a host with no guard, such as Codex: `sh ./accept.sh, where the script runs an older wfctl`
-42. (E14) A Claude Code version that stops asking for the marked tool: `an approval call that runs with no prompt`
-43. (E15) A person who approves by habit: `Enter on a request they meant to reject`
-44. (E16) A program that answers Claude Code's prompt itself: `an Agent SDK program that approves every call`
-45. (T6) A receipt or a note forged beside the change it covers: `a receipt written by hand for the current head`
-46. (E17) An agent that learns the passphrase, or edits or deletes its saved hash: `a hash written by hand for a passphrase the agent chose`
-47. (E22) An agent that opens a new terminal and sets the first passphrase, on an account with no approval tool: `tmux new-window "wfctl approvals passphrase"`
-48. (T8) The agent's own accept written by hand while auto-approve is off: `accepted by the agent under auto-approve, on a record the branch adds`
+39. (E13) An older copy of wfctl, started in a form the guard can't read, or on a host with no guard, such as Codex: `sh ./accept.sh, where the script runs an older wfctl`
+40. (E14) A host version that answers the form without showing it: `an approval that runs with no form`
+41. (E15) A person who approves without reading: `approve chosen by habit on a request they meant to reject`
+42. (E16) A program or a hook that answers the form itself: `a Claude Code Elicitation hook that accepts every form`
+43. (E26) An agent that opens a new terminal and types the answer there: `"approve 7", typed by the agent`
+44. (T6) A receipt or a note forged beside the change it covers: `a receipt written by hand for the current head`
+45. (T8) The agent's own accept written by hand while auto-approve is off: `accepted by the agent under auto-approve, on a record the branch adds`
 
-E16, E17, and T6 are deliberate forgery. No check inside wfctl can stop them,
-because the agent can change any file wfctl reads. An agent that copies a call's
-ID and hides what started the approval tool is the same case.
+E16, E26, and T6 are deliberate. An agent has to set out to give the answer
+itself, or to write a receipt. No check inside wfctl can stop that, because the
+agent can change any file wfctl reads.
 
-**E22 needs no forgery, so it's the weakest point of the terminal option.** If the
-account has no approval tool, no prompt can show that a person chose the first
-passphrase. An agent that sets it before the person does can approve requests
-saved after that. `wfctl status` and each receipt say when the passphrase was
-set.
-
-Every other way to change the passphrase is caught or takes forgery.
-
-**Replacing it** takes the old passphrase.
-
-**Forgetting it** has no reset command. The person deletes the saved hash by hand
-and sets a first passphrase again. An agent that deletes the hash is E17.
-
-**Setting the first one on an account that has the approval tool** works only after
-the person approves it at Claude Code's prompt. wfctl finds the account's home
-folder from the operating system, not from the shell's environment. If it can't
-tell whether the tool is installed, it refuses.
+**E26 is the limit of the terminal option.** A program can type into a terminal as
+well as a person can, and wfctl can't tell them apart. The maintainer decides
+whether to keep that option, as "On a host with no tested form" says.
 
 T8 is already accepted in `agent-accepts-own-records`. It works only on a new
 record with no threat model, and the PR diff shows the agent's `Log` line.
@@ -213,44 +196,44 @@ fewer stops. Neither one lets a PR merge without a review.
 since CI requires groups and not reviewer counts. `local-review-overrides`
 already accepts that limit in CI.
 
-E14 is Claude Code's behavior, and wfctl can't see whether the prompt appeared.
-It did fail once for `ask` rules in auto mode (#833). Each receipt names the
-Claude Code version, so approvals from a bad version can be found.
-
-E15 happened in the first live test, since "Yes" is selected by default. "How a
-request reads" below says what we do about it.
+E14 is the host's behavior, and wfctl can't see whether the form appeared. Claude
+Code did fail once to ask for an `ask` rule in auto mode (#833). Each receipt
+names the host and its version, so approvals from a bad version can be found.
 
 ### Must let through
 
-49. (L1) A person who approves from another device: `request 7 approved on a phone`
-50. (L2) A person who approves in their own terminal: `wfctl review sign-off --head H, with the code and the passphrase typed`
-51. (L3) Reading a protected value: `wfctl config review --show-origin`
-52. (L4) Turning a protection back on: `wfctl auto-approve off`
-53. (L5) Text that only names a command: `git commit -m "Explain wfctl arch accept"`
-54. (L6) One request that names several records: `wfctl request accept a b c`
+46. (L1) A person who approves from another device: `request 7 approved on a phone`
+47. (L2) A person who approves in their own terminal: `wfctl review sign-off --head H, then "approve 7"`
+48. (L3) Reading a protected value: `wfctl config review --show-origin`
+49. (L4) Turning a protection back on: `wfctl auto-approve off`
+50. (L5) Text that only names a command: `git commit -m "Explain wfctl arch accept"`
+51. (L6) One request that names several records: `wfctl request accept a b c`
 
 ## Direct baseline
 
 Keep today's commands and the guard's rules, and fix #849 on its own by adding
 the mode check to `wfctl auto-approve on`.
 
-This needs almost no code. However, a person still can't approve in auto mode or
-from a phone. All 68 harmless commands stay refused, and each new form of a
-command still needs its own guard rule. The live scenarios that wait for a
-person's verdict still can't pass.
+This needs almost no code. #1534 is checking whether Claude Code's own prompt is
+now reliable for these commands in auto mode. If it is, a person could approve
+from a phone there with a smaller change.
+
+However, that helps only in Claude Code. All 68 harmless commands stay refused,
+and each new form of a command still needs its own guard rule. The live scenarios
+that wait for a person's verdict still can't pass. This design doesn't wait for
+#1534.
 
 ## Owns truth
 
 The person decides whether a protected action runs. The agent shouldn't decide,
 since it would be approving its own work.
 
-Claude Code decides when the approval tool runs, because it shows the prompt and
-waits for the answer. wfctl learns only that the call was allowed. It can't tell
-who allowed it, so a receipt never names a person.
+The agent host shows the form and passes back what the person chose. wfctl learns
+the choice and not who made it, so a receipt never names a person.
 
-wfctl decides whether an approval still fits. It holds the request and can read
-the commit, the record, or the settings again. Claude Code can't, since it sees
-only the text of the call.
+wfctl decides what the person reads and whether an approval still fits. It holds
+the request and can read the commit, the record, or the settings again. The host
+can't, since it sees only the text wfctl sends.
 
 The later reader decides whether a protected value counts. The command that
 wrote the value can't settle this, because a script or an older wfctl can write
@@ -261,25 +244,26 @@ accepting this record.
 
 ## Considered
 
-- **Require a terminal and nothing else.** This is the simplest option. It drops
-  Claude Code's variable as a stand-in for a terminal and asks for the code
-  and the passphrase. It stops every shell form this design stops. We didn't
-  choose this because nobody could approve in the conversation or from a phone,
-  which is what the change is for. It's still the way to approve on a host with
-  no prompt.
-- **Ask for the code without a passphrase.** The person would have nothing to set
-  up or remember. We didn't choose this because an agent can read the code from a
-  terminal and type it back, so the code alone doesn't show that a person
-  answered.
-- **Ask for the computer's password.** We didn't choose this because some machines
-  let the user run `sudo` without one, and an agent there would pass the check.
+- **Use the host's permission prompt as the approval.** This is what the live tests
+  covered, and it needs no form. We didn't choose this because "Yes" is selected by
+  default, so one stray Enter approves. wfctl also can't see a rejection there, so
+  a rejected request could come back after a restart.
+- **Require a terminal and nothing else.** This stops every shell form this design
+  stops. We didn't choose this because nobody could approve in the conversation or
+  from a phone, which is what the change is for.
+- **Add a passphrase to the terminal option.** An earlier draft did this to stop
+  E26. We didn't choose this because an agent can reach each step that sets,
+  replaces, or finds the passphrase, and two corrections still left gaps. The
+  maintainer dropped it on 2027-01-01.
+- **Approve through a separate service, account, or computer.** That could protect
+  against deliberate forgery, which #1418 leaves to #658. We didn't choose this
+  because it adds something to run and maintain for a risk outside this issue.
 - **Install the approval tool in each project,** as `install-modes` does for
   wfctl's hooks. We didn't choose this because a branch can edit its project's
   settings and point the tool at its own copy. The cost is that one entry applies
-  to every repository on the account. The hook acts only on wfctl's approval tool,
-  so it does nothing anywhere else.
+  to every repository on the account.
 - **Add the approval tool and leave the commands alone.** We didn't choose this
-  because the agent can run the same action from a shell, so the prompt protects
+  because the agent can run the same action from a shell, so the form protects
   nothing.
 - **Save an approval that a later command uses.** The commands would change less.
   We didn't choose this because a saved approval can go stale, be used twice, or
@@ -290,9 +274,9 @@ accepting this record.
   that 16 of its saved commands write the review settings file without running
   wfctl.
 - **Read the answer from Claude Code's question dialog.** It can offer choices
-  with no default "Yes", and it shows a rejection. We didn't choose this because
-  the call has a field that carries answers, which the agent can fill in, and
-  nobody has tested it.
+  with no default "Yes". We didn't choose this because the agent makes that call,
+  and the call has a field that carries answers, which the agent can fill in. In
+  this design, wfctl sends the form and gets the answer.
 - **Take the approval from a GitHub comment.** We didn't choose this because
   agents post with the maintainer's token, so an agent's comment looks like the
   maintainer's (#1086).
@@ -307,12 +291,21 @@ accepting this record.
 | --- | --- | --- | --- |
 | Review sign-off | One head commit and the unreviewed commits up to it, on one branch, for every group or for the first group alone | The PR check in the guard, the `review` check, and `wfctl review start`, since a full sign-off also gives each group new rounds | The PR waits. Another review group with rounds left can run |
 | More rounds, or a new delivery | One addition to one issue's delivery, with its number of rounds | `wfctl review start` | Reviews past the cap wait. Other groups can run |
-| Record acceptance, or retiring an accepted record | The exact text and drawing of each record named, and any record it supersedes | `wfctl arch context`, the PR check in the guard, and the `review` check | Steps that build on the record wait. Research and other records can continue |
+| Record acceptance, or retiring, renaming, or deleting an accepted record | The exact text and drawing of each record named, and any record it supersedes | `wfctl arch context`, the PR check in the guard, and the `review` check | Steps that build on the record wait. Research and other records can continue |
 | Import approval | One digest of the additions, at one commit | The `review` check | Only the merge waits |
 | Review settings | One exact change, for one clone or branch | `wfctl review start` | Reviews keep running with the current settings |
 | Auto-approve on | One branch, or the throwaway repositories of one live scenario run | Every command and hook that reads the mode, through one shared function. That includes `wfctl status`, the Stop hook, and `wfctl arch agent-accept` | Nothing waits, and the run stays attended |
 | Live scenario verdict | One answer, for one check in one attempt | The scenario runner | Only that check reads "review pending" |
-| The first passphrase, on an account with the approval tool | One saved hash | The terminal approval | Approvals in a terminal wait. The conversation still works |
+
+How a reader uses receipts depends on the kind of value:
+
+**One current value,** such as auto-approve, a review setting, a record's status, or
+a sign-off. Only the newest receipt counts. Turning a value off writes a receipt
+too, whether a person does it or wfctl does, as at the plan-review cap. As a
+result, putting an old value back doesn't bring its old approval back.
+
+**Rounds,** which add up. Each addition has its own receipt, and the total has to
+match every addition that nobody took back.
 
 What a receipt is tied to depends on the action:
 
@@ -320,14 +313,16 @@ What a receipt is tied to depends on the action:
   names the branch's ID, so a new branch with the same name can't use it. Git
   keeps that ID in the clone, so only wfctl on that machine checks it.
 - **Sign-offs, record acceptances, and import approvals** name a commit, a record's
-  text, or a digest. CI can check those, and needs no branch ID.
-- **Rounds** belong to an issue, so every branch that names the issue can use them.
-  Each addition has its own receipt, and the total has to match all of them.
+  text, or a digest, and CI can check those. A sign-off's receipt also names the
+  branch's ID. `wfctl review start` checks it before it gives the branch new rounds,
+  and CI ignores it.
+- **Added rounds** belong to an issue, so every branch that names the issue can use
+  them.
 
 If the newest receipt names a review setting that's missing, `wfctl review start`
-stops and asks. If a branch gives a record that `main` lists as accepted any other
-status, the guard's PR check and the `review` check refuse it until a receipt
-covers the change.
+stops and asks. If a branch deletes, renames, or gives any other status to a record
+that `main` lists as accepted, the guard's PR check and the `review` check refuse
+it until a receipt covers the change.
 
 An unattended run stops when its next step is one that waits. Otherwise, it goes
 on. Auto-approve never answers a request.
@@ -342,15 +337,15 @@ from git.
 
 A live scenario run that uses auto-approve needs one approval before it starts.
 Currently, a yes in chat starts the run, and the runner turns the mode on in each
-throwaway repository. This design refuses that command, so the run asks first. One
-approval covers every session in the run. Its receipt names the folder that holds
-the run's repositories, so it turns the mode on nowhere else. A run without
-auto-approve still starts on a yes in chat.
+throwaway repository. This design refuses that command, so the run asks first. The
+receipt names the run's ID, its new and empty folder, and the number of sessions
+the person saw. It stops counting when the run ends. A run without auto-approve
+still starts on a yes in chat.
 
 ### How a request reads
 
-wfctl writes the text, and the hook refuses a call that changes it. The first
-line says what happens, and the next lines say what the person gives up:
+wfctl writes the text. The first line says what happens, and the next lines say
+what the person gives up:
 
 ```
 Sign off on 4 unreviewed commits on 1418-conversation-approvals, through 3353084d.
@@ -361,28 +356,39 @@ To read the commits: git log --oneline 9b1c77e2..3353084d
 The agent recommends approving: "The last round was clean, and these only fix wording."
 
 Request 7. You can take this back until the PR merges.
+
+( ) Approve    ( ) Reject
 ```
 
 The recommendation is saved apart from the receipt, so it never counts as an
 approval. It's the only part the agent writes, so wfctl keeps it to one line of at
-most 200 characters, labels it as the agent's, and puts it after the effect. wfctl
-also removes line breaks and control characters from it and from every name it
-prints.
+most 120 characters, labels it as the agent's, and puts it after the effect. wfctl
+also removes line breaks, control characters, and hidden formatting characters, and
+joins repeated spaces, in the recommendation and in every name it prints.
 
 A request has to fit on one screen. If a list of records is too long, wfctl saves
 more than one request.
 
-wfctl does four things about approval by habit:
+wfctl does three things about approval by accident or by habit:
 
-1. Each request is shown alone, with its own answer.
-2. The text opens with the effect, not with a command.
-3. Anyone can take back a sign-off, added rounds, an import approval, auto-approve,
-   or a scenario verdict without asking, since that only restores a protection. The
-   newest receipt then says it was withdrawn. Removing a review setting or an
-   accepted record can weaken a protection, so each one needs its own request.
-4. If a live test shows it works from a phone, a second step asks the person to
-   choose approve or reject, with neither selected. The test decides only
-   whether this step ships.
+1. Nothing is selected when the form opens, and the form can't be sent without a
+   choice. Enter alone approves nothing.
+2. Each request is shown alone, with its own answer.
+3. The text opens with the effect, not with a command.
+
+In Claude Code, the host's own prompt comes before the form, because that prompt is
+what the live tests showed to work in auto mode. A yes there only opens the form.
+We don't know yet whether the form alone would be enough, so a live test tries
+both. The maintainer then decides whether one step is enough.
+
+Anyone can take back a sign-off, added rounds, an import approval, auto-approve, or
+a scenario "pass" without asking, since that only restores a protection. Removing a
+review setting or an accepted record can weaken a protection, and removing a "fail"
+hides a result, so each of those needs its own request.
+
+A sign-off that's taken back can leave a passing `review` check on GitHub, because
+the check ran before the change. wfctl sends the change to GitHub and starts the
+check again. Until both work, it says that the PR can still merge.
 
 ### Pending, rejected, and stale requests
 
@@ -394,30 +400,53 @@ same rule for ordinary questions.
 A chat reply never approves a request. If the person types "yes" in chat, the
 agent shows the request again.
 
-Claude Code's documentation describes no hook that reports a rejected prompt.
-After a "No", nothing has run and the request is still pending. The agent then
-records that the person said no, marked as the agent's report. This is safe
-because a rejection releases nothing. From then on, the hook refuses that request,
-so a restarted session can't show it again. The step stays blocked, and the agent
-saves a new request only if the action changes or the person asks for it.
+What happens next depends on how the form comes back:
+
+1. **Approved.** wfctl checks the request again, acts once, and saves the receipt.
+2. **Rejected.** wfctl saves the rejection itself and never shows that request
+   again. The step stays blocked. A new request for the same action says that the
+   person rejected it before, and when.
+3. **Closed, timed out, or lost in a restart.** The request stays pending. The next
+   time it's shown, it says when the person last saw it and that they didn't
+   answer.
 
 If the commit, the record, or the settings change, the request is stale. A request
-also expires after seven days, and a terminal code expires after ten minutes or
-when its command ends. wfctl refuses a stale or expired request and saves a new
-one for the person to answer. One request can name several records (#1073). If
+also expires after seven days. wfctl refuses a stale or expired request and saves a
+new one for the person to answer. One request can name several records (#1073). If
 any of them changed or fails a check, wfctl accepts none.
 
 ### What each host can do
 
-| | Claude Code | Codex | Bob Shell |
-| --- | --- | --- | --- |
-| Asks a person about one marked tool | Yes, in two live tests | A tool can be set to prompt, and the prompt can go to an AI reviewer. Not tested | We found no setting |
-| Shows the full request | Yes, in a wide window. A narrow window and a phone aren't tested | Only the first three arguments, each cut short, from its source | Not known |
-| Approve from a phone | Yes, in one live test | Not known | Not known |
-| What wfctl does | Uses the approval tool | Refuses, and sends the person to their own terminal | Refuses, and sends the person to their own terminal |
+Only Claude Code's own prompt has been tested with a person. Everything else in
+this table comes from documentation or from the installed program.
 
-Any other host gets the terminal too. If a host is later shown to always reach a
-person, it can use the approval tool with no change to the protected actions.
+| | Claude Code 2.1.358 | Codex 0.173.0 | Bob Shell 2.2.0 |
+| --- | --- | --- | --- |
+| Shows a tool's form | Documented. Not tested | Its settings name these forms, and the feature is on. Not tested | The installed program draws one, with decline and cancel buttons. Not tested |
+| Always asks before one marked tool | Yes, in two live tests | A tool can be set to `prompt`. Not tested | A group of tools can be made to ask even with auto-approve on, such as all MCP tools. Not tested |
+| What could answer without the person | A hook that the user installed | Its AI reviewer answers some prompts. We don't know whether it can answer a form | We found nothing |
+| Approve from a phone | The prompt worked in one live test. The form isn't tested | Not known | Not known |
+| What wfctl does until its live test passes | The request waits for the terminal | The same | The same |
+
+Bob Shell 2.2.0 changes an assumption in #1418, which found no setting that forces
+a prompt.
+
+### On a host with no tested form
+
+The request stays pending, and nothing runs. The person has two ways to answer it:
+
+1. **From a tested host.** Requests are saved with the clone, so a session in any
+   tested host can show one that another host's agent saved.
+2. **In their own terminal.** The protected command shows the same request and waits
+   for the person to type `approve 7` or `reject 7`. It refuses in an agent's
+   shell.
+
+We recommend keeping the terminal, because it works with no agent host running and
+needs nothing installed. Its limit is E26. An agent that opens a new terminal and
+types the answer gets past it, though one that only retries a refused command
+doesn't. Without the terminal, a person whose hosts all fail the live test couldn't
+approve anything. The maintainer decides, since their direction on 2027-01-01 was
+that an agent shouldn't be able to approve by typing a code.
 
 ### Which guard rules can go
 
@@ -427,7 +456,7 @@ built and the evidence in its row exists.
 | Guard rule | What replaces it | Evidence needed first |
 | --- | --- | --- |
 | Reading a command for `arch accept`, `review sign-off`, `review authorize`, and `arch approve-imports` | Each command refuses in an agent's shell, and later readers check the receipt | A test for each form under "Must keep catching", the 188 saved commands run against a stand-in, and a set of commands nobody has seen |
-| Checking the permission mode and the `ask` rule for those four | The hook in front of the approval tool | A live test in each mode, with the hook installed and with it missing |
+| Checking the permission mode and the `ask` rule for those four | The form, which needs the person's choice in every mode | A live test in each mode |
 | Reading a command for a `wfctl config review` change | The command refuses in an agent's shell | The same as the first row, for this command |
 | Refusing a shell write to the review settings file | `wfctl review start` stops at a change with no receipt | A test that writes the file from a script and from the agent's file tool |
 | The four `ask` rules for `wfctl auto-approve on` | The command refuses in an agent's shell, and every reader of the mode checks the receipt | A test that runs the command from an agent's shell, and one that writes the mode file by hand and then runs each reader |
@@ -461,6 +490,7 @@ record governs it.
 | Record | What happens to it |
 | --- | --- |
 | `prompt-approves-person-commands` | Superseded in part 1 of the work, by a record that keeps its rules for `arch accept` and `arch approve-imports` until they move |
+| `amended-record-needs-new-accept` | Superseded in part 2, by a record that keeps its `amended` rules. A status or a `Log` line written by hand, a drawing edited alone, and a deleted record, which it accepts today, no longer count without a receipt |
 | `local-review-overrides` | Superseded when the review settings move, by a record that keeps where the override is saved |
 | `auto-approve-grant-asks-first` | Superseded when auto-approve moves. #849 closes then |
 | `maintainer-signs-unreviewed-commits` | Stays. Only the maintainer accepts unreviewed commits, and this record changes how they do it |
@@ -490,7 +520,6 @@ is still a draft.
 | Record acceptance | No. The PR diff shows it | The maintainer, when they review the PR |
 | Auto-approve on | No. Every commit still needs a review or a sign-off | The maintainer, by accepting this record |
 | Live scenario verdict | No. The report shows each verdict and its receipt | The maintainer, when they read the report |
-| The passphrase | Not asked yet, since this design added it on 2027-01-01 | The maintainer, by accepting this record |
 
 To leave room for #658, a receipt names the approval type, the review group, the
 repository, the branch, the full commit, and `main`'s commit, and it has space for
@@ -499,38 +528,35 @@ reads review notes skips it, so a receipt never counts as a review.
 
 ### What still needs a live test
 
-The decision depends on the first one. If it fails, nothing ties the hook's check
-to the call, so the work stops and only the terminal option is left. The others
-can change details. Each test needs the maintainer's approval first.
+The decision depends on the first one. A host that fails it can't use the form, and
+if every host fails it, only the terminal is left. Each test needs the maintainer's
+approval first.
 
-1. The hook and the tool see the same ID for a call, and the tool can tell that
-   Claude Code started it. After a "No", the same call sent from a shell refuses.
-2. The longest request, in a narrow terminal and on a phone.
-3. Rejecting from a phone, and whether a hook sees it.
-4. A pending request across a restart and a compacted conversation.
-5. The second step in "How a request reads", on a desktop and a phone.
-6. `acceptEdits` and `bypassPermissions` modes, which only the documentation
-   covers, and `plan` mode, which we have no evidence for. Until a mode is tested,
-   the hook refuses there.
-7. The passphrase, in a terminal that an agent can read and type into.
-8. macOS.
+1. In each host, the form reaches a person with nothing selected, Enter alone sends
+   nothing, and wfctl can tell approve, reject, and close apart. In Claude Code,
+   this covers each permission mode, and the form both with and without the host's
+   own prompt before it.
+2. Reading, approving, and rejecting from a phone.
+3. Whether Codex's AI reviewer can answer the form, and what happens when its
+   approvals are set to `never`.
+4. The longest request, in a narrow terminal and on a phone, including a
+   recommendation that wraps.
+5. A form left open for hours. Claude Code's documentation says some dialogs sent
+   to a phone expire after five minutes.
+6. A pending request across a restart and a compacted conversation.
+7. macOS.
 
 ### What changes for the person
 
-- To approve in a terminal, the person first sets a passphrase, once on each
-  machine. It shouldn't be one they use elsewhere. Setting or changing it takes a
-  terminal and refuses in an agent's shell. When a refusal reaches an agent, it
-  tells the agent to ask the person and prints no command.
-- wfctl saves only a salted hash that's slow to guess, such as `scrypt`, in a file
-  outside the repository that only the user can read. Three wrong tries end the
-  command.
+- The person adds the approval tool to their own settings, once for each host on
+  each machine. wfctl shows the change and asks first, and one command removes it.
+  Without the tool, requests wait for the terminal.
 - An approval typed after `!` in Claude Code refuses, since that shell carries
   the agent's marker. The person approves the request instead.
 - A terminal that an agent opened can carry the marker too. The command refuses
   there and says to open another one.
-- The person adds the approval tool and its hook to their own Claude Code settings,
-  once on each machine. wfctl shows the change and asks first, and one command
-  removes both.
+- When a refusal reaches an agent, it names the request command and tells the agent
+  to ask the person. It doesn't say how to approve in a terminal.
 - Overrides, added rounds, and auto-approve grants from before the change have no
   receipt, so wfctl asks for each one again. Records already on `main` aren't
   checked. A PR open at the time needs a new sign-off if it relied on one.
@@ -550,7 +576,7 @@ this order. The current guard rules stay on until the last one.
 1. The live tests above, then the request, the approval tool, and the receipt,
    used for review sign-offs only. This part includes the `review` job's check of
    the receipt for a sign-off, so it tests the path from the request to the last
-   reader.
+   reader. Claude Code comes first, then Codex and Bob Shell as each one passes.
 2. Record acceptance, rounds and deliveries, and import approvals, with their
    receipt checks in the `review` job.
 3. Review settings and auto-approve, including the approval for a live scenario
@@ -559,9 +585,8 @@ this order. The current guard rules stay on until the last one.
 4. Live scenario verdicts, once #1245's runner merges.
 5. #1128 removes the guard rules, one row at a time.
 
-If part 1 shows that Claude Code doesn't always ask, or that the tool can't tie an
-answer to its call, stop there. The terminal option under Considered is what's
-left.
+If part 1 shows that the form doesn't reach a person in any host, stop there and
+bring the result to the maintainer.
 
 ## Log
 
