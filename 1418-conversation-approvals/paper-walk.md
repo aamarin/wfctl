@@ -10,7 +10,7 @@ The guard reads a command's text, so each new form needs a new rule. The design 
 
 1. **The agent's marker.** Claude Code, Codex, and Bob Shell set a variable in the shells they start. A child process inherits it, whether it comes from a script, a pipe, `eval`, `xargs`, or another program. If it's set, the command refuses.
 2. **The terminal.** If a program drops the marker, there's still no terminal, so the command refuses.
-3. **The typed code.** If there's a terminal and no marker, the command waits for a code that a person types.
+3. **The code and the passphrase.** If there's a terminal and no marker, the command waits for the code it printed and a passphrase that only the person knows. In this file, "waits for its code" means both.
 
 ## Results
 
@@ -57,7 +57,7 @@ No command runs, so none can refuse. Instead, each later reader compares the val
 ## What still runs
 
 1. **An older copy of wfctl that the guard can't see.** It believes its own files on this machine, so an agent could get more review rounds, fewer stops, or a smaller review. The `review` check still wouldn't count its sign-offs, import approvals, or accepted records.
-2. **Deliberate forgery.** An agent that writes a matching receipt, or reads the code and types it back, gets past the design. #658 plans to cover three of the seven approvals, and the record's "Remaining risks" says who owns the rest.
+2. **Deliberate forgery.** An agent that writes a matching receipt, or learns or replaces the passphrase, gets past the design. Reading the code and typing it back isn't enough. #658 plans to cover three of the seven approvals, and the record's "Remaining risks" says who owns the rest.
 
 ## What this walk assumes
 

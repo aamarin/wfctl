@@ -74,5 +74,5 @@ Out: the other six decisions, which follow in the order the record gives.
 
 ## Open Questions
 
-1. The maintainer decides what happens on a host with no reliable prompt. We recommend sending the person to their own terminal, and the record is written that way.
+1. On 2027-01-01 the maintainer approved a short code in the person's own terminal for hosts with no reliable prompt, as long as an agent can't approve by submitting the code itself. A code alone doesn't meet that, so the design adds a passphrase. The maintainer decides whether that setup is acceptable.
 2. The maintainer accepts or rejects the record, including the risks under its "Accepts" heading.
