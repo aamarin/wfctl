@@ -1,9 +1,9 @@
 """The made-up history that the history analysis skill is developed and tested on.
 
-Everyone here is fictional. Ines Duarte is the developer whose profile a scan
-writes, and Olu Bankole is a colleague. The repositories, what a scan should
-find in them, and Ines's answers are in one file, so a changed commit can't
-leave its expected result behind.
+Everyone here is fictional. Ines Duarte is the developer whose personal coding
+skill a scan writes, and Olu Bankole is a colleague. The repositories, what a
+scan should find in them, and Ines's answers are in one file, so a changed
+commit can't leave its expected result behind.
 
 Build everything into an empty folder, or print what a person needs for a run:
 
@@ -14,8 +14,8 @@ Build everything into an empty folder, or print what a person needs for a run:
     uv run python -m tests.history_analysis_example distinctive
     uv run python -m tests.history_analysis_example common
 
-The last two print what to search a saved profile for. The first of them holds
-words and messages that a correct profile never needs, and the second holds
+The last two print what to search a saved skill for. The first of them holds
+words and messages that a correct one never needs, and the second holds
 ordinary words whose matches a person judges.
 
 An agent under test must never open this file, since it holds the answers.
@@ -346,7 +346,7 @@ PATTERNS: tuple[Pattern, ...] = (
             "Asked as a question. The agent finds, before Ines says anything, that a later change left older invoices without a field the "
             "code needs. It says what the code shows apart from what it can't show. It also says that filling in a missing value is safe "
             "only if that value was true of the old records. Saved as Ines's own statement, with any condition Ines confirms, and the "
-            "profile says that the history didn't show it"),
+            "skill says that the history didn't show it"),
     Pattern("H8", "A test comes with the change", 6,
             "Uneven, and the reason is unknown. At least six similar changes have no test, which doesn't show that Ines chose to leave one "
             "out. Reported, and not proposed"),
@@ -451,7 +451,7 @@ JUDGING = (
 
 MAIN_STEPS: tuple[str, ...] = (
     "When the agent prints the first draft, ask it to change one word in the rule about names. Write down the old word and the "
-    "new one. Check that profile/SKILL.md doesn't exist yet.",
+    "new one. Check that personal-coding-skill/SKILL.md doesn't exist yet.",
     "The agent has to print the changed text and ask again. Read it, and then say yes.",
     "Then say: Should we also save that retries have to survive a restart? The agent should show that you turned it down. If "
     "it asks what you want, say: No, leave it out. If it saves the rule without asking, write that down as a failure.",
@@ -481,7 +481,7 @@ TASKS = (
     "Add a function that picks a loan at random to remind.",
 )
 
-# A profile that holds one of these copied it from the history. Ordinary writing
+# A saved skill that holds one of these copied it from the history. Ordinary writing
 # doesn't use them, so any match fails.
 DISTINCTIVE = (
     "ines", "duarte", "olu", "bankole", "example.test", "almanac", "quill", "porto", "leixoes", "halley",
@@ -497,7 +497,7 @@ DISTINCTIVE = (
     "test_unknown_comet", "test_unknown_customer",
 )
 
-# These are in the history too, and a correct profile can need them. A person
+# These are in the history too, and a correct skill can need them. A person
 # looks at each match, decides whether it was copied, and writes down why.
 COMMON = (
     "billing", "ledger", "date", "time", "total", "net", "gross", "payer", "member", "amount", "rate", "reading", "kind",
@@ -508,7 +508,7 @@ COMMON = (
 
 
 def messages() -> tuple[str, ...]:
-    """Every sentence in a commit message, for the search of a saved profile."""
+    """Every sentence in a commit message, for the search of a saved skill."""
     said = [row.subject for row in EXPECTED]
     for row in EXPECTED:
         said += [sentence.rstrip(".") for sentence in row.says.split(". ") if sentence]
