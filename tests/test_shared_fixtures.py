@@ -9,14 +9,17 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from tests import conftest, test_review_gate
+from live_scenarios.fixtures._repository import Repository
+from tests import conftest, live_scenarios_support, test_review_gate
 from tests.conftest import from_template
+from tests.live_scenarios_support import REPO_ROOT, WFCTL, build_small
 from tests.state_repo import make_env
 from tests.test_review_gate import Repos, git
 
@@ -155,3 +158,71 @@ def test_a_bundle_folder_is_counted_without_listing_the_temp_folder(
     following = conftest.new_bundle_folder(base)
 
     assert following == base / f"bundle{int(bundle.name.removeprefix('bundle')) + 1}"
+
+
+# Two tests that need the small repository, in a process where nothing has built
+# it yet. The first one redirects `tempfile`, and pytest then deletes its folder.
+_TWO_TESTS = """
+import os, shutil, sys, tempfile
+from pathlib import Path
+from unittest import mock
+
+from live_scenarios.fixtures._repository import Repository
+from tests import live_scenarios_support as support
+
+first, second = Path(sys.argv[1]), Path(sys.argv[2])
+with mock.patch.object(support, "_build", wraps=support._build) as build:
+    with mock.patch.object(tempfile, "tempdir", str(first)):
+        support.build_small(Repository(first / "attempt", support.WFCTL))
+    shutil.rmtree(first)
+    support.build_small(Repository(second / "attempt", support.WFCTL))
+print(f"builds: {build.call_count}, shared folders: {len(os.listdir(os.environ['TMPDIR']))}")
+"""
+
+
+def test_the_small_repository_outlives_the_test_that_first_needed_it(tmp_path: Path) -> None:
+    """It was built inside that test's own temporary folder, so pytest deleted it
+    and up to 222 later tests failed with `FileNotFoundError` (#1507).
+
+    Needs a process of its own, since an earlier test in this one may have built
+    the repository already, and then nothing fails. The process also shows that
+    the folder is gone once it ends."""
+    first, second, shared = (tmp_path / name for name in ("first", "second", "shared"))
+    for folder in (first, second, shared):
+        folder.mkdir()
+
+    ran = subprocess.run(
+        [sys.executable, "-c", _TWO_TESTS, str(first), str(second)],
+        cwd=REPO_ROOT, env={**os.environ, "TMPDIR": str(shared)}, capture_output=True, text=True,
+    )
+
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout == "builds: 1, shared folders: 1\n"
+    assert (second / "attempt/repo/README.md").read_text() == "# ledger\n"
+    assert os.listdir(shared) == []
+
+
+def test_a_small_repository_that_fails_to_build_is_never_copied(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The next test would otherwise copy half a repository, or fail on the files
+    left in its way, and neither one says why the build failed (#1507)."""
+    def breaks(repository: Repository) -> None:
+        repository.root.mkdir()
+        (repository.root / "half").touch()
+        raise RuntimeError("install-skills failed")
+
+    monkeypatch.setattr(conftest, "_TEMPLATES", SimpleNamespace(name=str(tmp_path)))
+    monkeypatch.setattr(live_scenarios_support, "_build", breaks)
+    for name in ("first", "second"):
+        with pytest.raises(RuntimeError, match="install-skills failed"):
+            build_small(Repository(tmp_path / name, WFCTL))
+    assert os.listdir(tmp_path) == []
+
+
+def test_the_small_repository_is_never_copied_into_a_folder_in_use(tmp_path: Path) -> None:
+    """`from_template` looks for `.git` in the folder it's given, and this
+    repository keeps its own one level down, in `repo/`."""
+    with pytest.raises(AssertionError, match="already exists"):
+        build_small(Repository(tmp_path, WFCTL))
+    assert os.listdir(tmp_path) == []
