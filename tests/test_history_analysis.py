@@ -701,7 +701,7 @@ class Copies:
 
     def make(self) -> None:
         """Without `-e`, since a pasted block keeps going after a command fails."""
-        subprocess.run(["bash", "-c", self._make], env=os.environ | {"HOME": str(self.home)}, check=True)
+        self.run(self._make)
 
     def match(self, private: str = "~/coding-skill/private") -> bool:
         return self.run(self._check.replace("~/coding-skill/private", private)) == "OK to start\n"
@@ -724,25 +724,22 @@ def test_the_guides_copies_can_be_checked_and_made_again(tmp_path: Path) -> None
     assert copy.read_bytes() == saved.read_bytes()
 
 
-def test_copies_made_from_a_wrong_path_do_not_pass_the_check(tmp_path: Path) -> None:
-    """With a mistyped scan folder, the third command failed and the fourth still
-    ran. Both copies were then empty, so they matched, and the check passed."""
-    copies = Copies(tmp_path)
-    with pytest.raises(subprocess.CalledProcessError):
-        copies.make()
-    assert not copies.match()
-
-
-def test_a_revision_copied_over_the_old_copies_does_not_pass_the_check(tmp_path: Path) -> None:
-    """A developer can forget to delete the old copies first. Joining all four
-    commands with `&&` stopped at the first one, which left two old copies that
-    matched, so the check passed on the old text."""
+@pytest.mark.parametrize("old", [False, True], ids=["no old copies", "old copies"])
+@pytest.mark.parametrize("found", [True, False], ids=["right path", "wrong path"])
+def test_the_check_passes_only_after_fresh_copies_from_the_right_path(tmp_path: Path, old: bool, found: bool) -> None:
+    """Two mistakes are easy: mistyping the scan's folder, and not deleting the
+    old copies. Each fix for one let the other through. With no `&&`, a wrong path
+    left two empty copies that matched. With one, it left the old copies, which
+    matched too."""
     saved = _saves(tmp_path)
     copies = Copies(tmp_path)
+    if old:
+        copies.make()
+        saved.write_text(saved.read_text(encoding="utf-8") + "\nA revision.\n", encoding="utf-8")
+    if not found:
+        saved.parent.rename(saved.parent.with_name("elsewhere"))
     copies.make()
-    saved.write_text(saved.read_text(encoding="utf-8") + "\nA revision.\n", encoding="utf-8")
-    copies.make()
-    assert not copies.match()
+    assert copies.match() == (found and not old)
 
 
 @pytest.mark.parametrize(
