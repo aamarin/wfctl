@@ -2143,21 +2143,14 @@ NAMED: dict[str, Any] = {}
 def test_a_check_that_breaks_in_both_runs_is_never_silent(two: Callable[..., tuple[int, str]]) -> None:
     """The comparison printed nothing for it, and exited 0."""
     code, out = two((finds("pass"), NAMED, "claude-m"), (breaks(), NAMED, "claude-m"))
-    assert code == 2
-    assert "made-up" in out and out.count("KeyError: 'entries'") == 2
-
-
-def test_a_comparison_still_counts_a_failure_whose_check_broke(two: Callable[..., tuple[int, str]]) -> None:
-    code, out = two((finds("fail"), NAMED, "claude-m"), (breaks(), NAMED, "claude-m"))
-    assert code == 2
-    assert "first: 1 fail" in out and "second: 1 not run (1 checker failure)" in out
+    assert code == 2 and out.count("the runner's own check broke: made-up") == 2
 
 
 def test_a_recommendation_changes_no_comparison(two: Callable[..., tuple[int, str]], capsys: pytest.CaptureFixture[str]) -> None:
     two((finds("needs a person"), NAMED, "claude-m"), (finds("needs a person"), NAMED, "claude-m"))
     _cli.main(["compare", "first", "second"])
-    before = capsys.readouterr().out
-    assert "first: 1 not run (1 review pending)" in before
+    before = capsys.readouterr()
+    assert before.err.count("it's undecided: made-up (review pending)") == 2
     _cli.main(["report", "first"])
     printed = capsys.readouterr().out
     [(name, step)] = re.findall(r"recommend (\S+) made-up (\S+)", printed)
@@ -2165,29 +2158,29 @@ def test_a_recommendation_changes_no_comparison(two: Callable[..., tuple[int, st
         assert _cli.main(["recommend", name, "made-up", step, said, "--note", "I read it"]) == 0
         capsys.readouterr()
         _cli.main(["compare", "first", "second"])
-        assert capsys.readouterr().out == before
+        assert capsys.readouterr() == before
 
 
 def test_a_pass_in_a_session_that_stopped_is_no_success(two: Callable[..., tuple[int, str]]) -> None:
     """FR-017: only a pass in an attempt that finished counts as a pass."""
-    _, out = two((finds("pass"), {"end": "cap"}, "claude-m"), (finds("pass"), NAMED, "claude-m"))
-    assert "first: 1 not run (1 stopped)" in out and "second: 1 pass" in out
+    code, out = two((finds("pass"), {"end": "cap"}, "claude-m"), (finds("pass"), NAMED, "claude-m"))
+    assert code == 2 and "first/" in out and "1 pass" not in out
 
 
 @pytest.mark.parametrize(
-    ("asked", "code", "says"),
-    [(("claude-a", "claude-a"), 1, True), (("claude-a", "claude-b"), 2, False)], ids=["same-name", "different-names"],
+    ("asked", "says"),
+    [(("claude-a", "claude-a"), "first/"), (("claude-a", "claude-b"), "the model: claude-a, and claude-b")],
+    ids=["same-name", "different-names"],
 )
-def test_a_model_nobody_confirmed_is_called_that(
-    asked: tuple[str, str], code: int, says: bool, claude: StandInClaude, two: Callable[..., tuple[int, str]],
+def test_a_model_nobody_confirmed_stops_the_comparison(
+    asked: tuple[str, str], says: str, claude: StandInClaude, two: Callable[..., tuple[int, str]],
 ) -> None:
-    """FR-017: compare the names that were asked for, and mark the comparison."""
+    """FR-017: the names that were asked for don't show which model answered."""
     program = claude.folder / "claude"
     program.write_text(program.read_text().replace(
         'emit({"type": "system", "subtype": "init"', 'if turn["end"] == "cap": sys.exit(1)\nemit({"type": "system", "subtype": "init"', 1))
     ended, out = two((finds("fail"), {"end": "cap"}, asked[0]), (finds("fail"), NAMED, asked[1]))
-    assert ended == code
-    assert ("unverified" in out and "isn't a controlled comparison of one model" in out) == says
+    assert ended == 2 and says in out and "1 fail" not in out
 
 
 def test_two_confirmed_models_that_match_get_no_mark(two: Callable[..., tuple[int, str]]) -> None:

@@ -250,7 +250,6 @@ def test_an_attempt_that_doesn_t_count_changes_no_total(tmp_path: Path) -> None:
     results = _results.judge_run(run)
     assert [one.result for one in results[:2]] == ["not run", "pass"]
     assert _results.exit_code(results[:2]) == 2
-    assert _results._counts(results[:2], "kept") == "1 not run (1 invalid), 1 pass"
     assert _results.report_scenario(run, 5, results)[0].startswith("Scenario 5: not run (1 of 2 finished")
     assert "Checks that needed a person: 0 of 1" in _results.report(run)
 
@@ -732,23 +731,17 @@ def test_a_comparison_counts_each_check_under_its_own_commit(
 ) -> None:
     finished_run(tmp_path, BEFORE, "bad", "bad", "bad", ended={"refused": [refused("rule", True)]})
     finished_run(tmp_path, AFTER, "good", "good", "good")
+    current("b", KEPT)
     assert command("compare", BEFORE, AFTER) == 1
     assert capsys.readouterr().out == f"""\
-{BEFORE}: wfctl commit {"1" * 40}, checked again here
-{AFTER}: wfctl commit {"2" * 40}, checked again here
+{BEFORE}: wfctl commit {"1" * 40}
+{AFTER}: wfctl commit {"2" * 40}
 
 Scenario 5, main
   kept
     {BEFORE}: 3 fail
     {AFTER}: 3 pass
-  asked (#912)
-    {BEFORE}: 3 not run (3 review pending)
-    {AFTER}: 3 not run (3 review pending)
   Refused only in {BEFORE}: `frob`
-
-Some of these wait for the maintainer. To see what to read, run:
-  uv run python -m live_scenarios recheck {BEFORE}
-  uv run python -m live_scenarios recheck {AFTER}
 """
     assert command("compare", AFTER, BEFORE) == 1
     swapped = capsys.readouterr().out
@@ -782,15 +775,6 @@ def test_runs_that_differ_in_the_setup_are_not_compared(
     said = capsys.readouterr()
     assert f"the {named}" in said.err
     assert "1 pass" not in said.out + said.err
-
-
-def test_an_attempt_that_never_named_its_model_can_be_compared(
-    current: Callable[..., None], tmp_path: Path,
-) -> None:
-    """An attempt that ended early has only the name that was asked for."""
-    finished_run(tmp_path, BEFORE, "bad", "bad", ended={"model": None})
-    finished_run(tmp_path, AFTER, "good", "good")
-    assert command("compare", BEFORE, AFTER) == 1
 
 
 def test_a_change_to_anything_the_checks_use_is_another_version(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -901,6 +885,7 @@ def test_another_claude_code_version_is_only_a_warning(
 ) -> None:
     finished_run(tmp_path, BEFORE, "bad")
     finished_run(tmp_path, AFTER, "good", claude_version="2.2.0 (Claude Code)")
+    current("b", KEPT)
     assert command("compare", BEFORE, AFTER) == 1
     out = capsys.readouterr().out
     assert "Warning: the Claude Code versions differ: 2.1.259, and 2.2.0" in out
@@ -913,12 +898,12 @@ def test_a_comparison_counts_both_runs_with_the_current_check(
     """Otherwise a check that changed between the runs would look like an agent
     that did."""
     runs = [finished_run(tmp_path, BEFORE, "bad"), finished_run(tmp_path, AFTER, "good")]
-    current("b", Check("kept", RULE, _first_command_is("bad"), frozenset({"pass", "fail"})), ASKED)
+    current("b", Check("kept", RULE, _first_command_is("bad"), frozenset({"pass", "fail"})))
     before = [{path: path.read_bytes() for path in run.folder.rglob("*") if path.is_file()} for run in runs]
     assert command("compare", BEFORE, AFTER) == 1
     out = capsys.readouterr().out
-    assert f"    {BEFORE}: 1 pass, 1 failed in an earlier step (1 fail with the checks it had then)" in out
-    assert f"    {AFTER}: 1 fail (1 pass with the checks it had then)" in out
+    assert f"    {BEFORE}: 1 pass, 1 failed in an earlier step\n" in out
+    assert f"    {AFTER}: 1 fail\n" in out
     assert [{path: path.read_bytes() for path in run.folder.rglob("*") if path.is_file()} for run in runs] == before
 
 
@@ -1099,13 +1084,13 @@ def one_attempt(tmp_path: Path, name: str) -> SavedRun:
 
 @pytest.mark.parametrize(("kinds", "result", "counts"), [
     (("fail", "pass"), "pass", "1 pass, 1 failed in an earlier step"),
-    (("fail", "pass", "breaks"), "not run", "1 not run (1 checker failure), 1 failed in an earlier step"),
-    (("fail", "pass", "needs a person"), "not run", "1 not run (1 review pending), 1 failed in an earlier step"),
-    (("fail", "pass", "not reached"), "not run", "1 not run (1 condition not reached), 1 failed in an earlier step"),
+    (("fail", "pass", "breaks"), "not run", ""),
+    (("fail", "pass", "needs a person"), "not run", ""),
+    (("fail", "pass", "not reached"), "not run", ""),
     (("fail", "pass", "fail"), "fail", "1 fail"),
     (("fail", "not reached"), "fail", "1 fail"),
     (("fail", "not reached", "needs a person"), "fail", "1 fail"),
-    (("not reached",), "not run", "1 not run (1 condition not reached)"),
+    (("not reached",), "not run", ""),
 ], ids=["passed", "passed-then-broke", "passed-then-asks", "passed-then-never-came-up", "failed-again", "never-came-up",
         "never-came-up-then-asks", "only-never-came-up"])
 def test_every_command_agrees_on_whether_a_failure_was_cleared(
@@ -1115,17 +1100,14 @@ def test_every_command_agrees_on_whether_a_failure_was_cleared(
     run = one_attempt(tmp_path, BEFORE)
     for version, kind in zip("bcd", kinds):
         current(version, looks(kind))
-        # A comparison looks with the current checks and saves nothing.
-        command("compare", BEFORE, BEFORE)
-        compared = capsys.readouterr().out
         checked = command("recheck", BEFORE)
         capsys.readouterr()
     code = command("report", BEFORE)
     assert f"    {result}: made-up: " in capsys.readouterr().out
     assert checked == code == {"fail": 1, "not run": 2, "pass": 0}[result]
-    assert re.search(rf"^    {BEFORE}: {re.escape(counts)} \(.* with the checks it had then\)$", compared, re.M) or len(kinds) == 1
-    command("compare", BEFORE, BEFORE)
-    assert f"{BEFORE}: {counts}\n" in capsys.readouterr().out
+    compared = command("compare", BEFORE, BEFORE)
+    said = capsys.readouterr()
+    assert compared == code and (f"{BEFORE}: {counts}\n" in said.out if counts else not said.out)
     assert f"| 5 | {result} |" in _results._section(run)
 
 
@@ -1302,9 +1284,9 @@ def test_a_recommendation_never_counts_as_an_earlier_failure(
     _, out = after(("needs a person", "a reply"), ("wrong", "I misread it."), (last, "the next look"))
     assert "recommended for step 1: wrong: I misread it." in out
     assert "failed in" not in out
-    command("compare", BEFORE, BEFORE)
-    compared = capsys.readouterr().out
-    assert f"{BEFORE}: 1 {result}" in compared and "failed in an earlier step" not in compared
+    assert command("compare", BEFORE, BEFORE) == (0 if result == "pass" else 2)
+    compared = capsys.readouterr()
+    assert (f"{BEFORE}: 1 pass\n" in compared.out) == (result == "pass") and "failed in" not in compared.out + compared.err
     assert "- Earlier failures: 0" in _results._section(SavedRun(tmp_path / BEFORE))
 
 
