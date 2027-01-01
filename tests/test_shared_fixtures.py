@@ -218,3 +218,11 @@ def test_a_small_repository_that_fails_to_build_is_never_copied(
         with pytest.raises(RuntimeError, match="install-skills failed"):
             build_small(Repository(tmp_path / name, WFCTL))
     assert os.listdir(tmp_path) == []
+
+
+def test_the_small_repository_is_never_copied_into_a_folder_in_use(tmp_path: Path) -> None:
+    """`from_template` looks for `.git` in the folder it's given, and this
+    repository keeps its own one level down, in `repo/`."""
+    with pytest.raises(AssertionError, match="already exists"):
+        build_small(Repository(tmp_path, WFCTL))
+    assert os.listdir(tmp_path) == []

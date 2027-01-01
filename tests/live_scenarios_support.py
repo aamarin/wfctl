@@ -252,12 +252,16 @@ def build_small(repository: Repository) -> None:
     """The smallest repository a scenario can start from: a plan and an issue.
     It's built once and copied, since `install-skills` is most of a build."""
     if repository.tested_wfctl == WFCTL:
+        assert not repository.root.exists(), f"{repository.root} already exists, and a copy would mix the two"
         from_template(_small, repository.root)
     else:
         _build(repository)
 
 
 def _small(template: Path) -> None:
+    """Git's automatic maintenance stays on here, unlike in the other templates,
+    since the scenario's own code makes the commits. `install-skills` runs after
+    the last one, so maintenance has time to finish before the first copy."""
     _build(Repository(template, WFCTL))
 
 
