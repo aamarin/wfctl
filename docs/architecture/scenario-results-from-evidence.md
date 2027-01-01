@@ -119,3 +119,4 @@ Checking a run again starts no agent session, and the earlier result stays visib
 - 2027-01-01  amended     — #1432: a comparison stops unless today's checks decided every attempt from its complete evidence, and undetected edits to a finding's number or ID are an accepted limit
 - 2027-01-01  amended     — #1432: a failure that only older checks found stops a comparison, and deliberate edits to saved evidence and results are an accepted limit, including by the agent being tested
 - 2027-01-01  amended     — #1432: a known failure doesn't decide an attempt that also waits for the maintainer, and the list of attempts that don't qualify names two more. The runner already applied all of it
+- 2027-01-01  accepted    — approved at the permission prompt · drawing drawings/scenario-results-from-evidence-data-flow.svg sha256:8ea20e9e69d6
