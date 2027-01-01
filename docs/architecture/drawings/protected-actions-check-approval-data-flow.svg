@@ -78,12 +78,14 @@
   <text x="560" y="64" text-anchor="middle" class="threat-code">E10</text>
   <path d="M640,115 H798" class="edge later" marker-end="url(#arrow)"/>
   <text x="719" y="90" text-anchor="middle" class="label">still the one shown</text>
-  <circle cx="680" cy="115" r="11" class="threat-caught"/>
-  <text x="680" y="119" text-anchor="middle" class="threat-code">S1</text>
-  <circle cx="714" cy="115" r="11" class="threat-caught"/>
-  <text x="714" y="119" text-anchor="middle" class="threat-code">S2</text>
-  <circle cx="748" cy="115" r="11" class="threat-caught"/>
-  <text x="748" y="119" text-anchor="middle" class="threat-code">S3</text>
+  <circle cx="662" cy="115" r="11" class="threat-caught"/>
+  <text x="662" y="119" text-anchor="middle" class="threat-code">S1</text>
+  <circle cx="694" cy="115" r="11" class="threat-caught"/>
+  <text x="694" y="119" text-anchor="middle" class="threat-code">S2</text>
+  <circle cx="726" cy="115" r="11" class="threat-caught"/>
+  <text x="726" y="119" text-anchor="middle" class="threat-code">S3</text>
+  <circle cx="758" cy="115" r="11" class="threat-caught"/>
+  <text x="758" y="119" text-anchor="middle" class="threat-code">S8</text>
   <path d="M1155,250 V142" class="edge" marker-end="url(#arrow)"/>
   <text x="1172" y="200" class="label">approves</text>
   <rect x="1145" y="218" width="20" height="20" class="threat-let-through"/>
@@ -115,8 +117,10 @@
   <path d="M640,275 H798" class="edge" marker-end="url(#arrow)"/>
   <text x="719" y="264" text-anchor="middle" class="label">acts once</text>
   <path d="M1155,300 V400 H600 V302" class="edge" marker-end="url(#arrow)"/>
-  <text x="1040" y="391" text-anchor="middle" class="label">types the code at a terminal</text>
-  <circle cx="690" cy="400" r="11" class="threat-accepted"/>
+  <text x="1040" y="391" text-anchor="middle" class="label">types the code and passphrase</text>
+  <circle cx="650" cy="400" r="11" class="threat-accepted"/>
+  <text x="650" y="404" text-anchor="middle" class="threat-code">E17</text>
+  <circle cx="690" cy="400" r="11" class="threat-caught"/>
   <text x="690" y="404" text-anchor="middle" class="threat-code">E12</text>
   <circle cx="730" cy="400" r="11" class="threat-caught"/>
   <text x="730" y="404" text-anchor="middle" class="threat-code">E8</text>
