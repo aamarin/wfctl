@@ -63,7 +63,7 @@
   <rect x="800" y="530" width="170" height="50" rx="6" class="box"/>
   <text x="885" y="560" text-anchor="middle" class="name">receipt</text>
   <rect x="1060" y="160" width="190" height="50" rx="6" class="box"/>
-  <text x="1155" y="190" text-anchor="middle" class="name">approval form</text>
+  <text x="1155" y="190" text-anchor="middle" class="name">host's prompt</text>
   <rect x="1060" y="320" width="190" height="50" rx="6" class="box"/>
   <text x="1155" y="350" text-anchor="middle" class="name">person</text>
   <path d="M100,320 V185 H468" class="edge" marker-end="url(#arrow)"/>
@@ -72,14 +72,18 @@
   <text x="420" y="189" text-anchor="middle" class="threat-code">S9</text>
   <circle cx="100" cy="250" r="11" class="threat-caught"/>
   <text x="100" y="254" text-anchor="middle" class="threat-code">D1</text>
-  <path d="M60,320 V75 H885 V158" class="edge" marker-end="url(#arrow)"/>
-  <text x="300" y="66" text-anchor="middle" class="label">sends the request's number</text>
+  <path d="M60,320 V75 H1155 V158" class="edge" marker-end="url(#arrow)"/>
+  <text x="300" y="66" text-anchor="middle" class="label">calls the approval tool</text>
   <circle cx="470" cy="75" r="11" class="threat-caught"/>
   <text x="470" y="79" text-anchor="middle" class="threat-code">E10</text>
   <circle cx="500" cy="75" r="11" class="threat-caught"/>
   <text x="500" y="79" text-anchor="middle" class="threat-code">E19</text>
   <circle cx="530" cy="75" r="11" class="threat-caught"/>
-  <text x="530" y="79" text-anchor="middle" class="threat-code">S13</text>
+  <text x="530" y="79" text-anchor="middle" class="threat-code">E27</text>
+  <circle cx="560" cy="75" r="11" class="threat-caught"/>
+  <text x="560" y="79" text-anchor="middle" class="threat-code">S6</text>
+  <circle cx="590" cy="75" r="11" class="threat-accepted"/>
+  <text x="590" y="79" text-anchor="middle" class="threat-code">S13</text>
   <path d="M640,185 H798" class="edge later" marker-end="url(#arrow)"/>
   <text x="719" y="164" text-anchor="middle" class="label">still the one shown</text>
   <circle cx="658" cy="185" r="11" class="threat-caught"/>
@@ -92,19 +96,17 @@
   <text x="745" y="189" text-anchor="middle" class="threat-code">S8</text>
   <circle cx="774" cy="185" r="11" class="threat-caught"/>
   <text x="774" y="189" text-anchor="middle" class="threat-code">S12</text>
-  <path d="M970,172 H1058" class="edge" marker-end="url(#arrow)"/>
-  <text x="1016" y="152" text-anchor="middle" class="label">shows the request</text>
-  <path d="M1060,200 H972" class="edge" marker-end="url(#arrow)"/>
-  <text x="1016" y="232" text-anchor="middle" class="label">the choice</text>
-  <circle cx="1004" cy="200" r="11" class="threat-accepted"/>
-  <text x="1004" y="204" text-anchor="middle" class="threat-code">E14</text>
-  <circle cx="1032" cy="200" r="11" class="threat-accepted"/>
-  <text x="1032" y="204" text-anchor="middle" class="threat-code">E16</text>
+  <path d="M1060,185 H972" class="edge" marker-end="url(#arrow)"/>
+  <text x="1016" y="164" text-anchor="middle" class="label">after a yes</text>
+  <circle cx="1003" cy="185" r="11" class="threat-accepted"/>
+  <text x="1003" y="189" text-anchor="middle" class="threat-code">E14</text>
+  <circle cx="1032" cy="185" r="11" class="threat-accepted"/>
+  <text x="1032" y="189" text-anchor="middle" class="threat-code">E16</text>
   <path d="M1155,320 V212" class="edge" marker-end="url(#arrow)"/>
-  <text x="1172" y="270" class="label">chooses</text>
+  <text x="1172" y="270" class="label">approves</text>
   <rect x="1145" y="288" width="20" height="20" class="threat-let-through"/>
   <text x="1155" y="302" text-anchor="middle" class="threat-code">L1</text>
-  <circle cx="1155" cy="270" r="11" class="threat-caught"/>
+  <circle cx="1155" cy="270" r="11" class="threat-accepted"/>
   <text x="1155" y="274" text-anchor="middle" class="threat-code">E25</text>
   <circle cx="1155" cy="242" r="11" class="threat-accepted"/>
   <text x="1155" y="246" text-anchor="middle" class="threat-code">E15</text>
@@ -155,10 +157,9 @@
   <text x="430" y="242" text-anchor="middle" class="threat-code">S5</text>
   <circle cx="462" cy="238" r="11" class="threat-caught"/>
   <text x="462" y="242" text-anchor="middle" class="threat-code">S7</text>
-  <path d="M170,320 V290 H840 V213" class="refused-edge"/>
-  <text x="853" y="228" text-anchor="middle" class="refused-label">✗</text>
-  <text x="285" y="281" text-anchor="middle" class="refused-label">starts the tool by hand</text>
-  <circle cx="714" cy="290" r="11" class="threat-caught"/>
+  <path d="M170,320 V290 H840 V212" class="edge" marker-end="url(#arrow)"/>
+  <text x="285" y="281" text-anchor="middle" class="label">starts the tool by hand</text>
+  <circle cx="714" cy="290" r="11" class="threat-accepted"/>
   <text x="714" y="294" text-anchor="middle" class="threat-code">E9</text>
   <path d="M180,345 H466" class="refused-edge"/>
   <text x="459" y="333" text-anchor="middle" class="refused-label">✗</text>
