@@ -259,7 +259,7 @@ def _saved_steps(attempt: SavedAttempt | None, kept: Mapping[str, Any] | None) -
             **{name: quoted[name] for name in _QUOTED},
             **{name: value for name, value in found.items() if name not in ("place", "looked_at", "runner_commit")},
             **{name: quoted[name] for name in _JUDGED},
-            "order": found["place"], "at": found["looked_at"], "edited": _edited(found, quoted),
+            "order": found["place"], "at": quoted.get("at", found["looked_at"]), "edited": _edited(found, quoted),
         })
     return dict(sorted(steps.items(), key=lambda own: own[1][-1]["order"])), len(unknown)
 
