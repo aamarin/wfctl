@@ -55,7 +55,7 @@ First, read the `SKILL.md` you're about to copy, and confirm that it's the text 
 ```bash
 mkdir -m 700 ~/coding-skill
 mkdir -p ~/coding-skill/approved/.claude/skills
-cp -r ~/.local/share/history-analysis/2027-01-15/personal-coding-skill ~/coding-skill/approved/.claude/skills/
+cp -r ~/.local/share/history-analysis/2027-01-15/personal-coding-skill ~/coding-skill/approved/.claude/skills/ &&
 cp -r ~/coding-skill/approved ~/coding-skill/private
 ```
 

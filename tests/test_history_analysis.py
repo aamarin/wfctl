@@ -733,6 +733,18 @@ def test_copies_made_from_a_wrong_path_do_not_pass_the_check(tmp_path: Path) -> 
     assert not copies.match()
 
 
+def test_a_revision_copied_over_the_old_copies_does_not_pass_the_check(tmp_path: Path) -> None:
+    """A developer can forget to delete the old copies first. Joining all four
+    commands with `&&` stopped at the first one, which left two old copies that
+    matched, so the check passed on the old text."""
+    saved = _saves(tmp_path)
+    copies = Copies(tmp_path)
+    copies.make()
+    saved.write_text(saved.read_text(encoding="utf-8") + "\nA revision.\n", encoding="utf-8")
+    copies.make()
+    assert not copies.match()
+
+
 @pytest.mark.parametrize(
     ("change", "private"),
     [
