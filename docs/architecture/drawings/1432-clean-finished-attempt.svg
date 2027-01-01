@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 510" width="960" height="510" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .later { stroke-dasharray: 5 4; }
+    .head { fill: #57606a; }
+    .head-red { fill: #cf222e; }
+    .refused-edge { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .refused-label { fill: #cf222e; font-weight: 600; }
+    .failing-step, .wrong-way { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .group { fill: none; stroke: #8c959f; stroke-width: 1; stroke-dasharray: 3 3; }
+    .threat-caught { fill: #dafbe1; stroke: #1a7f37; stroke-width: 1.5; }
+    .threat-accepted { fill: #fff8c5; stroke: #9a6700; stroke-width: 1.5; stroke-dasharray: 3 2; }
+    .threat-let-through { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.5; }
+    .threat-code { fill: #1f2328; font-weight: 600; font-size: 10px; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .group { stroke: #6e7681; }
+      .name, .label { fill: #e6edf3; }
+      .caption { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .refused-edge, .failing-step, .wrong-way { stroke: #ff7b72; }
+      .refused-label, .head-red { fill: #ff7b72; }
+      .threat-caught { fill: #04260f; stroke: #3fb950; }
+      .threat-accepted { fill: #2e2205; stroke: #d29922; }
+      .threat-let-through { fill: #0c2d6b; stroke: #58a6ff; }
+      .threat-code { fill: #e6edf3; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head-red"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="510" rx="8" class="bg"/>
+  <text x="20" y="35" text-anchor="start" class="name">Baseline: clean at each write</text>
+  <rect x="20" y="60" width="150" height="50" rx="6" class="box"/>
+  <text x="95" y="90" text-anchor="middle" class="name">strace</text>
+  <rect x="290" y="60" width="150" height="50" rx="6" class="box"/>
+  <text x="365" y="90" text-anchor="middle" class="name">Claude Code</text>
+  <line x1="20" y1="150" x2="440" y2="150" class="edge later"/>
+  <text x="230" y="142" text-anchor="middle" class="caption">outside programs</text>
+  <text x="230" y="166" text-anchor="middle" class="caption">the runner</text>
+  <rect x="155" y="185" width="150" height="50" rx="6" class="box"/>
+  <text x="230" y="215" text-anchor="middle" class="name">its own writers</text>
+  <rect x="155" y="285" width="150" height="50" rx="6" class="box"/>
+  <text x="230" y="315" text-anchor="middle" class="name">cleaner</text>
+  <rect x="20" y="400" width="420" height="50" rx="6" class="box"/>
+  <text x="230" y="430" text-anchor="middle" class="name">kept results</text>
+  <path d="M60,110 L60,398" class="wrong-way" marker-end="url(#arrow-red)"/>
+  <text x="68" y="240" text-anchor="start" class="refused-label">uncleaned</text>
+  <path d="M400,110 L400,398" class="wrong-way" marker-end="url(#arrow-red)"/>
+  <text x="392" y="240" text-anchor="end" class="refused-label">uncleaned</text>
+  <line x1="230" y1="235" x2="230" y2="283" class="edge" marker-end="url(#arrow)"/>
+  <text x="240" y="264" text-anchor="start" class="label">calls, one per file</text>
+  <line x1="230" y1="335" x2="230" y2="398" class="edge" marker-end="url(#arrow)"/>
+  <text x="240" y="372" text-anchor="start" class="label">writes</text>
+  <text x="520" y="35" text-anchor="start" class="name">Decision: clean once at the end</text>
+  <rect x="520" y="60" width="150" height="50" rx="6" class="box"/>
+  <text x="595" y="90" text-anchor="middle" class="name">strace</text>
+  <rect x="790" y="60" width="150" height="50" rx="6" class="box"/>
+  <text x="865" y="90" text-anchor="middle" class="name">Claude Code</text>
+  <line x1="520" y1="150" x2="940" y2="150" class="edge later"/>
+  <text x="730" y="142" text-anchor="middle" class="caption">outside programs</text>
+  <text x="730" y="166" text-anchor="middle" class="caption">the runner</text>
+  <rect x="655" y="185" width="150" height="50" rx="6" class="box"/>
+  <text x="730" y="215" text-anchor="middle" class="name">its own writers</text>
+  <rect x="520" y="285" width="150" height="50" rx="6" class="box"/>
+  <text x="595" y="315" text-anchor="middle" class="name">raw folder</text>
+  <rect x="770" y="285" width="170" height="50" rx="6" class="box"/>
+  <text x="855" y="315" text-anchor="middle" class="name">cleaning pass (new)</text>
+  <rect x="520" y="400" width="420" height="50" rx="6" class="box"/>
+  <text x="730" y="430" text-anchor="middle" class="name">kept results</text>
+  <line x1="560" y1="110" x2="560" y2="283" class="edge" marker-end="url(#arrow)"/>
+  <text x="568" y="215" text-anchor="start" class="label">writes</text>
+  <path d="M900,110 V176 H610 V283" class="edge" marker-end="url(#arrow)"/>
+  <text x="892" y="135" text-anchor="end" class="label">writes</text>
+  <line x1="662" y1="235" x2="662" y2="283" class="edge" marker-end="url(#arrow)"/>
+  <text x="672" y="264" text-anchor="start" class="label">writes</text>
+  <line x1="770" y1="310" x2="672" y2="310" class="edge" marker-end="url(#arrow)"/>
+  <text x="721" y="328" text-anchor="middle" class="label">reads</text>
+  <line x1="855" y1="335" x2="855" y2="398" class="edge" marker-end="url(#arrow)"/>
+  <text x="865" y="372" text-anchor="start" class="label">writes</text>
+  <text x="20" y="490" text-anchor="start" class="caption">Cleaning once covers files that outside programs write, which a cleaner at each write never sees.</text>
+</svg>

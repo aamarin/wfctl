@@ -16,6 +16,7 @@ from typer.testing import CliRunner
 
 from tests.conftest import git_repo
 from tests.fixtures.measure.builders import write_measurement
+from wfctl import evidence
 from wfctl.cli import app
 from wfctl.core import private_dir, record_checkout
 from wfctl.evidence._measure import _publish
@@ -524,3 +525,79 @@ def test_a_measurement_whose_push_failed_is_sent_by_the_next_sync(sync: Sync) ->
 
     assert len(sent_to(sync.remote)) == 3
     assert sync.commits() == before + 1
+
+
+# --- Files from another part of wfctl's repository ------------------------------
+
+
+def _another_remote(sync: Sync, owner: Path) -> None:
+    _git(sync.private, "remote", "add", "other", _git(owner, "remote", "get-url", "origin").strip())
+
+
+@pytest.mark.parametrize("which", [
+    "code", "spec store", "state repository", "worktree", "inside", "plain", "missing", "no-upstream", "no-commits",
+    "code remote", "spec store remote", "state repository remote", "code commits", "spec store commits",
+    "state repository commits", "tracked", "not absolute", "hook"])
+def test_a_repository_refused_for_measurements_is_refused_for_other_files(sync: Sync, which: str) -> None:
+    """One check decides for both, so a repository that isn't private enough for
+    one can't get the other (#1432, C30)."""
+    owners = {"code": sync.main, "spec store": sync.specs, "state repository": sync.state}
+    chosen: Path | str = owners.get(which, sync.private)
+    owner = owners.get(which.rpartition(" ")[0])
+    if owner and which.endswith("remote"):
+        _another_remote(sync, owner)
+    elif owner and which.endswith("commits"):
+        _git(sync.private, "fetch", "-q", str(owner), "main:copy")
+    match which:
+        case "worktree":
+            chosen = sync.tmp / "wt"
+            _git(sync.main, "worktree", "add", "-q", "-b", "notes", str(chosen))
+        case "inside" | "plain":
+            chosen = (sync.private if which == "inside" else sync.tmp) / "sub"
+            chosen.mkdir()
+        case "missing":
+            chosen = sync.tmp / "nowhere"
+        case "not absolute":
+            chosen = "notes"
+        case "no-upstream":
+            _git(sync.private, "branch", "--unset-upstream")
+        case "no-commits":
+            chosen = sync.tmp / "empty"
+            _git(sync.tmp, "init", "-q", str(chosen))
+        case "hook":
+            sync.monkeypatch.setenv("GIT_DIR", str(sync.main / ".git"))
+    set_private_repo(sync.main, chosen)
+    if which == "tracked":
+        _git(sync.main, "add", "-f", MANIFEST)
+    repos = [str(sync.state)]
+    offered: list[str] = []
+
+    def offer() -> dict[str, dict[str, bytes]]:
+        offered.append(which)
+        return {"notes/a": {"a.json": b"{}"}}
+
+    measured = evidence.sync_measurements(sync.main, repos)
+    other = evidence.send_private_files(sync.main, repos, offer, lambda *_: True, lambda folders: "notes")
+
+    assert other.state == measured.state == "refused" and other.reason == measured.reason != ""
+    assert offered == []
+    with pytest.raises(evidence.MeasurementRepoRefused) as refused:
+        evidence.private_repo(sync.main, repos)
+    assert str(refused.value) == other.reason
+    sync.monkeypatch.delenv("GIT_DIR", raising=False)
+    assert sync.commits() == 1
+
+
+def test_other_files_go_to_the_repository_measurements_go_to(sync: Sync) -> None:
+    assert evidence.private_repo(sync.main, []) is None
+    given: dict[str, dict[str, bytes]] = {"notes/a": {"a.json": b"{}"}}
+
+    def send() -> evidence.SyncResult:
+        return evidence.send_private_files(sync.main, [], lambda: given, lambda *_: True, lambda folders: f"add {folders[0]}")
+
+    assert send().state == "unset"
+    sync.choose()
+    assert evidence.private_repo(sync.main, []) == sync.private
+    assert (send().state, send().state) == ("sent", "current")
+    assert _git(sync.remote, "show", "main:notes/a/a.json") == "{}"
+    assert _git(sync.remote, "log", "-1", "--format=%s", "main").strip() == "add notes/a"

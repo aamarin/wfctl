@@ -13,6 +13,7 @@ import tarfile
 import tempfile
 import zlib
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import takewhile
@@ -230,7 +231,8 @@ def unpack(archive: Path) -> Snapshot:
                     left_out.append(member.name)
                 except tarfile.FilterError as error:
                     raise AttemptError(f"{archive.name} has a member outside its folder: {error}") from error
-    except (tarfile.TarError, EOFError, OSError, zlib.error) as error:
+    # A link to a member that isn't there is a KeyError.
+    except (tarfile.TarError, EOFError, OSError, zlib.error, KeyError) as error:
         raise AttemptError(f"{archive.name} can't be read: {error}") from error
     return Snapshot(to, tuple(left_out), unpacked)
 
@@ -295,22 +297,13 @@ class SavedAttempt:
         path.write_bytes(text)
         return name
 
-    def save_step(self, check: str, step: Mapping[str, Any]) -> int:
-        """Add what a check found under the next free number. A link fails when
-        its name is taken, so two rechecks at once can't share a number, and
-        nobody can read half a file."""
+    def save_step(self, check: str, step: Mapping[str, Any]) -> None:
+        """Save what a check found, under the number the record gives it. A kill
+        before the record was written can leave a file with that number, and no
+        result counts it, so this replaces it."""
         folder = self.folder / "steps" / check
         folder.mkdir(parents=True, exist_ok=True)
-        number = max(self._numbers(folder), default=0) + 1
-        with tempfile.TemporaryDirectory(dir=folder, prefix=".") as writing:
-            while True:
-                written = Path(writing) / str(number)
-                _write_json(written, {**step, "id": step_id(self.record, step), "number": number})
-                try:
-                    os.link(written, folder / f"{number}.json")
-                    return number
-                except FileExistsError:
-                    number += 1
+        _write_json(folder / f"{step['number']}.json", {**step, "id": step_id(self.record, step)})
 
     @staticmethod
     def _numbers(folder: Path) -> list[int]:
@@ -347,6 +340,17 @@ class SavedAttempt:
         path = self.folder / "outcome.json"
         return _json(path) if path.exists() else None
 
+    def digest(self) -> str:
+        """Identifies what the session left. A recheck adds steps, and an agent
+        adds recommendations, so neither is part of it."""
+        found = hashlib.sha256()
+        for path in sorted(path for path in self.folder.rglob("*") if path.is_file()):
+            name = path.relative_to(self.folder)
+            if name.parts[0] not in ("steps", "recommendations.jsonl"):
+                with path.open("rb") as file:
+                    found.update(f"{hashlib.file_digest(file, 'sha256').hexdigest()} {name}\0".encode("utf-8", "surrogateescape"))
+        return found.hexdigest()
+
     def steps(self) -> dict[str, list[dict[str, Any]]]:
         """What each check found, in order. Its number gives the order, since
         Git doesn't keep a file's time."""
@@ -359,6 +363,17 @@ class SavedAttempt:
                     raise AttemptError(f"{path} was changed after it was saved")
                 found.setdefault(folder.name, []).append(step)
         return dict(sorted(found.items(), key=lambda own: own[1][-1]["order"]))
+
+    def quotes(self) -> dict[str, dict[str, Any]]:
+        """Each saved step that's whole, by its ID. The record says what each
+        check found, so a file that's missing or damaged loses only its quotes."""
+        found = {}
+        for path in (self.folder / "steps").glob("*/*.json"):
+            with suppress(AttemptError, KeyError, TypeError):
+                step = _json(path)
+                if step["id"] == step_id(self.record, step):
+                    found[step["id"]] = step
+        return found
 
     def recommendations(self) -> list[dict[str, Any]]:
         """Every answer an agent suggested to the maintainer, in order."""
@@ -809,8 +824,13 @@ def _json(path: Path) -> Any:
 
 
 def _write_json(path: Path, value: Any) -> None:
+    replace_text(path, json.dumps(value, indent=1) + "\n")
+
+
+def replace_text(path: Path, text: str) -> None:
+    """Write a file in one step, so a full disk or a kill leaves the earlier one whole."""
     partial = path.with_name(path.name + ".partial")
-    partial.write_text(json.dumps(value, indent=1) + "\n", encoding="utf-8")
+    partial.write_text(text, encoding="utf-8")
     partial.replace(path)
 
 

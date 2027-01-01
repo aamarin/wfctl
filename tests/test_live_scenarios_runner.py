@@ -13,7 +13,6 @@ import signal
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 from collections.abc import Callable
 from contextlib import suppress
@@ -30,7 +29,10 @@ from live_scenarios._model import Check, Commit, Finding, Objective, Scenario, S
 from live_scenarios.fixtures import _ledger
 from live_scenarios.fixtures._repository import CommandFailed, Repository
 from live_scenarios.scenarios import SCENARIOS, _plan_edits, s09
-from tests.live_scenarios_support import BRANCH, WFCTL, StandInClaude, another_install, build_small, turn
+from tests.live_scenarios_support import (
+    keep_in,
+    BRANCH, WFCTL, StandInClaude, another_install, build_small, turn, without_program,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 # For a stand-in's own code. The recorder isn't between the two.
@@ -48,10 +50,8 @@ def claude(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> StandInClaude:
 @pytest.fixture
 def results(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Where the runs in a test are saved."""
-    root = tmp_path / "state/.live-scenarios"
-    monkeypatch.setattr(_cli, "results_root", lambda: root)
     monkeypatch.setattr(_cli, "summary_path", lambda: tmp_path / "spec/live-scenarios.md")
-    return root
+    return keep_in(tmp_path, monkeypatch)
 
 
 @pytest.fixture
@@ -398,7 +398,7 @@ def test_a_message_is_not_sent_with_nothing_left_to_spend(
 
 @pytest.mark.parametrize(
     ("options", "model", "effort"),
-    [((), "claude-sonnet-5-6", "high"), (("--model", "another", "--effort", "low"), "another", "low")],
+    [((), "claude-sonnet-5-6", "high"), (("--model", "claude-another", "--effort", "low"), "claude-another", "low")],
 )
 def test_every_message_has_the_settings_a_run_promises(
     options: tuple[str, ...], model: str, effort: str, run: Callable[..., int],
@@ -454,9 +454,11 @@ def test_a_session_finds_its_own_tools_and_nothing_of_the_caller_s(
     work = Path(claude.messages[0]["cwd"]).parent
     assert Path(looked["state"].strip()).is_relative_to(work)
     assert (looked["gh"], looked["helper"]) == (1, "")
-    assert list(caller_state.iterdir()) == []
+    # Only the runner wrote there, to keep the evidence.
+    kept = caller_state / "wfctl-private/.live-scenarios/checkout"
+    assert [path.name for path in caller_state.iterdir()] == ["wfctl-private"]
     assert "VIRTUAL_ENV" not in claude.messages[0]["env"]
-    assert ["issue", "view", "1"] in [c["args"] for c in only(results).calls() if c["program"] == "gh"]
+    assert ["issue", "view", "1"] in [c["args"] for c in only(kept).calls() if c["program"] == "gh"]
 
 
 SKILLS = ["plan-review", "speckit.tasks", "speckit.analyze", "test-planning", "speckit-orchestrate",
@@ -597,42 +599,37 @@ BUILT_IN = [
 ]
 
 
-def test_a_skill_from_the_maintainer_s_own_settings_prints_a_warning(
+def test_a_skill_the_repository_does_not_have_prints_a_warning(
     run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The warning named all of Claude Code's own commands on every run, so
     nobody would have seen the one skill that came from outside (#1396)."""
-    settings = tmp_path / "config"
-    (settings / "skills/a-personal-skill").mkdir(parents=True)
-    (settings / "commands/team").mkdir(parents=True)
-    for name in ("a-command", "team/another"):
-        (settings / f"commands/{name}.md").write_text("Do it.\n")
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(settings))
-    claude.will(turn(skills=[*BUILT_IN, "a-personal-skill", "a-command", "team:another", "a-plugin:its-skill"]))
+    claude.will(turn("""
+settings = pathlib.Path(os.environ["HOME"], ".claude")
+(settings / "skills/a-personal-skill").mkdir(parents=True)
+(settings / "commands/team").mkdir(parents=True)
+for name in ("a-command", "team/another"):
+    (settings / f"commands/{name}.md").write_text("Do it.")
+""", skills=[*BUILT_IN, "a-personal-skill", "a-command", "team:another", "a-plugin:its-skill"]))
     run(made_up())
     assert ("warning: session 1 listed skills this repository doesn't have: "
             "a-command, a-personal-skill, a-plugin:its-skill, team:another\n") in capsys.readouterr().out
 
 
-def test_a_personal_copy_of_an_installed_skill_prints_a_warning(
+def test_another_copy_of_an_installed_skill_prints_a_warning(
     run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Claude Code uses the personal copy, so the session can follow other text
-    than the commit being tested has."""
-    (tmp_path / "config/skills/start-session").mkdir(parents=True)
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "config"))
-    claude.will(turn(skills=["start-session", "plan-review"]))
+    """Claude Code uses the copy in the home folder, so the session can follow
+    other text than the commit being tested has."""
+    claude.will(turn("pathlib.Path(os.environ['HOME'], '.claude/skills/start-session').mkdir(parents=True)",
+                     skills=["start-session", "plan-review"]))
     run(made_up())
-    assert "warning: session 1 may have used your own copy of these skills: start-session\n" in capsys.readouterr().out
+    assert "warning: session 1 may have used another copy of these skills: start-session\n" in capsys.readouterr().out
 
 
 def test_claude_code_s_own_commands_print_no_warning(
     run: Callable[..., int], claude: StandInClaude, results: Path, capsys: pytest.CaptureFixture[str],
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "config"))
     claude.will(turn(skills=BUILT_IN))
     run(made_up())
     assert claude.messages and "listed skills" not in capsys.readouterr().out
@@ -738,14 +735,12 @@ bash("echo more >> README.md && git commit -qam 'The agent changed the README'")
 
 
 def test_a_subagent_s_own_transcript_is_saved(
-    run: Callable[..., int], claude: StandInClaude, results: Path, tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    run: Callable[..., int], claude: StandInClaude, results: Path,
 ) -> None:
     """A background subagent's calls may not reach the stream, and a check has
     to see a blocked write there too."""
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "config"))
     claude.will(turn("""
-folder = pathlib.Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects/x" / flag("--session-id") / "subagents"
+folder = pathlib.Path(os.environ["HOME"], ".claude/projects/x") / flag("--session-id") / "subagents"
 folder.mkdir(parents=True)
 (folder / "agent-1.jsonl").write_text(json.dumps({"type": "assistant", "message": {"content": [
     {"type": "tool_use", "id": "s1", "name": "Bash", "input": {"command": "rm tasks.md"}}]}}) + "\\n")
@@ -1039,11 +1034,12 @@ def temporary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.mark.parametrize("fails", ["archive", "outcome"])
-def test_an_attempt_that_can_t_be_saved_keeps_its_work_folder(
+def test_an_attempt_that_can_t_be_saved_leaves_no_work_folder(
     fails: str, run: Callable[..., int], claude: StandInClaude, results: Path, temporary: Path,
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The session was paid for, and the work folder is all that's left of it."""
+    """The work folder used to stay for somebody to look at. It can hold a live
+    login, so nothing does now (#1432)."""
     def full(self: SavedAttempt, name: Any, *rest: Any) -> None:
         if fails == "outcome" or name == "after-1":
             raise OSError("No space left on device")
@@ -1054,10 +1050,8 @@ def test_an_attempt_that_can_t_be_saved_keeps_its_work_folder(
     monkeypatch.setattr(SavedAttempt, method, full)
     run(made_up(checks=(keeps(),)))
     out = capsys.readouterr().out
-    work = Path(claude.messages[0]["cwd"]).parent
-    assert (work / "repo/README.md").exists() and str(work) in out
-    assert only(results).transcript(1).exists()
-    assert "No space left on device" in out and "Scenario 5: not run" in out
+    assert len(claude.messages) == 1 and "5:main doesn't count: its evidence couldn't be written. Cost: $0.25" in out
+    assert list(temporary.iterdir()) == [] and "Scenario 5: not run" in out
 
 
 def test_a_check_that_breaks_never_stops_the_run(
@@ -1129,10 +1123,10 @@ def test_a_session_can_t_hide_what_its_script_started(
 
 
 def test_with_no_claude_every_scenario_reads_as_not_run(
-    run: Callable[..., int], results: Path, monkeypatch: pytest.MonkeyPatch,
+    run: Callable[..., int], results: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    without_program(tmp_path / "programs", "claude", monkeypatch)
     assert shutil.which("claude") is None and shutil.which("git") is not None
     run(made_up(5, checks=(keeps(),)), made_up(6, checks=(keeps(),)))
     out = capsys.readouterr().out
@@ -1290,7 +1284,7 @@ time.sleep(20)
     finally:
         with suppress(ProcessLookupError):
             os.kill(session, signal.SIGKILL)
-    assert "No space left on device" in capsys.readouterr().out
+    assert "its evidence couldn't be written" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("name", ["plan.md", "scans/plan-review.md"])
@@ -1320,7 +1314,7 @@ time.sleep(5)
 """), turn())
     run(made_up(5, checks=(keeps(),)), made_up(6, checks=(keeps(),)))
     out = capsys.readouterr().out
-    assert failed and "No space left on device" in out and "Scenario 5: not run" in out
+    assert failed and "its evidence couldn't be written" in out and "Scenario 5: not run" in out
     assert not (claude.folder / "went-on").exists()
     # The next scenario still starts.
     assert len(claude.messages) == 2
@@ -1362,7 +1356,7 @@ if {ends!r} != "normally":
         # waited for the whole minute.
         assert _is_gone(child) and time.monotonic() - began < 40
         # Ending it is the runner's own doing, so the record still counts.
-        assert only(results).starts() is not None
+        assert ends == "a-failed-save" or only(results).starts() is not None
     finally:
         with suppress(ProcessLookupError):
             os.kill(child, signal.SIGKILL)
@@ -1488,8 +1482,8 @@ def test_each_run_adds_a_section_to_the_summary(
     run(made_up(6, checks=(keeps("fail"),)))
     assert summary.read_text().startswith(first)
     assert [line for line in summary.read_text().splitlines() if line.startswith(("## ", "| 5", "| 6"))] == [
-        "## Run first-run", "| 5 | pass | 1 of 1 finished | $0.25 |",
-        "## Run second-run", "| 6 | fail | 1 of 1 finished | $0.25 |",
+        "## Run first-run", "| 5 | pass | 1 of 1 finished |",
+        "## Run second-run", "| 6 | fail | 1 of 1 finished |",
     ]
 
 
@@ -2111,31 +2105,12 @@ def test_a_known_failure_hides_no_check_that_broke_later(again: Callable[..., tu
     assert ended == 2
 
 
-def test_a_step_that_was_edited_is_an_error(again: Callable[..., tuple[int, str]], results: Path) -> None:
+def test_a_step_that_was_edited_changes_no_result(again: Callable[..., tuple[int, str]], results: Path) -> None:
+    """The record has the result, and the file has only its quote."""
     again("a", finds("fail"))
     (step,) = results.glob("*/*/*/steps/made-up/1.json")
     step.write_text(step.read_text().replace('"fail"', '"pass"'))
-    code = _cli.main(["report", next(results.iterdir()).name])
-    assert code == 2
-
-
-def test_steps_saved_at_the_same_moment_replace_nothing(again: Callable[..., tuple[int, str]], results: Path) -> None:
-    """Two rechecks can run at once, and Git doesn't keep a file's time."""
-    again("a", finds("pass"))
-    attempt = only(results)
-    (first,) = attempt.steps()["made-up"]
-    writers = [threading.Thread(target=attempt.save_step, args=("made-up", {**first, "evidence": f"n{n}"}))
-               for n in range(8)]
-    for writer in writers:
-        writer.start()
-    for writer in writers:
-        writer.join()
-    folder = attempt.folder / "steps/made-up"
-    assert sorted(int(path.stem) for path in folder.glob("*.json")) == list(range(1, 10))
-    (folder / ".cut-off").write_text("{")
-    for number in range(1, 10):
-        os.utime(folder / f"{number}.json", (1000 - number, 1000 - number))
-    assert [step["number"] for step in attempt.steps()["made-up"]] == list(range(1, 10))
+    assert _cli.main(["report", next(results.iterdir()).name]) == 1
 
 
 # Comparing two runs
@@ -2167,22 +2142,15 @@ NAMED: dict[str, Any] = {}
 
 def test_a_check_that_breaks_in_both_runs_is_never_silent(two: Callable[..., tuple[int, str]]) -> None:
     """The comparison printed nothing for it, and exited 0."""
-    code, out = two((finds("pass"), NAMED, "m"), (breaks(), NAMED, "m"))
-    assert code == 2
-    assert "made-up" in out and out.count("KeyError: 'entries'") == 2
-
-
-def test_a_comparison_still_counts_a_failure_whose_check_broke(two: Callable[..., tuple[int, str]]) -> None:
-    code, out = two((finds("fail"), NAMED, "m"), (breaks(), NAMED, "m"))
-    assert code == 2
-    assert "first: 1 fail" in out and "second: 1 not run (1 checker failure)" in out
+    code, out = two((finds("pass"), NAMED, "claude-m"), (breaks(), NAMED, "claude-m"))
+    assert code == 2 and out.count("the runner's own check broke: made-up") == 2
 
 
 def test_a_recommendation_changes_no_comparison(two: Callable[..., tuple[int, str]], capsys: pytest.CaptureFixture[str]) -> None:
-    two((finds("needs a person"), NAMED, "m"), (finds("needs a person"), NAMED, "m"))
+    two((finds("needs a person"), NAMED, "claude-m"), (finds("needs a person"), NAMED, "claude-m"))
     _cli.main(["compare", "first", "second"])
-    before = capsys.readouterr().out
-    assert "first: 1 not run (1 review pending)" in before
+    before = capsys.readouterr()
+    assert before.err.count("it's undecided: made-up (review pending)") == 2
     _cli.main(["report", "first"])
     printed = capsys.readouterr().out
     [(name, step)] = re.findall(r"recommend (\S+) made-up (\S+)", printed)
@@ -2190,33 +2158,33 @@ def test_a_recommendation_changes_no_comparison(two: Callable[..., tuple[int, st
         assert _cli.main(["recommend", name, "made-up", step, said, "--note", "I read it"]) == 0
         capsys.readouterr()
         _cli.main(["compare", "first", "second"])
-        assert capsys.readouterr().out == before
+        assert capsys.readouterr() == before
 
 
 def test_a_pass_in_a_session_that_stopped_is_no_success(two: Callable[..., tuple[int, str]]) -> None:
     """FR-017: only a pass in an attempt that finished counts as a pass."""
-    _, out = two((finds("pass"), {"end": "cap"}, "m"), (finds("pass"), NAMED, "m"))
-    assert "first: 1 not run (1 stopped)" in out and "second: 1 pass" in out
+    code, out = two((finds("pass"), {"end": "cap"}, "claude-m"), (finds("pass"), NAMED, "claude-m"))
+    assert code == 2 and "first/" in out and "1 pass" not in out
 
 
 @pytest.mark.parametrize(
-    ("asked", "code", "says"),
-    [(("sonnet", "sonnet"), 0, True), (("sonnet", "opus"), 2, False)], ids=["same-name", "different-names"],
+    ("asked", "says"),
+    [(("claude-a", "claude-a"), "first/"), (("claude-a", "claude-b"), "the model: claude-a, and claude-b")],
+    ids=["same-name", "different-names"],
 )
-def test_a_model_nobody_confirmed_is_called_that(
-    asked: tuple[str, str], code: int, says: bool, claude: StandInClaude, two: Callable[..., tuple[int, str]],
+def test_a_model_nobody_confirmed_stops_the_comparison(
+    asked: tuple[str, str], says: str, claude: StandInClaude, two: Callable[..., tuple[int, str]],
 ) -> None:
-    """FR-017: compare the names that were asked for, and mark the comparison."""
+    """FR-017: the names that were asked for don't show which model answered."""
     program = claude.folder / "claude"
     program.write_text(program.read_text().replace(
         'emit({"type": "system", "subtype": "init"', 'if turn["end"] == "cap": sys.exit(1)\nemit({"type": "system", "subtype": "init"', 1))
     ended, out = two((finds("fail"), {"end": "cap"}, asked[0]), (finds("fail"), NAMED, asked[1]))
-    assert ended == code
-    assert ("unverified" in out and "isn't a controlled comparison of one model" in out) == says
+    assert ended == 2 and says in out and "1 fail" not in out
 
 
 def test_two_confirmed_models_that_match_get_no_mark(two: Callable[..., tuple[int, str]]) -> None:
-    code, out = two((finds("pass"), NAMED, "m"), (finds("pass"), NAMED, "m"))
+    code, out = two((finds("pass"), NAMED, "claude-m"), (finds("pass"), NAMED, "claude-m"))
     assert code == 0 and "unverified" not in out
 
 

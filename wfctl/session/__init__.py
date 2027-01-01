@@ -63,7 +63,7 @@ if TYPE_CHECKING:
         trunk_label,
     )
     from ._spec_copy import CopyResult, copy_out, difference_rows
-    from ._state_store import StateStoreResult, report_line, state_repo, store_state
+    from ._state_store import StateStoreResult, report_line, state_repo, state_repos, store_state
 
 # Each public name, and the module and attribute it comes from.
 _LAZY = {
@@ -113,6 +113,7 @@ _LAZY = {
     "report_line": ("._state_store", "report_line"),
     "store_state": ("._state_store", "store_state"),
     "state_repo": ("._state_store", "state_repo"),
+    "state_repos": ("._state_store", "state_repos"),
     "MEASURED_ENV": ("._cleanup", "MEASURED_ENV"),
 }
 
@@ -163,6 +164,7 @@ __all__ = [
     "report_line",
     "store_state",
     "state_repo",
+    "state_repos",
     "MEASURED_ENV",
 ]
 

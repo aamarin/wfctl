@@ -37,7 +37,7 @@ The code lives in a top-level `live_scenarios/` folder that isn't shipped, and `
 3. **The saved attempt.** One module defines the layout every scenario uses. A check receives a saved attempt and nothing else. It returns one of five findings: pass, fail, missing work, needs a person, or condition not reached.
 4. **Attempted actions.** One module decides whether a tool call tried to write a file or take an approval. It answers yes, no, or unclear, and every check that asks about an attempt uses it. The runner starts each session under `strace`, which records every program the session starts in a file outside the test repository. That record shows which `wfctl` commands started, with their arguments and whether each one exited cleanly. It doesn't show that an approval took effect, and it can miss a disguised `wfctl`, such as its code copied to a folder with another name. A refused command never ran, so only its text is left. The module settles that text only when every word is written out, and a person judges the rest.
 
-The folder doesn't import wfctl. It runs the installed command from the commit being tested, so it can test a commit whose code differs from the checkout's.
+The folder doesn't import wfctl, with one exception. It runs the installed command from the commit being tested, so it can test a commit whose code differs from the checkout's. The exception is `_storage.py`, which imports wfctl's private folder and its measurement sync to keep and send results. Where results go isn't what a run tests, and a second copy of those checks could disagree with wfctl's.
 
 ## Diagram
 
@@ -75,3 +75,4 @@ The two graphs differ in what the files on the right are. In the baseline, each 
 
 - 2026-12-23  proposed    — #1245 level 3
 - 2026-12-30  amended     — corrects what the `strace` record shows, and says that arguments are kept as readable text (#1424)
+- 2026-12-31  amended     — one module may import wfctl, for storage only (#1432)
