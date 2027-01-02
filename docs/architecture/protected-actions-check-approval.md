@@ -307,3 +307,4 @@ since wfctl still treats it that way.
 - 2027-01-01  amended     — #1418 code review. Says how the two rehearsals and the agent's own accept treat versions and uncommitted changes, and names the modes where the prompt counts. Lists two gaps that exist today, an unrecognized agent with a terminal and rounds added to the wrong issue
 - 2027-01-02  accepted    — approved at the permission prompt · drawing drawings/protected-actions-check-approval-data-flow.svg sha256:011f0ae5e9cb
 - 2027-01-02  amended     — #1418 code review. A rehearsal reports uncommitted changes and can still pass, since the agent's own accept allows them. Names Codex and the issues that own the remaining work
+- 2027-01-02  accepted    — approved at the permission prompt · drawing drawings/protected-actions-check-approval-data-flow.svg sha256:011f0ae5e9cb
