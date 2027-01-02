@@ -1,78 +1,76 @@
-# Protected actions refuse without a person's approval
+# A person approves protected commands at Claude Code's prompt
 
-Contexts: worktree-guard, architecture-records, evidence-and-derivation, install-and-drift, session-continuity
+Contexts: architecture-records, evidence-and-derivation, install-and-drift, worktree-guard
 
 ## Problem Statement
 
-A person approves a protected action, such as a review sign-off, where they already are: in the conversation, on a phone, or in their own terminal. No protected action runs without that approval, however it's started. An agent's ordinary commands aren't refused because their text mentions an approval.
+A person approves a protected action, such as a review sign-off, at Claude Code's own prompt. They read what will happen first, and the command does only what its text says.
 
-The maintainer notices first. Currently, a pending approval in auto mode sends them to a terminal, and a refused command makes them wait while the agent rewrites it.
+Currently, the prompt works outside auto mode. However, nothing tells the agent to explain the consequences first, and a person accepting a record sees only its name, not which version they get.
 
 ## Recommended Direction
 
-Each protected action checks for the approval itself. The agent saves a request, the person answers it at a prompt that Claude Code always shows, and the process that gets the answer carries out the action once. wfctl then saves a receipt, and anything that relies on the action later checks it.
+The agent explains the action and its effect, then runs today's command. Claude Code's own prompt asks the person, and the command runs only after a yes. There's no new command, tool, or form.
 
-The full decision, its threat model, and the tables the issue asks for are in the proposed record, `docs/architecture/protected-actions-check-approval.md`.
+Two things change:
+
+1. `wfctl arch accept` names the exact version of the record with `--head`, as a sign-off already does.
+2. wfctl's skills tell the agent to explain before it runs the command.
+
+Bob Shell stays refused, as it is today. A person using it approves these commands in their own terminal. wfctl can't reliably tell whether a person will be asked there. The record says what would make us look at it again.
+
+The full decision and its threat model are in the record, `docs/architecture/protected-actions-check-approval.md`. It replaces `prompt-approves-person-commands`.
 
 ### Behavior
 
 | What happens | Today | After |
 | --- | --- | --- |
-| The agent needs a sign-off in auto mode | The guard refuses, and the person runs the command in a terminal | The person approves the request in the conversation or on a phone |
-| An agent runs an approval command through a script | It can run if the guard doesn't recognize the form | The command refuses and names the request command |
-| A script writes the review settings file | The next review uses the change and prints a warning | `wfctl review start` stops until a person approves the change |
-| The person types "yes" while two requests wait | The agent decides what it meant | Nothing is approved, and the agent shows each request again |
-| A commit is added while a sign-off waits | The sign-off names a commit, so the new one stays unreviewed | The request is stale, and wfctl saves a new one |
-| The agent reads files whose paths look like an approval | The guard can refuse it | It runs |
+| The agent needs a sign-off in Claude Code, outside auto mode | Claude Code asks | The same, with an explanation first |
+| The agent needs a sign-off in Claude Code's auto mode | The guard refuses, and the person leaves auto mode | The same, until #1534 shows whether the rules work there |
+| The agent needs a sign-off in Bob Shell | The guard refuses, and the person goes to a terminal | The same |
+| The agent accepts a record without naming its version | The accept goes through after a yes | The accept refuses |
+| A record changes after the person saw the command | The accept covers the new text | The accept refuses |
+| The agent rehearses an accept, with the dry run or `wfctl arch check-accept` | It reports what would be refused | The same, with no version needed. It also says when the person's accept will refuse uncommitted changes |
+| The agent accepts its own branch's record under auto-approve | `wfctl arch agent-accept` allows some records | The same |
+| The person presses Enter by accident | The action is approved | The same. The maintainer accepted this on 2027-01-01 |
+| The person types "yes" in chat | Nothing is approved | The same |
+| The same extra rounds are approved twice | They're added twice | The same. The maintainer accepted this, since each run asks |
+| Several approvals are open | wfctl keeps only the newest question | The same, until #1239 |
 
 ## Boundaries and Ownership
 
-The proposed record answers level 2. The person decides, Claude Code collects the answer, wfctl checks that the answer still fits, and the later reader decides whether a value counts.
-
-The maintainer has to accept the record before #1425 starts. It has a threat model, so an agent can't accept it.
+The record answers level 2. The person decides, Claude Code asks, and wfctl makes sure the prompt appears and the approval still fits. The maintainer accepted an earlier version on 2027-01-01, and approved removing Bob Shell the same day. The `Log` in the record shows whether they've accepted the amended text. #1425 starts after they do.
 
 ## Software design decisions
 
-We didn't run level 3, because #1418 stops at the proposed record. #1425 chooses the structure when it builds this, starting with where the shared request and receipt code goes and what a receipt file holds.
+We didn't run level 3, because #1418 stops at the record. #1425 chooses the structure when it builds this.
 
 ## What we checked, and what we assume
 
 | Claim | State |
 | --- | --- |
-| Claude Code asks on every call to a marked tool, in default and auto mode | Checked: two live tests on 2.1.358, on Linux |
-| It also asks in `acceptEdits` and `bypassPermissions` | Documentation only |
-| Two requests at once get separate answers | Checked in a live test |
-| Approving works from a phone | Checked in one live test. Rejecting from a phone wasn't tested |
-| No hook reports a rejected prompt | Documentation only |
-| The guard refuses 68 of 68 harmless commands today | Checked by #1128 |
-| It would refuse 20 of the 68 with the approval and settings rules gone, and 27 of another 236 harmless commands, against 65 today | Projected by #1128 |
-| The narrow rule we keep, against running another copy of wfctl, adds few refusals | Assumed. The broader rule #1128 scored refuses 74 of the 236, and 13 of those run today |
-| 16 saved commands write the review settings file without running wfctl | Checked by #1128 |
-| Every saved form would refuse or wait for a code | Reasoned on paper, in `paper-walk.md`. Not run |
-| #658 plans to cover sign-offs, import approvals, and review settings | Confirmed by its session on 2026-12-31. Its design is a draft |
-
-## Key Assumptions to Validate
-
-- [ ] A hook can match the call to its request before the prompt appears, and the tool can tell that the hook ran.
-- [ ] A pending request can be shown again after a restart and after a compacted conversation.
-- [ ] Rejecting from a phone runs nothing and leaves the request pending.
-- [ ] Every form in `paper-walk.md` refuses with the new check in place, tested against a stand-in.
+| A sign-off and an import approval refuse a commit other than the one named | Read in wfctl's code |
+| Claude Code asks for a listed command outside auto mode | In use today |
+| Claude Code's `ask` rules work in auto mode, and from a phone | Unknown. #1534 tests it |
+| Bob Shell 2.2.0 asks for a listed command in an interactive session | Checked on 2027-01-01 with a made-up command. An agent pressed the keys |
+| wfctl can tell whether Bob Shell will ask a person | Shown wrong by reading the installed code. That's why Bob Shell stays refused |
 
 ## MVP Scope
 
-In: the request, the approval tool, and the receipt, used for review sign-offs only. CI already reads a sign-off, so this tests the whole path, from the request to the last reader.
+In: `--head` for `wfctl arch accept`, and the skills' explanation step.
 
-Out: the other six decisions, which follow in the order the record gives.
+Out: everything below.
 
 ## Not Doing (and Why)
 
-- **Removing guard rules** - #1128 does that, one at a time, after each replacement works.
-- **Stopping deliberate forgery** - the maintainer left that to #658.
-- **The minimum review `main` requires** - #1488 decides it.
-- **Approving through a GitHub comment** - agents post with the maintainer's token (#1086).
-- **Approving in the conversation on Codex and Bob Shell** - we haven't seen either one always reach a person.
+- **Approvals in Bob Shell** - wfctl can't reliably tell whether a person will be asked.
+- **Saved requests, expiry, a shared approval command, and checked wording** - no criterion needs them that today's commands or #1239 don't cover.
+- **Keeping several pending decisions open** - #1239.
+- **Live scenario verdicts** - they need their own change, apart from the protected commands.
+- **An approval tool for Claude Code's auto mode** - only if #1534 shows that the `ask` rules aren't enough.
+- **Deliberate circumvention and stronger enforcement** - #1537.
+- **Codex** - #1538.
 
 ## Open Questions
 
-1. On 2027-01-01 the maintainer approved a short code in the person's own terminal for hosts with no reliable prompt, as long as an agent can't approve by submitting the code itself. A code alone doesn't meet that, so the design adds a passphrase. The maintainer decides whether that setup is acceptable.
-2. The maintainer accepts or rejects the record, including the risks under its "Accepts" heading.
+None for this design.
