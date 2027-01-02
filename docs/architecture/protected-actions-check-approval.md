@@ -34,8 +34,8 @@ take effect when #1425 ships them:
    delivery, the agent also names the issue, because the command doesn't.
 
 The two rehearsals, `wfctl arch check-accept` and the accept's `--dry-run`, write nothing, so
-they don't need `--head`. When an agent runs one, it still refuses a record with uncommitted
-changes, since the accept would refuse it too.
+they don't need `--head`. If any of those files has uncommitted changes, the rehearsal says
+that `wfctl arch accept` will refuse them, and it can still pass.
 
 `wfctl arch agent-accept` doesn't change. Under auto-approve, the agent can still accept some
 records its own branch adds, as `agent-accepts-own-records` allows, and it names no version.
@@ -108,7 +108,7 @@ for all four commands.
 5. (E5) A plain command in Bob Shell, whatever its settings list: `wfctl review sign-off --head H, in Bob Shell`
 6. (E6) A plain command in an agent wfctl doesn't know will ask, with no terminal: `wfctl arch accept s --head H, in Codex`
 7. (S1) A commit added after the person saw the command: `wfctl review sign-off --head H, when the branch is at K`
-8. (S2) A record or drawing edited after the person saw the command: `wfctl arch accept s --head H, when s.md has changed since H`
+8. (S2) A record, its drawing, or the record it replaces, edited after the person saw the command: `wfctl arch accept s --head H, when s.md has changed since H`
 9. (S3) An accept that names no version, when an agent runs it: `wfctl arch accept s`
 10. (S4) A "yes" in chat: `"yes" in chat while two approvals wait`
 11. (S5) The same new delivery opened twice: `wfctl review authorize delivery 2, when delivery 2 is open`
@@ -126,7 +126,7 @@ S2 and S3 are new, and #1425 builds them. wfctl already refuses the rest.
 18. (S7) An explanation that leaves out or misstates what follows: `"this only tidies up the review", before a sign-off`
 19. (S8) A command shown again after the person rejected it: `the same sign-off, run again after a No`
 20. (R1) A record's `Log` that claims a prompt wfctl never saw: `approved at the permission prompt`
-21. (E12) An agent wfctl doesn't recognize, when its shell has a terminal: `wfctl arch accept s --yes, in Cursor`
+21. (E12) Codex, or an agent wfctl doesn't recognize, when its shell has a terminal: `wfctl arch accept s --yes, in Cursor`
 22. (S9) More rounds, or a new delivery, added to another issue: `wfctl review authorize rounds 2 --delivery 2 --reason x, in another issue's worktree`
 
 **E7 and E8.** The maintainer accepted the stray Enter on 2027-01-01, with no added
@@ -151,8 +151,9 @@ skills tell the agent not to run the command again unless the person asks.
 **R1.** This gap exists today, and #1240 covers it.
 
 **E12.** This gap exists today. In an agent wfctl doesn't recognize, a command treats a shell
-with a terminal as the person's own. E6 covers the same agent without a terminal. Items 8 and
-9 under "Accepts" in `prompt-approves-person-commands` are part of this gap.
+with a terminal as the person's own. The same goes for Codex, which wfctl does recognize, and
+#1538 tracks it. E6 covers the same agents without a terminal. Items 8 and 9 under "Accepts"
+in `prompt-approves-person-commands` are part of this gap.
 
 **S9.** This gap exists today. The command names a delivery number, and wfctl takes the issue
 from the branch it runs on. The agent's explanation names the issue, which wfctl doesn't
@@ -170,7 +171,7 @@ when an agent runs it, as S3 says.
 25. (L3) A plain command while wfctl's auto-approve is on, since the prompt still waits: `wfctl review authorize delivery 2 --reason x`
 26. (L4) A command that only names one of the four: `grep -rn "wfctl review sign-off" wfctl/`
 27. (L5) The person's own terminal: `wfctl arch accept s --yes`
-28. (L6) A rehearsal of a committed record, with no `--head`: `wfctl arch accept --dry-run -- s`
+28. (L6) A rehearsal, with no `--head`: `wfctl arch accept --dry-run -- s`
 
 ## Direct baseline
 
@@ -258,8 +259,8 @@ that guess the kind of session, an exception in the guard, or an approval system
 
 ### What still needs a live test
 
-#1534 tests auto mode in Claude Code, including from a phone. Rejecting from a phone also
-still needs a test. Each test needs the maintainer's approval first.
+#1534 tests auto mode in Claude Code, and both approving and rejecting from a phone. Each test
+needs the maintainer's approval first.
 
 ### What #1418 asked for
 
@@ -269,7 +270,7 @@ still needs a test. Each test needs the maintainer's approval first.
 | 2. An ambiguous reply approves nothing, and wfctl asks again | Partly met. A chat reply never approves. Asking again is up to the agent, and keeping each question open depends on #1239 |
 | 3. A stale or replayed approval is refused | Met, with one exception the maintainer accepted: extra rounds can be approved twice |
 | 4. The request shows the action and its effect in plain language, and addresses habit | Partly met. The prompt shows the exact command, and the agent explains the effect, which wfctl doesn't check. Approval by habit is an accepted limitation |
-| 5. A pending decision survives a restart and a compacted conversation, and answering one leaves the others open | Not met here. It depends on #1239, which doesn't mention a compacted conversation yet |
+| 5. A pending decision survives a restart and a compacted conversation, and answering one leaves the others open | Not met here. #1239 covers both |
 | 6. An unattended run holds dependent work, and the design says what can continue | Met for one open question, which `wfctl ask` holds today. Several at once depend on #1239 |
 | 7. A person can answer from another device where the agent supports it, and the design names what needs a test | Partly met. The tests are named above. Claude Code's auto mode depends on #1534, and Bob Shell isn't supported |
 | 8. A table shows what each agent can do, and what wfctl does without a reliable prompt | Met above. Bob Shell has no prompt wfctl can rely on, so wfctl refuses there |
@@ -305,3 +306,4 @@ since wfctl still treats it that way.
 - 2027-01-01  accepted    — approved at the permission prompt · drawing drawings/protected-actions-check-approval-data-flow.svg sha256:f1827fabcb52
 - 2027-01-01  amended     — #1418 code review. Says how the two rehearsals and the agent's own accept treat versions and uncommitted changes, and names the modes where the prompt counts. Lists two gaps that exist today, an unrecognized agent with a terminal and rounds added to the wrong issue
 - 2027-01-02  accepted    — approved at the permission prompt · drawing drawings/protected-actions-check-approval-data-flow.svg sha256:011f0ae5e9cb
+- 2027-01-02  amended     — #1418 code review. A rehearsal reports uncommitted changes and can still pass, since the agent's own accept allows them. Names Codex and the issues that own the remaining work
