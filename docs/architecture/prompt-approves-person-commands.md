@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded
 diagram: data-flow
 governs: worktree-guard, architecture-records, install-and-drift, evidence-and-derivation, agent-host
 supersedes: accept-check-threat-model
@@ -351,3 +351,4 @@ those lists, since they set what counts as a regression in that same change.
 - 2026-11-22  accepted    — approved at the permission prompt · drawing drawings/prompt-approves-person-commands-data-flow.svg sha256:85b9ae46cc83
 - 2026-12-15  amended     — #756: one approval can cover several records, but only the ones the command names. In the user's own terminal, `--yes` replaces the `--agreed` citation. "Considered" adds the two options we didn't choose. The threat model is unchanged.
 - 2026-12-16  accepted    — approved at the permission prompt · drawing drawings/prompt-approves-person-commands-data-flow.svg sha256:85b9ae46cc83
+- 2027-01-01  superseded  — by protected-actions-check-approval
