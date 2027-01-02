@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from tests._review_output import roster
 from tests.conftest import BRANCH_ID
 from tests.test_review import CODE, SECURITY, commit, git, push_to_main, review_repo
 from tests._review_rounds import fix, round_of, rounds
@@ -143,7 +144,7 @@ def test_a_round_that_ends_after_the_next_delivery_opens_keeps_its_own(repo: Pat
 def _reports(repo: Path, said: str) -> None:
     lines = said.splitlines()
     folder = Path(lines[2].removeprefix("reports: "))
-    for line in lines[3:]:
+    for line in roster(said):
         (folder / f"{line.split()[0]}.md").write_text(
             f"Reviewed: {head(repo)[:7]}\n\nNo findings.\n\nVerdict: Approve\n"
         )

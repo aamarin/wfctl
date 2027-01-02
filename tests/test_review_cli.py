@@ -15,6 +15,8 @@ from typer.testing import CliRunner, Result
 
 from tests.conftest import BRANCH_ID
 from tests._cap_message import instructions, without_facts
+from tests._review_output import roster
+from tests._review_refusals import refuses_cleanly
 from tests.test_review import commit, git, push_to_main, report, review_repo
 from wfctl.cli import app
 from wfctl.core import private_dir, resolve_agent_dir, resolve_round_dir
@@ -70,6 +72,7 @@ def test_start_prints_the_run_the_reports_path_and_one_line_per_reviewer(
         f"security run 001 · round 1 of 4 · 2 commits since {base[:7]} · head {head[:7]}",
         f"run: {runs(tmp_path) / '001' / 'run.json'}",
         f"reports: {private_runs(repo) / '001'}/",
+        f"rubric: {private_runs(repo) / '001'}/rubric/reviewing-security/SKILL.md",
         "s1 claude",
         "s2 claude",
         "s3 claude",
@@ -303,7 +306,7 @@ def test_start_prints_the_command_after_a_reviewer_on_another_model(
     result = run("review", "start", "security")
 
     assert result.exit_code == 0, result.output
-    assert result.output.splitlines()[3:] == [
+    assert roster(result.output) == [
         "s1 claude",
         "s2 claude",
         "s3 codex  codex exec --sandbox read-only",
@@ -420,7 +423,7 @@ def test_start_does_not_warn_when_the_branch_sets_the_trunks_cap(
     assert "⚠" not in run("review", "start", "security").output
 
 
-def test_start_warns_when_the_trunks_cap_cannot_be_used(
+def test_start_refuses_when_the_trunks_cap_cannot_be_used(
     tmp_path: Path, repo: Path,
 ) -> None:
     declare_on_main(tmp_path, repo, json.dumps({"review": {"rounds": -1}}))
@@ -428,12 +431,11 @@ def test_start_warns_when_the_trunks_cap_cannot_be_used(
 
     result = run("review", "start", "security")
 
-    assert result.exit_code == 0, result.output
-    assert result.output.splitlines()[0] == (
-        "⚠ review.rounds on origin/main isn't a whole number of 0 or more; "
-        "wfctl uses the default of 4"
-    )
-    assert " round 1 of 4 · " in result.output.splitlines()[1]
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        "✗ review.rounds on origin/main isn't a whole number of 0 or more",
+        "  Fix it in wfctl.json on origin/main.",
+    ]
 
 
 def test_start_refuses_when_the_trunks_file_cannot_be_read(tmp_path: Path, repo: Path) -> None:
@@ -444,10 +446,22 @@ def test_start_refuses_when_the_trunks_file_cannot_be_read(tmp_path: Path, repo:
     declare_on_main(tmp_path, repo, "{not json")
     commit(repo, "a")
 
-    result = run("review", "start", "security")
+    refuses_cleanly(
+        repo, "security", "✗ wfctl.json at origin/main: not valid JSON (",
+        lambda: declare_on_main(tmp_path, repo, "{}"),
+    )
 
-    assert result.exit_code == 1
-    assert "✗ wfctl.json at origin/main: not valid JSON (" in result.output
+
+def test_start_refuses_a_trunk_whose_review_key_is_a_list(tmp_path: Path, repo: Path) -> None:
+    """The file is valid JSON, so only the check of the key itself can tell the
+    user which file to fix."""
+    declare_on_main(tmp_path, repo, json.dumps({"review": []}))
+    commit(repo, "a")
+
+    refuses_cleanly(
+        repo, "security", ["✗ wfctl.json at origin/main: review must be an object"],
+        lambda: declare_on_main(tmp_path, repo, "{}"),
+    )
 
 
 def test_start_warns_when_the_branch_names_a_different_trunk(repo: Path) -> None:
@@ -538,11 +552,11 @@ def test_start_refuses_the_branch_under_review_as_trunk_with_origin_head_set(
     ]
 
 
-def test_start_keeps_the_working_trees_roster_whatever_the_trunk_sets(
+def test_start_runs_the_trunks_reviewers_on_a_branch_with_no_wfctl_json(
     tmp_path: Path, repo: Path,
 ) -> None:
-    """FR-011. Only the trunk and the cap come from the default branch. The
-    groups still come from the branch, which is where they are edited."""
+    """The branch chose no panel of its own, so it gets the one `main` asks for,
+    even where that's smaller than wfctl's default of three."""
     declare_on_main(tmp_path, repo, json.dumps({"review": {"groups": [
         {"group": "security", "reviewers": [{"name": "claude", "count": 1}]},
     ]}}))
@@ -551,7 +565,7 @@ def test_start_keeps_the_working_trees_roster_whatever_the_trunk_sets(
     result = run("review", "start", "security")
 
     assert result.exit_code == 0, result.output
-    assert result.output.splitlines()[-3:] == ["s1 claude", "s2 claude", "s3 claude"]
+    assert roster(result.output) == ["s1 claude"]
 
 
 def test_sign_off_works_on_a_branch_that_names_a_different_trunk(
@@ -876,7 +890,7 @@ def test_start_runs_the_trunks_command_when_the_branch_sets_another(
         "but wfctl runs `codex exec --sandbox read-only` from origin/main until "
         "the change merges"
     )
-    assert lines[4:] == [
+    assert roster(result.output) == [
         "s1 claude",
         "s2 claude",
         "s3 codex  codex exec --sandbox read-only",
@@ -917,7 +931,7 @@ def test_start_leaves_out_a_model_the_trunk_has_no_command_for(
     tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A new model's command would otherwise come from the branch after all.
-    The run goes ahead on the reviewers that can run, and the warning says the
+    The run goes ahead on the trunk's four reviewers, and the warning says the
     branch's command waits on the merge."""
     declare_on_main(tmp_path, repo, _with_codex("codex exec --sandbox read-only"))
     (repo / "wfctl.json").write_text(json.dumps({"review": {
@@ -937,9 +951,12 @@ def test_start_leaves_out_a_model_the_trunk_has_no_command_for(
         "sets no command for gemini, so its reviewers are left out until the "
         "change merges"
     )
-    assert lines[4:] == [
+    assert roster(result.output) == [
         "s1 claude",
         "s2 gemini ✗ unavailable",
+        "s3 claude",
+        "s4 codex  codex exec --sandbox read-only",
+        "s5 codex  codex exec --sandbox read-only",
         "⚠ gemini: no command in wfctl.json on origin/main; s2 left out of this run",
     ]
 
@@ -966,7 +983,7 @@ def test_start_runs_the_trunks_command_for_a_group_the_branch_removed(
         "⚠ this branch sets no command for codex, but wfctl runs "
         "`codex exec --sandbox read-only` from origin/main until the change merges"
     )
-    assert lines[4:] == ["m1 codex codex exec --sandbox read-only"]
+    assert roster(result.output) == ["m1 codex codex exec --sandbox read-only"]
 
 
 @pytest.mark.parametrize(("commands", "problem"), [
@@ -999,56 +1016,49 @@ _MIXED = {"review": {
 }}
 
 
-def test_start_marks_a_missing_model_and_says_which_reviewers_it_left_out(
+def test_start_refuses_when_a_reviewer_the_trunk_asks_for_is_missing(
     tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The ⚠ line is how a person learns the run is smaller than the
-    repository declared."""
+    """`tests/test_review_required_reviewers.py` checks each way on that this
+    message offers. This one checks that the branch's agreeing copy of the panel
+    doesn't turn the trunk's reviewer into an optional one."""
     _declare_both(tmp_path, repo, json.dumps(_MIXED))
     monkeypatch.setattr("shutil.which", lambda name: None)
     commit(repo, "a")
 
     result = run("review", "start", "security")
 
-    assert result.exit_code == 0, result.output
-    assert result.output.splitlines()[3:] == [
-        "s1 claude",
-        "s2 claude",
-        "s3 codex  ✗ unavailable",
-        "s4 codex  ✗ unavailable",
-        "⚠ codex: `codex` not found on PATH; s3 and s4 left out of this run",
-    ]
-
-
-def test_start_where_no_reviewer_can_run_warns_and_still_exits_0(
-    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The run is written so the roster can show why it never completes, and
-    start itself did what it was asked."""
-    _declare_both(tmp_path, repo, json.dumps({"review": {
-        "commands": {"codex": "codex exec"},
-        "groups": [{"group": "security", "reviewers": [{"name": "codex", "count": 1}]}],
-    }}))
-    monkeypatch.setattr("shutil.which", lambda name: None)
-    commit(repo, "a")
-
-    result = run("review", "start", "security")
-
-    assert result.exit_code == 0, result.output
-    assert result.output.splitlines()[-1] == (
-        "⚠ no reviewer in security can run; the run can't complete until one can, "
-        "or a person signs off"
+    assert result.exit_code == 1
+    assert result.output.splitlines()[0] == (
+        "✗ codex: `codex` not found on PATH, and origin/main asks for 2 codex reviewers in security"
     )
+    assert not runs(tmp_path).exists()
+
+
+def _older_run_without_codex(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch, panel: dict[str, object],
+) -> tuple[Path, str]:
+    """A run an older wfctl started, which left out the Codex reviewers `main`
+    asks for. `review start` refuses to start one now."""
+    _declare_both(tmp_path, repo, json.dumps(panel))
+    monkeypatch.setattr("shutil.which", lambda name: f"/bin/{name}")
+    reports, head = _started(repo)
+    path = runs(tmp_path) / "001" / "run.json"
+    record = json.loads(path.read_text())
+    for reviewer in record["reviewers"]:
+        if reviewer["model"] == "codex":
+            reviewer |= {"state": "unavailable", "reason": "`codex` not found on PATH"}
+    path.write_text(json.dumps(record))
+    return reports, head
 
 
 def test_check_shows_the_unavailable_reason_and_completes_on_the_rest(
     tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An unavailable reviewer isn't a missing report, so it doesn't count
-    against completion, and the roster still names it."""
-    _declare_both(tmp_path, repo, json.dumps(_MIXED))
-    monkeypatch.setattr("shutil.which", lambda name: None)
-    reports, head = _started(repo)
+    against completion, and the roster still names it. A run that started before
+    an upgrade would otherwise never complete."""
+    reports, head = _older_run_without_codex(tmp_path, repo, monkeypatch, _MIXED)
     for rid in ("s1", "s2"):
         (reports / f"{rid}.md").write_text(report(head))
 
@@ -1067,12 +1077,10 @@ def test_check_where_no_reviewer_could_run_says_so(
     tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """`0 of 0 expected reports missing` would read as nothing left to do."""
-    _declare_both(tmp_path, repo, json.dumps({"review": {
+    _older_run_without_codex(tmp_path, repo, monkeypatch, {"review": {
         "commands": {"codex": "codex exec"},
         "groups": [{"group": "security", "reviewers": [{"name": "codex", "count": 1}]}],
-    }}))
-    monkeypatch.setattr("shutil.which", lambda name: None)
-    _started(repo)
+    }})
 
     result = run("review", "check", "security")
 
@@ -1100,10 +1108,10 @@ def test_start_pads_the_id_column_once_a_group_has_ten_reviewers(repo: Path) -> 
         {"group": "security", "reviewers": [{"name": "claude", "count": 10}]}]}}))
     commit(repo, "a")
 
-    lines = run("review", "start", "security").output.splitlines()
+    lines = roster(run("review", "start", "security").output)
 
-    assert lines[3] == "s1  claude"
-    assert lines[12] == "s10 claude"
+    assert lines[0] == "s1  claude"
+    assert lines[9] == "s10 claude"
 
 
 # --- review sign-off -----------------------------------------------------------
@@ -1397,7 +1405,7 @@ def test_groups_lists_a_custom_group_after_the_built_in_ones(repo: Path) -> None
 
     assert result.exit_code == 0, result.output
     assert result.output.splitlines() == [
-        "security     reviewing-security  s1 claude, s2 codex",
+        "security     reviewing-security  s1 claude, s2 codex, s3 s4 claude",
         "code         code-review         c1 c2 c3 claude",
         "money-rules  money-rules-review  m1 m2 claude",
     ]
@@ -1434,12 +1442,13 @@ def test_start_runs_a_group_the_branch_removed_with_the_trunks_reviewers(
     able to run it. Its skill and reviewers come from the trunk's file, the
     only one that still lists it."""
     trunk_lists(tmp_path, repo, MONEY)
+    push_to_main(tmp_path, repo, ".agents/skills/money-rules-review/SKILL.md")
     commit(repo, "a")
 
     result = run("review", "start", "money-rules")
 
     assert result.exit_code == 0, result.output
-    assert result.output.splitlines()[3:] == ["m1 claude", "m2 claude"]
+    assert roster(result.output) == ["m1 claude", "m2 claude"]
 
 
 def test_groups_lists_a_group_the_branch_removed(tmp_path: Path, repo: Path) -> None:
@@ -1462,7 +1471,7 @@ def test_start_runs_a_group_only_the_working_tree_lists(repo: Path) -> None:
     result = run("review", "start", "audit")
 
     assert result.exit_code == 0, result.output
-    assert result.output.splitlines()[3:] == ["a1 claude"]
+    assert roster(result.output) == ["a1 claude"]
 
 
 def test_start_on_a_group_no_list_names_is_refused(tmp_path: Path, repo: Path) -> None:
@@ -3157,4 +3166,5 @@ def test_only_a_later_run_prints_the_earlier_line(tmp_path: Path, repo: Path) ->
     assert not any(line.startswith("earlier:") for line in first.output.splitlines())
     lines = second.output.splitlines()
     assert lines[2] == f"reports: {private_runs(repo) / '002'}/"
-    assert lines[3] == "earlier: run 001 · none completed · findings unrecorded · brief.md"
+    assert lines[3].startswith("rubric: ")
+    assert lines[4] == "earlier: run 001 · none completed · findings unrecorded · brief.md"

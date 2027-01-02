@@ -389,11 +389,13 @@ other group still reviews every commit.
 A run has four steps, and `/fanning-out-code-review` drives them:
 
 1. `wfctl review start <group>` starts the group's next run. It prints the
-   reviewers, how many commits the run covers, and two paths. The `run:` line
+   reviewers, how many commits the run covers, and three paths. The `run:` line
    names `run.json` in the state dir, which lists the commits: every commit
    since the group's last review, or since the branch left the trunk. The
    `reports:` line names the folder the reports go in, described under
-   [Where review reports are kept](#where-review-reports-are-kept). A run
+   [Where review reports are kept](#where-review-reports-are-kept). The
+   `rubric:` line names the instructions the reviewers follow, described under
+   [What `main` decides about a review](#what-main-decides-about-a-review). A run
    after the group's first also writes `brief.md` there, a history of the
    group's earlier runs that every reviewer reads, and prints an `earlier`
    line naming it.
@@ -450,16 +452,15 @@ under review, since the agent can edit the branch. It then reads
 branch that changes a command runs it only after the change merges, and
 `review start` warns when the branch sets something different. wfctl trusts
 the default branch only when `origin/HEAD` is set and `origin` fetches every
-branch. Without both, it uses the `trunk` in the working tree's `wfctl.json`,
+branch. Without both, `review start` refuses and prints the command that fixes the
+clone. Every other command uses the `trunk` in the working tree's `wfctl.json`,
 which the branch controls. With no `trunk` there, it uses a bare layout's own
 HEAD, or else the first of `main`, `master`, and `dev` that exists. When
-`origin/HEAD` is set but `origin` fetches only some branches, `review start`,
-the worktree guard, and `wfctl check reviews` without `--base` all refuse
-until you set `trunk`. Once `implement` is done, `wfctl status` shows the
-same error on its review row.
-When a model's command isn't on `PATH`, or the trunk's `review.commands` sets
-no command for it, `review start` leaves its reviewers out of the run and
-prints a `⚠` line naming them.
+`origin/HEAD` is set but `origin` fetches only some branches, the worktree
+guard and `wfctl check reviews` without `--base` refuse until you set `trunk`.
+Once `implement` is done, `wfctl status` shows the same error on its review row.
+Setting `trunk` doesn't help `review start`, which refuses until `origin`
+fetches every branch.
 
 `review.rounds` caps how many runs each group gets in a delivery, and the
 default is 4. A delivery is a piece of work on an issue that you authorized. An
@@ -650,6 +651,127 @@ behaves as before.
 
 Each machine also needs the new wfctl, or its worktree guard still counts the
 agent's note.
+
+### What `main` decides about a review
+
+A branch can make its own review stricter, but not weaker. `main` here is the
+trunk, whatever it's called. For each group `main` lists, `wfctl review start`
+does three things:
+
+1. **It runs at least the reviewers `main` asks for.** If the branch asks for
+   fewer, or for another model in their place, `main`'s count replaces it and a
+   `⚠` line says so. A branch can still add reviewers and groups. A group has at
+   most 20 reviewers, counting both.
+2. **It uses the rubric `main` names.** A rubric is the skill the reviewers
+   follow, such as `code-review`.
+3. **It gives the reviewers a trusted copy of that rubric.** The copy is saved
+   in `rubric/` beside the run's reports, along with the skills the rubric links
+   to. Each skill comes from `main` if `main` tracks it, and otherwise from the
+   installed wfctl. If the worktree's version is different, a `⚠` line names it,
+   and the reviewers still get the trusted copy.
+
+For example, `main` asks for two Claude reviewers and a branch changes the count
+to one. Two reviewers run, and wfctl prints:
+
+```text
+⚠ code: this branch would run 1 claude reviewer, but origin/main asks for 2, so origin/main's count replaces it
+```
+
+Only an override you approved can run fewer (see
+[Overriding the panel on one machine](#overriding-the-panel-on-one-machine-wfctl-config-review)).
+wfctl applies overrides after `main`'s minimum and before it checks which
+reviewers can run. As a result, an override that drops a model also lets the
+review start on a machine without that model's program.
+
+`run.json` records where the rubric came from, its path, a hash of the copy, and
+each setting of the branch that `main`'s replaced. The record shows which
+instructions the run was given. It doesn't show that a reviewer opened or
+followed them.
+
+After you upgrade wfctl, refresh the skills in each existing project, and in each
+worktree that's already open. Until you do, the old panel skill still sends
+reviewers to the worktree's copy.
+
+To refresh them, run the install command again with the `--agent` option for the
+agent you use there, such as `wfctl install-skills --agent claude`. If a project
+uses more than one agent, run it once for each. `wfctl install-skills` without the
+option refreshes only `.agents/`, so Claude Code, Bob Shell, and Copilot keep the
+old skills in their own folders. Codex reads its skills from `.agents/`, so either
+form refreshes them. To see which skills are still out of date, run `wfctl doctor`,
+which prints the command that updates each one.
+
+wfctl can't check two kinds of rubric, and the review still runs:
+
+1. **A plugin's rubric,** such as `agent-skills:review`. `review start` warns, and
+   the record marks it as unverified.
+2. **The rubric of a group only the branch lists.** The reviewers read the
+   worktree's copy, since `main` asks for nothing there.
+
+`review start` refuses in these cases. It writes no run and uses no round, and
+the message says how to fix each one:
+
+| Cause | What to do |
+| --- | --- |
+| The clone has no `origin`, no default branch for it, or doesn't fetch every branch | Run the Git command it prints |
+| The clone says the branch under review is `origin`'s default branch, or `main` names a trunk this clone doesn't have | Run the Git command it prints |
+| `review` or `review.rounds` in `main`'s `wfctl.json` isn't valid | Fix it on `main` |
+| A group has more than 20 reviewers | Remove some of the ones the branch adds |
+| The rubric, or a skill or file it names, has no trusted copy | Commit it to `main`, or repair the installed wfctl |
+| `main` tracks `.agents`, `.agents/skills`, `wfctl/agents`, `wfctl/agents/skills`, or a skill as a symbolic link or a submodule | Commit the files themselves to `main` in its place, or sign off |
+| A reviewer that `main` or an override asks for can't run | Install its program, approve an override, or sign off |
+
+A reviewer only the branch asks for is optional. If it can't run, `review start`
+leaves it out and prints a `⚠` line.
+
+### When the installed wfctl can't supply the rubric
+
+Most projects ignore `.agents/`, so `main` doesn't track wfctl's own skills, and
+the trusted copy comes from the installed wfctl. It can be installed anywhere,
+including the project's own `.venv`. wfctl compares it with the metadata that pip
+and uv save at install, and refuses to use it if:
+
+1. It runs from source files in the checkout under review, as an editable install
+   can. The same goes for source files elsewhere if their skills folder links back
+   into the checkout.
+2. It was built from the checkout under review, such as with `uv tool install .`.
+3. It was built from a commit that isn't on the trunk, and this repository has
+   that commit.
+4. One of the skill's files was changed after it was installed.
+5. Its install record is missing or damaged.
+
+None of this applies to a skill `main` tracks, since wfctl uses `main`'s copy.
+
+To repair the install, run the command `review start` prints. If uv made the
+install, it's:
+
+```bash
+uv pip install --reinstall-package wfctl --no-cache --python <python> git+https://github.com/aamarin/wfctl.git
+```
+
+Otherwise, it's:
+
+```bash
+<python> -m pip install --force-reinstall --no-deps --no-cache-dir git+https://github.com/aamarin/wfctl.git
+```
+
+`<python>` is the Python that runs wfctl, and the message fills it in. Keep
+`--no-cache`, since without it uv can put the changed file back from its cache.
+If the install record is damaged, the installer can fail on it, so the message
+gives a command to run first: `rm -r <site-packages>/wfctl-<version>.dist-info`.
+If the project's settings install wfctl from the checkout, have them name a
+release, or the next `uv run` brings the same install back.
+
+A branch can choose an older wfctl, such as by changing the version in
+`pyproject.toml`. That isn't a changed install, since every file matches what that
+release shipped, so wfctl doesn't refuse it. The review then runs on the older
+release's rubric, and a release from before this check has none of these
+protections. The PR diff shows the changed version, and `run.json` holds the
+version that ran.
+
+These checks catch accidents and what a branch can do through an ordinary install.
+They don't stop an agent that sets out to deceive the review, since it runs as the
+same user and can rewrite a file and its hash together. That gap is tracked in
+#658.
 
 ### Where review reports are kept
 
@@ -1721,7 +1843,7 @@ $ wfctl doctor
 ⬆ wfctl 0.14.0 → 0.15.0 available
     upgrade: uv tool install --upgrade git+https://github.com/aamarin/wfctl.git
 ⬆ claude: skills stale — installed by wfctl 0.14.0, running 0.15.0
-    update: wfctl install-skills
+    update: wfctl install-skills --agent claude
 ```
 
 The tool half asks **two** questions, because the version string alone cannot

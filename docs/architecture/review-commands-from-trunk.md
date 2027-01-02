@@ -47,9 +47,11 @@ one the trunk doesn't have, `review start` prints a warning naming the model and
 both values. The user sees that the branch wants a different reviewer, and the
 run uses the trunk's.
 
-`review start` leaves out a reviewer whose model has no command on the trunk,
-the same way it leaves out one whose program isn't on `PATH`. The roster marks
-it unavailable, and the `⚠` line names it.
+If only the branch asks for a model, and that model has no command on the trunk
+or its program isn't on `PATH`, `review start` leaves its reviewers out. The
+roster marks them unavailable, and the `⚠` line names them. If the trunk or an
+approved override asks for the model, its reviewers are required, and
+`review start` refuses to start without them (`review-panel-from-trunk`).
 
 A trunk with no `wfctl.json`, or no `review.commands`, has no commands, so only
 Claude reviewers run. When the trunk's `wfctl.json` can't be read, or its
@@ -58,9 +60,11 @@ file lists the groups the branch must review, and `review start` checks that
 list before it reads a command. CI can't read the list from a broken file
 either, so a run started anyway would end in a PR that CI refuses.
 
-The review groups and their reviewer counts stay on the branch. A branch that
-adds a group or a reviewer makes its own review stricter, so it doesn't carry
-the same risk. Moving the groups would also change what #709 shipped.
+A branch can still add a review group or a reviewer, since that makes its own
+review stricter. It can't remove a reviewer the trunk asks for or choose
+another rubric. Only an approved override can lower a count
+(`review-panel-from-trunk`), and no override can set a command. Moving the
+groups to the trunk would also change what #709 shipped.
 
 ## Owns truth
 
@@ -86,7 +90,7 @@ flowchart TB
   subgraph wfctl
     read["read review.commands"]
     none["no commands: only Claude reviewers run"]
-    refuse["refuse, as today"]
+    refuse["refuse to start"]
     start["wfctl review start"]
   end
   user(["user"])
@@ -97,8 +101,9 @@ flowchart TB
   read -- "the trunk's wfctl.json can't be read or isn't valid" --> refuse
   read --> start
   none --> start
+  start -- "a required reviewer's program isn't installed" --> refuse
   user -- "merges a change that sets review.commands" --> tconf
-  bconf -- "the groups and reviewer counts" --> start
+  bconf -- "added groups and reviewers" --> start
   bconf -- "a changed command" --x wfctl
 ```
 
@@ -138,16 +143,22 @@ an arrow ending in x is a value wfctl doesn't accept from the branch.
   limit `review.rounds` has under `review-round-cap.md`. wfctl reads the
   trunk's `wfctl.json` from `refs/remotes/origin/<trunk>`, which an agent can
   move without pushing, such as with `git update-ref`. The worktree guard
-  refuses that command only when it names `refs/notes/`. When the remote ref
-  is missing, wfctl reads `refs/heads/<trunk>` instead. In a clone with no
-  `origin/HEAD`, or where `origin` doesn't fetch every branch, the branch's
-  own `trunk` key picks the trunk, so an agent
-  can name a local branch it created and commit any command there. In a
-  repository without a ruleset on the trunk, an agent that can push there can
-  also change the command.
+  refuses that command only when it names `refs/notes/`, and #715 covers the
+  rest. In a repository without a ruleset on the trunk, an agent that can push
+  there can also change the command.
+- `review start` refuses when that ref is missing, when the clone has no
+  `origin/HEAD`, or when `origin` doesn't fetch every branch
+  (`review-panel-from-trunk`). Previously, wfctl read a local branch in those
+  clones, and the branch's own `trunk` key could name it, so an agent could
+  commit any command there.
 
 ## Log
 
 - 2026-11-03  proposed    — #711 level 2, from the issue's proposal after the
   #710 panel ran a branch's own command
 - 2026-11-04  accepted    — Session chat, 2026-11-03
+- 2026-12-30  amended     — #1488: agrees with `review-panel-from-trunk`. A branch
+  can't remove a reviewer or change a rubric, a missing required reviewer stops
+  the review, and a clone with no trusted trunk is refused. Commands still come
+  only from the trunk
+- 2026-12-30  accepted    — approved at the permission prompt

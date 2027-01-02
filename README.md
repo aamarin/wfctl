@@ -156,9 +156,9 @@ wfctl ships one shared guide for explaining a decision to you. It tells the agen
 
 ## How it works
 
-You install the skills once per repository, and everything after that runs from inside your agent.
+You install the skills in each project, and again after each wfctl upgrade. Everything else runs from inside your agent.
 
-![You install the skills once per repository, then drive every feature through the pipeline and open each change as a PR.](docs/drawings/readme-lifecycle.svg)
+![You install the skills in each project, and again after each wfctl upgrade. Then you drive every feature through the pipeline and open each change as a PR.](docs/drawings/readme-lifecycle.svg)
 
 While a feature moves through the pipeline, both halves of wfctl work. The skills carry the design method into each step, and wfctl judges each step by what the step left on disk. wfctl names the next step, and the agent runs it. The orchestrate skill can carry the agent through all ten steps on its own, and it stops for a person when a step is blocked or stalls.
 
@@ -197,11 +197,11 @@ pip install git+https://github.com/aamarin/wfctl.git
 
 These install from the default branch, which can include changes merged since the last release. To pin a release, append `@<tag>` to the URL. To upgrade a uv install, run `uv tool install --upgrade git+https://github.com/aamarin/wfctl.git`.
 
-Then install the skills into your project. You run this once per repository:
+Then install the skills into your project. Run it again after each upgrade, in every project that uses wfctl, since an upgrade doesn't change the skills already installed there:
 
 ```bash
 cd your-project
-wfctl install-skills --agent claude   # drop --agent if you are not on Claude Code
+wfctl install-skills --agent claude   # or bob, codex, or copilot; drop --agent for any other agent
 ```
 
 The first interactive run asks which issue tracker to wire up and where specs should live. It records both answers.

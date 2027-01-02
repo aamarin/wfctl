@@ -460,6 +460,15 @@ adds:
 }
 ```
 
+The trunk sets the minimum. For each group its `wfctl.json` lists, `review
+start` runs at least the trunk's reviewers and gives them the trunk's rubric, so
+a branch can add a reviewer or a group but can't remove one
+(`review-panel-from-trunk`). wfctl saves the rubric in the run's `rubric/` folder.
+It copies each skill from the trunk when the trunk tracks it, and otherwise from
+the installed wfctl. This repository tracks every skill, so a branch that edits
+`wfctl/agents/skills/code-review/` is reviewed under `main`'s version until it
+merges. Only an override the user approved runs a smaller panel.
+
 `commands` maps each model other than Claude to the command that starts it.
 Claude runs inside the current agent, so it needs none. wfctl reads `commands`
 from the trunk's `wfctl.json`, not the branch's, since the review runs the
@@ -554,9 +563,10 @@ branch, and `review start` warns on every branch that declares something else.
 command or a count below 1. `wfctl review start` refuses to start a run until
 you fix them. `check config` doesn't check whether a command is installed,
 since that depends on the machine running the review, not the repository.
-Instead, `review start` looks the command up on `PATH`. If it's missing, or
-the trunk sets no command for the model, `review start` leaves that model's
-reviewers out of the run and prints a `⚠` line naming them.
+Instead, `review start` looks the command up on `PATH` after it applies the
+approved overrides. If the trunk or an override asks for a model that can't run,
+`review start` refuses, writes no run, and uses no round. If only the branch asks
+for it, `review start` leaves its reviewers out and prints a `⚠` line naming them.
 
 The `review` key lives in `wfctl.json` for the same reason `steps` does.
 `.agents/` is gitignored and rewritten by `install-skills`, so a reviewer list
@@ -668,7 +678,13 @@ reason. We kept it a failure rather than falling back to the default groups,
 since a silent fallback would drop a custom group's requirement. To recover,
 the maintainer opens the fixing PR from their own terminal, removes `review`
 from the ruleset's required checks with `-X PUT`, merges the fix, and applies
-the ruleset again.
+the ruleset again. A sign-off isn't part of these steps, since it reads the same
+key and refuses too.
+
+An invalid `review.rounds` on `main` is easier to recover from. `wfctl review
+start` refuses on every branch, but a sign-off and the `review` check don't read
+that value from `main`, so the maintainer signs off on the fixing PR and merges
+it as usual.
 
 ## Safety
 

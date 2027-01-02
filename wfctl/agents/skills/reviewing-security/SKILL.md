@@ -27,7 +27,7 @@ don't apply. Where this skill and either file disagree, this skill wins.
 
 ## What you're given
 
-The agent that launched you passes on three values for the run `wfctl review
+The agent that launched you passes on four values for the run `wfctl review
 start` began:
 
 1. Your reviewer id, such as `s1`.
@@ -35,6 +35,8 @@ start` began:
    `<state>/reviews/security/runs/003/run.json`.
 3. The reports folder, such as `<private>/reviews/security/runs/003/`. It's a
    different folder from the run record's.
+4. The rubric from the `rubric:` line, which is the path of this file. Read the
+   files it links to from that same folder.
 
 Your report goes in the reports folder as `<id>.md`, such as
 `<private>/reviews/security/runs/003/s1.md`.
@@ -105,7 +107,7 @@ with the exceptions above, and then drop any with a confidence below 8.
 
 ## Run the hardening review over the same commits
 
-Read the `security-and-hardening` skill as a reviewer, not as the author of the
+Read `../security-and-hardening/SKILL.md` as a reviewer, not as the author of the
 change. Map the trust boundaries the change crosses, then check the same
 commits against the skill's Red Flags and its Review Checklist. Its reference
 `../security-and-hardening/references/hardening-patterns.md` shows what a fix
@@ -157,9 +159,10 @@ says what each part holds.
          names another branch, fetch that branch the same way. If it sets no
          `trunk`, the default branch is the trunk.
 
-      This differs from `wfctl review start`, which falls back to the
-      branch's own `wfctl.json`. A reviewer shouldn't take the location of
-      the bar from the branch it's judging.
+      `wfctl review start` reads the trunk's name the same way, and refuses
+      when it can't. Look it up yourself all the same, since an older wfctl
+      used the branch's own setting there. A reviewer shouldn't take the
+      location of the bar from the branch it's judging.
 
       If the remote can't be reached, or a fetch fails, such as in a
       read-only sandbox, use the first of `refs/remotes/origin/main`,
