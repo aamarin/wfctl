@@ -225,7 +225,7 @@ The last trial used a version for four issues at once. It asked for the same fac
 | --- | --- | --- |
 | Ask the question when you need to know | Yes | It worked on one issue and on four at once, and it costs nothing until someone asks |
 | Name who does the work that's left | Yes, as a separate issue | It's the gap that no reader can fill. #1320 already asks planning to name the owner and the expected proof for each criterion that needs a live check |
-| Add a tracker, a store, or a command | Not at this time | Nothing we missed was missing for lack of one. The one wrong claim came from a record the agent didn't open |
+| Add a tracker, a store, or a command | Not at this time | Nothing we missed was missing for lack of one. In the last trial, the wrong claim came from a PR the agent didn't open. In the earlier one, the agent found the PR and still left it out of what had merged |
 | Automate the checks in the pilot | No | The closing rule and the follow-up issue are written guidance already, and one trial isn't enough to justify a gate. No shared architecture decision is needed, since nothing new is saved or enforced |
 | Whether to build a portfolio dashboard, how it looks, and drill-down | Leave to #1157 | It owns that decision, and it has no prototype yet |
 
