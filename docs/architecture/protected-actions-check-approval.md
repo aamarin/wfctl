@@ -304,3 +304,4 @@ since wfctl still treats it that way.
 - 2027-01-01  amended     — #1418 code review. Bob Shell support is removed, because wfctl can't reliably tell whether a person will be asked there. It stays refused, and the record says when to reconsider. Also says what the dry run needs, what a sign-off adds, and which documents #1425 updates
 - 2027-01-01  accepted    — approved at the permission prompt · drawing drawings/protected-actions-check-approval-data-flow.svg sha256:f1827fabcb52
 - 2027-01-01  amended     — #1418 code review. Says how the two rehearsals and the agent's own accept treat versions and uncommitted changes, and names the modes where the prompt counts. Lists two gaps that exist today, an unrecognized agent with a terminal and rounds added to the wrong issue
+- 2027-01-02  accepted    — approved at the permission prompt · drawing drawings/protected-actions-check-approval-data-flow.svg sha256:011f0ae5e9cb
