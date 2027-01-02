@@ -17,8 +17,9 @@ import json
 import re
 import shlex
 import subprocess
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections import Counter
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TypeGuard
 
@@ -115,10 +116,10 @@ def parse(text: str | None, *, rounds: bool = True) -> tuple[list[Group], list[s
     so the check that a declaration is valid can't need a path on disk.
 
     `rounds=False` leaves `review.rounds` unchecked. The trunk's copy is read
-    for its groups and, separately, for its cap, and a cap wfctl can't use
-    warns and falls back to the default (`trunk_rounds`). Checking it here as
-    well would turn that warning into a refusal of every review in the
-    repository until someone fixed the trunk.
+    for its groups and, separately, for its cap (`trunk_rounds`). Only `review
+    start` refuses a cap wfctl can't use. Checking it here as well would stop
+    every command that reads the groups, including the sign-off that lets the
+    fix merge.
     """
     if text is None:
         return _resolve({}, {}), []
@@ -472,39 +473,215 @@ def required_at(
     return ([], problems) if problems else (required(trunk_groups, head_groups), [])
 
 
+def trunk_groups(repo_root: Path, trunk_ref: str) -> tuple[list[Group], list[str]]:
+    """The groups `wfctl.json` asks for on the trunk, and the problems in it.
+
+    `review.rounds` isn't checked, for the reason `parse` gives.
+    """
+    return _parse_at(repo_root, trunk_ref, None, rounds=False)
+
+
+def ref_label(ref: str) -> str:
+    """`ref` as a message names it, such as `origin/main` or `a1b2c3d`."""
+    for prefix in ("refs/remotes/", "refs/heads/"):
+        ref = ref.removeprefix(prefix)
+    return ref[:7] if re.fullmatch(r"[0-9a-f]{40}", ref) else ref
+
+
+def _names_in(review: object) -> set[str] | None:
+    """Every group a `review` object has an entry for, or None when the object
+    isn't valid enough to tell. Nothing else in it is checked."""
+    entries = review.get("groups", []) if isinstance(review, dict) else None
+    if not isinstance(entries, list):
+        return None
+    names = (e.get("group") for e in entries if isinstance(e, dict))
+    return {name for name in names if isinstance(name, str)}
+
+
+def listed_here(repo_root: Path) -> set[str]:
+    """The groups the working tree's `wfctl.json` has an entry for.
+
+    `load` fills in `security` and `code`, so its list doesn't show whether the
+    branch wrote them. A file that can't be read gives an empty set, since
+    `load` already reports it.
+    """
+    return _names_in(_working_review(repo_root) or {}) or set()
+
+
+def listed_at(repo_root: Path, ref: str) -> set[str] | None:
+    """The groups `wfctl.json` has an entry for at `ref`, or None when the file
+    can't be read."""
+    text, problem = _text_at(repo_root, ref, None)
+    if problem:
+        return None
+    if text is None:
+        return set()
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    return _names_in(data.get("review", {})) if isinstance(data, dict) else None
+
+
+@dataclass(frozen=True)
+class Minimum:
+    """The panel once every group has at least the reviewers the trunk asks for.
+
+    `sources` gives the trunk's ref for each (group, model) whose count the
+    trunk supplied. `replaced` holds, by group, a warning for each of the
+    branch's settings that the trunk's replaced.
+    """
+
+    groups: list[Group]
+    sources: dict[tuple[str, str], str] = field(default_factory=dict)
+    replaced: dict[str, list[str]] = field(default_factory=dict)
+    problems: list[str] = field(default_factory=list)
+
+
+def with_minimum(
+    branch: Sequence[Group], trunk: Sequence[Group], *,
+    listed: Collection[str], trunk_listed: Collection[str], ref: str,
+) -> Minimum:
+    """`branch`'s groups, each with at least the trunk's reviewers and with the
+    trunk's rubric (`review-panel-from-trunk`).
+
+    `listed` and `trunk_listed` are the groups each `wfctl.json` has an entry
+    for. A group the branch has no entry for runs as the trunk declares it,
+    since the branch didn't choose the default wfctl fills in. A group only the
+    branch has doesn't change.
+
+    The count is a minimum for each model, not a total. With a total, a branch
+    could replace every reviewer with a model that can't run.
+    """
+    own = {g.name: g for g in branch if g.name in listed}
+    trunk_names = {g.name for g in trunk}
+    found = Minimum([])
+    for group in trunk:
+        mine = own.get(group.name)
+        if mine is not None:
+            found.groups.append(_raised(mine, group, ref, found))
+            continue
+        found.groups.append(group)
+        if group.name in trunk_listed:
+            found.sources.update({(group.name, r.model): ref for r in group.reviewers})
+    found.groups.extend(g for g in branch if g.name not in trunk_names)
+    return found
+
+
+def _raised(mine: Group, trunk: Group, ref: str, found: Minimum) -> Group:
+    """`trunk` with the branch's reviewers, plus any of the trunk's they lack.
+
+    The missing ones go at the end, so the reviewers the branch chose keep
+    their IDs. What changed is added to `found`.
+    """
+    has = Counter(r.model for r in mine.reviewers)
+    needs = Counter(r.model for r in trunk.reviewers)
+    replaced: list[str] = []
+    added: list[Reviewer] = []
+    for model, count in needs.items():
+        if has[model] >= count:
+            continue
+        found.sources[(trunk.name, model)] = ref
+        replaced.append(
+            f"{trunk.name}: this branch would run {has[model]} {model} "
+            f"reviewer{'' if has[model] == 1 else 's'}, but {ref} asks for {count}, "
+            f"so {ref}'s count replaces it"
+        )
+        added += [r for r in trunk.reviewers if r.model == model][has[model]:]
+    if mine.skill != trunk.skill:
+        replaced.append(
+            f"{trunk.name}: this branch would use the rubric {mine.skill}, but {ref} names "
+            f"{trunk.skill}, so {ref}'s rubric replaces it"
+        )
+    if replaced:
+        found.replaced[trunk.name] = replaced
+    reviewers = tuple(
+        replace(r, id=f"{trunk.name[0]}{i}")
+        for i, r in enumerate((*mine.reviewers, *added), start=1)
+    )
+    if len(reviewers) > MAX_COUNT:
+        asked = len(trunk.reviewers)
+        found.problems.append(
+            f"review group '{trunk.name}' has {len(reviewers)} reviewers: {asked} from {ref} and "
+            f"{len(reviewers) - asked} this branch adds. A group has at most {MAX_COUNT}\n"
+            f"  Remove some of the reviewers this branch adds in {CONFIG_PATH}."
+        )
+    return replace(trunk, reviewers=reviewers)
+
+
+def removed_groups(
+    repo_root: Path, trunk_ref: str, listed: Collection[str], trunk_listed: Collection[str],
+) -> dict[str, str]:
+    """A warning for each group the trunk lists and the branch removed.
+
+    If the trunk added a group after the branch left it, the branch didn't
+    remove anything. wfctl reads `wfctl.json` at the commit where they split to
+    tell the two apart. If that file can't be read, the warning says so rather
+    than refusing, since a branch can't change an old commit.
+    """
+    missing = sorted(name for name in trunk_listed if name not in listed)
+    if not missing:
+        return {}
+    split = _git(repo_root, "merge-base", "HEAD", trunk_ref, timeout=None).stdout.strip()
+    if not split:
+        return {}
+    ref = ref_label(trunk_ref)
+    then = listed_at(repo_root, split)
+    if then is None:
+        return {name: (
+            f"{name}: this branch doesn't list the group, but {ref} does, so {ref}'s settings "
+            f"run. wfctl can't read {CONFIG_PATH} at {ref_label(split)}, where the branch left "
+            f"{ref}, so it can't tell whether the branch removed the group"
+        ) for name in missing}
+    return {name: (
+        f"{name}: this branch removed the group from {CONFIG_PATH}, but {ref} lists it, "
+        f"so {ref}'s settings run"
+    ) for name in missing if name in then}
+
+
+def _git(
+    repo_root: Path, *args: str, timeout: float | None,
+) -> subprocess.CompletedProcess[str]:
+    # UTF-8 rather than the locale's encoding, for the reason `_read_config_at`
+    # gives: Latin-1 decodes any byte, so a bad file would pass on a machine
+    # set to it and fail everywhere else.
+    return subprocess.run(
+        ["git", *args], cwd=repo_root, capture_output=True, text=True,
+        encoding="utf-8", timeout=timeout,
+    )
+
+
 def _parse_at(
     repo_root: Path, ref: str, timeout: float | None, *, rounds: bool = True,
 ) -> tuple[list[Group], list[str]]:
     """`parse` for `wfctl.json` at `ref`, with each problem naming the ref."""
-    label = ref
-    for prefix in ("refs/remotes/", "refs/heads/"):
-        label = label.removeprefix(prefix)
-    if re.fullmatch(r"[0-9a-f]{40}", label):
-        label = label[:7]
-    where = f"{CONFIG_PATH} at {label}"
+    text, problem = _text_at(repo_root, ref, timeout)
+    if problem:
+        return [], [problem]
+    groups, problems = parse(text, rounds=rounds)
+    where = f"{CONFIG_PATH} at {ref_label(ref)}"
+    return groups, [f"{where}: {p.removeprefix(CONFIG_PATH + ': ')}" for p in problems]
 
-    # UTF-8 rather than the locale's encoding, for the reason `_read_config_at`
-    # gives: Latin-1 decodes any byte, so a bad file would pass on a machine
-    # set to it and fail everywhere else.
-    def git(*args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            ["git", *args], cwd=repo_root, capture_output=True, text=True,
-            encoding="utf-8", timeout=timeout,
-        )
+
+def _text_at(
+    repo_root: Path, ref: str, timeout: float | None,
+) -> tuple[str | None, str | None]:
+    """The text of `wfctl.json` at `ref`, or None when that commit has no such
+    file, and the reason it can't be read."""
+    where = f"{CONFIG_PATH} at {ref_label(ref)}"
 
     # `ls-tree` prints nothing for a path the commit doesn't have, which is
     # the defaults rather than an error. `git show` can't tell the two apart
     # without parsing its message.
-    listed = git("ls-tree", "--name-only", ref, "--", CONFIG_PATH)
+    listed = _git(repo_root, "ls-tree", "--name-only", ref, "--", CONFIG_PATH, timeout=timeout)
     if listed.returncode != 0:
-        return [], [f"can't read {where}: {listed.stderr.strip() or 'git ls-tree failed'}"]
+        return None, f"can't read {where}: {listed.stderr.strip() or 'git ls-tree failed'}"
     if not listed.stdout.strip():
-        return parse(None, rounds=rounds)
+        return None, None
     try:
-        shown = git("show", f"{ref}:{CONFIG_PATH}")
+        shown = _git(repo_root, "show", f"{ref}:{CONFIG_PATH}", timeout=timeout)
     except UnicodeDecodeError:
-        return [], [f"{where}: it isn't UTF-8"]
+        return None, f"{where}: it isn't UTF-8"
     if shown.returncode != 0:
-        return [], [f"can't read {where}: {shown.stderr.strip() or 'git show failed'}"]
-    groups, problems = parse(shown.stdout, rounds=rounds)
-    return groups, [f"{where}: {p.removeprefix(CONFIG_PATH + ': ')}" for p in problems]
+        return None, f"can't read {where}: {shown.stderr.strip() or 'git show failed'}"
+    return shown.stdout, None

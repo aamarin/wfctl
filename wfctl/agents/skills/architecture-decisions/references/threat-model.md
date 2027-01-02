@@ -20,6 +20,9 @@ In wfctl, the security controls are:
 3. The `review` job on GitHub and the import check it runs from `main`.
 4. Reading `review.commands` and `review.rounds` from the trunk rather than from
    the branch under review.
+5. The trunk's settings for the review panel in `wfctl review start`: the fewest
+   reviewers a review group runs, the rubric they follow, and the trusted copy
+   of the rubric it saves for them.
 
 Another repository has its own, such as an authorization check, a rate limit, or
 a webhook's signature check.

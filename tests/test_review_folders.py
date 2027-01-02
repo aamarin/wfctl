@@ -17,9 +17,11 @@ import pytest
 from typer.testing import CliRunner, Result
 
 import wfctl
+from tests._review_output import saved_copy
 from tests.conftest import BRANCH_ID, give_id
 from tests.fixtures.finding_rows import judged
-from tests.test_review import SECURITY, commit, git, review_repo
+from tests.state_repo import make_env
+from tests.test_review import SECURITY, commit, git, push_to_main, report, review_repo
 from wfctl import _review, evidence
 from wfctl.cli import app
 from wfctl.core import private_dir
@@ -409,3 +411,35 @@ def test_the_kept_commits_files_arent_reports(name: str) -> None:
 def test_a_report_still_counts_beside_the_kept_commits(branch: str) -> None:
     """Leaving out too much would hide a report that stayed on the machine."""
     assert evidence.is_private_report(f"api/{branch}/reviews/code/runs/001/c1.md")
+
+
+def test_the_saved_rubric_isnt_counted_as_a_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each run saves about 140 files of instructions beside its reports. Counting
+    them would warn of unsaved reports after every start. A group can itself be
+    named `rubric`, and its reports still count (C34)."""
+    env = make_env(tmp_path, monkeypatch)
+    push_to_main(tmp_path, env.repo, "wfctl.json", json.dumps({
+        "sync_security_findings": True,
+        "review": {"groups": [
+            {"group": "rubric", "skill": "code-review",
+             "reviewers": [{"name": "claude", "count": 1}]},
+        ]},
+    }))
+    branch = git(env.repo, "rev-parse", "--abbrev-ref", "HEAD")
+    folders = review_folders(env.repo, branch, tmp_path / "unused")
+    env.handoff()
+    starts = {group: ok("review", "start", group) for group in ("code", "rubric")}
+
+    for output in starts.values():
+        assert (saved_copy(output) / "code-review" / "SKILL.md").is_file()
+    assert not folders._has_reports(folders.private)
+    assert "review reports stayed" not in ok("store", "state")
+
+    for group, output in starts.items():
+        (saved_copy(output).parent / f"{group[0]}1.md").write_text(
+            report(git(env.repo, "rev-parse", "HEAD")))
+    assert folders._has_reports(folders.private)
+    env.handoff("again\n")
+    assert "  2 files, such as " in run("store", "state").output

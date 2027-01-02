@@ -64,6 +64,8 @@ if TYPE_CHECKING:
     from wfctl.evidence import Issue as _Issue
     from wfctl._review_notes import Rerun as _ReviewRerun
     from wfctl.evidence import Request as _Request
+    from wfctl.evidence import Rubric as _Rubric
+    from wfctl.install import Installed as _Installed
     from wfctl.tracker import AttachResult as _AttachResult
     from wfctl.tracker import SearchResult as _SearchResult
 
@@ -2411,9 +2413,10 @@ def _send_measurement(repo_root: Path, branch: str) -> list[str]:
     set, and return the lines that say where it is now. No failure here raises,
     since the measurement is already safe on this machine."""
     from wfctl import evidence
+    from wfctl import session as _session
 
     try:
-        result = evidence.sync_measurements(repo_root, _state_repos(repo_root, branch))
+        result = evidence.sync_measurements(repo_root, _session.state_repos(repo_root, branch))
         folder = evidence.measured_folder(repo_root, branch)
         reason = result.unsent(folder)
         if folder in result.skipped:
@@ -2428,14 +2431,6 @@ def _send_measurement(repo_root: Path, branch: str) -> list[str]:
     if unset:
         return [f"✓ measured {branch}, saved on this machine"]
     return [f"✓ measured {branch}, saved and sent to the private repository"]
-
-
-def _state_repos(repo_root: Path, branch: str) -> list[str]:
-    """The state repository a store for `branch` uses, and the one every branch
-    shares. Session continuity decides both, and evidence can't import it."""
-    from wfctl import session as _session
-
-    return [_session.state_repo(repo_root, branch), _session.state_repo(repo_root, "")]
 
 
 def _record_span(repo_root: Path | None, branch: str | None) -> None:
@@ -5258,6 +5253,7 @@ def measurement_repo_cmd(
     published with the project.
     """
     from wfctl import evidence
+    from wfctl import session as _session
 
     if path is not None and unset:
         _print_plain(["✗ give a path or --unset, not both"])
@@ -5269,7 +5265,7 @@ def measurement_repo_cmd(
             _print_plain([str(found) if found else _NO_MEASUREMENT_REPO])
             return
         manifest = evidence.set_measurement_repo(
-            repo_root, path, _state_repos(repo_root, resolve_branch(repo_root)))
+            repo_root, path, _session.state_repos(repo_root, resolve_branch(repo_root)))
     except evidence.MeasurementRepoRefused as exc:
         _print_plain([f"✗ {exc}"])
         raise typer.Exit(1)
@@ -9802,12 +9798,24 @@ def _required_groups_or_exit(
 
 class _LocalGroups(NamedTuple):
     """The groups `review start`, `review groups`, and `relay` accept.
-    `override_lines` holds each group's warnings for its local overrides."""
+    `trunk_ref` is the full ref the trunk was read from, and `ref` is the same
+    one as a message names it, such as `origin/main`. `counts_from` gives `ref`
+    for each count the trunk supplied.
+    `replaced` holds each group's warnings for the branch's settings that the
+    trunk's replaced, and `override_lines` its warnings for local overrides.
+    `trunk_groups` is the trunk's own copy of each group it has, and
+    `required_models` says who asks for each model a group can't run without."""
 
     groups: list[_ReviewGroup]
     trunk: str
+    trunk_ref: str
+    ref: str
     required: set[str]
+    counts_from: dict[tuple[str, str], str] = {}
+    replaced: dict[str, list[str]] = {}
+    trunk_groups: dict[str, _ReviewGroup] = {}
     override_lines: dict[str, list[str]] = {}
+    required_models: dict[str, dict[str, str]] = {}
 
 
 def _review_groups_or_exit(repo_root: Path, branch: str) -> _LocalGroups:
@@ -9817,16 +9825,25 @@ def _review_groups_or_exit(repo_root: Path, branch: str) -> _LocalGroups:
     run, since falling back to the declared one would run reviewers the user
     replaced.
     """
-    from wfctl.evidence import apply_overrides
+    from wfctl.evidence import apply_overrides, required_models
 
     local = _declared_groups_or_exit(repo_root, branch)
     data = _overrides_or_exit(repo_root)
-    panel = apply_overrides(local.groups, data, None if is_detached(repo_root) else branch)
+    panel = apply_overrides(
+        local.groups, data, None if is_detached(repo_root) else branch, local.counts_from,
+    )
     if panel.problems:
         for problem in panel.problems:
             _say(f"✗ {problem}")
         raise typer.Exit(1)
-    return local._replace(groups=panel.groups, override_lines=panel.lines)
+    return local._replace(
+        groups=panel.groups,
+        override_lines=panel.lines,
+        required_models={
+            g.name: required_models(g, local.trunk_groups.get(g.name), panel, local.ref)
+            for g in panel.groups
+        },
+    )
 
 
 def _overrides_or_exit(repo_root: Path) -> dict:
@@ -9844,12 +9861,13 @@ def _declared_groups_or_exit(repo_root: Path, branch: str | None) -> _LocalGroup
     """Every group the branch must review, plus any group only the working
     tree's `wfctl.json` lists (FR-010a).
 
-    A group's skill and reviewers come from the working tree when it lists the
-    group, so a person can change them before committing. Otherwise they come
-    from the committed file that lists it, which is how a group the branch
-    removed still runs. A group only the working tree lists can run, but
-    nothing requires it until it's committed, so a person can try a new group
-    before it's enforced.
+    A group the trunk has runs with the trunk's skill and at least the trunk's
+    reviewers, so the branch can only add to it (`review-panel-from-trunk`). A
+    group only the branch has takes its skill and reviewers from the working
+    tree when it lists the group, so a person can change them before
+    committing, and otherwise from the commit. A group only the working tree
+    lists can run, but nothing requires it until it's committed, so a person
+    can try a new group before it's enforced.
     """
     from wfctl import _review_config
 
@@ -9860,17 +9878,33 @@ def _declared_groups_or_exit(repo_root: Path, branch: str | None) -> _LocalGroup
             _say(f"  - {problem}")
         raise typer.Exit(1)
     required, trunk_ref = _required_groups_or_exit(repo_root, branch)
-    names = {g.name for g in required}
-    by_name = {g.name: g for g in working}
-    # Only the trunk marks a group first, so the flag never rides along with
-    # the working tree's copy of a group (research R-002).
-    groups = [
-        replace(by_name[g.name], first=g.first) if g.name in by_name else g
-        for g in required
-    ]
-    groups += [replace(g, first=False) for g in working if g.name not in names]
-    trunk = trunk_ref.removeprefix("refs/remotes/origin/").removeprefix("refs/heads/")
-    return _LocalGroups(groups, trunk, names)
+    # `_required_groups_or_exit` has already refused a trunk file with a problem.
+    trunk_groups, _ = _review_config.trunk_groups(repo_root, trunk_ref)
+    # The working tree's copy of a group replaces the committed one. Only the
+    # trunk marks a group first, so the flag is cleared here (research R-002).
+    here = {g.name: replace(g, first=False) for g in working}
+    branch_groups = list(({g.name: g for g in required} | here).values())
+    listed = _review_config.listed_here(repo_root)
+    trunk_listed = _review_config.listed_at(repo_root, trunk_ref) or set()
+    ref = _review_config.ref_label(trunk_ref)
+    minimum = _review_config.with_minimum(
+        branch_groups, trunk_groups, listed=listed, trunk_listed=trunk_listed, ref=ref,
+    )
+    if minimum.problems:
+        for problem in minimum.problems:
+            _say(f"✗ {problem}")
+        raise typer.Exit(1)
+    removed = _review_config.removed_groups(repo_root, trunk_ref, listed, trunk_listed)
+    return _LocalGroups(
+        minimum.groups,
+        ref.removeprefix("origin/"),
+        trunk_ref,
+        ref,
+        {g.name for g in required},
+        counts_from=minimum.sources,
+        trunk_groups={g.name: g for g in trunk_groups},
+        replaced=minimum.replaced | {name: [line] for name, line in removed.items()},
+    )
 
 
 def _one_line(message: object) -> str:
@@ -10089,6 +10123,25 @@ def review_start_cmd(
             _say("  Rename the branch to start with its issue key:")
             _say(f"    git branch -m <key>-{branch}")
         raise typer.Exit(1)
+    try:
+        _review.refuse_untrusted_trunk(repo_root, branch)
+        trunk_cap = _review.trunk_rounds(repo_root, None, branch=branch)
+    except _review.ReviewError as e:
+        _say_review_error(e)
+        raise typer.Exit(1)
+    if trunk_cap.problem:
+        # The other problems the file can have are reported here instead, since
+        # a file that isn't valid JSON has no cap to fix. Only the trunk's file
+        # is read, because a branch that merged the bad cap has it too.
+        trunk_ref = _review.trunk_refs(repo_root, branch=branch)[0]
+        _, problems = _review_config.trunk_groups(repo_root, trunk_ref)
+        for problem in problems:
+            _say(f"✗ {problem}")
+        if problems:
+            raise typer.Exit(1)
+        _say(f"✗ {trunk_cap.problem}")
+        _say(f"  Fix it in {_review_config.CONFIG_PATH} on {trunk_cap.ref}.")
+        raise typer.Exit(1)
     local = _review_groups_or_exit(repo_root, branch)
     groups = local.groups
     chosen = next((g for g in groups if g.name == group), None)
@@ -10108,13 +10161,10 @@ def review_start_cmd(
     try:
         for warning in _review.review_trunk(repo_root, None, branch=branch).warnings:
             _say(f"⚠ {warning}")
-        trunk_cap = _review.trunk_rounds(repo_root, None, branch=branch)
         trunk_commands = _review.trunk_commands(repo_root, None, branch=branch)
     except _review.ReviewError as e:
         _say(f"✗ {e}")
         raise typer.Exit(1)
-    if trunk_cap.warning:
-        _say(f"⚠ {trunk_cap.warning}")
     cap = trunk_cap.cap
     mine = _review_config.load_rounds(repo_root)
     if mine is not None and mine != cap:
@@ -10129,8 +10179,12 @@ def review_start_cmd(
         ):
             _say(f"⚠ {line}")
     chosen = _review_config.with_commands(chosen, trunk_commands.commands)
+    replaced = local.replaced.get(group, [])
     override_lines = local.override_lines.get(group, [])
-    for line in override_lines:
+    for line in replaced:
+        _say(f"⚠ {line}")
+    rubric = _rubric_or_exit(repo_root, local, chosen)
+    for line in (*rubric.warnings, *override_lines):
         _say(f"⚠ {line}")
     from wfctl.evidence import finding_reader, review_folders
 
@@ -10141,6 +10195,7 @@ def review_start_cmd(
             findings=finding_reader(folders),
             rounds_dir=resolve_round_dir(repo_root, branch),
             commands_ref=trunk_commands.ref, groups=groups, overrides=override_lines,
+            replaced=replaced, required=local.required_models[group], rubric=rubric,
             notes={"reason": reason, "from_fixes": from_fixes,
                    "method": _review.method(repo_root, trunk_commands.ref)},
         )
@@ -10204,6 +10259,7 @@ def review_start_cmd(
     )
     _say(f"run: {folders.run_file(group, started.run.number)}")
     _say(f"reports: {folders.report_dir(group, started.run.number)}/")
+    _say(f"rubric: {rubric.given(folders.rubric_dir(group, started.run.number))}")
     if started.brief is not None:
         _say(f"earlier: {started.brief.line}")
     id_width = max(len(r["id"]) for r in started.reviewers)
@@ -10225,6 +10281,65 @@ def review_start_cmd(
             f"⚠ no reviewer in {group} can run; the run can't complete until one "
             "can, or a person signs off"
         )
+
+
+def _rubric_or_exit(repo_root: Path, local: _LocalGroups, group: _ReviewGroup) -> _Rubric:
+    """The instructions `group`'s reviewers get. Exits with the way to fix it
+    when they have no trusted copy (`review-panel-from-trunk`)."""
+    from wfctl import _review, install
+    from wfctl.evidence import UnusablePackage, resolve_rubric
+
+    package = install.installed(install.BUNDLE_ROOT)
+    try:
+        return resolve_rubric(
+            repo_root, group.name, group.skill, on_trunk=group.name in local.trunk_groups,
+            trunk=local.trunk_ref, ref=local.ref, package=package,
+        )
+    except UnusablePackage as e:
+        _say(f"✗ {e}")
+        for line in _wfctl_repair(package, e.reason):
+            _say(f"  {line}")
+    except _review.ReviewError as e:
+        _say_review_error(e)
+    raise typer.Exit(1)
+
+
+def _wfctl_repair(package: _Installed, reason: str) -> list[str]:
+    """How to replace a wfctl whose skills can't be trusted, for one of
+    `UnusablePackage`'s reasons.
+
+    The address names the installed commit only when the metadata passed its
+    checks and a file didn't. For every other reason, that commit is the
+    branch's own build, or came from a record nobody can rely on.
+    """
+    import shlex
+
+    from wfctl import install
+
+    address = _WFCTL_REQUIREMENT
+    first: list[str] = []
+    last: list[str] = []
+    said = "Reinstall wfctl from GitHub, or ask the user to sign off:"
+    if reason == "changed":
+        if package.commit:
+            address = f"{package.origin.requirement}@{package.commit}"
+    elif reason == "record":
+        if package.metadata is not None:
+            said = (
+                "Delete wfctl's install record and reinstall wfctl from GitHub, or ask the user "
+                "to sign off:"
+            )
+            first = [f"  rm -r {shlex.quote(str(package.metadata))}"]
+        last = [
+            "This installs the newest wfctl. If this project uses another version, add @ and its "
+            "tag to the end of the address."
+        ]
+    else:
+        last = [
+            "If this project's settings install wfctl from there, have them name a release, or "
+            "the next uv run brings it back."
+        ]
+    return [said, *first, f"  {install.reinstall_command(package.installer, address)}", *last]
 
 
 @review_app.command("findings")
@@ -11280,9 +11395,11 @@ def _show_review_panel(
 ) -> None:
     from wfctl.evidence import apply_overrides
 
-    declared = _declared_groups_or_exit(repo_root, reviewed).groups
+    local = _declared_groups_or_exit(repo_root, reviewed)
     data = _overrides_or_exit(repo_root)
-    panel = apply_overrides(declared, data, None if is_detached(repo_root) else branch)
+    panel = apply_overrides(
+        local.groups, data, None if is_detached(repo_root) else branch, local.counts_from,
+    )
     shown = [g for g in panel.groups if group in (None, g.name)]
     if not shown:
         _say(f"✗ no review group named '{group}'")
@@ -11328,7 +11445,7 @@ def _write_review_override(
         commands = _review.trunk_commands(repo_root, None, branch=reviewed).commands
         trunk_ref = _review.trunk_refs(repo_root, branch=reviewed)[0]
         # Read at the trunk alone, so a group only this branch adds isn't shared.
-        trunk_groups, _ = _review_config.required_at(repo_root, trunk_ref, trunk_ref)
+        trunk_groups, _ = _review_config.trunk_groups(repo_root, trunk_ref)
         with locking_overrides(repo_root):
             change = change_overrides(
                 load_overrides(repo_root), declared, request,
@@ -11690,9 +11807,10 @@ def store_measurements_cmd() -> None:
     never sent, and naming it doesn't change the exit code.
     """
     from wfctl import evidence
+    from wfctl import session as _session
 
     repo_root = _get_repo_root_or_exit()
-    result = evidence.sync_measurements(repo_root, _state_repos(repo_root, resolve_branch(repo_root)))
+    result = evidence.sync_measurements(repo_root, _session.state_repos(repo_root, resolve_branch(repo_root)))
     if result.state == "unset":
         _print_plain([_NO_MEASUREMENT_REPO,
                       "    run `wfctl measurement-repo <path>` to set one"])

@@ -393,6 +393,30 @@ def _tool_version_is_not_under_test(
 
 
 @pytest.fixture(autouse=True)
+def _live_scenarios_find_no_real_login(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Give each live scenario test a made-up login and stand-ins for `claude`
+    and `gh`.
+
+    The runner gives a login on the machine to the session. A test that forgot to
+    replace them handed the developer's own login to the stand-in, which writes
+    its environment to a file (#1432).
+
+    The checkout is one that doesn't exist, since its settings name the private
+    repository that results are pushed to. A test that starts a run makes its own
+    (using `keep_in`)."""
+    if not request.module.__name__.rpartition(".")[2].startswith("test_live_scenarios"):
+        return
+    from live_scenarios import _storage
+    from tests.live_scenarios_support import isolate
+
+    folder = tmp_path_factory.mktemp("no-login")
+    isolate(folder, monkeypatch)
+    monkeypatch.setattr(_storage, "CHECKOUT", folder / "no-checkout")
+
+
+@pytest.fixture(autouse=True)
 def _removal_hook_measures_nothing(request: pytest.FixtureRequest,
                                    monkeypatch: pytest.MonkeyPatch) -> None:
     """Stop the removal hook from measuring the branch it removes.
@@ -1225,6 +1249,7 @@ def shared_worktrees(
     """
     from typer.testing import CliRunner
 
+    from tests._installed_wfctl import installed_in, put_in_worktree
     from tests.test_review import commit, git, review_repo
     from wfctl.cli import app
 
@@ -1237,6 +1262,8 @@ def shared_worktrees(
     git(repo, "worktree", "add", "-q", "-b", "11-aaa", str(paths["11-aaa"]), "main")
     head = commit(paths["11-aaa"], "shared")
     git(repo, "worktree", "add", "-q", "-b", "22-bbb", str(paths["22-bbb"]), "11-aaa")
+    for path in paths.values():
+        put_in_worktree(path, installed_in(tmp_path))
 
     def use(branch: str) -> Path:
         monkeypatch.chdir(paths[branch])

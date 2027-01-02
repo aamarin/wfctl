@@ -267,7 +267,9 @@ class Attempt:
         key = (self.setting, check.id, check.findings, tuple(seen.items()))
         if key not in self.memo:
             self.memo[key] = _look.look(self, [check])  # type: ignore[arg-type]
-        self._steps.update(_results._with_new(self, self.memo[key], version))  # type: ignore[arg-type]
+        steps = _results._with_new(self._steps, self, self.memo[key], version)  # type: ignore[arg-type]
+        self._steps = {name: [{field: value for field, value in step.items() if field != "unsaved"} for step in own]
+                       for name, own in steps.items()}
         return self._steps[check.id][-1]
 
     def judged(self) -> _results.AttemptResult:
@@ -325,7 +327,8 @@ class SimulatedCheck:
         saved = self.attempt._steps
         self.attempt._steps = {check: [{**step, "checks": "one"} for step in own] for check, own in saved.items()}
         try:
-            _results.recommend(_ONE, self.attempt, self.name, f"{number}-{id[:8]}", _WORDS[said], "")  # type: ignore[arg-type]
+            result = _results.judge(_ONE, self.attempt)  # type: ignore[arg-type]
+            _results.recommend(result, self.attempt, self.name, f"{number}-{id[:8]}", _WORDS[said], "")  # type: ignore[arg-type]
         except _results.RecommendationRefused:
             return False
         finally:
@@ -367,9 +370,9 @@ def _steps_replaced(real: Callable[..., Any], *args: Any) -> Any:
     return {check: [{**own[-1], "number": 1}] for check, own in real(*args).items()}
 
 
-def _stale_recommendation(real: Callable[..., Any], planned: Planned, attempt: Attempt, check: str, step: str, *said: str) -> None:
+def _stale_recommendation(real: Callable[..., Any], result: Any, attempt: Attempt, check: str, step: str, *said: str) -> None:
     newest = attempt.steps()[check][-1]
-    real(planned, attempt, check, f"{newest['number']}-{newest['id'][:8]}", *said)
+    real(result, attempt, check, f"{newest['number']}-{newest['id'][:8]}", *said)
 
 
 def _crash_excuses(real: Callable[..., Any], planned: Planned, attempt: Attempt) -> Any:
@@ -385,9 +388,9 @@ def _crash_excuses(real: Callable[..., Any], planned: Planned, attempt: Attempt)
 
 
 def _meaning(when: Callable[[Any, str | None], bool], gives: str | None) -> dict[str, Callable[..., Any]]:
-    def change(real: Callable[..., Any], step: Any) -> tuple[str | None, str]:
-        result, reason = real(step)
-        return (gives, "changed") if when(step, result) else (result, reason)
+    def change(real: Callable[..., Any], step: Any) -> tuple[str | None, str, str]:
+        result, cause, reason = real(step)
+        return (gives, "", "changed") if when(step, result) else (result, cause, reason)
     return _wrapped("_means", change)
 
 
@@ -427,7 +430,7 @@ DEFECTS: dict[str, Callable[[], dict[str, Callable[..., Any]]]] = {
     "a crash excuses": lambda: _wrapped("judge", _crash_excuses),
     "last pass carried": lambda: _result(_last_pass),
     "failure not carried": lambda: _result(_not_carried),
-    "stopped runs compared": lambda: _attempt(complete=True),
+    "stopped runs compared": lambda: _attempt(reasons=()),
     "history hidden": lambda: _result(lambda check, _: replace(check, failures=()) if check.result == _results.PASS else check),
     "never a pass": lambda: _meaning(lambda step, _: step["found"] == "pass", None),
     "a recommended pass passes": lambda: _advised(lambda check, said: said == "pass" and not check.standing, result=_results.PASS),
@@ -439,7 +442,7 @@ DEFECTS: dict[str, Callable[[], dict[str, Callable[..., Any]]]] = {
     "a recommendation closes the review": lambda: _advised(lambda *_: True, pending=False),
     "recommendations hidden": lambda: _result(lambda check, _: replace(check, recommended=())),
     "only the last recommendation listed": lambda: _result(lambda check, _: replace(check, recommended=check.recommended[-1:])),
-    "never complete": lambda: _attempt(complete=False),
+    "never complete": lambda: _attempt(reasons=("changed",)),
     "history names the wrong step": lambda: _result(lambda check, _: replace(
         check, failures=tuple(replace(one, step=one.step + 1) for one in check.failures))),
     "history keeps the last failure": lambda: _result(lambda check, _: replace(check, failures=check.failures[-1:])),

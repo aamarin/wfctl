@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._installed_wfctl import install, installed_in, put_in_worktree
 from tests.conftest import BRANCH_ID, give_id
 from wfctl import _review, _review_config
 
@@ -28,6 +29,7 @@ def git(cwd: Path, *args: str) -> str:
 def commit(repo: Path, name: str, text: str | None = None) -> str:
     """Commit the file `name`, holding `text` or its own name, and return the
     commit's full sha."""
+    (repo / name).parent.mkdir(parents=True, exist_ok=True)
     (repo / name).write_text(text if text is not None else f"{name}\n")
     git(repo, "add", name)
     git(repo, "commit", "-q", "-m", name)
@@ -41,7 +43,13 @@ def review_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     `origin/HEAD` is set by hand because a clone of an empty bare repository
     doesn't record it, and `trunk_branch` reads it first. `-b main` is explicit
     since CI sets `init.defaultBranch master`.
+
+    A release of wfctl stands in for the running one, and its skills are in the
+    repository's ignored `.agents/skills/`, since `review start` reads its rubric
+    from the first and compares it with the second.
     """
+    from wfctl import install as running
+
     origin = tmp_path / "origin.git"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
     repo = tmp_path / "work"
@@ -57,6 +65,10 @@ def review_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for name in ("WFCTL_BRANCH", "WFCTL_STATE_DIR", "WFCTL_REPO_ROOT", "WFCTL_SPEC_DIR"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
+    made = install(monkeypatch, installed_in(tmp_path).site, bundle=running.BUNDLE_ROOT)
+    with (repo / ".git" / "info" / "exclude").open("a") as ignored:
+        ignored.write(".agents/\n")
+    put_in_worktree(repo, made)
     return repo
 
 
@@ -2278,17 +2290,17 @@ def test_the_branchs_wfctl_json_is_read_as_utf8_like_the_trunks(
     ('{"review": {"rounds": 5}}', 5),
     ('{"review": {"rounds": 0}}', 0),
 ])
-def test_trunk_rounds_reads_the_cap_without_a_warning_when_there_is_nothing_wrong(
+def test_trunk_rounds_reads_the_cap_when_there_is_nothing_wrong(
     tmp_path: Path, repo: Path, text: str | None, cap: int,
 ) -> None:
     """An absent file, key, or `review` object is a repository that never set a
-    cap, so it gets the default and no warning."""
+    cap, so it gets the default and no problem."""
     if text is not None:
         declare_on_main(tmp_path, repo, text)
 
     found = _review.trunk_rounds(repo, None, branch="637-x")
 
-    assert (found.cap, found.ref, found.warning) == (cap, "origin/main", None)
+    assert (found.cap, found.ref, found.problem) == (cap, "origin/main", None)
 
 
 @pytest.mark.parametrize("text", [
@@ -2297,20 +2309,17 @@ def test_trunk_rounds_reads_the_cap_without_a_warning_when_there_is_nothing_wron
     '{"review": {"rounds": "3"}}',
     '{"review": {"rounds": true}}',
 ])
-def test_trunk_rounds_uses_the_default_and_warns_on_a_value_it_cannot_use(
+def test_trunk_rounds_uses_the_default_and_names_a_value_it_cannot_use(
     tmp_path: Path, repo: Path, text: str,
 ) -> None:
-    """Refusing here would stop every review in the repository until someone
-    fixed the trunk, so a bad value warns and the default applies."""
+    """`review start` refuses on the problem. The other commands count the
+    rounds already run, so they need a cap even while the trunk is broken."""
     declare_on_main(tmp_path, repo, text)
 
     found = _review.trunk_rounds(repo, None, branch="637-x")
 
     assert found.cap == 4
-    assert found.warning == (
-        "review.rounds on origin/main isn't a whole number of 0 or more; "
-        "wfctl uses the default of 4"
-    )
+    assert found.problem == "review.rounds on origin/main isn't a whole number of 0 or more"
 
 
 def test_trunk_rounds_names_the_review_key_when_it_is_not_an_object(
@@ -2324,13 +2333,11 @@ def test_trunk_rounds_names_the_review_key_when_it_is_not_an_object(
     found = _review.trunk_rounds(repo, None, branch="637-x")
 
     assert found.cap == 4
-    assert found.warning == (
-        "review on origin/main isn't an object; wfctl uses the default of 4"
-    )
+    assert found.problem == "review on origin/main isn't an object"
 
 
 @pytest.mark.parametrize("text", ["{not json", "[1]"])
-def test_trunk_rounds_warns_when_the_trunks_file_is_not_a_json_object(
+def test_trunk_rounds_names_a_trunk_file_that_is_not_a_json_object(
     tmp_path: Path, repo: Path, text: str,
 ) -> None:
     declare_on_main(tmp_path, repo, text)
@@ -2338,9 +2345,9 @@ def test_trunk_rounds_warns_when_the_trunks_file_is_not_a_json_object(
     found = _review.trunk_rounds(repo, None, branch="637-x")
 
     assert found.cap == 4
-    assert found.warning is not None
-    assert found.warning.startswith("can't read wfctl.json on origin/main (")
-    assert found.warning.endswith("); wfctl uses the default of 4")
+    assert found.problem is not None
+    assert found.problem.startswith("can't read wfctl.json on origin/main (")
+    assert found.problem.endswith(")")
 
 
 def test_trunk_rounds_reads_the_local_branch_when_there_is_no_remote(
@@ -2355,7 +2362,7 @@ def test_trunk_rounds_reads_the_local_branch_when_there_is_no_remote(
 
     found = _review.trunk_rounds(repo, None, branch="637-x")
 
-    assert (found.cap, found.ref, found.warning) == (5, "main", None)
+    assert (found.cap, found.ref, found.problem) == (5, "main", None)
 
 
 @pytest.mark.parametrize("text", [None, "{}", '{"review": {}}'])
