@@ -9,6 +9,7 @@ files (`1175-review-folders-value`).
     reviews/<group>/runs/<NNN>/delivery.json  the issue and delivery the run is in
     reviews/<group>/runs/<NNN>/<id>.md     one report per reviewer, and the files
                                            wfctl builds from the reports
+    reviews/<group>/runs/<NNN>/rubric/     the instructions the reviewers were given
 
 No other module joins or globs a path here, and a test fails when one does. A
 reader that built a report's path itself would look in one folder, miss a report
@@ -30,6 +31,8 @@ DELIVERY_FILE = "delivery.json"
 FINDINGS_FILE = "findings.json"
 # The branch's security findings the project wouldn't let wfctl file.
 HELD_FOLDER = "held-findings"
+# The run's saved copy of the rubric and the skills it links to.
+RUBRIC_FOLDER = "rubric"
 
 # The bundle of commits a worktree removal kept, and its lock (`_kept_heads`).
 KEPT_HEADS_FOLDER = "kept-review-heads"
@@ -81,6 +84,10 @@ class ReviewFolders:
     def new_file(self, group: str, number: int, name: str) -> Path:
         """Where a report, or a file built from one, is written."""
         return self.report_dir(group, number) / name
+
+    def rubric_dir(self, group: str, number: int) -> Path:
+        """The folder the run's trusted copy of the rubric is saved in."""
+        return self.report_dir(group, number) / RUBRIC_FOLDER
 
     def open_runs(self, group: str) -> None:
         """Create the folder `group`'s private runs go in. `PrivateFolderRefused`
@@ -174,6 +181,15 @@ _NOT_SENSITIVE = re.compile(
 )
 
 
+# A file in a run's saved rubric. The last run folder in the path decides, since
+# a branch's own name can end in `reviews/b/runs/1/rubric` and its reports still
+# count. The case is ignored for `_review_parts`' reason.
+_RUN = r"reviews/[^/]+/runs/[0-9]+/"
+_SAVED_RUBRIC = re.compile(
+    rf"[^/]+/.+/{_RUN}{RUBRIC_FOLDER}/(?!(?:.*/)?{_RUN}).+", re.IGNORECASE,
+)
+
+
 def _review_parts(path: str, first: int) -> tuple[list[str], list[int]]:
     """The parts of `path`, and where each `reviews` or `held-findings` folder
     is, from the part at `first` on. The case is ignored, since a disk that
@@ -230,9 +246,11 @@ def is_private_report(path: str) -> bool:
     """Whether a file in the private folder is a report or a held finding. On a
     branch called `a/reviews/b`, the checkouts' marks and the kept commits are
     under `reviews` too. The private folder always starts with a project and a
-    branch, so a file with no review folder after those belongs to no review."""
+    branch, so a file with no review folder after those belongs to no review.
+    A run's saved rubric is what the reviewers read, so it isn't one either."""
     parts = path.split("/")
     return (core.MARKS_FOLDER not in parts and parts[-2:-1] != [KEPT_HEADS_FOLDER]
+            and _SAVED_RUBRIC.fullmatch(path) is None
             and branch_folder_of(path) is not None and is_sensitive(path))
 
 

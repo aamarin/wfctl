@@ -1249,6 +1249,7 @@ def shared_worktrees(
     """
     from typer.testing import CliRunner
 
+    from tests._installed_wfctl import installed_in, put_in_worktree
     from tests.test_review import commit, git, review_repo
     from wfctl.cli import app
 
@@ -1261,6 +1262,8 @@ def shared_worktrees(
     git(repo, "worktree", "add", "-q", "-b", "11-aaa", str(paths["11-aaa"]), "main")
     head = commit(paths["11-aaa"], "shared")
     git(repo, "worktree", "add", "-q", "-b", "22-bbb", str(paths["22-bbb"]), "11-aaa")
+    for path in paths.values():
+        put_in_worktree(path, installed_in(tmp_path))
 
     def use(branch: str) -> Path:
         monkeypatch.chdir(paths[branch])

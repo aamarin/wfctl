@@ -42,9 +42,9 @@ Before reading the diff, establish intent and rules:
 
 - **What is this change trying to do?** Its spec/task/PR description. Under wfctl,
   read `specs/<branch>/spec.md` and `plan.md` (`wfctl feature-paths` prints them).
-- **Project rules:** read `CLAUDE.md`/`AGENTS.md` and skim `.agents/skills/` — follow
-  project conventions, security requirements, and naming. Review *against the
-  project's* standards, not external preference.
+- **Project rules:** read `CLAUDE.md`/`AGENTS.md` and skim the other skills in the
+  folder that holds this one. Follow project conventions, security requirements,
+  and naming. Review *against the project's* standards, not external preference.
 - **Testing policy:** run `wfctl arch context` and read each accepted record
   whose name starts with `testing-policy`. Check the change against its rules.
   If two accepted policies have the same scope, meaning both have no `governs`

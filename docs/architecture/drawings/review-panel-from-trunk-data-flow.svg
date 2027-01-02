@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 760" width="1120" height="760" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .later { stroke-dasharray: 5 4; }
+    .head { fill: #57606a; }
+    .head-red { fill: #cf222e; }
+    .refused-edge { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .refused-label { fill: #cf222e; font-weight: 600; }
+    .failing-step, .wrong-way { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .group { fill: none; stroke: #8c959f; stroke-width: 1; stroke-dasharray: 3 3; }
+    .threat-caught { fill: #dafbe1; stroke: #1a7f37; stroke-width: 1.5; }
+    .threat-accepted { fill: #fff8c5; stroke: #9a6700; stroke-width: 1.5; stroke-dasharray: 3 2; }
+    .threat-let-through { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.5; }
+    .threat-code { fill: #1f2328; font-weight: 600; font-size: 10px; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .group { stroke: #6e7681; }
+      .name, .label { fill: #e6edf3; }
+      .caption { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .refused-edge, .failing-step, .wrong-way { stroke: #ff7b72; }
+      .refused-label, .head-red { fill: #ff7b72; }
+      .threat-caught { fill: #04260f; stroke: #3fb950; }
+      .threat-accepted { fill: #2e2205; stroke: #d29922; }
+      .threat-let-through { fill: #0c2d6b; stroke: #58a6ff; }
+      .threat-code { fill: #e6edf3; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head-red"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1120" height="760" rx="8" class="bg"/>
+  <rect x="20" y="100" width="220" height="590" rx="8" class="group"/>
+  <text x="32" y="122" text-anchor="start" class="name">branch under review</text>
+  <rect x="870" y="100" width="230" height="330" rx="8" class="group"/>
+  <text x="882" y="122" text-anchor="start" class="name">trusted sources</text>
+  <rect x="465" y="20" width="200" height="44" rx="6" class="box"/>
+  <text x="565" y="47" text-anchor="middle" class="name">user</text>
+  <rect x="465" y="120" width="200" height="320" rx="6" class="box"/>
+  <text x="565" y="285" text-anchor="middle" class="name">wfctl review start</text>
+  <rect x="35" y="140" width="190" height="110" rx="6" class="box"/>
+  <text x="130" y="200" text-anchor="middle" class="label">the branch's wfctl.json</text>
+  <rect x="35" y="300" width="190" height="70" rx="6" class="box"/>
+  <text x="130" y="332" text-anchor="middle" class="label"><tspan x="130" dy="0">rubric files</tspan><tspan x="130" dy="1.3em">in the worktree</tspan></text>
+  <rect x="35" y="615" width="190" height="60" rx="6" class="box"/>
+  <text x="130" y="642" text-anchor="middle" class="label"><tspan x="130" dy="0">AGENTS.md, CLAUDE.md,</tspan><tspan x="130" dy="1.3em">architecture records</tspan></text>
+  <rect x="885" y="140" width="200" height="50" rx="6" class="box"/>
+  <text x="985" y="170" text-anchor="middle" class="label">the trunk's wfctl.json</text>
+  <rect x="885" y="210" width="200" height="44" rx="6" class="box"/>
+  <text x="985" y="237" text-anchor="middle" class="label">wfctl's default panel</text>
+  <rect x="885" y="280" width="200" height="50" rx="6" class="box"/>
+  <text x="985" y="310" text-anchor="middle" class="label">skills the trunk tracks</text>
+  <rect x="885" y="360" width="200" height="50" rx="6" class="box"/>
+  <text x="985" y="390" text-anchor="middle" class="label">installed wfctl package</text>
+  <rect x="885" y="480" width="200" height="50" rx="6" class="box"/>
+  <text x="985" y="510" text-anchor="middle" class="label">refuses to start</text>
+  <rect x="430" y="500" width="180" height="50" rx="6" class="box"/>
+  <text x="520" y="530" text-anchor="middle" class="label">saved copy of the rubric</text>
+  <rect x="465" y="620" width="200" height="50" rx="6" class="box"/>
+  <text x="565" y="650" text-anchor="middle" class="name">reviewers</text>
+  <rect x="885" y="620" width="200" height="50" rx="6" class="box"/>
+  <text x="985" y="650" text-anchor="middle" class="label">review record</text>
+  <path d="M565,64 V118" class="edge" marker-end="url(#arrow)"/>
+  <text x="577" y="96" text-anchor="start" class="label">approved override</text>
+  <rect x="538" y="80" width="22" height="20" class="threat-let-through"/>
+  <text x="549" y="94" text-anchor="middle" class="threat-code">L3</text>
+  <rect x="511" y="80" width="22" height="20" class="threat-let-through"/>
+  <text x="522" y="94" text-anchor="middle" class="threat-code">L7</text>
+  <path d="M225,165 H463" class="edge later" marker-end="url(#arrow)"/>
+  <text x="344" y="148" text-anchor="middle" class="label">added reviewers and groups</text>
+  <rect x="306" y="155" width="22" height="20" class="threat-let-through"/>
+  <text x="317" y="169" text-anchor="middle" class="threat-code">L1</text>
+  <rect x="333" y="155" width="22" height="20" class="threat-let-through"/>
+  <text x="344" y="169" text-anchor="middle" class="threat-code">L2</text>
+  <rect x="360" y="155" width="22" height="20" class="threat-let-through"/>
+  <text x="371" y="169" text-anchor="middle" class="threat-code">L6</text>
+  <path d="M225,225 H449" class="refused-edge"/>
+  <text x="457" y="230" text-anchor="middle" class="refused-label">✗</text>
+  <text x="337" y="208" text-anchor="middle" class="refused-label">fewer reviewers or another rubric</text>
+  <circle cx="290" cy="225" r="12" class="threat-caught"/>
+  <text x="290" y="229" text-anchor="middle" class="threat-code">T1</text>
+  <circle cx="317" cy="225" r="12" class="threat-caught"/>
+  <text x="317" y="229" text-anchor="middle" class="threat-code">T2</text>
+  <circle cx="344" cy="225" r="12" class="threat-caught"/>
+  <text x="344" y="229" text-anchor="middle" class="threat-code">T3</text>
+  <circle cx="371" cy="225" r="12" class="threat-caught"/>
+  <text x="371" y="229" text-anchor="middle" class="threat-code">T4</text>
+  <path d="M225,335 H449" class="refused-edge"/>
+  <text x="457" y="340" text-anchor="middle" class="refused-label">✗</text>
+  <text x="337" y="318" text-anchor="middle" class="refused-label">edited rubric text</text>
+  <circle cx="276" cy="335" r="12" class="threat-caught"/>
+  <text x="276" y="339" text-anchor="middle" class="threat-code">T5</text>
+  <circle cx="303" cy="335" r="12" class="threat-caught"/>
+  <text x="303" y="339" text-anchor="middle" class="threat-code">T6</text>
+  <circle cx="330" cy="335" r="12" class="threat-caught"/>
+  <text x="330" y="339" text-anchor="middle" class="threat-code">T7</text>
+  <circle cx="357" cy="335" r="12" class="threat-caught"/>
+  <text x="357" y="339" text-anchor="middle" class="threat-code">T8</text>
+  <circle cx="384" cy="335" r="12" class="threat-caught"/>
+  <text x="384" y="339" text-anchor="middle" class="threat-code">T18</text>
+  <path d="M885,165 H667" class="edge later" marker-end="url(#arrow)"/>
+  <text x="776" y="146" text-anchor="middle" class="label">minimum panel, rubric name</text>
+  <circle cx="763" cy="165" r="12" class="threat-accepted"/>
+  <text x="763" y="169" text-anchor="middle" class="threat-code">T12</text>
+  <circle cx="790" cy="165" r="12" class="threat-accepted"/>
+  <text x="790" y="169" text-anchor="middle" class="threat-code">T16</text>
+  <path d="M885,232 H667" class="edge later" marker-end="url(#arrow)"/>
+  <text x="776" y="224" text-anchor="middle" class="label">when it has no wfctl.json</text>
+  <path d="M885,305 H667" class="edge later" marker-end="url(#arrow)"/>
+  <text x="776" y="286" text-anchor="middle" class="label">trusted copy</text>
+  <rect x="765" y="295" width="22" height="20" class="threat-let-through"/>
+  <text x="776" y="309" text-anchor="middle" class="threat-code">L4</text>
+  <path d="M885,385 H667" class="edge later" marker-end="url(#arrow)"/>
+  <text x="776" y="366" text-anchor="middle" class="label">when the trunk has none</text>
+  <rect x="698" y="375" width="22" height="20" class="threat-let-through"/>
+  <text x="709" y="389" text-anchor="middle" class="threat-code">L5</text>
+  <rect x="725" y="375" width="22" height="20" class="threat-let-through"/>
+  <text x="736" y="389" text-anchor="middle" class="threat-code">L8</text>
+  <circle cx="763" cy="385" r="12" class="threat-accepted"/>
+  <text x="763" y="389" text-anchor="middle" class="threat-code">E1</text>
+  <circle cx="790" cy="385" r="12" class="threat-accepted"/>
+  <text x="790" y="389" text-anchor="middle" class="threat-code">T21</text>
+  <circle cx="817" cy="385" r="12" class="threat-accepted"/>
+  <text x="817" y="389" text-anchor="middle" class="threat-code">T22</text>
+  <circle cx="844" cy="385" r="12" class="threat-accepted"/>
+  <text x="844" y="389" text-anchor="middle" class="threat-code">T23</text>
+  <path d="M640,440 V505 H883" class="edge" marker-end="url(#arrow)"/>
+  <text x="766" y="462" text-anchor="middle" class="label"><tspan x="766" dy="0">settings or copy not trusted,</tspan><tspan x="766" dy="1.3em">or a required reviewer missing</tspan></text>
+  <circle cx="713" cy="505" r="12" class="threat-caught"/>
+  <text x="713" y="509" text-anchor="middle" class="threat-code">T9</text>
+  <circle cx="740" cy="505" r="12" class="threat-caught"/>
+  <text x="740" y="509" text-anchor="middle" class="threat-code">T10</text>
+  <circle cx="767" cy="505" r="12" class="threat-caught"/>
+  <text x="767" y="509" text-anchor="middle" class="threat-code">T11</text>
+  <circle cx="794" cy="505" r="12" class="threat-caught"/>
+  <text x="794" y="509" text-anchor="middle" class="threat-code">T17</text>
+  <circle cx="821" cy="505" r="12" class="threat-caught"/>
+  <text x="821" y="509" text-anchor="middle" class="threat-code">T19</text>
+  <circle cx="848" cy="505" r="12" class="threat-caught"/>
+  <text x="848" y="509" text-anchor="middle" class="threat-code">T20</text>
+  <path d="M520,440 V498" class="edge" marker-end="url(#arrow)"/>
+  <text x="510" y="474" text-anchor="end" class="label">saves the copy</text>
+  <path d="M540,550 V618" class="edge later" marker-end="url(#arrow)"/>
+  <text x="556" y="602" text-anchor="start" class="label">read the rubric</text>
+  <circle cx="513" cy="580" r="12" class="threat-accepted"/>
+  <text x="513" y="584" text-anchor="middle" class="threat-code">T15</text>
+  <circle cx="540" cy="580" r="12" class="threat-accepted"/>
+  <text x="540" y="584" text-anchor="middle" class="threat-code">T13</text>
+  <path d="M225,645 H463" class="edge later" marker-end="url(#arrow)"/>
+  <text x="344" y="626" text-anchor="middle" class="label">project rules</text>
+  <circle cx="344" cy="645" r="12" class="threat-accepted"/>
+  <text x="344" y="649" text-anchor="middle" class="threat-code">T14</text>
+  <path d="M665,645 H883" class="edge" marker-end="url(#arrow)"/>
+  <text x="776" y="626" text-anchor="middle" class="label">reports</text>
+  <circle cx="776" cy="645" r="12" class="threat-accepted"/>
+  <text x="776" y="649" text-anchor="middle" class="threat-code">S1</text>
+  <text x="20" y="735" text-anchor="start" class="caption">The trunk sets the minimum panel and the rubric, and a branch can only add to them.</text>
+</svg>

@@ -921,7 +921,7 @@ def _tree_paths(repo_root: Path, commit: str) -> list[bytes] | None:
     listed = subprocess.run(
         ["git", "--no-replace-objects", "ls-tree", "-r", "-z", "--full-name",
          "--name-only", commit],
-        cwd=repo_root, capture_output=True, env=_trusted_env(),
+        cwd=repo_root, capture_output=True, env=trusted_env(),
     )
     if listed.returncode != 0:
         return None
@@ -977,7 +977,7 @@ def blob_text(repo_root: Path, commit: str, path: Path) -> str | None:
         return None
     shown = subprocess.run(
         ["git", "--no-replace-objects", "show", f"{commit}:{rel}"],
-        cwd=repo_root, capture_output=True, env=_trusted_env(),
+        cwd=repo_root, capture_output=True, env=trusted_env(),
     )
     # UTF-8, as records are written, rather than the locale's encoding, so a
     # non-UTF-8 locale can't crash the reader on a non-ASCII record.
@@ -1005,7 +1005,7 @@ def git_trusted(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]
     return subprocess.run(
         ["git", "--no-replace-objects", *args],
         cwd=repo_root, capture_output=True, encoding="utf-8", errors="surrogateescape",
-        env=_trusted_env(),
+        env=trusted_env(),
     )
 
 
@@ -1060,9 +1060,11 @@ def offline_git() -> Iterator[dict[str, str]]:
                 os.environ.pop(key, None)
 
 
-def _trusted_env() -> dict[str, str]:
-    """The environment for `git_trusted`, `_tree_paths`, and `blob_text`:
-    grafts off, and no inherited variable pointing git at another repository."""
+def trusted_env() -> dict[str, str]:
+    """The environment for `git_trusted` and every other call that reads the
+    trunk's files: grafts off, and no inherited variable pointing git at another
+    repository. A caller that needs bytes runs git itself with this, and passes
+    `--no-replace-objects`."""
     env = without_git_location(os.environ)
     env["GIT_GRAFT_FILE"] = _NO_GRAFTS
     return env

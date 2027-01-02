@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._review_output import roster
 from tests.conftest import BRANCH_ID
 from tests.test_review import commit, git, review_repo
 from tests.test_review_cli import run, state_of
@@ -40,7 +41,7 @@ def round_of(repo: Path, group: str, findings: dict[str, str] | None = None) -> 
     lines = started.output.splitlines()
     reports = Path(lines[2].removeprefix("reports: "))
     head = git(repo, "rev-parse", "HEAD")
-    for line in lines[3:]:
+    for line in roster(started.output):
         rid = line.split()[0]
         body = (findings or {}).get(rid, "No findings.")
         verdict = "Request changes" if rid in (findings or {}) else "Approve"

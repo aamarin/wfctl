@@ -17,7 +17,16 @@ if TYPE_CHECKING:
     from ._bundle import BUNDLE_ROOT, TREES, content_hash, resolve_root
     from ._currency import Currency, hook_runs_this_wfctl, installed_is_current
     from ._pr_template import stock_pr_template_release
-    from ._provenance import Kind, checkout, describe, read, runner
+    from ._provenance import (
+        Installed,
+        Kind,
+        checkout,
+        describe,
+        installed,
+        read,
+        reinstall_command,
+        runner,
+    )
     from ._settings import (
         MANAGED_PREFIX,
         managed_command,
@@ -58,6 +67,9 @@ _LAZY = {
     "installed_is_current": "._currency",
     "hook_runs_this_wfctl": "._currency",
     "stock_pr_template_release": "._pr_template",
+    "Installed": "._provenance",
+    "installed": "._provenance",
+    "reinstall_command": "._provenance",
     "Kind": "._provenance",
     "checkout": "._provenance",
     "describe": "._provenance",
@@ -100,6 +112,9 @@ __all__ = [
     "installed_is_current",
     "hook_runs_this_wfctl",
     "stock_pr_template_release",
+    "Installed",
+    "installed",
+    "reinstall_command",
     "Kind",
     "checkout",
     "describe",
